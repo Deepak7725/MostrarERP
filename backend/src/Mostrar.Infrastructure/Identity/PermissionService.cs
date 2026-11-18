@@ -42,6 +42,17 @@ internal sealed class PermissionService(IServiceProvider services, ICurrentUser 
         }
 
         var db = services.GetRequiredService<AppDbContext>();
+
+        // Read live, not from the token: a switched-off user loses access at their next request, and a new
+        // default branch applies at once (task 0.8).
+        var account = await db.Users.AsNoTracking().Where(u => u.Id == userId && u.CompanyId == currentUser.CompanyId)
+            .Select(u => new { u.IsActive, u.DefaultBranchId })
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (account is not { IsActive: true })
+        {
+            return EffectivePermissions.None;
+        }
+
         var roleIds = db.UserRoles.Where(ur => ur.UserId == userId).Select(ur => ur.RoleId);
         var roles = await db.Roles.AsNoTracking()
             .Where(r => roleIds.Contains(r.Id))
@@ -71,7 +82,7 @@ internal sealed class PermissionService(IServiceProvider services, ICurrentUser 
 
         var branchIds = await db.UserBranches.Where(b => b.UserId == userId).Select(b => b.BranchId)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        if (currentUser.BranchId is { } defaultBranch && !branchIds.Contains(defaultBranch))
+        if (account.DefaultBranchId is { } defaultBranch && !branchIds.Contains(defaultBranch))
         {
             branchIds.Insert(0, defaultBranch);
         }

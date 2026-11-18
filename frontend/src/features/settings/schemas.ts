@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { isValidGstin } from '../../shared/lib/india'
+import { isValidGstin, MOBILE_PATTERN } from '../../shared/lib/india'
+import { strongPassword } from '../../shared/lib/rules'
 
 // Same rules as the API's validators (Application/Settings/CompanySettingsContracts.cs). The server checks again.
 // Optional boxes may be left blank.
@@ -66,3 +67,37 @@ export const branchSchema = z
   })
 
 export type BranchValues = z.infer<typeof branchSchema>
+
+// Settings → Users and Roles (task 0.8). Same rules as Application/Settings/UsersRolesContracts.cs.
+
+/** The user form. The temporary password is asked for only when adding a user (decided 18 Nov 2026). */
+export const userSchema = (isNew: boolean) =>
+  z.object({
+    fullName: z.string().trim().min(1, 'Enter a name.').max(150, 'Use at most 150 characters.'),
+    email: z.string().trim().min(1, 'Enter an email address.').max(200).regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'Enter a valid email address, like name@mostrarpack.com.'),
+    mobile: z.string().trim().min(1, 'Enter the mobile number.').regex(MOBILE_PATTERN, 'Enter a 10-digit mobile number, like 98470 12345.'),
+    roleIds: z.array(z.number()).min(1, 'Choose at least one role.'),
+    defaultBranchId: z.string().min(1, 'Choose the default branch.'),
+    allowedBranchIds: z.array(z.number()),
+    isActive: z.boolean(),
+    password: isNew ? strongPassword : z.string(),
+  })
+
+export type UserValues = z.infer<ReturnType<typeof userSchema>>
+
+export const resetPasswordSchema = z.object({ password: strongPassword })
+
+/** Limits on the role form: blank means "no limit". */
+const limit = (max: number | null, message: string) =>
+  z.string().trim().refine((v) => v === '' || (/^\d+(\.\d{1,2})?$/.test(v) && (max === null || Number(v) <= max)), message)
+
+export const roleSchema = z.object({
+  name: z.string().trim().min(1, 'Enter the role name.').max(100, 'Use at most 100 characters.'),
+  description: z.string().trim().max(500, 'Use at most 500 characters.'),
+  canSeeCost: z.boolean(),
+  maxDiscountPercent: limit(100, 'Enter a discount between 0 and 100, or leave it blank for no limit.'),
+  poApprovalLimit: limit(null, 'Enter an amount in rupees, or leave it blank for no limit.'),
+  grants: z.array(z.object({ screenKey: z.string(), actions: z.array(z.string()), scope: z.enum(['Own', 'Branch', 'All']) })),
+})
+
+export type RoleValues = z.infer<typeof roleSchema>

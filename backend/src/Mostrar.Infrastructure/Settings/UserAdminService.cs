@@ -1,0 +1,301 @@
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
+using Mostrar.Application.Abstractions;
+using Mostrar.Application.Authorization;
+using Mostrar.Application.Errors;
+using Mostrar.Application.Paging;
+using Mostrar.Application.Search;
+using Mostrar.Application.Settings;
+using Mostrar.Domain.Identity;
+using Mostrar.Infrastructure.Persistence;
+
+namespace Mostrar.Infrastructure.Settings;
+
+/// <summary>
+/// Settings → Users (task 0.8, spec §2.3). Rules decided 18 Nov 2026: users are switched off, never deleted;
+/// switching off or resetting the password signs the user out everywhere; nobody switches themselves off;
+/// there is always an active Owner; only Owners give or take the Owner role or change an Owner;
+/// a non-Owner cannot change their own roles or give a role with rights they don't have.
+/// </summary>
+internal sealed class UserAdminService(
+    AppDbContext db,
+    ICurrentUser currentUser,
+    ICurrentPermissions permissions,
+    IPasswordHasher hasher,
+    IClock clock,
+    ITextSearch search) : IUserAdminService
+{
+    private static readonly Dictionary<string, Expression<Func<User, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["fullName"] = u => u.FullName,
+        ["email"] = u => u.Email,
+        ["mobile"] = u => u.Mobile,
+        ["isActive"] = u => u.IsActive,
+        ["lastSignInAtUtc"] = u => u.LastSignInAtUtc,
+    };
+
+    /// <summary>Users are not company-filtered by EF (Super Admins have no company), so every query starts here.</summary>
+    private IQueryable<User> CompanyUsers => db.Users.Where(u => u.CompanyId == currentUser.CompanyId && !u.IsSuperAdmin);
+
+    public async Task<PagedResult<UserListItemDto>> ListAsync(PageRequest request, UserListFilter filter, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(filter);
+        var now = clock.UtcNow;
+        var query = CompanyUsers.AsNoTracking();
+        if (!filter.IncludeInactive)
+        {
+            query = query.Where(u => u.IsActive);
+        }
+
+        if (filter.RoleId is { } roleId)
+        {
+            query = query.Where(u => u.Roles.Any(r => r.RoleId == roleId));
+        }
+
+        if (filter.BranchId is { } branchId)
+        {
+            query = query.Where(u => u.DefaultBranchId == branchId || u.AllowedBranches.Any(b => b.BranchId == branchId));
+        }
+
+        query = search.Apply(query, request.Search, u => u.FullName, u => u.Email, u => u.Mobile)
+            .ApplySort(request.Sort, Sortable, "fullName");
+
+        return await query.Select(u => new UserListItemDto(
+                u.Id,
+                u.FullName,
+                u.Email,
+                u.Mobile,
+                db.Roles.Where(r => u.Roles.Select(x => x.RoleId).Contains(r.Id)).OrderBy(r => r.Name).Select(r => r.Name).ToList(),
+                db.Branches.Where(b => b.Id == u.DefaultBranchId).Select(b => b.Name).FirstOrDefault(),
+                u.IsActive,
+                u.LockedUntilUtc != null && u.LockedUntilUtc > now,
+                u.LastSignInAtUtc))
+            .ToPagedResultAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<UserDto> GetAsync(long id, CancellationToken cancellationToken)
+    {
+        var user = await CompanyUsers.AsNoTracking().Include(u => u.Roles).Include(u => u.AllowedBranches)
+            .SingleOrDefaultAsync(u => u.Id == id, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That user was not found.");
+        return ToDto(user);
+    }
+
+    public async Task<UserFormOptionsDto> OptionsAsync(CancellationToken cancellationToken)
+    {
+        var roles = await db.Roles.AsNoTracking()
+            .OrderByDescending(r => r.IsFullAccess).ThenByDescending(r => r.IsSystem).ThenBy(r => r.Name)
+            .Select(r => new RoleOptionDto(r.Id, r.Name, r.IsFullAccess)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var branches = await db.Branches.AsNoTracking().OrderBy(b => b.Name)
+            .Select(b => new BranchOptionDto(b.Id, b.Name, b.Code, b.IsActive)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new UserFormOptionsDto(roles, branches);
+    }
+
+    public async Task<UserDto> CreateAsync(SaveUserRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (string.IsNullOrEmpty(request.Password))
+        {
+            throw new InputValidationException("password", "Enter a temporary password.");
+        }
+
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var roles = await LoadRolesAsync(request.RoleIds, cancellationToken).ConfigureAwait(false);
+        await CheckBranchesAsync(request, cancellationToken).ConfigureAwait(false);
+        await EnsureUniqueAsync(request, null, cancellationToken).ConfigureAwait(false);
+        await CheckRolesGivenAsync(me, roles, cancellationToken).ConfigureAwait(false);
+
+        var user = DomainRules.Apply(() =>
+        {
+            var u = User.ForCompany(currentUser.CompanyId!.Value, request.DefaultBranchId, request.FullName, request.Email, request.Mobile,
+                hasher.Hash(request.Password), mustChangePassword: true);
+            u.SetRoles(request.RoleIds);
+            u.SetAllowedBranches(request.AllowedBranchIds ?? []);
+            u.SetActive(request.IsActive);
+            return u;
+        });
+        db.Users.Add(user);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(user.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<UserDto> UpdateAsync(long id, SaveUserRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var user = await CompanyUsers.Include(u => u.Roles).Include(u => u.AllowedBranches)
+            .SingleOrDefaultAsync(u => u.Id == id, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That user was not found.");
+        Concurrency.Expect(db, user, request.Version);
+
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var isSelf = user.Id == currentUser.UserId;
+        var oldRoleIds = user.Roles.Select(r => r.RoleId).ToHashSet();
+        var newRoleIds = request.RoleIds.ToHashSet();
+        var roles = await LoadRolesAsync(request.RoleIds, cancellationToken).ConfigureAwait(false);
+        var fullAccessIds = await db.Roles.Where(r => r.IsFullAccess).Select(r => r.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var wasOwner = oldRoleIds.Overlaps(fullAccessIds);
+        var willBeOwner = newRoleIds.Overlaps(fullAccessIds);
+
+        if (isSelf && !request.IsActive)
+        {
+            throw new BusinessRuleException("You can't switch yourself off.");
+        }
+
+        if (!me.IsFullAccess)
+        {
+            if (wasOwner)
+            {
+                throw new BusinessRuleException("Only an Owner can change an Owner's details.");
+            }
+
+            if (willBeOwner)
+            {
+                throw new BusinessRuleException("Only an Owner can give the Owner role.");
+            }
+
+            if (isSelf && !oldRoleIds.SetEquals(newRoleIds))
+            {
+                throw new BusinessRuleException("You can't change your own roles. Ask your Owner.");
+            }
+        }
+
+        if (user.IsActive && wasOwner && !(request.IsActive && willBeOwner)
+            && !await CompanyUsers.AnyAsync(u => u.Id != id && u.IsActive && u.Roles.Any(r => fullAccessIds.Contains(r.RoleId)), cancellationToken).ConfigureAwait(false))
+        {
+            throw new BusinessRuleException("This is the only active Owner. Make someone else an Owner first.");
+        }
+
+        await CheckBranchesAsync(request, cancellationToken).ConfigureAwait(false);
+        await EnsureUniqueAsync(request, id, cancellationToken).ConfigureAwait(false);
+        await CheckRolesGivenAsync(me, roles.Where(r => !oldRoleIds.Contains(r.Id)).ToList(), cancellationToken).ConfigureAwait(false);
+
+        var switchingOff = user.IsActive && !request.IsActive;
+        DomainRules.Apply(() =>
+        {
+            user.Update(request.FullName, request.Email, request.Mobile, request.DefaultBranchId);
+            user.SetRoles(request.RoleIds);
+            user.SetAllowedBranches(request.AllowedBranchIds ?? []);
+            user.SetActive(request.IsActive);
+        });
+
+        // Role and branch rows are not audited records themselves; marking the Version changed keeps "updated by"
+        // and the Version check when only they changed (without rewriting the sign-in columns).
+        db.Entry(user).Property(u => u.Version).IsModified = true;
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        if (switchingOff)
+        {
+            await SignOutEverywhereAsync(id, cancellationToken).ConfigureAwait(false);
+        }
+
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task ResetPasswordAsync(long id, ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var user = await CompanyUsers.Include(u => u.Roles).SingleOrDefaultAsync(u => u.Id == id, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That user was not found.");
+        if (user.Id == currentUser.UserId)
+        {
+            throw new BusinessRuleException("You can't reset your own password here. Use Change password in your account menu.");
+        }
+
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        if (!me.IsFullAccess)
+        {
+            var roleIds = user.Roles.Select(r => r.RoleId).ToList();
+            if (await db.Roles.AnyAsync(r => roleIds.Contains(r.Id) && r.IsFullAccess, cancellationToken).ConfigureAwait(false))
+            {
+                throw new BusinessRuleException("Only an Owner can reset an Owner's password.");
+            }
+        }
+
+        user.ResetPassword(hasher.Hash(request.Password));
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await SignOutEverywhereAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    private Task<int> SignOutEverywhereAsync(long userId, CancellationToken cancellationToken)
+    {
+        var now = clock.UtcNow;
+        return db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAtUtc == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAtUtc, now), cancellationToken);
+    }
+
+    private async Task<List<Role>> LoadRolesAsync(IReadOnlyList<long> roleIds, CancellationToken cancellationToken)
+    {
+        var roles = await db.Roles.AsNoTracking().Where(r => roleIds.Contains(r.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return roles.Count == roleIds.Distinct().Count()
+            ? roles
+            : throw new InputValidationException("roleIds", "One of the chosen roles no longer exists. Reload and try again.");
+    }
+
+    /// <summary>A non-Owner may only give roles whose rights they have themselves; only Owners give the Owner role.</summary>
+    private async Task CheckRolesGivenAsync(EffectivePermissions me, List<Role> added, CancellationToken cancellationToken)
+    {
+        if (me.IsFullAccess || added.Count == 0)
+        {
+            return;
+        }
+
+        if (added.Any(r => r.IsFullAccess))
+        {
+            throw new BusinessRuleException("Only an Owner can give the Owner role.");
+        }
+
+        foreach (var role in added)
+        {
+            var rights = await RoleRights.LoadAsync(db, role, cancellationToken).ConfigureAwait(false);
+            if (RoleRights.Exceeds(me, RoleRights.Nothing, rights) is { } what)
+            {
+                throw new BusinessRuleException($"You can't give the role {role.Name}: it has rights you don't have ({what}).");
+            }
+        }
+    }
+
+    private async Task CheckBranchesAsync(SaveUserRequest request, CancellationToken cancellationToken)
+    {
+        if (!await db.Branches.AnyAsync(b => b.Id == request.DefaultBranchId, cancellationToken).ConfigureAwait(false))
+        {
+            throw new InputValidationException("defaultBranchId", "Choose the default branch.");
+        }
+
+        var allowed = (request.AllowedBranchIds ?? []).Distinct().ToList();
+        if (allowed.Count > 0 && await db.Branches.CountAsync(b => allowed.Contains(b.Id), cancellationToken).ConfigureAwait(false) != allowed.Count)
+        {
+            throw new InputValidationException("allowedBranchIds", "One of the chosen branches no longer exists. Reload and try again.");
+        }
+    }
+
+    /// <summary>Email and mobile are sign-in names, unique across the whole install (all companies, Super Admins too).</summary>
+    private async Task EnsureUniqueAsync(SaveUserRequest request, long? exceptId, CancellationToken cancellationToken)
+    {
+        var email = User.NormalizeEmail(request.Email);
+        var everyone = db.Users.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).Where(u => u.Id != exceptId);
+        if (await everyone.AnyAsync(u => u.Email == email, cancellationToken).ConfigureAwait(false))
+        {
+            throw new InputValidationException("email", "Another user already signs in with this email.");
+        }
+
+        var mobile = User.TryNormalizeMobile(request.Mobile);
+        if (mobile is not null && await everyone.AnyAsync(u => u.Mobile == mobile, cancellationToken).ConfigureAwait(false))
+        {
+            throw new InputValidationException("mobile", "Another user already signs in with this mobile number.");
+        }
+    }
+
+    private UserDto ToDto(User u) => new(
+        u.Id,
+        u.FullName,
+        u.Email,
+        u.Mobile,
+        [.. u.Roles.Select(r => r.RoleId).Order()],
+        u.DefaultBranchId,
+        [.. u.AllowedBranches.Select(b => b.BranchId).Order()],
+        u.IsActive,
+        u.IsLockedAt(clock.UtcNow),
+        u.MustChangePassword,
+        u.LastSignInAtUtc,
+        u.Version);
+}

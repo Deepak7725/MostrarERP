@@ -95,6 +95,70 @@ public class User : AuditableEntity
         MustChangePassword = false;
     }
 
+    /// <summary>Settings → Users (task 0.8): the person's details. Email and mobile are normalised like at sign-in.</summary>
+    public void Update(string fullName, string email, string? mobile, long? defaultBranchId)
+    {
+        FullName = CleanName(fullName);
+        Email = NormalizeEmail(email);
+        Mobile = string.IsNullOrWhiteSpace(mobile) ? null : NormalizeMobile(mobile);
+        DefaultBranchId = defaultBranchId;
+        if (AllowedBranches.FirstOrDefault(b => b.BranchId == defaultBranchId) is { } same)
+        {
+            AllowedBranches.Remove(same);
+        }
+    }
+
+    /// <summary>Replaces the user's roles (at least one).</summary>
+    public void SetRoles(IReadOnlyCollection<long> roleIds)
+    {
+        ArgumentNullException.ThrowIfNull(roleIds);
+        if (roleIds.Count == 0)
+        {
+            throw new ArgumentException("Give the user at least one role.", nameof(roleIds));
+        }
+
+        foreach (var gone in Roles.Where(r => !roleIds.Contains(r.RoleId)).ToList())
+        {
+            Roles.Remove(gone);
+        }
+
+        foreach (var id in roleIds.Distinct().Where(id => Roles.All(r => r.RoleId != id)))
+        {
+            Roles.Add(new UserRole(id));
+        }
+    }
+
+    /// <summary>Replaces the branches the user may work in besides the default one.</summary>
+    public void SetAllowedBranches(IReadOnlyCollection<long> branchIds)
+    {
+        ArgumentNullException.ThrowIfNull(branchIds);
+        foreach (var gone in AllowedBranches.Where(b => !branchIds.Contains(b.BranchId) || b.BranchId == DefaultBranchId).ToList())
+        {
+            AllowedBranches.Remove(gone);
+        }
+
+        foreach (var id in branchIds.Distinct())
+        {
+            AllowBranch(id);
+        }
+    }
+
+    /// <summary>Switched-off users cannot sign in; they are never deleted, so their history stays (decided 18 Nov 2026).</summary>
+    public void SetActive(bool isActive) => IsActive = isActive;
+
+    /// <summary>
+    /// The Owner set a temporary password (task 0.8): the user must change it at the next sign-in,
+    /// and a sign-in lock is lifted (decided 18 Nov 2026: reset password also unlocks).
+    /// </summary>
+    public void ResetPassword(string temporaryPasswordHash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(temporaryPasswordHash);
+        PasswordHash = temporaryPasswordHash;
+        MustChangePassword = true;
+        FailedSignInCount = 0;
+        LockedUntilUtc = null;
+    }
+
     public bool IsLockedAt(DateTime utcNow) => LockedUntilUtc is { } until && until > utcNow;
 
     /// <summary>
@@ -214,6 +278,40 @@ public class Role : CompanyEntity
     /// <summary>The Owner role at setup: full access, sees cost, no limits.</summary>
     public static Role FullAccess(long companyId, string name, string? description) =>
         new(companyId, name, description, isSystem: true) { IsFullAccess = true, CanSeeCost = true };
+
+    /// <summary>Name and description. The starting roles keep their names; the full-access role cannot be changed.</summary>
+    public void Describe(string name, string? description)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (IsFullAccess)
+        {
+            throw new InvalidOperationException("The full-access role cannot be changed.");
+        }
+
+        name = name.Trim();
+        if (IsSystem && !string.Equals(name, Name, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("The starting roles keep their names.", nameof(name));
+        }
+
+        Name = name.Length > NameMaxLength ? throw new ArgumentException("The name is too long.", nameof(name)) : name;
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+    }
+
+    /// <summary>
+    /// Before a soft delete: frees the name for a new role (the unique name index includes deleted rows).
+    /// The starting roles cannot be deleted.
+    /// </summary>
+    public void PrepareForDelete()
+    {
+        if (IsSystem)
+        {
+            throw new InvalidOperationException("The starting roles cannot be deleted.");
+        }
+
+        var suffix = string.Create(System.Globalization.CultureInfo.InvariantCulture, $" (deleted {Id})");
+        Name = (Name.Length + suffix.Length > NameMaxLength ? Name[..(NameMaxLength - suffix.Length)] : Name) + suffix;
+    }
 
     /// <summary>See cost and the two limits. Not allowed on a full-access role, which has no limits.</summary>
     public void SetLimits(bool canSeeCost, decimal? maxDiscountPercent, decimal? poApprovalLimit)

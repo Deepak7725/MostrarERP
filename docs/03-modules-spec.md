@@ -68,6 +68,7 @@ Field notes: `*` = required. "Lookup" = picked from a Settings list (master). Mo
   - There must always be at least one active Owner.
   - Users cannot disable themselves.
   - The Owner can reset any user's password.
+  - Decided 18 Nov 2026 (task 0.8): the Owner types a **temporary password** (for a new user and for a reset); the user must change it at the next sign-in. A reset also **lifts the sign-in lock** and signs the user out on every device. Users are **switched off, never deleted**; switching off signs them out at once. Only **Owners** give or take the Owner role, change an Owner or reset an Owner's password; a non-Owner who manages users cannot change their own roles or give a role with rights they don't have. Users list filters: search, role, branch, "show switched-off". The **WhatsApp number** field is left out until the WhatsApp alerts task.
 
 **2.4 Roles & permissions**: role name\*, description, and then:
 - **Permission grid:** rows = modules and their screens; columns = View, Create, Edit, Delete, Approve, Export, Print.
@@ -76,6 +77,7 @@ Field notes: `*` = required. "Lookup" = picked from a Settings list (master). Mo
 - **Max discount %** without approval.
 - **PO approval limit** (₹).
 - Actions: copy role, and compare two roles side by side.
+- Decided 18 Nov 2026 (task 0.8): Settings has two sections, **Users** and **Roles & permissions** (role list on the left, a dropdown on phones; the chosen role's grid on the right; "Save permissions" stays off until something changes). **Salesperson and Accounts keep their names** and cannot be deleted, but their rights can change; other roles are deleted only when **no user has them**. **Copy** opens a filled-in new role ("… copy") that is saved only when the Owner presses Add role. **Compare** shows both roles side by side with differing rows marked and a "Show only differences" switch. A non-Owner who manages roles cannot edit a role they hold or add rights they don't have.
 - Decided 18 Nov 2026 (task 0.6): the grid has **one row per screen** (about 30 rows, Settings split into 5 sections: company & branches, users & roles, numbering, tax & lists, workflow & templates), each with its **own data scope**. A user with **two roles gets the most generous** of each (actions added up, widest scope, See cost if any role has it, highest limits). The **Owner role is full access and cannot be changed**. "Branch" scope = the user's default branch plus their allowed branches. A page the user may not view shows "You don't have access to this page. Ask your Owner." The **Super Admin sees System pages only**, never business data.
 
 Default roles created at setup:

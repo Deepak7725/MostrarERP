@@ -4,9 +4,9 @@
 |---|---|
 | Who this is for | Mostrar's staff: Owner, Salesperson, Accounts |
 | Version | Grows with every build task. Each finished task adds its screens here. |
-| Last updated | 18 Nov 2026 (after task 0.7) |
+| Last updated | 18 Nov 2026 (after task 0.8) |
 
-> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, and the app's layout, menu, light and dark mode and phone view. The business modules (leads, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
+> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users and roles, and the app's layout, menu, light and dark mode and phone view. The business modules (leads, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
 
 ---
 
@@ -31,12 +31,12 @@ The app says **"Email or password is wrong."** It never says which one, so a str
 ![Wrong password](images/login-2-wrong-password.jpg)
 
 ### After 5 wrong passwords: the account locks for 15 minutes
-After 5 wrong passwords in a row, the account is **locked for 15 minutes**, even for the right password. Wait 15 minutes, then sign in again: you get 5 fresh tries. A correct sign-in also resets the count.
+After 5 wrong passwords in a row, the account is **locked for 15 minutes**, even for the right password. Wait 15 minutes, then sign in again: you get 5 fresh tries. A correct sign-in also resets the count. The Owner can lift the lock sooner by resetting your password (see *Users* in chapter 3).
 
 ![Account locked](images/login-4-locked.jpg)
 
 ### Forgot your password?
-Click **Forgot password?** The app explains what to do: **ask your Owner**. The Owner can set a new temporary password for you in *Settings → Users* (arrives in task 0.8), and you then choose your own at your next sign-in. If you are the Owner, contact the Mostrar ERP support team.
+Click **Forgot password?** The app explains what to do: **ask your Owner**. The Owner can set a new temporary password for you in *Settings → Users*, and you then choose your own at your next sign-in. If you are the Owner, contact the Mostrar ERP support team.
 
 ![Forgot password](images/login-3-forgot-password.jpg)
 
@@ -92,7 +92,7 @@ For example, from a link a colleague sent you. The app says so and offers a way 
 
 ![No access](images/perm-2-no-access.jpg)
 
-Ask your Owner if you need that page. The Owner will be able to change what each role can do in *Settings → Users & roles* (task 0.8); a change applies straight away, with no need to sign in again.
+Ask your Owner if you need that page. The Owner can change what each role can do in *Settings → Roles & permissions* (chapter 3); a change applies at your next click, with no need to sign in again.
 
 ### Our support team (Super Admin)
 Our team's login sees only the **System** pages (and the component showcase). It never sees Mostrar's business records.
@@ -101,7 +101,7 @@ Our team's login sees only the **System** pages (and the component showcase). It
 
 ---
 
-## 3. Settings: company and branches
+## 3. Settings: company, branches, users and roles
 
 Open **Settings** in the menu (Admin group). Settings has a list of sections on the left; on a phone the list becomes a row of buttons above the section. You see only the sections your role allows (by default only the Owner sees Settings). Sections not built yet say which task brings them.
 
@@ -140,6 +140,63 @@ If someone else saved the company while you were editing, the app asks you to re
   - **Branch name** and **Code** must be filled. The code uses letters and numbers only (like HO or TCR) and cannot be used twice.
   - Choose a **State** and enter a **GSTIN** only if the branch is in another state or registered separately; otherwise leave "Same as company".
 - Click a branch name to edit it. Branches are **switched off, never deleted** (untick **Active**), so old records keep their branch. The last active branch cannot be switched off.
+
+### Users
+Everyone who signs in has a user here. By default only the Owner sees this section.
+
+![Users](images/users-1-list.jpg)
+
+- The list shows each person's name and email, mobile, roles, default branch, last sign-in and status. Search by name, email or mobile, or pick a **role** or **branch** to narrow the list. Switched-off users are hidden until you tick **Show switched-off users**.
+- A yellow **Locked** badge means the person typed a wrong password 5 times. **Reset password** lifts the lock at once.
+
+**Add a user:** click **Add user**.
+
+![Add a user](images/users-2-add.jpg)
+
+1. Fill in **Full name**, **Mobile** and **Email**. The person can sign in with either the email or the mobile number, so neither can belong to another user.
+2. Type a **temporary password** (at least 8 characters, with a letter and a number) and tell it to the person. At their first sign-in the app asks them to choose their own.
+3. Tick one or more **Roles**. Someone with two roles gets the most generous of each right.
+4. Choose the **Default branch**. If there are other branches, tick the ones the person **also works in**: "Branch" records then include those branches too.
+5. Click **Save**.
+
+**Edit a user:** click the name (or **Edit**). Changes apply at the person's next click.
+
+- **Switch someone off** (untick **Active**) when they leave. They are signed out on every device at once and cannot sign in again. Users are **never deleted**, so their history stays; tick **Active** again to bring them back.
+- You cannot switch yourself off, and the **last active Owner** cannot be switched off or lose the Owner role. Make someone else an Owner first.
+
+**Reset password:** click **Reset password** on the person's row and type a new temporary password. The person is signed out everywhere, any lock is lifted, and they choose their own password at the next sign-in. You cannot reset your own password here; use **Change password** in your account menu.
+
+**Rules that keep the business safe**
+- Only an **Owner** can give or take away the Owner role, change an Owner's details or reset an Owner's password.
+- If you let a non-Owner manage users, that person cannot change their own roles and cannot give anyone a role with rights they don't have themselves.
+
+### Roles & permissions
+A role is a set of rights. Pick a role on the left (on a phone, from the **Role** list at the top); its rights show on the right.
+
+![A role](images/roles-1-role.jpg)
+
+- **Owner** always has full access and cannot be changed. **Salesperson** and **Accounts** keep their names, but you can change their rights. Roles you add can be renamed or deleted.
+- **Max discount without approval** (%) and **PO approval limit** (₹): leave a box blank for "no limit". **See cost** shows cost prices, margins and supplier rates.
+
+**The permission grid** has one row per screen, grouped by area, and one column per action: View, Create, Edit, Delete, Approve, Export, Print. A dot means the screen has no such action.
+
+![The permission grid](images/roles-2-grid.jpg)
+
+- Ticking any action also ticks **View**. Unticking **View** clears the whole row: the screen disappears from that role's menu.
+- **Records** chooses which records the role sees on that screen: **Own** (created by or assigned to the person), **Branch** (their branches) or **All**.
+- **Save permissions** works only once you have changed something. Changes apply at each person's next click, with no need to sign in again. **Discard changes** puts the saved rights back.
+
+**Add a role:** click **New role**, give it a name, set the rights and click **Add role**. New roles start with no access, a 0% discount limit and a ₹0 PO limit.
+
+**Copy a role:** open a role and click **Copy**. A new role opens with the same rights, named "… copy". Rename it, change what you need and click **Add role**. Nothing is saved until you do.
+
+**Compare two roles:** click **Compare** and pick the two roles. Rows that differ are marked **Differs**; untick **Show only differences** to see every row.
+
+![Compare roles](images/roles-3-compare.jpg)
+
+**Delete a role:** open it and click **Delete**. A role can only be deleted when nobody has it; otherwise the app names the people who still do. The starting roles cannot be deleted.
+
+If you let a non-Owner manage roles, they cannot change a role they have themselves, and cannot give a role rights they don't have.
 
 ### No financial years
 The app has no financial years to set up. Document numbers simply keep counting (INV/0001, INV/0002 …), and reports use **from** and **to** dates that you choose.
@@ -220,7 +277,6 @@ The very first time the app is opened, it shows the setup wizard instead. See th
 
 | Task | What you will be able to do |
 |---|---|
-| 0.8 | Owner: add users, give them roles, change what each role can see and do (copy and compare roles) |
 | 0.10, 0.11 | Owner: GST rates, lists, production stages, message templates |
 | 1.2 – 1.4 | Sales: leads, follow-ups, customers |
 | D.1 – D.9 | Sales: the 3D Site designer in the customer's shop |

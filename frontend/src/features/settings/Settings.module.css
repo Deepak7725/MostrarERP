@@ -216,3 +216,44 @@
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
+
+/* Users and Roles (task 0.8). */
+.toolbarBelow {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+}
+
+.rowEnd {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.required {
+  margin-left: 2px;
+  color: var(--bad);
+}
+
+.checkGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.person {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}

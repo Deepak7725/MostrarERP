@@ -50,6 +50,8 @@ public static class DependencyInjection
         // Settings → Company and Branches (task 0.7).
         services.AddScoped<Application.Settings.ICompanySettingsService, Settings.CompanySettingsService>();
         services.AddScoped<Application.Settings.IBranchService, Settings.BranchService>();
+        services.AddScoped<Application.Settings.IUserAdminService, Settings.UserAdminService>();
+        services.AddScoped<Application.Settings.IRoleAdminService, Settings.RoleAdminService>();
 
         services.TryAddSingleton<IClock>(SystemClock.Instance);
         services.TryAddScoped<ICurrentUser>(_ => SystemCurrentUser.Instance);

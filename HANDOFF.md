@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Last updated | 18 Nov 2026, end of task 0.6 |
-| Next task | **0.8 Settings: users & roles screens** (docs/04-build-plan.md) |
-| Start a new chat with | Open Claude Code in `E:\ClaudeWorkspace\MostrarERP`, then say: *"Read HANDOFF.md and CLAUDE.md, then start task 0.8. Explain it first and ask me your doubts."* |
+| Last updated | 18 Nov 2026, end of task 0.8 |
+| Next task | **0.9 Settings: numbering** (docs/04-build-plan.md) |
+| Start a new chat with | Open Claude Code in `E:\ClaudeWorkspace\MostrarERP`, then say: *"Read HANDOFF.md and CLAUDE.md, then start task 0.9. Explain it first and ask me your doubts."* |
 
 ---
 
@@ -14,18 +14,19 @@
 |---|---|
 | 0.1 Scaffold | Done, committed (5cc3d77) |
 | 0.1b – 0.5 | Done, committed by the owner (0a50cfc). The owner still has to run the setup wizard on their own PC (API prints the key). |
-| Guide renames | Done, not committed yet (01-installation-guide, 02-developer-setup, 03-user-manual). |
-| 0.7 Settings: company, branches | Done, not committed yet. Company profile (GSTIN/PAN/PIN checks), logo + signature (PNG/JPG ≤1 MB, stored in DB), several bank accounts with one printed, branches (search, paging, switched off never deleted, last active stays on); Settings page with side list (chips on phones). Migration `AddCompanyProfile` in both projects. Checks: 27 unit + 70 integration (both DBs), 30 front end, lint, build; Chrome desktop + 375 px (fixed a 2 px overflow in the shared Pagination). User manual chapter 3 + Word files. Docs updated for **no financial years**. |
-| 0.6 Permissions engine | Done, not committed yet. Permission list (one row per screen, scope per row), Owner full and fixed, Salesperson/Accounts starting rights, `[HasPermission]`, Super Admin policy, `WithinScope` data-scope helper, `[CostField]` hiding, `GET /api/auth/permissions`, menu built from permissions, `ScreenGate` "no access" page, `/ui` Super Admin only. Migration `AddPermissions` in both projects (RolePermissions, UserBranches, role limits). |
+| Guide renames | Done, committed (a0219fa). |
+| 0.8 Settings: users & roles | Done, not committed yet. **Users** section (search, role/branch filters, show switched-off, Locked badge; add with a temporary password; edit roles, default + allowed branches, on/off; reset password = temporary password + unlock + sign out everywhere). **Roles & permissions** section (role list / phone dropdown, grid per screen with Records scope, See cost and limits, Save only when changed, Copy → filled-in new role, Compare side by side with "Show only differences", delete only when unused). Rules: last active Owner stays; nobody switches themselves off; only Owners touch the Owner role or Owners; non-Owners can't change their own roles/role or grant rights they lack. Permission load now reads "active" and default branch live, so switching off / a new branch applies at the next request. No model change, no migration. WhatsApp number left out (owner's choice). Checks: 27 unit + 80 integration (both DBs), 33 front end, lint, build; Chrome desktop + 375 px (fixed a sideways scroll from hidden grid labels). User manual chapter 3 (Users, Roles) + 5 pictures + Word files; decisions added to spec §2.3–2.4. |
+| 0.7 Settings: company, branches | Done, committed (3e31502). Company profile (GSTIN/PAN/PIN checks), logo + signature (PNG/JPG ≤1 MB, stored in DB), several bank accounts with one printed, branches (search, paging, switched off never deleted, last active stays on); Settings page with side list (chips on phones). Migration `AddCompanyProfile` in both projects. Checks: 27 unit + 70 integration (both DBs), 30 front end, lint, build; Chrome desktop + 375 px (fixed a 2 px overflow in the shared Pagination). User manual chapter 3 + Word files. Docs updated for **no financial years**. |
+| 0.6 Permissions engine | Done, committed (a0219fa). Permission list (one row per screen, scope per row), Owner full and fixed, Salesperson/Accounts starting rights, `[HasPermission]`, Super Admin policy, `WithinScope` data-scope helper, `[CostField]` hiding, `GET /api/auth/permissions`, menu built from permissions, `ScreenGate` "no access" page, `/ui` Super Admin only. Migration `AddPermissions` in both projects (RolePermissions, UserBranches, role limits). |
 | Guides (docs/guides) | `01-installation-guide`, `02-developer-setup`, `03-user-manual` (renamed 18 Nov 2026; the first was "setup-for-users", which wrongly suggested it was for Mostrar's staff), each as Markdown **and Word (.docx) with screenshots**. 0.5 added "1. Signing in" (7 new `login-*.jpg` pictures) and "Sign-in settings" for developers. Rebuild the .docx with `python docs/guides/tools/md2docx.py` after any guide change. |
 
 Checks at the end of 0.6: back end 27 unit + 62 integration tests pass (integration on SQL Server **and** PostgreSQL), 0 warnings; front end 26 tests, lint clean, build clean. Checked in the owner's Chrome per role against a throwaway database (`mostrar_demo_06`, since deleted): Salesperson menu (15 pages), Accounts menu (no production), Owner (22 pages + Settings, not System), Super Admin (System only, lands on /system), "no access" page on /settings, /job-cards and /ui.
 
 Not done yet, on purpose:
-- The role and user screens (permission grid editor, copy/compare roles, allowed branches) are task 0.8. Until then roles change only through the database.
 - Discount and PO limits are stored and sent to the front end; the quotation and purchase modules enforce them later.
 - No real business endpoint exists yet, so `[HasPermission]`, `WithinScope` and `[CostField]` are only exercised by tests (test-only controller and a throwaway "scope probe" database).
-- The Owner's own password reset for other users is task 0.8 (Settings → Users). "Forgot password?" says "ask your Owner".
+- Role assignments and allowed branches are not separate audit rows: a user save bumps the user's Version and "updated by", but the audit log does not list which roles changed. Add role-change audit later if the Owner wants it.
+- Users have no Excel export yet (comes with the shared export in task 1.2).
 - `npm run gen:api` (named in CLAUDE.md) does not exist yet; setup and auth API types are hand-written in `features/*/…Api.ts`. Add OpenAPI type generation in a later task.
 - The setup guide's last picture (`setup-7-complete.jpg`) still shows the old "Open the app" button (now "Go to sign in"); the guide text says so. Retake it the next time the wizard is run.
 
@@ -68,6 +69,7 @@ Not done yet, on purpose:
 - Passwords: 8+ characters with a letter and a number.
 - **No financial years (18 Nov 2026):** document numbers never restart (`QT/0001`, no `{FY}` token), reports use from/to dates, no year closing. A raised invoice can be cancelled any time if no payment is recorded (otherwise credit note).
 - **Settings (task 0.7):** side list of sections; several bank accounts, one printed; logo/signature PNG/JPG ≤1 MB in the database; Thrissur/Calicut not seeded (Owner adds if they are branches); Excel export comes with Leads (1.2).
+- **Users & roles (task 0.8, 18 Nov 2026):** Owner types a temporary password (new user and reset); reset also unlocks and signs out; users switched off, never deleted (switch-off signs out at once); WhatsApp number later; only Owners give/take the Owner role; non-Owners can't edit their own roles/role or grant rights they lack; role list + one grid; compare side by side with differences marked; Salesperson/Accounts keep names, rights editable; custom roles deleted only when unused; Copy opens a filled-in new role; reset password unlocks; users list filters role, branch, show switched-off.
 - **Permissions (task 0.6, 18 Nov 2026):** one grid row per screen (about 30; Settings split into 5 sections), data scope per row; two roles = most generous wins; Owner role full access and fixed (`IsFullAccess`); Super Admin sees System pages + UI kit only, never business data; "Branch" scope = default branch + allowed branches; a page you may not view shows "You don't have access to this page. Ask your Owner."; starting rights per spec §2.4 as approved (Salesperson 5% discount, no cost; Accounts sees cost; PO limits ₹0 except Owner).
 - **Sign-in (task 0.5, 18 Nov 2026):** sign in with **email or mobile number** (mobile stored as 10 digits, unique); "Keep me signed in" tick box = 30 days, otherwise browser session capped at 12 hours; "Forgot password?" = "ask your Owner" until email sending exists; wrong login and wrong password get the same message, then "Too many tries. Try again in 15 minutes." Tokens live only in HttpOnly SameSite=Strict cookies. Changing the password signs out the user's other devices. Values are in the `Auth` config section (can move to Settings later).
 - Brand mark: the Instagram "M" logo in a gold ring. Full ERP menu with "coming soon" pages. `/ui` showcase also in production, hidden, later Super Admin only. Top bar shows look-only placeholders until their tasks.

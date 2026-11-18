@@ -1,18 +1,21 @@
 import { Navigate, NavLink, useParams } from 'react-router'
-import { Building, Building2, Hash, ListChecks, Users, Workflow, type LucideIcon } from 'lucide-react'
+import { Building, Building2, Hash, ListChecks, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
 import { Card, PageHeader, State } from '../../shared/ui'
 import { cx } from '../../shared/lib/cx'
 import { can, SCREENS, usePermissions } from '../auth/permissions'
 import { NoAccessPage } from '../auth/ScreenGate'
 import { BranchesSection } from './BranchesSection'
 import { CompanySection } from './CompanySection'
+import { RolesSection } from './RolesSection'
+import { UsersSection } from './UsersSection'
 import styles from './Settings.module.css'
 
 /** Settings sections (spec §2), in order. Each shows to people who may view its permission row. */
 const SECTIONS: Array<{ slug: string; label: string; screen: string; icon: LucideIcon; task?: string }> = [
   { slug: 'company', label: 'Company', screen: SCREENS.settingsCompany, icon: Building },
   { slug: 'branches', label: 'Branches', screen: SCREENS.settingsCompany, icon: Building2 },
-  { slug: 'users', label: 'Users & roles', screen: SCREENS.settingsUsers, icon: Users, task: '0.8' },
+  { slug: 'users', label: 'Users', screen: SCREENS.settingsUsers, icon: Users },
+  { slug: 'roles', label: 'Roles & permissions', screen: SCREENS.settingsUsers, icon: ShieldCheck },
   { slug: 'numbering', label: 'Numbering', screen: SCREENS.settingsNumbering, icon: Hash, task: '0.9' },
   { slug: 'lists', label: 'Tax & lists', screen: SCREENS.settingsMasters, icon: ListChecks, task: '0.10' },
   { slug: 'workflow', label: 'Workflow & templates', screen: SCREENS.settingsWorkflow, icon: Workflow, task: '0.11' },
@@ -53,6 +56,10 @@ export function SettingsPage() {
             </Card>
           ) : current.slug === 'company' ? (
             <CompanySection />
+          ) : current.slug === 'users' ? (
+            <UsersSection />
+          ) : current.slug === 'roles' ? (
+            <RolesSection />
           ) : (
             <BranchesSection />
           )}
