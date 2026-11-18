@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Mostrar.Api.Auth;
 using Mostrar.Application.Abstractions;
 using Mostrar.Application.Auth;
+using Mostrar.Application.Authorization;
 using Mostrar.Application.Errors;
 using Mostrar.Application.Validation;
 
@@ -68,6 +69,14 @@ public sealed class AuthController(IAuthService auth, ICurrentUser currentUser) 
     [Authorize(Policy = AuthPolicies.SignedIn)]
     public Task<SessionUser> Me(CancellationToken cancellationToken) =>
         auth.GetSessionUserAsync(currentUser.UserId!.Value, cancellationToken);
+
+    /// <summary>
+    /// What the signed-in user may do (task 0.6): screens with their actions and data scope, See cost and limits.
+    /// The front end builds the menu and hides buttons from it; the API checks again on every call.
+    /// </summary>
+    [HttpGet("permissions")]
+    public async Task<PermissionsView> MyPermissions([FromServices] ICurrentPermissions permissions, CancellationToken cancellationToken) =>
+        PermissionsView.From(await permissions.GetAsync(cancellationToken));
 
     /// <summary>
     /// The signed-in user chooses a new password (required at first sign-in). Signs out their other devices and

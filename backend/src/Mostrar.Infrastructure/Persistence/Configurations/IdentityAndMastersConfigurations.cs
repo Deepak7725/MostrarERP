@@ -26,6 +26,26 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.HasOne<Branch>().WithMany().HasForeignKey(x => x.DefaultBranchId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(x => x.Roles).WithOne().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(x => x.AllowedBranches).WithOne().HasForeignKey(b => b.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class UserBranchConfiguration : IEntityTypeConfiguration<UserBranch>
+{
+    public void Configure(EntityTypeBuilder<UserBranch> builder)
+    {
+        builder.HasKey(x => new { x.UserId, x.BranchId });
+        builder.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermission>
+{
+    public void Configure(EntityTypeBuilder<RolePermission> builder)
+    {
+        builder.Property(x => x.ScreenKey).HasMaxLength(RolePermission.ScreenKeyMaxLength).IsRequired();
+        builder.HasIndex(x => new { x.RoleId, x.ScreenKey }).IsUnique();
+        builder.HasOne<Role>().WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -57,6 +77,7 @@ internal sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
     {
         builder.Property(x => x.Name).HasMaxLength(Role.NameMaxLength).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(Role.DescriptionMaxLength);
+        builder.Property(x => x.MaxDiscountPercent).HasPrecision(9, 4); // CLAUDE.md rule 5: rates are (9,4)
         builder.HasIndex(x => new { x.CompanyId, x.Name }).IsUnique();
     }
 }

@@ -40,6 +40,9 @@ public class User : AuditableEntity
 
     public ICollection<UserRole> Roles { get; private set; } = [];
 
+    /// <summary>Branches besides the default one whose records "Branch" scope also shows (spec §2.3).</summary>
+    public ICollection<UserBranch> AllowedBranches { get; private set; } = [];
+
     // Sign-in state (spec §2.3: lock for 15 minutes after 5 wrong passwords; "last login" shown read-only).
     // Only the sign-in service writes these, with single-statement database updates, so signing in does not
     // bump Version, change "updated by" or fill the audit log. Sign-in events go to the server log instead.
@@ -75,6 +78,14 @@ public class User : AuditableEntity
         };
 
     public void AddRole(long roleId) => Roles.Add(new UserRole(roleId));
+
+    public void AllowBranch(long branchId)
+    {
+        if (branchId != DefaultBranchId && AllowedBranches.All(b => b.BranchId != branchId))
+        {
+            AllowedBranches.Add(new UserBranch(branchId));
+        }
+    }
 
     /// <summary>The user chose a new password (the caller makes the hash). Clears "must change at first sign-in".</summary>
     public void ChangePassword(string newPasswordHash)
@@ -151,14 +162,16 @@ public class UserRole
 }
 
 /// <summary>
-/// A named set of permissions for one company (spec §2.4). Setup creates Owner, Salesperson and Accounts;
-/// the permission grid, data scope and limits arrive in task 0.6.
+/// A named set of permissions for one company (spec §2.4): the permission grid (<see cref="RolePermission"/> rows),
+/// See cost, and the discount and purchase-order limits. Setup creates Owner, Salesperson and Accounts (task 0.6).
+/// Code never checks role names; it checks permissions, which are data.
 /// </summary>
 public class Role : CompanyEntity
 {
     public const int NameMaxLength = 100;
     public const int DescriptionMaxLength = 500;
 
+    // The names setup gives the default roles (shown to users; never used for checks).
     public const string Owner = "Owner";
     public const string Salesperson = "Salesperson";
     public const string Accounts = "Accounts";
@@ -169,6 +182,21 @@ public class Role : CompanyEntity
 
     /// <summary>Created by setup. System roles can be edited but not deleted.</summary>
     public bool IsSystem { get; private set; }
+
+    /// <summary>
+    /// Everything on every screen, with no limits; the grid is shown ticked and cannot be changed
+    /// (decided 18 Nov 2026, so nobody can lock the business out of Settings). Setup sets it on the Owner role.
+    /// </summary>
+    public bool IsFullAccess { get; private set; }
+
+    /// <summary>Sees cost price, margin and supplier rates (spec §0 "Cost fields").</summary>
+    public bool CanSeeCost { get; private set; }
+
+    /// <summary>Highest discount % allowed without approval. Null = no limit.</summary>
+    public decimal? MaxDiscountPercent { get; private set; }
+
+    /// <summary>Highest purchase-order value (₹) this role may approve. Null = no limit.</summary>
+    public decimal? PoApprovalLimit { get; private set; }
 
     private Role()
     {
@@ -181,5 +209,32 @@ public class Role : CompanyEntity
         Name = name.Trim();
         Description = description;
         IsSystem = isSystem;
+    }
+
+    /// <summary>The Owner role at setup: full access, sees cost, no limits.</summary>
+    public static Role FullAccess(long companyId, string name, string? description) =>
+        new(companyId, name, description, isSystem: true) { IsFullAccess = true, CanSeeCost = true };
+
+    /// <summary>See cost and the two limits. Not allowed on a full-access role, which has no limits.</summary>
+    public void SetLimits(bool canSeeCost, decimal? maxDiscountPercent, decimal? poApprovalLimit)
+    {
+        if (IsFullAccess)
+        {
+            throw new InvalidOperationException("A full-access role always sees cost and has no limits.");
+        }
+
+        if (maxDiscountPercent is < 0 or > 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxDiscountPercent), "A discount limit is between 0 and 100%.");
+        }
+
+        if (poApprovalLimit is < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(poApprovalLimit), "A purchase-order limit cannot be negative.");
+        }
+
+        CanSeeCost = canSeeCost;
+        MaxDiscountPercent = maxDiscountPercent;
+        PoApprovalLimit = poApprovalLimit;
     }
 }

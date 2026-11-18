@@ -44,7 +44,11 @@ builder.Services.AddRateLimiter(options =>
     options.AddSignInLimit(builder.Configuration);
 });
 
-builder.Services.AddControllers();
+// Cost fields ([CostField]) are left out of responses for users without See cost (task 0.6).
+builder.Services
+    .AddControllers(options => options.Filters.AddService<CostVisibilityFilter>())
+    .AddJsonOptions(options => options.JsonSerializerOptions.TypeInfoResolver =
+        new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver { Modifiers = { CostFields.Hide } });
 builder.Services.AddOpenApi();
 
 // Sign-in (task 0.5): cookies + JWT, and "signed in" required everywhere unless an endpoint says [AllowAnonymous].

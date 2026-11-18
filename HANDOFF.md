@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Last updated | 18 Nov 2026, end of task 0.5 |
-| Next task | **0.6 Permissions engine** (docs/04-build-plan.md) |
-| Start a new chat with | Open Claude Code in `E:\ClaudeWorkspace\MostrarERP`, then say: *"Read HANDOFF.md and CLAUDE.md, then start task 0.6. Explain it first and ask me your doubts."* |
+| Last updated | 18 Nov 2026, end of task 0.6 |
+| Next task | **0.7 Settings: company, branches, financial years** (docs/04-build-plan.md) |
+| Start a new chat with | Open Claude Code in `E:\ClaudeWorkspace\MostrarERP`, then say: *"Read HANDOFF.md and CLAUDE.md, then start task 0.7. Explain it first and ask me your doubts."* |
 
 ---
 
@@ -12,18 +12,18 @@
 
 | Task | Status |
 |---|---|
-| 0.1 Scaffold | Done, **committed and pushed** (commit 5cc3d77) |
-| 0.1b Design system foundation | Done, not committed yet |
-| 0.2 Both-database plumbing | Done, not committed yet |
-| 0.3 Base building blocks | Done, not committed yet |
-| 0.4 First-time setup wizard | Done, not committed yet. The owner still has to run the wizard on their own PC (API prints the key). |
-| 0.5 Login & session | Done, not committed yet. Sign-in page, first-login password change, lock after 5 wrong tries, 30-day "keep me signed in", sign out, avatar menu, sign-in required on every API. Migration `AddSignIn` in both projects. |
-| Guides (docs/guides) | Setup for users, setup for developers, user manual, each as Markdown **and Word (.docx) with screenshots**. 0.5 added "1. Signing in" (7 new `login-*.jpg` pictures) and "Sign-in settings" for developers. Rebuild the .docx with `python docs/guides/tools/md2docx.py` after any guide change. |
+| 0.1 Scaffold | Done, committed (5cc3d77) |
+| 0.1b – 0.5 | Done, committed by the owner (0a50cfc). The owner still has to run the setup wizard on their own PC (API prints the key). |
+| Guide renames | Done, not committed yet (01-installation-guide, 02-developer-setup, 03-user-manual). |
+| 0.6 Permissions engine | Done, not committed yet. Permission list (one row per screen, scope per row), Owner full and fixed, Salesperson/Accounts starting rights, `[HasPermission]`, Super Admin policy, `WithinScope` data-scope helper, `[CostField]` hiding, `GET /api/auth/permissions`, menu built from permissions, `ScreenGate` "no access" page, `/ui` Super Admin only. Migration `AddPermissions` in both projects (RolePermissions, UserBranches, role limits). |
+| Guides (docs/guides) | `01-installation-guide`, `02-developer-setup`, `03-user-manual` (renamed 18 Nov 2026; the first was "setup-for-users", which wrongly suggested it was for Mostrar's staff), each as Markdown **and Word (.docx) with screenshots**. 0.5 added "1. Signing in" (7 new `login-*.jpg` pictures) and "Sign-in settings" for developers. Rebuild the .docx with `python docs/guides/tools/md2docx.py` after any guide change. |
 
-Checks at the end of 0.5: back end 17 unit + 49 integration tests pass (integration on SQL Server **and** PostgreSQL), 0 warnings; front end 19 tests, lint clean, build clean. Screens checked in the browser (desktop, 375 px phone, dark): sign in by email and by mobile, wrong password, lock, forgot password, first-login password change, avatar menu, sign out, return to the page asked for. Checked against a throwaway database (`mostrar_demo_05`, since deleted), so the owner's own setup is still untouched.
+Checks at the end of 0.6: back end 27 unit + 62 integration tests pass (integration on SQL Server **and** PostgreSQL), 0 warnings; front end 26 tests, lint clean, build clean. Checked in the owner's Chrome per role against a throwaway database (`mostrar_demo_06`, since deleted): Salesperson menu (15 pages), Accounts menu (no production), Owner (22 pages + Settings, not System), Super Admin (System only, lands on /system), "no access" page on /settings, /job-cards and /ui.
 
-Not done in 0.5, on purpose:
-- `/ui` needs sign-in but is not yet Super-Admin-only (comes with permissions, 0.6).
+Not done yet, on purpose:
+- The role and user screens (permission grid editor, copy/compare roles, allowed branches) are task 0.8. Until then roles change only through the database.
+- Discount and PO limits are stored and sent to the front end; the quotation and purchase modules enforce them later.
+- No real business endpoint exists yet, so `[HasPermission]`, `WithinScope` and `[CostField]` are only exercised by tests (test-only controller and a throwaway "scope probe" database).
 - The Owner's own password reset for other users is task 0.8 (Settings → Users). "Forgot password?" says "ask your Owner".
 - `npm run gen:api` (named in CLAUDE.md) does not exist yet; setup and auth API types are hand-written in `features/*/…Api.ts`. Add OpenAPI type generation in a later task.
 - The setup guide's last picture (`setup-7-complete.jpg`) still shows the old "Open the app" button (now "Go to sign in"); the guide text says so. Retake it the next time the wizard is run.
@@ -35,10 +35,10 @@ Not done in 0.5, on purpose:
 ## 01. How the owner wants to work (important)
 
 - **The owner does not write code.** Explain every task in plain words first (what it is, why Mostrar needs it, "done when"), in a short table.
-- **Ask doubts before building; don't assume.** Use the question tool with 2–4 clear options, recommended first. Show a picture or mockup when a choice is visual (the owner is a visual thinker).
+- **Ask doubts before building; NEVER assume** (the owner had to repeat this on 18 Nov 2026; don't make them say it again). Every point not already written down as decided is a question: use the question tool with 2–4 clear options, recommended first, and wait for the answer. Never go ahead on the "recommended" option without a reply. **Always ask with the question tool (clickable radio-button options), never as a typed list in chat**; more than 4 questions = several question-tool calls. Don't present guessed details as facts in task explanations. Show a picture or mockup when a choice is visual (the owner is a visual thinker).
 - Show the plan before writing code (build plan's task prompt).
 - **Never commit or push.** The owner commits and pushes. Offer the commands when a task is done.
-- **Keep the guides current, every task.** Update `docs/guides/user-manual.md` (with new screenshots in `docs/guides/images/`), and `setup-for-users.md` / `setup-for-developers.md` when setup or tooling changes. Screens built = screenshots taken.
+- **Keep the guides current, every task.** Update `docs/guides/03-user-manual.md` (with new screenshots in `docs/guides/images/`), and `01-installation-guide.md` / `02-developer-setup.md` when setup or tooling changes. Screens built = screenshots taken.
 - Give a short progress line when the owner asks "progress?".
 - Click-by-click steps for anything the owner must do (installers, GitHub, passwords).
 - Passwords the owner types in chat may be stored in .NET user secrets (via a terminal tab on their PC), never in files in the repo, and never repeated back.
@@ -64,6 +64,7 @@ Not done in 0.5, on purpose:
 - Setup key is auto-generated and printed in the log (or `Setup:Key`). Development also goes through the wizard.
 - GST rates seeded: 0/5/18/40 active, 12/28 inactive (GST 2.0).
 - Passwords: 8+ characters with a letter and a number.
+- **Permissions (task 0.6, 18 Nov 2026):** one grid row per screen (about 30; Settings split into 5 sections), data scope per row; two roles = most generous wins; Owner role full access and fixed (`IsFullAccess`); Super Admin sees System pages + UI kit only, never business data; "Branch" scope = default branch + allowed branches; a page you may not view shows "You don't have access to this page. Ask your Owner."; starting rights per spec §2.4 as approved (Salesperson 5% discount, no cost; Accounts sees cost; PO limits ₹0 except Owner).
 - **Sign-in (task 0.5, 18 Nov 2026):** sign in with **email or mobile number** (mobile stored as 10 digits, unique); "Keep me signed in" tick box = 30 days, otherwise browser session capped at 12 hours; "Forgot password?" = "ask your Owner" until email sending exists; wrong login and wrong password get the same message, then "Too many tries. Try again in 15 minutes." Tokens live only in HttpOnly SameSite=Strict cookies. Changing the password signs out the user's other devices. Values are in the `Auth` config section (can move to Settings later).
 - Brand mark: the Instagram "M" logo in a gold ring. Full ERP menu with "coming soon" pages. `/ui` showcase also in production, hidden, later Super Admin only. Top bar shows look-only placeholders until their tasks.
 - Two contrast fixes vs the reference app: `--ink-3 #646c79`, `--warn #8c5b0d` (WCAG AA).
@@ -81,7 +82,7 @@ Not done in 0.5, on purpose:
 | `inputs/from-mostrar/2026-11-18/` | Mostrar's 6 FBX models, 14 prop photos, 2 CMR PDFs (FBX/PDF not in git) |
 | GitHub | https://github.com/Deepak7725/MostrarERP (private). Chrome is signed in to GitHub; the built-in browser pane is not. |
 
-**Running it:** API `http://localhost:5080` (`dotnet run --project src/Mostrar.Api --launch-profile http` from backend), front end `http://localhost:5173` (`npm run dev` from frontend). See docs/guides/setup-for-developers.md.
+**Running it:** API `http://localhost:5080` (`dotnet run --project src/Mostrar.Api --launch-profile http` from backend), front end `http://localhost:5173` (`npm run dev` from frontend). See docs/guides/02-developer-setup.md.
 
 ---
 
@@ -99,6 +100,7 @@ Not done in 0.5, on purpose:
 - **Vite's file watcher sometimes misses a second quick save** to the same file and keeps serving the old copy ("useState is not defined" in the browser while tests pass). `touch` the file (or restart `npm run dev`) and reload.
 - To check screens without using the owner's wizard run: start the API with `Setup__DataPath` set to a temp folder and `Setup__Key` set, POST `/api/setup/complete` into a throwaway database, then delete that database and folder afterwards.
 - Lock counters and "last sign-in" are written with `ExecuteUpdateAsync` (no audit row, no Version bump) on purpose. Refresh tokens are a plain, non-audited table.
+- **Authorization handlers are created for every request**, even on an install with no database yet. Anything they need from the database must be resolved lazily (PermissionService takes `IServiceProvider`), or setup and /health return 500.
 - Chrome (owner's) is maximised, so `resize_window` cannot reach phone width there: show the page in a 375 px iframe instead, or use the built-in browser's mobile preset.
 
 ---

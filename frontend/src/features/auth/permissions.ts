@@ -1,0 +1,91 @@
+import { useQuery } from '@tanstack/react-query'
+import { apiFetch } from '../../shared/api/http'
+
+/** The columns of the permission grid (spec §2.4). */
+export type PermissionAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'export' | 'print'
+
+export type DataScope = 'Own' | 'Branch' | 'All'
+
+/**
+ * Screen keys, the same as the API's Application/Permissions.cs. One row per screen (task 0.6).
+ * Keep both lists in step.
+ */
+export const SCREENS = {
+  dashboard: 'dashboard',
+  leads: 'crm.lead',
+  followUps: 'crm.followup',
+  customers: 'crm.customer',
+  siteDesigns: 'design.site',
+  siteDesignBackdrops: 'design.backdrop',
+  siteDesignLibraries: 'design.library',
+  quotations: 'sales.quotation',
+  orders: 'sales.order',
+  jobCards: 'production.jobcard',
+  productionBoard: 'production.board',
+  materials: 'inventory.material',
+  purchaseOrders: 'purchase.order',
+  goodsReceipts: 'purchase.receipt',
+  dispatch: 'dispatch.delivery',
+  invoices: 'billing.invoice',
+  receipts: 'billing.receipt',
+  outstanding: 'billing.outstanding',
+  supplierBills: 'billing.supplierbill',
+  expenses: 'billing.expense',
+  products: 'catalogue.product',
+  website: 'website.showcase',
+  reports: 'reports',
+  settingsCompany: 'settings.company',
+  settingsUsers: 'settings.users',
+  settingsNumbering: 'settings.numbering',
+  settingsMasters: 'settings.masters',
+  settingsWorkflow: 'settings.workflow',
+} as const
+
+export type ScreenKey = (typeof SCREENS)[keyof typeof SCREENS]
+
+/** API: PermissionsView (GET /api/auth/permissions). Full access arrives already expanded. */
+export interface Permissions {
+  isSuperAdmin: boolean
+  isFullAccess: boolean
+  canSeeCost: boolean
+  maxDiscountPercent: number | null
+  poApprovalLimit: number | null
+  screens: Partial<Record<string, { actions: PermissionAction[]; scope: DataScope }>>
+}
+
+export const PERMISSIONS_KEY = ['permissions'] as const
+
+export const getPermissions = (signal?: AbortSignal) => apiFetch<Permissions>('/api/auth/permissions', { signal })
+
+/**
+ * The signed-in user's permissions. Checked again every minute and when the window gets focus,
+ * so a change the Owner makes shows up without signing in again. The API checks every call anyway.
+ */
+export function usePermissions() {
+  return useQuery({
+    queryKey: PERMISSIONS_KEY,
+    queryFn: ({ signal }) => getPermissions(signal),
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+  })
+}
+
+/** True when the permissions allow the action on the screen. */
+export function can(permissions: Permissions | undefined, screen: string, action: PermissionAction = 'view'): boolean {
+  return permissions?.screens[screen]?.actions.includes(action) ?? false
+}
+
+/** Where a person lands: the dashboard, or System for our Super Admin (who has no business pages). */
+export function useHomePath(): string {
+  const { data } = usePermissions()
+  return data?.isSuperAdmin ? '/system' : '/'
+}
+
+/**
+ * Hides buttons and menu items the user cannot use: `usePermission(SCREENS.leads, 'create')`.
+ * Hiding is not security: the API checks again (CLAUDE.md).
+ */
+export function usePermission(screen: string, action: PermissionAction = 'view'): boolean {
+  const { data } = usePermissions()
+  return can(data, screen, action)
+}

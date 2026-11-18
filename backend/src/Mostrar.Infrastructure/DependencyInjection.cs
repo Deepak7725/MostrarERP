@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Mostrar.Application.Abstractions;
 using Mostrar.Application.Auth;
+using Mostrar.Application.Authorization;
 using Mostrar.Application.Search;
 using Mostrar.Application.Setup;
 using Mostrar.Infrastructure.Identity;
@@ -42,6 +43,9 @@ public static class DependencyInjection
 
         // Sign-in (task 0.5). The API adds the access-token issuer, the cookies and the signed-in user.
         services.AddScoped<IAuthService, AuthService>();
+
+        // Permissions (task 0.6): the signed-in user's roles, combined, loaded once per request.
+        services.AddScoped<ICurrentPermissions, PermissionService>();
 
         services.TryAddSingleton<IClock>(SystemClock.Instance);
         services.TryAddScoped<ICurrentUser>(_ => SystemCurrentUser.Instance);

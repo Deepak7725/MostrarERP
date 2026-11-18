@@ -14,6 +14,9 @@ public static class AuthPolicies
     /// Every other endpoint uses the default policy, which also requires the first-login password change to be done.
     /// </summary>
     public const string SignedIn = "SignedIn";
+
+    /// <summary>Our team only (System screens, task 0.12). Client users get 403.</summary>
+    public const string SuperAdmin = "SuperAdmin";
 }
 
 public static class AuthSetup
@@ -52,10 +55,16 @@ public static class AuthSetup
             .RequireAuthenticatedUser()
             .RequireAssertion(context => !context.User.HasClaim(c => c.Type == AuthClaims.MustChangePassword))
             .Build();
+        var superAdmin = new AuthorizationPolicyBuilder(ready).RequireClaim(AuthClaims.SuperAdmin, "1").Build();
         services.AddAuthorizationBuilder()
             .AddPolicy(AuthPolicies.SignedIn, signedIn)
+            .AddPolicy(AuthPolicies.SuperAdmin, superAdmin)
             .SetDefaultPolicy(ready)
             .SetFallbackPolicy(ready);
+
+        // Permissions (task 0.6): [HasPermission(screen, action)] on endpoints, and cost fields hidden without See cost.
+        services.AddScoped<IAuthorizationHandler, HasPermissionHandler>();
+        services.AddScoped<CostVisibilityFilter>();
 
         return services;
     }

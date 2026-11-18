@@ -8,7 +8,7 @@ One web app (CRM + ERP) for Mostrar Pack, a jewellery-display and packaging make
 | Doc | Use it for |
 |---|---|
 | [HANDOFF.md](HANDOFF.md) | **Start here in every new chat:** where the build is, decisions already made, how the owner wants to work, known pitfalls |
-| [docs/guides/](docs/guides/) | Setup for users, setup for developers, user manual with screenshots. **Update them in every task.** |
+| [docs/guides/](docs/guides/) | 01 Installation guide (first-time setup on the server), 02 Developer setup, 03 User manual, with screenshots. **Update them in every task.** |
 | [docs/01-project-brief.md](docs/01-project-brief.md) | Goals, users, scope, tech decisions, phases |
 | [docs/02-process-map.md](docs/02-process-map.md) | The flow, every status, alerts, who does what |
 | [docs/03-modules-spec.md](docs/03-modules-spec.md) | Screens, fields and rules per module. **This is the build reference.** |
@@ -137,9 +137,10 @@ Each migrations project has its own `IDesignTimeDbContextFactory` that sets its 
 - **Validation:** FluentValidation on every input DTO. Errors are returned as RFC 7807 `ProblemDetails`, with field errors the UI can show beside the field.
 - **Errors:** services throw the exceptions in `Application/Errors` (`NotFoundException` 404, `InputValidationException` 400 with field errors, `ConflictException` 409, `BusinessRuleException` 422). `Api/Errors/AppExceptionHandler` turns them into ProblemDetails with a `traceId`; a stale `Version` (`DbUpdateConcurrencyException`) becomes 409. Anything else is a 500 that never shows internal details.
 - **Permissions:**
-  - Every endpoint has `[HasPermission("crm.lead.create")]`. Permission keys are defined once in `Application/Permissions.cs` and seeded into the database.
-  - **Data scope** (Own / Branch / All) is applied in queries through one shared helper.
-  - Cost fields are removed from DTOs when the user lacks "See cost".
+  - Every endpoint has `[HasPermission(Permissions.Leads, PermissionActions.Create)]` (key "crm.lead.create"). Screens (one row per screen) and the default role grids are defined once in `Application/Permissions.cs`; setup seeds them (`RoleSeeder`). Super Admin pages use `[Authorize(Policy = AuthPolicies.SuperAdmin)]`.
+  - **Data scope** (Own / Branch / All, set per screen) is applied in queries through one shared helper: `query.WithinScope(permissions, Permissions.Leads)` (`Application/Authorization/DataScopeQuery`). Records with a responsible person implement `IAssignable`.
+  - Cost fields: mark DTO properties `[CostField]`; they are left out of the JSON when the user lacks "See cost".
+  - Permissions are read per request through `ICurrentPermissions` (not stored in the token), so a role change applies at the next request. Two roles: the most generous wins. The Owner role is `IsFullAccess` and cannot be changed.
 - **Base classes** (`Domain/Common`): business records inherit `CompanyEntity` (documents: `BranchEntity`); platform records that belong to no company inherit `AuditableEntity`. They bring Id, stamps, soft delete and `Version`. Stamps have private setters; only the save pipeline sets them.
 - **Global query filters** (named, EF 10): `AppDbContext.CompanyFilter` (only the current user's company) and `AppDbContext.SoftDeleteFilter` (hide deleted rows), applied automatically to every type implementing `ICompanyOwned` / `ISoftDeletable`. Never bypass them except in Super Admin system screens, and then only the one you need: `IgnoreQueryFilters([AppDbContext.CompanyFilter])`.
 - **Current user:** `ICurrentUser` (user, company, branch, Super Admin). In the API it is `HttpCurrentUser`, read from the access token's claims; outside a request (and before sign-in) it is "nobody" and sees no company data. Tests use `TestUser`.
@@ -167,8 +168,8 @@ Each migrations project has its own `IDesignTimeDbContextFactory` that sets its 
   - Every screen must pass the quality bar in section 8 of the design doc (light and dark, 375–1440 px, keyboard, loading/empty/error states).
 - **Forms** use React Hook Form + Zod, showing the server's field errors from ProblemDetails.
 - **Permissions:**
-  - `usePermission('crm.lead.create')` hides buttons and menu items the user cannot use.
-  - The menu is built from the user's permissions.
+  - `usePermission(SCREENS.leads, 'create')` hides buttons the user cannot use (`features/auth/permissions.ts`, same screen keys as the API).
+  - The menu is built from the user's permissions (`canOpen` in `app/nav.ts`); every page sits behind `ScreenGate`, which shows "You don't have access to this page".
   - Hiding is not security: the API checks again.
 - **Formatting:**
   - Money uses the shared `formatINR` helper (₹, en-IN grouping, 2 decimals).

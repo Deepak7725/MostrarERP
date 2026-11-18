@@ -76,6 +76,7 @@ Field notes: `*` = required. "Lookup" = picked from a Settings list (master). Mo
 - **Max discount %** without approval.
 - **PO approval limit** (₹).
 - Actions: copy role, and compare two roles side by side.
+- Decided 18 Nov 2026 (task 0.6): the grid has **one row per screen** (about 30 rows, Settings split into 5 sections: company & branches, users & roles, numbering, tax & lists, workflow & templates), each with its **own data scope**. A user with **two roles gets the most generous** of each (actions added up, widest scope, See cost if any role has it, highest limits). The **Owner role is full access and cannot be changed**. "Branch" scope = the user's default branch plus their allowed branches. A page the user may not view shows "You don't have access to this page. Ask your Owner." The **Super Admin sees System pages only**, never business data.
 
 Default roles created at setup:
 

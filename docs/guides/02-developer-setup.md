@@ -1,4 +1,4 @@
-# Mostrar ERP: Set up a development PC
+# Mostrar ERP: Developer setup (a development PC)
 
 | | |
 |---|---|
@@ -80,7 +80,7 @@ dotnet run --project src/Mostrar.Api --launch-profile http
 npm run dev
 ```
 
-Open **http://localhost:5173**. The first time, it shows the **setup wizard**. Use the setup key printed in the API window and follow [setup-for-users.md](setup-for-users.md). On a dev PC, SQL Server with **Windows login**, server `localhost`, is the easiest choice.
+Open **http://localhost:5173**. The first time, it shows the **setup wizard**. Use the setup key printed in the API window and follow the [installation guide](01-installation-guide.md). On a dev PC, SQL Server with **Windows login**, server `localhost`, is the easiest choice.
 
 After setup, every page except `/setup` and `/login` needs a signed-in user. Sign in as the Owner (email or mobile number); the first sign-in asks for a new password. The Super Admin you created signs in on the same page.
 
@@ -152,7 +152,18 @@ The defaults are the decided values. Change them in the `Auth` config section on
 
 **Production must use HTTPS**: the cookies are marked `Secure` whenever the request arrives over HTTPS.
 
-## 10. Good to know
+## 10. Permissions (task 0.6)
+
+| What | How |
+|---|---|
+| The list | `backend/src/Mostrar.Application/Permissions.cs`: one row per screen (key such as `crm.lead`, its columns, whether it has a data scope) and the Salesperson / Accounts starting rights. The front end uses the same keys in `frontend/src/features/auth/permissions.ts` (`SCREENS`) and `app/nav.ts`. Keep them in step. |
+| Protect an endpoint | `[HasPermission(Permissions.Leads, PermissionActions.Create)]`. Not signed in = 401, not allowed = 403. Our team's pages: `[Authorize(Policy = AuthPolicies.SuperAdmin)]`. |
+| Data scope in a list | `query.WithinScope(await currentPermissions.GetAsync(ct), Permissions.Leads)`. Own = created by or assigned to the user (`IAssignable`), Branch = default plus allowed branches, All = no filter. |
+| Cost fields | Put `[CostField]` on DTO properties such as cost price; they are left out of the JSON for roles without See cost. |
+| Screens | `usePermission(SCREENS.leads, 'create')` to hide a button. Each page is wrapped in `ScreenGate`; the menu is filtered with `canOpen`. |
+| Rules decided | Two roles: most generous wins. Owner role = full access, fixed. Super Admin: System pages only. A role change applies at the user's next request (permissions are read per request, not stored in the token). |
+
+## 11. Good to know
 
 | Topic | Note |
 |---|---|

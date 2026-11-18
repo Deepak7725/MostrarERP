@@ -1,0 +1,151 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { SidebarNav } from '../../app/shell/SidebarNav'
+import { PERMISSIONS_KEY, SCREENS, type DataScope, type PermissionAction, type Permissions } from './permissions'
+import { ScreenGate } from './ScreenGate'
+
+// The starting rights from the API's Application/Permissions.cs (spec §2.4), as /api/auth/permissions sends them.
+const grant = (actions: PermissionAction[], scope: DataScope = 'All') => ({ actions, scope })
+
+const base = { isSuperAdmin: false, isFullAccess: false, canSeeCost: false, maxDiscountPercent: 0, poApprovalLimit: 0 }
+
+const salesperson: Permissions = {
+  ...base,
+  maxDiscountPercent: 5,
+  screens: {
+    [SCREENS.dashboard]: grant(['view'], 'Own'),
+    [SCREENS.leads]: grant(['view', 'create', 'edit'], 'Own'),
+    [SCREENS.followUps]: grant(['view', 'create', 'edit'], 'Own'),
+    [SCREENS.customers]: grant(['view', 'create', 'edit'], 'Own'),
+    [SCREENS.siteDesigns]: grant(['view', 'create', 'edit'], 'Own'),
+    [SCREENS.siteDesignBackdrops]: grant(['create']),
+    [SCREENS.siteDesignLibraries]: grant(['view']),
+    [SCREENS.quotations]: grant(['view', 'create', 'edit', 'print'], 'Own'),
+    [SCREENS.orders]: grant(['view', 'create', 'edit'], 'Own'),
+    [SCREENS.jobCards]: grant(['view'], 'Own'),
+    [SCREENS.productionBoard]: grant(['view'], 'Own'),
+    [SCREENS.dispatch]: grant(['view'], 'Own'),
+    [SCREENS.invoices]: grant(['view'], 'Own'),
+    [SCREENS.receipts]: grant(['view'], 'Own'),
+    [SCREENS.outstanding]: grant(['view'], 'Own'),
+    [SCREENS.products]: grant(['view']),
+    [SCREENS.reports]: grant(['view'], 'Own'),
+  },
+}
+
+const accounts: Permissions = {
+  ...base,
+  canSeeCost: true,
+  screens: {
+    [SCREENS.dashboard]: grant(['view']),
+    [SCREENS.leads]: grant(['view']),
+    [SCREENS.followUps]: grant(['view']),
+    [SCREENS.customers]: grant(['view']),
+    [SCREENS.siteDesigns]: grant(['view']),
+    [SCREENS.quotations]: grant(['view']),
+    [SCREENS.orders]: grant(['view']),
+    [SCREENS.materials]: grant(['view']),
+    [SCREENS.purchaseOrders]: grant(['view']),
+    [SCREENS.goodsReceipts]: grant(['view']),
+    [SCREENS.dispatch]: grant(['view']),
+    [SCREENS.invoices]: grant(['view', 'create', 'edit', 'delete', 'export', 'print']),
+    [SCREENS.receipts]: grant(['view', 'create', 'edit', 'delete', 'export', 'print']),
+    [SCREENS.outstanding]: grant(['view', 'export', 'print']),
+    [SCREENS.supplierBills]: grant(['view', 'create', 'edit', 'delete', 'export']),
+    [SCREENS.expenses]: grant(['view', 'create', 'edit', 'delete', 'export']),
+    [SCREENS.products]: grant(['view']),
+    [SCREENS.reports]: grant(['view']),
+  },
+}
+
+const owner: Permissions = {
+  ...base,
+  isFullAccess: true,
+  canSeeCost: true,
+  maxDiscountPercent: null,
+  poApprovalLimit: null,
+  screens: Object.fromEntries(Object.values(SCREENS).map((key) => [key, grant(['view'])])),
+}
+
+const superAdmin: Permissions = { ...base, isSuperAdmin: true, screens: {} }
+
+beforeEach(() => {
+  // Nothing should reach the network: the permissions are already in the cache.
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 500 })))
+})
+afterEach(() => vi.unstubAllGlobals())
+
+function renderWith(permissions: Permissions, path: string, routes: Parameters<typeof createMemoryRouter>[0]) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  queryClient.setQueryData(PERMISSIONS_KEY, permissions)
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
+    </QueryClientProvider>,
+  )
+}
+
+function menuFor(permissions: Permissions): string[] {
+  renderWith(permissions, '/', [{ path: '*', element: <SidebarNav /> }])
+  const menu = screen.getByRole('navigation', { name: 'Main' })
+  return within(menu)
+    .getAllByRole('link')
+    .map((link) => link.textContent ?? '')
+}
+
+describe('menu by role (task 0.6)', () => {
+  it('Salesperson sees sales screens and nothing of purchase, expenses, website or settings', () => {
+    const menu = menuFor(salesperson)
+    expect(menu).toEqual([
+      'Dashboard', 'Leads', 'Follow-ups', 'Customers', 'Site designs', 'Quotations', 'Orders',
+      'Job cards', 'Production board', 'Dispatch', 'Invoices', 'Receipts', 'Outstanding', 'Products', 'Reports',
+    ])
+  })
+
+  it('Accounts sees finance in full and no production', () => {
+    const menu = menuFor(accounts)
+    expect(menu).toContain('Expenses')
+    expect(menu).toContain('Materials')
+    expect(menu).not.toContain('Job cards')
+    expect(menu).not.toContain('Settings')
+    expect(menu).not.toContain('Website showcase')
+  })
+
+  it('Owner sees every business page and Settings, but not System', () => {
+    const menu = menuFor(owner)
+    expect(menu).toContain('Settings')
+    expect(menu).toContain('Website showcase')
+    expect(menu).not.toContain('System')
+    expect(menu).toHaveLength(22)
+  })
+
+  it('Super Admin sees System only', () => {
+    expect(menuFor(superAdmin)).toEqual(['System'])
+  })
+})
+
+describe('ScreenGate', () => {
+  const item = { path: '/materials', screens: [SCREENS.materials] }
+
+  it('shows the page to someone allowed to view it', () => {
+    renderWith(accounts, '/materials', [{ path: '/materials', element: <ScreenGate item={item}>Materials page</ScreenGate> }])
+    expect(screen.getByText('Materials page')).toBeInTheDocument()
+  })
+
+  it('shows "no access" to anyone else, even when opened from a link', () => {
+    renderWith(salesperson, '/materials', [{ path: '/materials', element: <ScreenGate item={item}>Materials page</ScreenGate> }])
+    expect(screen.queryByText('Materials page')).not.toBeInTheDocument()
+    expect(screen.getByText("You don't have access to this page")).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to the dashboard' })).toHaveAttribute('href', '/')
+  })
+
+  it('sends the Super Admin from the dashboard to System', () => {
+    renderWith(superAdmin, '/', [
+      { path: '/', element: <ScreenGate item={{ path: '/', screens: [SCREENS.dashboard] }}>Dashboard</ScreenGate> },
+      { path: '/system', element: <p>System page</p> },
+    ])
+    expect(screen.getByText('System page')).toBeInTheDocument()
+  })
+})

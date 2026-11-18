@@ -48,6 +48,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+
+    public DbSet<UserBranch> UserBranches => Set<UserBranch>();
+
     public DbSet<TaxRate> TaxRates => Set<TaxRate>();
 
     public DbSet<MasterItem> MasterItems => Set<MasterItem>();

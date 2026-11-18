@@ -4,9 +4,9 @@
 |---|---|
 | Who this is for | Mostrar's staff: Owner, Salesperson, Accounts |
 | Version | Grows with every build task. Each finished task adds its screens here. |
-| Last updated | 18 Nov 2026 (after task 0.5) |
+| Last updated | 18 Nov 2026 (after task 0.6) |
 
-> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, and the app's layout, menu, light and dark mode and phone view. The business modules (leads, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
+> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, and the app's layout, menu, light and dark mode and phone view. The business modules (leads, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
 
 ---
 
@@ -69,7 +69,39 @@ Click the **round initials** at the top right. The menu shows your name, your ro
 
 ---
 
-## 2. The screen at a glance
+## 2. What you can see: roles
+
+Every person has one or more **roles**. The role decides which pages appear in your menu, what you can do on them, and whose records you see. The app starts with three roles:
+
+| Role | Sees and does |
+|---|---|
+| **Owner** | Everything, including Settings. The Owner role always has full access and cannot be changed, so nobody can lock the business out by mistake. |
+| **Salesperson** | Leads, follow-ups, customers, site designs, quotations (with up to **5% discount** without approval) and orders: can add and edit **their own** records. Can look at their own job cards, dispatches, invoices, receipts and reports, and at products **without cost prices**. No purchase, expenses, website or Settings. |
+| **Accounts** | Invoices, receipts, outstanding, supplier bills and expenses in full. Can look at everything else in sales and purchase (all records, with cost prices). No production or Settings. |
+
+**Your menu shows only your pages.** For example, a salesperson's menu:
+
+![A salesperson's menu](images/perm-1-salesperson-menu.jpg)
+
+**"Own" records** are the ones you created or that are assigned to you. A role can also see a **Branch** (your branch and any other branches you are allowed) or **All** records.
+
+**Someone with two roles** gets everything either role allows: for example a person who is both Salesperson and Accounts can add leads *and* see all of them, with cost prices.
+
+### If you open a page you are not allowed to see
+For example, from a link a colleague sent you. The app says so and offers a way back:
+
+![No access](images/perm-2-no-access.jpg)
+
+Ask your Owner if you need that page. The Owner will be able to change what each role can do in *Settings → Users & roles* (task 0.8); a change applies straight away, with no need to sign in again.
+
+### Our support team (Super Admin)
+Our team's login sees only the **System** pages (and the component showcase). It never sees Mostrar's business records.
+
+![Super Admin sees System only](images/perm-3-super-admin.jpg)
+
+---
+
+## 3. The screen at a glance
 
 ![The app on a desktop](images/app-ui-kit-light.jpg)
 
@@ -87,7 +119,7 @@ Click the **panel icon** at the top left of the top bar. The menu shrinks to ico
 
 ---
 
-## 3. Light and dark mode
+## 4. Light and dark mode
 
 Click the **monitor / sun / moon** button in the top bar:
 - **Monitor**: follows your computer's setting (default)
@@ -98,7 +130,7 @@ Click the **monitor / sun / moon** button in the top bar:
 
 ---
 
-## 4. On a phone
+## 5. On a phone
 
 The app works on a phone. Tap **☰** (top left) to open the menu, then tap a page.
 
@@ -110,7 +142,7 @@ The app works on a phone. Tap **☰** (top left) to open the menu, then tap a pa
 
 ---
 
-## 5. Lists and tables (how they will work in every module)
+## 6. Lists and tables (how they will work in every module)
 
 ![A list with search, filters, export and paging](images/app-table.jpg)
 
@@ -119,13 +151,13 @@ The app works on a phone. Tap **☰** (top left) to open the menu, then tap a pa
 - **Bottom bar:** how many rows there are, rows per page, and next and previous page.
 - **Status badges:** grey = draft or new, navy = sent or in progress, amber = waiting or due soon, green = done or paid, red = late, overdue or cancelled, gold = featured.
 
-## 6. Windows that pop up (dialogs)
+## 7. Windows that pop up (dialogs)
 
 ![A dialog](images/app-dialog.jpg)
 
 The first box is ready to type in. **Esc** or **×** closes the window without saving. Buttons that can't be undone are red and say exactly what they do (for example "Cancel invoice").
 
-## 7. Using the keyboard
+## 8. Using the keyboard
 - **Tab** moves to the next box or button; **Shift+Tab** goes back.
 - The first **Tab** on any page shows **Skip to content**, which jumps past the menu.
 
@@ -133,9 +165,9 @@ The first box is ready to type in. **Esc** or **×** closes the window without s
 
 ---
 
-## 8. First-time setup (done once, by our team)
+## 9. First-time setup (done once, by our team)
 
-The very first time the app is opened, it shows the setup wizard instead. See [setup-for-users.md](setup-for-users.md).
+The very first time the app is opened, it shows the setup wizard instead. See the [installation guide](01-installation-guide.md).
 
 ---
 
@@ -143,7 +175,7 @@ The very first time the app is opened, it shows the setup wizard instead. See [s
 
 | Task | What you will be able to do |
 |---|---|
-| 0.6 – 0.8 | Owner: add users, give them roles, choose what each role can see and do |
+| 0.8 | Owner: add users, give them roles, change what each role can see and do (copy and compare roles) |
 | 0.7, 0.10, 0.11 | Owner: company details, branches, GST rates, lists, production stages, message templates |
 | 1.2 – 1.4 | Sales: leads, follow-ups, customers |
 | D.1 – D.9 | Sales: the 3D Site designer in the customer's shop |

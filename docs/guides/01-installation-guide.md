@@ -1,4 +1,4 @@
-# Mostrar ERP: First-time setup (for the person installing the app)
+# Mostrar ERP: Installation guide (first-time setup)
 
 | | |
 |---|---|
@@ -104,7 +104,7 @@ Check everything, then click **Finish setup**. It takes up to a minute.
 
 ![Review step](images/setup-6-review.jpg)
 
-When it says **Setup is complete**, click **Go to sign in**. Sign in as the **Owner** (email or mobile number, and the temporary password you chose). The app then asks the Owner to choose their own password before anything else opens; see *Signing in* in the [user manual](user-manual.md).
+When it says **Setup is complete**, click **Go to sign in**. Sign in as the **Owner** (email or mobile number, and the temporary password you chose). The app then asks the Owner to choose their own password before anything else opens; see *Signing in* in the [user manual](03-user-manual.md).
 
 (The picture below is from before sign-in existed: its button then read *Open the app*.)
 

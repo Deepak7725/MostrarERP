@@ -6,6 +6,7 @@ using Mostrar.Application.Setup;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Masters;
 using Mostrar.Domain.Organisation;
+using Mostrar.Infrastructure.Identity;
 using Mostrar.Infrastructure.Persistence;
 
 namespace Mostrar.Infrastructure.Setup;
@@ -106,12 +107,8 @@ public sealed partial class SetupService(
         var headOffice = new Branch(company.Id, "Head office", "HO");
         db.Branches.Add(headOffice);
 
-        // The three roles at go-live (brief §4.2). Permissions are filled in by task 0.6.
-        var owner = new Role(company.Id, Role.Owner, "Full access to the company's data and settings.", isSystem: true);
-        db.Roles.AddRange(
-            owner,
-            new Role(company.Id, Role.Salesperson, "Leads, follow-ups, customers, quotations and orders; own records by default.", isSystem: true),
-            new Role(company.Id, Role.Accounts, "Invoices, receipts, outstanding, supplier bills and expenses.", isSystem: true));
+        // The three roles at go-live (brief §4.2) with their starting rights (spec §2.4, task 0.6).
+        var owner = (await RoleSeeder.SeedDefaultRolesAsync(db, company.Id, cancellationToken).ConfigureAwait(false))[Role.Owner];
 
         // GST 2.0 rates active; 12% and 28% kept but switched off for old documents (decided 18 Nov 2026).
         db.TaxRates.AddRange(

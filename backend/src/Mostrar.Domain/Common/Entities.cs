@@ -35,6 +35,15 @@ public interface IBranchOwned
     long? BranchId { get; }
 }
 
+/// <summary>
+/// A record with a person responsible for it (for example the salesperson on a lead). "Own" data scope shows
+/// records the user created or that are assigned to them.
+/// </summary>
+public interface IAssignable
+{
+    long? AssignedToId { get; }
+}
+
 /// <summary>Leave a property out of the audit log (for example a password hash).</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class NotAuditedAttribute : Attribute;

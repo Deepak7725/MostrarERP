@@ -1,0 +1,165 @@
+using Mostrar.Domain.Identity;
+using static Mostrar.Domain.Identity.PermissionActions;
+
+namespace Mostrar.Application;
+
+/// <summary>
+/// The permission list (spec §2.4, task 0.6). Defined once here and used everywhere: endpoints say
+/// <c>[HasPermission(Permissions.Leads, PermissionActions.Create)]</c>, the front end's menu uses the same screen keys
+/// (frontend/src/app/nav.ts), and the role grid (task 0.8) is built from <see cref="Screens"/>.
+/// One row per screen, with its own data scope (decided 18 Nov 2026). A permission key is "screen.action",
+/// for example "crm.lead.create".
+/// </summary>
+public static class Permissions
+{
+    // Screen keys (the row ids). Keep in step with nav.ts.
+    public const string Dashboard = "dashboard";
+    public const string Leads = "crm.lead";
+    public const string FollowUps = "crm.followup";
+    public const string Customers = "crm.customer";
+    public const string SiteDesigns = "design.site";
+    public const string SiteDesignBackdrops = "design.backdrop";
+    public const string SiteDesignLibraries = "design.library";
+    public const string Quotations = "sales.quotation";
+    public const string Orders = "sales.order";
+    public const string JobCards = "production.jobcard";
+    public const string ProductionBoard = "production.board";
+    public const string Materials = "inventory.material";
+    public const string PurchaseOrders = "purchase.order";
+    public const string GoodsReceipts = "purchase.receipt";
+    public const string Dispatch = "dispatch.delivery";
+    public const string Invoices = "billing.invoice";
+    public const string Receipts = "billing.receipt";
+    public const string Outstanding = "billing.outstanding";
+    public const string SupplierBills = "billing.supplierbill";
+    public const string Expenses = "billing.expense";
+    public const string Products = "catalogue.product";
+    public const string Website = "website.showcase";
+    public const string Reports = "reports";
+    public const string SettingsCompany = "settings.company";
+    public const string SettingsUsers = "settings.users";
+    public const string SettingsNumbering = "settings.numbering";
+    public const string SettingsMasters = "settings.masters";
+    public const string SettingsWorkflow = "settings.workflow";
+
+    private const PermissionActions Crud = View | Create | Edit | Delete;
+
+    /// <summary>Every row of the grid, in menu order, with the columns that make sense for it.</summary>
+    public static IReadOnlyList<PermissionScreen> Screens { get; } =
+    [
+        new(Dashboard, "Overview", "Dashboard", View, Scoped: true),
+
+        new(Leads, "Sales", "Leads", Crud | Export, Scoped: true),
+        new(FollowUps, "Sales", "Follow-ups", Crud, Scoped: true),
+        new(Customers, "Sales", "Customers", Crud | Export, Scoped: true),
+        new(SiteDesigns, "Sales", "Site designs", Crud | Print, Scoped: true),
+        new(SiteDesignBackdrops, "Sales", "Site designs: add backdrops", Create, Scoped: false),
+        new(SiteDesignLibraries, "Sales", "Site designer libraries (props, palette, themes)", Crud, Scoped: false),
+        new(Quotations, "Sales", "Quotations", Crud | Approve | Export | Print, Scoped: true),
+        new(Orders, "Sales", "Orders", Crud | Export | Print, Scoped: true),
+
+        new(JobCards, "Operations", "Job cards", Crud | Print, Scoped: true),
+        new(ProductionBoard, "Operations", "Production board", View | Edit, Scoped: true),
+        new(Materials, "Operations", "Materials", Crud | Export, Scoped: false),
+        new(PurchaseOrders, "Operations", "Purchase orders", Crud | Approve | Export | Print, Scoped: true),
+        new(GoodsReceipts, "Operations", "Goods receipts", Crud | Print, Scoped: true),
+        new(Dispatch, "Operations", "Dispatch", Crud | Print, Scoped: true),
+
+        new(Invoices, "Finance", "Invoices", Crud | Export | Print, Scoped: true),
+        new(Receipts, "Finance", "Receipts", Crud | Export | Print, Scoped: true),
+        new(Outstanding, "Finance", "Outstanding", View | Export | Print, Scoped: true),
+        new(SupplierBills, "Finance", "Supplier bills", Crud | Export, Scoped: true),
+        new(Expenses, "Finance", "Expenses", Crud | Export, Scoped: true),
+
+        new(Products, "Catalogue & website", "Products", Crud | Export, Scoped: false),
+        new(Website, "Catalogue & website", "Website showcase (Approve = publish)", View | Edit | Approve, Scoped: false),
+
+        new(Reports, "Insights", "Reports", View | Export | Print, Scoped: true),
+
+        new(SettingsCompany, "Settings", "Company, branches and financial years", View | Edit, Scoped: false),
+        new(SettingsUsers, "Settings", "Users, roles and permissions", Crud, Scoped: false),
+        new(SettingsNumbering, "Settings", "Numbering", View | Edit, Scoped: false),
+        new(SettingsMasters, "Settings", "Tax and lists", Crud, Scoped: false),
+        new(SettingsWorkflow, "Settings", "Workflow, templates and notifications", View | Edit, Scoped: false),
+    ];
+
+    private static readonly Dictionary<string, PermissionScreen> ByKey = Screens.ToDictionary(s => s.Key, StringComparer.Ordinal);
+
+    public static PermissionScreen? Find(string screenKey) => ByKey.GetValueOrDefault(screenKey);
+
+    /// <summary>"crm.lead" + Create → "crm.lead.create".</summary>
+    public static string Key(string screenKey, PermissionActions action) =>
+        $"{screenKey}.{action.ToString().ToLowerInvariant()}";
+
+    /// <summary>
+    /// Starting rights of the Salesperson and Accounts roles (spec §2.4 table, spread over screens; approved by the
+    /// owner on 18 Nov 2026). The Owner role is full access and needs no rows. A missing screen means no access.
+    /// </summary>
+    public static IReadOnlyList<DefaultRole> DefaultRoles { get; } =
+    [
+        new(
+            Role.Salesperson,
+            "Leads, follow-ups, customers, site designs, quotations and orders; own records.",
+            CanSeeCost: false,
+            MaxDiscountPercent: 5m,
+            PoApprovalLimit: 0m,
+            [
+                new(Dashboard, View, DataScope.Own),
+                new(Leads, View | Create | Edit, DataScope.Own),
+                new(FollowUps, View | Create | Edit, DataScope.Own),
+                new(Customers, View | Create | Edit, DataScope.Own),
+                new(SiteDesigns, View | Create | Edit, DataScope.Own),
+                new(SiteDesignBackdrops, Create, DataScope.All),
+                new(SiteDesignLibraries, View, DataScope.All),
+                new(Quotations, View | Create | Edit | Print, DataScope.Own),
+                new(Orders, View | Create | Edit, DataScope.Own),
+                new(JobCards, View, DataScope.Own),
+                new(ProductionBoard, View, DataScope.Own),
+                new(Dispatch, View, DataScope.Own),
+                new(Invoices, View, DataScope.Own),
+                new(Receipts, View, DataScope.Own),
+                new(Outstanding, View, DataScope.Own),
+                new(Products, View, DataScope.All),
+                new(Reports, View, DataScope.Own),
+            ]),
+        new(
+            Role.Accounts,
+            "Invoices, receipts, outstanding, supplier bills and expenses; sees everything else read-only.",
+            CanSeeCost: true,
+            MaxDiscountPercent: 0m,
+            PoApprovalLimit: 0m,
+            [
+                new(Dashboard, View, DataScope.All),
+                new(Leads, View, DataScope.All),
+                new(FollowUps, View, DataScope.All),
+                new(Customers, View, DataScope.All),
+                new(SiteDesigns, View, DataScope.All),
+                new(Quotations, View, DataScope.All),
+                new(Orders, View, DataScope.All),
+                new(Materials, View, DataScope.All),
+                new(PurchaseOrders, View, DataScope.All),
+                new(GoodsReceipts, View, DataScope.All),
+                new(Dispatch, View, DataScope.All),
+                new(Invoices, Crud | Export | Print, DataScope.All),
+                new(Receipts, Crud | Export | Print, DataScope.All),
+                new(Outstanding, View | Export | Print, DataScope.All),
+                new(SupplierBills, Crud | Export, DataScope.All),
+                new(Expenses, Crud | Export, DataScope.All),
+                new(Products, View, DataScope.All),
+                new(Reports, View, DataScope.All),
+            ]),
+    ];
+}
+
+/// <summary>One row of the grid: its key, menu group, label, usable columns, and whether it has a data scope.</summary>
+public sealed record PermissionScreen(string Key, string Group, string Label, PermissionActions Actions, bool Scoped);
+
+public sealed record DefaultGrant(string ScreenKey, PermissionActions Actions, DataScope Scope);
+
+public sealed record DefaultRole(
+    string Name,
+    string Description,
+    bool CanSeeCost,
+    decimal? MaxDiscountPercent,
+    decimal? PoApprovalLimit,
+    IReadOnlyList<DefaultGrant> Grants);

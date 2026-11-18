@@ -21,14 +21,14 @@ from docx.shared import Cm, Pt, RGBColor
 
 GUIDES = Path(__file__).resolve().parents[1]
 DOCS = [
-    ("setup-for-users.md", "First-time setup"),
-    ("setup-for-developers.md", "Developer setup"),
-    ("user-manual.md", "User manual"),
+    ("01-installation-guide.md", "Installation guide"),
+    ("02-developer-setup.md", "Developer setup"),
+    ("03-user-manual.md", "User manual"),
 ]
 LINK_NAMES = {
-    "setup-for-users.md": "the guide “First-time setup”",
-    "setup-for-developers.md": "the guide “Developer setup”",
-    "user-manual.md": "the “User manual”",
+    "01-installation-guide.md": "“Installation guide”",
+    "02-developer-setup.md": "the guide “Developer setup”",
+    "03-user-manual.md": "the “User manual”",
 }
 
 NAVY = RGBColor(0x1C, 0x26, 0x38)
