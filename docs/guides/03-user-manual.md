@@ -4,7 +4,7 @@
 |---|---|
 | Who this is for | Mostrar's staff: Owner, Salesperson, Accounts |
 | Version | Grows with every build task. Each finished task adds its screens here. |
-| Last updated | 18 Nov 2026 (after task 0.6) |
+| Last updated | 18 Nov 2026 (after task 0.7) |
 
 > **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, and the app's layout, menu, light and dark mode and phone view. The business modules (leads, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
 
@@ -101,7 +101,52 @@ Our team's login sees only the **System** pages (and the component showcase). It
 
 ---
 
-## 3. The screen at a glance
+## 3. Settings: company and branches
+
+Open **Settings** in the menu (Admin group). Settings has a list of sections on the left; on a phone the list becomes a row of buttons above the section. You see only the sections your role allows (by default only the Owner sees Settings). Sections not built yet say which task brings them.
+
+### Company
+Everything here is printed on quotations, invoices and job cards.
+
+![Settings: company](images/settings-1-company.jpg)
+
+1. Fill in or correct the boxes. Only **Company name** and **State** must be filled.
+   - **State** decides whether invoices show CGST + SGST or IGST.
+   - **GSTIN** is checked as you save: its first two digits must match the state, and its last character must be right.
+   - **PAN** must match characters 3–12 of the GSTIN.
+   - **PIN code** has 6 digits and does not start with 0.
+2. Click **Save company**. The button only works once you have changed something. If a box is wrong, the message appears under that box.
+
+If someone else saved the company while you were editing, the app asks you to reload the page and try again, so nobody's changes are lost.
+
+### Logo, signature and bank accounts
+
+![Logo and bank accounts](images/settings-2-logo-bank.jpg)
+
+- **Logo** and **Signature for prints:** click **Upload** (or **Replace**) and choose a PNG or JPG picture of up to 1 MB. A PNG keeps a see-through background. **Remove** takes it away.
+- **Bank accounts:** click **Add account** and enter the bank, branch, account number (9–18 digits), IFSC (like HDFC0001234) and, if you have one, the UPI ID.
+  - You can add several accounts. The one marked **Printed on documents** appears on invoices and quotations; click **Print this one** on another account to switch.
+  - The first account you add is the printed one. If you remove it, the next account takes over.
+
+### Branches
+
+![Branches](images/settings-4-branches.jpg)
+
+- The list shows every branch with its code, city, state, GSTIN and status. Type in the search box to find a branch by name, code or city.
+- **Add branch** opens a short form:
+
+![Add a branch](images/settings-3-add-branch.jpg)
+
+  - **Branch name** and **Code** must be filled. The code uses letters and numbers only (like HO or TCR) and cannot be used twice.
+  - Choose a **State** and enter a **GSTIN** only if the branch is in another state or registered separately; otherwise leave "Same as company".
+- Click a branch name to edit it. Branches are **switched off, never deleted** (untick **Active**), so old records keep their branch. The last active branch cannot be switched off.
+
+### No financial years
+The app has no financial years to set up. Document numbers simply keep counting (INV/0001, INV/0002 …), and reports use **from** and **to** dates that you choose.
+
+---
+
+## 4. The screen at a glance
 
 ![The app on a desktop](images/app-ui-kit-light.jpg)
 
@@ -119,7 +164,7 @@ Click the **panel icon** at the top left of the top bar. The menu shrinks to ico
 
 ---
 
-## 4. Light and dark mode
+## 5. Light and dark mode
 
 Click the **monitor / sun / moon** button in the top bar:
 - **Monitor**: follows your computer's setting (default)
@@ -130,7 +175,7 @@ Click the **monitor / sun / moon** button in the top bar:
 
 ---
 
-## 5. On a phone
+## 6. On a phone
 
 The app works on a phone. Tap **☰** (top left) to open the menu, then tap a page.
 
@@ -142,7 +187,7 @@ The app works on a phone. Tap **☰** (top left) to open the menu, then tap a pa
 
 ---
 
-## 6. Lists and tables (how they will work in every module)
+## 7. Lists and tables (how they will work in every module)
 
 ![A list with search, filters, export and paging](images/app-table.jpg)
 
@@ -151,13 +196,13 @@ The app works on a phone. Tap **☰** (top left) to open the menu, then tap a pa
 - **Bottom bar:** how many rows there are, rows per page, and next and previous page.
 - **Status badges:** grey = draft or new, navy = sent or in progress, amber = waiting or due soon, green = done or paid, red = late, overdue or cancelled, gold = featured.
 
-## 7. Windows that pop up (dialogs)
+## 8. Windows that pop up (dialogs)
 
 ![A dialog](images/app-dialog.jpg)
 
 The first box is ready to type in. **Esc** or **×** closes the window without saving. Buttons that can't be undone are red and say exactly what they do (for example "Cancel invoice").
 
-## 8. Using the keyboard
+## 9. Using the keyboard
 - **Tab** moves to the next box or button; **Shift+Tab** goes back.
 - The first **Tab** on any page shows **Skip to content**, which jumps past the menu.
 
@@ -165,7 +210,7 @@ The first box is ready to type in. **Esc** or **×** closes the window without s
 
 ---
 
-## 9. First-time setup (done once, by our team)
+## 10. First-time setup (done once, by our team)
 
 The very first time the app is opened, it shows the setup wizard instead. See the [installation guide](01-installation-guide.md).
 
@@ -176,6 +221,6 @@ The very first time the app is opened, it shows the setup wizard instead. See th
 | Task | What you will be able to do |
 |---|---|
 | 0.8 | Owner: add users, give them roles, change what each role can see and do (copy and compare roles) |
-| 0.7, 0.10, 0.11 | Owner: company details, branches, GST rates, lists, production stages, message templates |
+| 0.10, 0.11 | Owner: GST rates, lists, production stages, message templates |
 | 1.2 – 1.4 | Sales: leads, follow-ups, customers |
 | D.1 – D.9 | Sales: the 3D Site designer in the customer's shop |

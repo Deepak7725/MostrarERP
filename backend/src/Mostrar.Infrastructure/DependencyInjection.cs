@@ -47,6 +47,10 @@ public static class DependencyInjection
         // Permissions (task 0.6): the signed-in user's roles, combined, loaded once per request.
         services.AddScoped<ICurrentPermissions, PermissionService>();
 
+        // Settings → Company and Branches (task 0.7).
+        services.AddScoped<Application.Settings.ICompanySettingsService, Settings.CompanySettingsService>();
+        services.AddScoped<Application.Settings.IBranchService, Settings.BranchService>();
+
         services.TryAddSingleton<IClock>(SystemClock.Instance);
         services.TryAddScoped<ICurrentUser>(_ => SystemCurrentUser.Instance);
         services.TryAddSingleton<ITextSearch, TextSearch>();

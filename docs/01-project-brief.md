@@ -83,7 +83,7 @@ The role system stays fully configurable in **Settings → Roles & permissions**
 | # | Module | Main contents |
 |---|---|---|
 | 0 | **Setup & Super Admin** | First-time setup wizard, database choice, company creation, system logs |
-| 1 | **Settings** | Company and branches, users, roles and permissions, numbering series, GST and tax, units, product categories, production stages, lead sources, statuses, document templates, notifications, financial year |
+| 1 | **Settings** | Company and branches, users, roles and permissions, numbering series, GST and tax, units, product categories, production stages, lead sources, statuses, document templates, notifications |
 | 2 | **CRM** | Leads, follow-ups and reminders, customers (jewellers) with their showrooms and contacts, activity history, lead-to-customer conversion |
 | 3 | **Catalogue** | Products and models (busts, trays, stands, boxes) with sizes, finishes, colours, prices, HSN codes and photos |
 | 4 | **Quotation & Design** | Quotations with versions, 3D design files and revisions, customer approval, convert to order |
@@ -114,7 +114,7 @@ Everything below is managed on screens. No developer is needed after go-live.
 | Branches | Coimbatore, Thrissur, Calicut and so on: address, GSTIN if separate, default branch per user |
 | Users | Create, disable and reset password; roles; branch; WhatsApp number |
 | Roles & permissions | The grid in 4.3, copy role, compare roles |
-| Numbering | Prefix and running number per document and financial year, for example `QT/26-27/0001`, `SO/…`, `JC/…`, `INV/…` |
+| Numbering | Prefix and running number per document, for example `QT/0001`, `SO/…`, `JC/…`, `INV/…`. Numbers never restart: there are no financial years in the app (decided 18 Nov 2026); reports use from/to dates. |
 | Tax | GST rates, HSN/SAC codes, place-of-supply rules |
 | Masters (lists) | Units, product categories, finishes, colours, lead sources, lost reasons, payment modes, expense heads |
 | Workflow | Production stages (order, names, standard days), quote validity days, approval rules, discount limits |

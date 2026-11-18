@@ -222,7 +222,7 @@ Exact layouts follow Mostrar's samples (build tasks 1.9, 2.3, 4.1).
 - Buttons start with a verb: "Send on WhatsApp", "Record payment", "Move to finishing".
 - Errors say what happened and what to do: "Mobile number already belongs to Ruby Jewels. Open that lead?"
 - Empty states invite: "No leads yet. Add your first enquiry."
-- Dates are `17-Nov-2026`; money is `₹1,21,422`; document numbers are in mono (`QT/26-27/0118`).
+- Dates are `17-Nov-2026`; money is `₹1,21,422`; document numbers are in mono (`QT/0118`).
 
 ---
 

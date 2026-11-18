@@ -69,4 +69,29 @@ public static class Gstin
 
         return gstin[14] == Chars[(36 - (sum % 36)) % 36];
     }
+
+    /// <summary>
+    /// Trimmed and upper-cased; blank becomes null. Throws when it is not a valid GSTIN or its first two digits
+    /// are not <paramref name="stateCode"/>.
+    /// </summary>
+    public static string? Normalize(string? gstin, string? stateCode)
+    {
+        if (string.IsNullOrWhiteSpace(gstin))
+        {
+            return null;
+        }
+
+        gstin = gstin.Trim().ToUpperInvariant();
+        if (!IsValid(gstin))
+        {
+            throw new ArgumentException("GSTIN is not valid.", nameof(gstin));
+        }
+
+        if (stateCode is null || !gstin.StartsWith(stateCode, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("The GSTIN's first two digits must match the state code.", nameof(gstin));
+        }
+
+        return gstin;
+    }
 }

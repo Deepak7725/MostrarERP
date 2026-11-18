@@ -1,0 +1,63 @@
+import { Navigate, NavLink, useParams } from 'react-router'
+import { Building, Building2, Hash, ListChecks, Users, Workflow, type LucideIcon } from 'lucide-react'
+import { Card, PageHeader, State } from '../../shared/ui'
+import { cx } from '../../shared/lib/cx'
+import { can, SCREENS, usePermissions } from '../auth/permissions'
+import { NoAccessPage } from '../auth/ScreenGate'
+import { BranchesSection } from './BranchesSection'
+import { CompanySection } from './CompanySection'
+import styles from './Settings.module.css'
+
+/** Settings sections (spec §2), in order. Each shows to people who may view its permission row. */
+const SECTIONS: Array<{ slug: string; label: string; screen: string; icon: LucideIcon; task?: string }> = [
+  { slug: 'company', label: 'Company', screen: SCREENS.settingsCompany, icon: Building },
+  { slug: 'branches', label: 'Branches', screen: SCREENS.settingsCompany, icon: Building2 },
+  { slug: 'users', label: 'Users & roles', screen: SCREENS.settingsUsers, icon: Users, task: '0.8' },
+  { slug: 'numbering', label: 'Numbering', screen: SCREENS.settingsNumbering, icon: Hash, task: '0.9' },
+  { slug: 'lists', label: 'Tax & lists', screen: SCREENS.settingsMasters, icon: ListChecks, task: '0.10' },
+  { slug: 'workflow', label: 'Workflow & templates', screen: SCREENS.settingsWorkflow, icon: Workflow, task: '0.11' },
+]
+
+/**
+ * Settings (task 0.7, decided 18 Nov 2026): a side list of sections on the left, the chosen section on the right.
+ * On phones the list becomes a row of chips above the section.
+ */
+export function SettingsPage() {
+  const { section } = useParams()
+  const { data: permissions } = usePermissions()
+  const visible = SECTIONS.filter((s) => can(permissions, s.screen))
+
+  if (!permissions) return null
+  if (visible.length === 0) return <NoAccessPage />
+  if (!section) return <Navigate to={visible[0].slug} replace />
+  const current = SECTIONS.find((s) => s.slug === section)
+
+  return (
+    <>
+      <PageHeader title="Settings" description="Company, branches, users, numbering, tax and every list." />
+      <div className={styles.layout}>
+        <nav aria-label="Settings sections" className={styles.sections}>
+          {visible.map(({ slug, label, icon: Icon }) => (
+            <NavLink key={slug} to={`/settings/${slug}`} className={({ isActive }) => cx(styles.section, isActive && styles.active)}>
+              <Icon size={16} aria-hidden="true" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className={styles.content}>
+          {!current || !can(permissions, current.screen) ? (
+            <NoAccessPage />
+          ) : current.task ? (
+            <Card>
+              <State icon={<current.icon />} title={`${current.label} is coming`} description={`This section is built in task ${current.task} of the build plan.`} />
+            </Card>
+          ) : current.slug === 'company' ? (
+            <CompanySection />
+          ) : (
+            <BranchesSection />
+          )}
+        </div>
+      </div>
+    </>
+  )
+}

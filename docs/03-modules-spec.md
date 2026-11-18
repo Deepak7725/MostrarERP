@@ -26,7 +26,7 @@ Field notes: `*` = required. "Lookup" = picked from a Settings list (master). Mo
 | Permissions | Every screen and API checks `module.action`, for example `crm.lead.create`. Buttons the user cannot use are hidden. The server checks again on every call. |
 | Data scope | Per role and module: **Own** (records assigned to or created by the user), **Branch**, or **All**. |
 | Cost fields | Cost price, margin and supplier rates are shown only to roles with **"See cost"** switched on. |
-| Dates | Stored in UTC, shown in IST as `dd-MMM-yyyy` (for example 17-Nov-2026). Financial year runs April–March. |
+| Dates | Stored in UTC, shown in IST as `dd-MMM-yyyy` (for example 17-Nov-2026). No financial years (decided 18 Nov 2026): reports and filters use from/to dates. |
 | Global | Top bar: global search (customer, lead, mobile, any document number), notifications bell, user menu. |
 | Mobile | Every screen works on a phone. The production board and follow-up list are designed phone-first. |
 | Look and feel | Every screen follows [05-design-system.md](05-design-system.md): the tokens, the shared components, the page patterns (list, detail, form, dashboard) and the status → badge mapping. Light and dark themes. |
@@ -105,9 +105,8 @@ Default roles created at setup:
 |---|---|
 | Document type\* | Fixed list |
 | Branch | Blank = all branches share one series |
-| Format\* | Tokens: `{PREFIX}` `{FY}` `{BR}` `{SEQ:4}`. Example: `QT/{FY}/{SEQ:4}` gives `QT/26-27/0001` |
+| Format\* | Tokens: `{PREFIX}` `{BR}` `{SEQ:4}`. Example: `QT/{SEQ:4}` gives `QT/0001`. Numbers never restart (no financial years, decided 18 Nov 2026). |
 | Next number\* | Editable only by Owner, never lower than the last used number |
-| Reset each financial year | Yes/No |
 
 **2.6 Tax**: GST rates (0, 5, 12, 18, 28%, editable), HSN/SAC codes with a default rate, rounding rule (invoice total to nearest rupee).
 
@@ -139,7 +138,7 @@ Each item has a name\*, code, sort order and active flag. Items in use cannot be
 
 **2.10 Notifications**: for each alert in the process map, section 8: on/off, who receives it (roles or users), channels (in-app always; email and WhatsApp link optional), and timing (days before or after).
 
-**2.11 Financial years**: start date, end date, current flag. A closed year blocks new documents dated in it (Owner can reopen).
+**2.11 Financial years**: none (decided 18 Nov 2026). Document numbers run on without restarting, and reports use from/to dates.
 
 **2.12 Website**
 
@@ -407,7 +406,7 @@ Each item has a name\*, code, sort order and active flag. Items in use cannot be
 
 | Field | Notes |
 |---|---|
-| Invoice no.\*, Date\* | No. from the numbering series, per financial year |
+| Invoice no.\*, Date\* | No. from the numbering series (never restarts) |
 | Customer\*, Billing address\*, Shipping address | |
 | Place of supply\* (state) | Decides CGST + SGST or IGST |
 | Sales order | Lines are copied from it; partial invoicing is allowed (quantity left to bill is tracked) |
@@ -437,7 +436,7 @@ Each item has a name\*, code, sort order and active flag. Items in use cannot be
 
 ### Rules
 - GST is calculated per line; the invoice total is rounded to the nearest rupee and the difference is shown as round off.
-- A Raised invoice cannot be edited. Corrections are made by cancelling it (same financial year, no payments) or with a credit note.
+- A Raised invoice cannot be edited. Corrections are made by cancelling it (any time, as long as no payment is recorded against it; decided 18 Nov 2026) or with a credit note.
 - Payments cannot be allocated beyond an invoice's balance; any excess stays as customer credit.
 - **Export for Tally** (invoices, receipts, credit notes) as Excel or XML **[Confirm]** the format.
 - TDS/TCS is out of scope for v1.

@@ -93,7 +93,7 @@ All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the 
 
 | Field | Notes |
 |---|---|
-| Design no.\* | Numbering series `SD/{FY}/{SEQ:4}` |
+| Design no.\* | Numbering series `SD/{SEQ:4}` |
 | Lead or Customer\*, Showroom | |
 | Floor name\* | Free text, for example "First floor" |
 | Salesperson\* | |

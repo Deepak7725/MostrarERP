@@ -36,6 +36,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Branch> Branches => Set<Branch>();
 
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+
+    public DbSet<CompanyImage> CompanyImages => Set<CompanyImage>();
+
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();

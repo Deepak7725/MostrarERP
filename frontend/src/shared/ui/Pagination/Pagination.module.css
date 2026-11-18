@@ -15,8 +15,10 @@
 
 .controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .size {
@@ -26,4 +28,15 @@
 .page {
   color: var(--ink-2);
   white-space: nowrap;
+}
+
+/* Narrow cards on phones: tighter side padding and a narrower page-size box, so nothing spills sideways. */
+@media (max-width: 480px) {
+  .pagination {
+    padding: var(--space-3);
+  }
+
+  .size {
+    width: 120px;
+  }
 }
