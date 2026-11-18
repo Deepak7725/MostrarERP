@@ -1,0 +1,3 @@
+# Test projects only: readable test names like Health_returns_200_Healthy.
+[*.cs]
+dotnet_diagnostic.CA1707.severity = none

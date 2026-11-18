@@ -1,0 +1,272 @@
+# Mostrar ERP + CRM: Site Designer (3D showroom design at the customer's shop)
+
+| | |
+|---|---|
+| Version | 0.1 |
+| Date | 18 Nov 2026 |
+| Related | [01-project-brief.md](01-project-brief.md) · [02-process-map.md](02-process-map.md) §1, §10 · [03-modules-spec.md](03-modules-spec.md) §5, §13 · [04-build-plan.md](04-build-plan.md) Phase 1D · [05-design-system.md](05-design-system.md) §5.9 |
+| Today's way of working (reference) | [samples/site-designer/today-wall-elevation-cmr.pdf](samples/site-designer/today-wall-elevation-cmr.pdf) · [samples/site-designer/today-prop-layout-cmr.pdf](samples/site-designer/today-prop-layout-cmr.pdf) |
+| Concept | [samples/site-designer/concept-3d.html](samples/site-designer/concept-3d.html) (open in a browser, drag to turn) |
+
+---
+
+## 1. Why this module
+
+**Today:**
+1. The salesperson visits the jewellery shop and measures the walls with a tape.
+2. Back in the office, someone draws the walls in AutoCAD: the **wall elevation**, with the showcase sizes and section names in mm.
+3. Someone else then draws the **prop layout sheet**, showing which props go in each unit (for example "W5: Necklace Buster x 72") and the colour theme.
+4. Only after that can a quotation be made. The customer has to wait days to see anything.
+
+**With the Site designer:**
+- The salesperson enters the measurements **in the shop**, on a laptop, iPad or Android tablet.
+- The app builds the **3D shop** while they are still there, places Mostrar's props inside the showcases, and lets the customer walk through it.
+- The app then makes the **quotation** from the props it placed.
+- The wall elevation and prop layout sheets are produced by the app, so nobody redraws them in AutoCAD.
+
+This is the **first step of every sale** (process map §1, step 2).
+
+## 2. Answers from Mostrar (18 Nov 2026)
+
+| # | Question | Answer | What it means for the build |
+|---|---|---|---|
+| 1 | How do they measure? | Tape measure | Manual entry only. No laser-meter or camera measuring in v1. |
+| 2 | Unit | **mm** | Every size is entered and shown in mm. It is stored as whole mm (`int`). |
+| 3 | Naming | They name the parts whatever they like | Walls, sections and units have **free-text names**; there is no fixed code system |
+| 4 | Showcase sizes | Different for every shop | No fixed size list. Settings holds **starting sizes**, and each unit is edited freely. |
+| 5 | Who builds the showcases | Mostrar does the **props (models) and the interior design**, not the cabinets | Cabinets and glass appear in 3D as context only and are **not priced**. Props and backdrops are what Mostrar sells. Backdrop ideas come from Pinterest. |
+| 6 | Unit codes (W/N/C) | Not their own system | Codes are optional; the app suggests W1, N1, C1… and the user can change them |
+| 7 | Number of prop types | About 30 to 50; Mostrar will provide the list | A **prop library** of 30–50 items, each linked to a catalogue product |
+| 8 | 3D files | Photos for all, 3D files for some | Each prop has an uploaded 3D model **or** a stand-in shape until one is made |
+| 9 | Jewellery on props | **No**, props only | No jewellery models are needed |
+| 10 | Walk-through | **Whole shop** | A floor plan with every wall and free-standing counter, plus a walk mode |
+| 11 | Device and internet | Laptop, iPad and Android tablets, **with internet** | Runs in the browser and needs to be online. No offline mode in v1. |
+| 12 | Sharing in the shop | The salesperson can share | Share the quotation and a 3D view link on WhatsApp straight from the shop |
+| 13 | AutoCAD export | Decide later | Not in v1. The app makes PDF sheets instead. |
+| 14 | Pricing | **Per prop, plus extra charges** that vary from customer to customer | Quotation lines = prop counts × price list rate. Extra charges are picked from a list and edited on each quotation. |
+
+**Follow-up answers (18 Nov 2026)**
+
+| # | Question | Answer | What it means for the build |
+|---|---|---|---|
+| 15 | Counters in the middle of the shop | **Yes.** They design everything in the CMR sheet: wall units (W), niches (N) and counters (C). | Free-standing counters and islands are part of v1, with their boards and props |
+| 16 | Backdrop pricing | It will go into the quotation; the exact method is not fixed yet | Each backdrop has a **pricing method** (per piece, per sq ft or lump sum) and a rate. Both can be edited on the quotation line (§7). |
+| 17 | Who makes the 3D props | Their employee or our team, from **photos plus H × L × D** that Mostrar gives for each item | Two routes: the in-app **prop builder** (§5.2) for most items, and a `.glb` upload for detailed models |
+| 18 | Prop list | Coming later | D.1 starts with sample props; the real list is imported when it arrives |
+| 19 | Colours | **We provide a colour palette** for props, backdrops, walls and everything else | A shared **colour and material palette** (§5.5). Every surface in the design picks from it. |
+| 20 | Backdrop upload | Salespeople can upload backdrops | Salespeople get "upload backdrop" (§9) |
+
+## 3. How it works (the salesperson's steps)
+
+```mermaid
+flowchart LR
+  A[Lead / customer] --> B[New shop design]
+  B --> C[Floor plan: walls in order]
+  C --> D[Openings: doors, entrance, pillars, gaps]
+  D --> E[Units: showcases, niches, counters]
+  E --> F[Theme and backdrops]
+  F --> G[Fill with props]
+  G --> H[Show in 3D / walk through]
+  H --> I[Make quotation]
+  I --> J[Share on WhatsApp]
+```
+
+| Step | Screen | What the salesperson does | What the app does |
+|---|---|---|---|
+| 1 | **New shop design** | Picks the lead or customer and the showroom, names the floor (for example "First floor"), and adds site photos | Creates design revision A, linked to the lead |
+| 2 | **Floor plan** | Enters the walls **in order around the room**: name, length in mm, height in mm, and the turn to the next wall (90° by default; any angle allowed) | Draws the room outline in 2D from above and shows whether it closes |
+| 3 | **Openings** | On each wall, adds doors, the entrance, windows, pillars and gaps (name, mm from the left, width, height, mm from the floor). Examples are "Waiting area" and "Pooja photo". | Blocks those parts of the wall from units |
+| 4 | **Units** | Taps **Fill wall** and picks a unit type and width, then edits any unit: name (Vessels, Bridal…), width, height, depth, base height, glass height, shelves. Free-standing counters and islands are dragged onto the floor plan. | Splits the free length into units with pillars between them, and shows any left-over mm |
+| 5 | **Theme and backdrops** | Picks a theme for the whole floor (for example "Gold, beige and acrylic"), then changes the backdrop of any single unit | Applies colours and textures in 3D |
+| 6 | **Fill with props** | Picks props from the library. **Auto-fill** puts a chosen count per unit or shelf, arranged evenly. Single props can be dragged, removed or swapped. | Keeps a live count of every prop and shows a warning if a prop does not fit the shelf |
+| 7 | **Show** | Opens full screen: **3D orbit**, **walk mode** (eye height 1600 mm; joystick on touch, WASD keys on a laptop), and the **wall elevation** and **floor plan** views | Takes snapshots for the design revision |
+| 8 | **Make quotation** | Checks the counts, adds extra charges, and sets the discount within their limit | Creates the quotation lines from the counts (see §7) |
+| 9 | **Share** | Sends on WhatsApp: the quotation PDF, the design sheet PDF and a **3D view link** | The link is view-only and expires like the PDF link |
+
+The salesperson can save at any step and continue later from the office. Every save is a draft of the current revision.
+
+## 4. Records
+
+All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the room's first corner.
+
+**Shop design** (one per floor per enquiry)
+
+| Field | Notes |
+|---|---|
+| Design no.\* | Numbering series `SD/{FY}/{SEQ:4}` |
+| Lead or Customer\*, Showroom | |
+| Floor name\* | Free text, for example "First floor" |
+| Salesperson\* | |
+| Revision\* | A, B, C… This is the same **Design revision** used by the quotation (spec §5), so an approval works the same way. |
+| Theme | From the theme library (§5.4) |
+| Shop surfaces | Floor, ceiling and wall finish, each picked from the colour palette (§5.5), so the customer sees their own shop |
+| Site photos, Notes | |
+| Status\* | Draft → Shown to customer → Quoted → Changes asked → Approved (and Superseded when a new revision is made) |
+
+**Wall**: name\* (free text), order\*, length\*, height\*, turn to the next wall in degrees (default 90), thickness (for drawing only), wall finish (palette; blank = the shop default).
+
+**Opening** (on a wall): type\* (Door, Entrance, Window, Pillar, Gap, Other), name, from-left\*, width\*, from-floor, height.
+
+**Unit** (showcase, niche, counter, island or anything else)
+
+| Field | Notes |
+|---|---|
+| Name\* | Free text: Vessels, Kolusu, Bridal section… |
+| Code | Optional. The app suggests W1 / N1 / C1… |
+| Unit type\* | From Settings: Wall showcase, Niche, Counter, Island, Tower, Other |
+| Placement\* | **On a wall** (wall + from-left) **or** **free-standing** (x, y, rotation on the floor plan) |
+| Width\*, Height\*, Depth\* | Starting values come from the unit type |
+| Base height, Glass height, Shelf heights | The 3D view uses these. Shelf heights are a list measured from the base. |
+| Backdrop | From the backdrop library, or the theme default |
+| Boards | For counters and niches that hold display boards (like "2 boards x 4 props" on the CMR sheet): number of boards and board size, for example 2 × (572 × 559 mm, the CMR 22.5″ × 22″ board) |
+| Finishes | Cabinet, shelf, pillar, glass tint and board finish, each from the palette; blank = the theme |
+| Pillar after | Width of the pillar or gap after this unit (for example 42) |
+
+**Placement** (a prop in a unit)
+
+| Field | Notes |
+|---|---|
+| Unit\*, Prop\* (catalogue product + variant) | |
+| Quantity\* | |
+| Arrangement\* | **Auto** (an even grid on a chosen shelf or board) or **Manual** (a stored x, y, z position and rotation for each piece) |
+| Finish | From the palette. The default comes from the theme and can be changed per placement. |
+
+**Extra charge line** (on the quotation, see §7).
+
+## 5. Libraries (Owner; salespeople can add backdrops)
+
+### 5.1 Prop library (30–50 items)
+Each prop is a **catalogue product variant** (spec §4) with a 3D part added:
+
+| Field | Notes |
+|---|---|
+| Product + variant\* | Gives the name, real size and price |
+| Real size (H × L × D mm)\* | Given by Mostrar for every item. Every model is scaled to it, so a 300 mm bust is always 300 mm in the shop. |
+| Photos\* | Front photo at least; side and back help the person making the model |
+| 3D source\* | **Prop builder** (§5.2), **Uploaded model** (`.glb`), or **Photo card** (the photo on a flat cut-out, as a last resort). A prop on Photo card shows **"Needs 3D model"**. |
+| Finish slots | Which parts of the model take a palette finish, for example "body: velvet", "stem: metal", "base: acrylic" |
+| Category\* | Necklace, Earring, Jumka, Kada, Bracelet, Bangle, Ring, Chain, Other. Used for auto-fill and for the "product key" on the sheet. |
+| Default per unit or board | The suggested count for auto-fill |
+
+**Who makes the models:** Mostrar's employee or our team, from the photos and H × L × D that Mostrar gives. Most props are made in the **prop builder** in minutes. Only props that are too detailed for it are modelled in Blender and uploaded as `.glb`. Mostrar's existing 3D files are converted to `.glb` once in Blender.
+
+Limits for uploaded models: at most **1.5 MB** after compression and about 20,000 triangles. The app checks both and refuses a model that is too big.
+
+### 5.2 Prop builder (make a 3D prop without Blender)
+A screen in the prop library that makes a simple, true-to-size 3D prop from a **shape template** and the item's measurements:
+
+| Template | Inputs (mm) | Good for |
+|---|---|---|
+| Bust | Height, shoulder width, depth, neck width, neck height, base height | Necklace busts (short neck, long neck, Turki) |
+| Bust + stand | The bust inputs plus stand height and stem width | Bust with earring stand |
+| Tray / board | Length, depth, height, slot rows × columns, slot shape (ring, bangle, square, oval), slope angle | Ring trays, earring trays, counter boards |
+| Stand / T-bar | Height, bar length, base size, stem width | Earring, bracelet and watch stands |
+| Bangle / kada roll | Length, diameter, base size | Bangle and kada props |
+| Block / box | Length, depth, height, corner radius | Raisers, ring blocks, boxes |
+
+- A live 3D preview sits beside the inputs, with the product photo next to it for comparison.
+- Each part of the template is a finish slot, so the palette (§5.5) colours it.
+- The output is saved as a `.glb` on the prop, so it loads like an uploaded model.
+- New templates can be added later as new prop shapes appear.
+
+### 5.3 Backdrop library
+Backdrop ideas come from **Pinterest** and from Mostrar's own work. Salespeople and the Owner can add backdrops.
+
+| Field | Notes |
+|---|---|
+| Name\*, Tags | For example "Arch, gold line", "Fluted beige" |
+| Image\* | Uploaded JPG, PNG or WebP. The app makes a texture of up to 2048 px. |
+| Real size or repeat | Either "stretch to the unit" or "repeat every W × H mm" |
+| Colours | Optional palette colours to tint it, so one pattern can be shown in several colourways |
+| Source | **Own design** or **Reference (Pinterest)**, with the source link |
+| Pricing method and rate | **Per piece**, **per sq ft** (area worked out from the unit size) or **lump sum**, with a default rate. Both can be changed on the quotation line (§7). |
+
+How Pinterest images get in: the user **saves the image and uploads it**, or pastes the image link and the app downloads it once. The app does **not** search or scrape Pinterest. Pinterest's terms do not allow scraping, and the pictures belong to other people. Images marked "Reference" are watermarked "Design reference" in shared links and PDFs, so it is clear they are ideas and not Mostrar's finished work.
+
+### 5.4 Themes
+A theme is a **named set of palette picks** for a whole floor (for example "Gold, beige and acrylic"): prop body, prop metal, back panel, board, cabinet, shelf, pillar, glass tint, wall, floor, ceiling, and default backdrop. Each unit, wall or placement can still be changed on its own.
+
+### 5.5 Colour and material palette (we provide it)
+One shared palette that **every surface in the design picks from**: props, backdrops, boards, cabinets, walls, floor and ceiling. We set up the first palette, and the Owner can add to it.
+
+| Field | Notes |
+|---|---|
+| Name\*, Code | For example "Navy velvet", "Champagne gold", "Ivory suede", "Clear acrylic", "Walnut", "Italian marble" |
+| Material type\* | Velvet, Suede, Leatherette, Metal, Acrylic, Glass, Wood, Paint, Marble, Fabric, Other. This sets how it looks in 3D (shine, roughness, see-through). |
+| Colour\* | Hex colour, shown as a swatch |
+| Texture | Optional image for wood grain, marble or fabric weave, with its real repeat size in mm |
+| Used for | Which surfaces it may be picked for: Prop, Backdrop, Board, Cabinet, Wall, Floor, Ceiling (one or more) |
+| Catalogue finish | Link to the catalogue's Finish and Colour lists (spec §2.7), so a quotation line names the same finish the customer picked |
+| Active, Sort order | |
+
+- In the shop, the salesperson picks colours from **swatches**, and the 3D view changes at once.
+- The palette is the single source for colours. Free hex picking is not allowed in a design, so every colour can be made in the workshop.
+- The first palette is drawn up by us and checked by Mostrar before D.1 is finished (see build plan).
+
+## 6. The 3D view
+
+| Topic | Rule |
+|---|---|
+| Library | **Three.js** through **React Three Fiber** and **drei**, inside the React app (`features/site-designer`). No separate desktop software. |
+| Scale | 1 scene unit = 1 metre. The database stores mm, and the scene converts. |
+| Built shapes | Walls, floor, cabinets, glass, shelves, pillars and the cornice are **generated from the numbers**. Nobody models them by hand. |
+| Props | Loaded from the `.glb` library and **instanced**, so 72 busts cost the same as one. Stand-in shapes are used when there is no model. |
+| Views | **Floor plan** (2D from above, with dimensions), **Wall elevation** (2D front, with dimensions and section names, like today's AutoCAD sheet), **3D orbit**, **Walk mode** |
+| Touch | One finger turns the view, two fingers zoom and pan, and walk mode has an on-screen joystick. Every action also has a button. |
+| Speed target | At least 30 frames per second on an iPad from 2021 or later and a mid-range Android tablet, for a shop of 40 units and 1,000 props. Textures are at most 2048 px. Shadows are soft and fixed (no live ray tracing). |
+| Snapshots | "Take snapshot" saves a PNG to the design revision. The design sheet uses these snapshots. |
+| Shared 3D link | Opens a view-only page (orbit and walk, no editing, no prices) for the link's validity period |
+| Not in v1 | Jewellery on props, AR (camera), AutoCAD/DXF export, offline use |
+
+## 7. From design to quotation (pricing)
+
+Pricing is **per prop, plus extra charges**.
+
+1. **Make quotation** groups every placement by product + variant + finish and counts it. Example: "UVI Neck bust, H 300, beige: 192 Nos".
+2. Each group becomes a quotation line with the price list rate (spec §5). The salesperson's discount limit still applies.
+3. Backdrops become lines too, using their **pricing method** (per piece, per sq ft from the unit's backdrop area, or lump sum) and rate. The method and rate can be changed on the line.
+4. **Extra charges** are added from a list in Settings, for example Design charge, Transport, Installation, Packing or Site visit. Each has a default amount or %, a GST rate and an HSN/SAC code. **The amount is edited on each quotation**, because it varies by customer.
+5. The quotation keeps a link to the **design revision**. If the design changes after the quotation was made, the quotation shows "Design changed after this quotation" with a **Update quotation** button. That button makes a new quotation version with new counts.
+6. Cabinets, glass and lighting are drawn for context only and are **never** priced (answer 5).
+
+## 8. Printed sheets (PDF)
+
+These are made by the app and replace today's AutoCAD drawings. They use the same design as the other printed documents (design system §6).
+
+| Sheet | Contents | Replaces |
+|---|---|---|
+| **Wall elevation** | One strip per wall: the units drawn to scale with mm dimensions (unit widths, pillars, heights, base and glass), section names above, openings marked, and "Entrance" arrows | `today-wall-elevation-cmr.pdf` |
+| **Prop layout** | Each unit drawn from the front with its props, its code, and a label such as "Necklace bust x 48" or "2 boards x 4 props"; the theme name; and a **product key** (category → units). A floor-plan page is included for the whole shop. | `today-prop-layout-cmr.pdf` |
+| **Design sheet** (customer copy) | Cover with the shop name, floor, revision and date; 3D snapshots; the floor plan; totals by prop. **No cost.** | (new) |
+
+## 9. Who can do what
+
+| Action | Owner | Salesperson | Accounts |
+|---|---|---|---|
+| Create and edit shop designs | All | **Own** leads and customers | — |
+| Show, walk through, take snapshots | Yes | Yes | View only |
+| Make quotation from a design | Yes | Yes (own discount limit) | — |
+| Share on WhatsApp | Yes | Yes | — |
+| Add backdrops | Yes | **Yes** | — |
+| Prop library and prop builder, palette, themes, unit types, extra charges list | Full | View | — |
+
+## 10. Settings added (Settings → Site designer)
+- **Unit types:** name, starting width, height, depth, base height, glass height, shelf heights, colour in the floor plan.
+- **Colour and material palette** (§5.5), **Themes** (§5.4), **Prop library** and **Prop builder** (§5.1–5.2), **Backdrop library** (§5.3).
+- **Extra charges list:** name, default amount or %, GST rate, HSN/SAC.
+- **Shared 3D link validity** (days; default the same as the quotation link).
+- **Walk mode eye height** (default 1600 mm).
+
+## 11. Still to get from Mostrar
+1. **Prop list** (coming later): the 30–50 props with **H × L × D mm** and photos for each, plus any existing 3D files.
+2. **Backdrop pricing:** the default method (per piece, per sq ft or lump sum) and rates. Until then each backdrop line is priced by hand on the quotation.
+3. **Who builds the props:** decide whether Mostrar's employee or our team builds each prop in the prop builder. Both are possible; this only changes who is given access.
+4. **Palette check:** Mostrar reviews the first colour and material palette we draw up.
+
+## 12. How we will check it (acceptance)
+1. Re-enter the **CMR Vizianagaram first floor** from the two reference PDFs: right wall A (18,760 mm), left wall B, back wall C, the entrance, the waiting area, niches N4–N8 and counters C12–C38 with their boards.
+2. The app's **wall elevation sheet** shows the same section names and widths as `today-wall-elevation-cmr.pdf`.
+3. The app's **prop layout sheet** shows the same counts as `today-prop-layout-cmr.pdf`, for example W5 = 72 necklace busts and C29 = 2 boards × 20 props.
+4. **Make quotation** turns those counts into lines and adds extra charges. The total checks by hand.
+5. On an iPad, walk mode runs smoothly through the whole floor.
+6. The shared 3D link opens on a phone without a login and stops working after it expires.

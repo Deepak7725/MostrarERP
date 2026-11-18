@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site designer concept</title>
+<style>
+  body { margin: 0; font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; background: #f7f4ee; color: #1a2130; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-family: Marcellus, Georgia, serif; font-weight: 400; font-size: 26px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 14px; color: #525a68; font-size: 14px; }
+  .st { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+  .st span { font-size: 12px; padding: 4px 10px; border-radius: 6px; border: 1px solid #e3ddd2; color: #525a68; background: #fff; }
+  .st span.on { background: #1c2638; color: #fff; border-color: #1c2638; }
+  #wrap { position: relative; height: 520px; border-radius: 12px; overflow: hidden; background: #20242c; cursor: grab; touch-action: none; }
+  .ctl { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 18px; margin: 14px 0; }
+  .ctl label { font-size: 12px; color: #525a68; display: block; margin-bottom: 4px; }
+  .ctl input, .ctl select { width: 100%; }
+  .mc { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .mc div { background: #fff; border: 1px solid #e3ddd2; border-radius: 8px; padding: 10px 12px; }
+  .mc small { font-size: 12px; color: #525a68; display: block; }
+  .mc b { font-family: Marcellus, Georgia, serif; font-size: 24px; font-weight: 400; }
+</style>
+</head>
+<body>
+<main>
+<h1>Site designer: concept</h1>
+<p class="sub">Concept only. Enter a wall length; the app splits it into showcases with pillars, fills them with necklace busts and draws it in 3D. Drag the picture to turn it.</p>
+<div class="st"><span class="on">1 Wall size</span><span class="on">2 Split into showcases</span><span class="on">3 Colour theme</span><span class="on">4 Fill with props</span><span>5 Make quotation</span></div>
+<div id="wrap">
+  <div style="position:absolute;left:12px;top:10px;font-size:12px;color:#d9d4c8;pointer-events:none" id="cap">Right wall A</div>
+  <div style="position:absolute;right:12px;bottom:10px;font-size:12px;color:#a9a49a;pointer-events:none">Drag to turn the view</div>
+</div>
+<div class="ctl">
+  <div><label>Wall length <span id="lv">9.0 m</span></label><input type="range" id="len" min="3" max="19" step="0.1" value="9"></div>
+  <div><label>Showcase width</label><select id="bw"><option value="1.49">1490 mm (CMR)</option><option value="1.2">1200 mm</option><option value="0.9">900 mm</option></select></div>
+  <div><label>Busts per showcase <span id="pv">8</span></label><input type="range" id="pp" min="0" max="12" step="1" value="8"></div>
+  <div><label>Theme</label><select id="th"><option value="navy">Navy velvet, gold</option><option value="beige">Beige, gold (like CMR)</option><option value="maroon">Maroon velvet, gold</option></select></div>
+</div>
+<div class="mc">
+  <div><small>Showcases</small><b id="m1">0</b></div>
+  <div><small>Necklace busts</small><b id="m2">0</b></div>
+  <div><small>Pillars</small><b id="m3">0</b></div>
+  <div><small>Left-over wall</small><b id="m4">0</b></div>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const wrap = $('wrap');
+const R = new THREE.WebGLRenderer({ antialias: true }); R.setPixelRatio(Math.min(2, devicePixelRatio));
+wrap.appendChild(R.domElement);
+const S = new THREE.Scene(); S.background = new THREE.Color('#20242c');
+const C = new THREE.PerspectiveCamera(38, 1, 0.05, 100);
+S.add(new THREE.AmbientLight(0xffffff, 0.55));
+const dl = new THREE.DirectionalLight(0xfff2dc, 0.8); dl.position.set(3, 6, 8); S.add(dl);
+const TH = {
+  navy:   { back: '#1f2a44', bust: '#ece2cc', wood: '#4a2f1d', wall: '#e7e0d2' },
+  beige:  { back: '#d8c6a3', bust: '#f1e6cf', wood: '#5b3a22', wall: '#efe8da' },
+  maroon: { back: '#5a1f2a', bust: '#efe4cf', wood: '#3e2618', wall: '#e7e0d2' }
+};
+const gold = new THREE.MeshStandardMaterial({ color: '#c9a24a', metalness: 0.7, roughness: 0.35 });
+const glass = new THREE.MeshStandardMaterial({ color: '#cfe3ea', transparent: true, opacity: 0.12, roughness: 0.05 });
+const prof = [[0,0],[0.085,0],[0.085,0.012],[0.07,0.05],[0.045,0.11],[0.028,0.17],[0.026,0.215],[0,0.225]].map(p => new THREE.Vector2(p[0], p[1]));
+const bustG = new THREE.LatheGeometry(prof, 28);
+let G = new THREE.Group(); S.add(G);
+let theta = 0.45, L = 9; const tgt = new THREE.Vector3();
+function box(w, h, d, m, x, y, z) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); G.add(b); return b; }
+function build() {
+  S.remove(G); G = new THREE.Group(); S.add(G);
+  L = +$('len').value; const bw = +$('bw').value, pp = +$('pp').value, t = TH[$('th').value];
+  const P = 0.042, n = Math.max(0, Math.floor((L - P) / (bw + P))), used = n * (bw + P) + P, left = L - used, x0 = left / 2;
+  const back = new THREE.MeshStandardMaterial({ color: t.back, roughness: 0.95 });
+  const wood = new THREE.MeshStandardMaterial({ color: t.wood, roughness: 0.6 });
+  const bust = new THREE.MeshStandardMaterial({ color: t.bust, roughness: 0.85 });
+  const wall = new THREE.MeshStandardMaterial({ color: t.wall, roughness: 1 });
+  box(L + 0.6, 2.9, 0.05, wall, L / 2, 1.45, -0.05);
+  box(L + 4, 0.02, 6, new THREE.MeshStandardMaterial({ color: '#3a3d44', roughness: 0.9 }), L / 2, -0.01, 2.5);
+  box(used, 0.11, 0.5, wood, x0 + used / 2, 2.17, 0.25);
+  box(used, 0.012, 0.04, new THREE.MeshBasicMaterial({ color: '#ffe6b0' }), x0 + used / 2, 2.108, 0.42);
+  const lv = [0.77, 1.22, 1.66];
+  for (let i = 0; i <= n; i++) box(P, 2.225, 0.5, gold, x0 + i * (bw + P) + P / 2, 1.1125, 0.25);
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const cx = x0 + P + i * (bw + P) + bw / 2;
+    box(bw, 0.75, 0.55, wood, cx, 0.375, 0.275);
+    for (let k = 0; k < 3; k++) box(bw / 3 - 0.02, 0.005, 0.005, gold, cx - bw / 3 + k * bw / 3, 0.6, 0.553);
+    box(bw, 1.315, 0.02, back, cx, 0.75 + 0.6575, 0.01);
+    box(bw, 0.02, 0.45, back, cx, 0.76, 0.25);
+    box(bw, 0.012, 0.32, gold, cx, 1.2, 0.18); box(bw, 0.012, 0.32, gold, cx, 1.64, 0.18);
+    box(bw, 1.315, 0.008, glass, cx, 0.75 + 0.6575, 0.49);
+    let rest = pp;
+    for (let r = 0; r < 3 && rest > 0; r++) {
+      const k = Math.min(4, rest); rest -= k;
+      for (let j = 0; j < k; j++) {
+        const bx = cx - bw / 2 + bw * (j + 0.5) / k;
+        const m = new THREE.Mesh(bustG, bust); m.scale.set(1, 1, 0.55); m.position.set(bx, lv[r] + 0.01, 0.17); G.add(m);
+        total++;
+      }
+    }
+  }
+  $('m1').textContent = n; $('m2').textContent = total; $('m3').textContent = n ? n + 1 : 0; $('m4').textContent = Math.round(left * 1000) + ' mm';
+  $('lv').textContent = L.toFixed(1) + ' m'; $('pv').textContent = pp;
+  $('cap').textContent = 'Right wall A · ' + Math.round(L * 1000) + ' mm · showcase ' + Math.round(bw * 1000) + ' × 2225 mm';
+  cam();
+}
+function cam() {
+  const w = wrap.clientWidth, h = wrap.clientHeight; R.setSize(w, h); C.aspect = w / h; C.updateProjectionMatrix();
+  tgt.set(L / 2, 1.1, 0.2); const hf = Math.atan(Math.tan(THREE.MathUtils.degToRad(C.fov / 2)) * C.aspect);
+  const d = Math.max(2.6, (L / 2 + 0.6) / Math.tan(hf) + 0.6);
+  C.position.set(tgt.x + Math.sin(theta) * d, 1.45, tgt.z + Math.cos(theta) * d); C.lookAt(tgt); R.render(S, C);
+}
+let drag = false, px = 0;
+wrap.addEventListener('pointerdown', e => { drag = true; px = e.clientX; wrap.setPointerCapture(e.pointerId); wrap.style.cursor = 'grabbing'; });
+wrap.addEventListener('pointermove', e => { if (!drag) return; theta = Math.max(-1.1, Math.min(1.1, theta - (e.clientX - px) * 0.006)); px = e.clientX; cam(); });
+wrap.addEventListener('pointerup', () => { drag = false; wrap.style.cursor = 'grab'; });
+['len', 'bw', 'pp', 'th'].forEach(id => $(id).addEventListener('input', build));
+addEventListener('resize', cam); build();
+</script>
+</body>
+</html>

@@ -1,0 +1,542 @@
+# Mostrar ERP + CRM: Modules Spec
+
+| | |
+|---|---|
+| Version | 0.1 (draft) |
+| Date | 17 Nov 2026 |
+| Related | [01-project-brief.md](01-project-brief.md), [02-process-map.md](02-process-map.md), [05-design-system.md](05-design-system.md) |
+
+For each module this lists the **screens**, the **records and fields**, and the **rules**. It is the main reference when building. Items marked **[Confirm]** wait on Mostrar's answer; build them so the choice is a setting where possible.
+
+Field notes: `*` = required. "Lookup" = picked from a Settings list (master). Money is in ₹ with 2 decimals. Quantity has up to 3 decimals.
+
+---
+
+## 0. Rules that apply to every module
+
+| Topic | Rule |
+|---|---|
+| Company | Every business record carries `CompanyId`, so one install can hold more than one company later (Mostrar Pack and Regalo Pack, or other clients). Users only ever see their own company's data. |
+| Branch | Business documents carry `BranchId` (default: the user's branch). |
+| Audit | Every record stores created by/at and updated by/at. Every create, edit, delete and status change is written to the **audit log** with old and new values. |
+| Delete | Masters and documents are **soft-deleted** (hidden, never erased). Documents that have moved past Draft cannot be deleted, only cancelled with a reason. |
+| Numbers | Document numbers come from **Settings → Numbering**, are unique, have no gaps from failed saves, and are generated on the server. |
+| Lists | Every list screen has search, filters, sort, pagination (server side), column show/hide, and **Export to Excel**. Filters are remembered per user. |
+| Detail pages | Every main record has: an **Activity** timeline (notes, calls, status changes), **Attachments** (images, PDF; max size set in Settings) and **Print/PDF** where it is a document. |
+| Permissions | Every screen and API checks `module.action`, for example `crm.lead.create`. Buttons the user cannot use are hidden. The server checks again on every call. |
+| Data scope | Per role and module: **Own** (records assigned to or created by the user), **Branch**, or **All**. |
+| Cost fields | Cost price, margin and supplier rates are shown only to roles with **"See cost"** switched on. |
+| Dates | Stored in UTC, shown in IST as `dd-MMM-yyyy` (for example 17-Nov-2026). Financial year runs April–March. |
+| Global | Top bar: global search (customer, lead, mobile, any document number), notifications bell, user menu. |
+| Mobile | Every screen works on a phone. The production board and follow-up list are designed phone-first. |
+| Look and feel | Every screen follows [05-design-system.md](05-design-system.md): the tokens, the shared components, the page patterns (list, detail, form, dashboard) and the status → badge mapping. Light and dark themes. |
+
+---
+
+## 1. Setup & System (Super Admin only)
+
+### Screens
+1. **Setup wizard** (only when no database is configured): setup key → database type → connection → create tables → Super Admin login → Company → Company Admin (Owner) → done (setup locks).
+2. **System → Companies:** list and add companies, switch a company on or off, set user limit **[Confirm]** whether multi-company is needed.
+3. **System → Audit log:** filter by user, module, record and date; shows old and new values.
+4. **System → Error log:** server errors with time, user and request.
+5. **System → Feature switches:** turn modules on or off per company (for example Inventory off at start).
+6. **System → Info:** app version, database type and version, last migration, server time.
+
+### Rules
+- The Super Admin account is not shown in any client screen and cannot be changed by client users.
+- The setup key is read from the server config. Without the correct key, the setup API refuses every call.
+- Once setup completes, the setup API returns "Not found" permanently.
+
+---
+
+## 2. Settings
+
+### Screens and records
+
+**2.1 Company profile**: name\*, legal name, logo, GSTIN, PAN, state\* (drives GST type), address, phone, email, website, bank accounts (bank, account no., IFSC, branch, UPI ID), signature image for prints.
+
+**2.2 Branches**: name\*, code\*, address, state, GSTIN (if separate), phone, active.
+
+**2.3 Users**: full name\*, username/email\*, mobile\*, WhatsApp number, roles\* (one or more), default branch\*, allowed branches, active, last login (read only).
+- Rules:
+  - New users must change their password at first login.
+  - The account locks for 15 minutes after 5 wrong passwords.
+  - There must always be at least one active Owner.
+  - Users cannot disable themselves.
+  - The Owner can reset any user's password.
+
+**2.4 Roles & permissions**: role name\*, description, and then:
+- **Permission grid:** rows = modules and their screens; columns = View, Create, Edit, Delete, Approve, Export, Print.
+- **Data scope** per module: Own / Branch / All.
+- **See cost** (yes/no).
+- **Max discount %** without approval.
+- **PO approval limit** (₹).
+- Actions: copy role, and compare two roles side by side.
+
+Default roles created at setup:
+
+| Area | Owner (Admin) | Salesperson | Accounts |
+|---|---|---|---|
+| Settings & users | Full | — | — |
+| CRM (leads, customers, follow-ups) | Full, All | View/Create/Edit, **Own** | View, All |
+| Catalogue | Full | View (no cost) | View |
+| Quotation & design | Full, approves discounts | View/Create/Edit/Print, Own, max discount 5% | View |
+| Sales orders | Full | View/Create/Edit, Own | View, All |
+| Job cards & production | Full | View (stage only), Own | — |
+| Inventory & purchase | Full | — | View |
+| Dispatch & installation | Full | View, Own | View |
+| Billing & payments | Full | View, Own | Full |
+| Supplier bills & expenses | Full | — | Full |
+| Dashboard & reports | All | Own dashboard and reports | Accounts dashboard and finance reports |
+| Site designer (shop designs) | Full, All | View/Create/Edit, **Own**; make quotation | View |
+| Site designer: add backdrops | Yes | Yes | — |
+| Site designer libraries (props, prop builder, palette, themes) | Full | View | — |
+| Website showcase & publish | Full | — | — |
+| See cost | Yes | No | Yes |
+
+**2.5 Numbering**: one row per document type (Lead, Shop design, Quotation, Sales order, Job card, Delivery challan, Invoice, Receipt, Credit note, Purchase order, Goods receipt, Supplier payment).
+
+| Field | Notes |
+|---|---|
+| Document type\* | Fixed list |
+| Branch | Blank = all branches share one series |
+| Format\* | Tokens: `{PREFIX}` `{FY}` `{BR}` `{SEQ:4}`. Example: `QT/{FY}/{SEQ:4}` gives `QT/26-27/0001` |
+| Next number\* | Editable only by Owner, never lower than the last used number |
+| Reset each financial year | Yes/No |
+
+**2.6 Tax**: GST rates (0, 5, 12, 18, 28%, editable), HSN/SAC codes with a default rate, rounding rule (invoice total to nearest rupee).
+
+**2.7 Masters (lists)**: one generic list screen for each:
+- Units (Nos, Set, Pcs, Sqft, Mtr, Kg)
+- Product categories
+- Finishes (Velvet, Suede, Leatherette, Marble print…)
+- Colours
+- Lead sources (Instagram, WhatsApp, Website, Exhibition, Referral, Walk-in, Other)
+- Lost reasons
+- Payment modes
+- Expense heads
+- Material categories
+- Transporters
+
+Each item has a name\*, code, sort order and active flag. Items in use cannot be deleted, only deactivated.
+
+**2.8 Workflow**
+- Production stages: name\*, order\*, standard days\*, active.
+- Status labels: rename the display name of any status; the meaning stays fixed.
+- Quotation validity days (default 15).
+- Advance rule: % of order value required before production (default 50%) **[Confirm]**, and whether the Owner can override it.
+- Allow negative stock (default No).
+- Follow-up rule: an open lead must always have a next follow-up date (default Yes).
+
+**2.9 Templates**
+- Print layout options per document: logo position, show signature, show bank details, terms and conditions text, footer text.
+- Message texts for WhatsApp and email (quotation sent, order confirmed, dispatch, payment reminder), with placeholders such as `{CustomerName}`, `{DocNo}`, `{Amount}`, `{Link}`.
+
+**2.10 Notifications**: for each alert in the process map, section 8: on/off, who receives it (roles or users), channels (in-app always; email and WhatsApp link optional), and timing (days before or after).
+
+**2.11 Financial years**: start date, end date, current flag. A closed year blocks new documents dated in it (Owner can reopen).
+
+**2.12 Website**
+
+| Field | Notes |
+|---|---|
+| Website address\* | For example `https://www.mostrarpack.com` |
+| Contact details shown on the site | Phone, WhatsApp number, email, studio address, map link, Instagram link. **One place to fix the phone/email mismatch.** |
+| Website sections | Name, website anchor (for example `necks`), order, on/off. Defaults: We suggest, Necklace busts, Showroom sets, Trays & stands, Packaging, Gallery |
+| Show prices | Yes/No (default **No**) **[Confirm]** |
+| Publish method\* | **Push to Netlify** (default) or **Live feed** |
+| Netlify site ID and access token | Super Admin only; the token is stored encrypted and never shown again after saving |
+| Live feed allowed origins | Website addresses allowed to read the feed (CORS) |
+| Enquiry owner | Default user (or round-robin) for website leads |
+| Website enquiry API key | Generated here; used by the website form (task 1.5) |
+
+**2.13 Site designer**: colour and material palette (used by every surface), unit types with starting sizes, themes, prop library and prop builder, backdrop library (with pricing method), extra charges list (name, default amount or %, GST, HSN/SAC), shared 3D link validity, walk-mode eye height. Details: [06-site-designer.md](06-site-designer.md) §10.
+
+---
+
+## 3. CRM
+
+### Records
+
+**Lead**
+
+| Field | Notes |
+|---|---|
+| Lead no.\* | Auto |
+| Date\* | Default today |
+| Source\* | Lookup; plus source detail (for example exhibition name) |
+| Business name\* | Showroom or company |
+| Contact name\*, Mobile\*, WhatsApp, Email | Mobile is checked for duplicates against leads and customers |
+| City, State\* | State decides GST type later |
+| Assigned to\* | Salesperson (default: the creator) |
+| Interested in | Product categories (multi) |
+| Requirement | Free text plus counter details: number of counters, sizes, brand colours |
+| Expected value, Expected close date | |
+| Status\* | New, Contacted, Requirement taken, Quoted, Won, Lost, On hold |
+| Lost reason | Required when status = Lost |
+| Next follow-up date\* | Required while the lead is open (see 2.8) |
+
+**Customer** (a jeweller or brand)
+
+| Field | Notes |
+|---|---|
+| Customer code\* | Auto |
+| Business name\*, GSTIN, PAN | GSTIN format is validated; the state is read from it |
+| Billing address\*, State\* | |
+| Contacts | List: name, designation, mobile, WhatsApp, email, primary flag |
+| Showrooms | List: name, address, city, state, contact (delivery and installation sites) |
+| Assigned salesperson\* | |
+| Payment terms (days), Credit limit | Used for due dates and warnings |
+| Tags, Notes, Active | |
+
+**Activity**: type (Call, Visit, WhatsApp, Meeting, Email, Note), date and time, notes, linked lead/customer/document, done by.
+
+**Follow-up**: due date and time\*, assigned to\*, purpose, linked lead/customer, status (Open, Done, Missed), outcome note.
+
+### Screens
+1. **Leads**: table view and **board view** (columns = status, drag a card to change status).
+2. **Lead detail**: summary, activity timeline, follow-ups, quotations, and a **Convert to customer** button.
+3. **My follow-ups**: Today, Overdue, Upcoming. One tap marks a follow-up done and asks for the next one.
+4. **Customers**: list.
+5. **Customer 360**: details, contacts, showrooms, and tabs for activities, quotations, orders, invoices, payments and outstanding.
+
+### Rules
+- Website enquiries create a lead automatically (source = Website, assigned by a round-robin or default-user setting).
+- Converting a lead copies its details into a new customer (or links to an existing customer if the mobile or GSTIN matches) and marks the lead Won.
+- Confirming the first order for a lead converts it automatically.
+- A Salesperson sees only their own leads and customers (default scope).
+
+---
+
+## 4. Catalogue
+
+### Records
+
+**Product**
+
+| Field | Notes |
+|---|---|
+| Code\*, Name\* | |
+| Category\* | Necklace bust, Counter set part, Ring/bangle tray, Earring stand, Specialty stand, Box/packaging, Window display, Other |
+| Model | For example UVI Neck, SK Neck |
+| Unit\*, HSN\*, GST rate\* | |
+| Finish options, Colour options | Multi lookups |
+| Photos | Several images; one is the main image |
+| Description | Printed on quotations |
+| Active | |
+| Show on website | Yes/No. When Yes, the product appears in **Website Showcase** (§12) with its website fields |
+| 3D prop | Yes/No. When Yes, each variant gets a 3D model (`.glb`) or a stand-in shape, a prop category and a default count for the **Site designer** (§13) |
+
+**Variant** (per product): size or height label (for example "H 30 cm"), dimensions L×W×H cm, sale price\*, cost price (see-cost only), active.
+
+**Materials per unit** (optional, Phase 3): material, quantity per unit. Used for cost estimates and material planning.
+
+### Screens
+- **Product list** (grid with photos, filter by category and model).
+- **Product form** with a variants table.
+- **Price update**: bulk change prices by % per category, with a preview before saving.
+
+---
+
+## 5. Quotation & Design
+
+### Records
+
+**Quotation**
+
+| Field | Notes |
+|---|---|
+| Quotation no.\*, Version\* | Auto; version starts at 1 |
+| Date\*, Valid till\* | Valid till = date + validity days |
+| Customer or Lead\* | One of the two |
+| Showroom | Delivery site |
+| Salesperson\* | |
+| Lines\* | Product + variant (or a **free-text line** for custom parts), description, finish, colour, qty, unit, rate, discount %, taxable value, GST %, tax, amount |
+| Other charges | Transport, installation, packing (each with its own GST %) |
+| Totals | Taxable total, CGST + SGST **or** IGST, round off, grand total, amount in words |
+| Terms, Notes | Terms default from the template |
+| Status\* | Draft, Pending approval, Sent, Approved, Converted, Revised, Expired, Rejected |
+
+**Design** (linked to a quotation)
+
+| Field | Notes |
+|---|---|
+| Revision\* | A, B, C… |
+| Shop design | Link to the Site designer revision (§13) when the design was made in the app |
+| Files | Renders (images) and PDF; snapshots from the Site designer are added automatically |
+| Sent on, Customer feedback | |
+| Status\* | In design, Sent for approval, Changes asked, Approved |
+| Approved on, Approved by (customer person's name) | |
+
+### Screens
+1. **Quotations** list.
+2. **Quotation editor**: lines grid with keyboard entry, live totals, product picker with photos.
+3. **Quotation view**: the print layout, with buttons for PDF, **Send on WhatsApp**, Email, Revise and Convert to order.
+4. **Design panel** on the quotation: revisions with thumbnails and the status of each, and **Open in Site designer**.
+5. **Make quotation** (from the Site designer): prop counts → lines, extra charges, and **Update quotation** when the design changed after quoting.
+
+### Rules
+- **GST type:** if the customer's state = the company's (or branch's) state, apply CGST + SGST (half each); otherwise IGST.
+- **Discount above the role's limit:** status becomes Pending approval, the Owner is notified, and the quote cannot be sent until approved.
+- **Revise** copies the quotation into version +1 and marks the old version Revised (read-only).
+- A quotation becomes **Expired** automatically after Valid till, unless it is Approved or Converted.
+- **Convert to order** is allowed only when the quotation is Approved. A design approval is required if any line needs design **[Confirm]**.
+- "Send on WhatsApp" opens `wa.me/<number>` with the template text and a secure PDF link (the link expires after a set number of days).
+
+---
+
+## 6. Sales Orders
+
+### Record
+
+| Field | Notes |
+|---|---|
+| Order no.\*, Date\* | |
+| Customer\*, Showroom (delivery site) | |
+| Quotation (and version) | Source |
+| Salesperson\* | |
+| Promised delivery date\* | |
+| Installation required | Yes/No |
+| Lines | Copied from the quotation (editable by the Owner until a job card exists) |
+| Totals | As on the quotation |
+| Advance required | Calculated from the advance rule; the Owner can change it |
+| Advance received | Sum of receipts marked against this order (read only) |
+| Status\* | Confirmed, In production, Ready, Dispatched, Installed, Closed, On hold, Cancelled |
+| Cancel reason | Required when cancelled |
+
+### Screens
+- **Orders** list (filters: status, salesperson, due this week, late).
+- **Order detail** with tabs: Lines, Design, Job cards, Receipts, Invoices, Dispatch, Activity.
+
+### Rules
+- Status moves automatically from the linked records: first job card started → In production; all job cards packed → Ready; challan dispatched → Dispatched; installation signed → Installed; fully invoiced and paid → Closed.
+- Production cannot start until advance received ≥ advance required, unless the Owner overrides it with a note.
+- Cancelling an order with receipts asks what to do with the money (refund or keep as customer credit).
+
+---
+
+## 7. Job Cards & Production
+
+### Record: Job card
+
+| Field | Notes |
+|---|---|
+| Job card no.\*, Sales order\* | One order can have several job cards (for example one per counter) |
+| Title | For example "Counter 1, main showcase" |
+| Created on, Target date\* | Target defaults to the order's promised date minus packing time |
+| Components\* | Component name, product/variant (optional), L × W × H (cm), qty, material, finish, colour, notes. This follows their current job card format (for example Main base 86.4 × 40.4 × 1, qty 1). |
+| Stages | From Settings: name, planned days, started on, done on, status (Waiting, In progress, Done), note |
+| Current stage | Read only |
+| QC | Result (Pass, Rework), note, photos; rework sends it back to a chosen stage |
+| Photos | Progress and finished photos |
+| Status\* | Open, In production, QC, Packed, Done, On hold, Rework |
+
+### Screens
+1. **Job cards** list.
+2. **Production board**: columns = stages; each card shows customer, order no., target date and a **Late** badge. Tap to move it to the next stage. Built phone-first for the Owner on the workshop floor.
+3. **Job card detail**: components table, stages timeline, materials issued, photos.
+4. **Job card print** (A4): header and components table with size and quantity, in our own job card design (`docs/samples/job-card.pdf`). Mostrar does not supply one.
+
+### Rules
+- Stages are done in order. Moving back is allowed only through QC rework or by the Owner with a note.
+- **Late:** a stage that is in progress for longer than its planned days, or a target date less than the remaining planned days away.
+- Job card Packed → recalculates the order status.
+
+---
+
+## 8. Inventory & Purchase
+
+### Records
+
+**Material**: code\*, name\*, category\* (Board, Fabric, Foam, Metal, Foil, Adhesive, Hardware, Packing material…), unit\*, minimum stock, reorder qty, HSN, GST rate, last purchase rate, average cost (read only), active.
+
+**Stock transaction** (one row per movement): date\*, material\*, type\* (Opening, Goods receipt, Issue to job, Return from job, Adjustment), qty in or out\*, rate, reference document, note.
+- Stock on hand = the sum of the transactions.
+- Valuation uses the **weighted average cost**.
+
+**Supplier**: name\*, GSTIN, contact person, mobile, email, address, state\*, payment terms (days), materials supplied, active.
+
+**Purchase order**: PO no.\*, date\*, supplier\*, expected date, lines (material\*, qty\*, rate\*, GST %, amount), terms, status (Draft, Approved, Sent, Part received, Received, Closed, Cancelled).
+
+**Goods receipt (GRN)**: GRN no.\*, date\*, supplier\*, PO (optional), supplier invoice no. and date, lines (material, received qty, accepted qty, rejected qty, rate).
+
+**Material issue**: date\*, job card\*, lines (material\*, qty\*), issued by. Returns work the same way in reverse.
+
+### Screens
+1. **Materials** list with stock on hand and a low-stock filter.
+2. **Stock ledger** per material.
+3. **Issue to job card** / **Return from job**.
+4. **Stock adjustment**: Owner only; a reason is required.
+5. **Suppliers**.
+6. **Purchase orders**, with PDF and Send on WhatsApp.
+7. **Goods receipts**.
+
+### Rules
+- An accepted GRN increases stock; an issue decreases it; negative stock is blocked unless allowed in Settings.
+- A PO above the role's approval limit needs Owner approval (the Owner has no limit).
+- Material cost per order = the issued quantity × average cost at the time of issue (for the order profitability report).
+- Ready-made finished stock (for example standard busts kept in stock) **[Confirm]**. Not in v1 unless Mostrar needs it.
+
+---
+
+## 9. Dispatch & Installation
+
+### Records
+
+**Delivery challan**: challan no.\*, date\*, sales order\*, job cards included\*, delivery address (showroom)\*, packages (box no., contents), transporter, vehicle no., LR no., driver phone, status (Ready, Dispatched, Delivered), delivered on, received by.
+
+**Installation**: sales order\*, planned date, done on, done by, notes, before and after photos, customer sign-off name, sign-off photo, status (Planned, Done).
+
+### Screens
+- **Dispatch** list.
+- **Challan form and print**.
+- **Installation** list, phone-friendly, with photo upload.
+
+---
+
+## 10. Billing & Payments
+
+### Records
+
+**Invoice**
+
+| Field | Notes |
+|---|---|
+| Invoice no.\*, Date\* | No. from the numbering series, per financial year |
+| Customer\*, Billing address\*, Shipping address | |
+| Place of supply\* (state) | Decides CGST + SGST or IGST |
+| Sales order | Lines are copied from it; partial invoicing is allowed (quantity left to bill is tracked) |
+| Lines | Description, HSN, qty, unit, rate, discount, taxable, GST %, CGST/SGST/IGST amounts, total |
+| Totals | Taxable, taxes, round off, grand total, amount in words |
+| Advance adjusted | Pick advance receipts for the order |
+| Due date | Date + customer payment terms |
+| Balance (read only), Status | Draft, Raised, Part paid, Paid, Cancelled |
+| E-invoice fields | IRN, Ack no., QR code: placeholders for later **[Confirm]** |
+
+**Receipt**: receipt no.\*, date\*, customer\*, mode\* (Cash, UPI, Bank transfer, Cheque), reference (UTR or cheque no.), bank account, amount\*, allocations (to invoices, or as an advance against an order).
+
+**Credit note**: no.\*, date\*, invoice\*, reason\*, lines or amount, GST reversed in the same split as the invoice.
+
+**Supplier bill**: supplier\*, supplier's bill no.\* and date\*, GRN link, lines with GST, total, due date, status.
+
+**Supplier payment**: no., date, supplier, mode, reference, amount, allocations to bills.
+
+**Expense**: date\*, head\*, amount\*, GST (optional), mode, paid to, note, attachment.
+
+### Screens
+1. **Invoices** list; **Invoice editor**; **Invoice print** (GST tax invoice with an HSN-wise tax summary, bank details and UPI QR).
+2. **Receipts**, with a quick "Receive payment" button on customer and invoice screens.
+3. **Outstanding**: customer-wise with ageing (0–30, 31–60, 61–90, 90+) and a WhatsApp reminder button.
+4. **Supplier bills**, **Supplier payments**, **Payables** with ageing.
+5. **Expenses**.
+
+### Rules
+- GST is calculated per line; the invoice total is rounded to the nearest rupee and the difference is shown as round off.
+- A Raised invoice cannot be edited. Corrections are made by cancelling it (same financial year, no payments) or with a credit note.
+- Payments cannot be allocated beyond an invoice's balance; any excess stays as customer credit.
+- **Export for Tally** (invoices, receipts, credit notes) as Excel or XML **[Confirm]** the format.
+- TDS/TCS is out of scope for v1.
+
+---
+
+## 11. Dashboard & Reports
+
+### Dashboards
+| Owner | Salesperson | Accounts |
+|---|---|---|
+| Today's follow-ups (all), new leads this month by source, pipeline value by status, quotes waiting for approval | My follow-ups (today and overdue) | Orders ready or dispatched but not invoiced |
+| Orders in production, late jobs, production board summary | My open leads and quotes | Overdue invoices |
+| Deliveries due this week | My orders and their stage | Collections this month |
+| Outstanding total and overdue, collections this month | My customers' outstanding | Payables due this week |
+| Sales this month vs last month, low stock count | My sales this month | Expenses this month |
+
+### Reports (all with filters, Excel and PDF export)
+
+| Area | Reports |
+|---|---|
+| CRM | Leads by source, lead conversion, lost reasons, follow-up compliance, salesperson performance |
+| Sales | Quotation register, order register, pending orders, delivery performance (promised vs actual) |
+| Production | Job cards by stage, delay report, average days per stage |
+| Stock & purchase | Stock summary, stock ledger, low stock, material consumption per order, purchase register, supplier-wise purchases |
+| Finance | Sales register (GST: B2B, B2C and HSN summary for GSTR-1), outstanding and ageing, collections, payables, expenses |
+| Owner only | Order profitability (sale value vs material cost), customer-wise sales and margin |
+
+The Salesperson sees reports filtered to their own data. Owner-only reports need "See cost".
+
+---
+
+## 12. Website Showcase
+
+Lets the Owner choose what the public website (mostrarpack.com) shows, without touching website code.
+
+### Records
+
+**Website item** (one per product shown on the site; created when "Show on website" is ticked)
+
+| Field | Notes |
+|---|---|
+| Product\* | Link to the catalogue product |
+| Website section\* | From Settings → Website sections (for example Necklace busts) |
+| Website title\* | Defaults to the product name |
+| Short text | Defaults to the product description; max 160 characters |
+| Photos\* | Pick one or more of the product's photos and their order. The first is the main photo. |
+| Sizes to show | Pick variants to list (for example the 4 heights of UVI Neck); dimensions only, **no prices** unless Show prices is on |
+| Finishes / colours to show | Defaults from the product |
+| Featured | Shows in the "We suggest" panel (max 2 at a time, matching the site design) |
+| Display order\* | Drag to reorder within a section |
+| Visible | Yes/No (hide without un-ticking the product) |
+
+**Gallery photo** (photos of finished installs, not tied to one product): photo\*, caption\*, alt text\* (for accessibility and Google), tile size (Normal, Tall, Big; same as the current site gallery), display order, visible, optional link to a customer or order (internal only, never published).
+
+**Publish record** (read only): version no., published on, published by, method (Netlify or feed), what changed (items added, removed or edited), result (Success or the error), and the published file kept for **Undo**.
+
+### Screens
+1. **Website items**: grouped by section, with thumbnail, title, visible and featured toggles, and drag to reorder. A filter shows "changed since last publish".
+2. **Website item form**: the fields above, with a live card preview.
+3. **Gallery manager**: upload photos, captions, tile size, and drag to reorder in a grid that looks like the site gallery.
+4. **Preview**: each website section as it will appear, with desktop and phone widths.
+5. **Publish**: a summary of what will change → **Publish** button → progress → result. A banner across the module shows "Unpublished changes" until it is published.
+6. **Publish history**: list of publishes, with **Undo to this version**.
+
+### What gets published (the public file)
+`/data/catalogue.json` contains only:
+- The contact details from Settings → Website.
+- The sections in order, each with its visible items: title, short text, sizes and finishes, and photo URLs with alt text.
+- The gallery photos.
+- Prices only if "Show prices" is on.
+- The published version number and date.
+
+**Never published:** cost price, stock, customers, internal notes, user names, record IDs from the database (items use a stable public slug such as `uvi-neck`).
+
+Photos are converted to WebP (max 1600 px, and a 600 px version for cards) with **content-hashed file names** (for example `assets/img/catalogue/uvi-neck-3fa2c1.webp`). New photos therefore get new names, which works with the site's one-year image cache.
+
+### Rules
+- Nothing changes on the live site until **Publish**.
+- A product made inactive or deleted in the Catalogue is removed at the next Publish (the item list warns about it).
+- Publishing is all-or-nothing: if the upload fails, the site keeps the previous version and the Owner is alerted.
+- **Push to Netlify:** the app uploads only the changed files (the Netlify deploy API takes file hashes) together with the rest of the site files, so the site's own design and code are untouched.
+- **Live feed:** the app serves `GET /public/website/catalogue.json` (no login, read-only, cached for 5 minutes, rate-limited, CORS limited to the website addresses in Settings). Photos are served from the same public path.
+- The website reads `catalogue.json`. If loading fails, it uses the copy bundled at the last publish, so the site never goes blank.
+
+### Website side (changes in `E:\MOSTRAR_WEBSITE`)
+- A small **classic script** (not a module script: the site must also work when opened as a local file) loads `catalogue.json` and fills the sections: We suggest, Necklace busts, Showroom sets, Trays & stands, Packaging, Gallery, and the contact details.
+- The existing look, the 3D necklace-bust intro, the gold cursor and all CSS stay as they are; only the content comes from the file.
+- `netlify.toml` gets a short-cache rule for `/data/*` (the `/assets/*` one-year cache stays), so a new publish shows on a normal reload.
+
+## 13. Site Designer
+
+The full spec is in [06-site-designer.md](06-site-designer.md): records (Shop design, Wall, Opening, Unit, Placement), libraries (props, backdrops, themes), the 3D view and walk mode, design → quotation (per prop plus extra charges), the printed sheets (wall elevation, prop layout, design sheet), permissions, settings and acceptance checks.
+
+Rules in short:
+- All sizes are whole **mm**; names are free text.
+- Only props, priced backdrops and extra charges go into the quotation. Cabinets, glass and lights are drawn for context and never priced.
+- Every colour comes from the shared **colour and material palette**; there is no free colour picking.
+- Props are made in the in-app **prop builder** from photos and H × L × D, or uploaded as `.glb`.
+- Backdrops are priced per piece, per sq ft or lump sum, and can be edited on the quotation line.
+- Pinterest images are uploaded by hand as **Reference** backdrops and watermarked in shared output. The app never scrapes Pinterest.
+- A design change after quoting asks to **Update quotation** (a new quotation version).
+- The shared 3D link is view-only, shows no prices, and expires.
+
+## 14. Not in version 1
+Payroll and HR, a full accounting ledger, a customer portal, a native mobile app, e-commerce, TDS/TCS, multi-currency, and the paid WhatsApp Business API (v1 uses click-to-send links).

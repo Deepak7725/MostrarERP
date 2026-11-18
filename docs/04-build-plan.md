@@ -1,0 +1,169 @@
+# Mostrar ERP + CRM: Build Plan
+
+| | |
+|---|---|
+| Version | 0.1 |
+| Date | 17 Nov 2026 |
+| Related | [01-project-brief.md](01-project-brief.md) · [02-process-map.md](02-process-map.md) · [03-modules-spec.md](03-modules-spec.md) · [05-design-system.md](05-design-system.md) · [06-site-designer.md](06-site-designer.md) (SD) · [../CLAUDE.md](../CLAUDE.md) |
+
+The six phases from the brief are split into **small tasks**. Each task is sized for about one Claude Code session and ends in something that runs and can be checked.
+
+- **Size:** S = small, M = medium, L = large (split it further if it runs long).
+- **Status:** tick `[x]` when the task's "Done when" checks pass and you have committed it.
+- Tasks inside a phase go in order unless "Needs" says otherwise.
+
+Every task also has to meet the **Definition of done** in CLAUDE.md: builds clean, tests pass on **both** SQL Server and PostgreSQL, migrations in both projects, permissions applied, and works at phone width.
+
+---
+
+## How to start a task with Claude
+
+Open Claude Code in `E:\ClaudeWorkspace\MostrarERP` and paste:
+
+```
+Do task <ID> from docs/04-build-plan.md.
+Read CLAUDE.md and the spec sections the task lists first.
+Show me your plan before writing code. Stop and ask if anything is unclear
+or a [Confirm] item blocks it. Do not commit.
+```
+
+After it finishes:
+1. Run the app and check the "Done when" list yourself.
+2. Commit.
+3. Tick the task here.
+
+---
+
+## Phase 0: Foundation
+Goal: the system installs on either database, people can log in, and the Owner can configure everything in Settings.
+
+| ✓ | ID | Task | Spec | Needs | Size | Done when |
+|---|---|---|---|---|---|---|
+| [ ] | 0.1 | **Scaffold**: backend solution with the 6 projects and 2 test projects; React + Vite + TypeScript front end; `/health` endpoint | CLAUDE.md (layout, commands) | — | S | `dotnet build` and `npm run dev` work; `/health` returns OK |
+| [ ] | 0.1b | **Design system foundation**: `tokens.css` (light + dark), self-hosted fonts, theme toggle, the core `shared/ui` kit (Button, Field, Card + Stat card, Badge, Table with phone cards, Toolbar, Pagination, Page header, Tabs, Dialog, Drawer, Toast, State, Notice), and the **app shell** (collapsible sidebar with gold active marker, top bar, drawer on phones); a hidden `/ui` page shows every component | Design system (all) | 0.1 | L | Side by side with Mostrar Inventory, the shell and components look like the same product, in light and dark, at 375 / 768 / 1280 / 1440 px; keyboard and focus work |
+| [ ] | 0.2 | **Both-database plumbing**: `AppDbContext`, provider chosen from config, two migration projects with design-time factories, Testcontainers integration-test base that runs each test on SQL Server and PostgreSQL | CLAUDE.md (database rules) | 0.1 | M | `InitialCreate` migration exists in both projects; one sample test passes on both databases |
+| [ ] | 0.3 | **Base building blocks**: base entity (Id, CompanyId, BranchId, audit fields, IsDeleted, Version), global filters, audit interceptor plus audit log table, ProblemDetails errors, paged list request/response, `ITextSearch`, Serilog | Spec §0 | 0.2 | M | Tests prove on both databases: soft-deleted rows are hidden, other companies' rows are hidden, the audit log records old and new values, and search is case-insensitive |
+| [ ] | 0.4 | **First-time setup** (split-screen layout like the Mostrar Inventory sign-in, design §5.7): setup key, choose database, test connection, run migrations, seed defaults (3 roles, GST rates, units, stages), create Super Admin, Company and Owner, save encrypted config, lock setup; wizard screen | Spec §1, Brief §7.4, Process map §6 | 0.3 | L | On a fresh machine the wizard sets up **SQL Server**, and separately **PostgreSQL**. After finishing, the setup API returns Not found. A wrong setup key is refused. |
+| [ ] | 0.5 | **Login & session**: JWT plus rotating refresh token, change password at first login, lockout after 5 tries, logout; split-screen login page (design §5.7), token handling, avatar menu | CLAUDE.md (auth) | 0.4 | M | Login, logout, refresh and lockout work; the first login forces a password change |
+| [ ] | 0.6 | **Permissions engine**: permission key list, roles, role permissions, data scope, "See cost", discount and PO limits; `[HasPermission]`; scope helper; `usePermission` hook; menu built from permissions; seed Owner, Salesperson, Accounts | Spec §2.4 | 0.5 | L | A test user per role sees only their menu items; a blocked API returns 403; Salesperson queries return only their own rows |
+| [ ] | 0.7 | **Settings: company, branches, financial years** | Spec §2.1, 2.2, 2.11 | 0.6 | S | The Owner can edit the company and logo, add a branch, and set the current financial year |
+| [ ] | 0.8 | **Settings: users & roles screens**: user list and form; role list; permission grid editor; copy and compare roles | Spec §2.3, 2.4 | 0.6 | M | The Owner creates a user with the Salesperson role, edits a permission, and the change takes effect at that user's next request. The last active Owner cannot be disabled. |
+| [ ] | 0.9 | **Numbering**: `INumberingService` (safe when two users save at once), numbering screen | Spec §2.5 | 0.7 | M | 50 parallel saves in a test produce 50 unique numbers on both databases; the format `QT/{FY}/{SEQ:4}` gives `QT/26-27/0001` |
+| [ ] | 0.10 | **Settings: masters and tax**: one generic list screen for every master; GST rates and HSN codes | Spec §2.6, 2.7 | 0.7 | M | All lists in §2.7 can be added to, edited and deactivated; an item in use cannot be deleted |
+| [ ] | 0.11 | **Settings: workflow, templates, notification settings** (stores the settings; the alert engine comes in 1.11) | Spec §2.8, 2.9, 2.10 | 0.10 | M | Production stages can be reordered; the advance % and quote validity are saved; message texts with placeholders are saved |
+| [ ] | 0.12 | **System screens** (Super Admin): audit log viewer, error log, feature switches, system info | Spec §1 | 0.6 | S | The Super Admin sees edits made by the Owner in the audit log; turning a module off hides it from the menu |
+
+**Phase 0 exit check:** install on both databases from zero, log in as each of the 3 roles, and configure Settings.
+
+---
+
+## Phase 1: Sell
+Goal: the sales team works in the app, from enquiry to sent quotation.
+
+| ✓ | ID | Task | Spec | Needs | Size | Done when |
+|---|---|---|---|---|---|---|
+| [ ] | 1.1 | **Page patterns**: standard list page (server paging, filters, column chooser, saved filters, Excel export), detail page frame (breadcrumbs, status steps, tabs, summary card, Activity and Attachments), long-form page with sticky save bar, file storage service, global search box | Spec §0, Design §5 | Phase 0 | L | Two demo lists use the kit; export downloads a correct `.xlsx`; files upload and download with permission checks |
+| [ ] | 1.2 | **Leads**: entity, list, board view (drag to change status), form, duplicate mobile check | Spec §3 | 1.1 | M | A Salesperson creates a lead, sees only their own leads, and gets a warning on a duplicate mobile number; Lost requires a reason |
+| [ ] | 1.3 | **Activities & follow-ups**: log activity, follow-up tasks, "My follow-ups" (Today, Overdue, Upcoming), mark done with the next date | Spec §3 | 1.2 | M | Overdue follow-ups appear in red; an open lead cannot be saved without a next follow-up date (when the setting is on) |
+| [ ] | 1.4 | **Customers**: customer, contacts, showrooms, convert lead to customer, Customer 360 page (tabs fill in as later modules arrive) | Spec §3 | 1.2 | M | Converting a lead creates or links a customer and marks the lead Won; GSTIN is validated and the state is read from it |
+| [ ] | 1.5 | **Website enquiry → lead**: public endpoint with an API key and rate limit; document how the mostrarpack.com form posts to it | Spec §3 rules | 1.2 | S | A test post creates a lead with source = Website and assigns it to the default user |
+| [ ] | 1.6 | **Catalogue**: products, variants, photos, bulk price update with preview | Spec §4 | 1.1 | M | Products appear with photos; the Salesperson cannot see cost price; a +5% bulk update shows a preview first |
+| [ ] | 1.7 | **GST calculator and amount in words** (Indian format: lakh, crore) with full unit tests | Spec §5 rules, §10 rules | 0.10 | S | Tests cover intra-state, inter-state, discounts, other charges and rounding; ₹1,25,000 gives "Rupees One Lakh Twenty-Five Thousand Only" |
+| [ ] | 1.8 | **Quotation editor**: lines (catalogue and free-text), other charges, totals, versions (Revise), discount approval flow, Expired automatically | Spec §5 | 1.4, 1.6, 1.7 | L | A 6% discount by a Salesperson becomes Pending approval and the Owner approves it; Revise creates v2 and locks v1 |
+| [ ] | 1.9 | **Quotation PDF & sending**: QuestPDF layout from template settings, expiring PDF link, Send on WhatsApp (`wa.me` link), email via SMTP settings | Spec §5, §2.9 | 1.8 | M | The PDF matches [samples/quotation.pdf](samples/quotation.pdf) (until Mostrar sends their own); the WhatsApp button opens with the message and link; the link stops working after expiry |
+| [ ] | 1.10 | **Design revisions** on the quotation: upload renders, revision letters, status, approval details | Spec §5 | 1.8 | S | Rev A → changes asked → Rev B → approved; the quotation shows the approved design |
+| [ ] | 1.11 | **Alerts engine**: background job plus in-app bell; follow-up due, quote expiring, design waiting; optional email | Process map §8, Spec §2.10 | 1.3, 1.8 | M | Alerts appear for the right users at the right time; switching an alert off in Settings stops it |
+| [ ] | 1.12 | **Website Showcase (in the app)**: "Show on website" on products, website items, gallery manager, Settings → Website, preview at desktop and phone width | Spec §12, §2.12, Process map §7 | 1.6 | M | The Owner ticks 3 products and adds 4 gallery photos, reorders them, and the preview shows the sections; the Salesperson cannot open the module |
+| [ ] | 1.13 | **Publish to website**: build `catalogue.json` and hashed WebP photos, push to Netlify (changed files only) **and** live-feed mode, publish history, Undo, failure alert | Spec §12 | 1.12, 1.11 | L | Publish puts the new items on the Netlify site; Undo restores the previous version; a wrong token keeps the old site and alerts the Owner; the feed shows no cost or internal fields |
+| [ ] | 1.14 | **Website reads the published data** (in `E:\MOSTRAR_WEBSITE`): classic script fills the sections and contact details from `catalogue.json`, falls back to the bundled copy, short cache for `/data/*` | Spec §12 (website side), CLAUDE.md (website) | 1.13 | M | After a publish the live site shows the new items on a normal reload; opening `index.html` as a local file still works; the 3D intro, cursor and design are unchanged |
+
+**Phase 1 exit check:** a Salesperson takes a real enquiry from lead to a sent quotation PDF on their phone, and the Owner publishes a new product to the website from the app. **Pilot with Mostrar's sales team.**
+
+---
+
+## Phase 1D: Design at the shop (Site designer)
+Goal: the salesperson measures the shop, designs it in 3D, and makes the quotation during the visit. Full spec: [06-site-designer.md](06-site-designer.md). Today's reference drawings: [samples/site-designer/](samples/site-designer/).
+
+| ✓ | ID | Task | Spec | Needs | Size | Done when |
+|---|---|---|---|---|---|---|
+| [ ] | D.1 | **Palette and libraries**: colour and material palette (seeded with our first palette), unit types, themes as palette sets, extra charges list, backdrop library (upload or paste a link, Reference/Own flag, repeat size, pricing method), "3D prop" on catalogue variants with `.glb` upload (size and triangle checks) or a photo card | SD §5.1, §5.3–5.5, §10; Spec §2.13, §4 | 1.6 | L | Mostrar has checked the palette; the Owner makes a theme from palette swatches; a salesperson adds a Pinterest backdrop and it is marked Reference; a 3 MB model is refused with a clear message |
+| [ ] | D.1b | **Prop builder**: the 6 shape templates with mm inputs, live 3D preview beside the product photo, finish slots, save as `.glb` on the prop | SD §5.2 | D.1 | L | A short-neck bust, a 24-slot ring tray and an earring T-bar are built from their H × L × D and look right beside their photos; each loads in the scene at its true size |
+| [ ] | D.2 | **Shop design records and floor plan**: shop design (numbered, revisions), walls in order with turn angles, openings; 2D floor plan view with mm dimensions; a "room does not close" warning | SD §3 steps 1–3, §4 | D.1, 1.4 | L | A salesperson enters the 3 CMR walls and the entrance in mm; the plan draws to scale and saves as a draft; they see only their own designs |
+| [ ] | D.3 | **Units**: Fill wall (split free length into units with pillars, show left-over mm), edit any unit, free-standing counters dragged on the plan, boards on counters and niches, optional codes | SD §3 step 4, §4 | D.2 | M | Right wall A (18,760 mm) fills with 1490 mm units and 42 mm pillars and shows the left-over; counter C12 is placed and rotated and holds 2 boards of 572 × 559 mm |
+| [ ] | D.4 | **3D view**: React Three Fiber scene generated from the records (walls, floor, ceiling, cabinets, glass, shelves, pillars, counter boards), palette materials, theme colours and backdrop textures, swatch picker that recolours at once, orbit with touch and buttons, wall elevation view | SD §6 | D.3 | L | The CMR floor shows in 3D on a laptop and an iPad; changing a unit's width updates the 3D view at once |
+| [ ] | D.5 | **Props**: prop library picker, auto-fill per unit, shelf or board, drag, swap or remove single props, instanced rendering, live count by prop, "does not fit" warning | SD §3 step 6, §5.1, §6 | D.4, D.1b | L | W5 auto-fills with 72 busts; the count panel shows 72; 1,000 props stay at 30 fps or more on an iPad |
+| [ ] | D.6 | **Walk mode and snapshots**: first-person walk (joystick on touch, WASD on a laptop, eye height from Settings), snapshot to the design revision | SD §6 | D.5 | M | A user walks the whole CMR floor on a tablet; snapshots appear on the design revision |
+| [ ] | D.7 | **Make quotation**: group placements → quotation lines at price list rates, priced backdrops, extra charges edited per quote, link to the design revision, "Design changed" banner with Update quotation (new version) | SD §7; Spec §5 | D.5, 1.8 | M | Make quotation from the CMR design gives the same counts as the reference prop sheet; changing W5 to 60 busts shows the banner, and Update makes v2 |
+| [ ] | D.8 | **PDF sheets**: wall elevation, prop layout (with product key and floor plan page), customer design sheet (no cost) | SD §8; Design §6 | D.6, 1.9 | M | The app's sheets show the same section widths and prop counts as the two reference PDFs |
+| [ ] | D.9 | **Share from the shop**: WhatsApp with quotation PDF, design sheet and an expiring view-only 3D link (no prices, Reference backdrops watermarked) | SD §3 step 9, §6 | D.7, D.8 | M | The 3D link opens on a phone without login, shows no prices, and stops working after expiry |
+
+**Phase 1D exit check:** a salesperson re-creates the CMR Vizianagaram first floor on an iPad, walks the customer through it, makes the quotation and shares it on WhatsApp, all within one visit (SD §12).
+
+---
+
+## Phase 2: Make
+Goal: every confirmed order is tracked through the workshop.
+
+| ✓ | ID | Task | Spec | Needs | Size | Done when |
+|---|---|---|---|---|---|---|
+| [ ] | 2.1 | **Receipts (advances)**: receive payment against an order (mode, reference, bank); receipt print | Spec §10 | Phase 1 | M | An advance receipt shows on the order and the customer page |
+| [ ] | 2.2 | **Sales orders**: convert from an approved quotation, advance required, status rules, cancel with reason (handles money already received) | Spec §6 | 2.1 | M | Converting copies the lines; the order shows advance required vs received; a cancelled order asks how to treat the receipts |
+| [ ] | 2.3 | **Job cards**: create from the order (one or more), components table, A4 print in our own job card design (not taken from Mostrar) | Spec §7 | 2.2 | M | The print matches [samples/job-card.pdf](samples/job-card.pdf) (for example Main base 86.4 × 40.4 × 1, qty 1) |
+| [ ] | 2.4 | **Production stages & board**: stages from Settings, phone-first board, move to the next stage, QC pass or rework, late flag, order status updated automatically, advance rule with Owner override | Spec §6 rules, §7 | 2.3 | L | On a phone the Owner moves a job through every stage; a late job shows the badge; production cannot start without the advance unless overridden with a note |
+| [ ] | 2.5 | **Production alerts**: job late, delivery date at risk | Process map §8 | 2.4, 1.11 | S | Both alerts fire in a test with shortened stage days |
+
+**Phase 2 exit check:** a real order goes from quotation to Packed on the board, and the order status follows on its own.
+
+---
+
+## Phase 3: Stock
+Goal: materials, purchases and stock are under control.
+
+| ✓ | ID | Task | Spec | Needs | Size | Done when |
+|---|---|---|---|---|---|---|
+| [ ] | 3.1 | **Materials & stock ledger**: materials, opening stock, stock transactions, weighted average cost, low-stock filter | Spec §8 | Phase 0 | M | The stock ledger and stock on hand are correct after opening stock; the average cost is correct in tests |
+| [ ] | 3.2 | **Suppliers & purchase orders**: approval above limit, PDF, Send on WhatsApp | Spec §8 | 3.1 | M | A PO above the limit waits for Owner approval; the PDF prints |
+| [ ] | 3.3 | **Goods receipt (GRN)**: against a PO or direct, partial receipts, accepted and rejected quantities, stock in | Spec §8 | 3.2 | M | A partial GRN sets the PO to Part received; stock goes up by the accepted quantity only |
+| [ ] | 3.4 | **Issue / return to job card, adjustment, low-stock alert**; optional materials-per-unit on products | Spec §8, §4 | 3.3, 2.3 | M | Issues reduce stock and add cost to the order; negative stock is blocked; the low-stock alert fires |
+
+**Phase 3 exit check:** buy → receive → issue to a job → the stock figure matches a physical count.
+
+---
+
+## Phase 4: Bill
+Goal: GST invoicing, collections and the owner's dashboard.
+
+| ✓ | ID | Task | Spec | Needs | Size | Done when |
+|---|---|---|---|---|---|---|
+| [ ] | 4.1 | **Invoices**: from the order (partial allowed), place of supply, advance adjustment, GST print with HSN summary and UPI QR, cancel rules | Spec §10 | Phase 2, 1.7 | L | A Kerala customer's invoice shows IGST and a Tamil Nadu one shows CGST + SGST; the print matches [samples/invoice.pdf](samples/invoice.pdf); a raised invoice cannot be edited |
+| [ ] | 4.2 | **Collections**: allocate receipts to invoices, customer credit, credit notes, outstanding with ageing, WhatsApp payment reminder | Spec §10 | 4.1 | M | Ageing buckets are correct in tests; over-allocation is blocked; a credit note reduces the balance |
+| [ ] | 4.3 | **Payables & expenses**: supplier bills (from GRN), supplier payments, payables ageing, expenses | Spec §10 | 3.3 | M | Bills link to GRNs; payables ageing is correct |
+| [ ] | 4.4 | **Dashboards**: Owner, Salesperson and Accounts | Spec §11 | 4.2 | M | Each role sees its own dashboard; the numbers match the underlying lists |
+| [ ] | 4.5 | **Tally export** **[Confirm format]** | Spec §10 | 4.2 | S | Mostrar's accountant imports a test file into Tally successfully |
+
+**Phase 4 exit check:** a full cycle from order → invoice → payment, with correct outstanding and dashboard figures.
+
+---
+
+## Phase 5: Finish & go-live
+
+| ✓ | ID | Task | Spec | Needs | Size | Done when |
+|---|---|---|---|---|---|---|
+| [ ] | 5.1 | **Dispatch & installation**: challan with packages and transport, print; installation with photos and sign-off; order status updates | Spec §9 | Phase 2 | M | Dispatch → Delivered → Installed moves the order status; the challan prints |
+| [ ] | 5.2 | **Reports**: all reports in spec §11, with filters and Excel/PDF; owner-only profitability | Spec §11 | Phases 1–4 | L | Each report matches a hand-checked sample; a Salesperson sees only their own data |
+| [ ] | 5.3 | **Data import**: Excel templates and import screens for customers, products, materials, opening stock, open orders and opening outstanding; a validation report before saving | Brief §11 | Phases 1–4 | M | Mostrar's real customer list and price list import with zero errors |
+| [ ] | 5.4 | **Hardening**: security review (permissions on every endpoint, file access, rate limits), database indexes for slow lists, backup and restore scripts for **both** databases, deployment guide | CLAUDE.md | All | M | No endpoint is missing a permission check; restore from backup is tested on both databases; the guide is followed on a clean server |
+| [ ] | 5.5 | **Acceptance & go-live**: Mostrar tests every exit check above with real data; training for Owner, Salesperson and Accounts; go-live | Brief §9 | All | M | Mostrar signs off; old sheets are retired |
+
+---
+
+## Before Phase 1 starts (needed from Mostrar)
+- [ ] Answers to the open questions (Brief §10)
+- [ ] A sample quotation and a sample tax invoice they use today (to copy the print layouts their customers already know)
+- [ ] Optional: a delivery challan or purchase order, only if they already use a set format
+- Not needed: the job card. It is our own design, made while building the process, and [samples/job-card.pdf](samples/job-card.pdf) is the layout to build
+- [ ] Product catalogue and price list (to test the catalogue, then import in 5.3)
+- [ ] Before Phase 1D: the 30–50 props with H × L × D mm and photos for each (plus any 3D files); default backdrop pricing; who builds the props. We draw up the first colour palette for Mostrar to check.
+- [ ] Hosting decision (Brief §7.6)
+- [ ] Website answers (Brief §10, question 11): show prices or not, correct phone and email, which sections come from the app
+- [ ] A Netlify access token for the mostrarpack site (the Super Admin enters it in Settings → Website; never put it in code)

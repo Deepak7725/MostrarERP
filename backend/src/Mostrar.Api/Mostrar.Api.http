@@ -1,0 +1,5 @@
+@Mostrar.Api_HostAddress = http://localhost:5080
+
+GET {{Mostrar.Api_HostAddress}}/health
+
+###
