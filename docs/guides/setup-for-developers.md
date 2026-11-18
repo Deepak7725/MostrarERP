@@ -1,0 +1,165 @@
+# Mostrar ERP: Set up a development PC
+
+| | |
+|---|---|
+| Who this is for | Anyone who needs to run, change or test the app on a Windows PC |
+| Repository | https://github.com/Deepak7725/MostrarERP (private) |
+| Last updated | 18 Nov 2026 (task 0.4) |
+
+Every command below goes in **PowerShell** or **Git Bash**. Each one is shown on its own line so you can copy it.
+
+---
+
+## 1. Install the tools (once per PC)
+
+| Tool | Version | How |
+|---|---|---|
+| Git | any recent | git-scm.com |
+| .NET SDK | **10.0.404** or later 10.0.x | `winget install Microsoft.DotNet.SDK.10` |
+| Node.js | 24 (comes with npm 11) | nodejs.org, LTS installer |
+| SQL Server | 2019 or later (Developer or Express) | Microsoft download; default instance |
+| PostgreSQL | 14 or later (we use 18) | postgresql.org installer; remember the `postgres` password |
+
+Check them:
+
+```bash
+dotnet --list-sdks
+```
+
+```bash
+node -v
+```
+
+## 2. Get the code
+
+```bash
+git clone https://github.com/Deepak7725/MostrarERP.git E:\ClaudeWorkspace\MostrarERP
+```
+
+The large files from Mostrar (FBX models, PDFs) are **not** in git. They live only in `inputs/` on the original PC.
+
+## 3. Restore the packages
+
+From the `backend` folder:
+
+```bash
+dotnet tool restore
+```
+
+```bash
+dotnet build
+```
+
+From the `frontend` folder:
+
+```bash
+npm install
+```
+
+## 4. Tell the tests your PostgreSQL password (once per PC)
+
+The integration tests create throwaway databases on **both** local servers. SQL Server uses your Windows login, so it needs nothing. PostgreSQL needs the `postgres` password, stored in your Windows profile (never in the code). From the `backend` folder:
+
+```bash
+dotnet user-secrets set "TestDatabases:PostgreSqlPassword" "<your postgres password>" --project tests/Mostrar.Tests.Integration
+```
+
+## 5. Run the app
+
+Two programs, each in its own terminal window.
+
+**API** (from `backend`):
+
+```bash
+dotnet run --project src/Mostrar.Api --launch-profile http
+```
+
+**Front end** (from `frontend`):
+
+```bash
+npm run dev
+```
+
+Open **http://localhost:5173**. The first time, it shows the **setup wizard**. Use the setup key printed in the API window and follow [setup-for-users.md](setup-for-users.md). On a dev PC, SQL Server with **Windows login**, server `localhost`, is the easiest choice.
+
+After setup, every page except `/setup` and `/login` needs a signed-in user. Sign in as the Owner (email or mobile number); the first sign-in asks for a new password. The Super Admin you created signs in on the same page.
+
+| Address | What |
+|---|---|
+| http://localhost:5173 | The app (front end) |
+| http://localhost:5173/ui | Component showcase (every button, field, table…; not in the menu) |
+| http://localhost:5080/health | API is running ("Healthy") |
+| http://localhost:5080/health/ready | API and database are ready ("Healthy"; "Degraded" = setup not done) |
+
+## 6. Run the checks
+
+From `backend` (all tests, on SQL Server **and** PostgreSQL):
+
+```bash
+dotnet test
+```
+
+From `frontend`:
+
+```bash
+npm test
+```
+
+```bash
+npm run lint
+```
+
+```bash
+npm run build
+```
+
+A task is only done when all of these pass (CLAUDE.md "Definition of done").
+
+## 7. Database changes (migrations)
+
+Every change to the data model needs a migration in **both** projects, with the same name. From `backend`:
+
+```bash
+dotnet ef migrations add <Name> --project src/Mostrar.Migrations.SqlServer --startup-project src/Mostrar.Migrations.SqlServer --output-dir Migrations
+```
+
+```bash
+dotnet ef migrations add <Name> --project src/Mostrar.Migrations.PostgreSql --startup-project src/Mostrar.Migrations.PostgreSql --output-dir Migrations
+```
+
+In development, the API applies new migrations when it starts.
+
+## 8. Start again from an empty setup
+
+1. Stop the API (Ctrl+C).
+2. Delete `backend/src/Mostrar.Api/App_Data/setup.json`, and the database if you want a clean one.
+3. Start the API. It prints a new setup key, and the app shows the wizard again.
+
+## 9. Sign-in settings (task 0.5)
+
+How it works: the API puts a 15-minute access token (JWT) and a one-time renewal key in two **HttpOnly, SameSite=Strict cookies** (`mostrar_at`, and `mostrar_rt` sent only to `/api/auth`). The front end never sees a token; on a 401 it calls `/api/auth/refresh` once and repeats the call. Every API endpoint needs a signed-in user unless it says `[AllowAnonymous]` (setup, sign-in, health).
+
+The defaults are the decided values. Change them in the `Auth` config section only if needed (environment variables such as `Auth__KeepSignedInDays=30`):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Auth:AccessTokenMinutes` | 15 | Life of the access token (renewed quietly) |
+| `Auth:KeepSignedInDays` | 30 | "Keep me signed in" ticked |
+| `Auth:SessionHours` | 12 | Not ticked (the cookies also end when the browser closes) |
+| `Auth:MaxFailedSignIns` / `Auth:LockoutMinutes` | 5 / 15 | The lock rule (spec §2.3) |
+| `Auth:SignInPerMinute` | 10 | Sign-in and password-change calls per minute per address |
+| `Auth:SigningKey` | (none) | Base64, 32+ bytes. Only for several servers sharing one key. Without it, a random key is kept in `App_Data/auth-signing-key.txt`, encrypted like the saved connection. Deleting it only signs everyone out. |
+
+**Production must use HTTPS**: the cookies are marked `Secure` whenever the request arrives over HTTPS.
+
+## 10. Good to know
+
+| Topic | Note |
+|---|---|
+| "File is locked" when building | The API is running and locks its files. Stop it, build, start it again. |
+| A page shows "X is not defined" right after an edit | Vite's file watcher sometimes misses a quick second save. Save the file again (or restart `npm run dev`) and reload. |
+| Where things are | `backend/` (.NET 10 Web API), `frontend/` (React + Vite), `docs/` (brief, process map, spec, build plan, design system, site designer, guides) |
+| Rules for code | `CLAUDE.md` in the repo root |
+| Logs | `backend/src/Mostrar.Api/logs/`, one file per day, kept 30 days |
+| Secrets | Never in git. `App_Data/` and `logs/` are ignored. Passwords go in user secrets. |
+| Commits | The project owner commits and pushes; Claude does not |

@@ -1,0 +1,167 @@
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Mostrar.Application.Abstractions;
+using Mostrar.Domain.Common;
+using Mostrar.Domain.Identity;
+using Mostrar.Domain.Masters;
+using Mostrar.Domain.Organisation;
+using Mostrar.Domain.Platform;
+using Mostrar.Infrastructure.Identity;
+using Mostrar.Infrastructure.Persistence.Auditing;
+
+namespace Mostrar.Infrastructure.Persistence;
+
+/// <summary>
+/// The single DbContext for both SQL Server and PostgreSQL. The provider is chosen outside (DbContextOptionsConfigurator);
+/// nothing in here may depend on which database is used.
+///
+/// Built-in rules for every record type (task 0.3):
+/// - Company filter: records with a CompanyId are only visible to that company's users (filter name "Company").
+/// - Soft delete: deleted records are hidden (filter name "SoftDelete"); Remove() only marks them deleted.
+/// - Audit: created/updated stamps, Version check, and an audit log row with old and new values, all in one transaction.
+/// Super Admin system screens may skip a filter with IgnoreQueryFilters([AppDbContext.CompanyFilter]).
+/// </summary>
+public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? currentUser = null, IClock? clock = null)
+    : DbContext(options)
+{
+    public const string CompanyFilter = "Company";
+    public const string SoftDeleteFilter = "SoftDelete";
+
+    private readonly ICurrentUser _currentUser = currentUser ?? SystemCurrentUser.Instance;
+    private readonly IClock _clock = clock ?? SystemClock.Instance;
+    private bool _saving;
+
+    public DbSet<Company> Companies => Set<Company>();
+
+    public DbSet<Branch> Branches => Set<Branch>();
+
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<Role> Roles => Set<Role>();
+
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<TaxRate> TaxRates => Set<TaxRate>();
+
+    public DbSet<MasterItem> MasterItems => Set<MasterItem>();
+
+    public DbSet<ProductionStage> ProductionStages => Set<ProductionStage>();
+
+    /// <summary>Read by the company filter on every query (EF sends it as a parameter).</summary>
+    public long? CurrentCompanyId => _currentUser.CompanyId;
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        ApplyBaseRules(modelBuilder);
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // CLAUDE.md rule 5: money is decimal(18,2) unless a property says otherwise (quantities 18,3; rates 9,4).
+        configurationBuilder.Properties<decimal>().HavePrecision(18, 2);
+
+        // CLAUDE.md rule 4: DateTime is UTC, and comes back marked as UTC from both databases.
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<NullableUtcConverter>();
+    }
+
+    /// <summary>Synchronous saves are not supported: the audit trail needs SaveChangesAsync.</summary>
+    public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
+        throw new NotSupportedException("Use SaveChangesAsync. The save pipeline (audit log, soft delete) is async only.");
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        if (_saving)
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
+        }
+
+        _saving = true;
+        try
+        {
+            var now = _clock.UtcNow;
+            var pending = AuditTrail.StampAndCapture(ChangeTracker, _currentUser, now);
+            if (pending.Count == 0)
+            {
+                return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
+            }
+
+            // The change and its audit rows are saved in one transaction: either both are stored or neither.
+            // (A caller that already opened a transaction keeps control of it.)
+            var ownTransaction = Database.CurrentTransaction is null
+                ? await Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false)
+                : null;
+            try
+            {
+                var count = await base.SaveChangesAsync(acceptAllChangesOnSuccess: true, cancellationToken).ConfigureAwait(false);
+                AuditLogs.AddRange(AuditTrail.BuildRows(pending, _currentUser, now));
+                await base.SaveChangesAsync(acceptAllChangesOnSuccess: true, cancellationToken).ConfigureAwait(false);
+                if (ownTransaction is not null)
+                {
+                    await ownTransaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                return count;
+            }
+            finally
+            {
+                if (ownTransaction is not null)
+                {
+                    await ownTransaction.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void ApplyBaseRules(ModelBuilder modelBuilder)
+    {
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes().Where(t => t.BaseType is null).ToList())
+        {
+            var clr = entityType.ClrType;
+            var entity = modelBuilder.Entity(clr);
+
+            if (typeof(IVersioned).IsAssignableFrom(clr))
+            {
+                entity.Property(nameof(IVersioned.Version)).IsConcurrencyToken();
+            }
+
+            if (typeof(ISoftDeletable).IsAssignableFrom(clr))
+            {
+                var e = Expression.Parameter(clr, "e");
+                var notDeleted = Expression.Not(Expression.Property(e, nameof(ISoftDeletable.IsDeleted)));
+                entity.HasQueryFilter(SoftDeleteFilter, Expression.Lambda(notDeleted, e));
+            }
+
+            if (typeof(ICompanyOwned).IsAssignableFrom(clr))
+            {
+                var e = Expression.Parameter(clr, "e");
+                var rowCompany = Expression.Convert(Expression.Property(e, nameof(ICompanyOwned.CompanyId)), typeof(long?));
+                var userCompany = Expression.Property(Expression.Constant(this), nameof(CurrentCompanyId));
+                entity.HasQueryFilter(CompanyFilter, Expression.Lambda(Expression.Equal(rowCompany, userCompany), e));
+
+                entity.HasIndex(nameof(ICompanyOwned.CompanyId));
+                entity.HasOne(typeof(Company)).WithMany().HasForeignKey(nameof(ICompanyOwned.CompanyId)).OnDelete(DeleteBehavior.Restrict);
+            }
+        }
+    }
+
+    private sealed class UtcConverter() : ValueConverter<DateTime, DateTime>(
+        v => v.Kind == DateTimeKind.Utc ? v : v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : DateTime.SpecifyKind(v, DateTimeKind.Utc),
+        v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+    private sealed class NullableUtcConverter() : ValueConverter<DateTime?, DateTime?>(
+        v => v == null ? v : v.Value.Kind == DateTimeKind.Utc ? v : v.Value.Kind == DateTimeKind.Local ? v.Value.ToUniversalTime() : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc),
+        v => v == null ? v : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc));
+}

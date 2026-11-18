@@ -1,0 +1,80 @@
+.shell {
+  --current-sidebar: var(--sidebar-width);
+  min-height: 100vh;
+}
+
+.collapsed {
+  --current-sidebar: var(--sidebar-rail);
+}
+
+.drawerMode {
+  --current-sidebar: 0px;
+}
+
+.skip {
+  position: fixed;
+  z-index: 100;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+.sidebar {
+  position: fixed;
+  z-index: 30;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--current-sidebar);
+  overflow: hidden;
+  transition: width var(--motion-base) var(--ease);
+}
+
+.navDrawer {
+  background: var(--nav);
+  border-right: 0;
+}
+
+.column {
+  min-width: 0;
+  margin-left: var(--current-sidebar);
+  transition: margin-left var(--motion-base) var(--ease);
+}
+
+.main {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-5) var(--space-7);
+}
+
+.main:focus {
+  outline: none;
+}
+
+.page {
+  animation: enter var(--motion-base) var(--ease);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (max-width: 480px) {
+  .main {
+    padding: var(--space-5) var(--space-4) var(--space-6);
+  }
+}

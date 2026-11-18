@@ -5,11 +5,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <UserSecretsId>34de1598-1d76-4bb3-8e01-7022ef2099c3</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="10.0.15" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
@@ -22,6 +25,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mostrar.Api\Mostrar.Api.csproj" />
     <ProjectReference Include="..\..\src\Mostrar.Infrastructure\Mostrar.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Mostrar.Migrations.SqlServer\Mostrar.Migrations.SqlServer.csproj" />
+    <ProjectReference Include="..\..\src\Mostrar.Migrations.PostgreSql\Mostrar.Migrations.PostgreSql.csproj" />
   </ItemGroup>
 
 </Project>

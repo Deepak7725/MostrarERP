@@ -60,8 +60,11 @@ Field notes: `*` = required. "Lookup" = picked from a Settings list (master). Mo
 
 **2.3 Users**: full name\*, username/email\*, mobile\*, WhatsApp number, roles\* (one or more), default branch\*, allowed branches, active, last login (read only).
 - Rules:
+  - Users sign in with their **email or their mobile number** (decided 18 Nov 2026), so both are unique across the install. Mobile numbers are stored as 10 digits.
   - New users must change their password at first login.
   - The account locks for 15 minutes after 5 wrong passwords.
+  - "Keep me signed in" keeps a device signed in for 30 days; without it the session ends when the browser closes (12 hours at most). Changing the password signs the user out on their other devices.
+  - Until email sending exists, "Forgot password?" tells the user to ask the Owner, who resets it here.
   - There must always be at least one active Owner.
   - Users cannot disable themselves.
   - The Owner can reset any user's password.

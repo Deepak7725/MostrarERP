@@ -1,0 +1,242 @@
+/* Setup wizard content. The split-screen layout itself is shared/ui/AuthLayout (design §5.7). */
+
+.stepList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--nav-ink-muted);
+}
+
+.stepDot {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--nav-line);
+  border-radius: var(--radius-full);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.current {
+  color: var(--nav-highlight);
+  font-weight: 500;
+}
+
+.current .stepDot {
+  border-color: var(--nav-highlight);
+  background: var(--nav-raised);
+}
+
+.done {
+  color: var(--nav-ink);
+}
+
+.stepItem.done .stepDot {
+  border-color: var(--nav-highlight);
+  background: var(--nav-highlight);
+  color: var(--nav);
+}
+
+.title {
+  margin-top: var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  line-height: 1.15;
+}
+
+.description {
+  margin-top: var(--space-2);
+  color: var(--ink-2);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.nextLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.keyInput,
+.upper {
+  font-family: var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choiceLegend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.choiceOption {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.choiceOption:has(input:checked) {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+.choiceOption:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.choiceOption input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.choiceOption span {
+  display: flex;
+  flex-direction: column;
+}
+
+.choiceOption strong {
+  font-weight: 500;
+}
+
+.choiceOption small {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.check input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.review {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-sm);
+}
+
+.review dt {
+  color: var(--ink-2);
+}
+
+.review dd {
+  margin: 0;
+}
+
+.problemList {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.complete {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.doneIcon {
+  width: 44px;
+  height: 44px;
+  color: var(--ok);
+}
+
+.doneList {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--ink-2);
+}
+
+.doneList li + li {
+  margin-top: var(--space-1);
+}
+
+@media (max-width: 640px) {
+  .grid,
+  .choice {
+    grid-template-columns: 1fr;
+  }
+
+  .review {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+
+  .review dd + dt {
+    margin-top: var(--space-2);
+  }
+}

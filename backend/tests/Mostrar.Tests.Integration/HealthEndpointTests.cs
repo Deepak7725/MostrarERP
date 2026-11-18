@@ -1,10 +1,8 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Mostrar.Tests.Integration;
 
-// Task 0.1: the API starts and /health answers. The both-database test base arrives in task 0.2.
-public class HealthEndpointTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class HealthEndpointTests(TestApiFactory factory) : IClassFixture<TestApiFactory>
 {
     [Fact]
     public async Task Health_returns_200_Healthy()
@@ -15,5 +13,16 @@ public class HealthEndpointTests(WebApplicationFactory<Program> factory) : IClas
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("Healthy", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Ready_is_Degraded_when_no_database_is_configured()
+    {
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/health/ready", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Degraded", await response.Content.ReadAsStringAsync());
     }
 }

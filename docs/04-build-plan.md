@@ -164,6 +164,6 @@ Goal: GST invoicing, collections and the owner's dashboard.
 - Not needed: the job card. It is our own design, made while building the process, and [samples/job-card.pdf](samples/job-card.pdf) is the layout to build
 - [ ] Product catalogue and price list (to test the catalogue, then import in 5.3)
 - [ ] Before Phase 1D: the 30–50 props with H × L × D mm and photos for each (plus any 3D files); default backdrop pricing; who builds the props. We draw up the first colour palette for Mostrar to check.
-- [ ] Hosting decision (Brief §7.6)
+- [ ] Hosting decision: which server (Brief §7.6). Already decided: one server, API serves the built React app.
 - [ ] Website answers (Brief §10, question 11): show prices or not, correct phone and email, which sections come from the app
 - [ ] A Netlify access token for the mostrarpack site (the Super Admin enters it in Settings → Website; never put it in code)

@@ -35,3 +35,9 @@ inputs/**/*.zip
 .env
 .env.*
 !.env.example
+
+# API log files (30 days kept on the server; never committed)
+backend/src/Mostrar.Api/logs/
+
+# Office lock files
+~$*

@@ -1,0 +1,195 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--nav);
+  color: var(--nav-ink);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--topbar-height);
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--nav-line);
+  flex-shrink: 0;
+}
+
+.ring {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1.5px solid var(--nav-highlight);
+  border-radius: var(--radius-full);
+}
+
+.mark {
+  width: auto;
+  height: 20px;
+}
+
+.brandText {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  white-space: nowrap;
+  overflow: hidden;
+  transition: opacity var(--motion-base) var(--ease);
+}
+
+.brandName {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  color: var(--nav-ink-strong);
+  line-height: 1;
+}
+
+.brandTag {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--nav-highlight);
+}
+
+.nav {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--space-3) var(--space-3) var(--space-5);
+  scrollbar-width: thin;
+  scrollbar-color: var(--nav-line) transparent;
+}
+
+.list {
+  position: relative;
+}
+
+.group + .group {
+  margin-top: var(--space-4);
+}
+
+.groupLabel {
+  padding: 0 var(--space-3);
+  margin-bottom: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--nav-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  transition: opacity var(--motion-base) var(--ease);
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 36px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--nav-ink);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--motion-fast) var(--ease), background-color var(--motion-fast) var(--ease);
+}
+
+.item:hover:not(.active) {
+  background: color-mix(in srgb, var(--nav-raised) 60%, transparent);
+  color: var(--nav-ink-strong);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--nav-highlight);
+  outline-offset: -2px;
+}
+
+.active {
+  color: var(--nav-highlight);
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity var(--motion-base) var(--ease);
+}
+
+/* The raised pill + gold bar that slides to the active item. */
+.pill {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-radius: var(--radius-md);
+  background: var(--nav-raised);
+  transition:
+    transform var(--motion-base) var(--ease),
+    height var(--motion-base) var(--ease);
+}
+
+.pill::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--nav-highlight);
+}
+
+/* Rail: icons only. Labels stay in the page for screen readers. */
+.rail .brand {
+  justify-content: center;
+  padding: 0;
+}
+
+.rail .brandText,
+.rail .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.rail .groupLabel {
+  height: 1px;
+  margin: var(--space-2) var(--space-2) var(--space-2);
+  padding: 0;
+  background: var(--nav-line);
+  color: transparent;
+}
+
+.rail .group + .group {
+  margin-top: 0;
+}
+
+.rail .nav {
+  padding: var(--space-3) var(--space-2) var(--space-5);
+}
+
+.rail .item {
+  justify-content: center;
+  padding: 0;
+}

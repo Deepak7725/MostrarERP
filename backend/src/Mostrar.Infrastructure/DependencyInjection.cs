@@ -1,0 +1,61 @@
+using FluentValidation;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Mostrar.Application.Abstractions;
+using Mostrar.Application.Auth;
+using Mostrar.Application.Search;
+using Mostrar.Application.Setup;
+using Mostrar.Infrastructure.Identity;
+using Mostrar.Infrastructure.Persistence;
+using Mostrar.Infrastructure.Setup;
+
+namespace Mostrar.Infrastructure;
+
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Registers the database, first-time setup and shared services.
+    /// <paramref name="dataPath"/> is the private App_Data folder: saved setup (encrypted), setup key, Data Protection keys.
+    /// The API starts even when no database is configured; setup is then required and using the database fails clearly.
+    /// </summary>
+    public static IServiceCollection AddPersistence(this IServiceCollection services, string dataPath)
+    {
+        var paths = new SetupPaths(dataPath);
+        services.AddSingleton(paths);
+
+        // Data Protection encrypts the saved connection string. Its keys live in App_Data/keys and,
+        // on Windows, are themselves protected with DPAPI. Back up App_Data with the database.
+        var dataProtection = services.AddDataProtection()
+            .SetApplicationName("Mostrar ERP")
+            .PersistKeysToFileSystem(new DirectoryInfo(paths.DataProtectionKeys));
+        if (OperatingSystem.IsWindows())
+        {
+            dataProtection.ProtectKeysWithDpapi();
+        }
+
+        services.AddSingleton<SetupConfigStore>();
+        services.AddSingleton<IDatabaseConfig>(sp => sp.GetRequiredService<SetupConfigStore>());
+        services.AddSingleton<SetupKey>();
+        services.AddScoped<ISetupService, SetupService>();
+
+        // Sign-in (task 0.5). The API adds the access-token issuer, the cookies and the signed-in user.
+        services.AddScoped<IAuthService, AuthService>();
+
+        services.TryAddSingleton<IClock>(SystemClock.Instance);
+        services.TryAddScoped<ICurrentUser>(_ => SystemCurrentUser.Instance);
+        services.TryAddSingleton<ITextSearch, TextSearch>();
+        services.TryAddSingleton<IPasswordHasher, PasswordHasher>();
+        services.AddValidatorsFromAssemblyContaining<CompleteSetupRequestValidator>(includeInternalTypes: true);
+
+        services.AddDbContext<AppDbContext>((sp, options) =>
+        {
+            var settings = sp.GetRequiredService<IDatabaseConfig>().Current
+                ?? throw new InvalidOperationException("No database is configured yet. Complete the first-time setup.");
+            DbContextOptionsConfigurator.Configure(options, settings);
+        });
+
+        return services;
+    }
+}

@@ -1,0 +1,408 @@
+import { useMemo, useState, type ReactNode } from 'react'
+import { Download, IndianRupee, Pencil, Plus, Send, ShoppingCart, TriangleExclamationPoint, Users } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  DataTable,
+  Dialog,
+  DialogClose,
+  Drawer,
+  Field,
+  Input,
+  MoneyInput,
+  Notice,
+  NumberInput,
+  PageHeader,
+  Pagination,
+  SearchInput,
+  Select,
+  Skeleton,
+  StatCard,
+  State,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Textarea,
+  ThemeToggle,
+  Toolbar,
+  useToast,
+  type BadgeVariant,
+  type Column,
+} from '../../shared/ui'
+import { formatDate, formatINR } from '../../shared/lib/format'
+import styles from './UiKitPage.module.css'
+
+interface QuoteRow {
+  no: string
+  customer: string
+  city: string
+  date: string
+  status: string
+  badge: BadgeVariant
+  total: number
+}
+
+const QUOTES: QuoteRow[] = [
+  { no: 'QT/26-27/0118', customer: 'Lakshmi Jewellers', city: 'Thrissur', date: '2026-11-17', status: 'Sent', badge: 'accent', total: 121422 },
+  { no: 'QT/26-27/0117', customer: 'Ruby Jewels', city: 'Coimbatore', date: '2026-11-15', status: 'Pending approval', badge: 'warn', total: 84300 },
+  { no: 'QT/26-27/0116', customer: 'CMR Jewellery', city: 'Vizianagaram', date: '2026-11-12', status: 'Approved', badge: 'ok', total: 1245600 },
+  { no: 'QT/26-27/0115', customer: 'Sri Ganesh Gold', city: 'Calicut', date: '2026-11-08', status: 'Expired', badge: 'bad', total: 46750 },
+  { no: 'QT/26-27/0114', customer: 'Aadhya Diamonds', city: 'Chennai', date: '2026-11-05', status: 'Draft', badge: 'neutral', total: 15900 },
+]
+
+const SWATCHES = [
+  ['--bg', 'Canvas'],
+  ['--surface', 'Surface'],
+  ['--sunken', 'Sunken'],
+  ['--line', 'Line'],
+  ['--ink', 'Ink'],
+  ['--ink-2', 'Ink 2'],
+  ['--accent', 'Accent'],
+  ['--gold', 'Gold'],
+  ['--gold-soft', 'Gold soft'],
+  ['--nav', 'Navigation'],
+  ['--nav-highlight', 'Nav highlight'],
+  ['--ok', 'OK'],
+  ['--warn', 'Warning'],
+  ['--bad', 'Danger'],
+] as const
+
+const STATUS_MAP: Array<[BadgeVariant, string[]]> = [
+  ['neutral', ['Draft', 'New', 'On hold']],
+  ['accent', ['Sent', 'Confirmed', 'In production']],
+  ['warn', ['Pending approval', 'Part paid', 'Low stock']],
+  ['ok', ['Approved', 'Paid', 'Installed']],
+  ['bad', ['Rejected', 'Overdue', 'Late']],
+  ['gold', ['Featured', 'Converted', 'VIP customer']],
+]
+
+/** Section wrapper with a display-font heading. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className={styles.section} aria-labelledby={`ui-${title}`}>
+      <h2 id={`ui-${title}`} className={styles.sectionTitle}>
+        {title}
+      </h2>
+      {children}
+    </section>
+  )
+}
+
+/**
+ * /ui: every shared component and state, for checking the look in light and dark at every width.
+ * Not in the menu. Locked to Super Admin once login exists.
+ */
+export function UiKitPage() {
+  const toast = useToast()
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
+  const [tableState, setTableState] = useState<'rows' | 'loading' | 'empty'>('rows')
+  const [loadingButton, setLoadingButton] = useState(false)
+
+  const columns = useMemo<Column<QuoteRow>[]>(
+    () => [
+      { id: 'no', header: 'Quotation', value: (r) => r.no, mono: true, primary: true, sortable: true },
+      { id: 'customer', header: 'Customer', value: (r) => r.customer, sortable: true, cell: (r) => <a href="#ui-Table">{r.customer}</a> },
+      { id: 'city', header: 'City', value: (r) => r.city },
+      { id: 'date', header: 'Date', value: (r) => r.date, sortable: true, cell: (r) => formatDate(r.date) },
+      { id: 'status', header: 'Status', value: (r) => r.status, cell: (r) => <Badge variant={r.badge}>{r.status}</Badge> },
+      { id: 'total', header: 'Total', value: (r) => r.total, align: 'end', sortable: true, cell: (r) => formatINR(r.total, { whole: true }) },
+    ],
+    [],
+  )
+
+  const rows = tableState === 'empty' ? [] : QUOTES.filter((q) => q.customer.toLowerCase().includes(search.toLowerCase()))
+
+  const fakeSave = () => {
+    setLoadingButton(true)
+    window.setTimeout(() => setLoadingButton(false), 1500)
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="UI kit"
+        description="Every shared component and state. Check light and dark, and widths 375, 768, 1280 and 1440 px."
+        actions={<ThemeToggle />}
+      />
+
+      <Section title="Colours">
+        <div className={styles.swatches}>
+          {SWATCHES.map(([token, name]) => (
+            <div key={token} className={styles.swatch}>
+              <span className={styles.chip} style={{ background: `var(${token})` }} />
+              <span className={styles.swatchName}>{name}</span>
+              <code className={styles.swatchToken}>{token}</code>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Typography">
+        <Card>
+          <CardBody className={styles.type}>
+            <p className={styles.typeTitle}>Display: Marcellus for page titles</p>
+            <p className={styles.typeBody}>Body: IBM Plex Sans for everything people read and type. Quotation QT/26-27/0118 was sent on {formatDate('2026-11-17')}.</p>
+            <p className={styles.typeMono}>Mono: IBM Plex Mono for labels and codes · HSN 4421</p>
+            <p className={styles.typeNumber}>{formatINR(121422)}</p>
+          </CardBody>
+        </Card>
+      </Section>
+
+      <Section title="Buttons">
+        <Card>
+          <CardBody className={styles.stack}>
+            <div className={styles.row}>
+              <Button variant="primary" icon={<Plus />}>
+                Create quotation
+              </Button>
+              <Button icon={<Download />}>Export</Button>
+              <Button variant="ghost">Cancel</Button>
+              <Button variant="danger">Cancel invoice</Button>
+            </div>
+            <div className={styles.row}>
+              <Button variant="primary" size="sm" icon={<Send />}>
+                Send on WhatsApp
+              </Button>
+              <Button size="sm" icon={<Pencil />}>
+                Edit
+              </Button>
+              <Button iconOnly icon={<Pencil />} aria-label="Edit quotation" />
+              <Button variant="primary" loading={loadingButton} onClick={fakeSave}>
+                Save quotation
+              </Button>
+              <Button disabled>Disabled</Button>
+            </div>
+          </CardBody>
+        </Card>
+      </Section>
+
+      <Section title="Badges">
+        <Card>
+          <CardBody className={styles.stack}>
+            {STATUS_MAP.map(([variant, labels]) => (
+              <div key={variant} className={styles.row}>
+                <code className={styles.variant}>{variant}</code>
+                {labels.map((l) => (
+                  <Badge key={l} variant={variant}>
+                    {l}
+                  </Badge>
+                ))}
+              </div>
+            ))}
+            <div className={styles.row}>
+              <code className={styles.variant}>dot</code>
+              <Badge variant="ok" dot>
+                Visible
+              </Badge>
+              <Badge variant="warn" dot>
+                Unpublished
+              </Badge>
+            </div>
+          </CardBody>
+        </Card>
+      </Section>
+
+      <Section title="Fields">
+        <Card>
+          <CardHeader title="Movement details" description="Two columns on desktop, one on phones." />
+          <CardBody className={styles.formGrid}>
+            <Field label="Customer name" required hint="As printed on invoices.">
+              <Input placeholder="Lakshmi Jewellers" />
+            </Field>
+            <Field label="Mobile number" required error="Mobile number already belongs to Ruby Jewels. Open that lead?">
+              <Input defaultValue="98470 12345" inputMode="tel" />
+            </Field>
+            <Field label="Lead source">
+              <Select defaultValue="">
+                <option value="" disabled>
+                  Choose a source
+                </option>
+                <option>Instagram</option>
+                <option>WhatsApp</option>
+                <option>Website</option>
+                <option>Referral</option>
+              </Select>
+            </Field>
+            <Field label="Quantity" hint="Whole numbers only.">
+              <NumberInput defaultValue="48" />
+            </Field>
+            <Field label="Advance received">
+              <MoneyInput defaultValue="60,711.00" />
+            </Field>
+            <Field label="Branch">
+              <Input value="Coimbatore" disabled readOnly />
+            </Field>
+            <Field label="Notes" className={styles.full}>
+              <Textarea placeholder="Customer wants the gold mirror arch to match the ceiling trim." />
+            </Field>
+          </CardBody>
+        </Card>
+      </Section>
+
+      <Section title="Stat cards">
+        <div className={styles.stats}>
+          <StatCard icon={<Users />} label="Open leads" value="42" footnote="7 need a follow-up today" />
+          <StatCard icon={<ShoppingCart />} label="Orders in production" value="11" tone="neutral" />
+          <StatCard icon={<TriangleExclamationPoint />} label="Late jobs" value="3" tone="bad" />
+          <StatCard icon={<IndianRupee />} label="Due this week" value={formatINR(260711, { whole: true })} tone="warn" />
+        </div>
+      </Section>
+
+      <Section title="Table">
+        <Card>
+          <Toolbar
+            actions={
+              <>
+                <Button icon={<Download />}>Export</Button>
+                <Button variant="primary" icon={<Plus />}>
+                  New quotation
+                </Button>
+              </>
+            }
+          >
+            <SearchInput label="Search quotations" placeholder="Search customer" value={search} onChange={setSearch} />
+            <Field label="Show" hideLabel>
+              <Select value={tableState} onChange={(e) => setTableState(e.target.value as typeof tableState)}>
+                <option value="rows">Show rows</option>
+                <option value="loading">Show loading</option>
+                <option value="empty">Show empty</option>
+              </Select>
+            </Field>
+          </Toolbar>
+          <DataTable
+            caption="Quotations"
+            columns={columns}
+            data={rows}
+            getRowId={(r) => r.no}
+            loading={tableState === 'loading'}
+            empty={<State title="No quotations yet" description="Create your first quotation from a lead or a site design." />}
+          />
+          <Pagination page={page} pageSize={pageSize} total={214} onPageChange={setPage} onPageSizeChange={setPageSize} />
+        </Card>
+      </Section>
+
+      <Section title="Tabs">
+        <Card>
+          <CardBody>
+            <Tabs defaultValue="lines">
+              <TabsList aria-label="Order sections">
+                <TabsTrigger value="lines">Lines</TabsTrigger>
+                <TabsTrigger value="design">Design</TabsTrigger>
+                <TabsTrigger value="receipts">Receipts</TabsTrigger>
+                <TabsTrigger value="activity">Activity</TabsTrigger>
+              </TabsList>
+              <TabsContent value="lines">4 lines · Taxable {formatINR(102900)}</TabsContent>
+              <TabsContent value="design">Rev B approved on {formatDate('2026-11-18')}.</TabsContent>
+              <TabsContent value="receipts">Advance {formatINR(60711)} received.</TabsContent>
+              <TabsContent value="activity">No activity yet.</TabsContent>
+            </Tabs>
+          </CardBody>
+        </Card>
+      </Section>
+
+      <Section title="Dialog, drawer and toast">
+        <Card>
+          <CardBody className={styles.row}>
+            <Dialog
+              trigger={<Button>Open dialog</Button>}
+              title="Record payment"
+              description="Against INV/26-27/0087, balance due ₹60,711.00."
+              footer={
+                <>
+                  <DialogClose asChild>
+                    <Button variant="ghost">Cancel</Button>
+                  </DialogClose>
+                  <DialogClose asChild>
+                    <Button variant="primary">Record payment</Button>
+                  </DialogClose>
+                </>
+              }
+            >
+              <div className={styles.stack}>
+                <Field label="Amount" required>
+                  <MoneyInput defaultValue="60,711.00" />
+                </Field>
+                <Field label="Payment mode">
+                  <Select defaultValue="UPI">
+                    <option>UPI</option>
+                    <option>Bank transfer</option>
+                    <option>Cheque</option>
+                    <option>Cash</option>
+                  </Select>
+                </Field>
+              </div>
+            </Dialog>
+            <Dialog
+              trigger={<Button variant="danger">Cancel invoice…</Button>}
+              title="Cancel invoice INV/26-27/0087?"
+              description="The invoice stays in the records as Cancelled. This cannot be undone."
+              footer={
+                <>
+                  <DialogClose asChild>
+                    <Button variant="ghost">Keep invoice</Button>
+                  </DialogClose>
+                  <DialogClose asChild>
+                    <Button variant="danger">Cancel invoice</Button>
+                  </DialogClose>
+                </>
+              }
+            />
+            <Drawer trigger={<Button>Open drawer</Button>} title="Lead quick view">
+              <div className={styles.stack}>
+                <p>
+                  <strong>Lakshmi Jewellers</strong>, Thrissur
+                </p>
+                <Badge variant="accent">Contacted</Badge>
+                <p className={styles.muted}>Next follow-up {formatDate('2026-11-20')}.</p>
+              </div>
+            </Drawer>
+            <Button onClick={() => toast({ tone: 'success', title: 'Quotation sent', description: 'QT/26-27/0118 sent on WhatsApp.' })}>Success toast</Button>
+            <Button onClick={() => toast({ tone: 'error', title: 'Could not send', description: 'Check the internet connection and try again.' })}>
+              Error toast
+            </Button>
+          </CardBody>
+        </Card>
+      </Section>
+
+      <Section title="States">
+        <div className={styles.states}>
+          <Card>
+            <State title="No leads yet" description="Add your first enquiry." action={<Button variant="primary" icon={<Plus />}>Add lead</Button>} />
+          </Card>
+          <Card>
+            <State kind="error" title="Could not load quotations" description="The server did not answer." action={<Button>Try again</Button>} />
+          </Card>
+          <Card>
+            <CardBody className={styles.stack}>
+              <Skeleton width="40%" height="1.4em" />
+              <Skeleton />
+              <Skeleton width="85%" />
+              <Skeleton width="60%" />
+            </CardBody>
+          </Card>
+        </div>
+      </Section>
+
+      <Section title="Notices">
+        <div className={styles.stack}>
+          <Notice tone="info" title="Unpublished website changes">
+            3 products changed since the last publish.
+          </Notice>
+          <Notice tone="warn" title="Advance not received" action={<Button size="sm">Record payment</Button>}>
+            Production cannot start until 50% is received.
+          </Notice>
+          <Notice tone="bad" title="Invoice overdue">
+            INV/26-27/0081 is 12 days past due.
+          </Notice>
+          <Notice tone="ok">Design Rev B approved by the customer.</Notice>
+        </div>
+      </Section>
+    </>
+  )
+}

@@ -1,0 +1,160 @@
+.wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  padding: var(--space-3) var(--space-4);
+  background: var(--sunken);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.table tbody tr {
+  transition: background-color var(--motion-fast) var(--ease);
+}
+
+.table tbody tr:hover:not(.emptyRow, .skeletonRow) {
+  background: var(--sunken);
+}
+
+.end {
+  text-align: right !important;
+}
+
+.center {
+  text-align: center !important;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+.sortButton:hover {
+  color: var(--ink);
+}
+
+.sortIdle {
+  opacity: 0.45;
+}
+
+.emptyRow td {
+  padding: 0;
+}
+
+/* Phones: each row becomes a card with "Label …… value" lines. */
+@media (max-width: 640px) {
+  .wrap {
+    padding: 0 var(--space-3);
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+    width: 100%;
+  }
+
+  .table tbody tr {
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+
+  .table tbody tr:hover:not(.emptyRow, .skeletonRow) {
+    background: var(--surface);
+  }
+
+  .table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+    padding: 6px 0;
+    border-top: 0;
+    text-align: right;
+  }
+
+  .table td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    color: var(--ink-2);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+
+  .table td.primary {
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: var(--space-1);
+    font-weight: 500;
+    font-size: var(--text-sm);
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .table td.primary::before {
+    content: none;
+  }
+
+  .emptyRow {
+    border: 0 !important;
+    padding: 0 !important;
+  }
+
+  .emptyRow td {
+    display: block;
+  }
+
+  .emptyRow td::before {
+    content: none;
+  }
+}

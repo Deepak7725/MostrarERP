@@ -1,0 +1,174 @@
+/*
+ * Mostrar design tokens (docs/05-design-system.md §2).
+ * Light values on :root. Dark values apply when the user picks dark
+ * (data-theme="dark") or when no theme is picked and the system is dark.
+ * Screens and components use ONLY these variables: no raw hex or px font sizes.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Colour */
+  --bg: #f7f4ee;
+  --surface: #fff;
+  --surface-raised: #fff;
+  --sunken: #f0ece4;
+  --line: #e3ddd2;
+  --line-strong: #c5bdae;
+  --ink: #1a2130;
+  --ink-2: #525a68;
+  --ink-3: #646c79; /* reference #6b7280, darkened to pass WCAG AA on --bg and --sunken */
+  --accent: #1c2638;
+  --accent-hover: #2b374e;
+  --accent-ink: #fff;
+  --accent-soft: #e8eaef;
+  --gold: #85600f;
+  --gold-soft: #f5ecd6;
+  --ok: #24704a;
+  --ok-soft: #dcefe3;
+  --warn: #8c5b0d; /* reference #93600f, darkened to pass WCAG AA on --warn-soft */
+  --warn-soft: #f6e9cf;
+  --bad: #a63a2f;
+  --bad-soft: #f7e1dd;
+  --bad-hover: #8b2f26;
+  --bad-ink: #fff;
+  --neutral: #565e6c;
+  --neutral-soft: #eae8e3;
+  --nav: #131a26;
+  --nav-raised: #1f2938;
+  --nav-line: #263143;
+  --nav-ink: #c9cfd9;
+  --nav-ink-muted: #8b94a3;
+  --nav-ink-strong: #fff;
+  --nav-highlight: #dcb766;
+  --scrim: #0a0e158c;
+  --focus-ring: #c9a24a;
+
+  /* Typography */
+  --font-display: "Marcellus", "Cormorant Garamond", Georgia, serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --text-title: clamp(1.75rem, 1.5rem + 1vw, 2.25rem);
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Radius */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+
+  /* Shadow */
+  --shadow-sm: 0 1px 2px #1a21300d, 0 1px 3px #1a21300a;
+  --shadow-md: 0 4px 12px #1a213014, 0 2px 4px #1a21300d;
+  --shadow-lg: 0 16px 40px #1a21301f, 0 4px 10px #1a213012;
+
+  /* Motion */
+  --motion-fast: 0.12s;
+  --motion-base: 0.22s;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout */
+  --sidebar-width: 268px;
+  --sidebar-rail: 68px;
+  --topbar-height: 60px;
+  --content-max: 1400px;
+  --control-md: 40px;
+  --control-sm: 32px;
+}
+
+/* Dark palette, shared by the two selectors below. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e131c;
+  --surface: #161d29;
+  --surface-raised: #1c2432;
+  --sunken: #121823;
+  --line: #29323f;
+  --line-strong: #434e5f;
+  --ink: #e9ebef;
+  --ink-2: #aab1bd;
+  --ink-3: #8b93a1;
+  --accent: #dcb766;
+  --accent-hover: #e8ca85;
+  --accent-ink: #1a1408;
+  --accent-soft: #322a18;
+  --gold: #dcb766;
+  --gold-soft: #322a18;
+  --ok: #6cc592;
+  --ok-soft: #1c3226;
+  --warn: #e4ae52;
+  --warn-soft: #3a2d15;
+  --bad: #ec8f84;
+  --bad-soft: #3d2320;
+  --bad-hover: #f2a79e;
+  --bad-ink: #2a0f0b;
+  --neutral: #a6adb9;
+  --neutral-soft: #252d3a;
+  --nav: #0a0e15;
+  --nav-raised: #182030;
+  --nav-line: #1f2836;
+  --scrim: #000000a6;
+  --shadow-sm: 0 1px 2px #0000004d;
+  --shadow-md: 0 6px 16px #00000066;
+  --shadow-lg: 0 18px 44px #0000008c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #0e131c;
+    --surface: #161d29;
+    --surface-raised: #1c2432;
+    --sunken: #121823;
+    --line: #29323f;
+    --line-strong: #434e5f;
+    --ink: #e9ebef;
+    --ink-2: #aab1bd;
+    --ink-3: #8b93a1;
+    --accent: #dcb766;
+    --accent-hover: #e8ca85;
+    --accent-ink: #1a1408;
+    --accent-soft: #322a18;
+    --gold: #dcb766;
+    --gold-soft: #322a18;
+    --ok: #6cc592;
+    --ok-soft: #1c3226;
+    --warn: #e4ae52;
+    --warn-soft: #3a2d15;
+    --bad: #ec8f84;
+    --bad-soft: #3d2320;
+    --bad-hover: #f2a79e;
+    --bad-ink: #2a0f0b;
+    --neutral: #a6adb9;
+    --neutral-soft: #252d3a;
+    --nav: #0a0e15;
+    --nav-raised: #182030;
+    --nav-line: #1f2836;
+    --scrim: #000000a6;
+    --shadow-sm: 0 1px 2px #0000004d;
+    --shadow-md: 0 6px 16px #00000066;
+    --shadow-lg: 0 18px 44px #0000008c;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0s;
+    --motion-base: 0s;
+  }
+}

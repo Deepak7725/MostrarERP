@@ -38,7 +38,7 @@ All tokens are CSS custom properties on `:root`. Dark values sit on `:root[data-
 | `--line-strong` | `#c5bdae` | `#434e5f` | Input borders, secondary button border |
 | `--ink` | `#1a2130` | `#e9ebef` | Main text |
 | `--ink-2` | `#525a68` | `#aab1bd` | Secondary text, labels |
-| `--ink-3` | `#6b7280` | `#8b93a1` | Hints, placeholders |
+| `--ink-3` | `#646c79` | `#8b93a1` | Hints, placeholders (reference `#6b7280` darkened for WCAG AA on `--bg`) |
 | `--accent` | `#1c2638` | `#dcb766` | Primary buttons, links (navy in light, gold in dark) |
 | `--accent-hover` | `#2b374e` | `#e8ca85` | Primary hover |
 | `--accent-ink` | `#fff` | `#1a1408` | Text on accent |
@@ -46,7 +46,7 @@ All tokens are CSS custom properties on `:root`. Dark values sit on `:root[data-
 | `--gold` | `#85600f` | `#dcb766` | Gold text, selected tab underline |
 | `--gold-soft` | `#f5ecd6` | `#322a18` | Gold badge background |
 | `--ok` / `--ok-soft` | `#24704a` / `#dcefe3` | `#6cc592` / `#1c3226` | Success |
-| `--warn` / `--warn-soft` | `#93600f` / `#f6e9cf` | `#e4ae52` / `#3a2d15` | Warning |
+| `--warn` / `--warn-soft` | `#8c5b0d` / `#f6e9cf` | `#e4ae52` / `#3a2d15` | Warning (reference `#93600f` darkened for WCAG AA) |
 | `--bad` / `--bad-soft` | `#a63a2f` / `#f7e1dd` | `#ec8f84` / `#3d2320` | Error, danger |
 | `--bad-hover` / `--bad-ink` | `#8b2f26` / `#fff` | `#f2a79e` / `#2a0f0b` | Danger button |
 | `--neutral` / `--neutral-soft` | `#565e6c` / `#eae8e3` | `#a6adb9` / `#252d3a` | Neutral badge |
@@ -122,7 +122,8 @@ Built in `frontend/src/shared/ui/`, one folder per component, styled with **CSS 
 | Component | Variants and rules |
 |---|---|
 | **Button** | `primary` (accent background, `--accent-ink` text), `secondary` (surface + `--line-strong` border, sunken on hover), `ghost` (no background, `--ink-2`), `danger`. Sizes `md` (40px) and `sm`. Radius 8px, weight 500, `--text-sm`. A loading state shows a spinner and keeps the width. Icon + label, or icon only with `aria-label`. |
-| **Field** | Label (500, `--text-sm`) + required mark + control + hint (`--ink-3`) + error (`--bad`, with icon). Inputs are 40px, white surface, 1px `--line-strong` border, radius 8px, gold focus ring. Textarea, select, date field, number field (right-aligned, tabular), money field (₹ prefix). |
+| **Field** | Label (500, `--text-sm`) + required mark + control + hint (`--ink-3`) + error (`--bad`, with icon). Inputs are 40px, white surface, 1px `--line-strong` border, radius 8px, gold focus ring. Textarea, select, date field, number field (right-aligned, tabular), money field (₹ prefix), password field (`PasswordInput`: eye button to show or hide, `aria-pressed`). |
+| **Checkbox** | Native tick box with its label and an optional grey hint line (`Checkbox`), gold when ticked, gold focus ring. Works with React Hook Form's `register`. |
 | **Card** | Surface, 1px `--line`, radius 14px, `--shadow-sm`. Header (title in `--text-lg` + description + actions) and body. **Stat card:** 44px round icon tile (default, warn, bad or neutral tint), label in `--ink-2`, value in the display font at `--text-2xl` with tabular numbers. |
 | **Badge** | `ok`, `warn`, `bad`, `neutral`, `accent`, `gold`. Soft background + strong text from the same pair, radius 4px, `--text-xs`, weight 500, optional leading dot or icon. Every document status maps to one variant (table in 5.4). |
 | **Table** | Full width, `--text-sm`, tabular numbers. Header row: `--sunken`, mono uppercase `--text-xs`, `--ink-2`. Cells: padding 12px/16px, top border `--line`, row hover `--sunken`. Numbers and actions align end. **≤640px: each row becomes a card** (surface, border, radius 8px), with every cell shown as "Label …… value" using `data-label`. Built on **TanStack Table** (sorting, column visibility, selection). Empty and loading rows use the State component. |
@@ -139,7 +140,7 @@ Built in `frontend/src/shared/ui/`, one folder per component, styled with **CSS 
 | **Image gallery and upload** | Thumbnails, main figure, lightbox with zoom; drag-and-drop upload area with title and description; image slots for products, designs and installation photos. |
 | **Swatch / material picker** | Colour and finish swatches (Ivory, Midnight, Plum, Emerald…) and material options, matching the reference app. |
 | **Status steps** | Horizontal steps with dots for production stages and document progress (Quotation → Order → Production → Dispatch → Invoice → Paid). |
-| **Avatar menu** | Initials avatar, name, role and branch, theme toggle, sign out. |
+| **Avatar menu** | Initials avatar, name, role and branch, Change password, Sign out (built in task 0.5; the theme button sits beside it in the top bar). |
 | **Health dot** | Small status dot for API and database connection (Super Admin system screens). |
 
 ---
@@ -178,6 +179,7 @@ Stage columns become a horizontal scroll of stage chips on phones. Job cards sho
 
 ### 5.7 Login and setup wizard
 A split screen like the reference app: a left `--nav` panel with brand, gold line-art illustration (diamond / necklace bust) and a display-font tagline; a right ivory panel with the form. The setup wizard uses the same layout with numbered steps.
+Built once as `shared/ui/AuthLayout` (props: `title`, `description`, `eyebrow`, `aside`, `width` "narrow" 400px for sign-in and password change, "wide" 560px for the wizard). Below 900px the navy panel becomes a brand bar and the illustration, tagline and step list are hidden. The sign-in form: email or mobile number, password with eye button, "Keep me signed in" with a hint, "Forgot password?" text button that opens an info Notice, full-width primary **Sign in**. Refusals show a `bad` Notice ("Email or password is wrong."), or a `warn` Notice titled "Account locked".
 
 ### 5.8 Reference screens (copy these patterns)
 Taken from the signed-in Mostrar Inventory pages. Each ERP screen in brackets uses the same pattern.

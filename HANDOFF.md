@@ -1,0 +1,110 @@
+# HANDOFF: read this first in every new chat
+
+| | |
+|---|---|
+| Last updated | 18 Nov 2026, end of task 0.5 |
+| Next task | **0.6 Permissions engine** (docs/04-build-plan.md) |
+| Start a new chat with | Open Claude Code in `E:\ClaudeWorkspace\MostrarERP`, then say: *"Read HANDOFF.md and CLAUDE.md, then start task 0.6. Explain it first and ask me your doubts."* |
+
+---
+
+## 00. Where we are
+
+| Task | Status |
+|---|---|
+| 0.1 Scaffold | Done, **committed and pushed** (commit 5cc3d77) |
+| 0.1b Design system foundation | Done, not committed yet |
+| 0.2 Both-database plumbing | Done, not committed yet |
+| 0.3 Base building blocks | Done, not committed yet |
+| 0.4 First-time setup wizard | Done, not committed yet. The owner still has to run the wizard on their own PC (API prints the key). |
+| 0.5 Login & session | Done, not committed yet. Sign-in page, first-login password change, lock after 5 wrong tries, 30-day "keep me signed in", sign out, avatar menu, sign-in required on every API. Migration `AddSignIn` in both projects. |
+| Guides (docs/guides) | Setup for users, setup for developers, user manual, each as Markdown **and Word (.docx) with screenshots**. 0.5 added "1. Signing in" (7 new `login-*.jpg` pictures) and "Sign-in settings" for developers. Rebuild the .docx with `python docs/guides/tools/md2docx.py` after any guide change. |
+
+Checks at the end of 0.5: back end 17 unit + 49 integration tests pass (integration on SQL Server **and** PostgreSQL), 0 warnings; front end 19 tests, lint clean, build clean. Screens checked in the browser (desktop, 375 px phone, dark): sign in by email and by mobile, wrong password, lock, forgot password, first-login password change, avatar menu, sign out, return to the page asked for. Checked against a throwaway database (`mostrar_demo_05`, since deleted), so the owner's own setup is still untouched.
+
+Not done in 0.5, on purpose:
+- `/ui` needs sign-in but is not yet Super-Admin-only (comes with permissions, 0.6).
+- The Owner's own password reset for other users is task 0.8 (Settings → Users). "Forgot password?" says "ask your Owner".
+- `npm run gen:api` (named in CLAUDE.md) does not exist yet; setup and auth API types are hand-written in `features/*/…Api.ts`. Add OpenAPI type generation in a later task.
+- The setup guide's last picture (`setup-7-complete.jpg`) still shows the old "Open the app" button (now "Go to sign in"); the guide text says so. Retake it the next time the wizard is run.
+
+**Tick tasks in docs/04-build-plan.md only after the owner has committed them.**
+
+---
+
+## 01. How the owner wants to work (important)
+
+- **The owner does not write code.** Explain every task in plain words first (what it is, why Mostrar needs it, "done when"), in a short table.
+- **Ask doubts before building; don't assume.** Use the question tool with 2–4 clear options, recommended first. Show a picture or mockup when a choice is visual (the owner is a visual thinker).
+- Show the plan before writing code (build plan's task prompt).
+- **Never commit or push.** The owner commits and pushes. Offer the commands when a task is done.
+- **Keep the guides current, every task.** Update `docs/guides/user-manual.md` (with new screenshots in `docs/guides/images/`), and `setup-for-users.md` / `setup-for-developers.md` when setup or tooling changes. Screens built = screenshots taken.
+- Give a short progress line when the owner asks "progress?".
+- Click-by-click steps for anything the owner must do (installers, GitHub, passwords).
+- Passwords the owner types in chat may be stored in .NET user secrets (via a terminal tab on their PC), never in files in the repo, and never repeated back.
+
+---
+
+## 02. Decisions made (do not re-ask)
+
+**Product**
+- Mostrar Pack (Coimbatore): jewellery displays and packaging. ERP + CRM in one app.
+- Roles at go-live: **Owner (Admin), Salesperson, Accounts**; plus our **Super Admin**.
+- **Site designer** (docs/06): the salesperson measures the shop in mm, designs in 3D on site, and quotes from the prop counts. All 20 answers are in docs/06 §2. Colour and material palette provided by us; prop builder in the app; counters included; backdrops priced per piece, sq ft or lump sum.
+- From Mostrar we need only a sample **quotation** and **tax invoice**; the **job card** is our own design (docs/samples).
+- Website showcase module publishes to mostrarpack.netlify.app (docs/03 §12).
+
+**Tech**
+- .NET 10 (SDK 10.0.404), EF Core **10.0.15** (EF 11 needs .NET 11), React 19 + Vite 8 + TypeScript 7, own UI kit (Radix + CSS Modules), React Router 8, TanStack Table **9** and Query 5, React Hook Form + Zod 4, Lucide 1.x, Vitest 5.
+- **Separate projects** `backend/` and `frontend/`, **one production server** (the API serves the built React app). Hosting provider not chosen yet.
+- SQL Server **or** PostgreSQL, chosen in the setup wizard. Same code; two migration projects.
+- Tests use the **local** SQL Server (default instance, Windows login) and PostgreSQL 18 (user postgres; password in test user secrets). No Docker.
+- Audit log kept forever. Log files: one per day, kept 30 days.
+- No EF retry strategy (each save and its audit rows share one transaction). Only `SaveChangesAsync`.
+- Setup key is auto-generated and printed in the log (or `Setup:Key`). Development also goes through the wizard.
+- GST rates seeded: 0/5/18/40 active, 12/28 inactive (GST 2.0).
+- Passwords: 8+ characters with a letter and a number.
+- **Sign-in (task 0.5, 18 Nov 2026):** sign in with **email or mobile number** (mobile stored as 10 digits, unique); "Keep me signed in" tick box = 30 days, otherwise browser session capped at 12 hours; "Forgot password?" = "ask your Owner" until email sending exists; wrong login and wrong password get the same message, then "Too many tries. Try again in 15 minutes." Tokens live only in HttpOnly SameSite=Strict cookies. Changing the password signs out the user's other devices. Values are in the `Auth` config section (can move to Settings later).
+- Brand mark: the Instagram "M" logo in a gold ring. Full ERP menu with "coming soon" pages. `/ui` showcase also in production, hidden, later Super Admin only. Top bar shows look-only placeholders until their tasks.
+- Two contrast fixes vs the reference app: `--ink-3 #646c79`, `--warn #8c5b0d` (WCAG AA).
+
+---
+
+## 03. Where things are
+
+| Path | What |
+|---|---|
+| `CLAUDE.md` | Rules for all code (read every time) |
+| `docs/01–06` | Brief, process map, modules spec, build plan, design system, site designer |
+| `docs/guides/` | Setup for users, setup for developers, user manual (+ images) |
+| `docs/samples/` | Quotation, job card, invoice samples (HTML/PDF); site-designer references and 3D concept |
+| `inputs/from-mostrar/2026-11-18/` | Mostrar's 6 FBX models, 14 prop photos, 2 CMR PDFs (FBX/PDF not in git) |
+| GitHub | https://github.com/Deepak7725/MostrarERP (private). Chrome is signed in to GitHub; the built-in browser pane is not. |
+
+**Running it:** API `http://localhost:5080` (`dotnet run --project src/Mostrar.Api --launch-profile http` from backend), front end `http://localhost:5173` (`npm run dev` from frontend). See docs/guides/setup-for-developers.md.
+
+---
+
+## 04. Pitfalls already met (save time)
+
+- **A running API locks its DLLs.** Stop it before `dotnet build` / `dotnet test`, then start it again.
+- Shell heredocs with quotes break in this environment. Write longer Python or edit scripts to a scratch file and run that.
+- Strict analyzers (`latest-recommended`, warnings = errors): use `ArgumentOutOfRangeException.ThrowIfNegative`, `[LoggerMessage]` logging, an invariant culture `formatProvider`, no "Collection" class suffix; test projects allow underscores (tests/.editorconfig).
+- Lucide 1.x renamed icons: `CircleExclamationPoint`, `TriangleExclamationPoint`, `LoaderCircle`, `ChartColumn`, `SquareKanban`, `Building`.
+- TanStack Table 9: `tableFeatures({ rowSortingFeature, sortedRowModel: createSortedRowModel(), sortFns })`, `useTable`, `table.FlexRender`; row type needs `T extends RowData`. Docs are in node_modules/@tanstack/react-table/skills.
+- EF 10 named query filters: `HasQueryFilter("Company", …)` and `IgnoreQueryFilters([AppDbContext.CompanyFilter])`.
+- `UseSerilogRequestLogging()` must come **before** `UseExceptionHandler()`, or handled 4xx errors are logged as 500s with stack traces.
+- The first SQL Server test-database create after a restart can take more than 30 seconds; the fixture allows 2 minutes.
+- Our sample PDFs use GSTIN `33ABCDE1234F1Z5`, which is invalid (the check digit should be 7).
+- **Vite's file watcher sometimes misses a second quick save** to the same file and keeps serving the old copy ("useState is not defined" in the browser while tests pass). `touch` the file (or restart `npm run dev`) and reload.
+- To check screens without using the owner's wizard run: start the API with `Setup__DataPath` set to a temp folder and `Setup__Key` set, POST `/api/setup/complete` into a throwaway database, then delete that database and folder afterwards.
+- Lock counters and "last sign-in" are written with `ExecuteUpdateAsync` (no audit row, no Version bump) on purpose. Refresh tokens are a plain, non-audited table.
+- Chrome (owner's) is maximised, so `resize_window` cannot reach phone width there: show the page in a 375 px iframe instead, or use the built-in browser's mobile preset.
+
+---
+
+## 05. Open items with Mostrar
+
+- Answers to brief §10 (one or two companies, branches, Tally, e-invoicing, languages, advance rule…).
+- Their sample quotation and tax invoice. The prop list with H × L × D mm and photos (30–50 props). Default backdrop pricing. Who builds the props.
+- Hosting decision (which server). Netlify token for the website publish.

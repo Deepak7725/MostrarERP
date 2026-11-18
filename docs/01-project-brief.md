@@ -177,6 +177,8 @@ The same Web API must run on either database. The recommended approach:
 4. The app creates the database tables (runs that provider's migrations) and loads default data: the three default roles (Owner, Salesperson, Accounts), GST rates, units and production stages.
 5. Create the **Super Admin** login, then the **Company** and its first **Company Admin**.
 6. The connection details are saved encrypted on the server (ASP.NET Data Protection). The Setup screen then **locks itself permanently**.
+
+   *Built in task 0.4 (18 Nov 2026):* the setup key is generated automatically and printed in the server log (or set as `Setup:Key`); setup also creates a "Head office" branch; default GST rates are 0, 5, 18 and 40% active with 12% and 28% switched off (GST 2.0); passwords need 8+ characters with a letter and a number. Back up the server's `App_Data` folder together with the database.
 7. Changing the database type later is a Super Admin server task (backup → new setup → data move). It is not a button for client users.
 
 ### 7.5 Files and integrations
@@ -193,7 +195,15 @@ The same Web API must run on either database. The recommended approach:
 - **Tally:** export of invoices and receipts **[Confirm]**.
 - **GST e-invoice / e-way bill:** only if their turnover requires it **[Confirm]**.
 
-### 7.6 Hosting **[Decide]**
+### 7.6 Hosting (which server and where: **[Decide]**)
+
+**Decided (18 Nov 2026): one server, two separate projects.**
+- The code stays as two separate projects in one repo: `backend/` (.NET Web API) and `frontend/` (React). They are built, run and tested separately, and they talk only over HTTP (`/api/...`).
+- In production, both run on **the same server and the same web address** (for example `erp.mostrarpack.com`). The React app is built into static files (`npm run build`), and the API serves them. Anything that is not `/api/...` or `/health` gets the React app.
+- Why: login cookies and security are simpler (one site, so no CORS and no cross-site cookie rules), and there is only one server to run and back up.
+- In development they run as two processes (API on 5080, React on 5173), and Vite forwards `/api` and `/health` to the API.
+
+Still to decide is which server to use:
 An ERP holds business data, so it needs a reliable server with daily backups. Free hosting that sleeps or deletes data is not suitable. Options:
 - **On-premise:** a PC or server at the Coimbatore office (cheapest month-to-month, but needs power backup and remote access).
 - **Low-cost cloud VPS:** for example a 2 vCPU / 4 GB Linux VPS running the .NET API with PostgreSQL. This is usually the lowest-cost reliable option.

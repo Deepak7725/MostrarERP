@@ -1,25 +1,107 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.EntityFrameworkCore;
+using Mostrar.Api.Auth;
+using Mostrar.Api.Controllers;
+using Mostrar.Api.Errors;
+using Mostrar.Infrastructure;
+using Mostrar.Infrastructure.Persistence;
+using Mostrar.Infrastructure.Setup;
+using Serilog;
+
 var builder = WebApplication.CreateBuilder(args);
+
+// Logging: levels from the "Serilog" config section; console always, plus one file per day kept for 30 days
+// in the API's logs folder (decided 18 Nov 2026). The test host writes no files.
+builder.Services.AddSerilog((services, log) =>
+{
+    log.ReadFrom.Configuration(builder.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext()
+        .WriteTo.Console(formatProvider: System.Globalization.CultureInfo.InvariantCulture);
+    if (!builder.Environment.IsEnvironment("Testing"))
+    {
+        log.WriteTo.File(
+            Path.Combine(builder.Environment.ContentRootPath, "logs", "mostrar-.log"),
+            rollingInterval: RollingInterval.Day,
+            retainedFileCountLimit: 30,
+            formatProvider: System.Globalization.CultureInfo.InvariantCulture);
+    }
+});
+
+// Errors: every error response is RFC 7807 ProblemDetails with a traceId to quote in support requests.
+builder.Services.AddProblemDetails(options =>
+    options.CustomizeProblemDetails = context => context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier);
+builder.Services.AddExceptionHandler<AppExceptionHandler>();
+
+// The setup API is open before anyone can sign in, so each address gets at most 20 calls a minute.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(RateLimits.Setup, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    options.AddSignInLimit(builder.Configuration);
+});
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
-builder.Services.AddHealthChecks();
+
+// Sign-in (task 0.5): cookies + JWT, and "signed in" required everywhere unless an endpoint says [AllowAnonymous].
+// Registered before AddPersistence so the real signed-in user replaces the "nobody" placeholder.
+builder.Services.AddMostrarAuth(builder.Configuration);
+
+// App_Data: saved setup (encrypted), setup key and encryption keys. Never commit it; back it up with the database.
+var dataPath = builder.Configuration["Setup:DataPath"] is { Length: > 0 } configuredPath
+    ? configuredPath
+    : Path.Combine(builder.Environment.ContentRootPath, "App_Data");
+builder.Services.AddPersistence(dataPath);
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
+// Until setup is done, print the setup key so whoever runs the server can open the wizard (brief §7.4 step 2).
+if (!app.Services.GetRequiredService<SetupConfigStore>().IsLocked)
 {
-    app.MapOpenApi();
+    SetupLog.SetupRequired(app.Logger, app.Services.GetRequiredService<SetupKey>().Value);
 }
 
+// Development convenience only: bring the configured database up to the latest migration on start.
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup") && app.Services.GetRequiredService<IDatabaseConfig>().Current is not null)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
+
+// Request logging goes first, so it records the final status (403, 404…) after the error handler has run.
+app.UseSerilogRequestLogging();
+
+// Expected refusals (404, 403, 400…) handled by AppExceptionHandler are not logged as crashes; real errors still are.
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    SuppressDiagnosticsCallback = context => context.ExceptionHandledBy == Microsoft.AspNetCore.Diagnostics.ExceptionHandledType.ExceptionHandlerService,
+});
+app.UseStatusCodePages();
+app.UseRateLimiter();
+
+app.UseAuthentication();
 app.UseAuthorization();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi().AllowAnonymous();
+}
 
 app.MapControllers();
 
-// Liveness check: returns 200 "Healthy" when the API is up.
-// A database check is added in task 0.2, once the database plumbing exists.
-app.MapHealthChecks("/health");
+// Liveness: 200 "Healthy" whenever the API process is up (the front end's connection dot).
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
 
-app.Run();
+// Readiness: also checks the database. "Degraded" means no database is configured yet.
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
+
+await app.RunAsync();
 
 // Lets the integration tests start the API in memory (WebApplicationFactory<Program>).
 public partial class Program;

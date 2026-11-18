@@ -7,6 +7,8 @@ One web app (CRM + ERP) for Mostrar Pack, a jewellery-display and packaging make
 ## Read first
 | Doc | Use it for |
 |---|---|
+| [HANDOFF.md](HANDOFF.md) | **Start here in every new chat:** where the build is, decisions already made, how the owner wants to work, known pitfalls |
+| [docs/guides/](docs/guides/) | Setup for users, setup for developers, user manual with screenshots. **Update them in every task.** |
 | [docs/01-project-brief.md](docs/01-project-brief.md) | Goals, users, scope, tech decisions, phases |
 | [docs/02-process-map.md](docs/02-process-map.md) | The flow, every status, alerts, who does what |
 | [docs/03-modules-spec.md](docs/03-modules-spec.md) | Screens, fields and rules per module. **This is the build reference.** |
@@ -15,6 +17,13 @@ One web app (CRM + ERP) for Mostrar Pack, a jewellery-display and packaging make
 | [docs/05-design-system.md](docs/05-design-system.md) | **The UI rules**: tokens, fonts, app shell, components, page patterns, quality bar. Must match Mostrar Inventory (https://mostrar-inventory.onrender.com). |
 
 Items marked **[Confirm]** in the docs are not decided. Do not hard-code a guess: make it a setting with the documented default, or ask.
+
+## Working with the project owner
+- The owner does not write code. Before each task: explain it in plain words (what, why, "done when"), then **ask doubts** with 2-4 options (recommended first) instead of assuming. Show the plan before coding.
+- Never commit or push; the owner does. Offer the commands at the end.
+- Every task that adds or changes screens also updates docs/guides (user manual + screenshots in docs/guides/images). Setup or tooling changes update the setup guides.
+- The guides are written in Markdown and also delivered as **Word files with screenshots**: after editing a guide, run `python docs/guides/tools/md2docx.py` to rebuild the .docx files, then open them (or export to PDF with Word) and check the pages.
+- Keep HANDOFF.md section 00 current at the end of each task.
 
 ## Website link
 - The public website lives in a **separate folder**: `E:\MOSTRAR_WEBSITE`. It is a static site (plain HTML/CSS/JS, not in git) hosted on Netlify at mostrarpack.netlify.app.
@@ -42,6 +51,12 @@ Items marked **[Confirm]** in the docs are not decided. Do not hard-code a guess
 | Tests | xUnit + Testcontainers (both databases); Vitest for the front end |
 
 Use the latest stable versions when scaffolding, then pin them (no floating versions).
+
+## Deployment shape (decided)
+- `backend/` and `frontend/` are **separate projects** and stay separate: no Razor pages and no React code inside the API project.
+- **Production:** one server, one address. The release build copies `frontend/dist` into the API's `wwwroot`. The API serves `/api/*` and `/health`, and falls back to `index.html` for every other path (client-side routes).
+- **Development:** two processes. API on `http://localhost:5080`, Vite on `http://localhost:5173`, with Vite forwarding `/api` and `/health` to the API.
+- So auth uses same-site cookies; there is no CORS setup for the ERP front end (CORS is only for the public website feed, spec §12).
 
 ## Folder layout
 ```
@@ -79,13 +94,29 @@ Run from `backend/` unless stated.
 | Build | `dotnet build` |
 | Run API | `dotnet run --project src/Mostrar.Api` |
 | Unit tests | `dotnet test tests/Mostrar.Tests.Unit` |
-| Integration tests (both databases, needs Docker) | `dotnet test tests/Mostrar.Tests.Integration` |
-| Add migration, SQL Server | `dotnet ef migrations add <Name> --project src/Mostrar.Migrations.SqlServer` |
-| Add migration, PostgreSQL | `dotnet ef migrations add <Name> --project src/Mostrar.Migrations.PostgreSql` |
+| Integration tests (both databases) | `dotnet test tests/Mostrar.Tests.Integration` (uses the local SQL Server and PostgreSQL; see "Test databases" below) |
+| Restore the pinned EF tool (once) | `dotnet tool restore` |
+| Add migration, SQL Server | `dotnet ef migrations add <Name> --project src/Mostrar.Migrations.SqlServer --startup-project src/Mostrar.Migrations.SqlServer --output-dir Migrations` |
+| Add migration, PostgreSQL | `dotnet ef migrations add <Name> --project src/Mostrar.Migrations.PostgreSql --startup-project src/Mostrar.Migrations.PostgreSql --output-dir Migrations` |
+| Every model change | Add the migration to **both** projects with the same name, then run the integration tests |
 | Front end dev (from `frontend/`) | `npm run dev` |
+| Front end tests / lint / build (from `frontend/`) | `npm test` · `npm run lint` · `npm run build` |
+| Component showcase | `http://localhost:5173/ui` (every shared component, light and dark) |
 | Regenerate API types (from `frontend/`, API running) | `npm run gen:api` |
 
 Each migrations project has its own `IDesignTimeDbContextFactory` that sets its provider, so no extra flags are needed. **Every model change gets a migration in BOTH projects, with the same name.**
+
+## First-time setup and the database choice
+- **Every install, including development, starts with the setup wizard** at `/setup` (task 0.4). The API prints a setup key in its console and log until setup is done (also in `App_Data/setup-key.txt`; `Setup:Key` in config wins).
+- The wizard saves the database choice to `backend/src/Mostrar.Api/App_Data/setup.json`, with the connection string encrypted by ASP.NET Data Protection (keys in `App_Data/keys`, protected with DPAPI on Windows). That file locks setup for good: every `/api/setup/*` endpoint then answers 404 (checked by `SetupLockedFilter` before the body is read).
+- **App_Data is never committed and must be backed up with the database.** Without the same `keys` folder the saved connection cannot be decrypted.
+- To start again on a dev PC: stop the API, delete `App_Data/setup.json` (and the database), start the API, run the wizard.
+- A `Database` config section (`Provider`, `ConnectionString`) still works when no setup.json exists; it is for tests and special deployments only and also locks setup. `Database:MigrateOnStartup` (Development only) applies new migrations when the API starts.
+- `Setup:DataPath` moves App_Data (the integration tests use a temp folder per run).
+- **Test databases:** each test run creates `mostrar_test_<id>` on the local SQL Server **and** PostgreSQL, migrates both, and drops them at the end (`tests/Mostrar.Tests.Integration/Database/DatabasesFixture.cs`). Docker is not used yet; a Testcontainers source can be added for CI without changing tests.
+  - Settings (`TestDatabases` section, user secrets of the integration test project or environment variables): `SqlServer` (default: localhost, Windows login), `PostgreSql` (default: localhost:5432, user postgres), `PostgreSqlPassword`.
+  - Set the PostgreSQL password once per machine: `dotnet user-secrets set "TestDatabases:PostgreSqlPassword" "<password>" --project tests/Mostrar.Tests.Integration`. Never put passwords in tracked files.
+- **Writing a database test:** join `[Collection(DatabasesGroup.Name)]`, take `DatabasesFixture`, and use `[Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]` so it runs on both.
 
 ## Both databases: rules (must follow)
 1. **One `AppDbContext`**, with the provider chosen at startup from the saved setup config:
@@ -104,19 +135,26 @@ Each migrations project has its own `IDesignTimeDbContextFactory` that sets its 
 ## Back-end conventions
 - **Thin controllers:** controllers call an Application service and return DTOs. Never return EF entities.
 - **Validation:** FluentValidation on every input DTO. Errors are returned as RFC 7807 `ProblemDetails`, with field errors the UI can show beside the field.
+- **Errors:** services throw the exceptions in `Application/Errors` (`NotFoundException` 404, `InputValidationException` 400 with field errors, `ConflictException` 409, `BusinessRuleException` 422). `Api/Errors/AppExceptionHandler` turns them into ProblemDetails with a `traceId`; a stale `Version` (`DbUpdateConcurrencyException`) becomes 409. Anything else is a 500 that never shows internal details.
 - **Permissions:**
   - Every endpoint has `[HasPermission("crm.lead.create")]`. Permission keys are defined once in `Application/Permissions.cs` and seeded into the database.
   - **Data scope** (Own / Branch / All) is applied in queries through one shared helper.
   - Cost fields are removed from DTOs when the user lacks "See cost".
-- **Global query filters** on `CompanyId` and soft delete (`IsDeleted`). Never bypass them except in Super Admin system screens.
-- **Audit:** a `SaveChanges` interceptor fills Created/Updated By/At and writes the audit log (old and new values). Do not write audit rows by hand.
+- **Base classes** (`Domain/Common`): business records inherit `CompanyEntity` (documents: `BranchEntity`); platform records that belong to no company inherit `AuditableEntity`. They bring Id, stamps, soft delete and `Version`. Stamps have private setters; only the save pipeline sets them.
+- **Global query filters** (named, EF 10): `AppDbContext.CompanyFilter` (only the current user's company) and `AppDbContext.SoftDeleteFilter` (hide deleted rows), applied automatically to every type implementing `ICompanyOwned` / `ISoftDeletable`. Never bypass them except in Super Admin system screens, and then only the one you need: `IgnoreQueryFilters([AppDbContext.CompanyFilter])`.
+- **Current user:** `ICurrentUser` (user, company, branch, Super Admin). In the API it is `HttpCurrentUser`, read from the access token's claims; outside a request (and before sign-in) it is "nobody" and sees no company data. Tests use `TestUser`.
+- **Users and roles** (`Domain/Identity`): `User` (Super Admins have no company; `PasswordHash` via `IPasswordHasher`, ASP.NET Identity's PBKDF2; email stored lower-case and unique), `Role` per company (Owner, Salesperson, Accounts are `IsSystem`), `UserRole`. Passwords: 8+ characters with a letter and a number (`Rules.StrongPassword`).
+- **Masters:** `TaxRate` (GST 0/5/18/40 active, 12/28 inactive by default), `MasterItem` (all simple lists of spec §2.7, one table keyed by `MasterList`), `ProductionStage`. GST state codes and GSTIN check-digit validation live in `Domain/Tax` (front end: `shared/lib/india.ts`).
+- **Audit:** `AppDbContext.SaveChangesAsync` (via `Persistence/Auditing/AuditTrail`) fills Created/Updated By/At, CompanyId and BranchId defaults, bumps `Version`, turns `Remove()` into a soft delete, and writes `AuditLogs` rows with old and new values in the **same transaction**. Do not write audit rows by hand. Mark sensitive properties `[NotAudited]`. Audit rows are kept forever.
+- **Saving:** always `SaveChangesAsync`; synchronous `SaveChanges` throws. There is no automatic retry strategy (it cannot wrap the audit transaction); a failed save fails the request.
 - **Document numbers:** only through `INumberingService`, inside the same transaction as the document save.
 - **Status changes:** go through one method per document that checks the allowed transitions (the status lists are in docs/02-process-map.md, section 2). No direct `Status = …` assignments elsewhere.
 - **GST:**
   - One `GstCalculator` decides CGST+SGST vs IGST (from company/branch state vs place of supply) and does per-line rounding.
   - Quotations, orders and invoices all use it.
-- **Lists:** standard paged request/response (`page`, `pageSize`, `sort`, `filters`, `search` → `items`, `total`). The server does all paging and sorting.
-- **Auth:** JWT access token (short-lived) + refresh token (stored hashed, rotated). Passwords use ASP.NET Core Identity's `PasswordHasher`.
+- **Lists:** standard paged request/response (`page`, `pageSize`, `sort`, `filters`, `search` → `items`, `total`). The server does all paging and sorting. Use `Application/Paging`: `PageRequest`, `ApplySort` (whitelist of sortable keys, `-key` for descending; unknown keys are a 400) and `ToPagedResultAsync`. Search with `ITextSearch.Apply`.
+- **Logging:** Serilog, levels in the `Serilog` config section. Console, plus one file per day in the API's `logs/` folder, kept 30 days. Request logging is on. Never log passwords, tokens or connection strings.
+- **Auth:** JWT access token (15 min) + refresh token (stored hashed, one use, rotated; a reused key ends the session), both in HttpOnly SameSite=Strict cookies, never in response bodies (`Api/Auth`, `Infrastructure/Identity/AuthService`). Sign in with email or mobile number. Every endpoint needs a signed-in user who has done the first-login password change, unless it says `[AllowAnonymous]` or `[Authorize(Policy = AuthPolicies.SignedIn)]`. Settings in the `Auth` config section. Passwords use ASP.NET Core Identity's `PasswordHasher`.
 - **Setup:** setup endpoints work only while no database is configured, and need the setup key. Connection settings are saved encrypted with ASP.NET Data Protection.
 
 ## Front-end conventions
