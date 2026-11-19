@@ -5,6 +5,7 @@ using Mostrar.Application.Abstractions;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Masters;
+using Mostrar.Domain.Numbering;
 using Mostrar.Domain.Organisation;
 using Mostrar.Domain.Platform;
 using Mostrar.Infrastructure.Identity;
@@ -61,6 +62,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
     public DbSet<MasterItem> MasterItems => Set<MasterItem>();
 
     public DbSet<ProductionStage> ProductionStages => Set<ProductionStage>();
+
+    public DbSet<NumberSeries> NumberSeries => Set<NumberSeries>();
+
+    public DbSet<NumberCounter> NumberCounters => Set<NumberCounter>();
 
     /// <summary>Read by the company filter on every query (EF sends it as a parameter).</summary>
     public long? CurrentCompanyId => _currentUser.CompanyId;

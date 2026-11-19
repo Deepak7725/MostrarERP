@@ -53,6 +53,10 @@ public static class DependencyInjection
         services.AddScoped<Application.Settings.IUserAdminService, Settings.UserAdminService>();
         services.AddScoped<Application.Settings.IRoleAdminService, Settings.RoleAdminService>();
 
+        // Numbering engine and Settings → Numbering (task 0.9).
+        services.AddScoped<Application.Numbering.INumberingService, Numbering.NumberingService>();
+        services.AddScoped<Application.Numbering.INumberingSettingsService, Settings.NumberingSettingsService>();
+
         services.TryAddSingleton<IClock>(SystemClock.Instance);
         services.TryAddScoped<ICurrentUser>(_ => SystemCurrentUser.Instance);
         services.TryAddSingleton<ITextSearch, TextSearch>();

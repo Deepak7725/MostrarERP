@@ -132,6 +132,9 @@ public sealed partial class SetupService(
         db.ProductionStages.AddRange(stages.Select((s, i) => new ProductionStage(company.Id, s.Name, i + 1, s.Days)));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
+        // Document numbering: the 12 starting formats (QT/{SEQ:4}…), one series for all branches (task 0.9).
+        await Numbering.NumberingDefaults.EnsureAsync(db, cancellationToken, company.Id).ConfigureAwait(false);
+
         // Logins: our Super Admin, and the client's Owner (must change the password at first sign-in).
         db.Users.Add(User.SuperAdmin(request.SuperAdmin.FullName, request.SuperAdmin.Email, passwordHasher.Hash(request.SuperAdmin.Password)));
         var ownerUser = User.ForCompany(

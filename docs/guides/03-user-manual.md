@@ -6,7 +6,7 @@
 | Version | Grows with every build task. Each finished task adds its screens here. |
 | Last updated | 18 Nov 2026 (after task 0.8) |
 
-> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users and roles, and the app's layout, menu, light and dark mode and phone view. The business modules (leads, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
+> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles and document numbering, and the app's layout, menu, light and dark mode and phone view. The business modules (leads, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
 
 ---
 
@@ -101,7 +101,7 @@ Our team's login sees only the **System** pages (and the component showcase). It
 
 ---
 
-## 3. Settings: company, branches, users and roles
+## 3. Settings: company, branches, users, roles and numbering
 
 Open **Settings** in the menu (Admin group). Settings has a list of sections on the left; on a phone the list becomes a row of buttons above the section. You see only the sections your role allows (by default only the Owner sees Settings). Sections not built yet say which task brings them.
 
@@ -197,6 +197,29 @@ A role is a set of rights. Pick a role on the left (on a phone, from the **Role*
 **Delete a role:** open it and click **Delete**. A role can only be deleted when nobody has it; otherwise the app names the people who still do. The starting roles cannot be deleted.
 
 If you let a non-Owner manage roles, they cannot change a role they have themselves, and cannot give a role rights they don't have.
+
+### Numbering
+Every document gets its number from here: leads, shop designs, quotations, sales orders, job cards, delivery challans, invoices, receipts, credit notes, purchase orders, goods receipts and supplier payments. The app gives each number out itself when the document is saved. Two people saving at the same moment never get the same number, and a save that fails does not leave a gap. By default only the Owner sees this section.
+
+![Numbering](images/settings-5-numbering.jpg)
+
+- The list shows each document's **Format** and the **Next number** the next document will get.
+- Every document starts with a short prefix and 4 digits: LD, SD, QT, SO, JC, DC, INV, RC, CN, PO, GRN and SP (QT/0001, INV/0001 …).
+- Click a document name to change it:
+
+![Change a document's numbering](images/settings-6-numbering-edit.jpg)
+
+  - **Format**: type the prefix and add `{SEQ:4}` where the number goes. 4 means at least 4 digits (0001). After 9999 the number simply grows (QT/10000). `{BR}` adds the branch code (QT/HO/0001). Use only letters, digits and / - _ . in the format.
+  - Two documents cannot have the same format.
+  - **Next number**: where counting continues. Use it once when you start, to carry on from your old numbers (for example 88 if your last invoice was INV/0087). Only the **Owner** can change it, and never to a number already used. The line under the box shows the next number as it will look.
+  - If you change the format after documents were numbered, they keep their old numbers. New documents use the new format.
+- **Separate number for each branch**: tick it when each branch should count on its own. The format must then contain `{BR}`. Each branch gets its own next number, and counting carries on after the highest number used so far, so no number repeats. Save first, then open the document again to set each branch's next number.
+
+![Quotations numbered per branch](images/settings-7-numbering-branches.jpg)
+
+On a phone, each document shows as a card:
+
+![Numbering on a phone](images/settings-8-numbering-phone.jpg)
 
 ### No financial years
 The app has no financial years to set up. Document numbers simply keep counting (INV/0001, INV/0002 …), and reports use **from** and **to** dates that you choose.

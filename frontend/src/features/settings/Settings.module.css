@@ -257,3 +257,9 @@
 .nowrap {
   white-space: nowrap;
 }
+
+/* Numbering (task 0.9): branch name before each branch's next number. */
+.muted {
+  color: var(--ink-3);
+  font-family: var(--font-body);
+}

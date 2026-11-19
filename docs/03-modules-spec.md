@@ -110,6 +110,8 @@ Default roles created at setup:
 | Format\* | Tokens: `{PREFIX}` `{BR}` `{SEQ:4}`. Example: `QT/{SEQ:4}` gives `QT/0001`. Numbers never restart (no financial years, decided 18 Nov 2026). |
 | Next number\* | Editable only by Owner, never lower than the last used number |
 
+- Decided 19 Nov 2026 (task 0.9): starting formats `LD/ SD/ QT/ SO/ JC/ DC/ INV/ RC/ CN/ PO/ GRN/ SP/` + `{SEQ:4}`, **one series for all branches**. The prefix is typed in the format (no separate Prefix box, no `{PREFIX}` token); tokens are `{BR}` (branch code) and `{SEQ:n}` (at least n digits; past them the number grows, QT/10000). "Separate number for each branch" is **one switch per document type** (format must then contain `{BR}`); when it flips, the counters now used start after the highest number given so far. A format may change after use (old documents keep their numbers); two document types may not share a format. **Next number: Owner role only** (full-access role), never at or below the last number used. Numbers are taken inside the document's save transaction (row lock), so a failed save leaves no gap.
+
 **2.6 Tax**: GST rates (0, 5, 12, 18, 28%, editable), HSN/SAC codes with a default rate, rounding rule (invoice total to nearest rupee).
 
 **2.7 Masters (lists)**: one generic list screen for each:

@@ -6,6 +6,7 @@ import { can, SCREENS, usePermissions } from '../auth/permissions'
 import { NoAccessPage } from '../auth/ScreenGate'
 import { BranchesSection } from './BranchesSection'
 import { CompanySection } from './CompanySection'
+import { NumberingSection } from './NumberingSection'
 import { RolesSection } from './RolesSection'
 import { UsersSection } from './UsersSection'
 import styles from './Settings.module.css'
@@ -16,7 +17,7 @@ const SECTIONS: Array<{ slug: string; label: string; screen: string; icon: Lucid
   { slug: 'branches', label: 'Branches', screen: SCREENS.settingsCompany, icon: Building2 },
   { slug: 'users', label: 'Users', screen: SCREENS.settingsUsers, icon: Users },
   { slug: 'roles', label: 'Roles & permissions', screen: SCREENS.settingsUsers, icon: ShieldCheck },
-  { slug: 'numbering', label: 'Numbering', screen: SCREENS.settingsNumbering, icon: Hash, task: '0.9' },
+  { slug: 'numbering', label: 'Numbering', screen: SCREENS.settingsNumbering, icon: Hash },
   { slug: 'lists', label: 'Tax & lists', screen: SCREENS.settingsMasters, icon: ListChecks, task: '0.10' },
   { slug: 'workflow', label: 'Workflow & templates', screen: SCREENS.settingsWorkflow, icon: Workflow, task: '0.11' },
 ]
@@ -60,6 +61,8 @@ export function SettingsPage() {
             <UsersSection />
           ) : current.slug === 'roles' ? (
             <RolesSection />
+          ) : current.slug === 'numbering' ? (
+            <NumberingSection />
           ) : (
             <BranchesSection />
           )}

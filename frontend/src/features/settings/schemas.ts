@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { isValidGstin, MOBILE_PATTERN } from '../../shared/lib/india'
 import { strongPassword } from '../../shared/lib/rules'
+import { checkFormat, MAX_NUMBER } from './numberingApi'
 
 // Same rules as the API's validators (Application/Settings/CompanySettingsContracts.cs). The server checks again.
 // Optional boxes may be left blank.
@@ -101,3 +102,24 @@ export const roleSchema = z.object({
 })
 
 export type RoleValues = z.infer<typeof roleSchema>
+
+/** Settings → Numbering (task 0.9): the same format rules as the API (Domain/Numbering/NumberFormat.cs). */
+export const numberingSchema = z
+  .object({
+    format: z.string(),
+    perBranch: z.boolean(),
+    counters: z.array(z.object({ next: z.string().trim(), lastUsed: z.number().nullable() })),
+  })
+  .superRefine((v, ctx) => {
+    const formatError = checkFormat(v.format, v.perBranch)
+    if (formatError) ctx.addIssue({ code: 'custom', path: ['format'], message: formatError })
+    v.counters.forEach((c, i) => {
+      const n = Number(c.next)
+      if (!/^\d+$/.test(c.next) || n < 1 || n > MAX_NUMBER)
+        ctx.addIssue({ code: 'custom', path: ['counters', i, 'next'], message: 'Enter a whole number from 1 to 999999999.' })
+      else if (c.lastUsed !== null && n <= c.lastUsed)
+        ctx.addIssue({ code: 'custom', path: ['counters', i, 'next'], message: `Must be more than ${c.lastUsed}, the last number already used.` })
+    })
+  })
+
+export type NumberingValues = z.infer<typeof numberingSchema>
