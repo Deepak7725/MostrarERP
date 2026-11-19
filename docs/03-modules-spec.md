@@ -114,6 +114,8 @@ Default roles created at setup:
 
 **2.6 Tax**: GST rates (0, 5, 12, 18, 28%, editable), HSN/SAC codes with a default rate, rounding rule (invoice total to nearest rupee).
 
+- Decided 19 Nov 2026 (task 0.10), screen **Settings → Tax**: GST rates seeded 0/5/18/40 on, 12/28 off (GST 2.0); a rate may be added (0–100, two decimals), switched on/off, and deleted only while unused. **Once a rate is used, its % is locked** (add a new rate and switch the old one off). HSN/SAC codes: 4, 6 or 8 digits, a description, an optional usual GST rate (active rates only), on/off; codes starting 99 are SAC (services); no codes are seeded. **Rounding** is one setting for the grand total of quotations, orders and invoices: "Nearest rupee" (default) or "No rounding", shown as a "Round off" line; a change applies to documents saved after it.
+
 **2.7 Masters (lists)**: one generic list screen for each:
 - Units (Nos, Set, Pcs, Sqft, Mtr, Kg)
 - Product categories
@@ -127,6 +129,8 @@ Default roles created at setup:
 - Transporters
 
 Each item has a name\*, code, sort order and active flag. Items in use cannot be deleted, only deactivated.
+
+- Decided 19 Nov 2026 (task 0.10), screen **Settings → Lists** (one screen, list chosen in a drop-down): the order is set with **up/down arrows** (no typed number); names and codes are unique within a list (codes stored in capitals); a list holds up to 500 items and is shown whole (no paging). New installs start with Units, Finishes and Lead sources as above, plus Payment modes (Cash, UPI, Bank transfer, Cheque, Card) and Lost reasons (Price too high, Chose another supplier, Delivery time too long, No reply, Plan dropped); the other lists start empty. "In use" is checked through `IUsageCheck<T>`: each later module registers what points at a list item, rate or HSN code.
 
 **2.8 Workflow**
 - Production stages: name\*, order\*, standard days\*, active.

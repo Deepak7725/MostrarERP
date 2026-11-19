@@ -61,6 +61,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<MasterItem> MasterItems => Set<MasterItem>();
 
+    public DbSet<HsnCode> HsnCodes => Set<HsnCode>();
+
     public DbSet<ProductionStage> ProductionStages => Set<ProductionStage>();
 
     public DbSet<NumberSeries> NumberSeries => Set<NumberSeries>();

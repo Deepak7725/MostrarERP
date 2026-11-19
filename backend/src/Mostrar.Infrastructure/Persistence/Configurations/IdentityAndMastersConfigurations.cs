@@ -88,7 +88,19 @@ internal sealed class TaxRateConfiguration : IEntityTypeConfiguration<TaxRate>
     {
         builder.Property(x => x.Name).HasMaxLength(TaxRate.NameMaxLength).IsRequired();
         builder.Property(x => x.RatePercent).HasPrecision(9, 4); // CLAUDE.md rule 5: rates are (9,4)
-        builder.HasIndex(x => new { x.CompanyId, x.RatePercent }).IsUnique();
+        // Not unique in the database: a deleted rate keeps its row (soft delete), so the service checks live rows.
+        builder.HasIndex(x => new { x.CompanyId, x.RatePercent });
+    }
+}
+
+internal sealed class HsnCodeConfiguration : IEntityTypeConfiguration<HsnCode>
+{
+    public void Configure(EntityTypeBuilder<HsnCode> builder)
+    {
+        builder.Property(x => x.Code).HasMaxLength(HsnCode.CodeMaxLength).IsRequired();
+        builder.Property(x => x.Description).HasMaxLength(HsnCode.DescriptionMaxLength).IsRequired();
+        builder.HasOne<TaxRate>().WithMany().HasForeignKey(x => x.DefaultTaxRateId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.CompanyId, x.Code }); // unique among live rows, checked by the service
     }
 }
 
@@ -98,7 +110,7 @@ internal sealed class MasterItemConfiguration : IEntityTypeConfiguration<MasterI
     {
         builder.Property(x => x.Name).HasMaxLength(MasterItem.NameMaxLength).IsRequired();
         builder.Property(x => x.Code).HasMaxLength(MasterItem.CodeMaxLength);
-        builder.HasIndex(x => new { x.CompanyId, x.List, x.Name }).IsUnique();
+        builder.HasIndex(x => new { x.CompanyId, x.List, x.SortOrder }); // unique names among live rows, checked by the service
     }
 }
 

@@ -1,13 +1,15 @@
 import { Navigate, NavLink, useParams } from 'react-router'
-import { Building, Building2, Hash, ListChecks, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
+import { Building, Building2, Hash, ListChecks, Percent, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
 import { Card, PageHeader, State } from '../../shared/ui'
 import { cx } from '../../shared/lib/cx'
 import { can, SCREENS, usePermissions } from '../auth/permissions'
 import { NoAccessPage } from '../auth/ScreenGate'
 import { BranchesSection } from './BranchesSection'
 import { CompanySection } from './CompanySection'
+import { ListsSection } from './ListsSection'
 import { NumberingSection } from './NumberingSection'
 import { RolesSection } from './RolesSection'
+import { TaxSection } from './TaxSection'
 import { UsersSection } from './UsersSection'
 import styles from './Settings.module.css'
 
@@ -18,7 +20,8 @@ const SECTIONS: Array<{ slug: string; label: string; screen: string; icon: Lucid
   { slug: 'users', label: 'Users', screen: SCREENS.settingsUsers, icon: Users },
   { slug: 'roles', label: 'Roles & permissions', screen: SCREENS.settingsUsers, icon: ShieldCheck },
   { slug: 'numbering', label: 'Numbering', screen: SCREENS.settingsNumbering, icon: Hash },
-  { slug: 'lists', label: 'Tax & lists', screen: SCREENS.settingsMasters, icon: ListChecks, task: '0.10' },
+  { slug: 'tax', label: 'Tax', screen: SCREENS.settingsMasters, icon: Percent },
+  { slug: 'lists', label: 'Lists', screen: SCREENS.settingsMasters, icon: ListChecks },
   { slug: 'workflow', label: 'Workflow & templates', screen: SCREENS.settingsWorkflow, icon: Workflow, task: '0.11' },
 ]
 
@@ -63,6 +66,10 @@ export function SettingsPage() {
             <RolesSection />
           ) : current.slug === 'numbering' ? (
             <NumberingSection />
+          ) : current.slug === 'tax' ? (
+            <TaxSection />
+          ) : current.slug === 'lists' ? (
+            <ListsSection />
           ) : (
             <BranchesSection />
           )}

@@ -57,6 +57,12 @@ public static class DependencyInjection
         services.AddScoped<Application.Numbering.INumberingService, Numbering.NumberingService>();
         services.AddScoped<Application.Numbering.INumberingSettingsService, Settings.NumberingSettingsService>();
 
+        // Settings → Tax and Lists (task 0.10). Later modules add IUsageCheck<T> rows for what they point at.
+        services.AddScoped<Application.Settings.ITaxSettingsService, Settings.TaxSettingsService>();
+        services.AddScoped<Application.Settings.IMasterListService, Settings.MasterListService>();
+        services.AddScoped<Settings.UsageChecker>();
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>, Settings.HsnCodesUseTaxRates>();
+
         services.TryAddSingleton<IClock>(SystemClock.Instance);
         services.TryAddScoped<ICurrentUser>(_ => SystemCurrentUser.Instance);
         services.TryAddSingleton<ITextSearch, TextSearch>();

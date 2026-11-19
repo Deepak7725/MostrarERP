@@ -6,7 +6,7 @@
 | Version | Grows with every build task. Each finished task adds its screens here. |
 | Last updated | 18 Nov 2026 (after task 0.8) |
 
-> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles and document numbering, and the app's layout, menu, light and dark mode and phone view. The business modules (leads, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
+> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles, document numbering, tax (GST rates, HSN/SAC codes, rounding) and the drop-down lists, and the app's layout, menu, light and dark mode and phone view. The business modules (leads, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
 
 ---
 
@@ -101,7 +101,7 @@ Our team's login sees only the **System** pages (and the component showcase). It
 
 ---
 
-## 3. Settings: company, branches, users, roles and numbering
+## 3. Settings: company, branches, users, roles, numbering, tax and lists
 
 Open **Settings** in the menu (Admin group). Settings has a list of sections on the left; on a phone the list becomes a row of buttons above the section. You see only the sections your role allows (by default only the Owner sees Settings). Sections not built yet say which task brings them.
 
@@ -221,6 +221,51 @@ On a phone, each document shows as a card:
 
 ![Numbering on a phone](images/settings-8-numbering-phone.jpg)
 
+### Tax
+GST rates, HSN/SAC codes and the rounding rule. By default only the Owner sees this section.
+
+![GST rates](images/tax-1-rates.jpg)
+
+**GST rates**
+- A new install has 0%, 5%, 18% and 40% switched on, and 12% and 28% switched off (kept for old documents).
+- **Add rate** adds a rate, like 3 or 0.25 (at most two decimals).
+- Click a rate to switch it on or off, or to change its %.
+- The **Used** column says whether a rate is used: by an HSN code today, by quotations and invoices later. **A rate in use keeps its %**: to change a rate, add the new one and switch the old one off. Old documents keep the tax they had.
+- The bin icon deletes a rate that is not used yet. A used rate has no bin: switch it off instead.
+
+**Rounding**
+- Choose **Nearest rupee** (the starting choice) or **No rounding**, then **Save rounding**.
+- It applies to the grand total of quotations, orders and invoices. A "Round off" line shows the difference.
+- A change applies to documents saved after it. Saved documents keep their totals.
+
+**HSN / SAC codes**
+
+![HSN and SAC codes](images/tax-2-hsn.jpg)
+
+- The list starts empty: add the codes Mostrar uses (ask your accountant which codes and rates apply).
+- **Add code**: the code (4, 6 or 8 digits, spaces are fine while typing), a short description, and the **usual GST rate** that new lines with this code start with. Codes starting with 99 are **SAC** codes (services, such as installation); the others are **HSN** codes (goods). The form tells you which one you typed.
+
+![Add an HSN or SAC code](images/tax-3-hsn-dialog.jpg)
+
+- Search by code or description. Tick **Show switched-off codes** to see codes that are switched off.
+- A code can't be added twice. A code that is used can only be switched off, not deleted.
+
+### Lists
+The choices shown in drop-downs across the app: units, product categories, finishes, colours, lead sources, lost reasons, payment modes, expense heads, material categories and transporters. By default only the Owner sees this section.
+
+![The Finishes list](images/lists-1-finishes.jpg)
+
+- Choose the list in the first box. The number in brackets is how many items are switched on.
+- A new install starts with units (Nos, Set, Pcs, Sqft, Mtr, Kg), finishes (Velvet, Suede, Leatherette, Marble print), lead sources (Instagram, WhatsApp, Website, Exhibition, Referral, Walk-in, Other), payment modes (Cash, UPI, Bank transfer, Cheque, Card) and lost reasons (Price too high, Chose another supplier, Delivery time too long, No reply, Plan dropped). The other lists start empty.
+- **Add** (the button names the list, for example **Add finish**): a name and, if you like, a short code (saved in capitals). A name or code can't repeat within a list.
+- Click a name to rename it, change its code, or switch it off. Switched-off items stay on old records but can't be chosen for new ones. Tick **Show switched-off items** to see them.
+- **Order**: the up and down arrows move an item one place. Drop-downs show the items in this order. The arrows are hidden while you search.
+- The bin icon deletes an item that is not used anywhere yet. Once leads, quotations and so on use an item, it has no bin: switch it off instead.
+
+On a phone, each item shows as a card with its arrows and bin:
+
+![Lists on a phone](images/lists-2-phone.jpg)
+
 ### No financial years
 The app has no financial years to set up. Document numbers simply keep counting (INV/0001, INV/0002 …), and reports use **from** and **to** dates that you choose.
 
@@ -300,6 +345,6 @@ The very first time the app is opened, it shows the setup wizard instead. See th
 
 | Task | What you will be able to do |
 |---|---|
-| 0.10, 0.11 | Owner: GST rates, lists, production stages, message templates |
+| 0.11 | Owner: production stages, quote validity, advance %, message templates |
 | 1.2 – 1.4 | Sales: leads, follow-ups, customers |
 | D.1 – D.9 | Sales: the 3D Site designer in the customer's shop |

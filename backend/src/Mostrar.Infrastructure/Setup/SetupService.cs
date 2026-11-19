@@ -119,9 +119,8 @@ public sealed partial class SetupService(
             new TaxRate(company.Id, 12m, 5, isActive: false),
             new TaxRate(company.Id, 28m, 6, isActive: false));
 
-        // Units (spec §2.7).
-        string[] units = ["Nos", "Set", "Pcs", "Sqft", "Mtr", "Kg"];
-        db.MasterItems.AddRange(units.Select((u, i) => new MasterItem(company.Id, MasterList.Unit, u, u.ToUpperInvariant(), i + 1)));
+        // Starting items of the simple lists (spec §2.7, decided 19 Nov 2026).
+        Settings.MasterSeeder.AddStartingItems(db, company.Id);
 
         // Production stages and standard days (process map §3).
         (string Name, decimal Days)[] stages =

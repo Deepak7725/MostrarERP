@@ -41,6 +41,9 @@ public class Company : AuditableEntity
 
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>Rounding of grand totals (Settings → Tax, task 0.10). Read by the GST calculator (task 1.7).</summary>
+    public Tax.RoundOffRule RoundOff { get; private set; } = Tax.RoundOffRule.NearestRupee;
+
     private Company()
     {
     }
@@ -98,4 +101,14 @@ public class Company : AuditableEntity
     }
 
     public void SetActive(bool isActive) => IsActive = isActive;
+
+    public void SetRoundOff(Tax.RoundOffRule rule)
+    {
+        if (!Enum.IsDefined(rule))
+        {
+            throw new ArgumentOutOfRangeException(nameof(rule), "Unknown rounding rule.");
+        }
+
+        RoundOff = rule;
+    }
 }

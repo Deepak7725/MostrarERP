@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { isValidGstin, MOBILE_PATTERN } from '../../shared/lib/india'
 import { strongPassword } from '../../shared/lib/rules'
 import { checkFormat, MAX_NUMBER } from './numberingApi'
+import { normalizeHsn, parseRate } from './taxListsApi'
 
 // Same rules as the API's validators (Application/Settings/CompanySettingsContracts.cs). The server checks again.
 // Optional boxes may be left blank.
@@ -123,3 +124,30 @@ export const numberingSchema = z
   })
 
 export type NumberingValues = z.infer<typeof numberingSchema>
+
+/** Settings → Tax (task 0.10): a GST rate from 0 to 100 with at most two decimals. */
+export const taxRateSchema = z.object({
+  rate: z.string().trim().refine((v) => parseRate(v) !== null, 'Enter a rate from 0 to 100, like 18 or 0.25.'),
+  isActive: z.boolean(),
+})
+
+export type TaxRateValues = z.infer<typeof taxRateSchema>
+
+/** HSN (goods) or SAC (services) code: 4, 6 or 8 digits; spaces are allowed while typing. */
+export const hsnSchema = z.object({
+  code: z.string().refine((v) => normalizeHsn(v) !== null, 'Enter 4, 6 or 8 digits, like 4819 or 995468.'),
+  description: z.string().trim().min(1, 'Enter a short description.').max(200, 'Keep it to 200 characters or fewer.'),
+  defaultTaxRateId: z.string(),
+  isActive: z.boolean(),
+})
+
+export type HsnValues = z.infer<typeof hsnSchema>
+
+/** Settings → Lists: one item of a simple list. */
+export const masterItemSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a name.').max(100, 'Keep the name to 100 characters or fewer.'),
+  code: z.string().trim().max(20, 'Keep the code to 20 characters or fewer.'),
+  isActive: z.boolean(),
+})
+
+export type MasterItemValues = z.infer<typeof masterItemSchema>
