@@ -87,7 +87,11 @@ internal sealed class PermissionService(IServiceProvider services, ICurrentUser 
             branchIds.Insert(0, defaultBranch);
         }
 
-        return EffectivePermissions.Combine(userId, grants, branchIds);
+        // Modules the Super Admin switched off take their screens away from everyone, the Owner too (task 0.12).
+        var offModules = await db.ModuleSwitches.AsNoTracking().Where(m => !m.IsOn).Select(m => m.ModuleKey)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return EffectivePermissions.Combine(userId, grants, branchIds).WithOffScreens(Modules.ScreensOf(offModules));
     }
 }
 

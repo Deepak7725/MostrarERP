@@ -9,7 +9,7 @@ import { ScreenGate } from './ScreenGate'
 // The starting rights from the API's Application/Permissions.cs (spec §2.4), as /api/auth/permissions sends them.
 const grant = (actions: PermissionAction[], scope: DataScope = 'All') => ({ actions, scope })
 
-const base = { isSuperAdmin: false, isFullAccess: false, canSeeCost: false, maxDiscountPercent: 0, poApprovalLimit: 0 }
+const base = { isSuperAdmin: false, isFullAccess: false, canSeeCost: false, maxDiscountPercent: 0, poApprovalLimit: 0, offScreens: [] as string[] }
 
 const salesperson: Permissions = {
   ...base,
@@ -124,6 +124,19 @@ describe('menu by role (task 0.6)', () => {
   it('Super Admin sees System only', () => {
     expect(menuFor(superAdmin)).toEqual(['System'])
   })
+
+  it('a module switched off by our team leaves even the Owner’s menu (task 0.12)', () => {
+    const inventory: string[] = [SCREENS.materials, SCREENS.purchaseOrders, SCREENS.goodsReceipts]
+    const menu = menuFor({
+      ...owner,
+      screens: Object.fromEntries(Object.entries(owner.screens).filter(([key]) => !inventory.includes(key))),
+      offScreens: inventory,
+    })
+    expect(menu).not.toContain('Materials')
+    expect(menu).not.toContain('Purchase orders')
+    expect(menu).not.toContain('Goods receipts')
+    expect(menu).toContain('Quotations')
+  })
 })
 
 describe('ScreenGate', () => {
@@ -132,6 +145,13 @@ describe('ScreenGate', () => {
   it('shows the page to someone allowed to view it', () => {
     renderWith(accounts, '/materials', [{ path: '/materials', element: <ScreenGate item={item}>Materials page</ScreenGate> }])
     expect(screen.getByText('Materials page')).toBeInTheDocument()
+  })
+
+  it('says "switched off" when the module is off, even for the Owner', () => {
+    const off: Permissions = { ...owner, screens: {}, offScreens: [SCREENS.materials] }
+    renderWith(off, '/materials', [{ path: '/materials', element: <ScreenGate item={item}>Materials page</ScreenGate> }])
+    expect(screen.queryByText('Materials page')).not.toBeInTheDocument()
+    expect(screen.getByText('This module is switched off')).toBeInTheDocument()
   })
 
   it('shows "no access" to anyone else, even when opened from a link', () => {

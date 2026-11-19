@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { Link, Navigate } from 'react-router'
-import { Lock } from 'lucide-react'
+import { Lock, PowerOff } from 'lucide-react'
 import { Button, Card, Skeleton, State } from '../../shared/ui'
 import { canOpen, type NavItem } from '../../app/nav'
-import { useHomePath, usePermissions } from './permissions'
+import { isSwitchedOff, useHomePath, usePermissions } from './permissions'
 
 /** "You don't have access to this page" (decided 18 Nov 2026), with a way back. */
 export function NoAccessPage() {
@@ -18,6 +18,25 @@ export function NoAccessPage() {
         action={
           <Button variant="primary" asChild>
             <Link to={home}>{home === '/system' ? 'Go to System' : 'Go to the dashboard'}</Link>
+          </Button>
+        }
+      />
+    </Card>
+  )
+}
+
+/** A module our team switched off for the company (System → Feature switches, task 0.12). */
+export function ModuleOffPage() {
+  const home = useHomePath()
+  return (
+    <Card>
+      <State
+        icon={<PowerOff />}
+        title="This module is switched off"
+        description="It is not part of your plan yet. Ask the Mostrar ERP support team if you need it."
+        action={
+          <Button variant="primary" asChild>
+            <Link to={home}>Go to the dashboard</Link>
           </Button>
         }
       />
@@ -57,5 +76,6 @@ export function ScreenGate({ item, children }: { item: Pick<NavItem, 'path' | 's
     )
   }
   if (permissions.isSuperAdmin && item.path === '/') return <Navigate to="/system" replace />
-  return canOpen(item, permissions) ? children : <NoAccessPage />
+  if (canOpen(item, permissions)) return children
+  return isSwitchedOff(permissions, item.screens) ? <ModuleOffPage /> : <NoAccessPage />
 }

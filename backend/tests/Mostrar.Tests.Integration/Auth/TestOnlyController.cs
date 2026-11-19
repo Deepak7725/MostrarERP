@@ -28,6 +28,10 @@ public sealed class TestOnlyController(ICurrentUser currentUser) : ControllerBas
     [Authorize(Policy = AuthPolicies.SuperAdmin)]
     public IActionResult System() => Ok();
 
+    /// <summary>An unexpected error, for System → Errors (task 0.12).</summary>
+    [HttpGet("boom")]
+    public IActionResult Boom([FromQuery] string marker) => throw new InvalidOperationException($"Test failure {marker}");
+
     [HttpGet("product")]
     [HasPermission(Permissions.Products, PermissionActions.View)]
     public ProductPrice Product() => new("Velvet bust", 2450m, 1200m);

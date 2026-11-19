@@ -1,0 +1,63 @@
+using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Mostrar.Api.Auth;
+using Mostrar.Application.Paging;
+using Mostrar.Application.SystemAdmin;
+using Mostrar.Application.Validation;
+
+namespace Mostrar.Api.Controllers;
+
+/// <summary>
+/// System pages for our team (spec §1, task 0.12): audit log, error log, feature switches and system info.
+/// Super Admin only; these are the only endpoints that read across companies.
+/// </summary>
+[ApiController]
+[Route("api/system")]
+[Authorize(Policy = AuthPolicies.SuperAdmin)]
+public sealed class SystemController(
+    IAuditLogService audit,
+    IErrorLogService errors,
+    IModuleSwitchService modules,
+    ISystemInfoService info) : ControllerBase
+{
+    [HttpGet("companies")]
+    public Task<IReadOnlyList<CompanyOptionDto>> Companies(CancellationToken cancellationToken) => modules.CompaniesAsync(cancellationToken);
+
+    [HttpGet("audit/options")]
+    public Task<AuditOptionsDto> AuditOptions(CancellationToken cancellationToken) => audit.OptionsAsync(cancellationToken);
+
+    [HttpGet("audit")]
+    public async Task<PagedResult<AuditRowDto>> Audit([FromQuery] PageRequest request, [FromQuery] AuditListFilter filter, [FromServices] IValidator<AuditListFilter> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(filter, cancellationToken);
+        return await audit.ListAsync(request, filter, cancellationToken);
+    }
+
+    [HttpGet("audit/{id:long}")]
+    public Task<AuditDetailDto> AuditEntry(long id, CancellationToken cancellationToken) => audit.GetAsync(id, cancellationToken);
+
+    [HttpGet("errors")]
+    public async Task<PagedResult<ErrorRowDto>> Errors([FromQuery] PageRequest request, [FromQuery] ErrorListFilter filter, [FromServices] IValidator<ErrorListFilter> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(filter, cancellationToken);
+        return await errors.ListAsync(request, filter, cancellationToken);
+    }
+
+    [HttpGet("errors/{id:long}")]
+    public Task<ErrorDetailDto> Error(long id, CancellationToken cancellationToken) => errors.GetAsync(id, cancellationToken);
+
+    [HttpGet("modules")]
+    public Task<IReadOnlyList<ModuleSwitchDto>> Modules([FromQuery] long? companyId, CancellationToken cancellationToken) =>
+        modules.ListAsync(companyId, cancellationToken);
+
+    [HttpPut("modules/{key}")]
+    public async Task<ModuleSwitchDto> SetModule(string key, [FromQuery] long? companyId, SetModuleSwitchRequest request, [FromServices] IValidator<SetModuleSwitchRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await modules.SetAsync(companyId, key, request.IsOn, cancellationToken);
+    }
+
+    [HttpGet("info")]
+    public Task<SystemInfoDto> Info(CancellationToken cancellationToken) => info.GetAsync(cancellationToken);
+}

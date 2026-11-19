@@ -38,10 +38,10 @@ Field notes: `*` = required. "Lookup" = picked from a Settings list (master). Mo
 ### Screens
 1. **Setup wizard** (only when no database is configured): setup key → database type → connection → create tables → Super Admin login → Company → Company Admin (Owner) → done (setup locks).
 2. **System → Companies:** list and add companies, switch a company on or off, set user limit **[Confirm]** whether multi-company is needed.
-3. **System → Audit log:** filter by user, module, record and date; shows old and new values.
-4. **System → Error log:** server errors with time, user and request.
-5. **System → Feature switches:** turn modules on or off per company (for example Inventory off at start).
-6. **System → Info:** app version, database type and version, last migration, server time.
+3. **System → Audit log:** filter by user, module, record and date; shows old and new values. *Built in task 0.12 (19 Nov 2026):* Super Admin only (no Owner copy); also search inside the values, action filter and sort; a row opens a dialog with Field / Old value / New value and "All changes to this record".
+4. **System → Error log:** server errors with time, user and request. *Built in task 0.12:* every unexpected error (500) is saved in the `ErrorLogs` table with the trace id staff see; kept **30 days**, like the log files.
+5. **System → Feature switches:** turn modules on or off per company (for example Inventory off at start). *Decided 19 Nov 2026:* only six **optional** modules can be switched: Site designer, Inventory & purchase, Dispatch, Supplier bills & expenses, Website showcase, Reports; the main flow is always on. **Everything starts on.** A module that is off takes its screens away from every user, the Owner too (menu, pages and API); its role rights stay stored and show "Module off". Switching off asks first; changes are audited.
+6. **System → Info:** app version, database type and version, last migration, server time. *Built in task 0.12:* also runtime, OS, environment, migrations not yet applied, running since, companies and active users.
 
 ### Rules
 - The Super Admin account is not shown in any client screen and cannot be changed by client users.

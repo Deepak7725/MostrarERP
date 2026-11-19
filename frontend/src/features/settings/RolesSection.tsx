@@ -9,7 +9,7 @@ import {
 import { ApiError } from '../../shared/api/http'
 import { cx } from '../../shared/lib/cx'
 import { formatINR } from '../../shared/lib/format'
-import { SCREENS, usePermission, type DataScope, type PermissionAction } from '../auth/permissions'
+import { SCREENS, usePermission, usePermissions, type DataScope, type PermissionAction } from '../auth/permissions'
 import { roleSchema, type RoleValues } from './schemas'
 import {
   ACTIONS, createRole, deleteRole, describeGrant, describeLimit, getPermissionScreens, getRole, getRoles, ROLES_KEY, SCOPES, SCREENS_KEY, updateRole,
@@ -337,6 +337,8 @@ function RoleEditor({ selection, screens, role, onDirtyChange, onSelect, onCopy,
 function PermissionGrid({ form, screens, readOnly }: { form: UseFormReturn<RoleValues>; screens: PermissionScreen[]; readOnly: boolean }) {
   const grants = useWatch({ control: form.control, name: 'grants' })
   const groups = [...new Set(screens.map((s) => s.group))]
+  // Screens of modules our team switched off (task 0.12): rights stay stored, but nobody can use them for now.
+  const offScreens = usePermissions().data?.offScreens ?? []
 
   /** Ticking any action also ticks View (where the screen has it); unticking View clears the row (no access). */
   const toggle = (index: number, action: PermissionAction, on: boolean) => {
@@ -365,8 +367,11 @@ function PermissionGrid({ form, screens, readOnly }: { form: UseFormReturn<RoleV
               </tr>
               {screens.map((s, i) =>
                 s.group !== group ? null : (
-                  <tr key={s.key} className={grants[i].actions.length === 0 ? styles.noAccess : undefined}>
-                    <th scope="row" className={styles.screenCol}>{s.label}</th>
+                  <tr key={s.key} className={grants[i].actions.length === 0 || offScreens.includes(s.key) ? styles.noAccess : undefined}>
+                    <th scope="row" className={styles.screenCol}>
+                      {s.label}
+                      {offScreens.includes(s.key) && <> <Badge variant="neutral">Module off</Badge></>}
+                    </th>
                     {ACTIONS.map((a) => (
                       <td key={a.key} className={styles.cell}>
                         {s.actions.includes(a.key) ? (

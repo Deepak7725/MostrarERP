@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Mostrar.Application.Abstractions;
 using Mostrar.Application.Errors;
+using Mostrar.Application.SystemAdmin;
 
 namespace Mostrar.Api.Errors;
 
@@ -9,7 +11,7 @@ namespace Mostrar.Api.Errors;
 /// Turns the app's exceptions into RFC 7807 ProblemDetails responses (CLAUDE.md back-end conventions).
 /// Anything not listed falls through to the default 500 response, which never shows exception details.
 /// </summary>
-public sealed class AppExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler
+public sealed class AppExceptionHandler(IProblemDetailsService problemDetails, IErrorRecorder errorRecorder) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -40,6 +42,23 @@ public sealed class AppExceptionHandler(IProblemDetailsService problemDetails) :
 
         if (problem is null)
         {
+            // An unexpected error (500): save it for System → Errors (task 0.12), then let the default handler answer
+            // without internal details. A request the browser gave up on is not an error.
+            if (!httpContext.RequestAborted.IsCancellationRequested)
+            {
+                var user = httpContext.RequestServices.GetRequiredService<ICurrentUser>();
+                await errorRecorder.RecordAsync(
+                    new ErrorReport(
+                        user.UserId,
+                        user.CompanyId,
+                        httpContext.Request.Method,
+                        httpContext.Request.Path + httpContext.Request.QueryString,
+                        StatusCodes.Status500InternalServerError,
+                        exception,
+                        httpContext.TraceIdentifier),
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+
             return false;
         }
 

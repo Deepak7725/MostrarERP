@@ -4,9 +4,9 @@
 |---|---|
 | Who this is for | Mostrar's staff: Owner, Salesperson, Accounts |
 | Version | Grows with every build task. Each finished task adds its screens here. |
-| Last updated | 18 Nov 2026 (after task 0.8) |
+| Last updated | 19 Nov 2026 (after task 0.12) |
 
-> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles, document numbering, tax (GST rates, HSN/SAC codes, rounding) and the drop-down lists, and the app's layout, menu, light and dark mode and phone view. The business modules (leads, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
+> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles, document numbering, tax (GST rates, HSN/SAC codes, rounding) and the drop-down lists, workflow, templates and alert rules, our team's System pages (audit log, errors, feature switches, info), and the app's layout, menu, light and dark mode and phone view. The business modules (leads, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
 
 ---
 
@@ -94,8 +94,15 @@ For example, from a link a colleague sent you. The app says so and offers a way 
 
 Ask your Owner if you need that page. The Owner can change what each role can do in *Settings → Roles & permissions* (chapter 3); a change applies at your next click, with no need to sign in again.
 
+### If a module is switched off
+Our team can switch optional modules off for Mostrar (for example Inventory, until you start using it; chapter 11). A switched-off module disappears from everyone's menu, the Owner's too. If you open one of its pages from an old link, the app says so:
+
+![A switched-off module](images/system-7-module-off.jpg)
+
+Nothing is deleted: when our team switches it on again, it is back with everything in it. In *Settings → Roles & permissions* its rows show **Module off**.
+
 ### Our support team (Super Admin)
-Our team's login sees only the **System** pages (and the component showcase). It never sees Mostrar's business records.
+Our team's login sees only the **System** pages (and the component showcase), never Mostrar's business screens. Its audit log shows what changed and who changed it (chapter 11).
 
 ![Super Admin sees System only](images/perm-3-super-admin.jpg)
 
@@ -414,6 +421,47 @@ The first box is ready to type in. **Esc** or **×** closes the window without s
 ## 10. First-time setup (done once, by our team)
 
 The very first time the app is opened, it shows the setup wizard instead. See the [installation guide](01-installation-guide.md).
+
+---
+
+## 11. System (our support team only)
+
+Only our team's Super Admin login sees **System**; Mostrar's staff never do, the Owner included. It has four parts, in a side list like Settings (chips on a phone).
+
+### Audit log
+Every add, edit and delete, with who did it, when, and the old and new values. Kept forever.
+
+![Audit log](images/system-1-audit.jpg)
+
+- **Filters:** search inside the old and new values, the person, the module (Company & branches, Users & roles, Numbering, Tax & lists, Workflow & templates, Feature switches), the kind of record, the action (Added, Edited, Deleted), a record number, and a from/to date (India time). **Clear filters** resets them. A company picker appears only when there is more than one company.
+- **Sort:** newest first (normal), oldest first, record type or action. 25 rows per page; the server does the paging.
+- **Changed** lists the fields an edit touched. "System" means a change made by setup, before anyone signed in.
+- Click the **date** of a row to see its values:
+
+![One change: old and new values](images/system-2-audit-change.jpg)
+
+Old values are struck through; "—" means empty. **All changes to this record** filters the list to that one record's history.
+
+### Errors
+Every unexpected server error, with the time, the person, the company, the request and the message. Staff only see "Something went wrong" and a **trace id**; search for that trace id here to find their error. Click the date for the technical details. Errors are kept **30 days**, like the server's log files.
+
+![Errors](images/system-3-errors.jpg)
+
+### Feature switches
+Switch Mostrar's **optional** modules on or off: Site designer, Inventory & purchase, Dispatch, Supplier bills & expenses, Website showcase and Reports. Everything starts **on**. The main flow (leads, customers, quotations, orders, job cards, invoices, receipts, products, dashboard, settings) is always on.
+
+![Feature switches](images/system-4-switches.jpg)
+
+**Switch on** works at once. **Switch off** asks first, because everyone at the company, the Owner too, loses the module from their menu at their next click:
+
+![Switch off?](images/system-5-switch-off.jpg)
+
+Nothing is deleted, and the change is written to the audit log (module *Feature switches*).
+
+### Info
+What is installed: app version, environment, .NET runtime, operating system, database type, version and name, the last database update (and any not yet applied), server time in India time and UTC, how long the server has been running, and how many companies and active users there are. **Refresh** reads it again.
+
+![System info](images/system-6-info.jpg)
 
 ---
 

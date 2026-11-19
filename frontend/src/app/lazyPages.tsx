@@ -6,6 +6,7 @@ const UiKit = lazy(() => import('../features/ui-kit/UiKitPage').then((m) => ({ d
 const Setup = lazy(() => import('../features/setup/SetupPage').then((m) => ({ default: m.SetupPage })))
 const Login = lazy(() => import('../features/auth/LoginPage').then((m) => ({ default: m.LoginPage })))
 const Settings = lazy(() => import('../features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const System = lazy(() => import('../features/system/SystemPage').then((m) => ({ default: m.SystemPage })))
 const ChangePassword = lazy(() => import('../features/auth/ChangePasswordPage').then((m) => ({ default: m.ChangePasswordPage })))
 
 /** The component showcase; the shell stays visible while it loads. */
@@ -22,6 +23,15 @@ export function SettingsRoute() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Settings />
+    </Suspense>
+  )
+}
+
+/** System (task 0.12, Super Admin only): its own chunk, loaded when opened. */
+export function SystemRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <System />
     </Suspense>
   )
 }

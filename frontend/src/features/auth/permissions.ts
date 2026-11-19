@@ -51,6 +51,8 @@ export interface Permissions {
   maxDiscountPercent: number | null
   poApprovalLimit: number | null
   screens: Partial<Record<string, { actions: PermissionAction[]; scope: DataScope }>>
+  /** Screens of modules our team switched off for the company (task 0.12). Nobody can use them, the Owner too. */
+  offScreens: string[]
 }
 
 export const PERMISSIONS_KEY = ['permissions'] as const
@@ -73,6 +75,11 @@ export function usePermissions() {
 /** True when the permissions allow the action on the screen. */
 export function can(permissions: Permissions | undefined, screen: string, action: PermissionAction = 'view'): boolean {
   return permissions?.screens[screen]?.actions.includes(action) ?? false
+}
+
+/** True when every given screen belongs to a module that is switched off. */
+export function isSwitchedOff(permissions: Permissions | undefined, screens: string[] | undefined): boolean {
+  return !!permissions && !!screens?.length && screens.every((s) => permissions.offScreens?.includes(s))
 }
 
 /** Where a person lands: the dashboard, or System for our Super Admin (who has no business pages). */

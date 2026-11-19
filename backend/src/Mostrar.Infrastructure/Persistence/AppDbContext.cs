@@ -45,6 +45,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
 
+    public DbSet<ErrorLogEntry> ErrorLogs => Set<ErrorLogEntry>();
+
+    public DbSet<ModuleSwitch> ModuleSwitches => Set<ModuleSwitch>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<Role> Roles => Set<Role>();

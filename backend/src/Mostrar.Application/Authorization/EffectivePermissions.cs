@@ -65,6 +65,19 @@ public sealed class EffectivePermissions
     /// <summary>The user's default branch plus their allowed branches, for "Branch" scope.</summary>
     public IReadOnlyList<long> BranchIds { get; }
 
+    /// <summary>
+    /// Screens of modules the Super Admin switched off for the company (task 0.12). Nobody may use them, the Owner
+    /// included, whatever the roles say.
+    /// </summary>
+    public IReadOnlySet<string> OffScreens { get; private init; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>The same permissions with the given screens switched off.</summary>
+    public EffectivePermissions WithOffScreens(IReadOnlySet<string> offScreens)
+    {
+        ArgumentNullException.ThrowIfNull(offScreens);
+        return new(UserId, IsSuperAdmin, IsFullAccess, Screens, CanSeeCost, MaxDiscountPercent, PoApprovalLimit, BranchIds) { OffScreens = offScreens };
+    }
+
     public static EffectivePermissions SuperAdmin(long userId) =>
         new(userId, true, false, new Dictionary<string, ScreenGrant>(), false, 0m, 0m, []);
 
@@ -104,7 +117,7 @@ public sealed class EffectivePermissions
     /// <summary>True when every action in <paramref name="action"/> is allowed on the screen.</summary>
     public bool Can(string screenKey, PermissionActions action)
     {
-        if (action == PermissionActions.None)
+        if (action == PermissionActions.None || OffScreens.Contains(screenKey))
         {
             return false;
         }
@@ -129,7 +142,7 @@ public sealed class EffectivePermissions
     /// <summary>Every screen the user may use, with its actions and scope (full access expanded).</summary>
     public IEnumerable<(PermissionScreen Screen, PermissionActions Actions, DataScope Scope)> Grants()
     {
-        foreach (var screen in Permissions.Screens)
+        foreach (var screen in Permissions.Screens.Where(s => !OffScreens.Contains(s.Key)))
         {
             if (IsFullAccess)
             {

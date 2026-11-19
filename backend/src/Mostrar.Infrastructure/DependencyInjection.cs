@@ -68,6 +68,13 @@ public static class DependencyInjection
         services.AddScoped<Application.Settings.ITemplateSettingsService, Settings.TemplateSettingsService>();
         services.AddScoped<Application.Settings.INotificationSettingsService, Settings.NotificationSettingsService>();
 
+        // System screens for our team (task 0.12).
+        services.AddScoped<Application.SystemAdmin.IAuditLogService, SystemAdmin.AuditLogService>();
+        services.AddScoped<Application.SystemAdmin.IErrorLogService, SystemAdmin.ErrorLogService>();
+        services.AddSingleton<Application.SystemAdmin.IErrorRecorder, SystemAdmin.ErrorRecorder>();
+        services.AddScoped<Application.SystemAdmin.IModuleSwitchService, SystemAdmin.ModuleSwitchService>();
+        services.AddScoped<Application.SystemAdmin.ISystemInfoService, SystemAdmin.SystemInfoService>();
+
         services.TryAddSingleton<IClock>(SystemClock.Instance);
         services.TryAddScoped<ICurrentUser>(_ => SystemCurrentUser.Instance);
         services.TryAddSingleton<ITextSearch, TextSearch>();

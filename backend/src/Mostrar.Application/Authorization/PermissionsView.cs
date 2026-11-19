@@ -4,7 +4,8 @@ namespace Mostrar.Application.Authorization;
 
 /// <summary>
 /// What the signed-in user may do, for the front end's menu, buttons and "no access" page (GET /api/auth/permissions).
-/// Full access is expanded, so the screens never need to know about roles.
+/// Full access is expanded, so the screens never need to know about roles. OffScreens: screens of switched-off
+/// modules (task 0.12), so the page can say "switched off" instead of "no access".
 /// </summary>
 public sealed record PermissionsView(
     bool IsSuperAdmin,
@@ -12,7 +13,8 @@ public sealed record PermissionsView(
     bool CanSeeCost,
     decimal? MaxDiscountPercent,
     decimal? PoApprovalLimit,
-    IReadOnlyDictionary<string, ScreenAccessView> Screens)
+    IReadOnlyDictionary<string, ScreenAccessView> Screens,
+    IReadOnlyList<string> OffScreens)
 {
     public static PermissionsView From(EffectivePermissions permissions)
     {
@@ -32,7 +34,8 @@ public sealed record PermissionsView(
             permissions.CanSeeCost,
             permissions.MaxDiscountPercent,
             permissions.PoApprovalLimit,
-            screens);
+            screens,
+            [.. permissions.OffScreens.Order(StringComparer.Ordinal)]);
     }
 }
 
