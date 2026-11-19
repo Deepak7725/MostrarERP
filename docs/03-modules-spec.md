@@ -136,15 +136,18 @@ Each item has a name\*, code, sort order and active flag. Items in use cannot be
 - Production stages: name\*, order\*, standard days\*, active.
 - Status labels: rename the display name of any status; the meaning stays fixed.
 - Quotation validity days (default 15).
-- Advance rule: % of order value required before production (default 50%) **[Confirm]**, and whether the Owner can override it.
+- Advance rule: % of order value required before production. Default **0% = no rule**; once a % is set, nobody can start production below it, **not even the Owner** (decided 19 Nov 2026).
 - Allow negative stock (default No).
 - Follow-up rule: an open lead must always have a next follow-up date (default Yes).
+- Decided 19 Nov 2026 (task 0.11), screen **Settings → Workflow** (Settings has three entries: Workflow, Templates, Notifications; all use the "Workflow, templates and notifications" permission row): quote validity 1–365 days; standard days in **half-day steps** (0.5–365), stages reordered with up/down arrows, at least one stage stays on, names unique among live stages, delete only when unused (job cards register `IUsageCheck<ProductionStage>`); a stage is on or off for all jobs for now, **per product type comes with the Catalogue**. Status names: **rename only** (badge colours stay as the design rules set them); blank = standard name; names unique within a record; the status keys are fixed in `Domain/Workflow/Statuses` and later modules use them.
 
 **2.9 Templates**
 - Print layout options per document: logo position, show signature, show bank details, terms and conditions text, footer text.
 - Message texts for WhatsApp and email (quotation sent, order confirmed, dispatch, payment reminder), with placeholders such as `{CustomerName}`, `{DocNo}`, `{Amount}`, `{Link}`.
+- Decided 19 Nov 2026 (task 0.11), screen **Settings → Templates**: **one set of print options per document** (Quotation, Sales order, Tax invoice, Delivery challan, Receipt, Credit note, Purchase order, Job card): logo Left/Centre/Right, signature (starts on except job card), bank details (starts on for quotation, order, invoice), terms (up to 4000 characters; quotation starts with our sample's terms without the "50% advance" line), footer (500). **Separate texts** per message: WhatsApp (1000), email subject (200) and body (4000); only the 4 messages above. Blanks: `{CustomerName}` `{DocNo}` `{Amount}` `{Link}` `{CompanyName}` for all, plus `{ValidUntil}` (quotation sent), `{DeliveryDate}` (order confirmed), `{DueDate}` (payment reminder); any other `{Word}` is refused beside its field.
 
 **2.10 Notifications**: for each alert in the process map, section 8: on/off, who receives it (roles or users), channels (in-app always; email and WhatsApp link optional), and timing (days before or after).
+- Decided 19 Nov 2026 (task 0.11), screen **Settings → Notifications**: the 7 alerts plus "Website publish failed"; all start **on, in the app only**; recipients are **roles and/or named users**, plus "Person responsible" (the person the record is assigned to; not for low stock or the website); an alert that is on needs at least one recipient; a deleted role drops out of the lists. Starting timings: quote expiring 2 days before, design waiting after 3 days, delivery at risk 3 days before the promised date, payment overdue 1 day after the due date (0–90 days). Starting recipients follow process map §8 ("Salesperson" = the person responsible). Sending starts in task 1.11.
 
 **2.11 Financial years**: none (decided 18 Nov 2026). Document numbers run on without restarting, and reports use from/to dates.
 
@@ -311,7 +314,7 @@ Each item has a name\*, code, sort order and active flag. Items in use cannot be
 | Installation required | Yes/No |
 | Lines | Copied from the quotation (editable by the Owner until a job card exists) |
 | Totals | As on the quotation |
-| Advance required | Calculated from the advance rule; the Owner can change it |
+| Advance required | Calculated from the advance rule. **[Confirm]** whether the Owner may change it per order (19 Nov 2026: the rule itself has no Owner override) |
 | Advance received | Sum of receipts marked against this order (read only) |
 | Status\* | Confirmed, In production, Ready, Dispatched, Installed, Closed, On hold, Cancelled |
 | Cancel reason | Required when cancelled |
@@ -322,7 +325,7 @@ Each item has a name\*, code, sort order and active flag. Items in use cannot be
 
 ### Rules
 - Status moves automatically from the linked records: first job card started → In production; all job cards packed → Ready; challan dispatched → Dispatched; installation signed → Installed; fully invoiced and paid → Closed.
-- Production cannot start until advance received ≥ advance required, unless the Owner overrides it with a note.
+- Production cannot start until advance received ≥ advance required. Nobody can override it, not even the Owner (decided 19 Nov 2026); with the default 0% there is no rule.
 - Cancelling an order with receipts asks what to do with the money (refund or keep as customer credit).
 
 ---

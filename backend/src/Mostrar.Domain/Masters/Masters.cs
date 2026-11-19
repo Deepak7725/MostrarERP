@@ -174,11 +174,31 @@ public class ProductionStage : CompanyEntity
 
     public ProductionStage(long companyId, string name, int sortOrder, decimal standardDays)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentOutOfRangeException.ThrowIfNegative(standardDays);
         CompanyId = companyId;
-        Name = name.Trim();
         SortOrder = sortOrder;
+        Update(name, standardDays);
+    }
+
+    /// <summary>Standard days go in half-day steps from 0.5 to 365 (decided 19 Nov 2026).</summary>
+    public const decimal MaxStandardDays = 365m;
+
+    /// <summary>The most stages one company may have.</summary>
+    public const int MaxStages = 50;
+
+    public static bool IsValidDays(decimal days) => days is >= 0.5m and <= MaxStandardDays && decimal.Remainder(days * 2, 1) == 0;
+
+    public void Update(string name, decimal standardDays)
+    {
+        if (!IsValidDays(standardDays))
+        {
+            throw new ArgumentException("Enter the standard days in half-day steps, from 0.5 to 365.", nameof(standardDays));
+        }
+
+        Name = Common.TextRules.Required(name, NameMaxLength, nameof(name));
         StandardDays = standardDays;
     }
+
+    public void SetActive(bool isActive) => IsActive = isActive;
+
+    public void SetSortOrder(int sortOrder) => SortOrder = sortOrder;
 }

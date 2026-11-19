@@ -120,6 +120,6 @@ internal sealed class ProductionStageConfiguration : IEntityTypeConfiguration<Pr
     {
         builder.Property(x => x.Name).HasMaxLength(ProductionStage.NameMaxLength).IsRequired();
         builder.Property(x => x.StandardDays).HasPrecision(9, 2);
-        builder.HasIndex(x => new { x.CompanyId, x.Name }).IsUnique();
+        builder.HasIndex(x => new { x.CompanyId, x.SortOrder }); // unique names among live rows, checked by the service
     }
 }

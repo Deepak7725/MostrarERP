@@ -3,6 +3,7 @@ import { isValidGstin, MOBILE_PATTERN } from '../../shared/lib/india'
 import { strongPassword } from '../../shared/lib/rules'
 import { checkFormat, MAX_NUMBER } from './numberingApi'
 import { normalizeHsn, parseRate } from './taxListsApi'
+import { parseHalfDays, unknownPlaceholders } from './workflowApi'
 
 // Same rules as the API's validators (Application/Settings/CompanySettingsContracts.cs). The server checks again.
 // Optional boxes may be left blank.
@@ -151,3 +152,76 @@ export const masterItemSchema = z.object({
 })
 
 export type MasterItemValues = z.infer<typeof masterItemSchema>
+
+/** Settings → Workflow: the rules card (task 0.11). Numbers are typed as text and checked here. */
+export const workflowRulesSchema = z.object({
+  quoteValidityDays: z.string().trim().regex(/^\d{1,3}$/, 'Enter whole days.').refine((v) => Number(v) >= 1 && Number(v) <= 365, 'Enter 1 to 365 days.'),
+  advancePercent: z.string().trim().refine((v) => parseRate(v) !== null, 'Enter a % from 0 to 100, at most two decimals.'),
+  allowNegativeStock: z.boolean(),
+  followUpRequired: z.boolean(),
+})
+
+export type WorkflowRulesValues = z.infer<typeof workflowRulesSchema>
+
+/** Settings → Workflow: one production stage. */
+export const stageSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a name.').max(100, 'Keep the name to 100 characters or fewer.'),
+  standardDays: z.string().refine((v) => parseHalfDays(v) !== null, 'Enter days in half-day steps, from 0.5 to 365.'),
+  isActive: z.boolean(),
+})
+
+export type StageValues = z.infer<typeof stageSchema>
+
+/** Settings → Templates: one message's texts; blanks must be ones this message knows. */
+export function messageSchema(allowed: string[]) {
+  const text = (label: string, max: number) =>
+    z
+      .string()
+      .trim()
+      .min(1, `Enter the ${label}.`)
+      .max(max, `Keep it to ${max} characters or fewer.`)
+      .superRefine((v, ctx) => {
+        const unknown = unknownPlaceholders(v, allowed)
+        if (unknown.length > 0) ctx.addIssue({ code: 'custom', message: `${unknown.join(', ')} is not a blank this message knows.` })
+      })
+  return z.object({
+    whatsAppText: text('WhatsApp text', 1000),
+    emailSubject: text('email subject', 200),
+    emailBody: text('email text', 4000),
+  })
+}
+
+export type MessageValues = z.infer<ReturnType<typeof messageSchema>>
+
+/** Settings → Templates: print options of one document. */
+export const printLayoutSchema = z.object({
+  logo: z.enum(['Left', 'Centre', 'Right']),
+  showSignature: z.boolean(),
+  showBankDetails: z.boolean(),
+  terms: z.string().max(4000, 'Keep the terms to 4000 characters or fewer.'),
+  footer: z.string().max(500, 'Keep the footer to 500 characters or fewer.'),
+})
+
+export type PrintLayoutValues = z.infer<typeof printLayoutSchema>
+
+/** Settings → Notifications: one alert rule. `days` is typed as text; checked only for alerts with a timing. */
+export function alertSchema(timed: boolean) {
+  return z
+    .object({
+      isOn: z.boolean(),
+      notifyResponsible: z.boolean(),
+      emailCopy: z.boolean(),
+      whatsAppCopy: z.boolean(),
+      days: z.string().trim(),
+      roleIds: z.array(z.number()),
+      userIds: z.array(z.number()),
+    })
+    .superRefine((v, ctx) => {
+      if (timed && !(/^\d{1,2}$/.test(v.days) && Number(v.days) <= 90))
+        ctx.addIssue({ code: 'custom', path: ['days'], message: 'Enter 0 to 90 days.' })
+      if (v.isOn && !v.notifyResponsible && v.roleIds.length === 0 && v.userIds.length === 0)
+        ctx.addIssue({ code: 'custom', path: ['roleIds'], message: 'Choose who receives this alert, or switch it off.' })
+    })
+}
+
+export type AlertValues = z.infer<ReturnType<typeof alertSchema>>

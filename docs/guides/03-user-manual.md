@@ -101,9 +101,9 @@ Our team's login sees only the **System** pages (and the component showcase). It
 
 ---
 
-## 3. Settings: company, branches, users, roles, numbering, tax and lists
+## 3. Settings: company, branches, users, roles, numbering, tax, lists, workflow, templates and notifications
 
-Open **Settings** in the menu (Admin group). Settings has a list of sections on the left; on a phone the list becomes a row of buttons above the section. You see only the sections your role allows (by default only the Owner sees Settings). Sections not built yet say which task brings them.
+Open **Settings** in the menu (Admin group). Settings has a list of sections on the left; on a phone the list becomes a row of buttons above the section. You see only the sections your role allows (by default only the Owner sees Settings).
 
 ### Company
 Everything here is printed on quotations, invoices and job cards.
@@ -266,6 +266,82 @@ On a phone, each item shows as a card with its arrows and bin:
 
 ![Lists on a phone](images/lists-2-phone.jpg)
 
+### Workflow
+How the work flows: a few rules, the production stages, and your own names for statuses. By default only the Owner sees this section.
+
+![Workflow rules](images/workflow-1-rules.jpg)
+
+**Rules** (one **Save settings** button, greyed out until you change something)
+- **Quotation valid for (days)**: a new quotation's validity date is this many days after its date. Starts at 15.
+- **Advance before production (%)**: the share of the order value that must be paid before a job card can start. Starts at **0 = no rule**. Once you set a %, nobody can start production below it, not even the Owner.
+- **Allow negative stock**: off at the start, so stock can't go below zero.
+- **Open leads need a next follow-up date**: on at the start, so an open lead can't be saved without one.
+- The modules that use these rules (quotations, job cards, stock, follow-ups) come in later tasks.
+
+**Production stages**
+
+![Production stages](images/workflow-2-stages.jpg)
+
+- A new install starts with Material issue (½ day), Cutting / CNC / laser (2 days), Assembly (2), Wrapping (4), Finishing (2), QC (½) and Packing (1).
+- **Add stage**: a name and the standard days, in half-day steps (0.5, 1, 1.5 …). New stages go to the end.
+- The up and down arrows move a stage one place. Job cards follow this order.
+- Click a stage name to rename it, change its days, or switch it off. Switched-off stages are skipped on new job cards. At least one stage must stay on.
+- A job is **late** when a stage takes longer than its standard days.
+- The bin icon deletes a stage that no job card uses. Once job cards use a stage, switch it off instead.
+
+**Status names**
+
+![Status names](images/workflow-3-status-names.jpg)
+
+- Choose a record (Lead, Quotation, Design, Sales order, Job card, Purchase order, Invoice). Each status has a box with its standard name in grey.
+- Type a new name (for example "Order received" instead of "Won"), then **Save status names**. Leave a box empty to keep the standard name.
+- Only the name shown changes. The steps and their order stay the same. Two statuses of one record can't have the same name.
+
+### Templates
+What printed documents show, and ready-made texts for customer messages. By default only the Owner sees this section.
+
+![Print layout](images/templates-1-print.jpg)
+
+**Print layout**
+- Choose the document: Quotation, Sales order, Tax invoice, Delivery challan, Receipt, Credit note, Purchase order or Job card. Each one has its own options.
+- **Logo position** (Left, Centre or Right), **Show signature** and **Show bank details** (the bank account marked for printing in Settings → Company).
+- **Terms and conditions** (one per line) and a short **Footer**.
+- A new install starts with the bank details on quotations, sales orders and invoices, a signature on everything except the job card, and these quotation terms: production time after design approval, packing included and transport at actuals, colours may vary from screen renders, and validity until the date shown.
+- The PDFs use these options when they are built (later tasks).
+
+**Message texts**
+
+![Message texts](images/templates-2-messages.jpg)
+
+- Choose the message: **Quotation sent**, **Order confirmed**, **Dispatch** or **Payment reminder**.
+- Each has a short **WhatsApp text**, an **Email subject** and a longer **Email text**.
+- Words in curly brackets are **blanks**, filled in when the message is sent: `{CustomerName}`, `{DocNo}`, `{Amount}`, `{Link}`, `{CompanyName}`, plus `{ValidUntil}` (quotation), `{DeliveryDate}` (order) or `{DueDate}` (payment reminder).
+- Click a blank under **Insert a blank** to put it where the cursor is.
+- The previews on the right show the texts with example values.
+- A misspelt blank (like `{Custmer}`) or one that belongs to another message is shown in red and can't be saved.
+- Sending the messages comes with the quotation, order and payment modules.
+
+### Notifications
+Who is told when something needs attention. By default only the Owner sees this section.
+
+![Alerts](images/notifications-1-alerts.jpg)
+
+- The list shows each alert, when it is sent, who gets it, how it is sent, and whether it is on.
+- A new install has every alert **on**, shown **in the app** only (the bell and the dashboard), with these timings: quote expiring 2 days before the validity ends, design waiting after 3 days without an answer, delivery date at risk 3 days before the promised date, payment overdue 1 day after the due date.
+- Click an alert's name to change it:
+
+![Change an alert](images/notifications-2-edit.jpg)
+
+- **On**: switched-off alerts are not sent to anyone.
+- **Days before / Days after** (only for alerts that have a timing). 0 = on the day itself.
+- **Goes to**: the **Person responsible** (the person the lead, quotation, order or invoice is assigned to), any roles, and any named people. An alert that is on needs at least one.
+- **Also send a copy by**: Email and/or WhatsApp (a ready-to-send WhatsApp link). The app copy is always sent.
+- Alerts start working with the alerts module (task 1.11).
+
+On a phone, each alert shows as a card:
+
+![Alerts on a phone](images/notifications-3-phone.jpg)
+
 ### No financial years
 The app has no financial years to set up. Document numbers simply keep counting (INV/0001, INV/0002 …), and reports use **from** and **to** dates that you choose.
 
@@ -345,6 +421,5 @@ The very first time the app is opened, it shows the setup wizard instead. See th
 
 | Task | What you will be able to do |
 |---|---|
-| 0.11 | Owner: production stages, quote validity, advance %, message templates |
 | 1.2 – 1.4 | Sales: leads, follow-ups, customers |
 | D.1 – D.9 | Sales: the 3D Site designer in the customer's shop |

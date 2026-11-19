@@ -134,6 +134,9 @@ public sealed partial class SetupService(
         // Document numbering: the 12 starting formats (QT/{SEQ:4}…), one series for all branches (task 0.9).
         await Numbering.NumberingDefaults.EnsureAsync(db, cancellationToken, company.Id).ConfigureAwait(false);
 
+        // Workflow rules, print options, message texts and alert rules (task 0.11, decided 19 Nov 2026).
+        await Settings.WorkflowDefaults.EnsureAsync(db, cancellationToken, company.Id).ConfigureAwait(false);
+
         // Logins: our Super Admin, and the client's Owner (must change the password at first sign-in).
         db.Users.Add(User.SuperAdmin(request.SuperAdmin.FullName, request.SuperAdmin.Email, passwordHasher.Hash(request.SuperAdmin.Password)));
         var ownerUser = User.ForCompany(

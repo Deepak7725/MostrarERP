@@ -69,6 +69,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<NumberCounter> NumberCounters => Set<NumberCounter>();
 
+    public DbSet<Domain.Workflow.WorkflowSettings> WorkflowSettings => Set<Domain.Workflow.WorkflowSettings>();
+
+    public DbSet<Domain.Workflow.StatusLabel> StatusLabels => Set<Domain.Workflow.StatusLabel>();
+
+    public DbSet<Domain.Workflow.PrintLayout> PrintLayouts => Set<Domain.Workflow.PrintLayout>();
+
+    public DbSet<Domain.Workflow.MessageTemplate> MessageTemplates => Set<Domain.Workflow.MessageTemplate>();
+
+    public DbSet<Domain.Workflow.AlertRule> AlertRules => Set<Domain.Workflow.AlertRule>();
+
+    public DbSet<Domain.Workflow.AlertRecipient> AlertRecipients => Set<Domain.Workflow.AlertRecipient>();
+
     /// <summary>Read by the company filter on every query (EF sends it as a parameter).</summary>
     public long? CurrentCompanyId => _currentUser.CompanyId;
 

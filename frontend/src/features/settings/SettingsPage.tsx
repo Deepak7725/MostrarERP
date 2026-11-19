@@ -1,5 +1,5 @@
 import { Navigate, NavLink, useParams } from 'react-router'
-import { Building, Building2, Hash, ListChecks, Percent, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
+import { Bell, Building, Building2, FileText, Hash, ListChecks, Percent, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
 import { Card, PageHeader, State } from '../../shared/ui'
 import { cx } from '../../shared/lib/cx'
 import { can, SCREENS, usePermissions } from '../auth/permissions'
@@ -7,10 +7,13 @@ import { NoAccessPage } from '../auth/ScreenGate'
 import { BranchesSection } from './BranchesSection'
 import { CompanySection } from './CompanySection'
 import { ListsSection } from './ListsSection'
+import { NotificationsSection } from './NotificationsSection'
 import { NumberingSection } from './NumberingSection'
 import { RolesSection } from './RolesSection'
 import { TaxSection } from './TaxSection'
+import { TemplatesSection } from './TemplatesSection'
 import { UsersSection } from './UsersSection'
+import { WorkflowSection } from './WorkflowSection'
 import styles from './Settings.module.css'
 
 /** Settings sections (spec §2), in order. Each shows to people who may view its permission row. */
@@ -22,7 +25,9 @@ const SECTIONS: Array<{ slug: string; label: string; screen: string; icon: Lucid
   { slug: 'numbering', label: 'Numbering', screen: SCREENS.settingsNumbering, icon: Hash },
   { slug: 'tax', label: 'Tax', screen: SCREENS.settingsMasters, icon: Percent },
   { slug: 'lists', label: 'Lists', screen: SCREENS.settingsMasters, icon: ListChecks },
-  { slug: 'workflow', label: 'Workflow & templates', screen: SCREENS.settingsWorkflow, icon: Workflow, task: '0.11' },
+  { slug: 'workflow', label: 'Workflow', screen: SCREENS.settingsWorkflow, icon: Workflow },
+  { slug: 'templates', label: 'Templates', screen: SCREENS.settingsWorkflow, icon: FileText },
+  { slug: 'notifications', label: 'Notifications', screen: SCREENS.settingsWorkflow, icon: Bell },
 ]
 
 /**
@@ -41,7 +46,7 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" description="Company, branches, users, numbering, tax and every list." />
+      <PageHeader title="Settings" description="Company, branches, users, numbering, tax, lists, workflow, templates and alerts." />
       <div className={styles.layout}>
         <nav aria-label="Settings sections" className={styles.sections}>
           {visible.map(({ slug, label, icon: Icon }) => (
@@ -70,6 +75,12 @@ export function SettingsPage() {
             <TaxSection />
           ) : current.slug === 'lists' ? (
             <ListsSection />
+          ) : current.slug === 'workflow' ? (
+            <WorkflowSection />
+          ) : current.slug === 'templates' ? (
+            <TemplatesSection />
+          ) : current.slug === 'notifications' ? (
+            <NotificationsSection />
           ) : (
             <BranchesSection />
           )}

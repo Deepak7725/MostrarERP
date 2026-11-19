@@ -46,7 +46,7 @@ flowchart LR
 | 4 | Design approval | Salesperson / Owner | Customer comments logged; changes made in the Site designer as a new revision (B, C…) and the quotation updated; renders made outside the app can still be uploaded | **Design** (rev A, B…) | Shown to customer → Changes asked / Approved |
 | 5 | Order confirmed | Salesperson | Approved quote converted to an order with one click; advance payment recorded; delivery date promised. The lead becomes a **Customer** | **Sales order**, Receipt | Confirmed |
 | 6 | Job card | Owner | Component list (part, size, qty, material, finish) generated from the order and design, then checked | **Job card** | Open |
-| 7 | Production start | Owner | Starts only if the advance rule is met **[Confirm]**; materials issued from store against the job card | Stock issue | In production |
+| 7 | Production start | Owner | Starts only if the advance rule is met (Settings → Workflow; default 0% = no rule, no override); materials issued from store against the job card | Stock issue | In production |
 | 8 | Stages | Owner | Each stage marked done (see section 3); delays flagged automatically | Job card stages | In production (stage name) |
 | 9 | QC | Owner | Pass, or send back to a stage with a note | QC record | QC passed / Rework |
 | 10 | Packing & dispatch | Owner | Packed by counter; delivery challan printed | **Delivery challan** | Ready → Dispatched |
@@ -83,7 +83,7 @@ flowchart LR
     S6 --> S7[Packing]
 ```
 
-| Stage | Default days **[Confirm]** | Done by |
+| Stage | Default days (decided 19 Nov 2026, half days allowed) | Done by |
 |---|---|---|
 | Material issue | 0.5 | Workshop |
 | Cutting / CNC / laser | 2 | Workshop |

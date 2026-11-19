@@ -63,6 +63,11 @@ public static class DependencyInjection
         services.AddScoped<Settings.UsageChecker>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>, Settings.HsnCodesUseTaxRates>();
 
+        // Settings → Workflow, Templates and Notifications (task 0.11). Job cards register IUsageCheck<ProductionStage> later.
+        services.AddScoped<Application.Settings.IWorkflowSettingsService, Settings.WorkflowSettingsService>();
+        services.AddScoped<Application.Settings.ITemplateSettingsService, Settings.TemplateSettingsService>();
+        services.AddScoped<Application.Settings.INotificationSettingsService, Settings.NotificationSettingsService>();
+
         services.TryAddSingleton<IClock>(SystemClock.Instance);
         services.TryAddScoped<ICurrentUser>(_ => SystemCurrentUser.Instance);
         services.TryAddSingleton<ITextSearch, TextSearch>();
