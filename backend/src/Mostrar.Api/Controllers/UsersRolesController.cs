@@ -24,6 +24,21 @@ public sealed class UsersController(IUserAdminService users) : ControllerBase
         CancellationToken cancellationToken) =>
         users.ListAsync(request, new UserListFilter(roleId, branchId, includeInactive), cancellationToken);
 
+    /// <summary>Excel file of the list as filtered on screen (task 1.1).</summary>
+    [HttpGet("export")]
+    [HasPermission(Permissions.SettingsUsers, PermissionActions.Export)]
+    public async Task<FileContentResult> Export(
+        [FromQuery] PageRequest request,
+        [FromQuery] long? roleId,
+        [FromQuery] long? branchId,
+        [FromQuery] bool includeInactive,
+        [FromQuery] string? columns,
+        CancellationToken cancellationToken)
+    {
+        var file = await users.ExportAsync(request, new UserListFilter(roleId, branchId, includeInactive), columns, cancellationToken);
+        return File(file.Content, Application.Exporting.ExportFile.ContentType, file.FileName);
+    }
+
     [HttpGet("options")]
     [HasPermission(Permissions.SettingsUsers, PermissionActions.View)]
     public Task<UserFormOptionsDto> Options(CancellationToken cancellationToken) => users.OptionsAsync(cancellationToken);

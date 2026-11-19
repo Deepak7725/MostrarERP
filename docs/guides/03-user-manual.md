@@ -4,9 +4,9 @@
 |---|---|
 | Who this is for | Mostrar's staff: Owner, Salesperson, Accounts |
 | Version | Grows with every build task. Each finished task adds its screens here. |
-| Last updated | 19 Nov 2026 (after task 0.12) |
+| Last updated | 19 Nov 2026 (after task 1.1) |
 
-> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles, document numbering, tax (GST rates, HSN/SAC codes, rounding) and the drop-down lists, workflow, templates and alert rules, our team's System pages (audit log, errors, feature switches, info), and the app's layout, menu, light and dark mode and phone view. The business modules (leads, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
+> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles, document numbering, tax (GST rates, HSN/SAC codes, rounding) and the drop-down lists, workflow, templates and alert rules, our team's System pages (audit log, errors, feature switches, info), the top-bar search, lists with column choice and Excel export, and the app's layout, menu, light and dark mode and phone view. The business modules (leads, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
 
 ---
 
@@ -154,6 +154,7 @@ Everyone who signs in has a user here. By default only the Owner sees this secti
 ![Users](images/users-1-list.jpg)
 
 - The list shows each person's name and email, mobile, roles, default branch, last sign-in and status. Search by name, email or mobile, or pick a **role** or **branch** to narrow the list. Switched-off users are hidden until you tick **Show switched-off users**.
+- Click a column heading (Name, Mobile, Last sign-in, Status) to sort; **Columns** hides columns you don't need; **Export** saves the list to Excel. See chapter 7, *Lists*.
 - A yellow **Locked** badge means the person typed a wrong password 5 times. **Reset password** lifts the lock at once.
 
 **Add a user:** click **Add user**.
@@ -283,6 +284,7 @@ How the work flows: a few rules, the production stages, and your own names for s
 - **Advance before production (%)**: the share of the order value that must be paid before a job card can start. Starts at **0 = no rule**. Once you set a %, nobody can start production below it, not even the Owner.
 - **Allow negative stock**: off at the start, so stock can't go below zero.
 - **Open leads need a next follow-up date**: on at the start, so an open lead can't be saved without one.
+- **Largest attachment (MB)**: the biggest photo or PDF that can be attached to a record. Starts at 10 MB; you can set 1 to 50.
 - The modules that use these rules (quotations, job cards, stock, follow-ups) come in later tasks.
 
 **Production stages**
@@ -362,8 +364,20 @@ The app has no financial years to set up. Document numbers simply keep counting 
 |---|---|
 | **Menu** (dark left panel) | Every module, in groups: Overview, Sales, Operations, Finance, Catalogue & website, Insights, Admin. The page you are on is marked in gold. |
 | **Top bar** | Where you are (for example *Dashboard › Sales › Quotations*), search, your branch, notifications, connection status, theme and your account menu (your initials) |
+| **Search** | Finds customers, leads, mobile numbers and document numbers. See below. |
 | **Connection dot** | Green **Connected** = the server is reachable. Amber **Reconnecting** = check the internet or the server. |
 | **Page** | The module you opened |
+
+### Search
+Click the search box in the top bar, or press **Ctrl+K** (or **/**) anywhere. Type at least 2 letters: a name, part of a mobile number, or a document number such as QT/0012.
+
+![Search](images/app-search.jpg)
+
+- Results appear as you type, grouped by kind (Customers, Leads, Quotations…), up to 5 of each.
+- Click a result, or use the **arrow keys** and **Enter**. **Esc** closes the search.
+- You only see records you are allowed to see.
+- On a phone, tap the magnifying glass at the top.
+- Search fills up as each module is added: leads, customers and then each kind of document.
 
 ### Make the menu smaller or bigger
 Click the **panel icon** at the top left of the top bar. The menu shrinks to icons only; point at an icon to see its name. Click again to show the names. On smaller laptops the menu starts as icons only.
@@ -395,14 +409,51 @@ The app works on a phone. Tap **☰** (top left) to open the menu, then tap a pa
 
 ---
 
-## 7. Lists and tables (how they will work in every module)
+## 7. Lists, tables, record pages and forms
+
+Every module works the same way.
+
+### Lists
 
 ![A list with search, filters, export and paging](images/app-table.jpg)
 
 - **Search box:** type part of a name; capital letters don't matter ("lakshmi" finds "Lakshmi Jewellers").
-- **Column headers with arrows:** click to sort; click again to reverse.
+- **Filters** sit beside the search. **Clear filters** appears when something is filtered and resets the search and filters.
+- **Column headers with arrows:** click to sort; click again to reverse. The whole list is sorted, not just the page you see.
+- **Columns:** tick or untick the columns you want to see. The name column always stays.
+
+![Choose columns](images/users-3-columns.jpg)
+
+- **Export:** saves the list to an Excel file. The file holds **every row that matches your search and filters** (all pages), in the same order, with the **columns you see**. Up to 10,000 rows at once; narrow the list if there are more. The button shows only if your role has the **Export** right for that screen.
+- **The list remembers you:** your last search, filters, sort, rows per page and columns stay set when you come back, **on that computer or phone**. Click **Clear filters** to start again.
 - **Bottom bar:** how many rows there are, rows per page, and next and previous page.
 - **Status badges:** grey = draft or new, navy = sent or in progress, amber = waiting or due soon, green = done or paid, red = late, overdue or cancelled, gold = featured.
+- **On a phone** each row becomes a card. Sorting follows the last sort chosen on a bigger screen.
+
+### Record pages (a lead, a quotation, an order…)
+
+![A record page](images/app-detail-page.jpg)
+
+- **At the top:** the path back (for example *Sales › Quotations › QT/0012*), the number and status, and the actions (Edit, PDF, Send on WhatsApp…).
+- **Progress dots** show where the job is: Quotation → Order → Production → Dispatch → Invoice → Paid. Done steps are gold.
+- **Left:** tabs with the record's details, its **Activity** and its **Attachments**. **Right:** a summary card. On a phone the summary comes first.
+- **Activity:** choose **Note** or **Call**, type what happened and click **Add note** / **Add call**. Status changes and files added or removed appear by themselves. Newest is at the top; **Show more** loads older lines. A saved note **cannot be changed or deleted**: to correct one, add a new note.
+- You can add notes and files only if you are allowed to edit the record; otherwise you can read them.
+
+**Attachments**
+
+![Attachments](images/app-attachments.jpg)
+
+- Drop photos or PDFs on the box, or click **Choose files**. Only **JPG, PNG, WebP and PDF**, up to the size set in Settings → Workflow (10 MB at the start).
+- Click a file name to open it in a new tab; the arrow button downloads it.
+- The bin button removes a file. It shows for the person who added the file and for anyone who can edit the record. Removed files are hidden, never erased, and the audit log keeps a record.
+
+### Long forms
+
+![A long form with the Save bar](images/app-long-form.jpg)
+
+- Big forms are split into cards. The **Save** and **Cancel** buttons stay at the bottom of the screen while you scroll. "Unsaved changes" shows once you change something.
+- If you try to leave the page before saving, the app asks **Leave without saving?** Choose **Stay on this page** to go back and save.
 
 ## 8. Windows that pop up (dialogs)
 
@@ -434,7 +485,8 @@ Every add, edit and delete, with who did it, when, and the old and new values. K
 ![Audit log](images/system-1-audit.jpg)
 
 - **Filters:** search inside the old and new values, the person, the module (Company & branches, Users & roles, Numbering, Tax & lists, Workflow & templates, Feature switches), the kind of record, the action (Added, Edited, Deleted), a record number, and a from/to date (India time). **Clear filters** resets them. A company picker appears only when there is more than one company.
-- **Sort:** newest first (normal), oldest first, record type or action. 25 rows per page; the server does the paging.
+- **Sort:** click the **When**, **Record** or **Action** heading (newest first at the start). 25 rows per page; the server does the paging.
+- **Columns** and **Export** work as in every list: the Excel file holds all rows that match the filters.
 - **Changed** lists the fields an edit touched. "System" means a change made by setup, before anyone signed in.
 - Click the **date** of a row to see its values:
 

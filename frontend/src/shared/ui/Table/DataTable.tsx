@@ -28,6 +28,10 @@ export interface Column<T> {
   primary?: boolean
   /** Monospace (codes, document numbers). */
   mono?: boolean
+  /** Server sorting: the API's sort key for this column (with `sort` and `onSortChange` on the table). */
+  sortKey?: string
+  /** False = always shown, never offered in the Columns chooser (name, actions). Default true. */
+  hideable?: boolean
 }
 
 const features = tableFeatures({ rowSortingFeature, sortedRowModel: createSortedRowModel(), sortFns })
@@ -42,14 +46,26 @@ export interface DataTableProps<T extends RowData> {
   /** Shown when there are no rows (use the State component). */
   empty?: ReactNode
   className?: string
+  /** Server sorting (list pages): the current sort ("name" or "-name") and what to do when a header is clicked. */
+  sort?: string
+  onSortChange?: (sort: string) => void
+  /** Column ids hidden with the Columns chooser. */
+  hiddenColumns?: readonly string[]
 }
 
 /**
  * Design system §4 Table: mono uppercase header on --sunken, tabular numbers, row hover.
  * At 640px or narrower every row becomes a card with "Label …… value" lines.
  */
-export function DataTable<T extends RowData>({ columns, data, getRowId, caption, loading = false, empty, className }: DataTableProps<T>) {
+export function DataTable<T extends RowData>({
+  columns: allColumns, data, getRowId, caption, loading = false, empty, className, sort, onSortChange, hiddenColumns,
+}: DataTableProps<T>) {
+  const columns = useMemo(
+    () => (hiddenColumns?.length ? allColumns.filter((c) => c.hideable === false || !hiddenColumns.includes(c.id)) : allColumns),
+    [allColumns, hiddenColumns],
+  )
   const byId = useMemo(() => new Map(columns.map((c) => [c.id, c])), [columns])
+  const serverSort = onSortChange !== undefined
 
   const tableColumns = useMemo(() => {
     const helper = createColumnHelper<typeof features, T>()
@@ -58,12 +74,12 @@ export function DataTable<T extends RowData>({ columns, data, getRowId, caption,
         helper.accessor((row: T) => c.value?.(row) ?? '', {
           id: c.id,
           header: c.header,
-          enableSorting: c.sortable ?? false,
+          enableSorting: !serverSort && (c.sortable ?? false),
           cell: (info) => (c.cell ? c.cell(info.row.original) : String(info.getValue() ?? '')),
         }),
       ),
     )
-  }, [columns])
+  }, [columns, serverSort])
 
   const table = useTable({ features, columns: tableColumns, data, getRowId })
   const rows = table.getRowModel().rows
@@ -78,8 +94,12 @@ export function DataTable<T extends RowData>({ columns, data, getRowId, caption,
             <tr key={group.id}>
               {group.headers.map((header) => {
                 const col = byId.get(header.column.id)
-                const sorted = header.column.getIsSorted()
-                const canSort = header.column.getCanSort()
+                const serverKey = serverSort ? col?.sortKey : undefined
+                const sorted = serverKey ? sortState(sort, serverKey) : header.column.getIsSorted()
+                const canSort = serverKey !== undefined || header.column.getCanSort()
+                const onSort = serverKey
+                  ? () => onSortChange?.(sorted === 'asc' ? `-${serverKey}` : serverKey)
+                  : header.column.getToggleSortingHandler()
                 return (
                   <th
                     key={header.id}
@@ -88,7 +108,7 @@ export function DataTable<T extends RowData>({ columns, data, getRowId, caption,
                     aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
                   >
                     {canSort ? (
-                      <button type="button" className={styles.sortButton} onClick={header.column.getToggleSortingHandler()}>
+                      <button type="button" className={styles.sortButton} onClick={onSort}>
                         {col?.header}
                         {sorted === 'asc' ? (
                           <ArrowUp size={12} aria-hidden="true" />
@@ -149,4 +169,12 @@ export function DataTable<T extends RowData>({ columns, data, getRowId, caption,
       </table>
     </div>
   )
+}
+
+/** "name" → asc, "-name" → desc, for the first key of a server sort. */
+function sortState(sort: string | undefined, key: string): 'asc' | 'desc' | false {
+  const first = sort?.split(',')[0]?.trim()
+  if (first === key) return 'asc'
+  if (first === `-${key}`) return 'desc'
+  return false
 }

@@ -7,6 +7,8 @@ public class WorkflowSettings : CompanyEntity
 {
     public const int DefaultQuoteValidityDays = 15;
     public const int MaxQuoteValidityDays = 365;
+    public const int DefaultMaxAttachmentMb = 10;
+    public const int MaxAttachmentMbLimit = 50;
 
     /// <summary>A new quotation is valid for this many days.</summary>
     public int QuoteValidityDays { get; private set; } = DefaultQuoteValidityDays;
@@ -23,14 +25,22 @@ public class WorkflowSettings : CompanyEntity
     /// <summary>An open lead must always have a next follow-up date (default Yes).</summary>
     public bool FollowUpRequired { get; private set; } = true;
 
+    /// <summary>Largest file that can be attached to a record, in MB (spec §0 "Detail pages"; default 10, decided 19 Nov 2026).</summary>
+    public int MaxAttachmentMb { get; private set; } = DefaultMaxAttachmentMb;
+
     private WorkflowSettings()
     {
     }
 
     public WorkflowSettings(long companyId) => CompanyId = companyId;
 
-    public void Update(int quoteValidityDays, decimal advancePercent, bool allowNegativeStock, bool followUpRequired)
+    public void Update(int quoteValidityDays, decimal advancePercent, bool allowNegativeStock, bool followUpRequired, int maxAttachmentMb)
     {
+        if (maxAttachmentMb is < 1 or > MaxAttachmentMbLimit)
+        {
+            throw new ArgumentException($"Enter 1 to {MaxAttachmentMbLimit} MB.", nameof(maxAttachmentMb));
+        }
+
         if (quoteValidityDays is < 1 or > MaxQuoteValidityDays)
         {
             throw new ArgumentException($"Enter 1 to {MaxQuoteValidityDays} days.", nameof(quoteValidityDays));
@@ -45,6 +55,7 @@ public class WorkflowSettings : CompanyEntity
         AdvancePercent = advancePercent;
         AllowNegativeStock = allowNegativeStock;
         FollowUpRequired = followUpRequired;
+        MaxAttachmentMb = maxAttachmentMb;
     }
 }
 

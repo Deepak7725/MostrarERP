@@ -1,4 +1,4 @@
-import { apiFetch } from '../../shared/api/http'
+import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
 import type { DataScope, PermissionAction } from '../auth/permissions'
 import type { Paged } from './settingsApi'
 
@@ -51,6 +51,7 @@ export interface UserFormOptions {
 export interface UserListParams {
   page: number
   pageSize: number
+  sort: string
   search: string
   roleId: string
   branchId: string
@@ -124,13 +125,17 @@ export const USER_OPTIONS_KEY = ['settings', 'users', 'options'] as const
 export const ROLES_KEY = ['settings', 'roles'] as const
 export const SCREENS_KEY = ['settings', 'roles', 'screens'] as const
 
+function usersQuery(p: Omit<UserListParams, 'page' | 'pageSize'>) {
+  return { sort: p.sort, search: p.search, roleId: p.roleId, branchId: p.branchId, includeInactive: p.includeInactive }
+}
+
 export function getUsers(p: UserListParams, signal?: AbortSignal) {
-  const query = new URLSearchParams({ page: String(p.page), pageSize: String(p.pageSize), sort: 'fullName' })
-  if (p.search.trim()) query.set('search', p.search.trim())
-  if (p.roleId) query.set('roleId', p.roleId)
-  if (p.branchId) query.set('branchId', p.branchId)
-  if (p.includeInactive) query.set('includeInactive', 'true')
-  return apiFetch<Paged<UserListItem>>(`/api/settings/users?${query}`, { signal })
+  return apiFetch<Paged<UserListItem>>(`/api/settings/users?${queryString({ page: p.page, pageSize: p.pageSize, ...usersQuery(p) })}`, { signal })
+}
+
+/** Excel file of the list as filtered on screen; `columns` = the server's column keys in screen order. */
+export function exportUsers(p: Omit<UserListParams, 'page' | 'pageSize'>, columns: string[]) {
+  return downloadFile(`/api/settings/users/export?${queryString({ ...usersQuery(p), columns: columns.join(',') })}`)
 }
 
 export const getUserOptions = (signal?: AbortSignal) => apiFetch<UserFormOptions>('/api/settings/users/options', { signal })

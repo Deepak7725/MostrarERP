@@ -19,6 +19,21 @@ public sealed record UserListItemDto(
     bool IsLocked,
     DateTime? LastSignInAtUtc);
 
+/// <summary>Columns of the Users export; keys match the list's columns on screen.</summary>
+public static class UserExport
+{
+    public static IReadOnlyList<Exporting.ExportColumn<UserListItemDto>> Columns { get; } =
+    [
+        new("fullName", "Name", u => u.FullName),
+        new("email", "Email", u => u.Email),
+        new("mobile", "Mobile", u => u.Mobile),
+        new("roles", "Roles", u => string.Join(", ", u.Roles)),
+        new("defaultBranch", "Branch", u => u.DefaultBranch),
+        new("status", "Status", u => u.IsActive ? (u.IsLocked ? "Locked" : "Active") : "Switched off"),
+        new("lastSignInAtUtc", "Last sign-in", u => u.LastSignInAtUtc, Exporting.ExportFormat.DateTime),
+    ];
+}
+
 /// <summary>A user as the form edits it.</summary>
 public sealed record UserDto(
     long Id,
@@ -96,6 +111,9 @@ public sealed record PermissionScreenDto(string Key, string Group, string Label,
 public interface IUserAdminService
 {
     Task<PagedResult<UserListItemDto>> ListAsync(PageRequest request, UserListFilter filter, CancellationToken cancellationToken);
+
+    /// <summary>Excel file of the same list (all matching rows, the columns named in <paramref name="columns"/>).</summary>
+    Task<Exporting.ExportFile> ExportAsync(PageRequest request, UserListFilter filter, string? columns, CancellationToken cancellationToken);
 
     Task<UserDto> GetAsync(long id, CancellationToken cancellationToken);
 

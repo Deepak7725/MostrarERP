@@ -35,6 +35,8 @@ public static class AuditRecordTypes
         ("AlertRule", "Alert rule", "Workflow & templates"),
         ("AlertRecipient", "Alert recipient", "Workflow & templates"),
         ("ModuleSwitch", "Feature switch", "Feature switches"),
+        ("Attachment", "Attachment", "Files & activity"),
+        ("ActivityEntry", "Activity note", "Files & activity"),
     ];
 
     private static readonly Dictionary<string, (string Name, string Module)> ByKey =

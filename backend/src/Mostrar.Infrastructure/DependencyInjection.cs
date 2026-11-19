@@ -75,6 +75,20 @@ public static class DependencyInjection
         services.AddScoped<Application.SystemAdmin.IModuleSwitchService, SystemAdmin.ModuleSwitchService>();
         services.AddScoped<Application.SystemAdmin.ISystemInfoService, SystemAdmin.SystemInfoService>();
 
+        // Page patterns (task 1.1): files on disk, attachments + activity per record, Excel export, top-bar search.
+        // Modules register an IRecordType (attachments/activity) and an IGlobalSearchProvider (search) of their own.
+        services.AddSingleton<Application.Files.IFileStore>(sp => new Files.DiskFileStore(
+            sp.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["Files:Path"] is { Length: > 0 } filesPath
+                ? filesPath
+                : Path.Combine(paths.DataPath, "files"),
+            sp.GetRequiredService<IClock>()));
+        services.AddScoped<Application.Records.IRecordAccess, Records.RecordAccess>();
+        services.AddScoped<Application.Records.IAttachmentService, Records.AttachmentService>();
+        services.AddScoped<Application.Records.IActivityService, Records.ActivityService>();
+        services.AddScoped<Application.Records.IActivityRecorder, Records.ActivityRecorder>();
+        services.AddSingleton<Application.Exporting.IExcelExporter, Exporting.ExcelExporter>();
+        services.AddScoped<Application.Search.IGlobalSearchService, Search.GlobalSearchService>();
+
         services.TryAddSingleton<IClock>(SystemClock.Instance);
         services.TryAddScoped<ICurrentUser>(_ => SystemCurrentUser.Instance);
         services.TryAddSingleton<ITextSearch, TextSearch>();

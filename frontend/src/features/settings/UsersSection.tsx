@@ -4,56 +4,53 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { KeyRound, Pencil, Plus } from 'lucide-react'
 import {
-  Badge, Button, Card, CardBody, CardHeader, Checkbox, DataTable, Dialog, Field, Input, Notice, Pagination, PasswordInput, SearchInput, Select, Spinner, State,
-  Toolbar, useToast, type Column,
+  Badge, Button, Card, CardBody, CardHeader, Checkbox, ColumnChooser, DataTable, Dialog, ExportButton, Field, Input, Notice, Pagination, PasswordInput,
+  SearchInput, Select, Spinner, State, Toolbar, useToast, type Column,
 } from '../../shared/ui'
 import { ApiError } from '../../shared/api/http'
 import { cx } from '../../shared/lib/cx'
 import { formatDate } from '../../shared/lib/format'
 import { PASSWORD_HINT } from '../../shared/lib/rules'
+import { useListState } from '../../shared/hooks/useListState'
 import { SCREENS, usePermission, usePermissions } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
 import { resetPasswordSchema, userSchema, type UserValues } from './schemas'
 import {
-  createUser, getUser, getUserOptions, getUsers, resetPassword, ROLES_KEY, updateUser, USER_OPTIONS_KEY, USERS_KEY,
+  createUser, exportUsers, getUser, getUserOptions, getUsers, resetPassword, ROLES_KEY, updateUser, USER_OPTIONS_KEY, USERS_KEY,
   type User, type UserFormOptions, type UserListItem,
 } from './usersApi'
 import styles from './Settings.module.css'
 
 /**
  * Settings → Users (task 0.8, spec §2.3). Searched, filtered and paged on the server. Users are switched off, never
- * deleted; the Owner types a temporary password (decided 18 Nov 2026). Export arrives with task 1.2.
+ * deleted; the Owner types a temporary password (decided 18 Nov 2026). Uses the standard list kit (task 1.1): sortable
+ * headers, Columns chooser, Export to Excel, last filters remembered on this device.
  */
 export function UsersSection() {
   const canCreate = usePermission(SCREENS.settingsUsers, 'create')
   const canEdit = usePermission(SCREENS.settingsUsers, 'edit')
+  const canExport = usePermission(SCREENS.settingsUsers, 'export')
   const session = useSession()
-  const [search, setSearch] = useState('')
-  const [roleId, setRoleId] = useState('')
-  const [branchId, setBranchId] = useState('')
-  const [includeInactive, setIncludeInactive] = useState(false)
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(25)
+  const list = useListState('settings.users', { filters: USER_FILTERS, sort: 'fullName' })
   const [editing, setEditing] = useState<number | 'new' | null>(null)
   const [resetting, setResetting] = useState<UserListItem | null>(null)
-  const params = { page, pageSize, search, roleId, branchId, includeInactive }
+  const { roleId, branchId, includeInactive } = list.filters
+  const query = { sort: list.sort, search: list.search, roleId, branchId, includeInactive }
+  const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: [...USERS_KEY, params],
     queryFn: ({ signal }) => getUsers(params, signal),
     placeholderData: keepPreviousData,
   })
   const { data: options } = useQuery({ queryKey: USER_OPTIONS_KEY, queryFn: ({ signal }) => getUserOptions(signal) })
-  const filtered = Boolean(search || roleId || branchId)
-  const first = <T,>(set: (v: T) => void) => (v: T) => {
-    set(v)
-    setPage(1)
-  }
 
   const columns: Column<UserListItem>[] = [
     {
       id: 'name',
       header: 'Name',
       primary: true,
+      hideable: false,
+      sortKey: 'fullName',
       cell: (u) => (
         <span className={styles.person}>
           {canEdit ? (
@@ -67,13 +64,19 @@ export function UsersSection() {
         </span>
       ),
     },
-    { id: 'mobile', header: 'Mobile', mono: true, value: (u) => u.mobile ?? '' },
+    { id: 'mobile', header: 'Mobile', mono: true, sortKey: 'mobile', value: (u) => u.mobile ?? '' },
     { id: 'roles', header: 'Roles', value: (u) => u.roles.join(', ') },
     { id: 'branch', header: 'Branch', cell: (u) => <span className={styles.nowrap}>{u.defaultBranch ?? ''}</span> },
-    { id: 'lastSignIn', header: 'Last sign-in', cell: (u) => <span className={styles.nowrap}>{u.lastSignInAtUtc ? formatDate(u.lastSignInAtUtc) : 'Never'}</span> },
+    {
+      id: 'lastSignIn',
+      header: 'Last sign-in',
+      sortKey: 'lastSignInAtUtc',
+      cell: (u) => <span className={styles.nowrap}>{u.lastSignInAtUtc ? formatDate(u.lastSignInAtUtc) : 'Never'}</span>,
+    },
     {
       id: 'status',
       header: 'Status',
+      sortKey: 'isActive',
       cell: (u) => (
         <span className={styles.row}>
           <Badge variant={u.isActive ? 'ok' : 'neutral'}>{u.isActive ? 'Active' : 'Off'}</Badge>
@@ -87,6 +90,7 @@ export function UsersSection() {
             id: 'actions',
             header: 'Actions',
             align: 'end' as const,
+            hideable: false,
             cell: (u: UserListItem) => (
               <span className={styles.rowEnd}>
                 <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => setEditing(u.id)}>Edit</Button>
@@ -99,6 +103,7 @@ export function UsersSection() {
         ]
       : []),
   ]
+  const exportColumns = columns.filter((c) => !list.hidden.includes(c.id)).flatMap((c) => USER_EXPORT_KEYS[c.id] ?? [])
 
   return (
     <Card>
@@ -108,19 +113,27 @@ export function UsersSection() {
         actions={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add user</Button>}
       />
       <CardBody>
-        <Toolbar>
-          <SearchInput label="Search users" placeholder="Name, email or mobile" value={search} onChange={first(setSearch)} />
-          <Select aria-label="Role" value={roleId} onChange={(e) => first(setRoleId)(e.target.value)}>
+        <Toolbar
+          actions={
+            <>
+              {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
+              <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
+              {canExport && <ExportButton onExport={() => exportUsers(query, exportColumns)} />}
+            </>
+          }
+        >
+          <SearchInput label="Search users" placeholder="Name, email or mobile" value={list.search} onChange={list.setSearch} />
+          <Select aria-label="Role" value={roleId} onChange={(e) => list.setFilters({ roleId: e.target.value })}>
             <option value="">All roles</option>
             {options?.roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </Select>
-          <Select aria-label="Branch" value={branchId} onChange={(e) => first(setBranchId)(e.target.value)}>
+          <Select aria-label="Branch" value={branchId} onChange={(e) => list.setFilters({ branchId: e.target.value })}>
             <option value="">All branches</option>
             {options?.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </Select>
         </Toolbar>
         <div className={styles.toolbarBelow}>
-          <Checkbox label="Show switched-off users" checked={includeInactive} onChange={(e) => first(setIncludeInactive)(e.target.checked)} />
+          <Checkbox label="Show switched-off users" checked={includeInactive} onChange={(e) => list.setFilters({ includeInactive: e.target.checked })} />
         </div>
         {isError ? (
           <State kind="error" title="Could not load the users" action={<Button onClick={() => void refetch()}>Try again</Button>} />
@@ -129,13 +142,16 @@ export function UsersSection() {
             <DataTable
               caption="Users"
               columns={columns}
+              hiddenColumns={list.hidden}
+              sort={list.sort}
+              onSortChange={list.setSort}
               data={data?.items ?? []}
               getRowId={(u) => String(u.id)}
               loading={isPending}
-              empty={<State title={filtered ? 'No user matches' : 'No users yet'} />}
+              empty={<State title={list.isFiltered ? 'No user matches' : 'No users yet'} />}
             />
             {data && data.total > 0 && (
-              <Pagination page={page} pageSize={pageSize} total={data.total} onPageChange={setPage} onPageSizeChange={first(setPageSize)} />
+              <Pagination page={list.page} pageSize={list.pageSize} total={data.total} onPageChange={list.setPage} onPageSizeChange={list.setPageSize} />
             )}
           </>
         )}
@@ -144,6 +160,18 @@ export function UsersSection() {
       {resetting && <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} />}
     </Card>
   )
+}
+
+const USER_FILTERS = { roleId: '', branchId: '', includeInactive: false }
+
+/** Screen column → the server's export column keys (Application/Settings UserExport). */
+const USER_EXPORT_KEYS: Record<string, string[]> = {
+  name: ['fullName', 'email'],
+  mobile: ['mobile'],
+  roles: ['roles'],
+  branch: ['defaultBranch'],
+  lastSignIn: ['lastSignInAtUtc'],
+  status: ['status'],
 }
 
 /** Loads the user first when editing, so the form starts with the saved values. */

@@ -77,7 +77,7 @@ public static class Permissions
         new(Reports, "Insights", "Reports", View | Export | Print, Scoped: true),
 
         new(SettingsCompany, "Settings", "Company and branches", View | Edit, Scoped: false),
-        new(SettingsUsers, "Settings", "Users, roles and permissions", Crud, Scoped: false),
+        new(SettingsUsers, "Settings", "Users, roles and permissions", Crud | Export, Scoped: false),
         new(SettingsNumbering, "Settings", "Numbering", View | Edit, Scoped: false),
         new(SettingsMasters, "Settings", "Tax and lists", Crud, Scoped: false),
         new(SettingsWorkflow, "Settings", "Workflow, templates and notifications", View | Edit, Scoped: false),

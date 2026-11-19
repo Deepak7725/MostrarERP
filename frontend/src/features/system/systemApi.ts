@@ -1,4 +1,4 @@
-import { apiFetch } from '../../shared/api/http'
+import { apiFetch, downloadFile } from '../../shared/api/http'
 import type { Paged } from '../settings/settingsApi'
 
 // API types for System (task 0.12, Super Admin only). Same shapes as Application/SystemAdmin.
@@ -58,7 +58,8 @@ export interface AuditDetail {
   changes: AuditChange[]
 }
 
-export interface AuditFilters {
+// A type (not an interface) so the list kit can store it.
+export type AuditFilters = {
   companyId: string
   userId: string
   module: string
@@ -141,6 +142,11 @@ export const getAuditOptions = (signal?: AbortSignal) => apiFetch<AuditOptions>(
 export function getAudit(params: { page: number; pageSize: number; sort: string; filters: AuditFilters }, signal?: AbortSignal) {
   const { page, pageSize, sort, filters } = params
   return apiFetch<Paged<AuditRow>>(`/api/system/audit?${query({ page, pageSize, sort, ...filters })}`, { signal })
+}
+
+/** Excel file of the audit log as filtered on screen; `columns` = the server's column keys in screen order. */
+export function exportAudit(sort: string, filters: AuditFilters, columns: string[]) {
+  return downloadFile(`/api/system/audit/export?${query({ sort, ...filters, columns: columns.join(',') })}`)
 }
 
 export const getAuditEntry = (id: number, signal?: AbortSignal) => apiFetch<AuditDetail>(`/api/system/audit/${id}`, { signal })

@@ -9,6 +9,8 @@ export interface WorkflowRules {
   advancePercent: number
   allowNegativeStock: boolean
   followUpRequired: boolean
+  /** Largest attachment in MB (1–50, default 10; task 1.1). */
+  maxAttachmentMb: number
   version: number
 }
 

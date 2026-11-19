@@ -79,6 +79,7 @@
 /* Phones: each row becomes a card with "Label …… value" lines. */
 @media (max-width: 640px) {
   .wrap {
+    position: relative; /* the hidden header row stays inside, so the page never scrolls sideways */
     padding: 0 var(--space-3);
   }
 

@@ -159,6 +159,7 @@ export const workflowRulesSchema = z.object({
   advancePercent: z.string().trim().refine((v) => parseRate(v) !== null, 'Enter a % from 0 to 100, at most two decimals.'),
   allowNegativeStock: z.boolean(),
   followUpRequired: z.boolean(),
+  maxAttachmentMb: z.string().trim().regex(/^\d{1,2}$/, 'Enter whole MB.').refine((v) => Number(v) >= 1 && Number(v) <= 50, 'Enter 1 to 50 MB.'),
 })
 
 export type WorkflowRulesValues = z.infer<typeof workflowRulesSchema>

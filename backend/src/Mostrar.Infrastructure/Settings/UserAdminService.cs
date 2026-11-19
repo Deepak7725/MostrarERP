@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Mostrar.Application.Abstractions;
 using Mostrar.Application.Authorization;
 using Mostrar.Application.Errors;
+using Mostrar.Application.Exporting;
 using Mostrar.Application.Paging;
 using Mostrar.Application.Search;
 using Mostrar.Application.Settings;
@@ -23,7 +24,8 @@ internal sealed class UserAdminService(
     ICurrentPermissions permissions,
     IPasswordHasher hasher,
     IClock clock,
-    ITextSearch search) : IUserAdminService
+    ITextSearch search,
+    IExcelExporter exporter) : IUserAdminService
 {
     private static readonly Dictionary<string, Expression<Func<User, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -37,7 +39,18 @@ internal sealed class UserAdminService(
     /// <summary>Users are not company-filtered by EF (Super Admins have no company), so every query starts here.</summary>
     private IQueryable<User> CompanyUsers => db.Users.Where(u => u.CompanyId == currentUser.CompanyId && !u.IsSuperAdmin);
 
-    public async Task<PagedResult<UserListItemDto>> ListAsync(PageRequest request, UserListFilter filter, CancellationToken cancellationToken)
+    public async Task<PagedResult<UserListItemDto>> ListAsync(PageRequest request, UserListFilter filter, CancellationToken cancellationToken) =>
+        await Rows(request, filter).ToPagedResultAsync(request, cancellationToken).ConfigureAwait(false);
+
+    public async Task<ExportFile> ExportAsync(PageRequest request, UserListFilter filter, string? columns, CancellationToken cancellationToken)
+    {
+        var picked = ExportRules.Pick(UserExport.Columns, columns);
+        var rows = await Rows(request, filter).ToExportRowsAsync(cancellationToken).ConfigureAwait(false);
+        return exporter.Build("Users", picked, rows);
+    }
+
+    /// <summary>The filtered, searched and sorted list, shared by the list page and its export.</summary>
+    private IQueryable<UserListItemDto> Rows(PageRequest request, UserListFilter filter)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(filter);
@@ -61,7 +74,7 @@ internal sealed class UserAdminService(
         query = search.Apply(query, request.Search, u => u.FullName, u => u.Email, u => u.Mobile)
             .ApplySort(request.Sort, Sortable, "fullName");
 
-        return await query.Select(u => new UserListItemDto(
+        return query.Select(u => new UserListItemDto(
                 u.Id,
                 u.FullName,
                 u.Email,
@@ -70,8 +83,7 @@ internal sealed class UserAdminService(
                 db.Branches.Where(b => b.Id == u.DefaultBranchId).Select(b => b.Name).FirstOrDefault(),
                 u.IsActive,
                 u.LockedUntilUtc != null && u.LockedUntilUtc > now,
-                u.LastSignInAtUtc))
-            .ToPagedResultAsync(request, cancellationToken).ConfigureAwait(false);
+                u.LastSignInAtUtc));
     }
 
     public async Task<UserDto> GetAsync(long id, CancellationToken cancellationToken)

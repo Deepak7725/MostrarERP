@@ -29,23 +29,26 @@ public class WorkflowTests(DatabasesFixture databases)
         // A company made before task 0.11 gets the starting values the first time the page opens.
         var rules = (await owner.GetFromJsonAsync<WorkflowRulesDto>(Uri("/api/settings/workflow/rules")))!;
         Assert.Equal(15, rules.QuoteValidityDays);
+        Assert.Equal(10, rules.MaxAttachmentMb);
         Assert.Equal(0m, rules.AdvancePercent);
         Assert.False(rules.AllowNegativeStock);
         Assert.True(rules.FollowUpRequired);
 
-        var saved = await PutAsync<WorkflowRulesDto>(owner, "/api/settings/workflow/rules", new SaveWorkflowRulesRequest(30, 50m, true, false, rules.Version));
+        var saved = await PutAsync<WorkflowRulesDto>(owner, "/api/settings/workflow/rules", new SaveWorkflowRulesRequest(30, 50m, true, false, 20, rules.Version));
         Assert.Equal(30, saved.QuoteValidityDays);
         Assert.Equal(50m, saved.AdvancePercent);
+        Assert.Equal(20, saved.MaxAttachmentMb);
         var again = (await owner.GetFromJsonAsync<WorkflowRulesDto>(Uri("/api/settings/workflow/rules")))!;
         Assert.Equal((30, 50m, true, false), (again.QuoteValidityDays, again.AdvancePercent, again.AllowNegativeStock, again.FollowUpRequired));
 
         Assert.Equal(HttpStatusCode.Conflict,
-            (await owner.PutAsJsonAsync(Uri("/api/settings/workflow/rules"), new SaveWorkflowRulesRequest(10, 0m, false, true, rules.Version))).StatusCode);
-        using (var bad = await owner.PutAsJsonAsync(Uri("/api/settings/workflow/rules"), new SaveWorkflowRulesRequest(0, 101m, false, true, again.Version)))
+            (await owner.PutAsJsonAsync(Uri("/api/settings/workflow/rules"), new SaveWorkflowRulesRequest(10, 0m, false, true, 10, rules.Version))).StatusCode);
+        using (var bad = await owner.PutAsJsonAsync(Uri("/api/settings/workflow/rules"), new SaveWorkflowRulesRequest(0, 101m, false, true, 0, again.Version)))
         {
             var errors = (await bad.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors;
             Assert.Contains("quoteValidityDays", errors.Keys);
             Assert.Contains("advancePercent", errors.Keys);
+            Assert.Contains("maxAttachmentMb", errors.Keys);
         }
 
         // Only roles with the Workflow right reach these pages.

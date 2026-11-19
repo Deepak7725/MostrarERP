@@ -8,9 +8,9 @@ namespace Mostrar.Application.Settings;
 // These pages only store the settings; the modules that use them (quotations, job cards, alerts in 1.11) read them later.
 
 /// <param name="AdvancePercent">0 = no advance rule.</param>
-public sealed record WorkflowRulesDto(int QuoteValidityDays, decimal AdvancePercent, bool AllowNegativeStock, bool FollowUpRequired, int Version);
+public sealed record WorkflowRulesDto(int QuoteValidityDays, decimal AdvancePercent, bool AllowNegativeStock, bool FollowUpRequired, int MaxAttachmentMb, int Version);
 
-public sealed record SaveWorkflowRulesRequest(int QuoteValidityDays, decimal AdvancePercent, bool AllowNegativeStock, bool FollowUpRequired, int? Version);
+public sealed record SaveWorkflowRulesRequest(int QuoteValidityDays, decimal AdvancePercent, bool AllowNegativeStock, bool FollowUpRequired, int MaxAttachmentMb, int? Version);
 
 /// <param name="InUse">Used somewhere, so it can only be switched off, not deleted.</param>
 public sealed record ProductionStageDto(long Id, string Name, int SortOrder, decimal StandardDays, bool IsActive, bool InUse, int Version);
@@ -160,6 +160,8 @@ public sealed class SaveWorkflowRulesRequestValidator : AbstractValidator<SaveWo
     {
         RuleFor(x => x.QuoteValidityDays).InclusiveBetween(1, WorkflowSettings.MaxQuoteValidityDays)
             .WithMessage($"Enter 1 to {WorkflowSettings.MaxQuoteValidityDays} days.");
+        RuleFor(x => x.MaxAttachmentMb).InclusiveBetween(1, WorkflowSettings.MaxAttachmentMbLimit)
+            .WithMessage($"Enter 1 to {WorkflowSettings.MaxAttachmentMbLimit} MB.");
         RuleFor(x => x.AdvancePercent).InclusiveBetween(0m, 100m).WithMessage("Enter a % from 0 to 100.")
             .Must(r => decimal.Round(r, 2) == r).WithMessage("Use at most two decimals.");
         RuleFor(x => x.Version).NotNull().WithMessage("The version of the record you edited is missing. Reload and try again.");

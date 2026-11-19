@@ -87,6 +87,57 @@ export async function apiFetch<T>(path: string, init: FetchInit = {}): Promise<T
   return read<T>(response)
 }
 
+/**
+ * Downloads a file the API builds (Excel export, an attachment) and hands it to the browser as a saved file.
+ * Same session renewal and error handling as apiFetch; the file name comes from the server.
+ */
+export async function downloadFile(path: string): Promise<void> {
+  let response = await send(path, {})
+  if (response.status === 401) {
+    if (await renewSession()) response = await send(path, {})
+    else sessionEnded.dispatchEvent(new Event('ended'))
+  }
+  if (!response.ok) {
+    await read(response)
+    return
+  }
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileNameOf(response.headers.get('content-disposition')) ?? 'download'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+/** Reads the name from Content-Disposition, preferring the UTF-8 form ("filename*=UTF-8''Users%2019-Nov-2026.xlsx"). */
+export function fileNameOf(header: string | null): string | null {
+  if (!header) return null
+  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(header)
+  if (utf8?.[1]) {
+    try {
+      return decodeURIComponent(utf8[1].trim())
+    } catch {
+      /* fall through to the plain name */
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(header)
+  return plain?.[1]?.trim() ?? null
+}
+
+/** Builds "a=1&b=x" from the filled-in values only (empty strings, null and false are left out). */
+export function queryString(values: Record<string, string | number | boolean | null | undefined>): string {
+  const q = new URLSearchParams()
+  for (const [key, value] of Object.entries(values)) {
+    if (value === null || value === undefined || value === false) continue
+    const text = String(value).trim()
+    if (text) q.set(key, text)
+  }
+  return q.toString()
+}
+
 async function send(path: string, init: FetchInit): Promise<Response> {
   try {
     return await fetch(path, {

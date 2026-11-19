@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Mostrar.Application;
 using Mostrar.Application.Abstractions;
 using Mostrar.Application.Errors;
+using Mostrar.Application.Exporting;
 using Mostrar.Application.Paging;
 using Mostrar.Application.Search;
 using Mostrar.Application.SystemAdmin;
@@ -54,7 +55,7 @@ internal static class SystemNames
 }
 
 /// <summary>System → Audit log (task 0.12): every create, edit and delete, read across companies.</summary>
-internal sealed class AuditLogService(AppDbContext db, ITextSearch search) : IAuditLogService
+internal sealed class AuditLogService(AppDbContext db, ITextSearch search, IExcelExporter exporter) : IAuditLogService
 {
     private static readonly Dictionary<string, Expression<Func<AuditLog, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -74,6 +75,22 @@ internal sealed class AuditLogService(AppDbContext db, ITextSearch search) : IAu
     }
 
     public async Task<PagedResult<AuditRowDto>> ListAsync(PageRequest request, AuditListFilter filter, CancellationToken cancellationToken)
+    {
+        var page = await Filtered(request, filter).ToPagedResultAsync(request, cancellationToken).ConfigureAwait(false);
+        var rows = await ToRowsAsync(page.Items, cancellationToken).ConfigureAwait(false);
+        return new PagedResult<AuditRowDto>(rows, page.Total, page.Page, page.PageSize);
+    }
+
+    public async Task<ExportFile> ExportAsync(PageRequest request, AuditListFilter filter, string? columns, CancellationToken cancellationToken)
+    {
+        var picked = ExportRules.Pick(AuditExport.Columns, columns);
+        var entries = await Filtered(request, filter).ToExportRowsAsync(cancellationToken).ConfigureAwait(false);
+        var rows = await ToRowsAsync(entries, cancellationToken).ConfigureAwait(false);
+        return exporter.Build("Audit log", picked, rows);
+    }
+
+    /// <summary>The filtered, searched and sorted audit rows, shared by the list and its export.</summary>
+    private IQueryable<AuditLog> Filtered(PageRequest request, AuditListFilter filter)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(filter);
@@ -134,11 +151,7 @@ internal sealed class AuditLogService(AppDbContext db, ITextSearch search) : IAu
 
         // Search looks inside the old and new values. Newest first; the id keeps rows of one save in order.
         query = search.Apply(query, request.Search, a => a.Changes).ApplySort(request.Sort, Sortable, "-occurredAt");
-        query = ((IOrderedQueryable<AuditLog>)query).ThenByDescending(a => a.Id);
-
-        var page = await query.ToPagedResultAsync(request, cancellationToken).ConfigureAwait(false);
-        var rows = await ToRowsAsync(page.Items, cancellationToken).ConfigureAwait(false);
-        return new PagedResult<AuditRowDto>(rows, page.Total, page.Page, page.PageSize);
+        return ((IOrderedQueryable<AuditLog>)query).ThenByDescending(a => a.Id);
     }
 
     public async Task<AuditDetailDto> GetAsync(long id, CancellationToken cancellationToken)

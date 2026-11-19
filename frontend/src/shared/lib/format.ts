@@ -47,3 +47,10 @@ export function formatDuration(fromIso: string, to: Date = new Date()): string {
   if (hours > 0) return `${unit(hours, 'hour')} ${unit(mins, 'minute')}`
   return unit(mins, 'minute')
 }
+
+/** File sizes as people read them: "820 KB", "2.4 MB". */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / 1024 / 1024).toLocaleString('en-IN', { maximumFractionDigits: 1 })} MB`
+}

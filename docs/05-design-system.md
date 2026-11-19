@@ -148,7 +148,7 @@ Built in `frontend/src/shared/ui/`, one folder per component, styled with **CSS 
 ## 5. Page patterns
 
 ### 5.1 List page
-Page header (title, description, "New …" primary button) → toolbar (search, filters, export) → table → pagination. Saved filters show as chips. On phones the table becomes cards and the primary button moves to a floating bottom button.
+Page header (title, description, "New …" primary button) → toolbar (search, filters; "Columns" and "Export" on the right; "Clear filters" when filtered) → table (click a header to sort on the server) → pagination. No saved filters (decided 19 Nov 2026): the last search, filters, sort, page size and columns are remembered on that device. On phones the table becomes cards and the filters stay stacked above them. Built with `useListState`, `DataTable`, `ColumnChooser`, `ExportButton` (task 1.1).
 
 ### 5.2 Detail page
 Breadcrumbs → page header (document number in mono, status badge, actions: Edit, PDF, Send on WhatsApp, more menu) → status steps → two columns on desktop (main tabs on the left, summary card on the right: customer, totals, dates) → one column on phones with the summary first.

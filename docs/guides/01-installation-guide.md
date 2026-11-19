@@ -5,7 +5,7 @@
 | Who this is for | Whoever sets up the app on Mostrar's server for the first time (the Super Admin from our team) |
 | You need | The server running the app, its console or log, and the database details |
 | Takes | About 10 minutes |
-| Last updated | 18 Nov 2026 (task 0.4) |
+| Last updated | 19 Nov 2026 (task 1.1) |
 
 You do this **once per installation**. When it is finished, the setup screen disappears for good.
 
@@ -130,6 +130,7 @@ All of these can be changed later in **Settings** (built in later tasks).
 ## Important after setup
 
 - **Back up the `App_Data` folder with the database.** It holds the saved connection, which is encrypted, and the keys that unlock it. Without the same `keys` folder, the app cannot read its saved connection. It also holds the sign-in key (`auth-signing-key.txt`); losing that only signs everyone out.
+- **`App_Data/files` holds every attached photo and PDF.** Back it up at the same time as the database: the database lists the files, the folder holds them. To keep files on another disk, set `Files__Path` (for example `D:\MostrarFiles`) before the first upload.
 - **Use HTTPS on the live server.** Sign-in cookies are only protected in transit over HTTPS.
 - **Setup is locked.** It cannot be run again from the browser. Changing the database type later is a server task for our team (back up, set up again, move the data).
 

@@ -34,6 +34,7 @@ import {
   type Column,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
+import { PagePatternsDemo } from './PagePatternsDemo'
 import styles from './UiKitPage.module.css'
 
 interface QuoteRow {
@@ -403,6 +404,8 @@ export function UiKitPage() {
           <Notice tone="ok">Design Rev B approved by the customer.</Notice>
         </div>
       </Section>
+
+      <PagePatternsDemo Section={Section} />
     </>
   )
 }

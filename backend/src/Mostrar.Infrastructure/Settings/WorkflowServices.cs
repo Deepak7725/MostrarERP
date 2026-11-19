@@ -25,7 +25,7 @@ internal sealed class WorkflowSettingsService(AppDbContext db, UsageChecker usag
         await WorkflowDefaults.EnsureAsync(db, cancellationToken).ConfigureAwait(false);
         var s = await db.WorkflowSettings.SingleAsync(cancellationToken).ConfigureAwait(false);
         Concurrency.Expect(db, s, request.Version);
-        DomainRules.Apply(() => s.Update(request.QuoteValidityDays, request.AdvancePercent, request.AllowNegativeStock, request.FollowUpRequired));
+        DomainRules.Apply(() => s.Update(request.QuoteValidityDays, request.AdvancePercent, request.AllowNegativeStock, request.FollowUpRequired, request.MaxAttachmentMb));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ToDto(s);
     }
@@ -206,7 +206,7 @@ internal sealed class WorkflowSettingsService(AppDbContext db, UsageChecker usag
         new(s.Id, s.Name, s.SortOrder, s.StandardDays, s.IsActive, inUse, s.Version);
 
     private static WorkflowRulesDto ToDto(WorkflowSettings s) =>
-        new(s.QuoteValidityDays, s.AdvancePercent, s.AllowNegativeStock, s.FollowUpRequired, s.Version);
+        new(s.QuoteValidityDays, s.AdvancePercent, s.AllowNegativeStock, s.FollowUpRequired, s.MaxAttachmentMb, s.Version);
 
     private static StatusRecordDto ToDto(StatusRecord record, IReadOnlyCollection<StatusLabel> labels) =>
         new(

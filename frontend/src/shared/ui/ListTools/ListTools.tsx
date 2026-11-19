@@ -1,0 +1,98 @@
+import { useState } from 'react'
+import { DropdownMenu } from 'radix-ui'
+import { Check, Columns3, Download } from 'lucide-react'
+import { Button } from '../Button/Button'
+import { useToast } from '../Toast/toastContext'
+import type { Column } from '../Table/DataTable'
+import styles from './ListTools.module.css'
+
+/**
+ * Design §4 Table "column visibility": a "Columns" button with a tick list. Columns marked `hideable: false`
+ * (the name, actions) are always shown and not listed. At least one listed column stays on.
+ */
+export function ColumnChooser<T>({
+  columns,
+  hidden,
+  onChange,
+}: {
+  columns: readonly Column<T>[]
+  hidden: readonly string[]
+  onChange: (hidden: string[]) => void
+}) {
+  const choosable = columns.filter((c) => c.hideable !== false)
+  const shown = choosable.filter((c) => !hidden.includes(c.id))
+  const toggle = (id: string) =>
+    onChange(hidden.includes(id) ? hidden.filter((h) => h !== id) : [...hidden.filter((h) => choosable.some((c) => c.id === h)), id])
+
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger asChild>
+        <Button size="sm" variant="secondary" icon={<Columns3 />}>
+          Columns{hidden.length > 0 && <span className={styles.count}> ({shown.length}/{choosable.length})</span>}
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className={styles.menu} align="end" sideOffset={6} collisionPadding={16}>
+          <DropdownMenu.Label className={styles.label}>Show columns</DropdownMenu.Label>
+          {choosable.map((c) => {
+            const on = !hidden.includes(c.id)
+            return (
+              <DropdownMenu.CheckboxItem
+                key={c.id}
+                className={styles.item}
+                checked={on}
+                disabled={on && shown.length === 1}
+                onSelect={(e) => e.preventDefault()}
+                onCheckedChange={() => toggle(c.id)}
+              >
+                <span className={styles.box} aria-hidden="true">
+                  <DropdownMenu.ItemIndicator>
+                    <Check size={12} />
+                  </DropdownMenu.ItemIndicator>
+                </span>
+                {c.header}
+              </DropdownMenu.CheckboxItem>
+            )
+          })}
+          {hidden.length > 0 && (
+            <>
+              <DropdownMenu.Separator className={styles.separator} />
+              <DropdownMenu.Item className={styles.item} onSelect={() => onChange([])}>
+                Show all
+              </DropdownMenu.Item>
+            </>
+          )}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  )
+}
+
+/**
+ * "Export" button (spec §0 "Lists"): runs the download and shows a toast if the server refuses (for example more
+ * than 10,000 rows). The file holds every row that matches the search and filters, with the columns on screen.
+ */
+export function ExportButton({ onExport, label = 'Export' }: { onExport: () => Promise<void>; label?: string }) {
+  const [busy, setBusy] = useState(false)
+  const toast = useToast()
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      icon={<Download />}
+      loading={busy}
+      onClick={async () => {
+        setBusy(true)
+        try {
+          await onExport()
+        } catch (e) {
+          toast({ tone: 'error', title: 'Could not export', description: e instanceof Error ? e.message : undefined })
+        } finally {
+          setBusy(false)
+        }
+      }}
+    >
+      {label}
+    </Button>
+  )
+}

@@ -43,10 +43,12 @@ describe('workflow helpers (task 0.11)', () => {
 
 describe('workflow forms (task 0.11)', () => {
   it('checks the rules card', () => {
-    const ok = { quoteValidityDays: '15', advancePercent: '0', allowNegativeStock: false, followUpRequired: true }
+    const ok = { quoteValidityDays: '15', advancePercent: '0', allowNegativeStock: false, followUpRequired: true, maxAttachmentMb: '10' }
     expect(workflowRulesSchema.safeParse(ok).success).toBe(true)
     expect(workflowRulesSchema.safeParse({ ...ok, quoteValidityDays: '0' }).success).toBe(false)
     expect(workflowRulesSchema.safeParse({ ...ok, advancePercent: '100.5' }).success).toBe(false)
+    expect(workflowRulesSchema.safeParse({ ...ok, maxAttachmentMb: '0' }).success).toBe(false)
+    expect(workflowRulesSchema.safeParse({ ...ok, maxAttachmentMb: '51' }).success).toBe(false)
     expect(stageSchema.safeParse({ name: 'QC', standardDays: '0.5', isActive: true }).success).toBe(true)
     expect(stageSchema.safeParse({ name: 'QC', standardDays: '0.3', isActive: true }).success).toBe(false)
   })

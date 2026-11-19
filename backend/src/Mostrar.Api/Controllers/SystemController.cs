@@ -34,6 +34,15 @@ public sealed class SystemController(
         return await audit.ListAsync(request, filter, cancellationToken);
     }
 
+    /// <summary>Excel file of the audit log as filtered on screen (task 1.1).</summary>
+    [HttpGet("audit/export")]
+    public async Task<FileContentResult> AuditExport([FromQuery] PageRequest request, [FromQuery] AuditListFilter filter, [FromQuery] string? columns, [FromServices] IValidator<AuditListFilter> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(filter, cancellationToken);
+        var file = await audit.ExportAsync(request, filter, columns, cancellationToken);
+        return File(file.Content, Application.Exporting.ExportFile.ContentType, file.FileName);
+    }
+
     [HttpGet("audit/{id:long}")]
     public Task<AuditDetailDto> AuditEntry(long id, CancellationToken cancellationToken) => audit.GetAsync(id, cancellationToken);
 

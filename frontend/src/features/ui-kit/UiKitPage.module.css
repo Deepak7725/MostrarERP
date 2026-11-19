@@ -139,3 +139,34 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Page patterns (task 1.1) */
+.demoFrame {
+  padding: var(--space-5);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+
+.titleRow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.docNo {
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+}
+
+.formCards {
+  display: grid;
+  gap: var(--space-5);
+}
+
+@media (max-width: 640px) {
+  .demoFrame {
+    padding: var(--space-4) var(--space-4) 0;
+  }
+}

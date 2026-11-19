@@ -1,0 +1,180 @@
+.crumbs ol {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.crumbs a {
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.crumbs a:hover {
+  color: var(--ink);
+}
+
+.crumbs [aria-current='page'] {
+  color: var(--ink);
+}
+
+.crumbSep {
+  color: var(--ink-3);
+}
+
+/* Status steps */
+.steps {
+  display: flex;
+  align-items: flex-start;
+  margin: 0 0 var(--space-6);
+  padding: 0 0 var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  list-style: none;
+}
+
+.step {
+  position: relative; /* keeps the hidden "(done)" text inside the scrolling row */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  min-width: 72px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.stepLine {
+  flex: 1 1 24px;
+  min-width: 24px;
+  height: 2px;
+  margin-top: 11px;
+  background: var(--line-strong);
+}
+
+.stepLineDone {
+  background: var(--gold);
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+}
+
+.stepLabel {
+  max-width: 110px;
+  line-height: 1.3;
+}
+
+.done {
+  color: var(--ink-2);
+}
+
+.done .dot {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--accent-ink);
+}
+
+.current {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.current .dot {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 4px var(--gold-soft);
+}
+
+.stopped {
+  color: var(--bad);
+  font-weight: 500;
+}
+
+.stopped .dot {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+}
+
+/* Two columns: main + summary */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.main,
+.aside {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+@media (max-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Phones and tablets: the summary comes first. */
+  .aside {
+    order: -1;
+  }
+}
+
+/* Key–value rows */
+.kv {
+  margin: 0;
+}
+
+.kvRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.kvRow:first-child {
+  border-top: 0;
+}
+
+.kvRow dt {
+  color: var(--ink-2);
+}
+
+.kvRow dd {
+  margin: 0;
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+}

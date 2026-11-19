@@ -34,6 +34,7 @@
 
 .icon {
   display: inline-flex;
+  flex: none; /* never squeezed when a row of buttons is tight */
 }
 
 .icon svg {

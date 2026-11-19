@@ -85,6 +85,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Domain.Workflow.AlertRecipient> AlertRecipients => Set<Domain.Workflow.AlertRecipient>();
 
+    public DbSet<Domain.Records.Attachment> Attachments => Set<Domain.Records.Attachment>();
+
+    public DbSet<Domain.Records.ActivityEntry> ActivityEntries => Set<Domain.Records.ActivityEntry>();
+
     /// <summary>Read by the company filter on every query (EF sends it as a parameter).</summary>
     public long? CurrentCompanyId => _currentUser.CompanyId;
 

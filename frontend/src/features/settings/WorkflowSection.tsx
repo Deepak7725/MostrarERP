@@ -34,6 +34,7 @@ const toValues = (r: WorkflowRules): WorkflowRulesValues => ({
   advancePercent: String(r.advancePercent),
   allowNegativeStock: r.allowNegativeStock,
   followUpRequired: r.followUpRequired,
+  maxAttachmentMb: String(r.maxAttachmentMb),
 })
 
 function RulesCard() {
@@ -44,7 +45,7 @@ function RulesCard() {
   const { data, isError, refetch } = useQuery({ queryKey: RULES_KEY, queryFn: ({ signal }) => getRules(signal) })
   const form = useForm<WorkflowRulesValues>({
     resolver: zodResolver(workflowRulesSchema),
-    defaultValues: { quoteValidityDays: '15', advancePercent: '0', allowNegativeStock: false, followUpRequired: true },
+    defaultValues: { quoteValidityDays: '15', advancePercent: '0', allowNegativeStock: false, followUpRequired: true, maxAttachmentMb: '10' },
   })
   const e = form.formState.errors
   useEffect(() => {
@@ -60,6 +61,7 @@ function RulesCard() {
         advancePercent: Number(v.advancePercent),
         allowNegativeStock: v.allowNegativeStock,
         followUpRequired: v.followUpRequired,
+        maxAttachmentMb: Number(v.maxAttachmentMb),
         version: data.version,
       })
       queryClient.setQueryData(RULES_KEY, saved)
@@ -89,6 +91,9 @@ function RulesCard() {
                 </Field>
                 <Field label="Advance before production (%)" required hint="Share of the order value paid before a job card can start. 0 = no rule. Nobody can start below it." error={e.advancePercent?.message}>
                   <NumberInput maxLength={6} {...form.register('advancePercent')} />
+                </Field>
+                <Field label="Largest attachment (MB)" required hint="Biggest photo or PDF that can be attached to a record." error={e.maxAttachmentMb?.message}>
+                  <NumberInput inputMode="numeric" maxLength={2} {...form.register('maxAttachmentMb')} />
                 </Field>
                 <Checkbox label="Allow negative stock" hint="Let stock go below zero when material is issued before it is received." {...form.register('allowNegativeStock')} />
                 <Checkbox label="Open leads need a next follow-up date" hint="A lead that is still open can't be saved without one." {...form.register('followUpRequired')} />

@@ -4,7 +4,7 @@
 |---|---|
 | Who this is for | Anyone who needs to run, change or test the app on a Windows PC |
 | Repository | https://github.com/Deepak7725/MostrarERP (private) |
-| Last updated | 18 Nov 2026 (task 0.4) |
+| Last updated | 19 Nov 2026 (task 1.1) |
 
 Every command below goes in **PowerShell** or **Git Bash**. Each one is shown on its own line so you can copy it.
 
@@ -163,7 +163,18 @@ The defaults are the decided values. Change them in the `Auth` config section on
 | Screens | `usePermission(SCREENS.leads, 'create')` to hide a button. Each page is wrapped in `ScreenGate`; the menu is filtered with `canOpen`. |
 | Rules decided | Two roles: most generous wins. Owner role = full access, fixed. Super Admin: System pages only. A role change applies at the user's next request (permissions are read per request, not stored in the token). |
 
-## 11. Good to know
+## 11. Page kit: lists, detail pages, files, search (task 1.1)
+
+| What | How |
+|---|---|
+| A list page | State: `useListState('<module>.<list>', { filters, sort })` (search, filters, sort, page size and hidden columns are remembered **in the browser**, per list; no saved filters, decided 19 Nov 2026). Table: `DataTable` with `sort` + `onSortChange` (server sorting; give each sortable column a `sortKey`) and `hiddenColumns`. Toolbar actions: `ColumnChooser` and `ExportButton`. Mark the name and actions columns `hideable: false`. Examples: `features/settings/UsersSection.tsx`, `features/system/AuditSection.tsx`. |
+| Excel export | Server: build the list query once (shared by list and export), then `ExportRules.Pick(columns, keys)`, `query.ToExportRowsAsync()` (refuses more than 10,000 rows) and `IExcelExporter.Build(title, columns, rows)` (ClosedXML). Columns are `ExportColumn<T>` with a key matching the screen. Endpoint `GET …/export` with `[HasPermission(screen, PermissionActions.Export)]`. Front end: `downloadFile(url)` from `shared/api/http`. |
+| Attachments and Activity | Register an `IRecordType` (key such as `lead`, the permission screen, `IsVisibleAsync` that applies company and data scope). Then put `<RecordActivity type="lead" id={…} />` and `<RecordAttachments …/>` (`shared/records`) in the detail page's tabs. View on the screen = see and download; Edit = add files and notes; the uploader or anyone with Edit removes a file. Status changes: `IActivityRecorder.Add(type, id, ActivityKind.StatusChange, "Draft → Sent")` before the same `SaveChangesAsync`. |
+| Files on disk | `IFileStore` (`DiskFileStore`): `App_Data/files/<yyyy>/<MM>/<random>.<ext>`, or the folder in `Files:Path`. Only photos (JPG, PNG, WebP) and PDF, checked from the first bytes; largest size in Settings → Workflow (default 10 MB, at most 50). Files are never served directly; `GET /api/attachments/{id}/content` checks rights first. |
+| Top-bar search | Register an `IGlobalSearchProvider` per module (group name, order, `SearchAsync(term, take)`; check the user's View right and data scope inside it). `GET /api/search?q=` asks every provider; groups with no hits are left out. Front end: `app/shell/GlobalSearch.tsx` (Ctrl+K or /). |
+| Detail page and long form | `Breadcrumbs`, `PageHeader`, `StatusSteps`, `DetailLayout` (main + summary; summary first on phones), `KeyValueList`; long forms end with `SaveBar` and include `LeaveGuard when={isDirty}`. Sample: the UI kit page (`/ui`, sections "Detail page" and "Long form"). |
+
+## 12. Good to know
 
 | Topic | Note |
 |---|---|
@@ -173,4 +184,5 @@ The defaults are the decided values. Change them in the `Auth` config section on
 | Rules for code | `CLAUDE.md` in the repo root |
 | Logs | `backend/src/Mostrar.Api/logs/`, one file per day, kept 30 days |
 | Secrets | Never in git. `App_Data/` and `logs/` are ignored. Passwords go in user secrets. |
+| Uploaded files | `App_Data/files` (or `Files:Path`). Not in git. Delete the folder together with the database when starting again. |
 | Commits | The project owner commits and pushes; Claude does not |

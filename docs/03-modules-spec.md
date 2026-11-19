@@ -21,13 +21,13 @@ Field notes: `*` = required. "Lookup" = picked from a Settings list (master). Mo
 | Audit | Every record stores created by/at and updated by/at. Every create, edit, delete and status change is written to the **audit log** with old and new values. |
 | Delete | Masters and documents are **soft-deleted** (hidden, never erased). Documents that have moved past Draft cannot be deleted, only cancelled with a reason. |
 | Numbers | Document numbers come from **Settings → Numbering**, are unique, have no gaps from failed saves, and are generated on the server. |
-| Lists | Every list screen has search, filters, sort, pagination (server side), column show/hide, and **Export to Excel**. Filters are remembered per user. |
-| Detail pages | Every main record has: an **Activity** timeline (notes, calls, status changes), **Attachments** (images, PDF; max size set in Settings) and **Print/PDF** where it is a document. |
+| Lists | Every list screen has search, filters, sort, pagination (server side), column show/hide, and **Export to Excel**. Decided 19 Nov 2026: **no saved filters**; the last search, filters, sort, page size and columns are remembered **on that device**. Export holds every row that matches the search and filters (all pages, in the list's sort) with the columns shown on screen, at most 10,000 rows; it needs the screen's **Export** right. |
+| Detail pages | Every main record has: an **Activity** timeline (notes, calls, status changes, files added or removed), **Attachments** (images, PDF; max size set in Settings) and **Print/PDF** where it is a document. Decided 19 Nov 2026: attachments are photos (JPG, PNG, WebP) and PDF, up to **10 MB** each by default (Settings → Workflow, 1–50 MB), stored on the server disk; seeing and downloading needs View on the record, adding needs Edit; the uploader or anyone with Edit can remove a file (hidden, never erased). Notes and calls are **fixed once saved** (a mistake is corrected with a new note). |
 | Permissions | Every screen and API checks `module.action`, for example `crm.lead.create`. Buttons the user cannot use are hidden. The server checks again on every call. |
 | Data scope | Per role and module: **Own** (records assigned to or created by the user), **Branch**, or **All**. |
 | Cost fields | Cost price, margin and supplier rates are shown only to roles with **"See cost"** switched on. |
 | Dates | Stored in UTC, shown in IST as `dd-MMM-yyyy` (for example 17-Nov-2026). No financial years (decided 18 Nov 2026): reports and filters use from/to dates. |
-| Global | Top bar: global search (customer, lead, mobile, any document number), notifications bell, user menu. |
+| Global | Top bar: global search (customer, lead, mobile, any document number), notifications bell, user menu. Decided 19 Nov 2026: results drop down under the box as you type, grouped by type, up to 5 per group; arrow keys + Enter open one; Ctrl+K or / jumps to it; full width on phones. Each module adds its own results and only shows records the person may see. |
 | Mobile | Every screen works on a phone. The production board and follow-up list are designed phone-first. |
 | Look and feel | Every screen follows [05-design-system.md](05-design-system.md): the tokens, the shared components, the page patterns (list, detail, form, dashboard) and the status → badge mapping. Light and dark themes. |
 

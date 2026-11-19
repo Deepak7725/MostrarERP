@@ -51,7 +51,7 @@ Goal: the system installs on either database, people can log in, and the Owner c
 | [x] | 0.9 | **Numbering**: `INumberingService` (safe when two users save at once), numbering screen | Spec §2.5 | 0.7 | M | 50 parallel saves in a test produce 50 unique numbers on both databases; the format `QT/{SEQ:4}` gives `QT/0001` |
 | [x] | 0.10 | **Settings: masters and tax**: one generic list screen for every master; GST rates and HSN codes | Spec §2.6, 2.7 | 0.7 | M | All lists in §2.7 can be added to, edited and deactivated; an item in use cannot be deleted |
 | [x] | 0.11 | **Settings: workflow, templates, notification settings** (stores the settings; the alert engine comes in 1.11) | Spec §2.8, 2.9, 2.10 | 0.10 | M | Production stages can be reordered; the advance % and quote validity are saved; message texts with placeholders are saved |
-| [ ] | 0.12 | **System screens** (Super Admin): audit log viewer, error log, feature switches, system info | Spec §1 | 0.6 | S | The Super Admin sees edits made by the Owner in the audit log; turning a module off hides it from the menu |
+| [x] | 0.12 | **System screens** (Super Admin): audit log viewer, error log, feature switches, system info | Spec §1 | 0.6 | S | The Super Admin sees edits made by the Owner in the audit log; turning a module off hides it from the menu |
 
 **Phase 0 exit check:** install on both databases from zero, log in as each of the 3 roles, and configure Settings.
 
@@ -62,7 +62,7 @@ Goal: the sales team works in the app, from enquiry to sent quotation.
 
 | ✓ | ID | Task | Spec | Needs | Size | Done when |
 |---|---|---|---|---|---|---|
-| [ ] | 1.1 | **Page patterns**: standard list page (server paging, filters, column chooser, saved filters, Excel export), detail page frame (breadcrumbs, status steps, tabs, summary card, Activity and Attachments), long-form page with sticky save bar, file storage service, global search box | Spec §0, Design §5 | Phase 0 | L | Two demo lists use the kit; export downloads a correct `.xlsx`; files upload and download with permission checks |
+| [ ] | 1.1 | **Page patterns**: standard list page (server paging, filters, column chooser, last filters remembered on the device (no saved filters, decided 19 Nov 2026), Excel export), detail page frame (breadcrumbs, status steps, tabs, summary card, Activity and Attachments), long-form page with sticky save bar, file storage service, global search box | Spec §0, Design §5 | Phase 0 | L | Two demo lists use the kit; export downloads a correct `.xlsx`; files upload and download with permission checks |
 | [ ] | 1.2 | **Leads**: entity, list, board view (drag to change status), form, duplicate mobile check | Spec §3 | 1.1 | M | A Salesperson creates a lead, sees only their own leads, and gets a warning on a duplicate mobile number; Lost requires a reason |
 | [ ] | 1.3 | **Activities & follow-ups**: log activity, follow-up tasks, "My follow-ups" (Today, Overdue, Upcoming), mark done with the next date | Spec §3 | 1.2 | M | Overdue follow-ups appear in red; an open lead cannot be saved without a next follow-up date (when the setting is on) |
 | [ ] | 1.4 | **Customers**: customer, contacts, showrooms, convert lead to customer, Customer 360 page (tabs fill in as later modules arrive) | Spec §3 | 1.2 | M | Converting a lead creates or links a customer and marks the lead Won; GSTIN is validated and the state is read from it |

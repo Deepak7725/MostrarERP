@@ -57,6 +57,22 @@ public sealed record AuditRowDto(
     string Action,
     IReadOnlyList<string> Fields);
 
+/// <summary>Columns of the audit log export; keys match the list's columns on screen.</summary>
+public static class AuditExport
+{
+    public static IReadOnlyList<Exporting.ExportColumn<AuditRowDto>> Columns { get; } =
+    [
+        new("occurredAt", "When", a => a.OccurredAtUtc, Exporting.ExportFormat.DateTime),
+        new("user", "Person", a => a.UserName),
+        new("company", "Company", a => a.CompanyName),
+        new("module", "Module", a => a.Module),
+        new("recordType", "Record", a => a.RecordTypeName),
+        new("recordId", "Record no.", a => a.RecordId),
+        new("action", "Action", a => a.Action == "Updated" ? "Edited" : a.Action),
+        new("fields", "Fields", a => string.Join(", ", a.Fields)),
+    ];
+}
+
 /// <summary>One changed field. Old is null for a new record; values are shown as text.</summary>
 public sealed record AuditChangeDto(string Field, string Label, string? Old, string? New);
 
@@ -67,6 +83,9 @@ public interface IAuditLogService
     Task<AuditOptionsDto> OptionsAsync(CancellationToken cancellationToken);
 
     Task<PagedResult<AuditRowDto>> ListAsync(PageRequest request, AuditListFilter filter, CancellationToken cancellationToken);
+
+    /// <summary>Excel file of the same list (all matching rows, the columns named in <paramref name="columns"/>).</summary>
+    Task<Exporting.ExportFile> ExportAsync(PageRequest request, AuditListFilter filter, string? columns, CancellationToken cancellationToken);
 
     Task<AuditDetailDto> GetAsync(long id, CancellationToken cancellationToken);
 }
