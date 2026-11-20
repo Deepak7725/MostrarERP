@@ -89,6 +89,12 @@ public static class DependencyInjection
         services.AddSingleton<Application.Exporting.IExcelExporter, Exporting.ExcelExporter>();
         services.AddScoped<Application.Search.IGlobalSearchService, Search.GlobalSearchService>();
 
+        // Leads (task 1.2): service, attachments/activity, top-bar search, and the list items it uses.
+        services.AddScoped<Application.Crm.ILeadService, Crm.LeadService>();
+        services.AddScoped<Application.Records.IRecordType, Crm.LeadRecordType>();
+        services.AddScoped<IGlobalSearchProvider, Crm.LeadSearchProvider>();
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>, Crm.LeadsUseListItems>();
+
         services.TryAddSingleton<IClock>(SystemClock.Instance);
         services.TryAddScoped<ICurrentUser>(_ => SystemCurrentUser.Instance);
         services.TryAddSingleton<ITextSearch, TextSearch>();

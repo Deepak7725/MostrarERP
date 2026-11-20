@@ -37,6 +37,7 @@ public static class AuditRecordTypes
         ("ModuleSwitch", "Feature switch", "Feature switches"),
         ("Attachment", "Attachment", "Files & activity"),
         ("ActivityEntry", "Activity note", "Files & activity"),
+        ("Lead", "Lead", "Leads"),
     ];
 
     private static readonly Dictionary<string, (string Name, string Module)> ByKey =

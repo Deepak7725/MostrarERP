@@ -4,9 +4,9 @@
 |---|---|
 | Who this is for | Mostrar's staff: Owner, Salesperson, Accounts |
 | Version | Grows with every build task. Each finished task adds its screens here. |
-| Last updated | 19 Nov 2026 (after task 1.1) |
+| Last updated | 20 Nov 2026 (after task 1.2) |
 
-> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles, document numbering, tax (GST rates, HSN/SAC codes, rounding) and the drop-down lists, workflow, templates and alert rules, our team's System pages (audit log, errors, feature switches, info), the top-bar search, lists with column choice and Excel export, and the app's layout, menu, light and dark mode and phone view. The business modules (leads, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
+> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles, document numbering, tax (GST rates, HSN/SAC codes, rounding) and the drop-down lists, workflow, templates and alert rules, our team's System pages (audit log, errors, feature switches, info), the top-bar search, lists with column choice and Excel export, **Leads** (chapter 12), and the app's layout, menu, light and dark mode and phone view. The other business modules (customers, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
 
 ---
 
@@ -377,7 +377,7 @@ Click the search box in the top bar, or press **Ctrl+K** (or **/**) anywhere. Ty
 - Click a result, or use the **arrow keys** and **Enter**. **Esc** closes the search.
 - You only see records you are allowed to see.
 - On a phone, tap the magnifying glass at the top.
-- Search fills up as each module is added: leads, customers and then each kind of document.
+- Today it finds **leads** (by showroom, contact, mobile number or lead number). Customers and each kind of document are added as they are built.
 
 ### Make the menu smaller or bigger
 Click the **panel icon** at the top left of the top bar. The menu shrinks to icons only; point at an icon to see its name. Click again to show the names. On smaller laptops the menu starts as icons only.
@@ -517,9 +517,73 @@ What is installed: app version, environment, .NET runtime, operating system, dat
 
 ---
 
+## 12. Leads
+
+A **lead** is an enquiry: a showroom that has asked about Mostrar's displays, by Instagram, WhatsApp, the website, at an exhibition, through a referral or by walking in. The salesperson saves it as soon as it comes in, then follows it up: visit the shop, make the 3D design, send the quotation. Open **Leads** in the menu (Sales).
+
+A **Salesperson** sees only their own leads. The **Owner** (and anyone whose role sees all leads, such as Accounts) sees everyone's. Accounts can look but not change.
+
+### The leads list
+
+![Leads](images/leads-1-list.jpg)
+
+- At first the list shows the **open leads**: everything not yet Won or Lost, newest first. Use the **status** box to see one status (for example only *Quoted*), the Lost or Won leads, or **All leads**.
+- Search by showroom, contact, mobile number or lead number. Pick a **source** to see, for example, only the Instagram enquiries. The Owner can also pick a **salesperson**.
+- A **Next follow-up** date in red has passed: that lead is overdue for a call or visit.
+- Sort, choose columns and export to Excel as in every list (chapter 7, *Lists*). Export is for the Owner by default.
+- On a phone each lead becomes a card:
+
+![Leads on a phone](images/leads-6-phone.jpg)
+
+### Add a lead
+Click **Add lead**.
+
+![Add a lead](images/leads-2-add.jpg)
+
+1. Type the **Showroom name** and pick the **Source** (where the enquiry came from; the list of sources is in Settings → Lists).
+2. Type the **Contact name** and **Mobile**. **Email** and **City** are optional.
+3. **State** starts as your branch's state; change it if the shop is elsewhere.
+4. **Assigned to**: a Salesperson's leads are always their own. The Owner can give the lead to any salesperson.
+5. Pick the **Next follow-up** date: when you will call or visit next. It is needed on every open lead (Settings → Workflow can switch this rule off), and it can't be in the past.
+6. Add **Notes** if useful (what they asked for, the best time to call), then click **Add lead**. The lead gets its number (LD/0001, LD/0002…) and opens.
+
+Sizes, counters and prices are **not** typed here: they come later from the shop design and the quotation.
+
+**Same mobile number?** If the number is already on another lead, the app tells you before saving:
+
+![Mobile number already on a lead](images/leads-3-duplicate.jpg)
+
+Check it is not the same enquiry (click the name to open that lead, if it is yours). If it is a different shop, click **Save anyway**.
+
+### A lead's page
+
+![A lead](images/leads-4-lead-page.jpg)
+
+- At the top: the lead number, its **status**, and the steps **New → Contacted → Requirement taken → Quoted → Won**.
+- **Summary** on the right: contact, mobile (tap it on a phone to call), email, place, source, who it is assigned to, the next follow-up and who added it. **Notes** sit below.
+- **Activity**: write a **note** or log a **call** after every conversation. Status changes are added here by themselves. Notes can't be changed once saved; add a new one to correct a mistake.
+- **Attachments**: add photos of the shop or a PDF (chapter 7, *Record pages*).
+- **Edit** changes the details; the status is changed with **Change status**.
+
+### Change the status
+Click **Change status** and pick the new one.
+
+![Lost needs a reason](images/leads-5-lost-reason.jpg)
+
+- **Contacted**, **Requirement taken**, **Quoted** and **On hold** can be picked at any time, and a lead can go back to **New**.
+- **Lost** asks **why** (the reasons are in Settings → Lists). The follow-up date is cleared.
+- A Lost lead can be opened again; the app then asks for the next follow-up date.
+- **Won** is not picked by hand: it is set when the lead is converted to a customer (coming in task 1.4). Later, making the shop design and the quotation will move the lead to *Requirement taken* and *Quoted* by themselves.
+- Status names can be renamed in Settings → Workflow (for example "Requirement taken" → "Site visited").
+
+### Delete a lead
+Only a lead still at **New** can be deleted, and only by someone with the Delete right (the Owner by default). It is meant for a lead added by mistake: it disappears from the lists, and the audit log keeps it. Any other lead is marked **Lost** instead.
+
+---
+
 ## Coming next (added here as each task is built)
 
 | Task | What you will be able to do |
 |---|---|
-| 1.2 – 1.4 | Sales: leads, follow-ups, customers |
+| 1.3 – 1.4 | Sales: follow-ups ("My follow-ups": today, overdue, upcoming) and customers (convert a lead to a customer) |
 | D.1 – D.9 | Sales: the 3D Site designer in the customer's shop |

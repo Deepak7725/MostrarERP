@@ -175,21 +175,23 @@ Each item has a name\*, code, sort order and active flag. Items in use cannot be
 
 **Lead**
 
+Decided 20 Nov 2026 (task 1.2), from the owner's scenario: the lead holds only what an enquiry gives (the usual CRM lead fields). Sizes and counters come from the shop design (Site designer) and values from the quotation, so the lead does not repeat them.
+
 | Field | Notes |
 |---|---|
-| Lead no.\* | Auto |
-| Date\* | Default today |
-| Source\* | Lookup; plus source detail (for example exhibition name) |
+| Lead no.\* | Auto (LD/0001) |
+| Added on | The date and time it was saved (no separate date box) |
+| Source\* | Lookup ("Lead sources" list) |
 | Business name\* | Showroom or company |
-| Contact name\*, Mobile\*, WhatsApp, Email | Mobile is checked for duplicates against leads and customers |
-| City, State\* | State decides GST type later |
-| Assigned to\* | Salesperson (default: the creator) |
-| Interested in | Product categories (multi) |
-| Requirement | Free text plus counter details: number of counters, sizes, brand colours |
-| Expected value, Expected close date | |
+| Contact name\*, Mobile\*, Email | Mobile is checked for duplicates against leads (customers added in task 1.4): a **warning** with "Save anyway", never a block. No separate WhatsApp box (usually the same number). |
+| City, State\* | State starts as the user's branch state (else the company's); decides GST type later |
+| Assigned to\* | Salesperson (default: the creator). Only people who see more than their own leads (scope Branch or All) can pick someone else; a Salesperson's leads stay with them. |
+| Notes | Free text (what they asked for, best time to call…) |
 | Status\* | New, Contacted, Requirement taken, Quoted, Won, Lost, On hold |
-| Lost reason | Required when status = Lost |
-| Next follow-up date\* | Required while the lead is open (see 2.8) |
+| Lost reason | Required when status = Lost ("Lost reasons" list) |
+| Next follow-up date\* | Required while the lead is open (see 2.8); a new or changed date is today or later; cleared when the lead is Lost or Won |
+
+Status changes (decided 20 Nov 2026): **mostly automatic**. By hand: Contacted, Requirement taken, Quoted, On hold, Lost (with reason) and back to New; a Lost lead can be opened again (asks for a follow-up date). **Won** only by converting the lead (task 1.4) or the first order. Later tasks move it by themselves: shop design → Requirement taken (Phase 1D), quotation → Quoted (1.8). Every change is an Activity line ("Contacted → Lost (No reply)"). A lead can be **deleted only while New** (Delete right; hidden, never erased); otherwise it is marked Lost.
 
 **Customer** (a jeweller or brand)
 
@@ -209,7 +211,7 @@ Each item has a name\*, code, sort order and active flag. Items in use cannot be
 **Follow-up**: due date and time\*, assigned to\*, purpose, linked lead/customer, status (Open, Done, Missed), outcome note.
 
 ### Screens
-1. **Leads**: table view and **board view** (columns = status, drag a card to change status).
+1. **Leads**: one list (decided 20 Nov 2026: **no board view** for now; open leads by default, a status filter for the rest, overdue follow-up dates in red). A board can be added later if the team asks.
 2. **Lead detail**: summary, activity timeline, follow-ups, quotations, and a **Convert to customer** button.
 3. **My follow-ups**: Today, Overdue, Upcoming. One tap marks a follow-up done and asks for the next one.
 4. **Customers**: list.

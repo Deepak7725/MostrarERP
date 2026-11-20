@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import type { RouteHandle } from './shell/TopBar'
 import { ALL_NAV_ITEMS } from './nav'
-import { ChangePasswordRoute, LoginRoute, SettingsRoute, SetupRoute, SystemRoute, UiKitRoute } from './lazyPages'
+import { ChangePasswordRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, SettingsRoute, SetupRoute, SystemRoute, UiKitRoute } from './lazyPages'
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
 import { ComingSoonPage } from '../features/coming-soon/ComingSoonPage'
@@ -17,6 +18,19 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
   const page = item.path === '/settings' ? <SettingsRoute /> : item.path === '/system' ? <SystemRoute /> : <ComingSoonPage item={item} />
   const element = <ScreenGate item={item}>{page}</ScreenGate>
   if (item.path === '/') return { index: true, element, handle }
+  // Leads (task 1.2): list, add, one lead, edit.
+  if (item.path === '/leads') {
+    const gate = (child: ReactNode) => <ScreenGate item={item}>{child}</ScreenGate>
+    return {
+      path: 'leads',
+      children: [
+        { index: true, element: gate(<LeadsRoute />), handle },
+        { path: 'new', element: gate(<LeadFormRoute />), handle: { crumbs: [item.group, item.label, 'Add'] } satisfies RouteHandle },
+        { path: ':id', element: gate(<LeadRoute />), handle },
+        { path: ':id/edit', element: gate(<LeadFormRoute />), handle: { crumbs: [item.group, item.label, 'Edit'] } satisfies RouteHandle },
+      ],
+    }
+  }
   // Settings sections: /settings/company, /settings/branches …
   if (item.path === '/settings') return { path: 'settings/:section?', element, handle }
   // System sections (task 0.12): /system/audit, /system/errors …

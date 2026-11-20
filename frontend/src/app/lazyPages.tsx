@@ -7,6 +7,9 @@ const Setup = lazy(() => import('../features/setup/SetupPage').then((m) => ({ de
 const Login = lazy(() => import('../features/auth/LoginPage').then((m) => ({ default: m.LoginPage })))
 const Settings = lazy(() => import('../features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const System = lazy(() => import('../features/system/SystemPage').then((m) => ({ default: m.SystemPage })))
+const Leads = lazy(() => import('../features/crm/LeadsPage').then((m) => ({ default: m.LeadsPage })))
+const Lead = lazy(() => import('../features/crm/LeadPage').then((m) => ({ default: m.LeadPage })))
+const LeadForm = lazy(() => import('../features/crm/LeadFormPage').then((m) => ({ default: m.LeadFormPage })))
 const ChangePassword = lazy(() => import('../features/auth/ChangePasswordPage').then((m) => ({ default: m.ChangePasswordPage })))
 
 /** The component showcase; the shell stays visible while it loads. */
@@ -32,6 +35,31 @@ export function SystemRoute() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <System />
+    </Suspense>
+  )
+}
+
+/** Leads (task 1.2): list, one lead, and the add/edit form, each loaded when opened. */
+export function LeadsRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Leads />
+    </Suspense>
+  )
+}
+
+export function LeadRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Lead />
+    </Suspense>
+  )
+}
+
+export function LeadFormRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <LeadForm />
     </Suspense>
   )
 }
