@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
-import { ArrowRightLeft, Pencil, Trash2 } from 'lucide-react'
+import { ArrowRightLeft, CalendarCheck, Pencil, Trash2 } from 'lucide-react'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, Notice, PageHeader, Select,
   StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
@@ -11,7 +11,9 @@ import { stateName } from '../../shared/lib/india'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
 import { recordKey } from '../../shared/records/recordsApi'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
+import { SCREENS, usePermission } from '../auth/permissions'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
+import { FollowUpDoneDialog } from './FollowUpDoneDialog'
 import { saveProblem } from '../settings/saveProblem'
 import {
   changeLeadStatus, deleteLead, getLead, getLeadOptions, LEAD_OPTIONS_KEY, leadKey, LEADS_KEY, STATUS_BADGE, statusName, todayIst,
@@ -30,6 +32,8 @@ export function LeadPage() {
   const toast = useToast()
   const [changing, setChanging] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [followingUp, setFollowingUp] = useState(false)
+  const canFollowUp = usePermission(SCREENS.followUps, 'edit')
   const { data: lead, isError } = useQuery({ queryKey: leadKey(id), queryFn: ({ signal }) => getLead(id, signal) })
   const { data: options } = useQuery({ queryKey: LEAD_OPTIONS_KEY, queryFn: ({ signal }) => getLeadOptions(signal) })
 
@@ -66,6 +70,9 @@ export function LeadPage() {
         description={lead.businessName}
         actions={
           <>
+            {canFollowUp && lead.status !== 'Won' && lead.status !== 'Lost' && (
+              <Button variant="primary" icon={<CalendarCheck />} onClick={() => setFollowingUp(true)}>Follow-up done</Button>
+            )}
             {lead.canEdit && lead.status !== 'Won' && (
               <Button variant="secondary" icon={<ArrowRightLeft />} onClick={() => setChanging(true)}>Change status</Button>
             )}
@@ -128,6 +135,7 @@ export function LeadPage() {
           }}
         />
       )}
+      {followingUp && <FollowUpDoneDialog lead={lead} onClose={() => setFollowingUp(false)} />}
       {deleting && (
         <ConfirmDelete
           title={`Delete ${lead.number}?`}

@@ -1,12 +1,11 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowRightLeft, MessageSquare, Paperclip, Phone, Trash2 } from 'lucide-react'
+import { MessageSquare } from 'lucide-react'
 import { Button } from '../Button/Button'
 import { Select, Textarea } from '../Field/inputs'
 import { Skeleton, State } from '../State/State'
 import { formatDateTime } from '../../lib/format'
+import { activityKind, TYPED_KINDS, type ActivityKind, type TypedActivityKind } from './activityKinds'
 import styles from './RecordPanels.module.css'
-
-export type ActivityKind = 'Note' | 'Call' | 'StatusChange' | 'FileAdded' | 'FileRemoved'
 
 export interface ActivityItem {
   id: number
@@ -16,12 +15,11 @@ export interface ActivityItem {
   by: string
 }
 
-const KINDS: Record<ActivityKind, { icon: ReactNode; label: string }> = {
-  Note: { icon: <MessageSquare size={14} />, label: 'Note' },
-  Call: { icon: <Phone size={14} />, label: 'Call' },
-  StatusChange: { icon: <ArrowRightLeft size={14} />, label: 'Status' },
-  FileAdded: { icon: <Paperclip size={14} />, label: 'File added' },
-  FileRemoved: { icon: <Trash2 size={14} />, label: 'File removed' },
+const PLACEHOLDER: Record<TypedActivityKind, string> = {
+  Call: 'Who you spoke to and what was agreed',
+  Visit: 'What was seen or agreed at the shop',
+  WhatsApp: 'What was sent or replied',
+  Note: 'Write a note',
 }
 
 const MAX_TEXT = 2000
@@ -42,12 +40,12 @@ export function ActivityTimeline({
   items: ActivityItem[]
   total: number
   canAdd: boolean
-  onAdd?: (kind: 'Note' | 'Call', text: string) => Promise<void>
+  onAdd?: (kind: TypedActivityKind, text: string) => Promise<void>
   onMore?: () => void
   loading?: boolean
   error?: ReactNode
 }) {
-  const [kind, setKind] = useState<'Note' | 'Call'>('Note')
+  const [kind, setKind] = useState<TypedActivityKind>('Note')
   const [text, setText] = useState('')
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -78,14 +76,13 @@ export function ActivityTimeline({
         >
           <div className={styles.addRow}>
             <div className={styles.kindSelect}>
-              <Select aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value as 'Note' | 'Call')}>
-                <option value="Note">Note</option>
-                <option value="Call">Call</option>
+              <Select aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value as TypedActivityKind)}>
+                {TYPED_KINDS.map((k) => <option key={k} value={k}>{activityKind(k).label}</option>)}
               </Select>
             </div>
             <Textarea
-              aria-label={kind === 'Call' ? 'What was said on the call' : 'Note'}
-              placeholder={kind === 'Call' ? 'Who you spoke to and what was agreed' : 'Write a note'}
+              aria-label={kind === 'Note' ? 'Note' : `What happened (${activityKind(kind).label})`}
+              placeholder={PLACEHOLDER[kind]}
               rows={2}
               maxLength={MAX_TEXT}
               value={text}
@@ -98,7 +95,7 @@ export function ActivityTimeline({
               {problem ? <span className={styles.error}>{problem}</span> : 'Saved notes cannot be changed. Add a new note to correct one.'}
             </span>
             <Button type="submit" size="sm" variant="primary" loading={saving} disabled={!text.trim()}>
-              Add {kind === 'Call' ? 'call' : 'note'}
+              Add {kind === 'WhatsApp' ? 'WhatsApp' : kind.toLowerCase()}
             </Button>
           </div>
         </form>
@@ -111,17 +108,17 @@ export function ActivityTimeline({
       ) : error ? (
         <State kind="error" title="Could not load the activity" description={error} />
       ) : items.length === 0 ? (
-        <State icon={<MessageSquare />} title="No activity yet" description={canAdd ? 'Notes, calls, status changes and files appear here.' : undefined} />
+        <State icon={<MessageSquare />} title="No activity yet" description={canAdd ? 'Calls, visits, WhatsApp messages, notes, status changes and files appear here.' : undefined} />
       ) : (
         <ol className={styles.timeline}>
           {items.map((a) => (
             <li key={a.id} className={styles.event}>
               <span className={styles.eventIcon} aria-hidden="true">
-                {KINDS[a.kind].icon}
+                {activityKind(a.kind).icon}
               </span>
               <div className={styles.eventBody}>
                 <p className={styles.eventMeta}>
-                  <span className={styles.eventKind}>{KINDS[a.kind].label}</span> · {a.by} · <time dateTime={a.atUtc}>{formatDateTime(a.atUtc)}</time>
+                  <span className={styles.eventKind}>{activityKind(a.kind).label}</span> · {a.by} · <time dateTime={a.atUtc}>{formatDateTime(a.atUtc)}</time>
                 </p>
                 <p className={styles.eventText}>{a.text}</p>
               </div>

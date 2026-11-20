@@ -6,7 +6,7 @@
 | Version | Grows with every build task. Each finished task adds its screens here. |
 | Last updated | 20 Nov 2026 (after task 1.2) |
 
-> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles, document numbering, tax (GST rates, HSN/SAC codes, rounding) and the drop-down lists, workflow, templates and alert rules, our team's System pages (audit log, errors, feature switches, info), the top-bar search, lists with column choice and Excel export, **Leads** (chapter 12), and the app's layout, menu, light and dark mode and phone view. The other business modules (customers, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
+> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles, document numbering, tax (GST rates, HSN/SAC codes, rounding) and the drop-down lists, workflow, templates and alert rules, our team's System pages (audit log, errors, feature switches, info), the top-bar search, lists with column choice and Excel export, **Leads** (chapter 12), **My follow-ups** (chapter 13), and the app's layout, menu, light and dark mode and phone view. The other business modules (customers, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
 
 ---
 
@@ -561,9 +561,9 @@ Check it is not the same enquiry (click the name to open that lead, if it is you
 
 - At the top: the lead number, its **status**, and the steps **New → Contacted → Requirement taken → Quoted → Won**.
 - **Summary** on the right: contact, mobile (tap it on a phone to call), email, place, source, who it is assigned to, the next follow-up and who added it. **Notes** sit below.
-- **Activity**: write a **note** or log a **call** after every conversation. Status changes are added here by themselves. Notes can't be changed once saved; add a new one to correct a mistake.
+- **Activity**: log a **call**, **visit**, **WhatsApp** message or **note** after every conversation. Status changes are added here by themselves. Lines can't be changed once saved; add a new one to correct a mistake.
 - **Attachments**: add photos of the shop or a PDF (chapter 7, *Record pages*).
-- **Edit** changes the details; the status is changed with **Change status**.
+- **Follow-up done** (chapter 13) logs what happened and sets the next date in one step. **Edit** changes the details; the status is changed with **Change status**.
 
 ### Change the status
 Click **Change status** and pick the new one.
@@ -579,11 +579,46 @@ Click **Change status** and pick the new one.
 ### Delete a lead
 Only a lead still at **New** can be deleted, and only by someone with the Delete right (the Owner by default). It is meant for a lead added by mistake: it disappears from the lists, and the audit log keeps it. Any other lead is marked **Lost** instead.
 
+## 13. My follow-ups
+
+Every open lead has a **next follow-up date**: the day you will call or visit next. **Follow-ups** (menu, Sales) shows the leads you have to follow up, so you can start each day there. It is made for the phone.
+
+A **Salesperson** sees only their own. The **Owner** sees everyone's and can pick one **Person** at the top. Accounts can look but not mark anything done.
+
+![My follow-ups](images/followups-1-page.jpg)
+
+- **Overdue** (red): the date has passed. The card says how many days late.
+- **Today**: due today.
+- **Next 7 days**: coming up this week. Leads due later are not shown here; they are in the Leads list.
+- Each card shows the showroom, lead number, contact, mobile, status, date and the **last thing logged** (for example *Call, 18-Nov-2026: asked for the catalogue*). Tap the showroom name to open the lead.
+- **Call** opens the phone's dialler. **WhatsApp** opens a chat with that number. Neither saves anything by itself: tap **Done** afterwards.
+
+### Mark a follow-up done
+Tap **Done** on the card (or **Follow-up done** on the lead's page).
+
+![Follow-up done](images/followups-2-done.jpg)
+
+1. **How**: Call, Visit, WhatsApp or Note.
+2. **What happened**: a short line, for example *Measured the shop, design on Monday*.
+3. **Status**: leave it as it is, or pick a new one (for example *Requirement taken* after the site visit).
+4. **Next follow-up**: the next date (today or later).
+5. Click **Save**. The line goes into the lead's **Activity**, the status change too, and the card moves to its new date.
+
+If the customer is not going ahead, pick **Lost** as the status: the app asks **why** instead of a date, and the lead leaves the list.
+
+The same button is on the lead's page:
+
+![Follow-up done on the lead page](images/followups-3-lead-page.jpg)
+
+On a phone the cards fill the width:
+
+![My follow-ups on a phone](images/followups-4-phone.jpg)
+
 ---
 
 ## Coming next (added here as each task is built)
 
 | Task | What you will be able to do |
 |---|---|
-| 1.3 – 1.4 | Sales: follow-ups ("My follow-ups": today, overdue, upcoming) and customers (convert a lead to a customer) |
+| 1.4 | Sales: customers (convert a lead to a customer) |
 | D.1 – D.9 | Sales: the 3D Site designer in the customer's shop |

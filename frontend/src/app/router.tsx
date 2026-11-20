@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import type { RouteHandle } from './shell/TopBar'
 import { ALL_NAV_ITEMS } from './nav'
-import { ChangePasswordRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, SettingsRoute, SetupRoute, SystemRoute, UiKitRoute } from './lazyPages'
+import { ChangePasswordRoute, FollowUpsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, SettingsRoute, SetupRoute, SystemRoute, UiKitRoute } from './lazyPages'
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
 import { ComingSoonPage } from '../features/coming-soon/ComingSoonPage'
@@ -15,7 +15,11 @@ import { SetupGate } from '../features/setup/SetupGate'
 const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
   const handle: RouteHandle = item.path === '/' ? {} : { crumbs: [item.group, item.label] }
   // Built modules replace their "Coming soon" page here.
-  const page = item.path === '/settings' ? <SettingsRoute /> : item.path === '/system' ? <SystemRoute /> : <ComingSoonPage item={item} />
+  const page =
+    item.path === '/settings' ? <SettingsRoute />
+    : item.path === '/system' ? <SystemRoute />
+    : item.path === '/follow-ups' ? <FollowUpsRoute />
+    : <ComingSoonPage item={item} />
   const element = <ScreenGate item={item}>{page}</ScreenGate>
   if (item.path === '/') return { index: true, element, handle }
   // Leads (task 1.2): list, add, one lead, edit.

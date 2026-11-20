@@ -259,27 +259,152 @@ internal sealed class LeadService(
             return await ToDtoAsync(me, lead, cancellationToken).ConfigureAwait(false);
         }
 
-        string? reason = null;
-        if (to == LeadStatus.Lost)
-        {
-            reason = await db.MasterItems.AsNoTracking()
-                .Where(m => m.Id == request.LostReasonId && m.List == MasterList.LostReason && m.IsActive)
-                .Select(m => m.Name).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
-                ?? throw new InputValidationException("lostReasonId", "Choose why the lead was lost.");
-        }
-        else if (Lead.IsOpenStatus(to) && !lead.IsOpen)
+        var reason = await LostReasonNameAsync(to, request.LostReasonId, cancellationToken).ConfigureAwait(false);
+        if (Lead.IsOpenStatus(to) && !lead.IsOpen)
         {
             // Opening a closed lead again: it needs a follow-up date like any open lead.
             await CheckFollowUpAsync(request.NextFollowUpDate, null, cancellationToken).ConfigureAwait(false);
         }
 
-        var names = await StatusNamesAsync(cancellationToken).ConfigureAwait(false);
-        var from = lead.Status;
-        DomainRules.Apply(() => lead.ChangeStatus(to, request.LostReasonId, request.NextFollowUpDate, clock.UtcNow));
-        var text = $"{names[from.ToString()]} → {names[to.ToString()]}" + (reason is null ? string.Empty : $" ({reason})");
-        activity.Add(Lead.RecordKey, lead.Id, ActivityKind.StatusChange, text);
+        await ApplyStatusAsync(lead, to, request.LostReasonId, reason, request.NextFollowUpDate, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<FollowUpsDto> FollowUpsAsync(long? assignedToId, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var today = IndiaTime.DateOf(clock.UtcNow);
+        var until = today.AddDays(FollowUpRules.UpcomingDays);
+        var query = db.Leads.WithinScope(me, Permissions.FollowUps).AsNoTracking()
+            .Where(l => l.Status != LeadStatus.Won && l.Status != LeadStatus.Lost && l.NextFollowUpDate != null && l.NextFollowUpDate <= until);
+        if (assignedToId is { } person)
+        {
+            query = query.Where(l => l.AssignedToId == person);
+        }
+
+        var users = db.Users.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
+        var typed = new[] { ActivityKind.Call, ActivityKind.Visit, ActivityKind.WhatsApp, ActivityKind.Note };
+        var rows = await query
+            .OrderBy(l => l.NextFollowUpDate).ThenBy(l => l.Id)
+            .Take(FollowUpRules.MaxItems + 1)
+            .Select(l => new
+            {
+                l.Id,
+                l.Number,
+                l.BusinessName,
+                l.ContactName,
+                l.Mobile,
+                l.City,
+                AssignedTo = users.Where(u => u.Id == l.AssignedToId).Select(u => u.FullName).FirstOrDefault(),
+                l.Status,
+                Date = l.NextFollowUpDate!.Value,
+                l.Version,
+                Last = db.ActivityEntries
+                    .Where(a => a.RecordType == Lead.RecordKey && a.RecordId == l.Id && typed.Contains(a.Kind))
+                    .OrderByDescending(a => a.Id)
+                    .Select(a => new { a.Kind, a.Text, a.CreatedAtUtc })
+                    .FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var items = rows.Take(FollowUpRules.MaxItems).Select(r => new FollowUpItemDto(
+            r.Id, r.Number, r.BusinessName, r.ContactName, r.Mobile, r.City, r.AssignedTo, r.Status.ToString(), r.Date, r.Version,
+            r.Last is null ? null : new LastActivityDto(r.Last.Kind.ToString(), OneLine(r.Last.Text), r.Last.CreatedAtUtc)));
+        return new FollowUpsDto(today, [.. items], rows.Count > FollowUpRules.MaxItems);
+    }
+
+    public async Task<FollowUpOptionsDto> FollowUpOptionsAsync(CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var canPick = me.ScopeFor(Permissions.FollowUps) != DataScope.Own;
+        var people = canPick
+            ? await db.Users.AsNoTracking()
+                .Where(u => u.CompanyId == db.CurrentCompanyId && !u.IsSuperAdmin && u.IsActive)
+                .OrderBy(u => u.FullName)
+                .Select(u => new OptionDto(u.Id, u.FullName))
+                .ToListAsync(cancellationToken).ConfigureAwait(false)
+            : [];
+        var names = await StatusNamesAsync(cancellationToken).ConfigureAwait(false);
+        var statuses = Enum.GetValues<LeadStatus>()
+            .Select(s => new StatusOptionDto(s.ToString(), names.GetValueOrDefault(s.ToString(), s.ToString()), Lead.IsOpenStatus(s), Lead.CanSetByHand(s)))
+            .ToList();
+        return new FollowUpOptionsDto(
+            people,
+            canPick,
+            statuses,
+            await ListItemsAsync(MasterList.LostReason, cancellationToken).ConfigureAwait(false),
+            await FollowUpRequiredAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+    public async Task FollowUpDoneAsync(long id, FollowUpDoneRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var lead = await db.Leads.WithinScope(me, Permissions.FollowUps).SingleOrDefaultAsync(l => l.Id == id, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That lead was not found.");
+        Concurrency.Expect(db, lead, request.Version);
+        if (!lead.IsOpen)
+        {
+            throw new BusinessRuleException("This lead is closed. Open it again from the lead page first.");
+        }
+
+        if (!Enum.TryParse<ActivityKind>(request.Kind, ignoreCase: true, out var kind) || !ActivityEntry.IsTyped(kind))
+        {
+            throw new InputValidationException("kind", "Choose call, visit, WhatsApp or note.");
+        }
+
+        var to = string.IsNullOrWhiteSpace(request.Status) ? lead.Status : ParseStatus(request.Status, "status");
+        if (to != lead.Status && !Lead.CanSetByHand(to))
+        {
+            throw new InputValidationException("status", "A lead becomes Won when it is converted to a customer.");
+        }
+
+        // Check everything before changing anything. A done follow-up always needs a new date (today or later) while open.
+        var reason = to == lead.Status ? null : await LostReasonNameAsync(to, request.LostReasonId, cancellationToken).ConfigureAwait(false);
+        if (Lead.IsOpenStatus(to))
+        {
+            await CheckFollowUpAsync(request.NextFollowUpDate, null, cancellationToken).ConfigureAwait(false);
+        }
+
+        activity.Add(Lead.RecordKey, lead.Id, kind, request.Text.Trim());
+        if (to != lead.Status)
+        {
+            await ApplyStatusAsync(lead, to, request.LostReasonId, reason, null, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (lead.IsOpen)
+        {
+            DomainRules.Apply(() => lead.SetNextFollowUp(request.NextFollowUpDate));
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The lost reason's name when the new status is Lost (an active "Lost reasons" item), else null.</summary>
+    private async Task<string?> LostReasonNameAsync(LeadStatus to, long? lostReasonId, CancellationToken cancellationToken) =>
+        to != LeadStatus.Lost
+            ? null
+            : await db.MasterItems.AsNoTracking()
+                .Where(m => m.Id == lostReasonId && m.List == MasterList.LostReason && m.IsActive)
+                .Select(m => m.Name).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+              ?? throw new InputValidationException("lostReasonId", "Choose why the lead was lost.");
+
+    /// <summary>Changes the status and adds its Activity line ("Contacted → Lost (No reply)"); the caller saves.</summary>
+    private async Task ApplyStatusAsync(Lead lead, LeadStatus to, long? lostReasonId, string? reason, DateOnly? nextFollowUpDate, CancellationToken cancellationToken)
+    {
+        var names = await StatusNamesAsync(cancellationToken).ConfigureAwait(false);
+        var from = lead.Status;
+        DomainRules.Apply(() => lead.ChangeStatus(to, lostReasonId, nextFollowUpDate, clock.UtcNow));
+        var text = $"{names[from.ToString()]} → {names[to.ToString()]}" + (reason is null ? string.Empty : $" ({reason})");
+        activity.Add(Lead.RecordKey, lead.Id, ActivityKind.StatusChange, text);
+    }
+
+    /// <summary>The first line of a note, cut to fit one line on a card.</summary>
+    private static string OneLine(string text)
+    {
+        var line = text.ReplaceLineEndings(" ").Trim();
+        return line.Length <= FollowUpRules.LastNoteLength ? line : string.Concat(line.AsSpan(0, FollowUpRules.LastNoteLength - 1).TrimEnd(), "…");
     }
 
     public async Task DeleteAsync(long id, CancellationToken cancellationToken)

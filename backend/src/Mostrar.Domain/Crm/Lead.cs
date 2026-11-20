@@ -121,6 +121,17 @@ public class Lead : BranchEntity, IAssignable
         NextFollowUpDate = IsOpen ? nextFollowUpDate : null;
     }
 
+    /// <summary>A follow-up was done (task 1.3): the open lead gets its next date (or none, when Settings allows).</summary>
+    public void SetNextFollowUp(DateOnly? date)
+    {
+        if (!IsOpen)
+        {
+            throw new ArgumentException("This lead is closed; it has no follow-ups.", nameof(date));
+        }
+
+        NextFollowUpDate = date;
+    }
+
     /// <summary>
     /// The one place a lead's status changes (CLAUDE.md "Status changes"). Lost needs a reason; a Won lead stays Won;
     /// closing clears the follow-up date, reopening sets it.

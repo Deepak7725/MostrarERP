@@ -136,6 +136,14 @@ public interface ILeadService
 
     /// <summary>Only while the lead is New (decided 20 Nov 2026); the row is hidden, never erased.</summary>
     Task DeleteAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>My follow-ups (task 1.3): open leads due up to 7 days ahead, oldest date first, within the Follow-ups scope.</summary>
+    Task<FollowUpsDto> FollowUpsAsync(long? assignedToId, CancellationToken cancellationToken);
+
+    Task<FollowUpOptionsDto> FollowUpOptionsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Logs what happened, changes the status if asked and sets the next date, in one save.</summary>
+    Task FollowUpDoneAsync(long id, FollowUpDoneRequest request, CancellationToken cancellationToken);
 }
 
 public sealed class SaveLeadRequestValidator : AbstractValidator<SaveLeadRequest>

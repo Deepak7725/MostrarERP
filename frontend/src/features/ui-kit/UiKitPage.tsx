@@ -1,8 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Download, IndianRupee, Pencil, Plus, Send, ShoppingCart, TriangleExclamationPoint, Users } from 'lucide-react'
 import {
+  activityKind,
   Badge,
   Button,
+  ChoiceChips,
+  TYPED_KINDS,
+  type TypedActivityKind,
   Card,
   CardBody,
   CardHeader,
@@ -82,6 +86,13 @@ const STATUS_MAP: Array<[BadgeVariant, string[]]> = [
 ]
 
 /** Section wrapper with a display-font heading. */
+/** Choice chips sample: the "How" row of the Follow-up done box (task 1.3). */
+function ChipsDemo() {
+  const [kind, setKind] = useState<TypedActivityKind>('Visit')
+  const options = TYPED_KINDS.map((k) => ({ value: k, label: activityKind(k).label, icon: activityKind(k).icon }))
+  return <ChoiceChips aria-label="How" options={options} value={kind} onChange={setKind} />
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className={styles.section} aria-labelledby={`ui-${title}`}>
@@ -241,6 +252,9 @@ export function UiKitPage() {
             </Field>
             <Field label="Notes" className={styles.full}>
               <Textarea placeholder="Customer wants the gold mirror arch to match the ceiling trim." />
+            </Field>
+            <Field label="How (choice chips: one tap, 2–5 options)" className={styles.full}>
+              <ChipsDemo />
             </Field>
           </CardBody>
         </Card>

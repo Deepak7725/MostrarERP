@@ -120,7 +120,7 @@ public sealed record ActivityEntryDto(long Id, string Kind, string Text, DateTim
 
 public sealed record ActivityPageDto(IReadOnlyList<ActivityEntryDto> Items, int Total, bool CanAdd);
 
-/// <summary>A note or call typed by a person. Kind is "Note" or "Call".</summary>
+/// <summary>A line typed by a person. Kind is "Call", "Visit", "WhatsApp" or "Note".</summary>
 public sealed record AddActivityRequest(string Kind, string Text);
 
 public interface IActivityService
@@ -147,7 +147,7 @@ public sealed class AddActivityRequestValidator : AbstractValidator<AddActivityR
     {
         RuleFor(x => x.Kind)
             .Must(k => Enum.TryParse<ActivityKind>(k, ignoreCase: true, out var kind) && ActivityEntry.IsTyped(kind))
-            .WithMessage("Choose note or call.");
+            .WithMessage("Choose call, visit, WhatsApp or note.");
         RuleFor(x => x.Text).NotEmpty().WithMessage("Write the note.")
             .MaximumLength(ActivityEntry.TextMaxLength).WithMessage($"Keep it under {ActivityEntry.TextMaxLength} characters.");
     }

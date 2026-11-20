@@ -10,6 +10,7 @@ const System = lazy(() => import('../features/system/SystemPage').then((m) => ({
 const Leads = lazy(() => import('../features/crm/LeadsPage').then((m) => ({ default: m.LeadsPage })))
 const Lead = lazy(() => import('../features/crm/LeadPage').then((m) => ({ default: m.LeadPage })))
 const LeadForm = lazy(() => import('../features/crm/LeadFormPage').then((m) => ({ default: m.LeadFormPage })))
+const FollowUps = lazy(() => import('../features/crm/FollowUpsPage').then((m) => ({ default: m.FollowUpsPage })))
 const ChangePassword = lazy(() => import('../features/auth/ChangePasswordPage').then((m) => ({ default: m.ChangePasswordPage })))
 
 /** The component showcase; the shell stays visible while it loads. */
@@ -60,6 +61,15 @@ export function LeadFormRoute() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <LeadForm />
+    </Suspense>
+  )
+}
+
+/** My follow-ups (task 1.3). */
+export function FollowUpsRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <FollowUps />
     </Suspense>
   )
 }

@@ -1,5 +1,5 @@
 import { apiFetch, downloadFile } from '../api/http'
-import type { ActivityItem, AttachmentItem } from '../ui'
+import type { ActivityItem, AttachmentItem, TypedActivityKind } from '../ui'
 
 /**
  * Attachments and Activity of any main record (spec §0 "Detail pages", task 1.1). `type` is the record type key
@@ -41,5 +41,5 @@ export const deleteAttachment = (attachmentId: number) => apiFetch<void>(`/api/a
 export const getActivity = (type: string, id: number, take: number, signal?: AbortSignal) =>
   apiFetch<ActivityPage>(`${base(type, id)}/activity?take=${take}`, { signal })
 
-export const addActivity = (type: string, id: number, kind: 'Note' | 'Call', text: string) =>
+export const addActivity = (type: string, id: number, kind: TypedActivityKind, text: string) =>
   apiFetch<ActivityItem>(`${base(type, id)}/activity`, { body: { kind, text } })

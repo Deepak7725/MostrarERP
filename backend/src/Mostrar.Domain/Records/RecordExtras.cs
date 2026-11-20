@@ -53,11 +53,16 @@ public class Attachment : CompanyEntity
     }
 }
 
-/// <summary>What an Activity line is. Notes and calls are typed by people; the others are written by the app.</summary>
+/// <summary>
+/// What an Activity line is. Notes, calls, visits and WhatsApp messages are typed by people (Visit and WhatsApp added
+/// in task 1.3, 20 Nov 2026); the others are written by the app.
+/// </summary>
 public enum ActivityKind
 {
     Note = 1,
     Call = 2,
+    Visit = 3,
+    WhatsApp = 4,
     StatusChange = 10,
     FileAdded = 11,
     FileRemoved = 12,
@@ -97,6 +102,6 @@ public class ActivityEntry : CompanyEntity
         Text = TextRules.Required(text, TextMaxLength, nameof(text));
     }
 
-    /// <summary>Notes and calls are typed by people; the other kinds are only written by the app.</summary>
-    public static bool IsTyped(ActivityKind kind) => kind is ActivityKind.Note or ActivityKind.Call;
+    /// <summary>Notes, calls, visits and WhatsApp messages are typed by people; the other kinds are only written by the app.</summary>
+    public static bool IsTyped(ActivityKind kind) => kind is ActivityKind.Note or ActivityKind.Call or ActivityKind.Visit or ActivityKind.WhatsApp;
 }

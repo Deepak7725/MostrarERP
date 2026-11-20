@@ -206,14 +206,14 @@ Status changes (decided 20 Nov 2026): **mostly automatic**. By hand: Contacted, 
 | Payment terms (days), Credit limit | Used for due dates and warnings |
 | Tags, Notes, Active | |
 
-**Activity**: type (Call, Visit, WhatsApp, Meeting, Email, Note), date and time, notes, linked lead/customer/document, done by.
+**Activity**: type (Call, Visit, WhatsApp, Note), date and time, notes, linked lead/customer/document, done by. Decided 20 Nov 2026 (task 1.3): these four are typed by people (Meeting and Email left out); status changes and files are added by the app.
 
-**Follow-up**: due date and time\*, assigned to\*, purpose, linked lead/customer, status (Open, Done, Missed), outcome note.
+**Follow-up**: decided 20 Nov 2026 (task 1.3): **no separate follow-up record**. A follow-up is the lead's own **Next follow-up date**, looked after by the person the lead is assigned to. Marking it done saves what happened as an Activity line (Call, Visit, WhatsApp or Note), can change the status (Lost asks a reason and needs no date) and sets the next date (today or later), all in one save. Due times, purposes and Open/Done/Missed are left out. Rights come from the "Follow-ups" permission row: View to see the page, Edit to mark done.
 
 ### Screens
 1. **Leads**: one list (decided 20 Nov 2026: **no board view** for now; open leads by default, a status filter for the rest, overdue follow-up dates in red). A board can be added later if the team asks.
 2. **Lead detail**: summary, activity timeline, follow-ups, quotations, and a **Convert to customer** button.
-3. **My follow-ups**: Today, Overdue, Upcoming. One tap marks a follow-up done and asks for the next one.
+3. **My follow-ups** (`/follow-ups`, phone first): open leads due up to **7 days** ahead in three groups, **Overdue** (red, with days late), **Today** and **Next 7 days**. Each card: showroom, lead no., contact, mobile, status, date, the last call/visit/WhatsApp/note in one line, and **Call** (dialler), **WhatsApp** (opens a chat) and **Done** buttons. A Salesperson sees their own; people who see more (Owner) see everyone's with a **Person** filter. **Done** opens the box described under Follow-up; the same **Follow-up done** button is on the lead page. Leads due later stay in the Leads list (no export on this page).
 4. **Customers**: list.
 5. **Customer 360**: details, contacts, showrooms, and tabs for activities, quotations, orders, invoices, payments and outstanding.
 
