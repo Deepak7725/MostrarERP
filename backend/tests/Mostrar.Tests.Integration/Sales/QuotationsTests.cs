@@ -279,6 +279,75 @@ public class QuotationsTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(Uri($"/{QuotationLinks.PublicPath}{new string('x', 43)}"))).StatusCode);
     }
 
+    /// <summary>Task 1.10 "Done when": Rev A → changes asked → Rev B → approved, and the quotation shows the approved design.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Design_revisions_go_from_Rev_A_to_an_approved_Rev_B(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        using var accounts = await SignInAsync(api, s.Company.Accounts);
+        var bust = await ProductAsync(owner, s, "BUST-1", 3200m);
+        var customer = await CustomerAsync(owner, "Lakshmi Jewellers");
+        var q = await SendAsync<QuotationDto>(owner, HttpMethod.Post, "/api/quotations",
+            Request(s, customer.Id, null, "32", [ProductLine(bust.Variants[0].Id, 4, 0m)], []));
+        var path = $"/api/quotations/{q.Id}/designs";
+
+        // Rev A: In design → sent for approval → the customer asks for changes.
+        var a = await SendAsync<QuotationDesignDto>(owner, HttpMethod.Post, path, new { });
+        Assert.Equal(("A", "InDesign"), (a.Revision, a.Status));
+        var sentA = await SendAsync<QuotationDesignDto>(owner, HttpMethod.Post, $"{path}/{a.Id}/send", new QuotationDesignActionRequest(null, null, null, a.Version));
+        Assert.Equal("SentForApproval", sentA.Status);
+        Assert.Equal(Today, sentA.SentOn);
+        Assert.False(sentA.CanDelete);
+        var changesA = await SendAsync<QuotationDesignDto>(owner, HttpMethod.Post, $"{path}/{a.Id}/ask-changes", new QuotationDesignActionRequest("Make the stand taller", null, null, sentA.Version));
+        Assert.Equal(("ChangesAsked", "Make the stand taller"), (changesA.Status, changesA.Feedback));
+
+        // Rev B: approving needs a name; the approval is kept; a stale version is refused.
+        var b = await SendAsync<QuotationDesignDto>(owner, HttpMethod.Post, path, new { });
+        Assert.Equal("B", b.Revision);
+        var sentB = await SendAsync<QuotationDesignDto>(owner, HttpMethod.Post, $"{path}/{b.Id}/send", new QuotationDesignActionRequest(null, null, null, b.Version));
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync(Uri($"{path}/{b.Id}/approve"), new QuotationDesignActionRequest(null, " ", null, sentB.Version))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsJsonAsync(Uri($"{path}/{b.Id}/approve"), new QuotationDesignActionRequest(null, "Lakshmi", null, b.Version))).StatusCode);
+        var approvedB = await SendAsync<QuotationDesignDto>(owner, HttpMethod.Post, $"{path}/{b.Id}/approve", new QuotationDesignActionRequest(null, "Lakshmi", Today, sentB.Version));
+        Assert.Equal(("Approved", "Lakshmi", (DateOnly?)Today), (approvedB.Status, approvedB.ApprovedBy, approvedB.ApprovedOn));
+
+        // The panel lists newest first with the customer's contacts; Rev A cannot be approved from "Changes asked".
+        var list = (await owner.GetFromJsonAsync<QuotationDesignListDto>(Uri(path)))!;
+        Assert.Equal(["B", "A"], list.Items.Select(d => d.Revision));
+        Assert.Contains("Mr Suresh Menon", list.ContactNames);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"{path}/{a.Id}/approve"), new QuotationDesignActionRequest(null, "Lakshmi", null, changesA.Version))).StatusCode);
+
+        // The approved design prints on the PDF; un-approving takes it away again (and a revised version shares the panel).
+        using (var pdf = await owner.GetAsync(Uri($"/api/quotations/{q.Id}/pdf")))
+        {
+            Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+        }
+
+        var unapproved = await SendAsync<QuotationDesignDto>(owner, HttpMethod.Post, $"{path}/{b.Id}/unapprove", new QuotationDesignActionRequest(null, null, null, approvedB.Version));
+        Assert.Equal(("SentForApproval", (string?)null), (unapproved.Status, unapproved.ApprovedBy));
+
+        // A never-sent revision can be deleted; its letter is not reused.
+        var c = await SendAsync<QuotationDesignDto>(owner, HttpMethod.Post, path, new { });
+        Assert.Equal("C", c.Revision);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(Uri($"{path}/{c.Id}"))).StatusCode);
+        Assert.Equal("D", (await SendAsync<QuotationDesignDto>(owner, HttpMethod.Post, path, new { })).Revision);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.DeleteAsync(Uri($"{path}/{a.Id}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.DeleteAsync(Uri($"/api/quotations/{q.Id}"))).StatusCode); // revisions first
+
+        // Rights: Accounts can look but not change; a Salesperson cannot see the Owner's quotation.
+        Assert.Equal(HttpStatusCode.OK, (await accounts.GetAsync(Uri(path))).StatusCode);
+        Assert.False((await accounts.GetFromJsonAsync<QuotationDesignListDto>(Uri(path)))!.CanEdit);
+        Assert.Equal(HttpStatusCode.Forbidden, (await accounts.PostAsJsonAsync(Uri(path), new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync(Uri(path))).StatusCode);
+
+        // The story is in the quotation's Activity.
+        var lines = (await owner.GetFromJsonAsync<ActivityPageDto>(Uri($"/api/records/quotation/{q.Id}/activity")))!.Items.Select(x => x.Text).ToList();
+        Assert.Contains("Design Rev A: In design → Sent for approval", lines);
+        Assert.Contains(lines, t => t.StartsWith("Design Rev B: Sent for approval → Approved (by Lakshmi", StringComparison.Ordinal));
+    }
+
     // ---- helpers ----
 
     private sealed record Setup(TestCompany Company, long Category, long Nos, long Hsn, long Gst);

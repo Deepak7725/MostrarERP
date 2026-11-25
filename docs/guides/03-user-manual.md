@@ -838,6 +838,28 @@ On a phone each line becomes a card and the page stacks:
 
 ![What the customer sees on an old link](images/quotations-9-link-replaced.jpg)
 
+### Design revisions
+
+A customer rarely approves the first design. The **Design revisions** card on the quotation page keeps every try: **Rev A**, **Rev B**, **Rev C**… with the pictures, what the customer said and the final approval. The revisions belong to the quotation **number**, so v1, v2 and v3 of QT/0001 all show the same card (a new price does not start the design again).
+
+![The Design revisions card](images/quotations-10-design-panel.jpg)
+
+1. Click **Add revision**. The next letter is given by itself, with the status **In design**.
+2. Click **Files** on the revision and add the renders (JPG, PNG or WebP) and PDFs. The first picture becomes the thumbnail.
+3. When you show it to the customer, click **Sent for approval**. Today's date is kept as the sent date.
+4. If the customer wants changes, click **Changes asked** and write what they said. Then add the next revision (Rev B) and repeat. Nothing changes by itself: adding Rev B does not close Rev A, so the history stays true.
+5. When the customer says yes, click **Approved**, choose who approved (the customer's contacts are listed; **Someone else…** lets you type a name) and the date, then **Approve**.
+
+![Approving a revision](images/quotations-11-approve-design.jpg)
+
+- The approved revision has a green frame, and a green line at the top of the quotation says "Design Rev B is approved by … on …". The **PDF** prints it as a **Design** row (for example "Rev B · approved 25-Nov-2026").
+- Only one revision is approved at a time. Approving Rev C sends an earlier approved Rev B back to **Sent for approval**. **Not approved after all** does the same by hand.
+- **Edit** fixes the sent date and the customer's feedback at any time. A revision that was **never sent** can be deleted (the bin icon); its letter is not used again. A quotation with revisions cannot be deleted until they are.
+- Every step is written in the quotation's **Activity** ("Design Rev B: Sent for approval → Approved (by …)").
+- Who can do this: anyone who can edit quotations (Owner, Salesperson). Accounts can look but not change. The status names can be renamed in **Settings → Workflow → Status names → Design**.
+
+![The PDF with the approved design](images/quotations-12-pdf-design.jpg)
+
 ## Coming next (added here as each task is built)
 
 | Task | What you will be able to do |

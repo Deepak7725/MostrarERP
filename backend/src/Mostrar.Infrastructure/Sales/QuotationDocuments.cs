@@ -150,6 +150,9 @@ internal sealed class QuotationDocuments(
         var salesperson = await db.Users.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(u => u.Id == q.AssignedToId)
             .Select(u => u.FullName).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var party = await PartyAsync(db, q, cancellationToken).ConfigureAwait(false);
+        // Task 1.10: the approved design revision of this quotation number prints as a "Design Rev B" row.
+        var design = await db.QuotationDesigns.AsNoTracking().Where(d => d.QuotationNumber == q.Number && d.Status == DesignStatus.Approved)
+            .Select(d => new { d.Revision, d.ApprovedOn }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var showroom = q.ShowroomId is { } showroomId
             ? await db.CustomerShowrooms.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(s => s.Id == showroomId)
                 .Select(s => new { s.Name, s.AddressLine1, s.AddressLine2, s.City, s.PinCode, s.StateCode })
@@ -205,6 +208,7 @@ internal sealed class QuotationDocuments(
                 ("Date", Pdf.Date(q.QuoteDate)),
                 .. salesperson is null ? Array.Empty<(string, string)>() : [("Salesperson", salesperson)],
                 ("Place of supply", StateLabel(q.PlaceOfSupply)),
+                .. design is null ? Array.Empty<(string, string)>() : [("Design", $"Rev {design.Revision}" + (design.ApprovedOn is { } on ? $" · approved {Pdf.Date(on)}" : string.Empty))],
             ],
             [.. lines.Select(l => PrintLineOf(l, items))],
             totals,

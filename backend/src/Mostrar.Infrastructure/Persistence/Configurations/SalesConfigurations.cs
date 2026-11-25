@@ -44,7 +44,21 @@ internal sealed class QuotationConfiguration : IEntityTypeConfiguration<Quotatio
     }
 }
 
-internal sealed class QuotationLineConfiguration : IEntityTypeConfiguration<QuotationLine>
+internal sealed class QuotationDesignConfiguration : IEntityTypeConfiguration<QuotationDesign>
+{
+    public void Configure(EntityTypeBuilder<QuotationDesign> builder)
+    {
+        builder.Property(x => x.QuotationNumber).HasMaxLength(Quotation.NumberMaxLength).IsRequired();
+        builder.Property(x => x.Revision).HasMaxLength(QuotationDesign.LetterMaxLength).IsRequired();
+        builder.Property(x => x.Feedback).HasMaxLength(QuotationDesign.FeedbackMaxLength);
+        builder.Property(x => x.ApprovedBy).HasMaxLength(QuotationDesign.ApprovedByMaxLength);
+
+        // A revision letter is never reused for a quotation number, even after a delete.
+        builder.HasIndex(x => new { x.CompanyId, x.QuotationNumber, x.Revision }).IsUnique();
+    }
+}
+
+internal sealed class QuotationLineConfiguration: IEntityTypeConfiguration<QuotationLine>
 {
     public void Configure(EntityTypeBuilder<QuotationLine> builder)
     {

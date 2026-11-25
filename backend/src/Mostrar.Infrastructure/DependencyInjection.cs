@@ -116,6 +116,8 @@ public static class DependencyInjection
         services.AddScoped<Application.Sales.IQuotationService, Sales.QuotationService>();
         services.AddScoped<Application.Sales.IQuotationDocuments, Sales.QuotationDocuments>();
         services.AddScoped<Application.Records.IRecordType, Sales.QuotationRecordType>();
+        services.AddScoped<Application.Sales.IQuotationDesignService, Sales.QuotationDesignService>(); // design revisions (task 1.10)
+        services.AddScoped<Application.Records.IRecordType, Sales.QuotationDesignRecordType>();
         services.AddScoped<IGlobalSearchProvider, Sales.QuotationSearchProvider>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Catalogue.ProductVariant>, Sales.QuotationsUseVariants>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>, Sales.QuotationsUseListItems>();

@@ -370,6 +370,11 @@ internal sealed class QuotationService(
             throw new BusinessRuleException("Only a Draft that was never sent (version 1) can be deleted.");
         }
 
+        if (await db.QuotationDesigns.AnyAsync(d => d.QuotationNumber == quotation.Number, cancellationToken).ConfigureAwait(false))
+        {
+            throw new BusinessRuleException("Delete the design revisions first.");
+        }
+
         db.QuotationLines.RemoveRange(await db.QuotationLines.Where(l => l.QuotationId == id).ToListAsync(cancellationToken).ConfigureAwait(false));
         db.Quotations.Remove(quotation); // soft delete: hidden, never erased; the number is not given again
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

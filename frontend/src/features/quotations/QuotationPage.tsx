@@ -18,6 +18,8 @@ import {
   actOnQuotation, deleteQuotation, docNo, downloadQuotationPdf, getQuotation, getQuotationOptions, QUOTATION_OPTIONS_KEY, quotationKey, QUOTATIONS_KEY, STATUS_BADGE,
   statusName, type Quotation, type QuotationAction, type QuotationLine, type QuotationTotals,
 } from './quotationsApi'
+import { DesignPanel } from './DesignPanel'
+import { approvedDesign, designsKey, getDesigns } from './designsApi'
 import { SendDialog, type SendChannel } from './SendDialog'
 import styles from './Quotations.module.css'
 
@@ -36,10 +38,12 @@ export function QuotationPage() {
   const [sending, setSending] = useState<SendChannel | null>(null)
   const { data: q, isError } = useQuery({ queryKey: quotationKey(id), queryFn: ({ signal }) => getQuotation(id, signal) })
   const { data: options } = useQuery({ queryKey: QUOTATION_OPTIONS_KEY, queryFn: ({ signal }) => getQuotationOptions(signal) })
+  const { data: designs } = useQuery({ queryKey: designsKey(id), queryFn: ({ signal }) => getDesigns(id, signal) })
 
   if (isError) return <State kind="error" title="Could not open this quotation" description="It may have been deleted, or you may not have access to it." />
   if (!q || !options) return <PageSkeleton />
 
+  const approved = approvedDesign(designs)
   const name = (key: string) => statusName(options, key)
   const step = STEPS.indexOf(q.status === 'PendingApproval' ? 'Draft' : (q.status as (typeof STEPS)[number]))
 
@@ -158,6 +162,11 @@ export function QuotationPage() {
           <Notice tone="info">A discount of {q.totals.highestDiscountPercent}% is above your limit, so it goes to the Owner for approval first.</Notice>
         )}
         {q.rejectedReason && q.status === 'Rejected' && <Notice tone="bad">Customer said no: {q.rejectedReason}</Notice>}
+        {approved && (
+          <Notice tone="ok">
+            Design Rev {approved.revision} is approved{approved.approvedBy ? ` by ${approved.approvedBy}` : ''}{approved.approvedOn ? ` on ${formatDate(approved.approvedOn)}` : ''}.
+          </Notice>
+        )}
         <Card>
           <CardHeader title="Lines" />
           <CardBody>
@@ -167,6 +176,7 @@ export function QuotationPage() {
         <DetailLayout
           main={
             <div className={styles.stack}>
+              <DesignPanel quotationId={q.id} />
               <Card>
                 <CardBody>
                   <Tabs defaultValue="activity">
