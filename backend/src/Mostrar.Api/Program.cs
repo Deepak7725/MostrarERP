@@ -42,7 +42,13 @@ builder.Services.AddRateLimiter(options =>
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
     options.AddSignInLimit(builder.Configuration);
+    options.AddWebsiteEnquiryLimit(builder.Configuration);
 });
+
+// CORS only for the website's Enquiry form (task 1.5): any site may post to that one endpoint, without cookies.
+// The ERP's own pages are same-site and need no CORS.
+builder.Services.AddCors(options => options.AddPolicy(PublicEnquiriesController.CorsPolicy, policy =>
+    policy.AllowAnyOrigin().WithMethods("POST").WithHeaders("Content-Type", WebsiteKeyHandler.Header)));
 
 // Cost fields ([CostField]) are left out of responses for users without See cost (task 0.6).
 builder.Services
@@ -87,6 +93,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
     SuppressDiagnosticsCallback = context => context.ExceptionHandledBy == Microsoft.AspNetCore.Diagnostics.ExceptionHandledType.ExceptionHandlerService,
 });
 app.UseStatusCodePages();
+app.UseCors(); // before the rate limit, so a browser's pre-check (OPTIONS) doesn't use up an enquiry
 app.UseRateLimiter();
 
 app.UseAuthentication();

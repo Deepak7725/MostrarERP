@@ -1,5 +1,5 @@
 import { Navigate, NavLink, useParams } from 'react-router'
-import { Bell, Building, Building2, FileText, Hash, ListChecks, Percent, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
+import { Bell, Building, Building2, FileText, Globe, Hash, ListChecks, Percent, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
 import { Card, PageHeader, State } from '../../shared/ui'
 import { cx } from '../../shared/lib/cx'
 import { can, SCREENS, usePermissions } from '../auth/permissions'
@@ -13,6 +13,7 @@ import { RolesSection } from './RolesSection'
 import { TaxSection } from './TaxSection'
 import { TemplatesSection } from './TemplatesSection'
 import { UsersSection } from './UsersSection'
+import { WebsiteSection } from './WebsiteSection'
 import { WorkflowSection } from './WorkflowSection'
 import styles from './Settings.module.css'
 
@@ -28,6 +29,7 @@ const SECTIONS: Array<{ slug: string; label: string; screen: string; icon: Lucid
   { slug: 'workflow', label: 'Workflow', screen: SCREENS.settingsWorkflow, icon: Workflow },
   { slug: 'templates', label: 'Templates', screen: SCREENS.settingsWorkflow, icon: FileText },
   { slug: 'notifications', label: 'Notifications', screen: SCREENS.settingsWorkflow, icon: Bell },
+  { slug: 'website', label: 'Website', screen: SCREENS.settingsCompany, icon: Globe },
 ]
 
 /**
@@ -46,7 +48,7 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" description="Company, branches, users, numbering, tax, lists, workflow, templates and alerts." />
+      <PageHeader title="Settings" description="Company, branches, users, numbering, tax, lists, workflow, templates, alerts and website." />
       <div className={styles.layout}>
         <nav aria-label="Settings sections" className={styles.sections}>
           {visible.map(({ slug, label, icon: Icon }) => (
@@ -81,6 +83,8 @@ export function SettingsPage() {
             <TemplatesSection />
           ) : current.slug === 'notifications' ? (
             <NotificationsSection />
+          ) : current.slug === 'website' ? (
+            <WebsiteSection />
           ) : (
             <BranchesSection />
           )}

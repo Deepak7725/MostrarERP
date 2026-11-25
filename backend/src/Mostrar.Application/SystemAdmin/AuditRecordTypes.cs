@@ -41,6 +41,7 @@ public static class AuditRecordTypes
         ("Customer", "Customer", "Customers"),
         ("CustomerContact", "Customer contact", "Customers"),
         ("CustomerShowroom", "Customer showroom", "Customers"),
+        ("WebsiteSettings", "Website settings", "Website"),
     ];
 
     private static readonly Dictionary<string, (string Name, string Module)> ByKey =

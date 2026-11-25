@@ -108,7 +108,7 @@ Our team's login sees only the **System** pages (and the component showcase), ne
 
 ---
 
-## 3. Settings: company, branches, users, roles, numbering, tax, lists, workflow, templates and notifications
+## 3. Settings: company, branches, users, roles, numbering, tax, lists, workflow, templates, notifications and website
 
 Open **Settings** in the menu (Admin group). Settings has a list of sections on the left; on a phone the list becomes a row of buttons above the section. You see only the sections your role allows (by default only the Owner sees Settings).
 
@@ -351,6 +351,16 @@ On a phone, each alert shows as a card:
 
 ![Alerts on a phone](images/notifications-3-phone.jpg)
 
+### Website
+Website enquiries: who gets them, and the key the website needs. By default only the Owner sees this section (it uses the **Company and branches** right). More website settings (address, contact details, sections, publishing) are added here with the Website Showcase.
+
+![Settings → Website](images/settings-9-website.jpg)
+
+- **Website leads go to**: the person who gets every lead that comes from the website's Enquiry form. Leave it on **First active Owner** to give them to the Owner. If the person you pick is later switched off, the first active Owner gets the leads instead, so none is lost. Click **Save settings**.
+- **Enquiry key**: click **Make key** once. The website sends this key with every enquiry, so only your website can add leads. **Copy key** copies it; give it to whoever updates the website (see the installation guide, *Connecting the website's Enquiry form*).
+- **Make new key** asks first, then makes a new key. The old key stops working at once, so the website must be given the new one, or its enquiries are refused.
+- **Website form sends to** shows the address the website posts to. It works only once the ERP is on a server the internet can reach.
+
 ### No financial years
 The app has no financial years to set up. Document numbers simply keep counting (INV/0001, INV/0002 …), and reports use **from** and **to** dates that you choose.
 
@@ -534,6 +544,18 @@ A **Salesperson** sees only their own leads. The **Owner** (and anyone whose rol
 - On a phone each lead becomes a card:
 
 ![Leads on a phone](images/leads-6-phone.jpg)
+
+### Leads from your website
+When someone fills the **Enquiry** form on the website, a lead appears here by itself:
+
+![A lead from the website](images/leads-7-website-lead.jpg)
+
+- **Source** is *Website*, the status is *New* and the **next follow-up is today**, so it shows under *Today* in **My follow-ups** (chapter 13).
+- It goes to the person chosen in **Settings → Website** (or the first active Owner).
+- **Showroom** is the store name the visitor typed; if they left it blank, it is their own name, so correct it after the call. **State** is the company's state; **City** is empty (the website asks for "store name and city" in one box).
+- **Notes** hold the project type, the items ticked under *Interested in* and the visitor's details. The **Activity** line *Website enquiry* is by *System*.
+- If the mobile number already has an **open lead**, no second lead is made: the enquiry is added as a note in that lead's Activity, and its follow-up moves to today.
+- If the mobile number belongs to a **customer**, a new lead is made and its notes start with *Existing customer CU/… – name*.
 
 ### Add a lead
 Click **Add lead**.

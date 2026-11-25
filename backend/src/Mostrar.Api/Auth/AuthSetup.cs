@@ -17,6 +17,9 @@ public static class AuthPolicies
 
     /// <summary>Our team only (System screens, task 0.12). Client users get 403.</summary>
     public const string SuperAdmin = "SuperAdmin";
+
+    /// <summary>The website's Enquiry form, signed in with the enquiry key (task 1.5). Accepted only where an endpoint asks for it.</summary>
+    public const string WebsiteKey = "WebsiteKey";
 }
 
 public static class AuthSetup
@@ -34,7 +37,9 @@ public static class AuthSetup
         services.AddSingleton<SigningKeyStore>();
         services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
 
-        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, WebsiteKeyHandler>(WebsiteKeyHandler.SchemeName, null)
+            .AddJwtBearer(options =>
         {
             options.MapInboundClaims = false;
             options.Events = new JwtBearerEvents
@@ -59,6 +64,8 @@ public static class AuthSetup
         services.AddAuthorizationBuilder()
             .AddPolicy(AuthPolicies.SignedIn, signedIn)
             .AddPolicy(AuthPolicies.SuperAdmin, superAdmin)
+            .AddPolicy(AuthPolicies.WebsiteKey, new AuthorizationPolicyBuilder(WebsiteKeyHandler.SchemeName)
+                .RequireAuthenticatedUser().RequireClaim(AuthClaims.CompanyId).Build())
             .SetDefaultPolicy(ready)
             .SetFallbackPolicy(ready);
 
@@ -77,5 +84,15 @@ public static class AuthSetup
         options.AddPolicy(RateLimits.SignIn, context => RateLimitPartition.GetFixedWindowLimiter(
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = perMinute, Window = TimeSpan.FromMinutes(1) }));
+    }
+
+    /// <summary>Website enquiries (task 1.5): 10 an hour per address (Website:EnquiriesPerHour). The form is public, so this keeps floods out.</summary>
+    public static void AddWebsiteEnquiryLimit(this Microsoft.AspNetCore.RateLimiting.RateLimiterOptions options, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var perHour = configuration.GetValue("Website:EnquiriesPerHour", 10);
+        options.AddPolicy(RateLimits.WebsiteEnquiry, context => RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = perHour, Window = TimeSpan.FromHours(1) }));
     }
 }

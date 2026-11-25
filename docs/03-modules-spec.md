@@ -162,8 +162,10 @@ Each item has a name\*, code, sort order and active flag. Items in use cannot be
 | Publish method\* | **Push to Netlify** (default) or **Live feed** |
 | Netlify site ID and access token | Super Admin only; the token is stored encrypted and never shown again after saving |
 | Live feed allowed origins | Website addresses allowed to read the feed (CORS) |
-| Enquiry owner | Default user (or round-robin) for website leads |
-| Website enquiry API key | Generated here; used by the website form (task 1.5) |
+| Website leads go to | One person (decided 25 Nov 2026: **no round-robin**). None chosen, or switched off = the first active Owner |
+| Enquiry key | Made here (**Make key** / **Make new key**, which stops the old key at once), shown with **Copy key**; the website form sends it (task 1.5). Shown, not hidden, because it sits in the website's public page anyway; kept out of the audit log |
+
+Decided 25 Nov 2026 (task 1.5): **Settings → Website** starts with only the two enquiry rows above and uses the **Company and branches** permission row (Owner only by default), so it keeps working when the optional Website showcase module is off. Task 1.12 adds the other rows to the same page.
 
 **2.13 Site designer**: colour and material palette (used by every surface), unit types with starting sizes, themes, prop library and prop builder, backdrop library (with pricing method), extra charges list (name, default amount or %, GST, HSN/SAC), shared 3D link validity, walk-mode eye height. Details: [06-site-designer.md](06-site-designer.md) §10.
 
@@ -221,7 +223,7 @@ Decided 25 Nov 2026 (task 1.4): payment terms and notes are kept; **credit limit
 6. **Convert to customer** (`/leads/:id/convert`, the **Convert to customer** button on an open or Lost lead): the customer form **pre-filled from the lead** (business name, city, state, salesperson, notes; the lead's contact and mobile become the first contact; the first showroom is ticked with the lead's business name and, when its address is left blank, takes the billing address). Saving creates the customer, contact and showroom and marks the lead **Won** in one save, with an Activity line on both. Needs Leads Edit and Customers Create.
 
 ### Rules
-- Website enquiries create a lead automatically (source = Website, assigned by a round-robin or default-user setting).
+- Website enquiries create a lead automatically (decided 25 Nov 2026, task 1.5): `POST /api/public/enquiries` with the enquiry key, 10 posts an hour per address, a hidden spam-trap box. The lead gets source **Website** (switched on again or added back if it was switched off or deleted), the person from Settings → Website (else the first active Owner), the **company's state**, a **follow-up today**, business name = the store name or else the person's name, and notes = project type, "interested in" ticks and details; an Activity line *Website enquiry* by System. **Same mobile on an open lead:** no new lead, the enquiry becomes a note on that lead and its follow-up moves to today (an overdue date stays). **Mobile of a customer:** a new lead whose notes start *Existing customer CU/… – name*. The website itself is changed only once the ERP is hosted (installation guide has the script).
 - Converting a lead copies its details into a new customer, or **links it to an existing customer** when one of that customer's contacts has the same mobile, or the customer has the same GSTIN. The match is a **warning with a choice** (decided 25 Nov 2026): "Link lead to this customer" or "Create a new customer"; the app never links by itself. A matching customer the person may not see is shown by name but cannot be linked. Either way the lead becomes **Won**, keeps a link to the customer and its follow-up date is cleared; a Won lead cannot be converted again.
 - The same match check warns when **adding a customer** ("Save anyway") and when **adding a lead** (the lead form also checks customers' contacts; "Save anyway"). It never blocks.
 - Confirming the first order for a lead converts it automatically.

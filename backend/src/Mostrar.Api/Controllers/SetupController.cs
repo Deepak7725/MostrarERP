@@ -72,4 +72,6 @@ public static class RateLimits
     public const string Setup = "setup";
 
     public const string SignIn = "sign-in";
+
+    public const string WebsiteEnquiry = "website-enquiry";
 }

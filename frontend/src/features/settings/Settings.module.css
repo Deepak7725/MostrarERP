@@ -329,3 +329,8 @@
   font-size: var(--text-sm);
   font-weight: 500;
 }
+
+/* Keys and addresses that are copied exactly (Settings → Website). */
+.mono {
+  font-family: var(--font-mono);
+}

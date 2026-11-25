@@ -100,6 +100,10 @@ public static class DependencyInjection
         services.AddScoped<Application.Records.IRecordType, Crm.CustomerRecordType>();
         services.AddScoped<IGlobalSearchProvider, Crm.CustomerSearchProvider>();
 
+        // Settings → Website (task 1.5 part) and website enquiries → leads.
+        services.AddScoped<Application.Website.IWebsiteSettingsService, Website.WebsiteSettingsService>();
+        services.AddScoped<Application.Website.IWebsiteEnquiryService, Website.WebsiteEnquiryService>();
+
         services.TryAddSingleton<IClock>(SystemClock.Instance);
         services.TryAddScoped<ICurrentUser>(_ => SystemCurrentUser.Instance);
         services.TryAddSingleton<ITextSearch, TextSearch>();

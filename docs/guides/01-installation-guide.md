@@ -134,6 +134,59 @@ All of these can be changed later in **Settings** (built in later tasks).
 - **Use HTTPS on the live server.** Sign-in cookies are only protected in transit over HTTPS.
 - **Setup is locked.** It cannot be run again from the browser. Changing the database type later is a server task for our team (back up, set up again, move the data).
 
+## Connecting the website's Enquiry form
+
+The Enquiry form on mostrarpack.com can create a lead in the ERP by itself (source *Website*). Do this **once the ERP is on a server the internet can reach** (with HTTPS); until then the website keeps sending enquiries by WhatsApp and email only.
+
+1. In the ERP, the Owner opens **Settings → Website**, picks who gets website leads, clicks **Make key** and then **Copy key**.
+2. Note the address shown under **Website form sends to**, for example `https://erp.mostrarpack.com/api/public/enquiries`.
+3. In the website folder (`E:\MOSTRAR_WEBSITE`), **back up `index.html` first** (the site has no git). Then:
+   - Inside `<form id="enq">`, add a hidden trap box that people never see (spam bots fill it in, and such posts are dropped):
+
+     ```html
+     <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-5000px">
+     ```
+
+   - Add this **classic inline** script before `</body>` (not a module file: the site must also work when opened as a local file). Put the real address and key in the first two lines.
+
+     ```html
+     <script>
+     (function () {
+       var ERP = 'https://erp.mostrarpack.com/api/public/enquiries';
+       var KEY = 'paste-the-enquiry-key-here';
+       var form = document.getElementById('enq');
+       if (!form || !window.fetch) return;
+       function sendToErp() {
+         var f = form.elements;
+         var want = [];
+         form.querySelectorAll('input[name="want"]:checked').forEach(function (c) { want.push(c.value); });
+         fetch(ERP, {
+           method: 'POST',
+           headers: { 'Content-Type': 'application/json', 'X-Api-Key': KEY },
+           body: JSON.stringify({ name: f.name.value, shop: f.shop.value, phone: f.phone.value, type: f.type.value,
+             want: want, msg: f.msg.value, website: f.website.value })
+         }).catch(function () {}); // WhatsApp and email still go out if the ERP can't be reached
+       }
+       form.addEventListener('submit', sendToErp);
+       var mail = document.getElementById('sendMail');
+       if (mail) mail.addEventListener('click', sendToErp);
+     })();
+     </script>
+     ```
+
+4. Deploy the website, send a test enquiry with your own mobile number, and check that it appears in **Leads** with source *Website*. Then mark the test lead Lost (or delete it while it is New).
+
+What the ERP does with each post, and the limits:
+
+| Item | Rule |
+|---|---|
+| Key | Sent in the `X-Api-Key` header. A wrong or missing key gets **401**. **Make new key** in Settings stops the old key at once, so update the website at the same time. |
+| Limit | 10 enquiries an hour from one internet address (setting `Website__EnquiriesPerHour`); more get **429**. Behind a proxy or load balancer, make sure the server sees the visitor's own address. |
+| Answer | **204** when saved (also for spam-trap posts, which are dropped); **400** with field errors when the name or mobile is missing or wrong. |
+| Which sites | Any website may post to this one address (the key decides the company). No cookies are used; nothing else in the ERP is open to other sites. |
+
+---
+
 ## Problems
 
 | You see | Do this |
@@ -143,3 +196,4 @@ All of these can be changed later in **Settings** (built in later tasks).
 | "This database already has users" | Choose a new database name, or an empty database |
 | "Too many attempts" | Wait one minute; setup allows 20 tries a minute |
 | The app shows the dashboard instead of setup | Setup is already done on this server |
+| Website enquiries don't arrive as leads | Check the key in the website matches **Settings → Website** (a new key stops the old one), that the address is right and reachable over HTTPS, and the browser console on the website for a 401/429 answer |
