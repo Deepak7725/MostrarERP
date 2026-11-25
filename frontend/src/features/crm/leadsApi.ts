@@ -42,6 +42,10 @@ export interface Lead {
   createdBy: string | null
   canEdit: boolean
   canDelete: boolean
+  customerId: number | null
+  customerCode: string | null
+  customerName: string | null
+  canConvert: boolean
   version: number
 }
 

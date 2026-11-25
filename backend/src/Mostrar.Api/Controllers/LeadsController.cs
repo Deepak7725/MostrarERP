@@ -78,6 +78,21 @@ public sealed class LeadsController(ILeadService leads) : ControllerBase
         return await leads.ChangeStatusAsync(id, request, cancellationToken);
     }
 
+    /// <summary>Converts the lead to a new or an existing customer and marks it Won (task 1.4).</summary>
+    [HttpPost("{id:long}/convert")]
+    [HasPermission(Permissions.Leads, PermissionActions.Edit)]
+    [HasPermission(Permissions.Customers, PermissionActions.Create)]
+    public async Task<ConvertLeadResultDto> Convert(
+        long id,
+        ConvertLeadRequest request,
+        [FromServices] IValidator<ConvertLeadRequest> validator,
+        [FromServices] ICustomerService customers,
+        CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await customers.ConvertLeadAsync(id, request, cancellationToken);
+    }
+
     [HttpDelete("{id:long}")]
     [HasPermission(Permissions.Leads, PermissionActions.Delete)]
     public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)

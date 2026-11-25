@@ -19,6 +19,7 @@ public enum DocumentType
     PurchaseOrder = 10,
     GoodsReceipt = 11,
     SupplierPayment = 12,
+    Customer = 13,
 }
 
 /// <summary>
@@ -74,6 +75,7 @@ public class NumberSeries : CompanyEntity
         (DocumentType.PurchaseOrder, "PO/{SEQ:4}"),
         (DocumentType.GoodsReceipt, "GRN/{SEQ:4}"),
         (DocumentType.SupplierPayment, "SP/{SEQ:4}"),
+        (DocumentType.Customer, "CU/{SEQ:4}"), // added in task 1.4 (25 Nov 2026)
     ];
 }
 

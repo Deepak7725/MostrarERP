@@ -146,7 +146,7 @@ internal sealed class LeadService(
             statuses,
             CanAssign(me),
             await FollowUpRequiredAsync(cancellationToken).ConfigureAwait(false),
-            await DefaultStateCodeAsync(me, cancellationToken).ConfigureAwait(false));
+            await CrmDefaults.StateCodeAsync(db, me, cancellationToken).ConfigureAwait(false));
     }
 
     public async Task<IReadOnlyList<DuplicateLeadDto>> FindByMobileAsync(string? mobile, long? exceptId, CancellationToken cancellationToken)
@@ -450,19 +450,6 @@ internal sealed class LeadService(
         await db.WorkflowSettings.AsNoTracking().Select(w => (bool?)w.FollowUpRequired).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
         ?? true;
 
-    /// <summary>The person's branch state, else the company's (most enquiries come from nearby).</summary>
-    private async Task<string?> DefaultStateCodeAsync(EffectivePermissions me, CancellationToken cancellationToken)
-    {
-        var branchId = me.UserId is { } userId
-            ? await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.DefaultBranchId).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
-            : null;
-        var branchState = branchId is null
-            ? null
-            : await db.Branches.AsNoTracking().Where(b => b.Id == branchId).Select(b => b.StateCode).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        return branchState
-            ?? await db.Companies.AsNoTracking().Where(c => c.Id == db.CurrentCompanyId).Select(c => c.StateCode).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-    }
-
     /// <summary>A lead source from the list. A switched-off source may stay on a lead that already has it.</summary>
     private async Task CheckSourceAsync(long sourceId, long? currentId, CancellationToken cancellationToken)
     {
@@ -517,6 +504,10 @@ internal sealed class LeadService(
         var items = await db.MasterItems.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking()
             .Where(m => itemIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken).ConfigureAwait(false);
+        var customer = l.CustomerId is { } customerId
+            ? await db.Customers.AsNoTracking().Where(c => c.Id == customerId).Select(c => new { c.Code, c.BusinessName })
+                .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            : null;
         return new LeadDto(
             l.Id,
             l.Number,
@@ -539,6 +530,10 @@ internal sealed class LeadService(
             l.CreatedById is { } c ? people.GetValueOrDefault(c) : null,
             me.Can(Permissions.Leads, PermissionActions.Edit),
             me.Can(Permissions.Leads, PermissionActions.Delete) && l.Status == LeadStatus.New,
+            l.CustomerId,
+            customer?.Code,
+            customer?.BusinessName,
+            l.Status != LeadStatus.Won && me.Can(Permissions.Leads, PermissionActions.Edit) && me.Can(Permissions.Customers, PermissionActions.Create),
             l.Version);
     }
 }

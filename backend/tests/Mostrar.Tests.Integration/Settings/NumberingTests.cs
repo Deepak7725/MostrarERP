@@ -75,7 +75,7 @@ public class NumberingTests(DatabasesFixture databases)
         using var owner = await SignInAsync(api, company.Owner);
 
         var list = (await owner.GetFromJsonAsync<List<NumberSeriesDto>>(Uri("/api/settings/numbering")))!;
-        Assert.Equal(12, list.Count);
+        Assert.Equal(13, list.Count);
         var quotation = list.Single(s => s.Type == "Quotation");
         Assert.Equal("QT/{SEQ:4}", quotation.Format);
         Assert.Equal("QT/0001", Assert.Single(quotation.Counters).NextExample);

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useParams } from 'react-router'
-import { ArrowRightLeft, CalendarCheck, Pencil, Trash2 } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { ArrowRightLeft, CalendarCheck, Pencil, Trash2, UserCheck } from 'lucide-react'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, Notice, PageHeader, Select,
   StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
@@ -50,6 +50,9 @@ export function LeadPage() {
     { label: 'Place', value: [lead.city, stateName(lead.stateCode)].filter(Boolean).join(', ') },
     { label: 'Source', value: lead.source ?? '—' },
     { label: 'Assigned to', value: lead.assignedTo ?? '—' },
+    ...(lead.customerId
+      ? [{ label: 'Customer', value: <Link className={styles.link} to={`/customers/${lead.customerId}`}>{lead.customerCode} · {lead.customerName}</Link> }]
+      : []),
     ...(lead.nextFollowUpDate
       ? [{ label: 'Next follow-up', value: <span className={overdue ? styles.overdue : undefined}>{formatDate(lead.nextFollowUpDate)}{overdue ? ' (overdue)' : ''}</span> }]
       : []),
@@ -71,7 +74,10 @@ export function LeadPage() {
         actions={
           <>
             {canFollowUp && lead.status !== 'Won' && lead.status !== 'Lost' && (
-              <Button variant="primary" icon={<CalendarCheck />} onClick={() => setFollowingUp(true)}>Follow-up done</Button>
+              <Button variant={lead.canConvert ? 'secondary' : 'primary'} icon={<CalendarCheck />} onClick={() => setFollowingUp(true)}>Follow-up done</Button>
+            )}
+            {lead.canConvert && (
+              <Button variant="primary" icon={<UserCheck />} onClick={() => void navigate(`/leads/${lead.id}/convert`)}>Convert to customer</Button>
             )}
             {lead.canEdit && lead.status !== 'Won' && (
               <Button variant="secondary" icon={<ArrowRightLeft />} onClick={() => setChanging(true)}>Change status</Button>
@@ -238,7 +244,7 @@ function ChangeStatusDialog({ lead, options, onClose, onSaved }: {
           </Field>
         )}
         <p className={styles.meta}>
-          {statusName(options, 'Won')} is set when the lead is converted to a customer.
+          {statusName(options, 'Won')} is set when the lead is converted to a customer (the Convert to customer button).
         </p>
       </div>
     </Dialog>

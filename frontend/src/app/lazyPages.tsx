@@ -100,3 +100,41 @@ export function SetupRoute() {
     </Suspense>
   )
 }
+
+/** Customers (task 1.4): list, Customer 360, the add/edit form and the convert-a-lead form, each loaded when opened. */
+const Customers = lazy(() => import('../features/crm/CustomersPage').then((m) => ({ default: m.CustomersPage })))
+const Customer = lazy(() => import('../features/crm/CustomerPage').then((m) => ({ default: m.CustomerPage })))
+const CustomerForm = lazy(() => import('../features/crm/CustomerFormPage').then((m) => ({ default: m.CustomerFormPage })))
+const ConvertLead = lazy(() => import('../features/crm/CustomerFormPage').then((m) => ({ default: m.ConvertLeadPage })))
+
+export function CustomersRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Customers />
+    </Suspense>
+  )
+}
+
+export function CustomerRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Customer />
+    </Suspense>
+  )
+}
+
+export function CustomerFormRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <CustomerForm />
+    </Suspense>
+  )
+}
+
+export function ConvertLeadRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <ConvertLead />
+    </Suspense>
+  )
+}

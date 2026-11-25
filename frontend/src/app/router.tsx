@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import type { RouteHandle } from './shell/TopBar'
 import { ALL_NAV_ITEMS } from './nav'
-import { ChangePasswordRoute, FollowUpsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, SettingsRoute, SetupRoute, SystemRoute, UiKitRoute } from './lazyPages'
+import { ChangePasswordRoute, ConvertLeadRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, SettingsRoute, SetupRoute, SystemRoute, UiKitRoute } from './lazyPages'
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
 import { ComingSoonPage } from '../features/coming-soon/ComingSoonPage'
@@ -32,6 +32,20 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
         { path: 'new', element: gate(<LeadFormRoute />), handle: { crumbs: [item.group, item.label, 'Add'] } satisfies RouteHandle },
         { path: ':id', element: gate(<LeadRoute />), handle },
         { path: ':id/edit', element: gate(<LeadFormRoute />), handle: { crumbs: [item.group, item.label, 'Edit'] } satisfies RouteHandle },
+        { path: ':id/convert', element: gate(<ConvertLeadRoute />), handle: { crumbs: [item.group, item.label, 'Convert to customer'] } satisfies RouteHandle },
+      ],
+    }
+  }
+  // Customers (task 1.4): list, add, Customer 360, edit.
+  if (item.path === '/customers') {
+    const gate = (child: ReactNode) => <ScreenGate item={item}>{child}</ScreenGate>
+    return {
+      path: 'customers',
+      children: [
+        { index: true, element: gate(<CustomersRoute />), handle },
+        { path: 'new', element: gate(<CustomerFormRoute />), handle: { crumbs: [item.group, item.label, 'Add'] } satisfies RouteHandle },
+        { path: ':id', element: gate(<CustomerRoute />), handle },
+        { path: ':id/edit', element: gate(<CustomerFormRoute />), handle: { crumbs: [item.group, item.label, 'Edit'] } satisfies RouteHandle },
       ],
     }
   }

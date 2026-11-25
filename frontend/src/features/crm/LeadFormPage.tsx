@@ -14,6 +14,7 @@ import {
   createLead, findLeadsByMobile, getLead, getLeadOptions, LEAD_OPTIONS_KEY, leadKey, LEADS_KEY, updateLead,
   type DuplicateLead, type Lead, type LeadInput, type LeadOptions,
 } from './leadsApi'
+import { findCustomerMatches, type CustomerMatch } from './customersApi'
 import { leadSchema, type LeadValues } from './leadSchema'
 import styles from './Leads.module.css'
 
@@ -39,7 +40,7 @@ function LeadForm({ lead, options }: { lead: Lead | null; options: LeadOptions }
   const toast = useToast()
   const session = useSession()
   const [problem, setProblem] = useState<string | null>(null)
-  const [duplicates, setDuplicates] = useState<{ found: DuplicateLead[]; values: LeadValues } | null>(null)
+  const [duplicates, setDuplicates] = useState<{ found: DuplicateLead[]; customers: CustomerMatch[]; values: LeadValues } | null>(null)
   const isOpen = !lead || options.statuses.find((s) => s.key === lead.status)?.isOpen !== false
   const form = useForm<LeadValues>({
     resolver: zodResolver(leadSchema({ followUpRequired: options.followUpRequired && isOpen, savedFollowUp: lead?.nextFollowUpDate ?? null })),
@@ -90,12 +91,15 @@ function LeadForm({ lead, options }: { lead: Lead | null; options: LeadOptions }
     }
   }
 
-  // A mobile number already on another lead is a warning, never a block (decided 19 Nov 2026).
+  // A mobile number already on another lead or on a customer's contact is a warning, never a block (19 and 25 Nov 2026).
   const submit = form.handleSubmit(async (v) => {
     if (!lead || v.mobile.replace(/\D/g, '').slice(-10) !== lead.mobile) {
-      const found = await findLeadsByMobile(v.mobile, lead?.id ?? null).catch(() => [])
-      if (found.length > 0) {
-        setDuplicates({ found, values: v })
+      const [found, customers] = await Promise.all([
+        findLeadsByMobile(v.mobile, lead?.id ?? null).catch(() => []),
+        findCustomerMatches(v.mobile, '').catch(() => []), // no right to see customers: nothing to warn about
+      ])
+      if (found.length > 0 || customers.length > 0) {
+        setDuplicates({ found, customers, values: v })
         return
       }
     }
@@ -178,8 +182,8 @@ function LeadForm({ lead, options }: { lead: Lead | null; options: LeadOptions }
         <Dialog
           open
           onOpenChange={(open) => !open && setDuplicates(null)}
-          title="This mobile number is already on a lead"
-          description="Check it is not the same enquiry. You can still save."
+          title={duplicates.customers.length > 0 ? 'This mobile number is already in use' : 'This mobile number is already on a lead'}
+          description="Check it is not the same enquiry or customer. You can still save."
           footer={
             <>
               <Button variant="ghost" onClick={() => setDuplicates(null)}>Go back</Button>
@@ -210,6 +214,21 @@ function LeadForm({ lead, options }: { lead: Lead | null; options: LeadOptions }
                 <span className={styles.meta}>
                   {d.number} · {d.status}
                   {d.assignedTo ? ` · ${d.assignedTo}` : ''}
+                </span>
+              </li>
+            ))}
+            {duplicates.customers.map((c) => (
+              <li key={'c' + c.id}>
+                {c.canOpen ? (
+                  <Link className={styles.link} to={`/customers/${c.id}`} target="_blank" rel="noopener">
+                    {c.businessName}
+                  </Link>
+                ) : (
+                  <strong>{c.businessName}</strong>
+                )}{' '}
+                <span className={styles.meta}>
+                  Customer {c.code}
+                  {c.assignedTo ? ` · ${c.assignedTo}` : ''}
                 </span>
               </li>
             ))}

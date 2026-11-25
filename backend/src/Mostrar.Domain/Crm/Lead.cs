@@ -72,6 +72,9 @@ public class Lead : BranchEntity, IAssignable
     /// <summary>When the lead was last Won or Lost (for reports); null while open.</summary>
     public DateTime? ClosedAtUtc { get; private set; }
 
+    /// <summary>The customer this lead was converted to (task 1.4); set together with the Won status.</summary>
+    public long? CustomerId { get; private set; }
+
     private Lead()
     {
     }
@@ -119,6 +122,22 @@ public class Lead : BranchEntity, IAssignable
         AssignedToId = assignedToId;
         Notes = TextRules.Optional(notes, NotesMaxLength);
         NextFollowUpDate = IsOpen ? nextFollowUpDate : null;
+    }
+
+    /// <summary>Converting to a customer (task 1.4): the only way a lead becomes Won. A Won lead cannot be converted again.</summary>
+    public void ConvertTo(long customerId, DateTime utcNow)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(customerId);
+        if (Status == LeadStatus.Won)
+        {
+            throw new ArgumentException("This lead is already converted to a customer.", nameof(customerId));
+        }
+
+        CustomerId = customerId;
+        Status = LeadStatus.Won;
+        LostReasonId = null;
+        NextFollowUpDate = null;
+        ClosedAtUtc = utcNow;
     }
 
     /// <summary>A follow-up was done (task 1.3): the open lead gets its next date (or none, when Settings allows).</summary>

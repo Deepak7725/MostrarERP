@@ -91,6 +91,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Domain.Crm.Lead> Leads => Set<Domain.Crm.Lead>();
 
+    public DbSet<Domain.Crm.Customer> Customers => Set<Domain.Crm.Customer>();
+
+    public DbSet<Domain.Crm.CustomerContact> CustomerContacts => Set<Domain.Crm.CustomerContact>();
+
+    public DbSet<Domain.Crm.CustomerShowroom> CustomerShowrooms => Set<Domain.Crm.CustomerShowroom>();
+
     /// <summary>Read by the company filter on every query (EF sends it as a parameter).</summary>
     public long? CurrentCompanyId => _currentUser.CompanyId;
 

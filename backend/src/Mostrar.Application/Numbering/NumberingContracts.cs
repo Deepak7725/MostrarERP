@@ -55,6 +55,7 @@ public static class DocumentTypeNames
     public static string Of(DocumentType type) => type switch
     {
         DocumentType.Lead => "Lead",
+        DocumentType.Customer => "Customer",
         DocumentType.ShopDesign => "Shop design",
         DocumentType.Quotation => "Quotation",
         DocumentType.SalesOrder => "Sales order",

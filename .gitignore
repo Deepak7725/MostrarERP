@@ -41,3 +41,6 @@ backend/src/Mostrar.Api/logs/
 
 # Office lock files
 ~$*
+
+# graphify tool output (local knowledge graph, not part of the app)
+graphify-out/

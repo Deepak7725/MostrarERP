@@ -73,6 +73,10 @@ public sealed record LeadDto(
     string? CreatedBy,
     bool CanEdit,
     bool CanDelete,
+    long? CustomerId,
+    string? CustomerCode,
+    string? CustomerName,
+    bool CanConvert,
     int Version);
 
 /// <summary>Add or edit a lead. New leads start as New; the status changes only through <see cref="ChangeLeadStatusRequest"/>.</summary>

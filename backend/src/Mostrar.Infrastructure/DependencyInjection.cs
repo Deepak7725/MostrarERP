@@ -95,6 +95,11 @@ public static class DependencyInjection
         services.AddScoped<IGlobalSearchProvider, Crm.LeadSearchProvider>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>, Crm.LeadsUseListItems>();
 
+        // Customers (task 1.4): service, attachments/activity and top-bar search.
+        services.AddScoped<Application.Crm.ICustomerService, Crm.CustomerService>();
+        services.AddScoped<Application.Records.IRecordType, Crm.CustomerRecordType>();
+        services.AddScoped<IGlobalSearchProvider, Crm.CustomerSearchProvider>();
+
         services.TryAddSingleton<IClock>(SystemClock.Instance);
         services.TryAddScoped<ICurrentUser>(_ => SystemCurrentUser.Instance);
         services.TryAddSingleton<ITextSearch, TextSearch>();

@@ -101,7 +101,7 @@ Default roles created at setup:
 | Website showcase & publish | Full | — | — |
 | See cost | Yes | No | Yes |
 
-**2.5 Numbering**: one row per document type (Lead, Shop design, Quotation, Sales order, Job card, Delivery challan, Invoice, Receipt, Credit note, Purchase order, Goods receipt, Supplier payment).
+**2.5 Numbering**: one row per document type (Lead, Customer, Shop design, Quotation, Sales order, Job card, Delivery challan, Invoice, Receipt, Credit note, Purchase order, Goods receipt, Supplier payment).
 
 | Field | Notes |
 |---|---|
@@ -110,7 +110,7 @@ Default roles created at setup:
 | Format\* | Tokens: `{PREFIX}` `{BR}` `{SEQ:4}`. Example: `QT/{SEQ:4}` gives `QT/0001`. Numbers never restart (no financial years, decided 18 Nov 2026). |
 | Next number\* | Editable only by Owner, never lower than the last used number |
 
-- Decided 19 Nov 2026 (task 0.9): starting formats `LD/ SD/ QT/ SO/ JC/ DC/ INV/ RC/ CN/ PO/ GRN/ SP/` + `{SEQ:4}`, **one series for all branches**. The prefix is typed in the format (no separate Prefix box, no `{PREFIX}` token); tokens are `{BR}` (branch code) and `{SEQ:n}` (at least n digits; past them the number grows, QT/10000). "Separate number for each branch" is **one switch per document type** (format must then contain `{BR}`); when it flips, the counters now used start after the highest number given so far. A format may change after use (old documents keep their numbers); two document types may not share a format. **Next number: Owner role only** (full-access role), never at or below the last number used. Numbers are taken inside the document's save transaction (row lock), so a failed save leaves no gap.
+- Decided 19 Nov 2026 (task 0.9): starting formats `LD/ CU/ SD/ QT/ SO/ JC/ DC/ INV/ RC/ CN/ PO/ GRN/ SP/` + `{SEQ:4}`, **one series for all branches**. The prefix is typed in the format (no separate Prefix box, no `{PREFIX}` token); tokens are `{BR}` (branch code) and `{SEQ:n}` (at least n digits; past them the number grows, QT/10000). "Separate number for each branch" is **one switch per document type** (format must then contain `{BR}`); when it flips, the counters now used start after the highest number given so far. A format may change after use (old documents keep their numbers); two document types may not share a format. **Next number: Owner role only** (full-access role), never at or below the last number used. Numbers are taken inside the document's save transaction (row lock), so a failed save leaves no gap. **Customer (CU/{SEQ:4}) was added as a 13th document type in task 1.4 (25 Nov 2026)**; older installs get its series the first time the Numbering screen or a customer save needs it.
 
 **2.6 Tax**: GST rates (0, 5, 12, 18, 28%, editable), HSN/SAC codes with a default rate, rounding rule (invoice total to nearest rupee).
 
@@ -197,14 +197,16 @@ Status changes (decided 20 Nov 2026): **mostly automatic**. By hand: Contacted, 
 
 | Field | Notes |
 |---|---|
-| Customer code\* | Auto |
-| Business name\*, GSTIN, PAN | GSTIN format is validated; the state is read from it |
-| Billing address\*, State\* | |
-| Contacts | List: name, designation, mobile, WhatsApp, email, primary flag |
-| Showrooms | List: name, address, city, state, contact (delivery and installation sites) |
-| Assigned salesperson\* | |
-| Payment terms (days), Credit limit | Used for due dates and warnings |
-| Tags, Notes, Active | |
+| Customer code\* | Auto from Settings → Numbering (document type "Customer", starts `CU/0001`) |
+| Business name\*, GSTIN, PAN | GSTIN is optional, 15 characters with the check digit; **the state is read from its first two digits** (the form shows it, it is not picked). A blank PAN is read from the GSTIN (characters 3–12); a typed PAN must match it. |
+| Billing address\*, City\*, PIN, State\* | Address line 1 and city are required; the state comes from the GSTIN when there is one, else it is picked |
+| Contacts | List: name, role, mobile, email, **primary** flag. Always at least one, exactly one primary; the primary changes by marking another contact primary; removing the primary promotes the oldest other one |
+| Showrooms | List: name, address, city, PIN, state, person to meet (name + mobile, both optional). Delivery and installation sites; may be empty |
+| Assigned salesperson\* | Default: the lead's salesperson on conversion. Only people who see more than their own customers (scope Branch or All) can pick someone else |
+| Payment terms (days) | 0–365, default 0 = on delivery. Used for due dates when invoicing is built |
+| Notes, Active | Active off hides the customer from lists and pickers |
+
+Decided 25 Nov 2026 (task 1.4): payment terms and notes are kept; **credit limit and tags are left out** until billing needs them (add then). Contacts have **no separate WhatsApp box** (same rule as leads: WhatsApp uses the mobile). Customers are **switched off, never deleted**.
 
 **Activity**: type (Call, Visit, WhatsApp, Note), date and time, notes, linked lead/customer/document, done by. Decided 20 Nov 2026 (task 1.3): these four are typed by people (Meeting and Email left out); status changes and files are added by the app.
 
@@ -214,12 +216,14 @@ Status changes (decided 20 Nov 2026): **mostly automatic**. By hand: Contacted, 
 1. **Leads**: one list (decided 20 Nov 2026: **no board view** for now; open leads by default, a status filter for the rest, overdue follow-up dates in red). A board can be added later if the team asks.
 2. **Lead detail**: summary, activity timeline, follow-ups, quotations, and a **Convert to customer** button.
 3. **My follow-ups** (`/follow-ups`, phone first): open leads due up to **7 days** ahead in three groups, **Overdue** (red, with days late), **Today** and **Next 7 days**. Each card: showroom, lead no., contact, mobile, status, date, the last call/visit/WhatsApp/note in one line, and **Call** (dialler), **WhatsApp** (opens a chat) and **Done** buttons. A Salesperson sees their own; people who see more (Owner) see everyone's with a **Person** filter. **Done** opens the box described under Follow-up; the same **Follow-up done** button is on the lead page. Leads due later stay in the Leads list (no export on this page).
-4. **Customers**: list.
-5. **Customer 360**: details, contacts, showrooms, and tabs for activities, quotations, orders, invoices, payments and outstanding.
+4. **Customers** (`/customers`): the standard list (decided 25 Nov 2026): active customers by name, search (name, code, GSTIN, city, the primary contact's name or mobile), a salesperson filter for people who see more than their own, "Show switched-off", Columns, Export. Add customer opens the form (details, billing address, first contact, optional first showroom).
+5. **Customer 360** (`/customers/:id`): summary (contact, GSTIN, PAN, billing address, salesperson, payment terms) and Notes beside the tabs **Contacts, Showrooms, Leads, Activity, Attachments**. Only tabs that work today are shown; **quotations, orders, invoices, payments and outstanding join as those modules are built**. Contacts and showrooms are added, edited and removed in dialogs on the page.
+6. **Convert to customer** (`/leads/:id/convert`, the **Convert to customer** button on an open or Lost lead): the customer form **pre-filled from the lead** (business name, city, state, salesperson, notes; the lead's contact and mobile become the first contact; the first showroom is ticked with the lead's business name and, when its address is left blank, takes the billing address). Saving creates the customer, contact and showroom and marks the lead **Won** in one save, with an Activity line on both. Needs Leads Edit and Customers Create.
 
 ### Rules
 - Website enquiries create a lead automatically (source = Website, assigned by a round-robin or default-user setting).
-- Converting a lead copies its details into a new customer (or links to an existing customer if the mobile or GSTIN matches) and marks the lead Won.
+- Converting a lead copies its details into a new customer, or **links it to an existing customer** when one of that customer's contacts has the same mobile, or the customer has the same GSTIN. The match is a **warning with a choice** (decided 25 Nov 2026): "Link lead to this customer" or "Create a new customer"; the app never links by itself. A matching customer the person may not see is shown by name but cannot be linked. Either way the lead becomes **Won**, keeps a link to the customer and its follow-up date is cleared; a Won lead cannot be converted again.
+- The same match check warns when **adding a customer** ("Save anyway") and when **adding a lead** (the lead form also checks customers' contacts; "Save anyway"). It never blocks.
 - Confirming the first order for a lead converts it automatically.
 - A Salesperson sees only their own leads and customers (default scope).
 

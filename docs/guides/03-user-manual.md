@@ -207,12 +207,12 @@ A role is a set of rights. Pick a role on the left (on a phone, from the **Role*
 If you let a non-Owner manage roles, they cannot change a role they have themselves, and cannot give a role rights they don't have.
 
 ### Numbering
-Every document gets its number from here: leads, shop designs, quotations, sales orders, job cards, delivery challans, invoices, receipts, credit notes, purchase orders, goods receipts and supplier payments. The app gives each number out itself when the document is saved. Two people saving at the same moment never get the same number, and a save that fails does not leave a gap. By default only the Owner sees this section.
+Every document gets its number from here: leads, customers (the customer code), shop designs, quotations, sales orders, job cards, delivery challans, invoices, receipts, credit notes, purchase orders, goods receipts and supplier payments. The app gives each number out itself when the document is saved. Two people saving at the same moment never get the same number, and a save that fails does not leave a gap. By default only the Owner sees this section.
 
 ![Numbering](images/settings-5-numbering.jpg)
 
 - The list shows each document's **Format** and the **Next number** the next document will get.
-- Every document starts with a short prefix and 4 digits: LD, SD, QT, SO, JC, DC, INV, RC, CN, PO, GRN and SP (QT/0001, INV/0001 …).
+- Every document starts with a short prefix and 4 digits: LD, CU, SD, QT, SO, JC, DC, INV, RC, CN, PO, GRN and SP (QT/0001, INV/0001 …).
 - Click a document name to change it:
 
 ![Change a document's numbering](images/settings-6-numbering-edit.jpg)
@@ -553,7 +553,7 @@ Sizes, counters and prices are **not** typed here: they come later from the shop
 
 ![Mobile number already on a lead](images/leads-3-duplicate.jpg)
 
-Check it is not the same enquiry (click the name to open that lead, if it is yours). If it is a different shop, click **Save anyway**.
+Check it is not the same enquiry (click the name to open that lead, if it is yours). If it is a different shop, click **Save anyway**. (The same box also warns when the number belongs to a **customer's contact**; see chapter 14.)
 
 ### A lead's page
 
@@ -564,6 +564,7 @@ Check it is not the same enquiry (click the name to open that lead, if it is you
 - **Activity**: log a **call**, **visit**, **WhatsApp** message or **note** after every conversation. Status changes are added here by themselves. Lines can't be changed once saved; add a new one to correct a mistake.
 - **Attachments**: add photos of the shop or a PDF (chapter 7, *Record pages*).
 - **Follow-up done** (chapter 13) logs what happened and sets the next date in one step. **Edit** changes the details; the status is changed with **Change status**.
+- **Convert to customer** (chapter 14) turns a lead that is going ahead into a customer, or links it to one you already have. The lead becomes **Won** and shows the customer's code and name in its Summary.
 
 ### Change the status
 Click **Change status** and pick the new one.
@@ -573,7 +574,7 @@ Click **Change status** and pick the new one.
 - **Contacted**, **Requirement taken**, **Quoted** and **On hold** can be picked at any time, and a lead can go back to **New**.
 - **Lost** asks **why** (the reasons are in Settings → Lists). The follow-up date is cleared.
 - A Lost lead can be opened again; the app then asks for the next follow-up date.
-- **Won** is not picked by hand: it is set when the lead is converted to a customer (coming in task 1.4). Later, making the shop design and the quotation will move the lead to *Requirement taken* and *Quoted* by themselves.
+- **Won** is not picked by hand: it is set when the lead is converted to a customer (the **Convert to customer** button, chapter 14). Later, making the shop design and the quotation will move the lead to *Requirement taken* and *Quoted* by themselves.
 - Status names can be renamed in Settings → Workflow (for example "Requirement taken" → "Site visited").
 
 ### Delete a lead
@@ -614,11 +615,79 @@ On a phone the cards fill the width:
 
 ![My follow-ups on a phone](images/followups-4-phone.jpg)
 
+## 14. Customers
+
+A **customer** is a jeweller or brand we sell to. Open **Customers** in the menu (Sales). A customer has its details, one or more **contacts** (the people we talk to) and **showrooms** (the shops where we deliver and install). Most customers start as a lead: when a lead is going ahead, you **convert** it.
+
+A **Salesperson** sees only their own customers. The **Owner** (and anyone whose role sees all customers, such as Accounts) sees everyone's. Accounts can look but not change.
+
+### The customers list
+
+![Customers](images/customers-1-list.jpg)
+
+- The list shows the **active** customers, by name. Tick **Show switched-off** to see the ones you no longer deal with.
+- Search by name, customer code, GSTIN, city or the main contact's name or mobile number. The Owner can also pick a **salesperson**.
+- Sort, choose columns and export to Excel as in every list (chapter 7, *Lists*). Export is for the Owner by default.
+- On a phone each customer becomes a card.
+
+### Convert a lead to a customer
+Open the lead and click **Convert to customer**.
+
+![Convert a lead](images/customers-2-convert.jpg)
+
+1. The form opens **filled in from the lead**: business name, city, state, the salesperson, the contact and mobile, and the notes. Check them.
+2. Add what the lead did not have: the **billing address** (needed on invoices), the **GSTIN** (optional) and the **payment terms**.
+   - When you type a valid **GSTIN**, the **state is read from it** and the PAN is filled from it too. A wrong GSTIN (a mistyped character) is refused.
+   - **Payment terms** are the days after the invoice date that payment is due. **0** means on delivery.
+3. The **first contact** is the person from the lead. The **first showroom** is ticked by default, with the lead's business name; leave its address blank to use the billing address, or type the shop's own.
+4. Click **Convert to customer**. The customer gets a code (CU/0001, CU/0002…), the lead becomes **Won**, and the customer opens.
+
+**Already a customer?** If the mobile number or the GSTIN belongs to a customer you already have, the app asks before saving:
+
+![Customer already exists](images/customers-3-match.jpg)
+
+- **Link lead to this customer**: no new customer is made. The lead becomes Won and shows under that customer. Use this when the same jeweller comes back with a new enquiry.
+- **Create a new customer**: use it when it is really a different shop.
+- **Go back**: close the box and fix the form.
+
+If the matching customer belongs to another salesperson, you can see its name but not link to it; ask your Owner.
+
+### Add a customer without a lead
+Click **Add customer** on the list. It is the same form (business, billing address, first contact, first showroom). A mobile number or GSTIN that already belongs to a customer shows the same box, with **Save anyway**.
+
+### A customer's page (Customer 360)
+
+![A customer](images/customers-4-page.jpg)
+
+- At the top: the customer code and whether it is **Active**. **Edit** changes the details. Untick **Active** in the form to switch a customer off; it is hidden from the lists, never deleted.
+- **Summary** on the right: the main contact (tap the mobile to call), GSTIN, PAN, billing address, salesperson, payment terms and who added it. **Notes** sit below.
+- **Contacts**, **Showrooms**, **Leads**, **Activity** and **Attachments** are the tabs. Quotations, orders, invoices and payments will appear here as those parts of the app are built.
+
+**Contacts.** Click **Add contact** (name, role, mobile, email). One contact is the **Primary** one: quotations and messages go to it. To change it, edit the other contact and tick **Primary contact**. The speech-bubble beside a mobile number opens WhatsApp to that number. A customer always keeps at least one contact.
+
+![Add a contact](images/customers-5-contact.jpg)
+
+**Showrooms.** Click **Add showroom** for each shop where we deliver and install: name, address, city, PIN, state and the person to meet (name and mobile). Edit or remove one with the buttons on its row.
+
+**Leads.** Every lead that was converted to, or linked to, this customer. Click a lead number to open it.
+
+**Activity and Attachments** work as on a lead (chapter 7, *Record pages*): log a call, visit, WhatsApp message or note; add photos or a PDF. The conversion is written into Activity by itself.
+
+On a phone the page stacks and the contacts become cards:
+
+![A customer on a phone](images/customers-6-phone.jpg)
+
+### On a lead: same mobile as a customer?
+When you add a lead, the app now also checks the mobile number against the **customers' contacts**, not only against other leads:
+
+![Mobile number already a customer](images/customers-7-lead-warning.jpg)
+
+Click a name to open it (if it is yours). If it is a different shop, click **Save anyway**.
+
 ---
 
 ## Coming next (added here as each task is built)
 
 | Task | What you will be able to do |
 |---|---|
-| 1.4 | Sales: customers (convert a lead to a customer) |
 | D.1 – D.9 | Sales: the 3D Site designer in the customer's shop |

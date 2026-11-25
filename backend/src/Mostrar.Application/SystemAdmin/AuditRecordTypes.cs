@@ -38,6 +38,9 @@ public static class AuditRecordTypes
         ("Attachment", "Attachment", "Files & activity"),
         ("ActivityEntry", "Activity note", "Files & activity"),
         ("Lead", "Lead", "Leads"),
+        ("Customer", "Customer", "Customers"),
+        ("CustomerContact", "Customer contact", "Customers"),
+        ("CustomerShowroom", "Customer showroom", "Customers"),
     ];
 
     private static readonly Dictionary<string, (string Name, string Module)> ByKey =

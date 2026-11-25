@@ -1,0 +1,141 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link, useNavigate, useParams } from 'react-router'
+import { Pencil } from 'lucide-react'
+import {
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, KeyValueList, PageHeader, State,
+  Tabs, TabsContent, TabsList, TabsTrigger, type Column, type KeyValue,
+} from '../../shared/ui'
+import { formatDate } from '../../shared/lib/format'
+import { stateName } from '../../shared/lib/india'
+import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
+import { PageSkeleton } from '../coming-soon/PageSkeleton'
+import { SCREENS, usePermission } from '../auth/permissions'
+import { ContactsPanel, ShowroomsPanel } from './CustomerPanels'
+import { customerKey, getCustomer, getCustomerLeads, type CustomerLead } from './customersApi'
+import { STATUS_BADGE } from './leadsApi'
+import styles from './Leads.module.css'
+
+/**
+ * Customer 360 (/customers/:id, task 1.4): the customer, its contacts and showrooms, its leads, Activity and Attachments.
+ * Only tabs that work today are shown; quotations, orders, invoices and payments join as those modules are built.
+ */
+export function CustomerPage() {
+  const id = Number(useParams().id)
+  const navigate = useNavigate()
+  const canSeeLeads = usePermission(SCREENS.leads, 'view')
+  const { data: customer, isError } = useQuery({ queryKey: customerKey(id), queryFn: ({ signal }) => getCustomer(id, signal) })
+
+  if (isError) return <State kind="error" title="Could not open this customer" description="It may not exist, or you may not have access to it." />
+  if (!customer) return <PageSkeleton />
+
+  const primary = customer.contacts.find((c) => c.isPrimary)
+  const rows: KeyValue[] = [
+    ...(primary ? [{ label: 'Contact', value: `${primary.name}${primary.role ? ` (${primary.role})` : ''}` }, { label: 'Mobile', value: <a className={styles.link} href={`tel:+91${primary.mobile}`}>{primary.mobile}</a>, mono: true }] : []),
+    { label: 'GSTIN', value: customer.gstin ?? '—', mono: true },
+    { label: 'PAN', value: customer.pan ?? '—', mono: true },
+    { label: 'Billing address', value: [customer.addressLine1, customer.addressLine2, [customer.city, customer.pinCode].filter(Boolean).join(' '), stateName(customer.stateCode)].filter(Boolean).join(', ') },
+    { label: 'Salesperson', value: customer.assignedTo ?? '—' },
+    { label: 'Payment terms', value: customer.paymentTermDays === 0 ? 'On delivery' : `${customer.paymentTermDays} days` },
+    { label: 'Added on', value: `${formatDate(customer.createdAtUtc)}${customer.createdBy ? ` by ${customer.createdBy}` : ''}` },
+  ]
+
+  return (
+    <>
+      <Breadcrumbs items={[{ label: 'Customers', to: '/customers' }, { label: customer.code }]} />
+      <PageHeader
+        title={
+          <span className={styles.titleRow}>
+            <span className={styles.docNo}>{customer.code}</span>
+            <Badge variant={customer.isActive ? 'ok' : 'neutral'}>{customer.isActive ? 'Active' : 'Switched off'}</Badge>
+          </span>
+        }
+        description={customer.businessName}
+        actions={customer.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/customers/${customer.id}/edit`)}>Edit</Button>}
+      />
+      <DetailLayout
+        main={
+          <Card>
+            <CardBody>
+              <Tabs defaultValue="contacts">
+                <TabsList aria-label="Customer">
+                  <TabsTrigger value="contacts">Contacts ({customer.contacts.length})</TabsTrigger>
+                  <TabsTrigger value="showrooms">Showrooms ({customer.showrooms.length})</TabsTrigger>
+                  {canSeeLeads && <TabsTrigger value="leads">Leads</TabsTrigger>}
+                  <TabsTrigger value="activity">Activity</TabsTrigger>
+                  <TabsTrigger value="files">Attachments</TabsTrigger>
+                </TabsList>
+                <TabsContent value="contacts">
+                  <ContactsPanel customer={customer} />
+                </TabsContent>
+                <TabsContent value="showrooms">
+                  <ShowroomsPanel customer={customer} />
+                </TabsContent>
+                {canSeeLeads && (
+                  <TabsContent value="leads">
+                    <LeadsPanel customerId={customer.id} />
+                  </TabsContent>
+                )}
+                <TabsContent value="activity">
+                  <RecordActivity type="customer" id={customer.id} />
+                </TabsContent>
+                <TabsContent value="files">
+                  <RecordAttachments type="customer" id={customer.id} />
+                </TabsContent>
+              </Tabs>
+            </CardBody>
+          </Card>
+        }
+        aside={
+          <div className={styles.stack}>
+            <Card>
+              <CardHeader title="Summary" />
+              <CardBody>
+                <KeyValueList rows={rows} />
+              </CardBody>
+            </Card>
+            {customer.notes && (
+              <Card>
+                <CardHeader title="Notes" />
+                <CardBody>
+                  <p className={styles.notes}>{customer.notes}</p>
+                </CardBody>
+              </Card>
+            )}
+          </div>
+        }
+      />
+    </>
+  )
+}
+
+/** The leads that became (or were linked to) this customer. */
+function LeadsPanel({ customerId }: { customerId: number }) {
+  const { data, isPending, isError } = useQuery({
+    queryKey: [...customerKey(customerId), 'leads'],
+    queryFn: ({ signal }) => getCustomerLeads(customerId, signal),
+  })
+  const columns: Column<CustomerLead>[] = [
+    {
+      id: 'number',
+      header: 'Lead',
+      primary: true,
+      mono: true,
+      cell: (l) => <Link className={styles.link} to={`/leads/${l.id}`}>{l.number}</Link>,
+    },
+    { id: 'status', header: 'Status', cell: (l) => <Badge variant={STATUS_BADGE[l.status]}>{l.statusName}</Badge> },
+    { id: 'contact', header: 'Contact', value: (l) => l.contactName },
+    { id: 'assignedTo', header: 'Assigned to', value: (l) => l.assignedTo ?? '' },
+    { id: 'added', header: 'Added on', cell: (l) => <span className={styles.nowrap}>{formatDate(l.createdAtUtc)}</span> },
+  ]
+  if (isError) return <State kind="error" title="Could not load the leads" />
+  return (
+    <DataTable
+      caption="Leads of this customer"
+      columns={columns}
+      data={data ?? []}
+      getRowId={(l) => String(l.id)}
+      loading={isPending}
+      empty={<State title="No leads yet" description="A lead shows here when it is converted to this customer." />}
+    />
+  )
+}
