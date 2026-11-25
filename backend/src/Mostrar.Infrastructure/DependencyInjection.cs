@@ -95,6 +95,14 @@ public static class DependencyInjection
         services.AddScoped<IGlobalSearchProvider, Crm.LeadSearchProvider>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>, Crm.LeadsUseListItems>();
 
+        // Catalogue (task 1.6): service, photos/activity, top-bar search, and "list item in use" for the Settings lists.
+        services.AddScoped<Application.Catalogue.IProductService, Catalogue.ProductService>();
+        services.AddScoped<Application.Records.IRecordType, Catalogue.ProductRecordType>();
+        services.AddScoped<IGlobalSearchProvider, Catalogue.ProductSearchProvider>();
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>, Catalogue.ProductsUseListItems>();
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>, Catalogue.ProductsUseTaxRates>();
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.HsnCode>, Catalogue.ProductsUseHsnCodes>();
+
         // Customers (task 1.4): service, attachments/activity and top-bar search.
         services.AddScoped<Application.Crm.ICustomerService, Crm.CustomerService>();
         services.AddScoped<Application.Records.IRecordType, Crm.CustomerRecordType>();

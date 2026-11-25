@@ -118,7 +118,8 @@ Default roles created at setup:
 
 **2.7 Masters (lists)**: one generic list screen for each:
 - Units (Nos, Set, Pcs, Sqft, Mtr, Kg)
-- Product categories
+- Product categories (start with the 8 of §4)
+- Models (product models, for example UVI Neck; starts empty)
 - Finishes (Velvet, Suede, Leatherette, Marble print…)
 - Colours
 - Lead sources (Instagram, WhatsApp, Website, Exhibition, Referral, Walk-in, Other)
@@ -258,6 +259,8 @@ Decided 25 Nov 2026 (task 1.4): payment terms and notes are kept; **credit limit
 - **Product list** (grid with photos, filter by category and model).
 - **Product form** with a variants table.
 - **Price update**: bulk change prices by % per category, with a preview before saving.
+
+- Decided 26 Nov 2026 (task 1.6): the screen is **Products** (`/products`, permission row `catalogue.product`; Owner only edits, Salesperson and Accounts view, Accounts sees cost). **Model** is a list in Settings → Lists ("Models", starts empty); the **8 categories above start in the Product categories list** (new installs; the Owner renames or adds more, e.g. once Mostrar sends their inventory). **Every product has at least one variant** ("Standard" when it has no sizes of its own); a product and all its variants are saved together; switching a product off needs one active variant left on. The variant's size label is free text, **L × W × H are typed in cm and kept in whole mm** (so a later cm/inch decision changes only the display). Code is typed, stored in capitals, unique. Finishes and colours are tick boxes from the lists. **Photos** are the product's attachments (JPG/PNG/WebP, size limit from Settings → Workflow); one is the **main photo** (default: the oldest), big photos are shrunk to 1600 px in the browser before upload. Products and variants are **switched off, never deleted**; removed variants are hidden (quotations will register a usage check). **Cost price** is a `[CostField]`: absent from JSON and Excel for people without See cost, and a person without See cost who edits a product cannot change or enter cost. **Price update:** sale price only, all variants of the products in the chosen category (all categories when blank, switched-off ones too), −90% to +100%, rounded to the nearest rupee, a price that would become ₹0 refuses the whole change, the preview must be confirmed with the same number of sizes (else "preview again"), one Activity line per product. "Show on website" arrives with task 1.12 and "3D prop" with D.1; materials per unit is Phase 3.
 
 ---
 

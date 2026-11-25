@@ -41,6 +41,9 @@ public static class AuditRecordTypes
         ("Customer", "Customer", "Customers"),
         ("CustomerContact", "Customer contact", "Customers"),
         ("CustomerShowroom", "Customer showroom", "Customers"),
+        ("Product", "Product", "Catalogue"),
+        ("ProductVariant", "Product size", "Catalogue"),
+        ("ProductOption", "Product finish or colour", "Catalogue"),
         ("WebsiteSettings", "Website settings", "Website"),
     ];
 

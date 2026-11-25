@@ -259,12 +259,12 @@ GST rates, HSN/SAC codes and the rounding rule. By default only the Owner sees t
 - A code can't be added twice. A code that is used can only be switched off, not deleted.
 
 ### Lists
-The choices shown in drop-downs across the app: units, product categories, finishes, colours, lead sources, lost reasons, payment modes, expense heads, material categories and transporters. By default only the Owner sees this section.
+The choices shown in drop-downs across the app: units, product categories, models, finishes, colours, lead sources, lost reasons, payment modes, expense heads, material categories and transporters. By default only the Owner sees this section.
 
 ![The Finishes list](images/lists-1-finishes.jpg)
 
 - Choose the list in the first box. The number in brackets is how many items are switched on.
-- A new install starts with units (Nos, Set, Pcs, Sqft, Mtr, Kg), finishes (Velvet, Suede, Leatherette, Marble print), lead sources (Instagram, WhatsApp, Website, Exhibition, Referral, Walk-in, Other), payment modes (Cash, UPI, Bank transfer, Cheque, Card) and lost reasons (Price too high, Chose another supplier, Delivery time too long, No reply, Plan dropped). The other lists start empty.
+- A new install starts with units (Nos, Set, Pcs, Sqft, Mtr, Kg), the 8 product categories (Necklace bust, Counter set part, Ring/bangle tray, Earring stand, Specialty stand, Box/packaging, Window display, Other), finishes (Velvet, Suede, Leatherette, Marble print), lead sources (Instagram, WhatsApp, Website, Exhibition, Referral, Walk-in, Other), payment modes (Cash, UPI, Bank transfer, Cheque, Card) and lost reasons (Price too high, Chose another supplier, Delivery time too long, No reply, Plan dropped). Models (for example *UVI Neck*, used on products, chapter 15) and the other lists start empty.
 - **Add** (the button names the list, for example **Add finish**): a name and, if you like, a short code (saved in capitals). A name or code can't repeat within a list.
 - Click a name to rename it, change its code, or switch it off. Switched-off items stay on old records but can't be chosen for new ones. Tick **Show switched-off items** to see them.
 - **Order**: the up and down arrows move an item one place. Drop-downs show the items in this order. The arrows are hidden while you search.
@@ -707,6 +707,62 @@ When you add a lead, the app now also checks the mobile number against the **cus
 Click a name to open it (if it is yours). If it is a different shop, click **Save anyway**.
 
 ---
+
+## 15. Products
+
+The **Products** page (menu: Catalogue) is the list of everything we sell: necklace busts, counter set parts, ring and bangle trays, earring stands, boxes and so on. Quotations (when they are built) pick their products and prices from here.
+
+Everyone who may open Products can look. The **Owner** adds and changes products. **Cost price** is shown only to people whose role has **See cost** (the Owner and Accounts by default). A Salesperson never sees it, on screen or in an Excel file.
+
+### The product list
+
+![Products](images/products-1-list.jpg)
+
+- Each product is a **card** with its main photo, name, code, model, price and category. A price range such as ₹900 – ₹1,200 means the product has several sizes.
+- Search by name, code, category or model. Choose a **category** or **model** to narrow the list, and sort by name, code or newest. Tick **Show switched-off** to see products you no longer sell.
+- **Export** gives an Excel file of what is on screen (no cost columns).
+- On a phone the cards sit two to a row.
+
+### Add or change a product
+Click **Add product** (Owner). The form has three parts:
+
+![The product form](images/products-3-form.jpg)
+
+1. **Product**: code (short and unique, shown in capitals), name, category, model (optional), unit, **HSN code**, **GST rate** and a description that is printed on quotations. When you pick an HSN code that has a usual GST rate, the rate is filled in for you; you can change it. If the HSN list is empty, add codes first in **Settings → Tax**.
+2. **Finishes and colours**: tick every finish and colour we offer for this product. The choices come from **Settings → Lists**.
+3. **Sizes and prices**: every product has **at least one size**. A product with no sizes of its own keeps the one called **Standard**. Each size has a name (for example *H 30 cm*), a **sale price**, a **cost price** (only if you may see cost) and optional **length, width and height in cm**. **Add a size** for more; **Remove** takes one away. Untick **On** to stop offering a size on new quotations.
+
+Click **Add product**. You land on the product page, where you can add photos. To switch a product off, open **Edit** and untick **Active**; it is hidden from the lists, never deleted.
+
+### A product's page
+
+![A product](images/products-2-page.jpg)
+
+- The tabs are **Sizes**, **Photos** and **Activity**. **Summary** on the right shows the category, model, unit, HSN code, GST rate, price, finishes and colours.
+- **Sizes** lists each size with its sale price (and cost price, if you may see it).
+- **Activity** works as on a lead (chapter 7, *Record pages*): price updates are written there by themselves.
+
+### Photos
+
+![Photos](images/products-4-photos.jpg)
+
+On the **Photos** tab, click **Choose photos** and pick JPG, PNG or WebP pictures. Big photos are made smaller for you before they are sent, so the list stays quick (a 21 MB PNG becomes about 100 KB). A see-through background becomes white. One photo is the **main photo**, the one on the card and at the top of the page: at first it is the first photo you added; click **Make main** under another to change it. **Remove** hides a photo (the audit log keeps a record).
+
+### Update prices by a percentage
+
+Click **Update prices** on the list (Owner).
+
+![Update prices: the preview](images/products-5-price-preview.jpg)
+
+1. Choose a **category** (or all categories) and type the change in **%**: `5` raises prices by 5%, `-10` lowers them by 10%.
+2. Click **Preview**. Nothing is saved yet. The table shows every size with its price **now** and its **new** price. New prices are **rounded to the nearest rupee** (₹1,250 + 5% = ₹1,312.50 becomes ₹1,313).
+3. Check the list, then click **Change … prices by …**. Each product's **Activity** records the change.
+
+Only **sale prices** change; **cost prices are never touched**. Switched-off products and sizes are updated too, so their prices are right if you switch them on again. If the products changed while you were looking at the preview, the app asks you to preview again. A change that would make any price ₹0 is refused.
+
+On a phone the list shows two products to a row and the product page stacks:
+
+![The product list on a phone](images/products-6-phone.jpg)
 
 ## Coming next (added here as each task is built)
 

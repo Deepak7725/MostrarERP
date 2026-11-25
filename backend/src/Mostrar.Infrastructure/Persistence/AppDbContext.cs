@@ -97,6 +97,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Domain.Crm.CustomerShowroom> CustomerShowrooms => Set<Domain.Crm.CustomerShowroom>();
 
+    public DbSet<Domain.Catalogue.Product> Products => Set<Domain.Catalogue.Product>();
+
+    public DbSet<Domain.Catalogue.ProductVariant> ProductVariants => Set<Domain.Catalogue.ProductVariant>();
+
+    public DbSet<Domain.Catalogue.ProductOption> ProductOptions => Set<Domain.Catalogue.ProductOption>();
+
     public DbSet<Domain.Website.WebsiteSettings> WebsiteSettings => Set<Domain.Website.WebsiteSettings>();
 
     /// <summary>Read by the company filter on every query (EF sends it as a parameter).</summary>

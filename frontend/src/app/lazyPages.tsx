@@ -138,3 +138,41 @@ export function ConvertLeadRoute() {
     </Suspense>
   )
 }
+
+/** Products (task 1.6): list, one product, the add/edit form and the bulk price update, each loaded when opened. */
+const Products = lazy(() => import('../features/catalogue/ProductsPage').then((m) => ({ default: m.ProductsPage })))
+const Product = lazy(() => import('../features/catalogue/ProductPage').then((m) => ({ default: m.ProductPage })))
+const ProductForm = lazy(() => import('../features/catalogue/ProductFormPage').then((m) => ({ default: m.ProductFormPage })))
+const PriceUpdate = lazy(() => import('../features/catalogue/PriceUpdatePage').then((m) => ({ default: m.PriceUpdatePage })))
+
+export function ProductsRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Products />
+    </Suspense>
+  )
+}
+
+export function ProductRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Product />
+    </Suspense>
+  )
+}
+
+export function ProductFormRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <ProductForm />
+    </Suspense>
+  )
+}
+
+export function PriceUpdateRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <PriceUpdate />
+    </Suspense>
+  )
+}
