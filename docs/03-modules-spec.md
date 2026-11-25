@@ -40,7 +40,7 @@ Field notes: `*` = required. "Lookup" = picked from a Settings list (master). Mo
 2. **System → Companies:** list and add companies, switch a company on or off, set user limit **[Confirm]** whether multi-company is needed.
 3. **System → Audit log:** filter by user, module, record and date; shows old and new values. *Built in task 0.12 (19 Nov 2026):* Super Admin only (no Owner copy); also search inside the values, action filter and sort; a row opens a dialog with Field / Old value / New value and "All changes to this record".
 4. **System → Error log:** server errors with time, user and request. *Built in task 0.12:* every unexpected error (500) is saved in the `ErrorLogs` table with the trace id staff see; kept **30 days**, like the log files.
-5. **System → Feature switches:** turn modules on or off per company (for example Inventory off at start). *Decided 19 Nov 2026:* only six **optional** modules can be switched: Site designer, Inventory & purchase, Dispatch, Supplier bills & expenses, Website showcase, Reports; the main flow is always on. **Everything starts on.** A module that is off takes its screens away from every user, the Owner too (menu, pages and API); its role rights stay stored and show "Module off". Switching off asks first; changes are audited.
+5. **System → Feature switches:** turn modules on or off per company (for example Inventory off at start). *Decided 19 Nov 2026:* only five **optional** modules can be switched: Site designer, Inventory & purchase, Dispatch, Supplier bills & expenses, Reports; the main flow is always on. **Everything starts on.** A module that is off takes its screens away from every user, the Owner too (menu, pages and API); its role rights stay stored and show "Module off". Switching off asks first; changes are audited.
 6. **System → Info:** app version, database type and version, last migration, server time. *Built in task 0.12:* also runtime, OS, environment, migrations not yet applied, running since, companies and active users.
 
 ### Rules
@@ -98,7 +98,6 @@ Default roles created at setup:
 | Site designer (shop designs) | Full, All | View/Create/Edit, **Own**; make quotation | View |
 | Site designer: add backdrops | Yes | Yes | — |
 | Site designer libraries (props, prop builder, palette, themes) | Full | View | — |
-| Website showcase & publish | Full | — | — |
 | See cost | Yes | No | Yes |
 
 **2.5 Numbering**: one row per document type (Lead, Customer, Shop design, Quotation, Sales order, Job card, Delivery challan, Invoice, Receipt, Credit note, Purchase order, Goods receipt, Supplier payment).
@@ -148,7 +147,7 @@ Each item has a name\*, code, sort order and active flag. Items in use cannot be
 - Decided 19 Nov 2026 (task 0.11), screen **Settings → Templates**: **one set of print options per document** (Quotation, Sales order, Tax invoice, Delivery challan, Receipt, Credit note, Purchase order, Job card): logo Left/Centre/Right, signature (starts on except job card), bank details (starts on for quotation, order, invoice), terms (up to 4000 characters; quotation starts with our sample's terms without the "50% advance" line), footer (500). **Separate texts** per message: WhatsApp (1000), email subject (200) and body (4000); only the 4 messages above. Blanks: `{CustomerName}` `{DocNo}` `{Amount}` `{Link}` `{CompanyName}` for all, plus `{ValidUntil}` (quotation sent), `{DeliveryDate}` (order confirmed), `{DueDate}` (payment reminder); any other `{Word}` is refused beside its field.
 
 **2.10 Notifications**: for each alert in the process map, section 8: on/off, who receives it (roles or users), channels (in-app always; email and WhatsApp link optional), and timing (days before or after).
-- Decided 19 Nov 2026 (task 0.11), screen **Settings → Notifications**: the 7 alerts plus "Website publish failed"; all start **on, in the app only**; recipients are **roles and/or named users**, plus "Person responsible" (the person the record is assigned to; not for low stock or the website); an alert that is on needs at least one recipient; a deleted role drops out of the lists. Starting timings: quote expiring 2 days before, design waiting after 3 days, delivery at risk 3 days before the promised date, payment overdue 1 day after the due date (0–90 days). Starting recipients follow process map §8 ("Salesperson" = the person responsible). Sending starts in task 1.11.
+- Decided 19 Nov 2026 (task 0.11), screen **Settings → Notifications**: the 7 alerts ("Website publish failed" was dropped with the Website Showcase on 25 Nov 2026); all start **on, in the app only**; recipients are **roles and/or named users**, plus "Person responsible" (the person the record is assigned to; not for low stock); an alert that is on needs at least one recipient; a deleted role drops out of the lists. Starting timings: quote expiring 2 days before, design waiting after 3 days, delivery at risk 3 days before the promised date, payment overdue 1 day after the due date (0–90 days). Starting recipients follow process map §8 ("Salesperson" = the person responsible). Sending starts in task 1.11.
 - Decided 25 Nov 2026 (task 1.11): the **bell** shows the person's open alerts (dropdown, newest first, tap opens the record, Mark read / Mark all read); the server checks **once an hour** and at start; one alert per person and record, reworded as the days grow (unread again); an alert **clears by itself** when its cause is dealt with; **only the bell for now** (email/WhatsApp copies are saved but not sent until a mail server is chosen). Built now: follow-up due, quote expiring, design waiting; the others come with their modules.
 
 **2.11 Financial years**: none (decided 18 Nov 2026). Document numbers run on without restarting, and reports use from/to dates.
@@ -157,19 +156,14 @@ Each item has a name\*, code, sort order and active flag. Items in use cannot be
 
 | Field | Notes |
 |---|---|
-| Website address\* | For example `https://www.mostrarpack.com` |
-| Contact details shown on the site | Phone, WhatsApp number, email, studio address, map link, Instagram link. **One place to fix the phone/email mismatch.** |
-| Website sections | Name, website anchor (for example `necks`), order, on/off. Defaults: We suggest, Necklace busts, Showroom sets, Trays & stands, Packaging, Gallery |
-| Show prices | Yes/No (default **No**) **[Confirm]** |
-| Publish method\* | **Push to Netlify** (default) or **Live feed** |
-| Netlify site ID and access token | Super Admin only; the token is stored encrypted and never shown again after saving |
-| Live feed allowed origins | Website addresses allowed to read the feed (CORS) |
 | Website leads go to | One person (decided 25 Nov 2026: **no round-robin**). None chosen, or switched off = the first active Owner |
 | Enquiry key | Made here (**Make key** / **Make new key**, which stops the old key at once), shown with **Copy key**; the website form sends it (task 1.5). Shown, not hidden, because it sits in the website's public page anyway; kept out of the audit log |
 
-Decided 25 Nov 2026 (task 1.5): **Settings → Website** starts with only the two enquiry rows above and uses the **Company and branches** permission row (Owner only by default), so it keeps working when the optional Website showcase module is off. Task 1.12 adds the other rows to the same page.
+Decided 25 Nov 2026 (task 1.5): **Settings → Website** has only the two enquiry rows above and uses the **Company and branches** permission row (Owner only by default). The website address, contact details, sections, prices and publishing rows were dropped with the Website showcase module (tasks 1.12 to 1.14, dropped 25 Nov 2026).
 
 **2.13 Site designer**: colour and material palette (used by every surface), unit types with starting sizes, themes, prop library and prop builder, backdrop library (with pricing method), extra charges list (name, default amount or %, GST, HSN/SAC), shared 3D link validity, walk-mode eye height. Details: [06-site-designer.md](06-site-designer.md) §10.
+
+Decided 25 Nov 2026 (task D.1): the libraries live on one **Design library** page (Sales menu, tabs), not in Settings, so salespeople can look and add backdrops. Prop types are a Settings list ("Prop types"). The extra charges list feeds "Add from list…" in the quotation editor. Link validity and eye height come with D.9 and D.6.
 
 ---
 
@@ -249,7 +243,6 @@ Decided 25 Nov 2026 (task 1.4): payment terms and notes are kept; **credit limit
 | Photos | Several images; one is the main image |
 | Description | Printed on quotations |
 | Active | |
-| Show on website | Yes/No. When Yes, the product appears in **Website Showcase** (§12) with its website fields |
 | 3D prop | Yes/No. When Yes, each variant gets a 3D model (`.glb`) or a stand-in shape, a prop category and a default count for the **Site designer** (§13) |
 
 **Variant** (per product): size or height label (for example "H 30 cm"), dimensions L×W×H cm, sale price\*, cost price (see-cost only), active.
@@ -499,63 +492,9 @@ The Salesperson sees reports filtered to their own data. Owner-only reports need
 
 ---
 
-## 12. Website Showcase
+## 12. Website Showcase: DROPPED
 
-Lets the Owner choose what the public website (mostrarpack.com) shows, without touching website code.
-
-### Records
-
-**Website item** (one per product shown on the site; created when "Show on website" is ticked)
-
-| Field | Notes |
-|---|---|
-| Product\* | Link to the catalogue product |
-| Website section\* | From Settings → Website sections (for example Necklace busts) |
-| Website title\* | Defaults to the product name |
-| Short text | Defaults to the product description; max 160 characters |
-| Photos\* | Pick one or more of the product's photos and their order. The first is the main photo. |
-| Sizes to show | Pick variants to list (for example the 4 heights of UVI Neck); dimensions only, **no prices** unless Show prices is on |
-| Finishes / colours to show | Defaults from the product |
-| Featured | Shows in the "We suggest" panel (max 2 at a time, matching the site design) |
-| Display order\* | Drag to reorder within a section |
-| Visible | Yes/No (hide without un-ticking the product) |
-
-**Gallery photo** (photos of finished installs, not tied to one product): photo\*, caption\*, alt text\* (for accessibility and Google), tile size (Normal, Tall, Big; same as the current site gallery), display order, visible, optional link to a customer or order (internal only, never published).
-
-**Publish record** (read only): version no., published on, published by, method (Netlify or feed), what changed (items added, removed or edited), result (Success or the error), and the published file kept for **Undo**.
-
-### Screens
-1. **Website items**: grouped by section, with thumbnail, title, visible and featured toggles, and drag to reorder. A filter shows "changed since last publish".
-2. **Website item form**: the fields above, with a live card preview.
-3. **Gallery manager**: upload photos, captions, tile size, and drag to reorder in a grid that looks like the site gallery.
-4. **Preview**: each website section as it will appear, with desktop and phone widths.
-5. **Publish**: a summary of what will change → **Publish** button → progress → result. A banner across the module shows "Unpublished changes" until it is published.
-6. **Publish history**: list of publishes, with **Undo to this version**.
-
-### What gets published (the public file)
-`/data/catalogue.json` contains only:
-- The contact details from Settings → Website.
-- The sections in order, each with its visible items: title, short text, sizes and finishes, and photo URLs with alt text.
-- The gallery photos.
-- Prices only if "Show prices" is on.
-- The published version number and date.
-
-**Never published:** cost price, stock, customers, internal notes, user names, record IDs from the database (items use a stable public slug such as `uvi-neck`).
-
-Photos are converted to WebP (max 1600 px, and a 600 px version for cards) with **content-hashed file names** (for example `assets/img/catalogue/uvi-neck-3fa2c1.webp`). New photos therefore get new names, which works with the site's one-year image cache.
-
-### Rules
-- Nothing changes on the live site until **Publish**.
-- A product made inactive or deleted in the Catalogue is removed at the next Publish (the item list warns about it).
-- Publishing is all-or-nothing: if the upload fails, the site keeps the previous version and the Owner is alerted.
-- **Push to Netlify:** the app uploads only the changed files (the Netlify deploy API takes file hashes) together with the rest of the site files, so the site's own design and code are untouched.
-- **Live feed:** the app serves `GET /public/website/catalogue.json` (no login, read-only, cached for 5 minutes, rate-limited, CORS limited to the website addresses in Settings). Photos are served from the same public path.
-- The website reads `catalogue.json`. If loading fails, it uses the copy bundled at the last publish, so the site never goes blank.
-
-### Website side (changes in `E:\MOSTRAR_WEBSITE`)
-- A small **classic script** (not a module script: the site must also work when opened as a local file) loads `catalogue.json` and fills the sections: We suggest, Necklace busts, Showroom sets, Trays & stands, Packaging, Gallery, and the contact details.
-- The existing look, the 3D necklace-bust intro, the gold cursor and all CSS stay as they are; only the content comes from the file.
-- `netlify.toml` gets a short-cache rule for `/data/*` (the `/assets/*` one-year cache stays), so a new publish shows on a normal reload.
+Decided 25 Nov 2026: the ERP does **not** publish products, photos or a gallery to the website (tasks 1.12 to 1.14 are dropped). The website in `E:MOSTRAR_WEBSITE` stays hand-edited. What stays: **website enquiries become leads** (task 1.5, Settings → Website: default person + enquiry key).
 
 ## 13. Site Designer
 

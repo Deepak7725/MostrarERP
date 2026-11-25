@@ -1,0 +1,281 @@
+import { useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
+import { Plus, Trash2 } from 'lucide-react'
+import { Button, Checkbox, ChoiceChips, DataTable, Field, Input, MoneyInput, NumberInput, Select, State, useToast, type Column } from '../../shared/ui'
+import { formatINR } from '../../shared/lib/format'
+import { ConfirmDelete } from '../settings/ConfirmDelete'
+import { saveProblem } from '../settings/saveProblem'
+import { LibraryCard, SaveDialog, StatusBadge, Swatch } from './LibraryParts'
+import { useLibraryRights } from './libraryRights'
+import {
+  deleteCharge, deleteUnitType, LIBRARY_KEY, parseShelves, saveCharge, saveUnitType, type DesignLibrary, type ExtraCharge, type UnitType,
+} from './designLibraryApi'
+import { chargeSchema, unitTypeSchema, type ChargeValues, type UnitTypeValues } from './designSchema'
+import styles from './DesignLibrary.module.css'
+
+// ----- Unit types -----
+
+export function UnitTypesTab({ library }: { library: DesignLibrary | undefined }) {
+  const { canCreate, canEdit, canDelete } = useLibraryRights()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [editing, setEditing] = useState<UnitType | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<UnitType | null>(null)
+
+  const columns: Column<UnitType>[] = [
+    {
+      id: 'name',
+      header: 'Unit type',
+      primary: true,
+      cell: (u) => (
+        <span className={styles.named}>
+          <Swatch hex={u.planColour} />
+          {canEdit ? <button type="button" className={styles.linkButton} onClick={() => setEditing(u)}>{u.name}</button> : u.name}
+        </span>
+      ),
+    },
+    { id: 'size', header: 'W × H × D (mm)', mono: true, value: (u) => `${u.widthMm} × ${u.heightMm} × ${u.depthMm}` },
+    { id: 'base', header: 'Base / glass (mm)', mono: true, value: (u) => `${u.baseHeightMm} / ${u.glassHeightMm}` },
+    { id: 'shelves', header: 'Shelves (mm)', mono: true, value: (u) => (u.shelfHeights.length ? u.shelfHeights.join(', ') : 'None') },
+    { id: 'status', header: 'Status', cell: (u) => <StatusBadge active={u.isActive} /> },
+    {
+      id: 'actions',
+      header: 'Actions',
+      align: 'end',
+      cell: (u) => canDelete && <Button size="sm" variant="ghost" iconOnly icon={<Trash2 />} aria-label={`Delete ${u.name}`} onClick={() => setDeleting(u)} />,
+    },
+  ]
+
+  return (
+    <LibraryCard
+      title="Unit types"
+      description="Wall showcases, niches, counters… with the starting sizes a new unit gets. Each unit in a design can still be changed. The starting sizes are a first guess from the CMR sheets: check them."
+      action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add unit type</Button>}
+    >
+      <DataTable caption="Unit types" columns={columns} data={library?.unitTypes ?? []} getRowId={(u) => String(u.id)} loading={!library} empty={<State title="No unit types yet" />} />
+      {editing && <UnitTypeDialog unit={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <ConfirmDelete
+          title={`Delete ${deleting.name}?`}
+          description="Designs made later can no longer use this unit type."
+          action="Delete unit type"
+          onClose={() => setDeleting(null)}
+          onConfirm={async () => {
+            await deleteUnitType(deleting.id)
+            await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
+            toast({ tone: 'success', title: `${deleting.name} deleted` })
+          }}
+        />
+      )}
+    </LibraryCard>
+  )
+}
+
+function UnitTypeDialog({ unit, onClose }: { unit: UnitType | null; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [problem, setProblem] = useState<string | null>(null)
+  const text = (n: number | undefined, fallback: string) => (n === undefined ? fallback : String(n))
+  const form = useForm<UnitTypeValues>({
+    resolver: zodResolver(unitTypeSchema),
+    defaultValues: {
+      name: unit?.name ?? '',
+      widthMm: text(unit?.widthMm, '1000'),
+      heightMm: text(unit?.heightMm, '2000'),
+      depthMm: text(unit?.depthMm, '600'),
+      baseHeightMm: text(unit?.baseHeightMm, '0'),
+      glassHeightMm: text(unit?.glassHeightMm, '0'),
+      shelfHeights: unit?.shelfHeights.join(', ') ?? '',
+      planColour: unit?.planColour ?? '#9A9A9A',
+      isActive: unit?.isActive ?? true,
+    },
+  })
+  const e = form.formState.errors
+  const colour = useWatch({ control: form.control, name: 'planColour' })
+
+  const submit = form.handleSubmit(async (v) => {
+    setProblem(null)
+    try {
+      await saveUnitType(unit?.id ?? null, {
+        name: v.name.trim(),
+        widthMm: Number(v.widthMm),
+        heightMm: Number(v.heightMm),
+        depthMm: Number(v.depthMm),
+        baseHeightMm: Number(v.baseHeightMm),
+        glassHeightMm: Number(v.glassHeightMm),
+        shelfHeights: parseShelves(v.shelfHeights) ?? [],
+        planColour: v.planColour.toUpperCase(),
+        isActive: v.isActive,
+        version: unit?.version ?? null,
+      })
+      await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
+      toast({ tone: 'success', title: unit ? 'Saved' : 'Unit type added' })
+      onClose()
+    } catch (err) {
+      const { fields, message } = saveProblem(err, 'unit type')
+      for (const [key, msg] of Object.entries(fields)) form.setError(key as keyof UnitTypeValues, { message: msg })
+      setProblem(message)
+    }
+  })
+
+  return (
+    <SaveDialog title={unit ? `Edit ${unit.name}` : 'Add unit type'} busy={form.formState.isSubmitting} problem={problem} onSave={() => void submit()} onClose={onClose} wide>
+      <Field label="Name" required error={e.name?.message}>
+        <Input autoFocus maxLength={60} placeholder="Wall showcase" {...form.register('name')} />
+      </Field>
+      <div className={styles.grid}>
+        <Field label="Width (mm)" required error={e.widthMm?.message}><NumberInput {...form.register('widthMm')} /></Field>
+        <Field label="Height (mm)" required error={e.heightMm?.message}><NumberInput {...form.register('heightMm')} /></Field>
+        <Field label="Depth (mm)" required error={e.depthMm?.message}><NumberInput {...form.register('depthMm')} /></Field>
+        <Field label="Base height (mm)" hint="The closed part below the display." error={e.baseHeightMm?.message}><NumberInput {...form.register('baseHeightMm')} /></Field>
+        <Field label="Glass height (mm)" hint="0 = no glass." error={e.glassHeightMm?.message}><NumberInput {...form.register('glassHeightMm')} /></Field>
+        <Field label="Floor plan colour" error={e.planColour?.message}>
+          <span className={styles.colourField}>
+            <input type="color" aria-label="Floor plan colour" value={colour.length === 7 ? colour.toLowerCase() : '#000000'} onChange={(ev) => form.setValue('planColour', ev.target.value.toUpperCase(), { shouldDirty: true })} />
+            <Input className="mono" maxLength={7} spellCheck={false} {...form.register('planColour')} />
+          </span>
+        </Field>
+      </div>
+      <Field label="Shelf heights (mm)" hint="Measured from the base, low to high, for example 400, 800. Blank = no shelves." error={e.shelfHeights?.message}>
+        <Input inputMode="numeric" placeholder="400, 800" {...form.register('shelfHeights')} />
+      </Field>
+      <Checkbox label="Active" {...form.register('isActive')} />
+    </SaveDialog>
+  )
+}
+
+// ----- Extra charges -----
+
+export function ChargesTab({ library }: { library: DesignLibrary | undefined }) {
+  const { canCreate, canEdit, canDelete } = useLibraryRights()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [editing, setEditing] = useState<ExtraCharge | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<ExtraCharge | null>(null)
+  const rateName = (id: number) => library?.options.taxRates.find((r) => r.id === id)?.name ?? ''
+  const hsnCode = (id: number | null) => library?.options.hsnCodes.find((h) => h.id === id)?.code ?? ''
+
+  const columns: Column<ExtraCharge>[] = [
+    {
+      id: 'name',
+      header: 'Charge',
+      primary: true,
+      cell: (c) => (canEdit ? <button type="button" className={styles.linkButton} onClick={() => setEditing(c)}>{c.name}</button> : c.name),
+    },
+    { id: 'default', header: 'Default', align: 'end', value: (c) => (c.defaultPercent !== null ? `${c.defaultPercent}% of items` : formatINR(c.defaultAmount ?? 0)) },
+    { id: 'gst', header: 'GST', value: (c) => rateName(c.taxRateId) },
+    { id: 'hsn', header: 'HSN/SAC', mono: true, value: (c) => hsnCode(c.hsnCodeId) },
+    { id: 'status', header: 'Status', cell: (c) => <StatusBadge active={c.isActive} /> },
+    {
+      id: 'actions',
+      header: 'Actions',
+      align: 'end',
+      cell: (c) => canDelete && <Button size="sm" variant="ghost" iconOnly icon={<Trash2 />} aria-label={`Delete ${c.name}`} onClick={() => setDeleting(c)} />,
+    },
+  ]
+
+  return (
+    <LibraryCard
+      title="Extra charges"
+      description="Offered by “Add charge” in the quotation editor. The amount is changed on each quotation, because it varies by customer."
+      action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add charge</Button>}
+    >
+      <DataTable caption="Extra charges" columns={columns} data={library?.charges ?? []} getRowId={(c) => String(c.id)} loading={!library} empty={<State title="No charges yet" />} />
+      {editing && library && <ChargeDialog library={library} charge={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <ConfirmDelete
+          title={`Delete ${deleting.name}?`}
+          description="Quotations that already have this charge keep it."
+          action="Delete charge"
+          onClose={() => setDeleting(null)}
+          onConfirm={async () => {
+            await deleteCharge(deleting.id)
+            await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
+            toast({ tone: 'success', title: `${deleting.name} deleted` })
+          }}
+        />
+      )}
+    </LibraryCard>
+  )
+}
+
+function ChargeDialog({ library, charge, onClose }: { library: DesignLibrary; charge: ExtraCharge | null; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [problem, setProblem] = useState<string | null>(null)
+  const form = useForm<ChargeValues>({
+    resolver: zodResolver(chargeSchema),
+    defaultValues: {
+      name: charge?.name ?? '',
+      kind: charge?.defaultPercent != null ? 'percent' : 'amount',
+      value: String(charge?.defaultPercent ?? charge?.defaultAmount ?? '0'),
+      taxRateId: charge ? String(charge.taxRateId) : '',
+      hsnCodeId: charge?.hsnCodeId ? String(charge.hsnCodeId) : '',
+      isActive: charge?.isActive ?? true,
+    },
+  })
+  const e = form.formState.errors
+  const kind = useWatch({ control: form.control, name: 'kind' })
+  const keep = (id: string, current: string) => id === current
+
+  const submit = form.handleSubmit(async (v) => {
+    setProblem(null)
+    try {
+      await saveCharge(charge?.id ?? null, {
+        name: v.name.trim(),
+        defaultAmount: v.kind === 'amount' ? Number(v.value) : null,
+        defaultPercent: v.kind === 'percent' ? Number(v.value) : null,
+        taxRateId: Number(v.taxRateId),
+        hsnCodeId: v.hsnCodeId ? Number(v.hsnCodeId) : null,
+        isActive: v.isActive,
+        version: charge?.version ?? null,
+      })
+      await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
+      toast({ tone: 'success', title: charge ? 'Saved' : 'Charge added' })
+      onClose()
+    } catch (err) {
+      const { fields, message } = saveProblem(err, 'charge')
+      if (fields.name) form.setError('name', { message: fields.name })
+      if (fields.taxRateId) form.setError('taxRateId', { message: fields.taxRateId })
+      if (fields.hsnCodeId) form.setError('hsnCodeId', { message: fields.hsnCodeId })
+      if (fields.defaultAmount || fields.defaultPercent) form.setError('value', { message: fields.defaultAmount ?? fields.defaultPercent })
+      setProblem(message)
+    }
+  })
+
+  return (
+    <SaveDialog title={charge ? `Edit ${charge.name}` : 'Add charge'} busy={form.formState.isSubmitting} problem={problem} onSave={() => void submit()} onClose={onClose}>
+      <Field label="Name" required error={e.name?.message}>
+        <Input autoFocus maxLength={60} placeholder="Transport" {...form.register('name')} />
+      </Field>
+      <Field label="Default">
+        <ChoiceChips
+          aria-label="Default as"
+          value={kind}
+          onChange={(k) => form.setValue('kind', k, { shouldDirty: true })}
+          options={[{ value: 'amount', label: 'Amount (₹)' }, { value: 'percent', label: '% of the items' }]}
+        />
+      </Field>
+      <Field label={kind === 'amount' ? 'Default amount' : 'Default %'} hint="Changed on each quotation." error={e.value?.message}>
+        {kind === 'amount' ? <MoneyInput {...form.register('value')} /> : <NumberInput {...form.register('value')} />}
+      </Field>
+      <div className={styles.grid}>
+        <Field label="GST" required error={e.taxRateId?.message}>
+          <Select {...form.register('taxRateId')}>
+            <option value="">Choose…</option>
+            {library.options.taxRates.filter((r) => r.isActive || keep(String(r.id), form.getValues('taxRateId'))).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="HSN/SAC" hint="Optional; used on invoices later." error={e.hsnCodeId?.message}>
+          <Select {...form.register('hsnCodeId')}>
+            <option value="">None</option>
+            {library.options.hsnCodes.filter((h) => h.isActive || keep(String(h.id), form.getValues('hsnCodeId'))).map((h) => <option key={h.id} value={h.id}>{`${h.code} ${h.description}`}</option>)}
+          </Select>
+        </Field>
+      </div>
+      <Checkbox label="Active" hint="Switched-off charges are not offered on new quotations." {...form.register('isActive')} />
+    </SaveDialog>
+  )
+}

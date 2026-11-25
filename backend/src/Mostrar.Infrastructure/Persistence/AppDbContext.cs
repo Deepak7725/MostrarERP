@@ -113,6 +113,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Domain.Sales.QuotationDesign> QuotationDesigns => Set<Domain.Sales.QuotationDesign>();
 
+    public DbSet<Domain.Design.PaletteColour> PaletteColours => Set<Domain.Design.PaletteColour>();
+
+    public DbSet<Domain.Design.DesignTheme> DesignThemes => Set<Domain.Design.DesignTheme>();
+
+    public DbSet<Domain.Design.UnitType> UnitTypes => Set<Domain.Design.UnitType>();
+
+    public DbSet<Domain.Design.Backdrop> Backdrops => Set<Domain.Design.Backdrop>();
+
+    public DbSet<Domain.Design.DesignProp> DesignProps => Set<Domain.Design.DesignProp>();
+
+    public DbSet<Domain.Design.ExtraCharge> ExtraCharges => Set<Domain.Design.ExtraCharge>();
+
     /// <summary>Read by the company filter on every query (EF sends it as a parameter).</summary>
     public long? CurrentCompanyId => _currentUser.CompanyId;
 

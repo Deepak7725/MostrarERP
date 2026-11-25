@@ -24,6 +24,7 @@ import {
 import {
   addDays, formField, newCharge, newTypedLine, quotationSchema, toInput, toPreview, toValues, type LineValues, type QuotationValues,
 } from './quotationSchema'
+import { chargeAmount } from '../design-library/designSchema'
 import styles from './Quotations.module.css'
 
 /** Who the quotation is for: a customer (with showrooms) or a lead. */
@@ -339,7 +340,22 @@ function QuotationForm({ quotation, party, options, onChangeParty }: {
                       <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove charge ${i + 1}`} onClick={() => charges.remove(i)} />
                     </div>
                   ))}
-                  <div>
+                  <div className={styles.chargeAdd}>
+                    {options.extraCharges.length > 0 && (
+                      <Select
+                        aria-label="Add a charge from the list"
+                        value=""
+                        onChange={(ev) => {
+                          const picked = options.extraCharges.find((c) => String(c.id) === ev.target.value)
+                          if (!picked) return
+                          const itemsTaxable = (preview.data?.lines ?? []).reduce((sum, l) => sum + l.taxable, 0)
+                          charges.append({ name: picked.name, amount: String(chargeAmount(picked, itemsTaxable)), taxRateId: String(picked.taxRateId) })
+                        }}
+                      >
+                        <option value="">Add from list…</option>
+                        {options.extraCharges.map((c) => <option key={c.id} value={c.id}>{c.defaultPercent !== null ? `${c.name} (${c.defaultPercent}% of items)` : c.name}</option>)}
+                      </Select>
+                    )}
                     <Button variant="secondary" icon={<Plus />} onClick={() => charges.append(newCharge())}>Add charge</Button>
                   </div>
                 </div>

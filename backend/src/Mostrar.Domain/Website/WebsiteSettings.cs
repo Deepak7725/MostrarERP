@@ -4,7 +4,7 @@ namespace Mostrar.Domain.Website;
 
 /// <summary>
 /// Settings → Website (spec §2.12), one row per company. Task 1.5 needs only who gets website leads and the enquiry key;
-/// task 1.12 adds the address, contact details, sections and publishing to this row.
+/// (The address, contact details and publishing were dropped with the Website showcase module, 25 Nov 2026.)
 /// </summary>
 public class WebsiteSettings : CompanyEntity
 {

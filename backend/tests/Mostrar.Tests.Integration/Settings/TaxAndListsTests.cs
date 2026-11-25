@@ -38,7 +38,7 @@ public class TaxAndListsTests(DatabasesFixture databases)
         using var owner = await SignInAsync(api, company.Owner);
 
         var lists = (await owner.GetFromJsonAsync<List<MasterListDto>>(Uri("/api/settings/lists")))!;
-        Assert.Equal(11, lists.Count);
+        Assert.Equal(12, lists.Count);
         Assert.Equal(6, lists.Single(l => l.Key == "Unit").ActiveCount);
         Assert.Equal(7, lists.Single(l => l.Key == "LeadSource").ActiveCount);
         Assert.Equal(0, lists.Single(l => l.Key == "Transporter").TotalCount);

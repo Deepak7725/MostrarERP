@@ -34,7 +34,6 @@ public static class Permissions
     public const string SupplierBills = "billing.supplierbill";
     public const string Expenses = "billing.expense";
     public const string Products = "catalogue.product";
-    public const string Website = "website.showcase";
     public const string Reports = "reports";
     public const string SettingsCompany = "settings.company";
     public const string SettingsUsers = "settings.users";
@@ -71,8 +70,7 @@ public static class Permissions
         new(SupplierBills, "Finance", "Supplier bills", Crud | Export, Scoped: true),
         new(Expenses, "Finance", "Expenses", Crud | Export, Scoped: true),
 
-        new(Products, "Catalogue & website", "Products", Crud | Export, Scoped: false),
-        new(Website, "Catalogue & website", "Website showcase (Approve = publish)", View | Edit | Approve, Scoped: false),
+        new(Products, "Catalogue", "Products", Crud | Export, Scoped: false),
 
         new(Reports, "Insights", "Reports", View | Export | Print, Scoped: true),
 

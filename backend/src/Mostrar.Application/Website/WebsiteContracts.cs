@@ -5,7 +5,7 @@ using Mostrar.Domain.Identity;
 
 namespace Mostrar.Application.Website;
 
-// Settings → Website (task 1.5 part; task 1.12 adds the rest) and website enquiries → leads (spec §3 rules, §2.12).
+// Settings → Website and website enquiries → leads (spec §3 rules, §2.12).
 
 /// <summary>Who gets website leads (null = the first active Owner) and the key for the website form (null = none made yet).</summary>
 public sealed record WebsiteSettingsDto(long? LeadsUserId, string? EnquiryKey, IReadOnlyList<OptionDto> People, int Version);

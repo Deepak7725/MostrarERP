@@ -201,7 +201,7 @@ public class WorkflowTests(DatabasesFixture databases)
         using var owner = await SignInAsync(api, company.Owner);
 
         var settings = (await owner.GetFromJsonAsync<NotificationSettingsDto>(Uri("/api/settings/notifications")))!;
-        Assert.Equal(8, settings.Alerts.Count);
+        Assert.Equal(7, settings.Alerts.Count);
         Assert.All(settings.Alerts, a => Assert.True(a.IsOn && !a.EmailCopy && !a.WhatsAppCopy));
         var ownerRole = settings.Roles.Single(r => r.Name == Role.Owner).Id;
         var accountsRole = settings.Roles.Single(r => r.Name == Role.Accounts).Id;

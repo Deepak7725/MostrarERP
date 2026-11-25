@@ -93,8 +93,7 @@ The role system stays fully configurable in **Settings → Roles & permissions**
 | 8 | **Dispatch & Installation** | Packing list by counter, delivery challan, installation visit, sign-off photos |
 | 9 | **Billing & Payments** | GST invoices (CGST+SGST inside Tamil Nadu, IGST for Kerala and other states), receipts, outstanding and ageing, credit notes |
 | 10 | **Dashboard & Reports** | Owner dashboard, sales, pipeline, production, stock, outstanding; export to Excel and PDF |
-| 11 | **Website Showcase** | Pick catalogue items and gallery photos for the website, set website text, photos, section and order; preview; **Publish** to the website; publish history and undo |
-| 12 | **Site Designer** | Floor plan from wall sizes (mm), wall units, niches and counters, colour and material palette, themes and backdrops, prop library (30–50 props) with an in-app prop builder, 3D view and walk-through, quotation from prop counts, wall elevation and prop layout PDFs, shared 3D link. Full spec: [06-site-designer.md](06-site-designer.md) |
+| 11 | **Site Designer** | Floor plan from wall sizes (mm), wall units, niches and counters, colour and material palette, themes and backdrops, prop library (30–50 props) with an in-app prop builder, 3D view and walk-through, quotation from prop counts, wall elevation and prop layout PDFs, shared 3D link. Full spec: [06-site-designer.md](06-site-designer.md) |
 
 ### 5.2 Not in version 1 (later or never)
 - Payroll and HR
@@ -187,7 +186,7 @@ The same Web API must run on either database. The recommended approach:
 - **Email:** SMTP (for example their own domain or Gmail) for quotes and invoices. Decided 25 Nov 2026 (task 1.9): quotations are emailed from the salesperson's **own mail app** (the app fills in the address, subject, text and PDF link), so no SMTP settings for now; SMTP may come later for alert emails or invoices.
 - **Website (both directions):**
   - **Enquiries in:** the enquiry form on mostrarpack.com creates a lead in the CRM automatically.
-  - **Products out:** the Website Showcase module publishes the chosen items to the site. The website stays a fast static site on Netlify (code in `E:\MOSTRAR_WEBSITE`). Publishing writes one data file (`/data/catalogue.json`) plus web-ready photos, and the site's sections (We suggest, Necklace busts, Showroom sets, Trays & stands, Packaging, Gallery, Contact) are drawn from that file.
+  - **Products out:** dropped (25 Nov 2026). The ERP does not publish to the website; the site in `E:MOSTRAR_WEBSITE` stays hand-edited. Only website enquiries come back as leads (task 1.5).
   - **Two ways to deliver it,** chosen in Settings → Website:
     - **Push to Netlify (recommended):** the app uploads the file and photos to Netlify using a Netlify access token (entered by the Super Admin). The website keeps working even when the app server is off or offline, which suits an office server.
     - **Live feed:** the app serves a public, read-only feed of published items only, and the website reads it. This is simpler, but it needs the app server reachable from the internet at all times.
@@ -214,7 +213,7 @@ An ERP holds business data, so it needs a reliable server with daily backups. Fr
 | Phase | Contents | Result Mostrar can use |
 |---|---|---|
 | 0. Foundation | Setup wizard, both databases, login, Super Admin, **Settings** (company, users, roles, permissions, numbering, masters), audit log | Admin can configure the system |
-| 1. Sell | CRM (leads, follow-ups, customers), Catalogue, **Website Showcase**, Quotation & Design | Sales team works in the app; the website shows products picked in the app |
+| 1. Sell | CRM (leads, follow-ups, customers), Catalogue, Quotation & Design | Sales team works in the app |
 | 1D. Design at the shop | **Site Designer**: floor plan, units, prop library, 3D and walk mode, quotation from the design, PDF sheets, shared 3D link | Salesperson designs and quotes in the customer's shop |
 | 2. Make | Sales orders, Job cards, Production stages | Workshop tracks every order |
 | 3. Stock | Materials, Purchase orders, Goods received, Issue to job | Stock and purchase are under control |

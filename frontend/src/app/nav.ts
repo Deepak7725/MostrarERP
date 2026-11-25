@@ -2,12 +2,12 @@ import type { LucideIcon } from 'lucide-react'
 import { can, SCREENS, type Permissions } from '../features/auth/permissions'
 import {
   Box,
+  Palette,
   Boxes,
   CalendarClock,
   ChartColumn,
   ClipboardList,
   FileText,
-  Globe,
   HandCoins,
   IndianRupee,
   LayoutDashboard,
@@ -63,6 +63,7 @@ export const NAV: NavGroup[] = [
       { path: '/follow-ups', screens: [SCREENS.followUps], label: 'Follow-ups', icon: CalendarClock, task: '1.3', description: 'Calls and visits due today, overdue and coming up.' },
       { path: '/customers', screens: [SCREENS.customers], label: 'Customers', icon: Users, task: '1.4', description: 'Jewellers, their showrooms, contacts and full history.' },
       { path: '/site-designs', screens: [SCREENS.siteDesigns], label: 'Site designs', icon: Box, task: 'D.2', description: 'Measure the shop, design it in 3D and quote during the visit.' },
+      { path: '/design-library', screens: [SCREENS.siteDesignLibraries], label: 'Design library', icon: Palette, task: 'D.1', description: 'Colours, themes, unit types, backdrops, 3D props and extra charges for the Site designer.' },
       { path: '/quotations', screens: [SCREENS.quotations], label: 'Quotations', icon: FileText, task: '1.8', description: 'Quotes with versions, discounts, GST and sending on WhatsApp.' },
       { path: '/orders', screens: [SCREENS.orders], label: 'Orders', icon: ShoppingCart, task: '2.2', description: 'Confirmed orders, advances and promised delivery dates.' },
     ],
@@ -89,10 +90,9 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    label: 'Catalogue & website',
+    label: 'Catalogue',
     items: [
       { path: '/products', screens: [SCREENS.products], label: 'Products', icon: Package, task: '1.6', description: 'Busts, trays, stands and boxes with sizes, finishes and prices.' },
-      { path: '/website', screens: [SCREENS.website], label: 'Website showcase', icon: Globe, task: '1.12', description: 'Pick products and photos for mostrarpack.com and publish.' },
     ],
   },
   {

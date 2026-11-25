@@ -27,13 +27,11 @@ Items marked **[Confirm]** in the docs are not decided. Do not hard-code a guess
 
 ## Website link
 - The public website lives in a **separate folder**: `E:\MOSTRAR_WEBSITE`. It is a static site (plain HTML/CSS/JS, not in git) hosted on Netlify at mostrarpack.netlify.app.
-- The **Website Showcase** module (spec §12) publishes `/data/catalogue.json` plus hashed WebP photos. Publishing either pushes to Netlify (default) or serves a live read-only feed.
+- The ERP does **not** publish to the website (Website Showcase module dropped 25 Nov 2026). Only the website Enquiry form posts into the ERP as a lead (task 1.5, Settings → Website).
 - **Website rules** (follow its README.md too):
   - Back up `index.html` before editing it (no git there).
   - Keep website scripts **classic and inline** (no separate ES-module files): the site is also opened as a local `file://` page, and Chrome blocks module files there.
   - `/assets/*` is cached for a year (immutable), so new or changed assets need **new file names**; new styles go in new CSS files.
-  - Never put cost, stock, customer or internal fields in the published file.
-  - Never put the Netlify token in code. It lives encrypted in Settings → Website.
 
 ## Users
 - **Super Admin:** our development team. Runs setup, is hidden from client screens, and cannot be changed by client users.
@@ -79,7 +77,7 @@ MostrarERP/
     src/
       app/          layout, router, providers, menu
       features/     one folder per module: settings, crm, catalogue, quotation, orders,
-                    production, inventory, dispatch, billing, dashboard, website, setup, system,
+                    production, inventory, dispatch, billing, dashboard, setup, system,
                     site-designer (3D: scene/, plan/, elevation/, props/)
       shared/ui/    design-system components (Button, Field, Card, Badge, Table, Dialog…)
       shared/       hooks (usePermission…), api client, utils (money, dates)

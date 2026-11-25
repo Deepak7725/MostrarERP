@@ -251,6 +251,9 @@ These are made by the app and replace today's AutoCAD drawings. They use the sam
 | Prop library and prop builder, palette, themes, unit types, extra charges list | Full | View | — |
 
 ## 10. Settings added (Settings → Site designer)
+
+*Decided 25 Nov 2026 (task D.1):* these live on one **Design library** page (Sales menu) instead of Settings. Starting rows: our first palette (Mostrar checks it), 6 unit types with sizes from the CMR sheets (the Owner checks them), 5 extra charges at ₹0 with GST 18%, 9 prop types (a Settings list). A prop's real size is the catalogue size's L × W × H (not typed again). Backdrops are uploaded only (no "paste a link and the app downloads it"); the Pinterest page link is kept as text. Not built: palette textures and backdrop tinting (later, if needed); link validity (D.9) and eye height (D.6) come with their tasks.
+
 - **Unit types:** name, starting width, height, depth, base height, glass height, shelf heights, colour in the floor plan.
 - **Colour and material palette** (§5.5), **Themes** (§5.4), **Prop library** and **Prop builder** (§5.1–5.2), **Backdrop library** (§5.3).
 - **Extra charges list:** name, default amount or %, GST rate, HSN/SAC.

@@ -32,7 +32,6 @@ export const SCREENS = {
   supplierBills: 'billing.supplierbill',
   expenses: 'billing.expense',
   products: 'catalogue.product',
-  website: 'website.showcase',
   reports: 'reports',
   settingsCompany: 'settings.company',
   settingsUsers: 'settings.users',

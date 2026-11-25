@@ -109,7 +109,7 @@ All tokens are CSS custom properties on `:root`. Dark values sit on `:root[data-
 | Sales | Leads, Follow-ups, Customers, Quotations, Orders |
 | Operations | Job cards, Production board, Materials, Purchase orders, Goods receipts, Dispatch |
 | Finance | Invoices, Receipts, Outstanding, Supplier bills, Expenses |
-| Catalogue & website | Products, Website showcase |
+| Catalogue | Products |
 | Insights | Reports |
 | Admin | Settings, System (Super Admin only) |
 

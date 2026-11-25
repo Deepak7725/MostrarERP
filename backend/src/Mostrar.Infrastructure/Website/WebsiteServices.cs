@@ -56,7 +56,7 @@ internal sealed class WebsiteSettingsService(AppDbContext db) : IWebsiteSettings
         return await ToDtoAsync(s, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The company's row; made on the first save (task 1.12 adds more to it).</summary>
+    /// <summary>The company's row; made on the first save.</summary>
     private async Task<WebsiteSettings> RowAsync(CancellationToken cancellationToken)
     {
         var s = await db.WebsiteSettings.FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);

@@ -13,6 +13,17 @@ const LeadForm = lazy(() => import('../features/crm/LeadFormPage').then((m) => (
 const FollowUps = lazy(() => import('../features/crm/FollowUpsPage').then((m) => ({ default: m.FollowUpsPage })))
 const ChangePassword = lazy(() => import('../features/auth/ChangePasswordPage').then((m) => ({ default: m.ChangePasswordPage })))
 
+const DesignLibrary = lazy(() => import('../features/design-library/DesignLibraryPage').then((m) => ({ default: m.DesignLibraryPage })))
+
+/** The Design library (task D.1): its own chunk, loaded when opened. */
+export function DesignLibraryRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <DesignLibrary />
+    </Suspense>
+  )
+}
+
 /** The component showcase; the shell stays visible while it loads. */
 export function UiKitRoute() {
   return (

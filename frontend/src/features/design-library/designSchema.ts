@@ -1,0 +1,110 @@
+import { z } from 'zod'
+import { MATERIALS, parseShelves, SURFACES, THEME_SLOTS, type BackdropPricing, type BackdropSource, type Material, type Surface, type ThemeSlot } from './designLibraryApi'
+
+// Form rules of the Design library (task D.1). The server checks the same rules again.
+
+const mm = (min: number) =>
+  z.string().trim().regex(/^\d{1,6}$/, 'Enter whole mm.').refine((v) => Number(v) >= min && Number(v) <= 100_000, `Enter ${min} to 1,00,000 mm.`)
+
+const money = z.string().trim().regex(/^\d{1,8}(\.\d{1,2})?$/, 'Enter an amount with at most two decimals.')
+
+export const colourSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a name.').max(60),
+  code: z.string().trim().max(20),
+  material: z.enum(MATERIALS as [Material, ...Material[]]),
+  hex: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Choose a colour.'),
+  usedFor: z.array(z.enum(SURFACES as [Surface, ...Surface[]])).min(1, 'Tick at least one surface.'),
+  catalogueOptionId: z.string(),
+  isActive: z.boolean(),
+})
+export type ColourValues = z.infer<typeof colourSchema>
+
+export const themeSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a name.').max(60),
+  /** Colour id as text per part ('' = blank). */
+  picks: z.record(z.string(), z.string()),
+  backdropId: z.string(),
+  isActive: z.boolean(),
+})
+export type ThemeValues = z.infer<typeof themeSchema>
+
+export const unitTypeSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Enter a name.').max(60),
+    widthMm: mm(1),
+    heightMm: mm(1),
+    depthMm: mm(1),
+    baseHeightMm: mm(0),
+    glassHeightMm: mm(0),
+    shelfHeights: z.string().refine((v) => parseShelves(v) !== null, 'Whole mm from low to high, for example 400, 800.'),
+    planColour: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Choose a colour.'),
+    isActive: z.boolean(),
+  })
+  .superRefine((v, ctx) => {
+    const [height, base, glass] = [Number(v.heightMm), Number(v.baseHeightMm), Number(v.glassHeightMm)]
+    if (base >= height) ctx.addIssue({ code: 'custom', path: ['baseHeightMm'], message: 'The base must be lower than the unit.' })
+    else if (base + glass > height) ctx.addIssue({ code: 'custom', path: ['glassHeightMm'], message: 'Base and glass together cannot be taller than the unit.' })
+    const shelves = parseShelves(v.shelfHeights)
+    if (shelves && shelves.some((s) => s >= height - base))
+      ctx.addIssue({ code: 'custom', path: ['shelfHeights'], message: 'Shelves are measured from the base and must be below the top.' })
+  })
+export type UnitTypeValues = z.infer<typeof unitTypeSchema>
+
+export const backdropSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Enter a name.').max(100),
+    tags: z.string().trim().max(200),
+    /** "stretch" or "repeat". */
+    fit: z.enum(['stretch', 'repeat']),
+    repeatWidthMm: z.string().trim(),
+    repeatHeightMm: z.string().trim(),
+    source: z.enum(['Own', 'Reference'] as [BackdropSource, BackdropSource]),
+    sourceLink: z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\/\S+$/i.test(v), 'Paste a web address starting with https://.'),
+    pricing: z.enum(['PerPiece', 'PerSqFt', 'LumpSum'] as [BackdropPricing, ...BackdropPricing[]]),
+    rate: money,
+    isActive: z.boolean(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.fit !== 'repeat') return
+    for (const key of ['repeatWidthMm', 'repeatHeightMm'] as const) {
+      const r = mm(1).safeParse(v[key])
+      if (!r.success) ctx.addIssue({ code: 'custom', path: [key], message: r.error.issues[0].message })
+    }
+  })
+export type BackdropValues = z.infer<typeof backdropSchema>
+
+export const propSchema = z.object({
+  variantId: z.string().min(1, 'Choose the product and size.'),
+  propTypeId: z.string().min(1, 'Choose the prop type.'),
+  defaultPerUnit: z.string().trim().refine((v) => v === '' || (/^\d{1,3}$/.test(v) && Number(v) >= 1), 'Enter 1 to 999, or leave it blank.'),
+  isActive: z.boolean(),
+})
+export type PropValues = z.infer<typeof propSchema>
+
+export const chargeSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Enter a name.').max(60),
+    kind: z.enum(['amount', 'percent']),
+    value: z.string().trim(),
+    taxRateId: z.string().min(1, 'Choose the GST rate.'),
+    hsnCodeId: z.string(),
+    isActive: z.boolean(),
+  })
+  .superRefine((v, ctx) => {
+    const ok = v.kind === 'amount'
+      ? money.safeParse(v.value).success
+      : /^\d{1,3}(\.\d{1,2})?$/.test(v.value) && Number(v.value) <= 100
+    if (!ok) ctx.addIssue({ code: 'custom', path: ['value'], message: v.kind === 'amount' ? 'Enter an amount with at most two decimals.' : 'Enter a % from 0 to 100.' })
+  })
+export type ChargeValues = z.infer<typeof chargeSchema>
+
+/** Theme picks as the form holds them (text ids, '' = blank) → as the API takes them. */
+export function picksInput(picks: Record<string, string>): Partial<Record<ThemeSlot, number | null>> {
+  return Object.fromEntries(THEME_SLOTS.map(({ slot }) => [slot, picks[slot] ? Number(picks[slot]) : null]))
+}
+
+/** A charge's starting amount on a quotation: the fixed amount, or the % of the items' taxable value, to the paise. */
+export function chargeAmount(charge: { defaultAmount: number | null; defaultPercent: number | null }, itemsTaxable: number): number {
+  if (charge.defaultAmount !== null) return charge.defaultAmount
+  return Math.round(((charge.defaultPercent ?? 0) * itemsTaxable) / 100 * 100) / 100
+}

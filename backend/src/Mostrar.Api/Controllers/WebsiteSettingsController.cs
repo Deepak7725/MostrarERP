@@ -9,8 +9,7 @@ using Mostrar.Domain.Identity;
 namespace Mostrar.Api.Controllers;
 
 /// <summary>
-/// Settings → Website, task 1.5 part (who gets website leads, the enquiry key). On the "Company and branches" row, so it
-/// keeps working when the optional Website showcase module is switched off (decided 25 Nov 2026).
+/// Settings → Website (task 1.5): who gets website leads, the enquiry key. On the "Company and branches" row.
 /// </summary>
 [ApiController]
 [Route("api/settings/website")]

@@ -4,7 +4,7 @@ namespace Mostrar.Domain.Catalogue;
 
 /// <summary>
 /// Something Mostrar sells (spec §4, task 1.6). Decided 26 Nov 2026: every product has at least one variant (the sale
-/// price lives on the variant); Model is a Settings list; "Show on website" and "3D prop" come with tasks 1.12 and D.1;
+/// price lives on the variant); Model is a Settings list; "3D prop" comes with task D.1;
 /// products are switched off, never deleted.
 /// </summary>
 public class Product : CompanyEntity

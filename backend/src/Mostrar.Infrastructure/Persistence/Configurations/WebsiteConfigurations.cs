@@ -5,7 +5,7 @@ using Mostrar.Domain.Website;
 
 namespace Mostrar.Infrastructure.Persistence.Configurations;
 
-// Settings → Website (task 1.5; task 1.12 adds more). The one-per-company row is never deleted, so its unique indexes are safe.
+// Settings → Website. The one-per-company row is never deleted, so its unique indexes are safe.
 
 internal sealed class WebsiteSettingsConfiguration : IEntityTypeConfiguration<WebsiteSettings>
 {

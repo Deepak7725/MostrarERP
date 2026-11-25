@@ -2,7 +2,7 @@ namespace Mostrar.Application;
 
 /// <summary>
 /// The optional modules the Super Admin can switch off per company (System → Feature switches, spec §1, task 0.12).
-/// Decided 19 Nov 2026: only these six; the main flow (leads, customers, quotations, orders, job cards, invoices,
+/// Decided 19 Nov 2026: only these five (the website showcase module was dropped on 25 Nov 2026); the main flow (leads, customers, quotations, orders, job cards, invoices,
 /// receipts, products, dashboard, settings) is always on. Everything starts on.
 /// A module that is off takes its screens away from every user, the Owner too, so its menu items, pages and API
 /// endpoints are refused through the normal permission check. Keep in step with frontend/src/features/system.
@@ -13,7 +13,6 @@ public static class Modules
     public const string Inventory = "inventory";
     public const string Dispatch = "dispatch";
     public const string SupplierBillsExpenses = "supplier-bills-expenses";
-    public const string Website = "website";
     public const string Reports = "reports";
 
     public static IReadOnlyList<ModuleDefinition> All { get; } =
@@ -22,7 +21,6 @@ public static class Modules
         new(Inventory, "Inventory & purchase", "Materials and stock, purchase orders and goods receipts.", [Permissions.Materials, Permissions.PurchaseOrders, Permissions.GoodsReceipts]),
         new(Dispatch, "Dispatch", "Packing, delivery challans and installation visits.", [Permissions.Dispatch]),
         new(SupplierBillsExpenses, "Supplier bills & expenses", "Bills from suppliers and day-to-day expenses.", [Permissions.SupplierBills, Permissions.Expenses]),
-        new(Website, "Website showcase", "Publishing chosen products to the company website.", [Permissions.Website]),
         new(Reports, "Reports", "Sales, pipeline, production, stock and outstanding reports.", [Permissions.Reports]),
     ];
 

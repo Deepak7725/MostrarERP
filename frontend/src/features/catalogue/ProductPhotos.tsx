@@ -4,12 +4,11 @@ import { Image, Star, Trash2, Upload } from 'lucide-react'
 import { Badge, Button, Dialog, Skeleton, State } from '../../shared/ui'
 import { formatFileSize } from '../../shared/lib/format'
 import { attachmentUrl, deleteAttachment, getAttachments, recordKey, uploadAttachment } from '../../shared/records/recordsApi'
-import { fitWithin } from './productSchema'
+import { shrink } from './shrinkPhoto'
 import { PRODUCTS_KEY, setMainPhoto } from './productsApi'
 import styles from './Catalogue.module.css'
 
 const PHOTO_TYPES = ['.jpg', '.jpeg', '.png', '.webp']
-const MAX_SIDE = 1600
 
 /**
  * The photos of a product (decided 26 Nov 2026): the product's attachments that are pictures, shown as a gallery.
@@ -160,35 +159,4 @@ export function ProductPhotos({ productId, mainPhotoId, canEdit }: { productId: 
       )}
     </div>
   )
-}
-
-/**
- * Shrinks a photo whose longest side is over 1600 px to a JPEG (quality 85, white background). Smaller photos and anything the browser
- * cannot draw are sent as they are. shortcut: done in the browser, no server thumbnails; revisit with website publish (1.13).
- */
-async function shrink(file: File): Promise<File> {
-  try {
-    const bitmap = await createImageBitmap(file)
-    const { width, height } = fitWithin(bitmap.width, bitmap.height, MAX_SIDE)
-    if (width === bitmap.width) {
-      bitmap.close()
-      return file
-    }
-
-    const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-    const context = canvas.getContext('2d')
-    if (!context) return file
-    // PNGs with a see-through background would turn black as JPEG, so paint white first.
-    context.fillStyle = '#fff'
-    context.fillRect(0, 0, width, height)
-    context.drawImage(bitmap, 0, 0, width, height)
-    bitmap.close()
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
-    if (!blob || blob.size >= file.size) return file
-    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' })
-  } catch {
-    return file
-  }
 }

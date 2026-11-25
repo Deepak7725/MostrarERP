@@ -122,6 +122,7 @@ public static class MasterLists
         (MasterList.ExpenseHead, "Expense heads", "expense head"),
         (MasterList.MaterialCategory, "Material categories", "material category"),
         (MasterList.Transporter, "Transporters", "transporter"),
+        (MasterList.PropType, "Prop types", "prop type"),
     ];
 
     /// <summary>Starting items for a new install (decided 19 Nov 2026). Other lists start empty.</summary>

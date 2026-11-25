@@ -137,6 +137,9 @@ public sealed partial class SetupService(
         // Workflow rules, print options, message texts and alert rules (task 0.11, decided 19 Nov 2026).
         await Settings.WorkflowDefaults.EnsureAsync(db, cancellationToken, company.Id).ConfigureAwait(false);
 
+        // Design library: first palette, unit types, extra charges, prop types (task D.1, decided 25 Nov 2026).
+        await Design.DesignLibraryDefaults.EnsureAsync(db, cancellationToken, company.Id).ConfigureAwait(false);
+
         // Logins: our Super Admin, and the client's Owner (must change the password at first sign-in).
         db.Users.Add(User.SuperAdmin(request.SuperAdmin.FullName, request.SuperAdmin.Email, passwordHasher.Hash(request.SuperAdmin.Password)));
         var ownerUser = User.ForCompany(

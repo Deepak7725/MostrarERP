@@ -179,7 +179,17 @@ internal sealed class QuotationService(
             Limit(me),
             await ValidityDaysAsync(cancellationToken).ConfigureAwait(false),
             terms,
-            await CrmDefaults.StateCodeAsync(db, me, cancellationToken).ConfigureAwait(false));
+            await CrmDefaults.StateCodeAsync(db, me, cancellationToken).ConfigureAwait(false),
+            await ExtraChargeOptionsAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <summary>The Design library's extra charges for "Add charge" (task D.1); older databases get the starting ones first.</summary>
+    private async Task<IReadOnlyList<ExtraChargeOptionDto>> ExtraChargeOptionsAsync(CancellationToken cancellationToken)
+    {
+        await Design.DesignLibraryDefaults.EnsureAsync(db, cancellationToken).ConfigureAwait(false);
+        return await db.ExtraCharges.AsNoTracking().Where(c => c.IsActive).OrderBy(c => c.Name)
+            .Select(c => new ExtraChargeOptionDto(c.Id, c.Name, c.DefaultAmount, c.DefaultPercent, c.TaxRateId))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<QuotationPreviewDto> PreviewAsync(QuotationPreviewRequest request, CancellationToken cancellationToken)

@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import type { RouteHandle } from './shell/TopBar'
 import { ALL_NAV_ITEMS } from './nav'
-import { ChangePasswordRoute, ConvertLeadRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, QuotationFormRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SystemRoute, UiKitRoute } from './lazyPages'
+import { ChangePasswordRoute, ConvertLeadRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, QuotationFormRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SystemRoute, UiKitRoute } from './lazyPages'
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
 import { ComingSoonPage } from '../features/coming-soon/ComingSoonPage'
@@ -19,6 +19,7 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
     item.path === '/settings' ? <SettingsRoute />
     : item.path === '/system' ? <SystemRoute />
     : item.path === '/follow-ups' ? <FollowUpsRoute />
+    : item.path === '/design-library' ? <DesignLibraryRoute />
     : <ComingSoonPage item={item} />
   const element = <ScreenGate item={item}>{page}</ScreenGate>
   if (item.path === '/') return { index: true, element, handle }
@@ -76,6 +77,8 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
       ],
     }
   }
+  // Design library tabs (task D.1): /design-library/colours, /design-library/backdrops …
+  if (item.path === '/design-library') return { path: 'design-library/:tab?', element, handle }
   // Settings sections: /settings/company, /settings/branches …
   if (item.path === '/settings') return { path: 'settings/:section?', element, handle }
   // System sections (task 0.12): /system/audit, /system/errors …

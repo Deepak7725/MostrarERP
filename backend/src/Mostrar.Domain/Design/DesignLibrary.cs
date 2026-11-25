@@ -1,0 +1,557 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Mostrar.Domain.Common;
+
+namespace Mostrar.Domain.Design;
+
+// The Site designer's libraries (docs/06 §5 and §10, task D.1): colour palette, themes, unit types, backdrops, props and
+// extra charges. All sizes are whole mm. Decided 25 Nov 2026: one "Design library" page; no textures, no backdrop tinting.
+
+/// <summary>How a palette colour looks in 3D (shine, roughness, see-through). Stored as a number.</summary>
+public enum MaterialType
+{
+    Velvet = 1,
+    Suede = 2,
+    Leatherette = 3,
+    Metal = 4,
+    Acrylic = 5,
+    Glass = 6,
+    Wood = 7,
+    Paint = 8,
+    Marble = 9,
+    Fabric = 10,
+    Other = 11,
+}
+
+/// <summary>The surfaces a palette colour may be picked for (one or more).</summary>
+[Flags]
+public enum DesignSurface
+{
+    None = 0,
+    Prop = 1,
+    Backdrop = 2,
+    Board = 4,
+    Cabinet = 8,
+    Wall = 16,
+    Floor = 32,
+    Ceiling = 64,
+}
+
+internal static partial class DesignRules
+{
+    public const int MaxMm = 100_000;
+
+    /// <summary>"#rrggbb" in capitals; throws otherwise.</summary>
+    public static string Hex(string? value, string paramName)
+    {
+        var hex = (value ?? string.Empty).Trim().ToUpperInvariant();
+        return HexPattern().IsMatch(hex) ? hex : throw new ArgumentException("Enter a colour such as #1F2A44.", paramName);
+    }
+
+    public static int Mm(int value, int min, string paramName) =>
+        value < min || value > MaxMm ? throw new ArgumentException($"Enter {min} to {MaxMm:N0} mm.", paramName) : value;
+
+    [GeneratedRegex("^#[0-9A-F]{6}$", RegexOptions.CultureInvariant)]
+    private static partial Regex HexPattern();
+}
+
+/// <summary>One swatch of the shared colour and material palette (docs/06 §5.5). Free hex picking is not allowed in a design.</summary>
+public class PaletteColour : CompanyEntity
+{
+    public const int NameMaxLength = 60;
+    public const int CodeMaxLength = 20;
+
+    public string Name { get; private set; } = string.Empty;
+
+    public string? Code { get; private set; }
+
+    public MaterialType Material { get; private set; }
+
+    /// <summary>"#RRGGBB".</summary>
+    public string Hex { get; private set; } = string.Empty;
+
+    public DesignSurface UsedFor { get; private set; }
+
+    /// <summary>Optional Finishes or Colours list item, so a quotation line names the same finish.</summary>
+    public long? CatalogueOptionId { get; private set; }
+
+    public bool IsActive { get; private set; } = true;
+
+    private PaletteColour()
+    {
+    }
+
+    public PaletteColour(long companyId, string name, string? code, MaterialType material, string hex, DesignSurface usedFor, long? catalogueOptionId)
+    {
+        CompanyId = companyId;
+        Update(name, code, material, hex, usedFor, catalogueOptionId);
+    }
+
+    public void Update(string name, string? code, MaterialType material, string hex, DesignSurface usedFor, long? catalogueOptionId)
+    {
+        if (!Enum.IsDefined(material))
+        {
+            throw new ArgumentException("Choose the material.", nameof(material));
+        }
+
+        if (usedFor == DesignSurface.None || (usedFor & ~AllSurfaces) != 0)
+        {
+            throw new ArgumentException("Tick at least one surface it may be used for.", nameof(usedFor));
+        }
+
+        Name = TextRules.Required(name, NameMaxLength, nameof(name));
+        Code = TextRules.Optional(code, CodeMaxLength)?.ToUpperInvariant();
+        Material = material;
+        Hex = DesignRules.Hex(hex, nameof(hex));
+        UsedFor = usedFor;
+        CatalogueOptionId = catalogueOptionId;
+    }
+
+    public void SetActive(bool isActive) => IsActive = isActive;
+
+    public const DesignSurface AllSurfaces = DesignSurface.Prop | DesignSurface.Backdrop | DesignSurface.Board | DesignSurface.Cabinet
+        | DesignSurface.Wall | DesignSurface.Floor | DesignSurface.Ceiling;
+}
+
+/// <summary>A theme's palette picks (docs/06 §5.4). Each slot only takes colours allowed for its surface.</summary>
+public enum ThemeSlot
+{
+    PropBody = 1,
+    PropMetal = 2,
+    BackPanel = 3,
+    Board = 4,
+    Cabinet = 5,
+    Shelf = 6,
+    Pillar = 7,
+    GlassTint = 8,
+    Wall = 9,
+    Floor = 10,
+    Ceiling = 11,
+}
+
+/// <summary>A named set of palette picks for a whole floor; every pick is optional (decided 25 Nov 2026).</summary>
+public class DesignTheme : CompanyEntity
+{
+    public const int NameMaxLength = 60;
+
+    public string Name { get; private set; } = string.Empty;
+
+    public long? PropBodyId { get; private set; }
+
+    public long? PropMetalId { get; private set; }
+
+    public long? BackPanelId { get; private set; }
+
+    public long? BoardId { get; private set; }
+
+    public long? CabinetId { get; private set; }
+
+    public long? ShelfId { get; private set; }
+
+    public long? PillarId { get; private set; }
+
+    public long? GlassTintId { get; private set; }
+
+    public long? WallId { get; private set; }
+
+    public long? FloorId { get; private set; }
+
+    public long? CeilingId { get; private set; }
+
+    /// <summary>The default backdrop (from the backdrop library).</summary>
+    public long? BackdropId { get; private set; }
+
+    public bool IsActive { get; private set; } = true;
+
+    private DesignTheme()
+    {
+    }
+
+    public DesignTheme(long companyId, string name)
+    {
+        CompanyId = companyId;
+        Rename(name);
+    }
+
+    /// <summary>The surface whose colours a slot offers.</summary>
+    public static DesignSurface SurfaceOf(ThemeSlot slot) => slot switch
+    {
+        ThemeSlot.PropBody or ThemeSlot.PropMetal => DesignSurface.Prop,
+        ThemeSlot.BackPanel => DesignSurface.Backdrop,
+        ThemeSlot.Board => DesignSurface.Board,
+        ThemeSlot.Wall => DesignSurface.Wall,
+        ThemeSlot.Floor => DesignSurface.Floor,
+        ThemeSlot.Ceiling => DesignSurface.Ceiling,
+        _ => DesignSurface.Cabinet, // cabinet, shelf, pillar, glass tint
+    };
+
+    public void Rename(string name) => Name = TextRules.Required(name, NameMaxLength, nameof(name));
+
+    public long? Get(ThemeSlot slot) => slot switch
+    {
+        ThemeSlot.PropBody => PropBodyId,
+        ThemeSlot.PropMetal => PropMetalId,
+        ThemeSlot.BackPanel => BackPanelId,
+        ThemeSlot.Board => BoardId,
+        ThemeSlot.Cabinet => CabinetId,
+        ThemeSlot.Shelf => ShelfId,
+        ThemeSlot.Pillar => PillarId,
+        ThemeSlot.GlassTint => GlassTintId,
+        ThemeSlot.Wall => WallId,
+        ThemeSlot.Floor => FloorId,
+        ThemeSlot.Ceiling => CeilingId,
+        _ => throw new ArgumentOutOfRangeException(nameof(slot)),
+    };
+
+    public void Set(ThemeSlot slot, long? colourId)
+    {
+        switch (slot)
+        {
+            case ThemeSlot.PropBody: PropBodyId = colourId; break;
+            case ThemeSlot.PropMetal: PropMetalId = colourId; break;
+            case ThemeSlot.BackPanel: BackPanelId = colourId; break;
+            case ThemeSlot.Board: BoardId = colourId; break;
+            case ThemeSlot.Cabinet: CabinetId = colourId; break;
+            case ThemeSlot.Shelf: ShelfId = colourId; break;
+            case ThemeSlot.Pillar: PillarId = colourId; break;
+            case ThemeSlot.GlassTint: GlassTintId = colourId; break;
+            case ThemeSlot.Wall: WallId = colourId; break;
+            case ThemeSlot.Floor: FloorId = colourId; break;
+            case ThemeSlot.Ceiling: CeilingId = colourId; break;
+            default: throw new ArgumentOutOfRangeException(nameof(slot));
+        }
+    }
+
+    public void SetBackdrop(long? backdropId) => BackdropId = backdropId;
+
+    public void SetActive(bool isActive) => IsActive = isActive;
+}
+
+/// <summary>A kind of unit (wall showcase, niche, counter…) with the starting sizes a new unit gets (docs/06 §10).</summary>
+public class UnitType : CompanyEntity
+{
+    public const int NameMaxLength = 60;
+    public const int MaxShelves = 20;
+
+    public string Name { get; private set; } = string.Empty;
+
+    public int WidthMm { get; private set; }
+
+    public int HeightMm { get; private set; }
+
+    public int DepthMm { get; private set; }
+
+    /// <summary>Height of the closed base under the display area.</summary>
+    public int BaseHeightMm { get; private set; }
+
+    /// <summary>Height of the glass part; 0 = no glass.</summary>
+    public int GlassHeightMm { get; private set; }
+
+    /// <summary>Shelf heights measured from the base, lowest first, as "300,600" (blank = no shelves).</summary>
+    public string ShelfHeights { get; private set; } = string.Empty;
+
+    /// <summary>Colour of this unit on the floor plan.</summary>
+    public string PlanColour { get; private set; } = string.Empty;
+
+    public bool IsActive { get; private set; } = true;
+
+    private UnitType()
+    {
+    }
+
+    public UnitType(long companyId, string name, int widthMm, int heightMm, int depthMm, int baseHeightMm, int glassHeightMm, IReadOnlyList<int> shelfHeights, string planColour)
+    {
+        CompanyId = companyId;
+        Update(name, widthMm, heightMm, depthMm, baseHeightMm, glassHeightMm, shelfHeights, planColour);
+    }
+
+    public IReadOnlyList<int> Shelves => ParseShelves(ShelfHeights);
+
+    public static IReadOnlyList<int> ParseShelves(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? [] : [.. text.Split(',').Select(s => int.Parse(s, CultureInfo.InvariantCulture))];
+
+    public void Update(string name, int widthMm, int heightMm, int depthMm, int baseHeightMm, int glassHeightMm, IReadOnlyList<int> shelfHeights, string planColour)
+    {
+        ArgumentNullException.ThrowIfNull(shelfHeights);
+        DesignRules.Mm(widthMm, 1, nameof(widthMm));
+        DesignRules.Mm(heightMm, 1, nameof(heightMm));
+        DesignRules.Mm(depthMm, 1, nameof(depthMm));
+        if (baseHeightMm < 0 || baseHeightMm >= heightMm)
+        {
+            throw new ArgumentException("The base must be lower than the unit.", nameof(baseHeightMm));
+        }
+
+        if (glassHeightMm < 0 || baseHeightMm + glassHeightMm > heightMm)
+        {
+            throw new ArgumentException("Base and glass together cannot be taller than the unit.", nameof(glassHeightMm));
+        }
+
+        if (shelfHeights.Count > MaxShelves)
+        {
+            throw new ArgumentException($"At most {MaxShelves} shelves.", nameof(shelfHeights));
+        }
+
+        for (var i = 0; i < shelfHeights.Count; i++)
+        {
+            if (shelfHeights[i] < 1 || shelfHeights[i] >= heightMm - baseHeightMm || (i > 0 && shelfHeights[i] <= shelfHeights[i - 1]))
+            {
+                throw new ArgumentException("Shelf heights go from low to high, above the base and below the top.", nameof(shelfHeights));
+            }
+        }
+
+        Name = TextRules.Required(name, NameMaxLength, nameof(name));
+        WidthMm = widthMm;
+        HeightMm = heightMm;
+        DepthMm = depthMm;
+        BaseHeightMm = baseHeightMm;
+        GlassHeightMm = glassHeightMm;
+        ShelfHeights = string.Join(',', shelfHeights.Select(h => h.ToString(CultureInfo.InvariantCulture)));
+        PlanColour = DesignRules.Hex(planColour, nameof(planColour));
+    }
+
+    public void SetActive(bool isActive) => IsActive = isActive;
+}
+
+public enum BackdropSource
+{
+    Own = 1,
+
+    /// <summary>An idea from Pinterest or elsewhere; watermarked "Design reference" when shared (D.8/D.9).</summary>
+    Reference = 2,
+}
+
+public enum BackdropPricing
+{
+    PerPiece = 1,
+    PerSqFt = 2,
+    LumpSum = 3,
+}
+
+/// <summary>A backdrop picture for the back of a unit (docs/06 §5.3). Salespeople may add them.</summary>
+public class Backdrop : CompanyEntity
+{
+    public const int NameMaxLength = 100;
+    public const int TagsMaxLength = 200;
+    public const int LinkMaxLength = 500;
+    public const decimal MaxRate = 99_999_999m;
+
+    public string Name { get; private set; } = string.Empty;
+
+    public string? Tags { get; private set; }
+
+    /// <summary>File store key of the picture (JPG, PNG or WebP, shrunk to 2048 px by the browser).</summary>
+    public string ImageKey { get; private set; } = string.Empty;
+
+    public string ImageType { get; private set; } = string.Empty;
+
+    /// <summary>Repeat every W × H mm; both blank = stretch to the unit.</summary>
+    public int? RepeatWidthMm { get; private set; }
+
+    public int? RepeatHeightMm { get; private set; }
+
+    public BackdropSource Source { get; private set; }
+
+    public string? SourceLink { get; private set; }
+
+    public BackdropPricing Pricing { get; private set; }
+
+    /// <summary>Default rate for the pricing method; 0 = priced by hand on the quotation.</summary>
+    public decimal Rate { get; private set; }
+
+    public bool IsActive { get; private set; } = true;
+
+    private Backdrop()
+    {
+    }
+
+    public Backdrop(string name, string? tags, int? repeatWidthMm, int? repeatHeightMm, BackdropSource source, string? sourceLink, BackdropPricing pricing, decimal rate)
+    {
+        Update(name, tags, repeatWidthMm, repeatHeightMm, source, sourceLink, pricing, rate);
+    }
+
+    public void Update(string name, string? tags, int? repeatWidthMm, int? repeatHeightMm, BackdropSource source, string? sourceLink, BackdropPricing pricing, decimal rate)
+    {
+        if (repeatWidthMm is null != repeatHeightMm is null)
+        {
+            throw new ArgumentException("Enter both repeat sizes, or neither to stretch the picture.", nameof(repeatWidthMm));
+        }
+
+        if (repeatWidthMm is { } w)
+        {
+            DesignRules.Mm(w, 1, nameof(repeatWidthMm));
+            DesignRules.Mm(repeatHeightMm!.Value, 1, nameof(repeatHeightMm));
+        }
+
+        if (!Enum.IsDefined(source) || !Enum.IsDefined(pricing))
+        {
+            throw new ArgumentException("Choose the source and the pricing method.", nameof(source));
+        }
+
+        if (rate < 0m || rate > MaxRate || decimal.Round(rate, 2) != rate)
+        {
+            throw new ArgumentException("Enter a rate from 0 with at most two decimals.", nameof(rate));
+        }
+
+        var link = TextRules.Optional(sourceLink, LinkMaxLength);
+        if (link is not null && !(Uri.TryCreate(link, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)))
+        {
+            throw new ArgumentException("Paste a web address starting with https://.", nameof(sourceLink));
+        }
+
+        Name = TextRules.Required(name, NameMaxLength, nameof(name));
+        Tags = TextRules.Optional(tags, TagsMaxLength);
+        RepeatWidthMm = repeatWidthMm;
+        RepeatHeightMm = repeatHeightMm;
+        Source = source;
+        SourceLink = link;
+        Pricing = pricing;
+        Rate = rate;
+    }
+
+    public void SetImage(string key, string contentType)
+    {
+        ImageKey = TextRules.Required(key, 80, nameof(key));
+        ImageType = TextRules.Required(contentType, 30, nameof(contentType));
+    }
+
+    public void SetActive(bool isActive) => IsActive = isActive;
+}
+
+public enum PropSource
+{
+    /// <summary>The product's main photo on a flat cut-out; the library shows "Needs 3D model".</summary>
+    PhotoCard = 1,
+
+    /// <summary>A .glb file uploaded by the Owner.</summary>
+    Uploaded = 2,
+
+    /// <summary>Made in the prop builder (task D.1b).</summary>
+    Builder = 3,
+}
+
+/// <summary>
+/// The 3D part of a catalogue size (docs/06 §5.1). Its real size is the size's length × width × height in mm
+/// (decided 25 Nov 2026), so a size without all three cannot be a prop. One prop per size.
+/// </summary>
+public class DesignProp : CompanyEntity
+{
+    public const int MaxDefaultPerUnit = 999;
+
+    public long VariantId { get; private set; }
+
+    /// <summary>A "Prop types" list item (Necklace, Earring…), used for auto-fill and the product key.</summary>
+    public long PropTypeId { get; private set; }
+
+    /// <summary>The suggested count for auto-fill (blank = none).</summary>
+    public int? DefaultPerUnit { get; private set; }
+
+    public PropSource Source { get; private set; } = PropSource.PhotoCard;
+
+    public string? ModelKey { get; private set; }
+
+    public long? ModelBytes { get; private set; }
+
+    public int? Triangles { get; private set; }
+
+    public bool IsActive { get; private set; } = true;
+
+    private DesignProp()
+    {
+    }
+
+    public DesignProp(long variantId, long propTypeId, int? defaultPerUnit)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(variantId);
+        VariantId = variantId;
+        Update(propTypeId, defaultPerUnit);
+    }
+
+    public void Update(long propTypeId, int? defaultPerUnit)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(propTypeId);
+        if (defaultPerUnit is < 1 or > MaxDefaultPerUnit)
+        {
+            throw new ArgumentException($"Enter 1 to {MaxDefaultPerUnit}, or leave it blank.", nameof(defaultPerUnit));
+        }
+
+        PropTypeId = propTypeId;
+        DefaultPerUnit = defaultPerUnit;
+    }
+
+    public void SetModel(string key, long bytes, int triangles)
+    {
+        ModelKey = TextRules.Required(key, 80, nameof(key));
+        ModelBytes = bytes;
+        Triangles = triangles;
+        Source = PropSource.Uploaded;
+    }
+
+    /// <summary>Back to the photo card (the old file stays on disk, like removed attachments).</summary>
+    public void ClearModel()
+    {
+        ModelKey = null;
+        ModelBytes = null;
+        Triangles = null;
+        Source = PropSource.PhotoCard;
+    }
+
+    public void SetActive(bool isActive) => IsActive = isActive;
+}
+
+/// <summary>An extra charge the quotation editor offers (docs/06 §7): a default amount or a % of the items, GST and HSN/SAC.</summary>
+public class ExtraCharge : CompanyEntity
+{
+    public const int NameMaxLength = 60;
+    public const decimal MaxAmount = 99_999_999m;
+
+    public string Name { get; private set; } = string.Empty;
+
+    /// <summary>A fixed default amount; blank when the charge is a %.</summary>
+    public decimal? DefaultAmount { get; private set; }
+
+    /// <summary>A % of the items' taxable value; blank when the charge is an amount.</summary>
+    public decimal? DefaultPercent { get; private set; }
+
+    public long TaxRateId { get; private set; }
+
+    public long? HsnCodeId { get; private set; }
+
+    public bool IsActive { get; private set; } = true;
+
+    private ExtraCharge()
+    {
+    }
+
+    public ExtraCharge(long companyId, string name, decimal? defaultAmount, decimal? defaultPercent, long taxRateId, long? hsnCodeId)
+    {
+        CompanyId = companyId;
+        Update(name, defaultAmount, defaultPercent, taxRateId, hsnCodeId);
+    }
+
+    public void Update(string name, decimal? defaultAmount, decimal? defaultPercent, long taxRateId, long? hsnCodeId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(taxRateId);
+        if (defaultAmount is null == defaultPercent is null)
+        {
+            throw new ArgumentException("Enter either an amount or a %.", nameof(defaultAmount));
+        }
+
+        if (defaultAmount is { } a && (a < 0m || a > MaxAmount || decimal.Round(a, 2) != a))
+        {
+            throw new ArgumentException("Enter an amount from 0 with at most two decimals.", nameof(defaultAmount));
+        }
+
+        if (defaultPercent is { } p && (p < 0m || p > 100m || decimal.Round(p, 2) != p))
+        {
+            throw new ArgumentException("Enter a % from 0 to 100 with at most two decimals.", nameof(defaultPercent));
+        }
+
+        Name = TextRules.Required(name, NameMaxLength, nameof(name));
+        DefaultAmount = defaultAmount;
+        DefaultPercent = defaultPercent;
+        TaxRateId = taxRateId;
+        HsnCodeId = hsnCodeId;
+    }
+
+    public void SetActive(bool isActive) => IsActive = isActive;
+}

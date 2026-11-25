@@ -112,6 +112,9 @@ public enum MasterList
     MaterialCategory = 9,
     Transporter = 10,
     ProductModel = 11,
+
+    /// <summary>Prop types of the Site designer (Necklace, Earring…), task D.1.</summary>
+    PropType = 12,
 }
 
 /// <summary>One item in a simple list: name, code, sort order, active (spec §2.7).</summary>

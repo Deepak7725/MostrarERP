@@ -177,6 +177,8 @@ export interface QuotationOptions {
   validityDays: number
   defaultTerms: string | null
   sellerStateCode: string | null
+  /** The Design library's extra charges (task D.1): a % is of the items' taxable value. */
+  extraCharges: { id: number; name: string; defaultAmount: number | null; defaultPercent: number | null; taxRateId: number }[]
 }
 
 export interface QuotationListQuery {

@@ -1,0 +1,283 @@
+import { useRef, useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Image, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
+import { Badge, Button, Checkbox, Field, NumberInput, SearchInput, Select, Skeleton, State, Toolbar, useToast } from '../../shared/ui'
+import { attachmentUrl } from '../../shared/records/recordsApi'
+import { ApiError } from '../../shared/api/http'
+import { getProduct, getProducts, productKey, PRODUCTS_KEY } from '../catalogue/productsApi'
+import { ConfirmDelete } from '../settings/ConfirmDelete'
+import { saveProblem } from '../settings/saveProblem'
+import { LibraryCard, SaveDialog } from './LibraryParts'
+import { useLibraryRights } from './libraryRights'
+import {
+  deleteProp, fileSize, LIBRARY_KEY, MAX_MODEL_BYTES, propSize, removeModel, saveProp, uploadModel, type DesignLibrary, type DesignProp,
+} from './designLibraryApi'
+import { propSchema, type PropValues } from './designSchema'
+import styles from './DesignLibrary.module.css'
+
+/**
+ * Props (docs/06 §5.1): catalogue sizes that the Site designer places in units, at their real H × L × D from Products.
+ * Each has an uploaded .glb model or, until one is made, a photo card ("Needs 3D model"). The prop builder comes in D.1b.
+ */
+export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
+  const { canCreate, canEdit, canDelete } = useLibraryRights()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [search, setSearch] = useState('')
+  const [typeId, setTypeId] = useState('')
+  const [editing, setEditing] = useState<DesignProp | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<DesignProp | null>(null)
+  const [busyId, setBusyId] = useState<number | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const uploadFor = useRef<DesignProp | null>(null)
+  const types = library?.options.propTypes ?? []
+  const typeName = (id: number) => types.find((t) => t.id === id)?.name ?? ''
+  const q = search.trim().toLowerCase()
+  const rows = (library?.props ?? []).filter(
+    (p) => (!typeId || String(p.propTypeId) === typeId) && (!q || `${p.productName} ${p.productCode} ${p.variantLabel}`.toLowerCase().includes(q)),
+  )
+
+  const upload = async (file: File | undefined) => {
+    const prop = uploadFor.current
+    if (!file || !prop) return
+    if (file.size > MAX_MODEL_BYTES) {
+      toast({ tone: 'error', title: `This model is ${fileSize(file.size)}. The largest allowed is 1.5 MB: compress it (meshopt or Draco) or simplify it.` })
+      return
+    }
+
+    setBusyId(prop.id)
+    try {
+      const saved = await uploadModel(prop.id, file)
+      await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
+      toast({ tone: 'success', title: `3D model added: ${saved.triangles?.toLocaleString('en-IN')} triangles` })
+    } catch (err) {
+      const message = err instanceof ApiError ? (err.fieldErrors.file ?? err.message) : 'Could not upload the model. Try again.'
+      toast({ tone: 'error', title: message })
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const unload = async (prop: DesignProp) => {
+    setBusyId(prop.id)
+    try {
+      await removeModel(prop.id)
+      await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
+      toast({ tone: 'success', title: 'Back to the photo card' })
+    } catch {
+      toast({ tone: 'error', title: 'Could not remove the model. Try again.' })
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  return (
+    <LibraryCard
+      title="3D props"
+      description="Catalogue sizes the designer places in units, drawn at their real size from Products. Upload a .glb model (up to 1.5 MB and 20,000 triangles) or use the product photo until one is made."
+      action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add prop</Button>}
+      toolbar={
+        <Toolbar>
+          <SearchInput label="Search props" placeholder="Product, code or size" value={search} onChange={setSearch} />
+          <Select aria-label="Prop type" value={typeId} onChange={(ev) => setTypeId(ev.target.value)}>
+            <option value="">All prop types</option>
+            {types.filter((t) => t.isActive).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </Select>
+        </Toolbar>
+      }
+    >
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".glb,model/gltf-binary"
+        className={styles.hiddenInput}
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(ev) => {
+          void upload(ev.target.files?.[0])
+          ev.target.value = ''
+        }}
+      />
+      {!library ? (
+        <Skeleton />
+      ) : rows.length === 0 ? (
+        <State title={q || typeId ? 'No prop matches' : 'No props yet'} description={canCreate && !q ? 'Add a product size as the first prop.' : undefined} />
+      ) : (
+        <ul className={styles.cards}>
+          {rows.map((p) => (
+            <li key={p.id} className={`${styles.card} ${p.isActive && p.sizeActive ? '' : styles.off}`}>
+              <span className={styles.thumb}>
+                {p.photoId ? <img src={attachmentUrl(p.photoId)} alt="" loading="lazy" /> : <Image size={32} aria-hidden="true" />}
+              </span>
+              <div className={styles.cardBody}>
+                <h3 className={styles.cardTitle}>{p.productName}</h3>
+                <span className={styles.meta}>{p.productCode} · {p.variantLabel}</span>
+                <span className={styles.meta}>{propSize(p) ?? 'Size missing in Products'} (H × L × D)</span>
+                <span className={styles.meta}>
+                  {typeName(p.propTypeId)}
+                  {p.defaultPerUnit ? ` · ${p.defaultPerUnit} per unit` : ''}
+                </span>
+                <span className={styles.badges}>
+                  {p.source === 'PhotoCard' ? (
+                    <Badge variant="warn">Needs 3D model</Badge>
+                  ) : (
+                    <Badge variant="ok">{`3D model · ${fileSize(p.modelBytes ?? 0)} · ${(p.triangles ?? 0).toLocaleString('en-IN')} triangles`}</Badge>
+                  )}
+                  {!p.isActive && <Badge variant="neutral">Off</Badge>}
+                  {!p.sizeActive && <Badge variant="neutral">Size switched off</Badge>}
+                </span>
+              </div>
+              {(canEdit || canDelete) && (
+                <div className={styles.cardActions}>
+                  {canEdit && (
+                    <>
+                      <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditing(p)}>Edit</Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon={<Upload />}
+                        loading={busyId === p.id}
+                        onClick={() => {
+                          uploadFor.current = p
+                          fileInput.current?.click()
+                        }}
+                      >
+                        {p.source === 'PhotoCard' ? 'Upload .glb' : 'Replace .glb'}
+                      </Button>
+                      {p.source === 'Uploaded' && (
+                        <Button size="sm" variant="ghost" iconOnly icon={<X />} aria-label={`Remove the 3D model of ${p.productName}`} disabled={busyId === p.id} onClick={() => void unload(p)} />
+                      )}
+                    </>
+                  )}
+                  {canDelete && <Button size="sm" variant="ghost" iconOnly icon={<Trash2 />} aria-label={`Delete prop ${p.productName} ${p.variantLabel}`} onClick={() => setDeleting(p)} />}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {editing && library && <PropDialog library={library} prop={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <ConfirmDelete
+          title={`Delete prop ${deleting.productName} (${deleting.variantLabel})?`}
+          description="The product stays in Products; only its 3D part is removed."
+          action="Delete prop"
+          onClose={() => setDeleting(null)}
+          onConfirm={async () => {
+            await deleteProp(deleting.id)
+            await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
+            toast({ tone: 'success', title: 'Prop deleted' })
+          }}
+        />
+      )}
+    </LibraryCard>
+  )
+}
+
+function PropDialog({ library, prop, onClose }: { library: DesignLibrary; prop: DesignProp | null; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [problem, setProblem] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [productId, setProductId] = useState(prop ? String(prop.productId) : '')
+  const form = useForm<PropValues>({
+    resolver: zodResolver(propSchema),
+    defaultValues: {
+      variantId: prop ? String(prop.variantId) : '',
+      propTypeId: prop ? String(prop.propTypeId) : '',
+      defaultPerUnit: prop?.defaultPerUnit ? String(prop.defaultPerUnit) : '',
+      isActive: prop?.isActive ?? true,
+    },
+  })
+  const e = form.formState.errors
+  const variantId = useWatch({ control: form.control, name: 'variantId' })
+  const params = { sort: 'name', search, categoryId: '', modelId: '', showInactive: false, page: 1, pageSize: 50 }
+  const products = useQuery({
+    queryKey: [...PRODUCTS_KEY, 'list', params],
+    queryFn: ({ signal }) => getProducts(params, signal),
+    placeholderData: keepPreviousData,
+    enabled: !prop,
+  })
+  const product = useQuery({
+    queryKey: productKey(Number(productId)),
+    queryFn: ({ signal }) => getProduct(Number(productId), signal),
+    enabled: !prop && productId !== '',
+  })
+  const taken = new Set(library.props.map((p) => p.variantId))
+  const sizes = (product.data?.variants ?? []).filter((v) => v.isActive)
+  const chosen = sizes.find((v) => String(v.id) === variantId)
+
+  const submit = form.handleSubmit(async (v) => {
+    setProblem(null)
+    try {
+      await saveProp(prop?.id ?? null, {
+        variantId: Number(v.variantId),
+        propTypeId: Number(v.propTypeId),
+        defaultPerUnit: v.defaultPerUnit ? Number(v.defaultPerUnit) : null,
+        isActive: v.isActive,
+        version: prop?.version ?? null,
+      })
+      await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
+      toast({ tone: 'success', title: prop ? 'Saved' : 'Prop added' })
+      onClose()
+    } catch (err) {
+      const { fields, message } = saveProblem(err, 'prop')
+      for (const [key, msg] of Object.entries(fields)) form.setError(key as keyof PropValues, { message: msg })
+      setProblem(message)
+    }
+  })
+
+  return (
+    <SaveDialog
+      title={prop ? `Edit prop ${prop.productName}` : 'Add prop'}
+      description={prop ? `${prop.productCode} · ${prop.variantLabel} · ${propSize(prop) ?? ''}` : 'Pick a product size. Its height, length and depth come from Products.'}
+      busy={form.formState.isSubmitting}
+      problem={problem}
+      onSave={() => void submit()}
+      onClose={onClose}
+    >
+      {!prop && (
+        <>
+          <SearchInput label="Search products" placeholder="Code or name" value={search} onChange={setSearch} />
+          <Field label="Product" required>
+            <Select
+              value={productId}
+              onChange={(ev) => {
+                setProductId(ev.target.value)
+                form.setValue('variantId', '')
+              }}
+            >
+              <option value="">{products.isPending ? 'Loading…' : 'Choose…'}</option>
+              {products.data?.items.map((p) => <option key={p.id} value={p.id}>{`${p.name} (${p.code})`}</option>)}
+            </Select>
+          </Field>
+          <Field label="Size" required error={e.variantId?.message} hint={chosen ? (propSize({ heightMm: chosen.heightMm, lengthMm: chosen.lengthMm, widthMm: chosen.widthMm }) ?? 'This size has no height, length and depth yet: add them in Products first.') : undefined}>
+            <Select disabled={!productId} {...form.register('variantId')}>
+              <option value="">Choose…</option>
+              {sizes.map((v) => (
+                <option key={v.id} value={v.id} disabled={taken.has(v.id)}>
+                  {taken.has(v.id) ? `${v.label} (already a prop)` : v.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </>
+      )}
+      <div className={styles.grid}>
+        <Field label="Prop type" required hint="Change the list in Settings → Lists → Prop types." error={e.propTypeId?.message}>
+          <Select {...form.register('propTypeId')}>
+            <option value="">Choose…</option>
+            {library.options.propTypes.filter((t) => t.isActive || String(t.id) === form.getValues('propTypeId')).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Default per unit" hint="Suggested count when a unit is filled. Optional." error={e.defaultPerUnit?.message}>
+          <NumberInput placeholder="48" {...form.register('defaultPerUnit')} />
+        </Field>
+      </div>
+      <Checkbox label="Active" {...form.register('isActive')} />
+      {!prop && <p className={styles.meta}>After saving, use “Upload .glb” on the prop's card to add its 3D model.</p>}
+    </SaveDialog>
+  )
+}

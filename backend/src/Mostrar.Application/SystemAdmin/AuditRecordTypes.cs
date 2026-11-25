@@ -48,6 +48,12 @@ public static class AuditRecordTypes
         ("Quotation", "Quotation", "Quotations"),
         ("QuotationLine", "Quotation line or charge", "Quotations"),
         ("QuotationDesign", "Design revision", "Quotations"),
+        ("PaletteColour", "Palette colour", "Design library"),
+        ("DesignTheme", "Theme", "Design library"),
+        ("UnitType", "Unit type", "Design library"),
+        ("Backdrop", "Backdrop", "Design library"),
+        ("DesignProp", "3D prop", "Design library"),
+        ("ExtraCharge", "Extra charge", "Design library"),
     ];
 
     private static readonly Dictionary<string, (string Name, string Module)> ByKey =

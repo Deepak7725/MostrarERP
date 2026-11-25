@@ -259,12 +259,12 @@ GST rates, HSN/SAC codes and the rounding rule. By default only the Owner sees t
 - A code can't be added twice. A code that is used can only be switched off, not deleted.
 
 ### Lists
-The choices shown in drop-downs across the app: units, product categories, models, finishes, colours, lead sources, lost reasons, payment modes, expense heads, material categories and transporters. By default only the Owner sees this section.
+The choices shown in drop-downs across the app: units, product categories, models, finishes, colours, lead sources, lost reasons, payment modes, expense heads, material categories, transporters and prop types. By default only the Owner sees this section.
 
 ![The Finishes list](images/lists-1-finishes.jpg)
 
 - Choose the list in the first box. The number in brackets is how many items are switched on.
-- A new install starts with units (Nos, Set, Pcs, Sqft, Mtr, Kg), the 8 product categories (Necklace bust, Counter set part, Ring/bangle tray, Earring stand, Specialty stand, Box/packaging, Window display, Other), finishes (Velvet, Suede, Leatherette, Marble print), lead sources (Instagram, WhatsApp, Website, Exhibition, Referral, Walk-in, Other), payment modes (Cash, UPI, Bank transfer, Cheque, Card) and lost reasons (Price too high, Chose another supplier, Delivery time too long, No reply, Plan dropped). Models (for example *UVI Neck*, used on products, chapter 15) and the other lists start empty.
+- A new install starts with units (Nos, Set, Pcs, Sqft, Mtr, Kg), the 8 product categories (Necklace bust, Counter set part, Ring/bangle tray, Earring stand, Specialty stand, Box/packaging, Window display, Other), finishes (Velvet, Suede, Leatherette, Marble print), lead sources (Instagram, WhatsApp, Website, Exhibition, Referral, Walk-in, Other), payment modes (Cash, UPI, Bank transfer, Cheque, Card) and lost reasons (Price too high, Chose another supplier, Delivery time too long, No reply, Plan dropped). Models (for example *UVI Neck*, used on products, chapter 15) and the other lists start empty. **Prop types** (Necklace, Earring, Jumka, Kada, Bracelet, Bangle, Ring, Chain, Other) appear the first time the Design library is opened (chapter 17).
 - **Add** (the button names the list, for example **Add finish**): a name and, if you like, a short code (saved in capitals). A name or code can't repeat within a list.
 - Click a name to rename it, change its code, or switch it off. Switched-off items stay on old records but can't be chosen for new ones. Tick **Show switched-off items** to see them.
 - **Order**: the up and down arrows move an item one place. Drop-downs show the items in this order. The arrows are hidden while you search.
@@ -345,7 +345,7 @@ Who is told when something needs attention. By default only the Owner sees this 
 - **Days before / Days after** (only for alerts that have a timing). 0 = on the day itself.
 - **Goes to**: the **Person responsible** (the person the lead, quotation, order or invoice is assigned to), any roles, and any named people. An alert that is on needs at least one.
 - **Also send a copy by**: Email and/or WhatsApp (a ready-to-send WhatsApp link). The app copy is always sent.
-- The alerts for **follow-ups, expiring quotations and designs waiting** work now and appear in the **bell** (see "The bell" in chapter 4). The others (late jobs, delivery at risk, low stock, overdue payments, failed website publish) start with their own modules.
+- The alerts for **follow-ups, expiring quotations and designs waiting** work now and appear in the **bell** (see "The bell" in chapter 4). The others (late jobs, delivery at risk, low stock, overdue payments) start with their own modules.
 - **Email and WhatsApp copies are saved but not sent yet**: the app has no mail server, so only the bell is used for now.
 
 On a phone, each alert shows as a card:
@@ -353,7 +353,7 @@ On a phone, each alert shows as a card:
 ![Alerts on a phone](images/notifications-3-phone.jpg)
 
 ### Website
-Website enquiries: who gets them, and the key the website needs. By default only the Owner sees this section (it uses the **Company and branches** right). More website settings (address, contact details, sections, publishing) are added here with the Website Showcase.
+Website enquiries: who gets them, and the key the website needs. By default only the Owner sees this section (it uses the **Company and branches** right).
 
 ![Settings → Website](images/settings-9-website.jpg)
 
@@ -524,7 +524,7 @@ Every unexpected server error, with the time, the person, the company, the reque
 ![Errors](images/system-3-errors.jpg)
 
 ### Feature switches
-Switch Mostrar's **optional** modules on or off: Site designer, Inventory & purchase, Dispatch, Supplier bills & expenses, Website showcase and Reports. Everything starts **on**. The main flow (leads, customers, quotations, orders, job cards, invoices, receipts, products, dashboard, settings) is always on.
+Switch Mostrar's **optional** modules on or off: Site designer, Inventory & purchase, Dispatch, Supplier bills & expenses and Reports. Everything starts **on**. The main flow (leads, customers, quotations, orders, job cards, invoices, receipts, products, dashboard, settings) is always on.
 
 ![Feature switches](images/system-4-switches.jpg)
 
@@ -804,7 +804,9 @@ Click **New quotation** on the list, or **New quotation** on the **Quotations** 
    - **Add product** opens the product photos. Search or pick a category, tap a product, then choose the **size**, **finish**, **colour** and **quantity**, and click **Add line**. The **rate** comes from the price list and cannot be typed; give a lower price with the **Disc %** box. **Change** on a line opens the same box again.
    - **Add typed line** is for a custom part: type the description, quantity, unit, rate, GST and (optionally) the HSN/SAC code.
    - The trash button removes a line.
-4. **Other charges**: **Add charge** for transport, installation or packing: a name, an amount and its own GST. Charges are never discounted.
+4. **Other charges**: **Add from list…** picks a charge kept in the Design library (Design charge, Transport, Installation, Packing, Site visit…) and fills its name, GST and amount; a charge set as a % (for example 2.5% of the items) is worked out from the items entered so far. **Add charge** types one by hand. The amount can always be changed. Charges are never discounted.
+
+   ![Add a charge from the list](images/quotations-13-charge-list.jpg)
 5. The **totals** (gross, discount, taxable value, CGST + SGST or IGST, round off, total and the amount in words) update a moment after you stop typing.
 6. **Terms** start from Settings → Templates and are printed; **Notes** are for your team only.
 7. Click **Save quotation**. It is saved as a **Draft** and opens.
@@ -874,8 +876,53 @@ A customer rarely approves the first design. The **Design revisions** card on th
 
 ![The PDF with the approved design](images/quotations-12-pdf-design.jpg)
 
+## 17. Design library
+
+Everything the 3D **Site designer** draws from, kept in one place: **Sales → Design library**. It has six tabs. The Owner keeps it; salespeople can look at every tab and **add backdrops**; Accounts does not see it. The 3D designer itself comes in the next tasks, so for now this page only builds the library.
+
+### Colours
+The **colour and material palette**. Every surface in a shop design (props, backdrops, boards, cabinets, walls, floor, ceiling) is picked from these swatches, so every colour can actually be made in the workshop. A new install starts with 25 swatches drawn up by our team (velvets, suedes, leatherettes, metals, acrylics, glass, wood, paint, marble). **Mostrar should check them** and change or add their own.
+
+![The palette](images/design-1-colours.jpg)
+
+- **Add colour**: name, an optional code, the **material** (it sets how it looks in 3D: shine, roughness, see-through), the colour (pick it or type it, for example `#1F2A44`), the surfaces it may be used for, and optionally the catalogue **finish or colour** a quotation line should name for it.
+- Click a name to change it or switch it off. A colour that a theme uses has no bin: switch it off instead.
+
+### Themes
+A **theme** is a named set of palette picks for a whole floor, for example "Navy, gold and walnut": prop body, prop metal, back panel, board, cabinet, shelf, pillar, glass tint, wall, floor, ceiling and a default backdrop. Each part only offers the colours allowed for it, and every part is optional.
+
+![Making a theme](images/design-2-theme.jpg)
+
+### Unit types
+Wall showcase, Niche, Counter, Island, Tower and Other, each with the **starting sizes** a new unit gets in mm (width, height, depth, base height, glass height, shelf heights from the base) and its colour on the floor plan. The starting sizes are a first guess from the CMR sheets: **check and correct them**. Each unit in a design can still be changed.
+
+### Backdrops
+Pictures for the back of a unit. To use an idea from **Pinterest**: save the picture to your phone or computer, then **Add backdrop**, choose the picture, mark it **Reference (Pinterest)** and paste the Pinterest page link. The app never searches Pinterest itself. Reference pictures will be marked "Design reference" on shared links and PDFs, so it is clear they are ideas and not Mostrar's own work.
+
+![Adding a Pinterest backdrop](images/design-3-backdrop.jpg)
+
+- **On the unit**: stretch the picture to the unit, or repeat it every W × H mm.
+- **Priced**: per piece, per sq ft or lump sum, with a default rate (0 = price it on the quotation).
+- Large pictures are made smaller (2048 px) before they are uploaded.
+- Salespeople can add backdrops; only the Owner can change or delete them. A backdrop that a theme uses can only be switched off.
+
+### Props
+A **prop** is a product size from **Products** that the designer places in units. It is drawn at its real size, so the size must have its **height, length and depth** filled in Products (a size without them is refused).
+
+![The props (sample photos)](images/design-4-props.jpg)
+
+1. **Add prop**: search the product, pick the size, the **prop type** (Necklace, Earring… from Settings → Lists → Prop types) and, if you like, how many usually go in one unit.
+2. Until it has a 3D model the prop shows the product photo and **Needs 3D model**.
+3. **Upload .glb** adds the 3D model: a glTF Binary file exported from Blender, **at most 1.5 MB and 20,000 triangles**. A bigger file is refused with the reason, for example "This model is 3.0 MB. The largest allowed is 1.5 MB: compress it (meshopt or Draco) or simplify it." The card then shows the file size and triangles. The × button goes back to the photo.
+4. A product size that is a prop cannot be removed from the product; switch it off instead.
+
+The **prop builder** (making a simple 3D prop from its measurements without Blender) comes in the next task.
+
+### Extra charges
+Design charge, Transport, Installation, Packing and Site visit start at ₹0 with GST 18%: set your usual amounts. A charge can be a fixed **amount** or a **% of the items**. They are offered by **Add from list…** in the quotation editor (chapter 16), where the amount can still be changed for each customer.
+
 ## Coming next (added here as each task is built)
 
 | Task | What you will be able to do |
 |---|---|
-| D.1 – D.9 | Sales: the 3D Site designer in the customer's shop |
+| D.1b – D.9 | Sales: the prop builder and the 3D Site designer in the customer's shop |

@@ -150,36 +150,9 @@ flowchart TD
     K --> L[Every API call re-checks permission + data scope]
 ```
 
-## 7. Website publishing flow
+## 7. Website enquiries
 
-Products are entered once in the Catalogue. The Owner chooses which ones appear on mostrarpack.com.
-
-```mermaid
-flowchart LR
-    W1[Product added in Catalogue] --> W2[Tick 'Show on website']
-    W2 --> W3[Website text, photos, section, order]
-    W3 --> W4[Preview]
-    W4 --> W5[Publish]
-    W5 --> W6[catalogue.json + web photos created]
-    W6 --> W7[Pushed to Netlify, or served as live feed]
-    W7 --> W8[Website sections show the items]
-    W8 --> W9[Visitor sends enquiry]
-    W9 --> W10[Lead created in CRM, source = Website]
-```
-
-| # | Step | Who | What happens |
-|---|---|---|---|
-| 1 | Pick items | Owner | In **Website Showcase** (or on the product form), tick "Show on website" for products, and add gallery photos |
-| 2 | Website details | Owner | Website title and short text (defaults from the catalogue), which photos to use, website section (We suggest, Necklace busts, Showroom sets, Trays & stands, Packaging, Gallery), display order, "Featured" |
-| 3 | Preview | Owner | See each section as it will look on the site, on desktop and phone |
-| 4 | Publish | Owner | The app builds the data file and web-ready photos and sends them to the website. Changes are **not live until Publish** is clicked. |
-| 5 | History | Owner | Each publish is kept (who, when, what changed). **Undo** re-publishes the previous version. |
-| 6 | Enquiry back | System | The website form creates a lead (see step 1 of the main flow) |
-
-Rules:
-- An item that is switched off, made inactive or deleted in the Catalogue drops off the website at the next Publish.
-- **Prices are never sent** to the website unless the "Show prices" setting is turned on **[Confirm]**.
-- Cost price and any internal fields are never in the published file.
+The website is edited by hand and is not published from the ERP (Website Showcase dropped 25 Nov 2026). The website's Enquiry form posts to the ERP and a lead is created in the CRM with source = Website, assigned to the default person set in Settings → Website (task 1.5).
 
 ## 8. Alerts and reminders
 
@@ -192,8 +165,6 @@ Rules:
 | Delivery date at risk | Owner, Salesperson | Promised date is close and stages remain |
 | Low stock | Owner | Stock below minimum |
 | Payment overdue | Accounts, Salesperson | Invoice past its due date |
-
-A website publish that fails (for example, Netlify unreachable) also alerts the Owner.
 
 Alerts show in the app (bell icon and dashboard); the server checks once an hour, and an alert clears by itself when its cause is dealt with. A WhatsApp or email copy is optional per alert in **Settings → Notifications**.
 
@@ -212,7 +183,6 @@ Mostrar uses three roles: **Owner (Admin)**, **Salesperson** and **Accounts**. T
 | Stock & purchase | | ○ supplier bills | ● |
 | Dispatch & installation | ○ | | ● |
 | Invoice & payment | ○ | ● | ○ |
-| Website showcase & publish | | | ● |
 | Settings & users | | | ● |
 
 ● does the work, ○ sees it or approves. These are the starting rights; the Owner can change any of them, or add a new role, in **Settings → Roles & permissions**.

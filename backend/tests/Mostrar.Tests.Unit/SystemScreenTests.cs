@@ -19,7 +19,7 @@ public class SystemScreenTests
         string[] core = [Permissions.Dashboard, Permissions.Leads, Permissions.Customers, Permissions.Quotations, Permissions.Orders,
             Permissions.JobCards, Permissions.Invoices, Permissions.Receipts, Permissions.Products, Permissions.SettingsCompany];
         Assert.DoesNotContain(screens, core.Contains);
-        Assert.Equal(6, Modules.All.Count);
+        Assert.Equal(5, Modules.All.Count);
     }
 
     [Fact]

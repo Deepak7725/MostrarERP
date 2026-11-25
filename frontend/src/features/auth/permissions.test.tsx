@@ -99,7 +99,7 @@ describe('menu by role (task 0.6)', () => {
   it('Salesperson sees sales screens and nothing of purchase, expenses, website or settings', () => {
     const menu = menuFor(salesperson)
     expect(menu).toEqual([
-      'Dashboard', 'Leads', 'Follow-ups', 'Customers', 'Site designs', 'Quotations', 'Orders',
+      'Dashboard', 'Leads', 'Follow-ups', 'Customers', 'Site designs', 'Design library', 'Quotations', 'Orders',
       'Job cards', 'Production board', 'Dispatch', 'Invoices', 'Receipts', 'Outstanding', 'Products', 'Reports',
     ])
   })
@@ -110,13 +110,11 @@ describe('menu by role (task 0.6)', () => {
     expect(menu).toContain('Materials')
     expect(menu).not.toContain('Job cards')
     expect(menu).not.toContain('Settings')
-    expect(menu).not.toContain('Website showcase')
   })
 
   it('Owner sees every business page and Settings, but not System', () => {
     const menu = menuFor(owner)
     expect(menu).toContain('Settings')
-    expect(menu).toContain('Website showcase')
     expect(menu).not.toContain('System')
     expect(menu).toHaveLength(22)
   })

@@ -9,7 +9,6 @@ import styles from './Settings.module.css'
 
 /**
  * Settings → Website, task 1.5 part (decided 25 Nov 2026): who gets website leads and the key for the website's Enquiry form.
- * Task 1.12 adds the address, contact details, sections and publishing to this page.
  */
 export function WebsiteSection() {
   const canEdit = usePermission(SCREENS.settingsCompany, 'edit')

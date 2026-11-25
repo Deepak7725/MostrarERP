@@ -124,6 +124,11 @@ public static class DependencyInjection
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>, Sales.QuotationsUseTaxRates>();
         services.AddScoped<Application.Notifications.IAlertService, Notifications.AlertService>(); // the bell (task 1.11), refreshed hourly
         services.AddScoped<Jobs.JobCompany>();
+        services.AddScoped<Application.Design.IDesignLibraryService, Design.DesignLibraryService>(); // task D.1
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Catalogue.ProductVariant>, Design.PropsUseVariants>();
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>, Design.DesignLibraryUsesListItems>();
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>, Design.ExtraChargesUseTax>();
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.HsnCode>, Design.ExtraChargesUseTax>();
         services.AddHostedService<Jobs.HourlyJobs>();
 
         services.TryAddSingleton<IClock>(SystemClock.Instance);

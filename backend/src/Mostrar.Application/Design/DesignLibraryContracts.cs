@@ -1,0 +1,224 @@
+using FluentValidation;
+using Mostrar.Application.Catalogue;
+using Mostrar.Domain.Design;
+
+namespace Mostrar.Application.Design;
+
+// The Design library page (task D.1, docs/06 §5 and §10). Read: Permissions.SiteDesignLibraries View. Changes: the same
+// row's Create / Edit / Delete, except adding a backdrop, which is Permissions.SiteDesignBackdrops Create (salespeople).
+// The libraries are short, so the page loads them whole in one call (like Settings → Lists).
+
+/// <summary>Everything the Design library page shows, plus the choices its forms offer.</summary>
+public sealed record DesignLibraryDto(
+    IReadOnlyList<PaletteColourDto> Colours,
+    IReadOnlyList<DesignThemeDto> Themes,
+    IReadOnlyList<UnitTypeDto> UnitTypes,
+    IReadOnlyList<BackdropDto> Backdrops,
+    IReadOnlyList<DesignPropDto> Props,
+    IReadOnlyList<ExtraChargeDto> Charges,
+    DesignLibraryOptionsDto Options);
+
+/// <param name="CatalogueOptions">Items of the Finishes and Colours lists, named "Finish: Velvet" / "Colour: Gold".</param>
+public sealed record DesignLibraryOptionsDto(
+    IReadOnlyList<ListOptionDto> PropTypes,
+    IReadOnlyList<ListOptionDto> CatalogueOptions,
+    IReadOnlyList<TaxOptionDto> TaxRates,
+    IReadOnlyList<HsnOptionDto> HsnCodes);
+
+/// <param name="Material">A <see cref="MaterialType"/> name.</param>
+/// <param name="UsedFor"><see cref="DesignSurface"/> names (Prop, Backdrop, Board, Cabinet, Wall, Floor, Ceiling).</param>
+/// <param name="InUse">Picked in a theme, so it can only be switched off.</param>
+public sealed record PaletteColourDto(
+    long Id, string Name, string? Code, string Material, string Hex, IReadOnlyList<string> UsedFor,
+    long? CatalogueOptionId, bool IsActive, bool InUse, int Version);
+
+public sealed record SavePaletteColourRequest(
+    string? Name, string? Code, string? Material, string? Hex, IReadOnlyList<string>? UsedFor, long? CatalogueOptionId, bool IsActive, int? Version);
+
+/// <param name="Picks">Palette colour per <see cref="ThemeSlot"/> name; slots left out are blank.</param>
+public sealed record DesignThemeDto(long Id, string Name, IReadOnlyDictionary<string, long> Picks, long? BackdropId, bool IsActive, int Version);
+
+public sealed record SaveDesignThemeRequest(string? Name, IReadOnlyDictionary<string, long?>? Picks, long? BackdropId, bool IsActive, int? Version);
+
+public sealed record UnitTypeDto(
+    long Id, string Name, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
+    IReadOnlyList<int> ShelfHeights, string PlanColour, bool IsActive, int Version);
+
+public sealed record SaveUnitTypeRequest(
+    string? Name, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
+    IReadOnlyList<int>? ShelfHeights, string? PlanColour, bool IsActive, int? Version);
+
+/// <param name="Source">"Own" or "Reference".</param>
+/// <param name="Pricing">"PerPiece", "PerSqFt" or "LumpSum".</param>
+/// <param name="InUse">The default backdrop of a theme, so it can only be switched off.</param>
+public sealed record BackdropDto(
+    long Id, string Name, string? Tags, int? RepeatWidthMm, int? RepeatHeightMm, string Source, string? SourceLink,
+    string Pricing, decimal Rate, bool IsActive, bool InUse, string AddedBy, DateTime AddedAtUtc, int Version);
+
+/// <summary>Sent as form fields (with the picture as "image" when adding).</summary>
+public sealed record SaveBackdropRequest(
+    string? Name, string? Tags, int? RepeatWidthMm, int? RepeatHeightMm, string? Source, string? SourceLink,
+    string? Pricing, decimal Rate, bool IsActive, int? Version);
+
+/// <param name="PhotoId">The product's main photo (an attachment), shown on the card and used as the photo card.</param>
+/// <param name="Source">"PhotoCard", "Uploaded" or "Builder".</param>
+/// <param name="SizeActive">False when the product or the size is switched off in the catalogue.</param>
+public sealed record DesignPropDto(
+    long Id, long VariantId, long ProductId, string ProductCode, string ProductName, string VariantLabel,
+    int? LengthMm, int? WidthMm, int? HeightMm, long? PhotoId, long PropTypeId, int? DefaultPerUnit,
+    string Source, long? ModelBytes, int? Triangles, bool IsActive, bool SizeActive, int Version);
+
+public sealed record SaveDesignPropRequest(long VariantId, long PropTypeId, int? DefaultPerUnit, bool IsActive, int? Version);
+
+public sealed record ExtraChargeDto(
+    long Id, string Name, decimal? DefaultAmount, decimal? DefaultPercent, long TaxRateId, long? HsnCodeId, bool IsActive, int Version);
+
+public sealed record SaveExtraChargeRequest(
+    string? Name, decimal? DefaultAmount, decimal? DefaultPercent, long TaxRateId, long? HsnCodeId, bool IsActive, int? Version);
+
+/// <summary>A stored picture or model file.</summary>
+public sealed record DesignFileContent(string ContentType, string FileName, Stream Content);
+
+public interface IDesignLibraryService
+{
+    /// <summary>The whole library; on a database made before task D.1 the starting rows are added first.</summary>
+    Task<DesignLibraryDto> GetAsync(CancellationToken cancellationToken);
+
+    Task<PaletteColourDto> SaveColourAsync(long? id, SavePaletteColourRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Only a colour no theme uses can be deleted (422 otherwise: switch it off).</summary>
+    Task DeleteColourAsync(long id, CancellationToken cancellationToken);
+
+    Task<DesignThemeDto> SaveThemeAsync(long? id, SaveDesignThemeRequest request, CancellationToken cancellationToken);
+
+    Task DeleteThemeAsync(long id, CancellationToken cancellationToken);
+
+    Task<UnitTypeDto> SaveUnitTypeAsync(long? id, SaveUnitTypeRequest request, CancellationToken cancellationToken);
+
+    Task DeleteUnitTypeAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>Adds a backdrop with its picture (JPG, PNG or WebP within the attachment size limit).</summary>
+    Task<BackdropDto> AddBackdropAsync(SaveBackdropRequest request, string fileName, long length, Stream image, CancellationToken cancellationToken);
+
+    Task<BackdropDto> UpdateBackdropAsync(long id, SaveBackdropRequest request, CancellationToken cancellationToken);
+
+    Task<BackdropDto> ReplaceBackdropImageAsync(long id, long length, Stream image, CancellationToken cancellationToken);
+
+    /// <summary>Only a backdrop no theme uses can be deleted. The picture stays on disk (like removed attachments).</summary>
+    Task DeleteBackdropAsync(long id, CancellationToken cancellationToken);
+
+    Task<DesignFileContent> OpenBackdropImageAsync(long id, CancellationToken cancellationToken);
+
+    Task<DesignPropDto> SavePropAsync(long? id, SaveDesignPropRequest request, CancellationToken cancellationToken);
+
+    Task DeletePropAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>Checks and stores a .glb (see <see cref="GlbFile"/>); a refused file is a 400 on "file" with the reason.</summary>
+    Task<DesignPropDto> UploadModelAsync(long id, long length, Stream model, CancellationToken cancellationToken);
+
+    /// <summary>Back to the photo card.</summary>
+    Task<DesignPropDto> RemoveModelAsync(long id, CancellationToken cancellationToken);
+
+    Task<DesignFileContent> OpenModelAsync(long id, CancellationToken cancellationToken);
+
+    Task<ExtraChargeDto> SaveChargeAsync(long? id, SaveExtraChargeRequest request, CancellationToken cancellationToken);
+
+    Task DeleteChargeAsync(long id, CancellationToken cancellationToken);
+}
+
+public sealed class SavePaletteColourRequestValidator : AbstractValidator<SavePaletteColourRequest>
+{
+    public SavePaletteColourRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().WithMessage("Enter a name.").MaximumLength(PaletteColour.NameMaxLength);
+        RuleFor(x => x.Code).MaximumLength(PaletteColour.CodeMaxLength);
+        RuleFor(x => x.Material).Must(m => Enum.TryParse<MaterialType>(m, out var v) && Enum.IsDefined(v) && !int.TryParse(m, out _))
+            .WithMessage("Choose the material.");
+        RuleFor(x => x.Hex).Matches("^#[0-9A-Fa-f]{6}$").WithMessage("Enter a colour such as #1F2A44.");
+        RuleFor(x => x.UsedFor).Must(u => u is { Count: > 0 } && u.All(DesignNames.IsSurface)).WithMessage("Tick at least one surface.");
+    }
+}
+
+public sealed class SaveDesignThemeRequestValidator : AbstractValidator<SaveDesignThemeRequest>
+{
+    public SaveDesignThemeRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().WithMessage("Enter a name.").MaximumLength(DesignTheme.NameMaxLength);
+        RuleFor(x => x.Picks).Must(p => p is null || p.Keys.All(k => Enum.TryParse<ThemeSlot>(k, out var s) && Enum.IsDefined(s) && !int.TryParse(k, out _)))
+            .WithMessage("Unknown theme part.");
+    }
+}
+
+public sealed class SaveUnitTypeRequestValidator : AbstractValidator<SaveUnitTypeRequest>
+{
+    public SaveUnitTypeRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().WithMessage("Enter a name.").MaximumLength(UnitType.NameMaxLength);
+        RuleFor(x => x.WidthMm).InclusiveBetween(1, 100_000).WithMessage("Enter 1 to 1,00,000 mm.");
+        RuleFor(x => x.HeightMm).InclusiveBetween(1, 100_000).WithMessage("Enter 1 to 1,00,000 mm.");
+        RuleFor(x => x.DepthMm).InclusiveBetween(1, 100_000).WithMessage("Enter 1 to 1,00,000 mm.");
+        RuleFor(x => x.BaseHeightMm).GreaterThanOrEqualTo(0).LessThan(x => x.HeightMm).WithMessage("The base must be lower than the unit.");
+        RuleFor(x => x.GlassHeightMm).GreaterThanOrEqualTo(0).Must((x, g) => x.BaseHeightMm + g <= x.HeightMm)
+            .WithMessage("Base and glass together cannot be taller than the unit.");
+        RuleFor(x => x.ShelfHeights).Must((x, s) => s is null || IsShelfList(s, x.HeightMm - x.BaseHeightMm))
+            .WithMessage("Shelf heights go from low to high, above the base and below the top.");
+        RuleFor(x => x.PlanColour).Matches("^#[0-9A-Fa-f]{6}$").WithMessage("Choose a colour.");
+    }
+
+    private static bool IsShelfList(IReadOnlyList<int> shelves, int space) =>
+        shelves.Count <= UnitType.MaxShelves && shelves.Select((h, i) => h >= 1 && h < space && (i == 0 || h > shelves[i - 1])).All(ok => ok);
+}
+
+public sealed class SaveBackdropRequestValidator : AbstractValidator<SaveBackdropRequest>
+{
+    public SaveBackdropRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().WithMessage("Enter a name.").MaximumLength(Backdrop.NameMaxLength);
+        RuleFor(x => x.Tags).MaximumLength(Backdrop.TagsMaxLength);
+        RuleFor(x => x.RepeatWidthMm).NotNull().When(x => x.RepeatHeightMm is not null).WithMessage("Enter both repeat sizes, or neither.")
+            .InclusiveBetween(1, 100_000).WithMessage("Enter 1 to 1,00,000 mm.");
+        RuleFor(x => x.RepeatHeightMm).NotNull().When(x => x.RepeatWidthMm is not null).WithMessage("Enter both repeat sizes, or neither.")
+            .InclusiveBetween(1, 100_000).WithMessage("Enter 1 to 1,00,000 mm.");
+        RuleFor(x => x.Source).Must(s => s is "Own" or "Reference").WithMessage("Choose Own design or Reference.");
+        RuleFor(x => x.SourceLink).MaximumLength(Backdrop.LinkMaxLength)
+            .Must(l => string.IsNullOrWhiteSpace(l) || (Uri.TryCreate(l.Trim(), UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)))
+            .WithMessage("Paste a web address starting with https://.");
+        RuleFor(x => x.Pricing).Must(p => p is "PerPiece" or "PerSqFt" or "LumpSum").WithMessage("Choose how it is priced.");
+        RuleFor(x => x.Rate).InclusiveBetween(0m, Backdrop.MaxRate).Must(r => decimal.Round(r, 2) == r).WithMessage("Enter a rate from 0 with at most two decimals.");
+    }
+}
+
+public sealed class SaveDesignPropRequestValidator : AbstractValidator<SaveDesignPropRequest>
+{
+    public SaveDesignPropRequestValidator()
+    {
+        RuleFor(x => x.VariantId).GreaterThan(0).WithMessage("Choose the product and size.");
+        RuleFor(x => x.PropTypeId).GreaterThan(0).WithMessage("Choose the prop type.");
+        RuleFor(x => x.DefaultPerUnit).InclusiveBetween(1, DesignProp.MaxDefaultPerUnit).WithMessage("Enter 1 to 999, or leave it blank.");
+    }
+}
+
+public sealed class SaveExtraChargeRequestValidator : AbstractValidator<SaveExtraChargeRequest>
+{
+    public SaveExtraChargeRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().WithMessage("Enter a name.").MaximumLength(ExtraCharge.NameMaxLength);
+        RuleFor(x => x.DefaultAmount).NotNull().When(x => x.DefaultPercent is null).WithMessage("Enter an amount or a %.")
+            .Null().When(x => x.DefaultPercent is not null).WithMessage("Enter an amount or a %, not both.")
+            .InclusiveBetween(0m, ExtraCharge.MaxAmount).Must(a => a is null || decimal.Round(a.Value, 2) == a).WithMessage("Enter an amount from 0 with at most two decimals.");
+        RuleFor(x => x.DefaultPercent).InclusiveBetween(0m, 100m).Must(p => p is null || decimal.Round(p.Value, 2) == p)
+            .WithMessage("Enter a % from 0 to 100 with at most two decimals.");
+        RuleFor(x => x.TaxRateId).GreaterThan(0).WithMessage("Choose the GST rate.");
+    }
+}
+
+/// <summary>Name lookups shared by the validators and the service.</summary>
+public static class DesignNames
+{
+    public static bool IsSurface(string? name) =>
+        !string.IsNullOrEmpty(name) && !int.TryParse(name, out _) && Enum.TryParse<DesignSurface>(name, out var s) && s != DesignSurface.None
+        && (s & ~PaletteColour.AllSurfaces) == 0 && Enum.IsDefined(s);
+
+    public static IReadOnlyList<string> Surfaces(DesignSurface surfaces) =>
+        [.. Enum.GetValues<DesignSurface>().Where(s => s != DesignSurface.None && surfaces.HasFlag(s)).Select(s => s.ToString())];
+}

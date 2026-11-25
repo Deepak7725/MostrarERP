@@ -203,7 +203,11 @@ public sealed record QuotationOptionsDto(
     decimal? MaxDiscountPercent,
     int ValidityDays,
     string? DefaultTerms,
-    string? SellerStateCode);
+    string? SellerStateCode,
+    IReadOnlyList<ExtraChargeOptionDto> ExtraCharges);
+
+/// <summary>A charge from the Design library list (task D.1): a % is of the items' taxable value, worked out by the editor.</summary>
+public sealed record ExtraChargeOptionDto(long Id, string Name, decimal? DefaultAmount, decimal? DefaultPercent, long TaxRateId);
 
 public sealed record TaxRateOptionDto(long Id, string Name, decimal RatePercent, bool IsActive);
 
