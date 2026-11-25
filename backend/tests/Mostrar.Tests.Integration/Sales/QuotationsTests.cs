@@ -7,12 +7,15 @@ using Microsoft.Extensions.DependencyInjection;
 using Mostrar.Application.Auth;
 using Mostrar.Application.Catalogue;
 using Mostrar.Application.Crm;
+using Mostrar.Application.Notifications;
 using Mostrar.Application.Paging;
 using Mostrar.Application.Records;
 using Mostrar.Application.Sales;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Masters;
+using Mostrar.Domain.Sales;
+using Mostrar.Domain.Workflow;
 using Mostrar.Infrastructure.Identity;
 using Mostrar.Infrastructure.Jobs;
 using Mostrar.Infrastructure.Persistence;
@@ -347,6 +350,97 @@ public class QuotationsTests(DatabasesFixture databases)
         Assert.Contains("Design Rev A: In design → Sent for approval", lines);
         Assert.Contains(lines, t => t.StartsWith("Design Rev B: Sent for approval → Approved (by Lakshmi", StringComparison.Ordinal));
     }
+
+    /// <summary>Task 1.11 "Done when": alerts reach the right people, clear by themselves, and switching one off stops it.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task The_bell_shows_follow_up_quote_and_design_alerts_for_the_right_people(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        using var accounts = await SignInAsync(api, s.Company.Accounts);
+        var bust = await ProductAsync(owner, s, "BUST-1", 3200m);
+        var lead = await LeadAsync(sales, "Ruby Jewels", "9847012345");
+        var q = await SendAsync<QuotationDto>(sales, HttpMethod.Post, "/api/quotations", Request(s, null, lead.Id, "33", [ProductLine(bust.Variants[0].Id, 1, 0m)], []));
+        q = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{q.Id}/send", Action(q));
+        var design = await SendAsync<QuotationDesignDto>(sales, HttpMethod.Post, $"/api/quotations/{q.Id}/designs", new { });
+        await SendAsync<QuotationDesignDto>(sales, HttpMethod.Post, $"/api/quotations/{q.Id}/designs/{design.Id}/send", new QuotationDesignActionRequest(null, null, null, design.Version));
+
+        // Nothing is due yet (follow-up tomorrow, quote valid 15 days, design sent today).
+        await RefreshAsync(api, s);
+        Assert.Empty((await BellAsync(sales)).Items);
+
+        // Now: follow-up 2 days late, quote ends tomorrow (2 days before rule), design waiting 4 days.
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.Leads.IgnoreQueryFilters().Where(l => l.CompanyId == s.Company.CompanyId).ExecuteUpdateAsync(u => u.SetProperty(l => l.NextFollowUpDate, Today.AddDays(-2)));
+            await db.Quotations.IgnoreQueryFilters().Where(x => x.CompanyId == s.Company.CompanyId).ExecuteUpdateAsync(u => u.SetProperty(x => x.ValidTill, Today.AddDays(1)));
+            await db.QuotationDesigns.IgnoreQueryFilters().Where(d => d.CompanyId == s.Company.CompanyId).ExecuteUpdateAsync(u => u.SetProperty(d => d.SentOn, Today.AddDays(-4)));
+        }
+
+        await RefreshAsync(api, s);
+        var mine = await BellAsync(sales);
+        Assert.Equal(3, mine.Unread);
+        Assert.Contains(mine.Items, a => a.Kind == "FollowUpDue" && a.Text == "Ruby Jewels: follow-up 2 days late" && a.Path == $"/leads/{lead.Id}");
+        Assert.Contains(mine.Items, a => a.Kind == "QuoteExpiring" && a.Text.StartsWith("QT/0001: valid for 1 day more", StringComparison.Ordinal) && a.Path == $"/quotations/{q.Id}");
+        Assert.Contains(mine.Items, a => a.Kind == "DesignWaiting" && a.Text == "QT/0001 Rev A: no answer for 4 days");
+
+        // The Owner gets only the design alert (role recipient); Accounts gets nothing; nobody reads someone else's.
+        Assert.Equal(["DesignWaiting"], (await BellAsync(owner)).Items.Select(a => a.Kind));
+        Assert.Empty((await BellAsync(accounts)).Items);
+        Assert.Equal(HttpStatusCode.NotFound, (await accounts.PostAsync(Uri($"/api/alerts/{mine.Items[0].Id}/read"), null)).StatusCode);
+
+        // Read one, then all; a second hourly run keeps them read and adds nothing new.
+        Assert.Equal(HttpStatusCode.NoContent, (await sales.PostAsync(Uri($"/api/alerts/{mine.Items[0].Id}/read"), null)).StatusCode);
+        Assert.Equal(2, (await BellAsync(sales)).Unread);
+        await RefreshAsync(api, s);
+        Assert.Equal((2, 3), ((await BellAsync(sales)).Unread, (await BellAsync(sales)).Items.Count));
+        Assert.Equal(HttpStatusCode.NoContent, (await sales.PostAsync(Uri("/api/alerts/read-all"), null)).StatusCode);
+        Assert.Equal(0, (await BellAsync(sales)).Unread);
+
+        // One more day late: same alert, new wording, unread again.
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.Leads.IgnoreQueryFilters().Where(l => l.CompanyId == s.Company.CompanyId).ExecuteUpdateAsync(u => u.SetProperty(l => l.NextFollowUpDate, Today.AddDays(-3)));
+        }
+
+        await RefreshAsync(api, s);
+        var again = await BellAsync(sales);
+        Assert.Equal((1, 3), (again.Unread, again.Items.Count));
+        Assert.Equal("Ruby Jewels: follow-up 3 days late", again.Items[0].Text);
+
+        // Clearing by itself: the follow-up is done (date moved on), the design is approved.
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.Leads.IgnoreQueryFilters().Where(l => l.CompanyId == s.Company.CompanyId).ExecuteUpdateAsync(u => u.SetProperty(l => l.NextFollowUpDate, Today.AddDays(5)));
+            await db.QuotationDesigns.IgnoreQueryFilters().Where(d => d.CompanyId == s.Company.CompanyId).ExecuteUpdateAsync(u => u.SetProperty(d => d.Status, DesignStatus.Approved));
+        }
+
+        await RefreshAsync(api, s);
+        Assert.Equal(["QuoteExpiring"], (await BellAsync(sales)).Items.Select(a => a.Kind));
+        Assert.Empty((await BellAsync(owner)).Items);
+
+        // Switching the alert off in Settings stops it (and clears what is open).
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            var rule = await db.AlertRules.IgnoreQueryFilters().SingleAsync(r => r.CompanyId == s.Company.CompanyId && r.Kind == AlertKind.QuoteExpiring);
+            rule.Update(false, true, false, false, rule.Days, false);
+            await db.SaveChangesAsync();
+        }
+
+        await RefreshAsync(api, s);
+        Assert.Empty((await BellAsync(sales)).Items);
+    }
+
+    private static async Task RefreshAsync(WebApplicationFactory<Program> api, Setup s)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<JobCompany>().CompanyId = s.Company.CompanyId;
+        await scope.ServiceProvider.GetRequiredService<IAlertService>().RefreshAsync(CancellationToken.None);
+    }
+
+    private static Task<MyAlertsDto> BellAsync(HttpClient client) => client.GetFromJsonAsync<MyAlertsDto>(Uri("/api/alerts"))!;
 
     // ---- helpers ----
 

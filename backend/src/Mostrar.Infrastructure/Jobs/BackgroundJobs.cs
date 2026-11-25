@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Mostrar.Application.Abstractions;
+using Mostrar.Application.Notifications;
 using Mostrar.Application.Sales;
 using Mostrar.Infrastructure.Persistence;
 
@@ -83,6 +84,9 @@ internal sealed partial class HourlyJobs(IServiceScopeFactory scopes, IDatabaseC
             {
                 LogExpired(logger, expired, companyId);
             }
+
+            // After the expiry, so a quotation that just expired no longer counts as "expiring".
+            await scope.ServiceProvider.GetRequiredService<IAlertService>().RefreshAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 

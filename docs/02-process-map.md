@@ -195,7 +195,7 @@ Rules:
 
 A website publish that fails (for example, Netlify unreachable) also alerts the Owner.
 
-Alerts show in the app (bell icon and dashboard). A WhatsApp or email copy is optional per alert in **Settings → Notifications**.
+Alerts show in the app (bell icon and dashboard); the server checks once an hour, and an alert clears by itself when its cause is dealt with. A WhatsApp or email copy is optional per alert in **Settings → Notifications**.
 
 ## 9. Who touches which step (summary)
 

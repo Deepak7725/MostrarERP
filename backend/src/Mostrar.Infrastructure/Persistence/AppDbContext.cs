@@ -85,6 +85,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Domain.Workflow.AlertRecipient> AlertRecipients => Set<Domain.Workflow.AlertRecipient>();
 
+    public DbSet<Domain.Workflow.Alert> Alerts => Set<Domain.Workflow.Alert>();
+
     public DbSet<Domain.Records.Attachment> Attachments => Set<Domain.Records.Attachment>();
 
     public DbSet<Domain.Records.ActivityEntry> ActivityEntries => Set<Domain.Records.ActivityEntry>();

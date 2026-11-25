@@ -122,6 +122,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Catalogue.ProductVariant>, Sales.QuotationsUseVariants>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>, Sales.QuotationsUseListItems>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>, Sales.QuotationsUseTaxRates>();
+        services.AddScoped<Application.Notifications.IAlertService, Notifications.AlertService>(); // the bell (task 1.11), refreshed hourly
         services.AddScoped<Jobs.JobCompany>();
         services.AddHostedService<Jobs.HourlyJobs>();
 

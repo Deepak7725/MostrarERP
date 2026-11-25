@@ -2,12 +2,13 @@ import { Fragment } from 'react'
 import { Link, useMatches, useNavigate } from 'react-router'
 import { DropdownMenu } from 'radix-ui'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bell, Building, ChevronRight, KeyRound, LogOut, Menu, PanelLeft, PanelLeftClose } from 'lucide-react'
+import { Building, ChevronRight, KeyRound, LogOut, Menu, PanelLeft, PanelLeftClose } from 'lucide-react'
 import { Button, ThemeToggle, useToast } from '../../shared/ui'
 import { cx } from '../../shared/lib/cx'
 import { useApiHealth } from '../../shared/hooks/useApiHealth'
 import { initials, roleLabel, SESSION_KEY, signOut } from '../../features/auth/authApi'
 import { useSession } from '../../features/auth/useSession'
+import { Bell } from './Bell'
 import { GlobalSearch } from './GlobalSearch'
 import styles from './TopBar.module.css'
 
@@ -19,7 +20,7 @@ export interface RouteHandle {
 const HEALTH_TEXT = { checking: 'Connecting', ok: 'Connected', down: 'Reconnecting' } as const
 
 /**
- * Design system §3 top bar. The search box works (task 1.1); branch switching and the bell are look-only until their tasks;
+ * Design system §3 top bar. The search box works (task 1.1) and so does the bell (task 1.11); branch switching is look-only until its task;
  * the connection dot uses the real /health check; the avatar menu shows the signed-in user (task 0.5).
  */
 export function TopBar({
@@ -89,7 +90,7 @@ export function TopBar({
         <Button variant="ghost" size="sm" icon={<Building />} className={styles.branch} onClick={soon('Branch switching', '0.7')}>
           {place}
         </Button>
-        <Button variant="ghost" iconOnly icon={<Bell />} aria-label="Notifications" onClick={soon('Notifications', '1.11')} />
+        <Bell />
         <span className={cx(styles.health, styles[health])} role="status" title={`API: ${HEALTH_TEXT[health]}`}>
           <span className={styles.dot} aria-hidden="true" />
           <span className={styles.healthText}>{HEALTH_TEXT[health]}</span>

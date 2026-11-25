@@ -57,7 +57,21 @@ internal sealed class AlertRuleConfiguration : IEntityTypeConfiguration<AlertRul
     }
 }
 
-internal sealed class AlertRecipientConfiguration : IEntityTypeConfiguration<AlertRecipient>
+internal sealed class AlertConfiguration : IEntityTypeConfiguration<Alert>
+{
+    public void Configure(EntityTypeBuilder<Alert> builder)
+    {
+        builder.Property(x => x.RecordType).HasMaxLength(Alert.RecordTypeMaxLength).IsRequired();
+        builder.Property(x => x.Text).HasMaxLength(Alert.TextMaxLength).IsRequired();
+        builder.Property(x => x.Path).HasMaxLength(Alert.PathMaxLength).IsRequired();
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+
+        // One alert per person and record; the bell reads a person's alerts.
+        builder.HasIndex(x => new { x.UserId, x.Kind, x.RecordType, x.RecordId }).IsUnique();
+    }
+}
+
+internal sealed class AlertRecipientConfiguration: IEntityTypeConfiguration<AlertRecipient>
 {
     public void Configure(EntityTypeBuilder<AlertRecipient> builder)
     {
