@@ -16,6 +16,18 @@ public enum QuotationStatus
     Rejected = 8,
 }
 
+/// <summary>What the customer's PDF link shows (task 1.9).</summary>
+public enum QuotationLinkState
+{
+    /// <summary>Draft or Pending approval: the link is not live yet.</summary>
+    NotSent = 1,
+    Open = 2,
+    /// <summary>Past the end of Valid till, or Expired.</summary>
+    Expired = 3,
+    /// <summary>Revised: a newer version replaced it.</summary>
+    Replaced = 4,
+}
+
 /// <summary>
 /// A quotation (spec §5, task 1.8). Decided 25 Nov 2026 with the owner: for a lead or a customer; discount % per line,
 /// checked against the sender's limit when it is sent (above it = Pending approval; the Owner approves, or turns it down
@@ -95,6 +107,13 @@ public class Quotation : BranchEntity, IAssignable
 
     public decimal GrandTotal { get; private set; }
 
+    /// <summary>
+    /// The random key in the customer's PDF link (task 1.9). Each version gets its own, so a revised version's link stops.
+    /// Kept out of the audit log: anyone holding it can open the PDF.
+    /// </summary>
+    [NotAudited]
+    public string ShareToken { get; private set; } = NewShareToken();
+
     private Quotation()
     {
     }
@@ -117,6 +136,24 @@ public class Quotation : BranchEntity, IAssignable
     /// <summary>Statuses an expired check may close (spec §5: not Approved or Converted).</summary>
     public static bool CanExpire(QuotationStatus status) =>
         status is QuotationStatus.Draft or QuotationStatus.PendingApproval or QuotationStatus.Sent;
+
+    /// <summary>
+    /// Decided 25 Nov 2026 (task 1.9): the link works once sent, until the end of the Valid till day (India time); after a
+    /// revise it says a newer version replaced it.
+    /// </summary>
+    public QuotationLinkState LinkState(DateOnly today) => Status switch
+    {
+        QuotationStatus.Draft or QuotationStatus.PendingApproval => QuotationLinkState.NotSent,
+        QuotationStatus.Revised => QuotationLinkState.Replaced,
+        QuotationStatus.Expired => QuotationLinkState.Expired,
+        _ => ValidTill < today ? QuotationLinkState.Expired : QuotationLinkState.Open,
+    };
+
+    public const int ShareTokenLength = 43;
+
+    /// <summary>32 random bytes as URL-safe Base64 (43 characters).</summary>
+    public static string NewShareToken() =>
+        Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     public static bool CanRevise(QuotationStatus status) =>
         status is QuotationStatus.Sent or QuotationStatus.Approved or QuotationStatus.Rejected or QuotationStatus.Expired;

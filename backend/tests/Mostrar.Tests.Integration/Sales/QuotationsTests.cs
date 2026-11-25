@@ -206,6 +206,79 @@ public class QuotationsTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.Forbidden, (await sales.GetAsync(Uri("/api/quotations/export"))).StatusCode);
     }
 
+    /// <summary>Task 1.9: the PDF, the Send box texts, and the customer's link (opens once sent, stops after revise or Valid till).</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Pdf_share_texts_and_the_customer_link(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        using var anyone = api.CreateClient();
+        var bust = await ProductAsync(owner, s, "BUST-1", 3200m);
+        var customer = await CustomerAsync(owner, "Lakshmi Jewellers");
+        var draft = await SendAsync<QuotationDto>(owner, HttpMethod.Post, "/api/quotations",
+            Request(s, customer.Id, null, "32", [ProductLine(bust.Variants[0].Id, 4, 0m)], []) with { ShowroomId = customer.Showrooms[0].Id });
+
+        // A Draft's PDF downloads for the Owner; the salesperson cannot see the Owner's quotation.
+        using (var pdf = await owner.GetAsync(Uri($"/api/quotations/{draft.Id}/pdf")))
+        {
+            Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+            Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+            Assert.Equal("QT-0001.pdf", pdf.Content.Headers.ContentDisposition?.FileNameStar);
+            Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(await pdf.Content.ReadAsByteArrayAsync(), 0, 4), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync(Uri($"/api/quotations/{draft.Id}/pdf"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync(Uri($"/api/quotations/{draft.Id}/share"))).StatusCode);
+
+        // The Send box texts come from Settings → Templates with every blank filled in.
+        var share = (await owner.GetFromJsonAsync<QuotationShareDto>(Uri($"/api/quotations/{draft.Id}/share")))!;
+        Assert.Equal("9847012399", share.Mobile);
+        Assert.Contains("/api/public/quotations/", share.Link, StringComparison.Ordinal);
+        Assert.Contains(share.Link, share.WhatsAppText, StringComparison.Ordinal);
+        Assert.Contains("Lakshmi Jewellers", share.WhatsAppText, StringComparison.Ordinal);
+        Assert.Contains("QT/0001", share.EmailSubject, StringComparison.Ordinal);
+        Assert.Contains("₹15,104.00", share.EmailBody, StringComparison.Ordinal); // 12,800 + 18% = 15,104
+        Assert.DoesNotContain("{", share.WhatsAppText + share.EmailSubject + share.EmailBody, StringComparison.Ordinal);
+        var link = Uri(new Uri(share.Link).PathAndQuery);
+
+        // Not sent yet: no PDF for the customer. Sent: the PDF, kept out of caches.
+        Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(link)).StatusCode);
+        var sent = await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{draft.Id}/send", Action(draft));
+        using (var open = await anyone.GetAsync(link))
+        {
+            Assert.Equal(HttpStatusCode.OK, open.StatusCode);
+            Assert.Equal("application/pdf", open.Content.Headers.ContentType?.MediaType);
+            Assert.True(open.Headers.CacheControl?.NoStore);
+        }
+
+        // Revised: the old link says so; the new version has its own link, live once sent. Past Valid till: expired.
+        var v2 = await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{draft.Id}/revise", Action(sent));
+        using (var replaced = await anyone.GetAsync(link))
+        {
+            Assert.Equal(HttpStatusCode.Gone, replaced.StatusCode);
+            Assert.Contains("replaced by a newer version", await replaced.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        var link2 = Uri(new Uri((await owner.GetFromJsonAsync<QuotationShareDto>(Uri($"/api/quotations/{v2.Id}/share")))!.Link).PathAndQuery);
+        Assert.NotEqual(link, link2);
+        await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{v2.Id}/send", Action(v2));
+        Assert.Equal(HttpStatusCode.OK, (await anyone.GetAsync(link2)).StatusCode);
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.Quotations.IgnoreQueryFilters().Where(q => q.Id == v2.Id).ExecuteUpdateAsync(u => u.SetProperty(q => q.ValidTill, Today.AddDays(-1)));
+        }
+
+        using (var expired = await anyone.GetAsync(link2))
+        {
+            Assert.Equal(HttpStatusCode.Gone, expired.StatusCode);
+            Assert.Contains("expired", await expired.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(Uri($"/{QuotationLinks.PublicPath}{new string('x', 43)}"))).StatusCode);
+    }
+
     // ---- helpers ----
 
     private sealed record Setup(TestCompany Company, long Category, long Nos, long Hsn, long Gst);

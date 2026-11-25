@@ -184,7 +184,7 @@ The same Web API must run on either database. The recommended approach:
 ### 7.5 Files and integrations
 - **Files:** 3D renders, design PDFs, product photos and installation photos are stored on server disk at first, with S3-compatible storage later if needed.
 - **WhatsApp:** version 1 uses "click to send" links that open WhatsApp with the PDF link and message pre-filled (free). The paid WhatsApp Business API is optional later.
-- **Email:** SMTP (for example their own domain or Gmail) for quotes and invoices.
+- **Email:** SMTP (for example their own domain or Gmail) for quotes and invoices. Decided 25 Nov 2026 (task 1.9): quotations are emailed from the salesperson's **own mail app** (the app fills in the address, subject, text and PDF link), so no SMTP settings for now; SMTP may come later for alert emails or invoices.
 - **Website (both directions):**
   - **Enquiries in:** the enquiry form on mostrarpack.com creates a lead in the CRM automatically.
   - **Products out:** the Website Showcase module publishes the chosen items to the site. The website stays a fast static site on Netlify (code in `E:\MOSTRAR_WEBSITE`). Publishing writes one data file (`/data/catalogue.json`) plus web-ready photos, and the site's sections (We suggest, Necklace busts, Showroom sets, Trays & stands, Packaging, Gallery, Contact) are drawn from that file.

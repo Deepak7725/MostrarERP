@@ -809,9 +809,9 @@ Click **New quotation** on the list, or **New quotation** on the **Quotations** 
 
 ### Sending, discount approval and the customer's answer
 
-- **Mark as sent**: press it after sending the quotation to the customer your own way. (The PDF and the WhatsApp and email buttons come with the next part of the app; they will mark it sent by themselves.) If it is for a lead, the lead moves to **Quoted**.
+- **Send on WhatsApp** or **Email** sends it (see **Sending to the customer** below) and marks it **Sent**. **Mark as sent** is for a quotation you handed over another way, for example printed. Either way, if it is for a lead, the lead moves to **Quoted**.
 - **A discount above your limit** (Salesperson: 5%, set per role in Settings → Roles): the button says **Ask for approval** instead, and the quotation becomes **Pending approval**. It is locked and cannot be sent.
-- **The Owner** opens it (from **Waiting for approval**) and clicks **Approve discount**, or **Turn down** with a short reason. Either way it goes back to **Draft**: after approval the salesperson presses **Mark as sent**; after a turn-down the reason shows at the top, the salesperson changes the discount and asks again. A discount the Owner approved stays approved on that quotation (and its next versions); going higher asks again.
+- **The Owner** opens it (from **Waiting for approval**) and clicks **Approve discount**, or **Turn down** with a short reason. Either way it goes back to **Draft**: after approval the salesperson sends it; after a turn-down the reason shows at the top, the salesperson changes the discount and asks again. A discount the Owner approved stays approved on that quotation (and its next versions); going higher asks again.
 
 ![Waiting for approval](images/quotations-5-approval.jpg)
 
@@ -822,6 +822,21 @@ Click **New quotation** on the list, or **New quotation** on the **Quotations** 
 On a phone each line becomes a card and the page stacks:
 
 ![A quotation on a phone](images/quotations-6-phone.jpg)
+
+### Sending to the customer: PDF, WhatsApp and email
+
+- **PDF** downloads the quotation as a PDF, laid out like our printed quotation: logo and address, who it is for, the showroom, the lines, the totals with the amount in words, the terms, signature lines and the bank details. The logo position, signature, bank details, terms and footer come from **Settings → Templates**; the address, logo and bank account from **Settings → Company**. A **Draft** carries a light **DRAFT** mark across the page, so a copy for checking is never mistaken for the real one.
+- **Send on WhatsApp** opens a small box with the customer's mobile number (the main contact of a customer, the mobile of a lead) and the message from **Settings → Templates**, already filled in with the customer's name, the number, the amount, the valid-till date and the **link to the PDF**. Change the number or the words if needed, then click **Open WhatsApp**: WhatsApp opens (the app on a phone, WhatsApp Web on a computer) with the message ready; press send there. For a number outside India, type it with its country code.
+- **Email** opens the same box with the email address, subject and message. **Open email** opens your own mail app (Outlook, Gmail…) with everything filled in; press send there. The address may be left blank and chosen in the mail app. The app cannot see whether you really pressed send, so the quotation is marked sent when you click **Open email**.
+- Sending a **Draft** marks it **Sent**. If its discount needs the Owner's approval, the buttons are not shown; use **Ask for approval** first. A Sent or Approved quotation can be sent again (for example to another contact); nothing changes.
+
+![The Send box](images/quotations-7-send.jpg)
+
+**The link to the PDF.** The customer taps the link and the PDF opens; no sign-in is needed. The link is a long random code, so it cannot be guessed. It works from the moment the quotation is sent **until the end of its Valid till day**. After that, or as soon as the quotation is **revised**, the link shows a short note instead (a revised quotation's note asks the customer for the latest one), so a customer never sees an old price. Each new version has its own link; send it again after revising.
+
+![The PDF](images/quotations-8-pdf.jpg)
+
+![What the customer sees on an old link](images/quotations-9-link-replaced.jpg)
 
 ## Coming next (added here as each task is built)
 

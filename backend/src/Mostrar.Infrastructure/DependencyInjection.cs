@@ -114,6 +114,7 @@ public static class DependencyInjection
 
         // Quotations (task 1.8): service, attachments/activity, top-bar search, "in use" checks, and the hourly expiry.
         services.AddScoped<Application.Sales.IQuotationService, Sales.QuotationService>();
+        services.AddScoped<Application.Sales.IQuotationDocuments, Sales.QuotationDocuments>();
         services.AddScoped<Application.Records.IRecordType, Sales.QuotationRecordType>();
         services.AddScoped<IGlobalSearchProvider, Sales.QuotationSearchProvider>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Catalogue.ProductVariant>, Sales.QuotationsUseVariants>();

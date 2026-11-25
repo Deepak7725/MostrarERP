@@ -95,7 +95,10 @@ public sealed record QuotationTotalsDto(
 /// <summary>Another version of the same quotation number.</summary>
 public sealed record QuotationVersionDto(long Id, int VersionNumber, string Status, DateOnly QuoteDate, decimal GrandTotal);
 
-/// <summary>A quotation as its page and editor show it, with what the person may do next.</summary>
+/// <summary>
+/// A quotation as its page and editor show it, with what the person may do next. <c>CanShare</c> (task 1.9): Send on
+/// WhatsApp / Email is offered for a Draft that can go out without approval, and for a Sent or Approved one whose link works.
+/// </summary>
 public sealed record QuotationDto(
     long Id,
     string Number,
@@ -135,6 +138,7 @@ public sealed record QuotationDto(
     bool CanApprove,
     bool CanRecordAnswer,
     bool CanRevise,
+    bool CanShare,
     int Version);
 
 /// <summary>

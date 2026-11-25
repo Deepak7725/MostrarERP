@@ -103,7 +103,19 @@ export interface Quotation {
   canApprove: boolean
   canRecordAnswer: boolean
   canRevise: boolean
+  /** Send on WhatsApp / Email offered (task 1.9). */
+  canShare: boolean
   version: number
+}
+
+/** What the Send box starts with (task 1.9): the customer's link and the Settings → Templates texts, filled in. */
+export interface QuotationShare {
+  link: string
+  mobile: string | null
+  email: string | null
+  whatsAppText: string
+  emailSubject: string
+  emailBody: string
 }
 
 export interface QuotationLineInput {
@@ -196,6 +208,26 @@ export const updateQuotation = (id: number, input: QuotationInput) => apiFetch<Q
 export const deleteQuotation = (id: number) => apiFetch<void>(`/api/quotations/${id}`, { method: 'DELETE' })
 export const actOnQuotation = (id: number, action: QuotationAction, version: number, reason: string | null = null) =>
   apiFetch<Quotation>(`/api/quotations/${id}/${action}`, { body: { reason, version } })
+
+export const getQuotationShare = (id: number, signal?: AbortSignal) => apiFetch<QuotationShare>(`/api/quotations/${id}/share`, { signal })
+export const downloadQuotationPdf = (id: number) => downloadFile(`/api/quotations/${id}/pdf`)
+
+/**
+ * wa.me link for a mobile number (10 digits = India, so 91 is added; a number with its country code is kept), or null
+ * when the number is not usable.
+ */
+export function whatsAppLink(mobile: string, text: string): string | null {
+  const digits = mobile.replace(/\D/g, '').replace(/^0+/, '')
+  const number = digits.length === 10 ? `91${digits}` : digits
+  if (number.length < 11 || number.length > 15) return null
+  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`
+}
+
+/** mailto link that opens the person's own mail app; the address may be left blank. */
+export const emailLink = (email: string, subject: string, body: string) =>
+  `mailto:${email.trim()}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+
+export const looksLikeEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
 
 /** Status → badge colour (design §5.4). */
 export const STATUS_BADGE: Record<QuotationStatus, BadgeVariant> = {

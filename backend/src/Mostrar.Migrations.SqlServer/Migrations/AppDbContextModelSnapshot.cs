@@ -2022,6 +2022,11 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("ShareToken")
+                        .IsRequired()
+                        .HasMaxLength(43)
+                        .HasColumnType("nvarchar(43)");
+
                     b.Property<long?>("ShowroomId")
                         .HasColumnType("bigint");
 
@@ -2069,6 +2074,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.HasIndex("DiscountApprovedById");
 
                     b.HasIndex("LeadId");
+
+                    b.HasIndex("ShareToken")
+                        .IsUnique();
 
                     b.HasIndex("ShowroomId");
 

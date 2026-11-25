@@ -2021,6 +2021,11 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<string>("ShareToken")
+                        .IsRequired()
+                        .HasMaxLength(43)
+                        .HasColumnType("character varying(43)");
+
                     b.Property<long?>("ShowroomId")
                         .HasColumnType("bigint");
 
@@ -2068,6 +2073,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.HasIndex("DiscountApprovedById");
 
                     b.HasIndex("LeadId");
+
+                    b.HasIndex("ShareToken")
+                        .IsUnique();
 
                     b.HasIndex("ShowroomId");
 

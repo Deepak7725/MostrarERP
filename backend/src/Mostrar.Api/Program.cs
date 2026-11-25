@@ -43,6 +43,11 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
     options.AddSignInLimit(builder.Configuration);
     options.AddWebsiteEnquiryLimit(builder.Configuration);
+
+    // The customer's quotation link (task 1.9) needs no sign-in: 60 opens an hour per address.
+    options.AddPolicy(RateLimits.PublicQuotation, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromHours(1) }));
 });
 
 // CORS only for the website's Enquiry form (task 1.5): any site may post to that one endpoint, without cookies.

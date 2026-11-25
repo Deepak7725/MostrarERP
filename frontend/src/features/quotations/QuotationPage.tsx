@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Check, CopyPlus, Image, Pencil, Send, ShieldCheck, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
+import { Check, CopyPlus, FileDown, Image, Mail, MessageCircle, Pencil, Send, ShieldCheck, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, KeyValueList, Notice, PageHeader, StatusSteps, State,
   Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
@@ -15,9 +15,10 @@ import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import { LEADS_KEY } from '../crm/leadsApi'
 import {
-  actOnQuotation, deleteQuotation, docNo, getQuotation, getQuotationOptions, QUOTATION_OPTIONS_KEY, quotationKey, QUOTATIONS_KEY, STATUS_BADGE,
+  actOnQuotation, deleteQuotation, docNo, downloadQuotationPdf, getQuotation, getQuotationOptions, QUOTATION_OPTIONS_KEY, quotationKey, QUOTATIONS_KEY, STATUS_BADGE,
   statusName, type Quotation, type QuotationAction, type QuotationLine, type QuotationTotals,
 } from './quotationsApi'
+import { SendDialog, type SendChannel } from './SendDialog'
 import styles from './Quotations.module.css'
 
 /** The main steps (process map §2). Revised, Expired and Rejected are side exits shown by the badge. */
@@ -31,7 +32,8 @@ export function QuotationPage() {
   const toast = useToast()
   const [asking, setAsking] = useState<'turn-down' | 'customer-rejected' | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const [busy, setBusy] = useState<QuotationAction | null>(null)
+  const [busy, setBusy] = useState<QuotationAction | 'pdf' | null>(null)
+  const [sending, setSending] = useState<SendChannel | null>(null)
   const { data: q, isError } = useQuery({ queryKey: quotationKey(id), queryFn: ({ signal }) => getQuotation(id, signal) })
   const { data: options } = useQuery({ queryKey: QUOTATION_OPTIONS_KEY, queryFn: ({ signal }) => getQuotationOptions(signal) })
 
@@ -59,6 +61,17 @@ export function QuotationPage() {
       await done(saved, message(saved))
     } catch (err) {
       toast({ tone: 'error', title: saveProblem(err, 'quotation').message ?? 'Could not do that. Try again.' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const pdf = async () => {
+    setBusy('pdf')
+    try {
+      await downloadQuotationPdf(q.id)
+    } catch {
+      toast({ tone: 'error', title: 'Could not make the PDF. Try again.' })
     } finally {
       setBusy(null)
     }
@@ -96,8 +109,14 @@ export function QuotationPage() {
         description={q.partyName}
         actions={
           <>
+            {q.canShare && (
+              <>
+                <Button variant={q.canSend ? 'primary' : 'secondary'} icon={<MessageCircle />} onClick={() => setSending('whatsapp')}>Send on WhatsApp</Button>
+                <Button variant="secondary" icon={<Mail />} onClick={() => setSending('email')}>Email</Button>
+              </>
+            )}
             {q.canSend && (
-              <Button variant="primary" icon={q.needsApproval ? <ShieldCheck /> : <Send />} loading={busy === 'send'}
+              <Button variant={q.canShare ? 'secondary' : 'primary'} icon={q.needsApproval ? <ShieldCheck /> : <Send />} loading={busy === 'send'}
                 onClick={() => void act('send', (s) => (s.status === 'PendingApproval' ? 'Sent to the Owner for approval' : 'Marked as sent'))}>
                 {q.needsApproval ? 'Ask for approval' : 'Mark as sent'}
               </Button>
@@ -124,6 +143,7 @@ export function QuotationPage() {
               </Button>
             )}
             {q.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/quotations/${q.id}/edit`)}>Edit</Button>}
+            <Button variant="secondary" icon={<FileDown />} loading={busy === 'pdf'} onClick={() => void pdf()}>PDF</Button>
             {q.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>}
           </>
         }
@@ -217,6 +237,14 @@ export function QuotationPage() {
             const saved = await actOnQuotation(q.id, asking, q.version, reason)
             await done(saved, asking === 'turn-down' ? 'Sent back to the salesperson' : 'Marked as rejected')
           }}
+        />
+      )}
+      {sending && (
+        <SendDialog
+          q={q}
+          channel={sending}
+          onClose={() => setSending(null)}
+          onSent={(saved) => done(saved, saved.status === 'PendingApproval' ? 'Sent to the Owner for approval' : 'Marked as sent')}
         />
       )}
       {deleting && (

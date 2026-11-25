@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, formField, newCharge, newTypedLine, quotationSchema, toInput, toPreview, toValues, type LineValues } from './quotationSchema'
-import { docNo, statusName, type Quotation } from './quotationsApi'
+import { docNo, emailLink, looksLikeEmail, statusName, whatsAppLink, type Quotation } from './quotationsApi'
 
 const productLine: LineValues = {
   ...newTypedLine(),
@@ -61,5 +61,23 @@ describe('quotation editor rules', () => {
     expect(v.lines[0]).toMatchObject({ hsnCodeId: '21', rate: '4000', discount: '', unitId: '1' })
     expect(v.charges).toEqual([{ name: 'Transport', amount: '1500', taxRateId: '2' }])
     expect(v.showroomId).toBe('8')
+  })
+})
+
+describe('send links (task 1.9)', () => {
+  it('adds 91 (India) to a 10-digit mobile and keeps a number with its country code', () => {
+    expect(whatsAppLink('98470 12345', 'Hi & bye')).toBe('https://wa.me/919847012345?text=Hi%20%26%20bye')
+    expect(whatsAppLink('+91 98470-12345', 'x')).toBe('https://wa.me/919847012345?text=x')
+    expect(whatsAppLink('09847012345', 'x')).toBe('https://wa.me/919847012345?text=x')
+    expect(whatsAppLink('+971 50 123 4567', 'x')).toBe('https://wa.me/971501234567?text=x')
+    expect(whatsAppLink('12345', 'x')).toBeNull()
+    expect(whatsAppLink('', 'x')).toBeNull()
+  })
+
+  it('opens the mail app with subject and body, address optional', () => {
+    expect(emailLink(' a@b.in ', 'Quotation QT/0001', 'Line 1\nLine 2')).toBe('mailto:a@b.in?subject=Quotation%20QT%2F0001&body=Line%201%0ALine%202')
+    expect(emailLink('', 'S', 'B')).toBe('mailto:?subject=S&body=B')
+    expect(looksLikeEmail('a@b.in')).toBe(true)
+    expect(looksLikeEmail('a@b')).toBe(false)
   })
 })

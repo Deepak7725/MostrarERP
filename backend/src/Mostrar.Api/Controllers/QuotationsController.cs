@@ -58,6 +58,21 @@ public sealed class QuotationsController(IQuotationService quotations) : Control
     [HasPermission(Permissions.Quotations, PermissionActions.View)]
     public Task<QuotationDto> Get(long id, CancellationToken cancellationToken) => quotations.GetAsync(id, cancellationToken);
 
+    /// <summary>The quotation as a PDF (a Draft carries a DRAFT mark).</summary>
+    [HttpGet("{id:long}/pdf")]
+    [HasPermission(Permissions.Quotations, PermissionActions.View)]
+    public async Task<FileContentResult> Pdf(long id, [FromServices] IQuotationDocuments documents, CancellationToken cancellationToken)
+    {
+        var file = await documents.PdfAsync(id, cancellationToken);
+        return File(file.Content, QuotationFile.ContentType, file.FileName);
+    }
+
+    /// <summary>The customer's link and the filled-in WhatsApp and email texts for the Send box (nothing is saved).</summary>
+    [HttpGet("{id:long}/share")]
+    [HasPermission(Permissions.Quotations, PermissionActions.Edit)]
+    public Task<QuotationShareDto> Share(long id, [FromServices] IQuotationDocuments documents, CancellationToken cancellationToken) =>
+        documents.ShareAsync(id, $"{Request.Scheme}://{Request.Host}", cancellationToken);
+
     [HttpPost]
     [HasPermission(Permissions.Quotations, PermissionActions.Create)]
     public async Task<QuotationDto> Create(SaveQuotationRequest request, [FromServices] IValidator<SaveQuotationRequest> validator, CancellationToken cancellationToken)

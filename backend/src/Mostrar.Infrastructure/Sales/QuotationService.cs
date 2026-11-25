@@ -765,6 +765,9 @@ internal sealed class QuotationService(
             q.Status == QuotationStatus.PendingApproval && me.Can(Permissions.Quotations, PermissionActions.Approve),
             q.Status == QuotationStatus.Sent && canEdit,
             Quotation.CanRevise(q.Status) && canEdit,
+            canEdit && (q.IsEditable
+                ? drafts.Any(d => !d.IsCharge) && !q.NeedsApproval(highest, Limit(me))
+                : q.Status is QuotationStatus.Sent or QuotationStatus.Approved && q.LinkState(Today()) == QuotationLinkState.Open),
             q.Version);
     }
 }
