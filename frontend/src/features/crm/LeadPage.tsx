@@ -14,6 +14,7 @@ import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { FollowUpDoneDialog } from './FollowUpDoneDialog'
+import { PartyQuotations } from '../quotations/QuotationsPage'
 import { saveProblem } from '../settings/saveProblem'
 import {
   changeLeadStatus, deleteLead, getLead, getLeadOptions, LEAD_OPTIONS_KEY, leadKey, LEADS_KEY, STATUS_BADGE, statusName, todayIst,
@@ -34,6 +35,7 @@ export function LeadPage() {
   const [deleting, setDeleting] = useState(false)
   const [followingUp, setFollowingUp] = useState(false)
   const canFollowUp = usePermission(SCREENS.followUps, 'edit')
+  const canSeeQuotations = usePermission(SCREENS.quotations, 'view')
   const { data: lead, isError } = useQuery({ queryKey: leadKey(id), queryFn: ({ signal }) => getLead(id, signal) })
   const { data: options } = useQuery({ queryKey: LEAD_OPTIONS_KEY, queryFn: ({ signal }) => getLeadOptions(signal) })
 
@@ -95,8 +97,14 @@ export function LeadPage() {
               <Tabs defaultValue="activity">
                 <TabsList aria-label="Lead">
                   <TabsTrigger value="activity">Activity</TabsTrigger>
+                  {canSeeQuotations && <TabsTrigger value="quotations">Quotations</TabsTrigger>}
                   <TabsTrigger value="files">Attachments</TabsTrigger>
                 </TabsList>
+                {canSeeQuotations && (
+                  <TabsContent value="quotations">
+                    <PartyQuotations leadId={lead.id} open={lead.status !== 'Won' && lead.status !== 'Lost'} />
+                  </TabsContent>
+                )}
                 <TabsContent value="activity">
                   <RecordActivity type="lead" id={lead.id} />
                 </TabsContent>

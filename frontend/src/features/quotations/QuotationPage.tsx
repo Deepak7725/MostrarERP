@@ -1,0 +1,374 @@
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate, useParams } from 'react-router'
+import { Check, CopyPlus, Image, Pencil, Send, ShieldCheck, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
+import {
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, KeyValueList, Notice, PageHeader, StatusSteps, State,
+  Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
+} from '../../shared/ui'
+import { formatDate, formatINR } from '../../shared/lib/format'
+import { stateName } from '../../shared/lib/india'
+import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
+import { attachmentUrl, recordKey } from '../../shared/records/recordsApi'
+import { PageSkeleton } from '../coming-soon/PageSkeleton'
+import { ConfirmDelete } from '../settings/ConfirmDelete'
+import { saveProblem } from '../settings/saveProblem'
+import { LEADS_KEY } from '../crm/leadsApi'
+import {
+  actOnQuotation, deleteQuotation, docNo, getQuotation, getQuotationOptions, QUOTATION_OPTIONS_KEY, quotationKey, QUOTATIONS_KEY, STATUS_BADGE,
+  statusName, type Quotation, type QuotationAction, type QuotationLine, type QuotationTotals,
+} from './quotationsApi'
+import styles from './Quotations.module.css'
+
+/** The main steps (process map §2). Revised, Expired and Rejected are side exits shown by the badge. */
+const STEPS = ['Draft', 'Sent', 'Approved', 'Converted'] as const
+
+/** One quotation (/quotations/:id): lines, totals, what can be done next, versions, Activity and Attachments. */
+export function QuotationPage() {
+  const id = Number(useParams().id)
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [asking, setAsking] = useState<'turn-down' | 'customer-rejected' | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [busy, setBusy] = useState<QuotationAction | null>(null)
+  const { data: q, isError } = useQuery({ queryKey: quotationKey(id), queryFn: ({ signal }) => getQuotation(id, signal) })
+  const { data: options } = useQuery({ queryKey: QUOTATION_OPTIONS_KEY, queryFn: ({ signal }) => getQuotationOptions(signal) })
+
+  if (isError) return <State kind="error" title="Could not open this quotation" description="It may have been deleted, or you may not have access to it." />
+  if (!q || !options) return <PageSkeleton />
+
+  const name = (key: string) => statusName(options, key)
+  const step = STEPS.indexOf(q.status === 'PendingApproval' ? 'Draft' : (q.status as (typeof STEPS)[number]))
+
+  const done = async (saved: Quotation, message: string) => {
+    queryClient.setQueryData(quotationKey(saved.id), saved)
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: QUOTATIONS_KEY }),
+      queryClient.invalidateQueries({ queryKey: recordKey('quotation', q.id) }),
+      queryClient.invalidateQueries({ queryKey: LEADS_KEY }),
+    ])
+    toast({ tone: 'success', title: message })
+    if (saved.id !== q.id) void navigate(`/quotations/${saved.id}`)
+  }
+
+  const act = async (action: QuotationAction, message: (saved: Quotation) => string) => {
+    setBusy(action)
+    try {
+      const saved = await actOnQuotation(q.id, action, q.version)
+      await done(saved, message(saved))
+    } catch (err) {
+      toast({ tone: 'error', title: saveProblem(err, 'quotation').message ?? 'Could not do that. Try again.' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const rows: KeyValue[] = [
+    {
+      label: q.customerId ? 'Customer' : 'Lead',
+      value: <Link className={styles.link} to={q.customerId ? `/customers/${q.customerId}` : `/leads/${q.leadId}`}>{q.partyCode} · {q.partyName}</Link>,
+    },
+    ...(q.contactName ? [{ label: 'Contact', value: q.contactName }] : []),
+    ...(q.mobile ? [{ label: 'Mobile', value: <a className={styles.link} href={`tel:+91${q.mobile}`}>{q.mobile}</a>, mono: true }] : []),
+    ...(q.gstin ? [{ label: 'GSTIN', value: q.gstin, mono: true }] : []),
+    ...(q.showroom ? [{ label: 'Showroom', value: q.showroom }] : []),
+    { label: 'Place of supply', value: `${stateName(q.placeOfSupply)} (${q.placeOfSupply})` },
+    { label: 'Date', value: formatDate(q.quoteDate) },
+    { label: 'Valid till', value: formatDate(q.validTill) },
+    { label: 'Salesperson', value: q.assignedTo ?? '—' },
+    ...(q.approvedDiscountPercent !== null
+      ? [{ label: 'Discount approved', value: `Up to ${q.approvedDiscountPercent}%${q.discountApprovedBy ? ` by ${q.discountApprovedBy}` : ''}` }]
+      : []),
+    { label: 'Made on', value: `${formatDate(q.createdAtUtc)}${q.createdBy ? ` by ${q.createdBy}` : ''}` },
+  ]
+
+  return (
+    <>
+      <Breadcrumbs items={[{ label: 'Quotations', to: '/quotations' }, { label: docNo(q) }]} />
+      <PageHeader
+        title={
+          <span className={styles.titleRow}>
+            <span className={styles.docNo}>{docNo(q)}</span>
+            <Badge variant={STATUS_BADGE[q.status]}>{name(q.status)}</Badge>
+          </span>
+        }
+        description={q.partyName}
+        actions={
+          <>
+            {q.canSend && (
+              <Button variant="primary" icon={q.needsApproval ? <ShieldCheck /> : <Send />} loading={busy === 'send'}
+                onClick={() => void act('send', (s) => (s.status === 'PendingApproval' ? 'Sent to the Owner for approval' : 'Marked as sent'))}>
+                {q.needsApproval ? 'Ask for approval' : 'Mark as sent'}
+              </Button>
+            )}
+            {q.canApprove && (
+              <>
+                <Button variant="primary" icon={<Check />} loading={busy === 'approve-discount'} onClick={() => void act('approve-discount', () => 'Discount approved')}>
+                  Approve discount
+                </Button>
+                <Button variant="secondary" icon={<X />} onClick={() => setAsking('turn-down')}>Turn down</Button>
+              </>
+            )}
+            {q.canRecordAnswer && (
+              <>
+                <Button variant="primary" icon={<ThumbsUp />} loading={busy === 'customer-approved'} onClick={() => void act('customer-approved', () => 'Marked as approved by the customer')}>
+                  Customer approved
+                </Button>
+                <Button variant="secondary" icon={<ThumbsDown />} onClick={() => setAsking('customer-rejected')}>Customer rejected</Button>
+              </>
+            )}
+            {q.canRevise && (
+              <Button variant="secondary" icon={<CopyPlus />} loading={busy === 'revise'} onClick={() => void act('revise', (s) => `Version ${s.versionNumber} made`)}>
+                Revise
+              </Button>
+            )}
+            {q.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/quotations/${q.id}/edit`)}>Edit</Button>}
+            {q.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>}
+          </>
+        }
+      />
+      {step >= 0 && <StatusSteps label="Quotation progress" steps={STEPS.map(name)} current={step} />}
+      <div className={styles.stack}>
+        {q.turnedDownReason && <Notice tone="warn">Discount turned down: {q.turnedDownReason}. Change the discount and send again.</Notice>}
+        {q.status === 'PendingApproval' && (
+          <Notice tone="info">Waiting for the Owner to approve a discount of {q.totals.highestDiscountPercent}%. It cannot be sent until then.</Notice>
+        )}
+        {q.status === 'Draft' && q.needsApproval && !q.turnedDownReason && (
+          <Notice tone="info">A discount of {q.totals.highestDiscountPercent}% is above your limit, so it goes to the Owner for approval first.</Notice>
+        )}
+        {q.rejectedReason && q.status === 'Rejected' && <Notice tone="bad">Customer said no: {q.rejectedReason}</Notice>}
+        <Card>
+          <CardHeader title="Lines" />
+          <CardBody>
+            <LinesView lines={q.lines} charges={q.charges} totals={q.totals} />
+          </CardBody>
+        </Card>
+        <DetailLayout
+          main={
+            <div className={styles.stack}>
+              <Card>
+                <CardBody>
+                  <Tabs defaultValue="activity">
+                    <TabsList aria-label="Quotation">
+                      <TabsTrigger value="activity">Activity</TabsTrigger>
+                      <TabsTrigger value="files">Attachments</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="activity">
+                      <RecordActivity type="quotation" id={q.id} />
+                    </TabsContent>
+                    <TabsContent value="files">
+                      <RecordAttachments type="quotation" id={q.id} />
+                    </TabsContent>
+                  </Tabs>
+                </CardBody>
+              </Card>
+            </div>
+          }
+          aside={
+            <div className={styles.stack}>
+              <Card>
+                <CardHeader title="Summary" />
+                <CardBody>
+                  <KeyValueList rows={rows} />
+                </CardBody>
+              </Card>
+              {q.versions.length > 1 && (
+                <Card>
+                  <CardHeader title="Versions" />
+                  <CardBody>
+                    <KeyValueList
+                      rows={q.versions.map((v) => ({
+                        label: v.id === q.id ? `v${v.versionNumber} (this one)` : `v${v.versionNumber}`,
+                        value:
+                          v.id === q.id ? name(v.status) : <Link className={styles.link} to={`/quotations/${v.id}`}>{name(v.status)} · {formatINR(v.grandTotal)}</Link>,
+                      }))}
+                    />
+                  </CardBody>
+                </Card>
+              )}
+              {q.terms && (
+                <Card>
+                  <CardHeader title="Terms" />
+                  <CardBody>
+                    <p className={styles.notes}>{q.terms}</p>
+                  </CardBody>
+                </Card>
+              )}
+              {q.notes && (
+                <Card>
+                  <CardHeader title="Notes" />
+                  <CardBody>
+                    <p className={styles.notes}>{q.notes}</p>
+                  </CardBody>
+                </Card>
+              )}
+            </div>
+          }
+        />
+      </div>
+      {asking && (
+        <ReasonDialog
+          title={asking === 'turn-down' ? 'Turn down the discount' : 'Customer rejected'}
+          label={asking === 'turn-down' ? 'Why? The salesperson sees this.' : 'Why did the customer say no?'}
+          action={asking === 'turn-down' ? 'Turn down' : 'Save'}
+          onClose={() => setAsking(null)}
+          onSave={async (reason) => {
+            const saved = await actOnQuotation(q.id, asking, q.version, reason)
+            await done(saved, asking === 'turn-down' ? 'Sent back to the salesperson' : 'Marked as rejected')
+          }}
+        />
+      )}
+      {deleting && (
+        <ConfirmDelete
+          title={`Delete ${q.number}?`}
+          description="Only for a quotation made by mistake. It disappears from the lists; the audit log keeps it. The number is not used again."
+          action="Delete quotation"
+          onClose={() => setDeleting(false)}
+          onConfirm={async () => {
+            await deleteQuotation(q.id)
+            await queryClient.invalidateQueries({ queryKey: QUOTATIONS_KEY })
+            toast({ tone: 'success', title: `${q.number} deleted` })
+            void navigate('/quotations')
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+/** The lines, charges and totals as they print (read-only). Also used under the editor for its live totals. */
+export function LinesView({ lines, charges, totals }: { lines: QuotationLine[]; charges: QuotationLine[]; totals: QuotationTotals }) {
+  return (
+    <div className={styles.stack}>
+      <div className={styles.tableWrap}>
+      <table className={styles.lines}>
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th className={styles.num}>Qty</th>
+            <th className={styles.num}>Rate</th>
+            <th className={styles.num}>Disc</th>
+            <th className={styles.num}>GST</th>
+            <th className={styles.num}>Taxable</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l, i) => (
+            <tr key={i}>
+              <td className={styles.wide}>
+                <span className={styles.itemCell}>
+                  {l.productVariantId !== null && (
+                    <span className={styles.thumb}>{l.photoId ? <img src={attachmentUrl(l.photoId)} alt="" loading="lazy" /> : <Image size={18} aria-hidden="true" />}</span>
+                  )}
+                  <span className={styles.itemText}>
+                    <span>{l.description}</span>
+                    <span className={styles.meta}>
+                      {[l.productCode, l.finish, l.colour, l.hsnCode && `HSN ${l.hsnCode}`].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                </span>
+              </td>
+              <td className={styles.num}><span className={styles.cellLabel}>Qty</span>{l.quantity} {l.unit}</td>
+              <td className={styles.num}><span className={styles.cellLabel}>Rate</span>{formatINR(l.rate)}</td>
+              <td className={styles.num}><span className={styles.cellLabel}>Disc</span>{l.discountPercent ? `${l.discountPercent}%` : '—'}</td>
+              <td className={styles.num}><span className={styles.cellLabel}>GST</span>{l.gstPercent}%</td>
+              <td className={styles.num}><span className={styles.cellLabel}>Taxable</span>{formatINR(l.taxable)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+      <div className={styles.bottom}>
+        <div>
+          {charges.length > 0 && (
+            <KeyValueList rows={charges.map((c) => ({ label: `${c.description} (GST ${c.gstPercent}%)`, value: formatINR(c.taxable) }))} />
+          )}
+        </div>
+        <Totals totals={totals} />
+      </div>
+    </div>
+  )
+}
+
+/** Gross, discount, taxable, CGST + SGST or IGST, round off, total and the amount in words. */
+export function Totals({ totals: t }: { totals: QuotationTotals }) {
+  return (
+    <dl className={styles.totals} aria-label="Totals">
+      <dt>Gross</dt>
+      <dd>{formatINR(t.gross)}</dd>
+      {t.discount > 0 && (
+        <>
+          <dt>Discount</dt>
+          <dd>− {formatINR(t.discount)}</dd>
+        </>
+      )}
+      <dt>Taxable value</dt>
+      <dd>{formatINR(t.taxable)}</dd>
+      {t.isInterState ? (
+        <>
+          <dt>IGST</dt>
+          <dd>{formatINR(t.igst)}</dd>
+        </>
+      ) : (
+        <>
+          <dt>CGST</dt>
+          <dd>{formatINR(t.cgst)}</dd>
+          <dt>SGST</dt>
+          <dd>{formatINR(t.sgst)}</dd>
+        </>
+      )}
+      {t.roundOff !== 0 && (
+        <>
+          <dt>Round off</dt>
+          <dd>{formatINR(t.roundOff)}</dd>
+        </>
+      )}
+      <dt className={styles.grand}>Total</dt>
+      <dd className={styles.grand}>{formatINR(t.grandTotal)}</dd>
+      <p className={styles.words}>{t.amountInWords}</p>
+    </dl>
+  )
+}
+
+function ReasonDialog({ title, label, action, onClose, onSave }: {
+  title: string
+  label: string
+  action: string
+  onClose: () => void
+  onSave: (reason: string) => Promise<void>
+}) {
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    if (!reason.trim()) return setError('Write a short reason.')
+    setBusy(true)
+    try {
+      await onSave(reason.trim())
+      onClose()
+    } catch (err) {
+      const problem = saveProblem(err, 'quotation')
+      setError(problem.fields.reason ?? problem.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={title}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={() => void save()}>{action}</Button>
+        </>
+      }
+    >
+      <Field label={label} required error={error ?? undefined}>
+        <Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+    </Dialog>
+  )
+}

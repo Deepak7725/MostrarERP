@@ -1,0 +1,308 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Mostrar.Application.Auth;
+using Mostrar.Application.Catalogue;
+using Mostrar.Application.Crm;
+using Mostrar.Application.Paging;
+using Mostrar.Application.Records;
+using Mostrar.Application.Sales;
+using Mostrar.Domain.Common;
+using Mostrar.Domain.Identity;
+using Mostrar.Domain.Masters;
+using Mostrar.Infrastructure.Identity;
+using Mostrar.Infrastructure.Jobs;
+using Mostrar.Infrastructure.Persistence;
+using Mostrar.Infrastructure.Settings;
+using Mostrar.Tests.Integration.Auth;
+using Mostrar.Tests.Integration.Database;
+
+namespace Mostrar.Tests.Integration.Sales;
+
+/// <summary>
+/// Task 1.8 "Done when": a 6% discount by a Salesperson becomes Pending approval and the Owner approves it; Revise creates
+/// v2 and locks v1. Plus GST type, totals, turn down, customer answers, expiry, scope and "size in use". Both databases.
+/// </summary>
+[Collection(DatabasesGroup.Name)]
+public class QuotationsTests(DatabasesFixture databases)
+{
+    private static readonly DateOnly Today = IndiaTime.DateOf(DateTime.UtcNow);
+
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task A_discount_above_the_limit_needs_the_owner_and_revise_locks_the_old_version(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        var bust = await ProductAsync(owner, s, "BUST-1", 3200m);
+        var lead = await LeadAsync(sales, "Ruby Jewels", "9847012345");
+
+        // A product line at 6% (rate from the catalogue, even if the request says otherwise), a typed line and a charge.
+        var created = await SendAsync<QuotationDto>(sales, HttpMethod.Post, "/api/quotations", Request(s, null, lead.Id, "33",
+            [ProductLine(bust.Variants[0].Id, 4, 6m) with { Rate = 1m }, TypedLine(s, "Counter set", 1, 10000m, 0m)],
+            [new SaveQuotationChargeRequest("Transport", 1000m, s.Gst)]));
+        Assert.Equal("QT/0001", created.Number);
+        Assert.Equal(1, created.VersionNumber);
+        Assert.Equal("Draft", created.Status);
+        Assert.Equal(Today.AddDays(15), created.ValidTill);
+        Assert.Equal(3200m, created.Lines[0].Rate);
+        Assert.Equal("BUST-1", created.Lines[0].ProductCode);
+        Assert.False(created.Totals.IsInterState);
+        // 12,800 − 6% = 12,032 + 10,000 + 1,000 = 23,032 taxable; GST 18% = 4,145.76 as CGST + SGST 2,072.88 each.
+        Assert.Equal(23032m, created.Totals.Taxable);
+        Assert.Equal((2072.88m, 2072.88m, 0m), (created.Totals.Cgst, created.Totals.Sgst, created.Totals.Igst));
+        Assert.Equal(27178m, created.Totals.GrandTotal);
+        Assert.Equal(0.24m, created.Totals.RoundOff);
+        Assert.True(created.NeedsApproval);
+
+        // Send → Pending approval (Salesperson limit 5%); locked; the salesperson cannot approve.
+        var pending = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{created.Id}/send", Action(created));
+        Assert.Equal("PendingApproval", pending.Status);
+        Assert.False(pending.CanEdit);
+        Assert.Equal(HttpStatusCode.Forbidden, (await sales.PostAsJsonAsync(Uri($"/api/quotations/{created.Id}/approve-discount"), Action(pending))).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await sales.PutAsJsonAsync(Uri($"/api/quotations/{created.Id}"), Save(s, pending))).StatusCode);
+
+        // The Owner finds it and approves: back to Draft, then the salesperson sends it.
+        Assert.Equal([created.Id], (await ListAsync(owner, "/api/quotations?status=PendingApproval")).Items.Select(q => q.Id));
+        var approved = await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{created.Id}/approve-discount", Action(pending));
+        Assert.Equal("Draft", approved.Status);
+        Assert.Equal(6m, approved.ApprovedDiscountPercent);
+        Assert.False((await GetAsync(sales, created.Id)).NeedsApproval);
+        var sent = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{created.Id}/send", Action(approved));
+        Assert.Equal("Sent", sent.Status);
+        Assert.Equal("Quoted", (await sales.GetFromJsonAsync<LeadDto>(Uri($"/api/leads/{lead.Id}")))!.Status);
+
+        // Revise → v2 (same number, Draft, approval kept); v1 is Revised and read-only; the list shows only v2.
+        var v2 = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{created.Id}/revise", Action(sent));
+        Assert.Equal(("QT/0001", 2, "Draft"), (v2.Number, v2.VersionNumber, v2.Status));
+        Assert.Equal(sent.Totals.GrandTotal, v2.Totals.GrandTotal);
+        Assert.Equal(2, v2.Lines.Count);
+        Assert.Single(v2.Charges);
+        Assert.False(v2.NeedsApproval);
+        var v1 = await GetAsync(sales, created.Id);
+        Assert.Equal("Revised", v1.Status);
+        Assert.False(v1.CanEdit || v1.CanRevise || v1.CanSend);
+        Assert.Equal([1, 2], v2.Versions.Select(v => v.VersionNumber));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await sales.PutAsJsonAsync(Uri($"/api/quotations/{created.Id}"), Save(s, v1))).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await sales.PostAsJsonAsync(Uri($"/api/quotations/{created.Id}/revise"), Action(v1))).StatusCode);
+        Assert.Equal([v2.Id], (await ListAsync(sales, "/api/quotations")).Items.Select(q => q.Id));
+        Assert.Equal(2, (await ListAsync(sales, "/api/quotations?status=all")).Total);
+
+        // Raising the discount above what was approved needs approval again; a stale version is refused.
+        var raised = await SendAsync<QuotationDto>(sales, HttpMethod.Put, $"/api/quotations/{v2.Id}", Save(s, v2) with
+        {
+            Lines = [ProductLine(bust.Variants[0].Id, 4, 7m)],
+        });
+        Assert.True(raised.NeedsApproval);
+        Assert.Equal(HttpStatusCode.Conflict, (await sales.PutAsJsonAsync(Uri($"/api/quotations/{v2.Id}"), Save(s, v2))).StatusCode);
+
+        // A size on a quotation cannot be removed from the product.
+        var product = (await owner.GetFromJsonAsync<ProductDto>(Uri($"/api/products/{bust.Id}")))!;
+        using (var remove = await owner.PutAsJsonAsync(Uri($"/api/products/{bust.Id}"), SaveProduct(product) with
+               {
+                   Variants = [new SaveVariantRequest(null, "Other", null, null, null, 100m, null, true)],
+               }))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, remove.StatusCode);
+        }
+
+        // Activity on the quotation tells the story.
+        var lines = (await sales.GetFromJsonAsync<ActivityPageDto>(Uri($"/api/records/quotation/{created.Id}/activity")))!.Items.Select(a => a.Text).ToList();
+        Assert.Contains("Draft → Pending approval (discount 6%)", lines);
+        Assert.Contains("Pending approval → Draft (discount 6% approved)", lines);
+        Assert.Contains("Sent → Revised (v2 made)", lines);
+    }
+
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Igst_turn_down_answers_expiry_and_scope(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        var bust = await ProductAsync(owner, s, "BUST-1", 3200m);
+        var counter = await ProductAsync(owner, s, "CTR-1", 86000m);
+        var tray = await ProductAsync(owner, s, "TRAY-1", 1450m);
+        var customer = await CustomerAsync(owner, "Lakshmi Jewellers");
+
+        // The sample quotation: Kerala showroom → IGST 18% = 18,522; total ₹1,21,422. Preview and save agree.
+        long?[] showroom = [customer.Showrooms[0].Id];
+        SaveQuotationLineRequest[] sample =
+        [
+            ProductLine(bust.Variants[0].Id, 4, 8m), ProductLine(counter.Variants[0].Id, 1, 8m), ProductLine(tray.Variants[0].Id, 6, 8m),
+            TypedLine(s, "Installation at showroom", 1, 4000m, 0m),
+        ];
+        var preview = await SendAsync<QuotationPreviewDto>(owner, HttpMethod.Post, "/api/quotations/preview", new QuotationPreviewRequest("32", sample, []));
+        var big = await SendAsync<QuotationDto>(owner, HttpMethod.Post, "/api/quotations", Request(s, customer.Id, null, "32", sample, []) with { ShowroomId = showroom[0] });
+        foreach (var totals in new[] { preview.Totals, big.Totals })
+        {
+            Assert.True(totals.IsInterState);
+            Assert.Equal((111500m, 8600m, 102900m, 18522m, 121422m), (totals.Gross, totals.Discount, totals.Taxable, totals.Igst, totals.GrandTotal));
+            Assert.Equal("Rupees One Lakh Twenty-One Thousand Four Hundred Twenty-Two Only", totals.AmountInWords);
+        }
+
+        Assert.False(preview.NeedsApproval); // the Owner has no limit
+        Assert.Equal("Lakshmi Jewellers", big.PartyName);
+        Assert.NotNull(big.Showroom);
+
+        // The salesperson does not see the Owner's quotation; the customer's list finds it.
+        Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync(Uri($"/api/quotations/{big.Id}"))).StatusCode);
+        Assert.Equal(0, (await ListAsync(sales, "/api/quotations")).Total);
+        Assert.Equal([big.Id], (await ListAsync(owner, $"/api/quotations?customerId={customer.Id}")).Items.Select(q => q.Id));
+
+        // Field checks: no party, a showroom of another customer, no lines, a typed line without a rate.
+        await ExpectFieldErrorAsync(owner.PostAsJsonAsync(Uri("/api/quotations"), Request(s, null, null, "33", sample, [])), "customerId");
+        await ExpectFieldErrorAsync(owner.PostAsJsonAsync(Uri("/api/quotations"), Request(s, customer.Id, null, "33", [], [])), "Lines");
+        await ExpectFieldErrorAsync(owner.PostAsJsonAsync(Uri("/api/quotations"), Request(s, customer.Id, null, "33", [TypedLine(s, "X", 1, 0m, 0m) with { Rate = null }], [])), "Lines[0].Rate");
+        await ExpectFieldErrorAsync(owner.PostAsJsonAsync(Uri("/api/quotations"), Request(s, null, (await LeadAsync(owner, "X", "9847000001")).Id, "33", sample, []) with { ShowroomId = showroom[0] }), "showroomId");
+
+        // Turn down needs a reason and sends it back to Draft with the reason.
+        var lead = await LeadAsync(sales, "Gold Palace", "9847099999");
+        var mine = await SendAsync<QuotationDto>(sales, HttpMethod.Post, "/api/quotations", Request(s, null, lead.Id, "33", [ProductLine(bust.Variants[0].Id, 1, 10m)], []));
+        mine = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{mine.Id}/send", Action(mine));
+        await ExpectFieldErrorAsync(owner.PostAsJsonAsync(Uri($"/api/quotations/{mine.Id}/turn-down"), Action(mine)), "reason");
+        var back = await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{mine.Id}/turn-down", Action(mine) with { Reason = "Max 5% for this customer" });
+        Assert.Equal(("Draft", "Max 5% for this customer"), (back.Status, back.TurnedDownReason));
+
+        // Customer answers on a sent quotation: rejected needs a reason.
+        var sent = await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{big.Id}/send", Action(big));
+        await ExpectFieldErrorAsync(owner.PostAsJsonAsync(Uri($"/api/quotations/{big.Id}/customer-rejected"), Action(sent)), "reason");
+        var rejected = await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{big.Id}/customer-rejected", Action(sent) with { Reason = "Price too high" });
+        Assert.Equal(("Rejected", "Price too high"), (rejected.Status, rejected.RejectedReason));
+        var v2 = await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{big.Id}/revise", Action(rejected));
+        v2 = await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{v2.Id}/send", Action(v2));
+        Assert.Equal("Approved", (await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{v2.Id}/customer-approved", Action(v2))).Status);
+
+        // Delete: only a Draft v1.
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.DeleteAsync(Uri($"/api/quotations/{v2.Id}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(Uri($"/api/quotations/{mine.Id}"))).StatusCode);
+
+        // Expiry: a Sent quotation past Valid till becomes Expired by the hourly work; Approved ones stay.
+        var old = await SendAsync<QuotationDto>(sales, HttpMethod.Post, "/api/quotations", Request(s, null, lead.Id, "33", [ProductLine(bust.Variants[0].Id, 1, 0m)], []));
+        old = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{old.Id}/send", Action(old));
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.Quotations.IgnoreQueryFilters().Where(q => q.CompanyId == s.Company.CompanyId)
+                .ExecuteUpdateAsync(u => u.SetProperty(q => q.ValidTill, Today.AddDays(-1)));
+        }
+
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<JobCompany>().CompanyId = s.Company.CompanyId;
+            Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<IQuotationService>().ExpireDueAsync(CancellationToken.None));
+        }
+
+        Assert.Equal("Expired", (await GetAsync(sales, old.Id)).Status);
+        Assert.Equal("Approved", (await GetAsync(owner, v2.Id)).Status);
+        var expiredLine = (await sales.GetFromJsonAsync<ActivityPageDto>(Uri($"/api/records/quotation/{old.Id}/activity")))!.Items[0];
+        Assert.StartsWith("Sent → Expired (valid till", expiredLine.Text, StringComparison.Ordinal);
+
+        // Export works for the Owner; the Salesperson has no Export right.
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync(Uri("/api/quotations/export"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await sales.GetAsync(Uri("/api/quotations/export"))).StatusCode);
+    }
+
+    // ---- helpers ----
+
+    private sealed record Setup(TestCompany Company, long Category, long Nos, long Hsn, long Gst);
+
+    private static SaveQuotationRequest Request(Setup s, long? customerId, long? leadId, string placeOfSupply,
+        IReadOnlyList<SaveQuotationLineRequest> lines, IReadOnlyList<SaveQuotationChargeRequest> charges) =>
+        new(customerId, leadId, null, Today.AddDays(15), placeOfSupply, null, "Terms", null, lines, charges, null);
+
+    private static SaveQuotationLineRequest ProductLine(long variantId, decimal quantity, decimal discount) =>
+        new(variantId, null, null, null, quantity, null, null, discount, null, null);
+
+    private static SaveQuotationLineRequest TypedLine(Setup s, string description, decimal quantity, decimal rate, decimal discount) =>
+        new(null, description, null, null, quantity, s.Nos, rate, discount, s.Gst, null);
+
+    /// <summary>The editor sends back what it loaded.</summary>
+    private static SaveQuotationRequest Save(Setup s, QuotationDto q) =>
+        new(null, null, q.ShowroomId, q.ValidTill, q.PlaceOfSupply, q.AssignedToId, q.Terms, q.Notes,
+            [.. q.Lines.Select(l => new SaveQuotationLineRequest(l.ProductVariantId, l.Description, l.FinishId, l.ColourId, l.Quantity,
+                l.UnitId ?? s.Nos, l.Rate, l.DiscountPercent, l.TaxRateId, null))],
+            [.. q.Charges.Select(c => new SaveQuotationChargeRequest(c.Description, c.Rate, c.TaxRateId))],
+            q.Version);
+
+    private static QuotationActionRequest Action(QuotationDto q) => new(null, q.Version);
+
+    private static SaveProductRequest SaveProduct(ProductDto p) =>
+        new(p.Code, p.Name, p.CategoryId, p.ModelId, p.UnitId, p.HsnCodeId, p.TaxRateId, p.Description, p.FinishIds, p.ColourIds, p.IsActive,
+            [.. p.Variants.Select(v => new SaveVariantRequest(v.Id, v.Label, v.LengthMm, v.WidthMm, v.HeightMm, v.SalePrice, v.CostPrice, v.IsActive))], p.Version);
+
+    private static Task<ProductDto> ProductAsync(HttpClient owner, Setup s, string code, decimal price) =>
+        SendAsync<ProductDto>(owner, HttpMethod.Post, "/api/products", new SaveProductRequest(code, code, s.Category, null, s.Nos, s.Hsn, s.Gst, null, null, null, true,
+            [new SaveVariantRequest(null, "Standard", null, null, null, price, null, true)], null));
+
+    private static async Task<LeadDto> LeadAsync(HttpClient client, string name, string mobile)
+    {
+        var source = (await client.GetFromJsonAsync<LeadOptionsDto>(Uri("/api/leads/options")))!.Sources[0].Id;
+        return await SendAsync<LeadDto>(client, HttpMethod.Post, "/api/leads",
+            new SaveLeadRequest(source, name, "Mr Raju", mobile, null, "Coimbatore", "33", null, null, Today.AddDays(1), null));
+    }
+
+    private static Task<CustomerDto> CustomerAsync(HttpClient client, string name) =>
+        SendAsync<CustomerDto>(client, HttpMethod.Post, "/api/customers", new NewCustomerRequest(
+            new SaveCustomerRequest(name, null, null, "MG Road", null, "Thrissur", null, "32", null, 30, null, true, null),
+            new SaveContactRequest("Mr Suresh Menon", "Proprietor", "9847012399", null, true, null),
+            new SaveShowroomRequest("Main showroom", "MG Road", null, "Thrissur", null, "32", null, null, null)));
+
+    private static Task<QuotationDto> GetAsync(HttpClient client, long id) => client.GetFromJsonAsync<QuotationDto>(Uri($"/api/quotations/{id}"))!;
+
+    private static async Task<T> SendAsync<T>(HttpClient client, HttpMethod method, string path, object body)
+    {
+        using var message = new HttpRequestMessage(method, Uri(path)) { Content = JsonContent.Create(body, body.GetType()) };
+        using var response = await client.SendAsync(message);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<T>())!;
+    }
+
+    private static async Task<PagedResult<QuotationListItemDto>> ListAsync(HttpClient client, string path) =>
+        (await client.GetFromJsonAsync<PagedResult<QuotationListItemDto>>(Uri(path)))!;
+
+    private static async Task ExpectFieldErrorAsync(Task<HttpResponseMessage> call, string field)
+    {
+        using var response = await call;
+        Assert.True(response.StatusCode == HttpStatusCode.BadRequest, await response.Content.ReadAsStringAsync());
+        Assert.Contains(field, (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors.Keys, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private async Task<Setup> SetUpAsync(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        await using var db = await databases.CreateContextAsync(provider);
+        MasterSeeder.AddStartingItems(db, company.CompanyId);
+        var rate = new TaxRate(company.CompanyId, 18m, 1, true);
+        var hsn = new HsnCode(company.CompanyId, "9403", "Display fixtures", null);
+        db.TaxRates.Add(rate);
+        db.HsnCodes.Add(hsn);
+        await db.SaveChangesAsync();
+        var items = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == company.CompanyId).ToListAsync();
+        return new Setup(company, items.First(m => m.List == MasterList.ProductCategory).Id, items.Single(m => m.List == MasterList.Unit && m.Name == "Nos").Id, hsn.Id, rate.Id);
+    }
+
+    private async Task<WebApplicationFactory<Program>> StartApiAsync(DatabaseProvider provider)
+    {
+        var settings = await databases.GetAsync(provider);
+        return new TestApiFactory().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Database:Provider", settings.Provider.ToString());
+            builder.UseSetting("Database:ConnectionString", settings.ConnectionString);
+            builder.UseSetting("Auth:SignInPerMinute", "1000");
+        });
+    }
+
+    private static async Task<HttpClient> SignInAsync(WebApplicationFactory<Program> api, User user)
+    {
+        var client = api.CreateClient();
+        using var response = await client.PostAsJsonAsync(Uri("/api/auth/sign-in"), new SignInRequest(user.Email, TestCompany.Password, false));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return client;
+    }
+
+    private static Uri Uri(string path) => new(path, UriKind.Relative);
+}

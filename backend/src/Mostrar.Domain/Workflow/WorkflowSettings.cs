@@ -100,6 +100,7 @@ public static class Statuses
         new(StatusRecord.Lead, "Lost", "Lost"),
         new(StatusRecord.Lead, "OnHold", "On hold"),
         new(StatusRecord.Quotation, "Draft", "Draft"),
+        new(StatusRecord.Quotation, "PendingApproval", "Pending approval"),
         new(StatusRecord.Quotation, "Sent", "Sent"),
         new(StatusRecord.Quotation, "Approved", "Approved"),
         new(StatusRecord.Quotation, "Converted", "Converted to order"),

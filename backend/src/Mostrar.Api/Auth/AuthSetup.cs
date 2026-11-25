@@ -33,7 +33,11 @@ public static class AuthSetup
     {
         services.AddOptions<AuthOptions>().Bind(configuration.GetSection(AuthOptions.Section));
         services.AddHttpContextAccessor();
-        services.AddScoped<ICurrentUser, HttpCurrentUser>();
+        services.AddScoped<HttpCurrentUser>();
+
+        // A background job's scope works for one company (Infrastructure/Jobs); everything else is the signed-in person.
+        services.AddScoped<ICurrentUser>(sp =>
+            sp.GetRequiredService<Infrastructure.Jobs.JobCompany>().AsUser() ?? sp.GetRequiredService<HttpCurrentUser>());
         services.AddSingleton<SigningKeyStore>();
         services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
 

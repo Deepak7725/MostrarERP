@@ -176,3 +176,32 @@ export function PriceUpdateRoute() {
     </Suspense>
   )
 }
+
+/** Quotations (task 1.8): list, one quotation and the editor, each loaded when opened. */
+const Quotations = lazy(() => import('../features/quotations/QuotationsPage').then((m) => ({ default: m.QuotationsPage })))
+const Quotation = lazy(() => import('../features/quotations/QuotationPage').then((m) => ({ default: m.QuotationPage })))
+const QuotationForm = lazy(() => import('../features/quotations/QuotationFormPage').then((m) => ({ default: m.QuotationFormPage })))
+
+export function QuotationsRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Quotations />
+    </Suspense>
+  )
+}
+
+export function QuotationRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Quotation />
+    </Suspense>
+  )
+}
+
+export function QuotationFormRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <QuotationForm />
+    </Suspense>
+  )
+}

@@ -30,7 +30,8 @@ internal sealed class ProductService(
     ICurrentPermissions permissions,
     IActivityRecorder activity,
     ITextSearch search,
-    IExcelExporter exporter) : IProductService
+    IExcelExporter exporter,
+    UsageChecker usage) : IProductService
 {
     private static readonly Dictionary<string, Expression<Func<Product, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -169,6 +170,13 @@ internal sealed class ProductService(
         var options = await db.ProductOptions.Where(o => o.ProductId == id).ToListAsync(cancellationToken).ConfigureAwait(false);
         await CheckReferencesAsync(request, product, options, cancellationToken).ConfigureAwait(false);
         var variants = await db.ProductVariants.Where(v => v.ProductId == id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var kept = request.Variants.Select(v => v.Id).OfType<long>().ToHashSet();
+        var removed = variants.Where(v => !kept.Contains(v.Id)).ToList();
+        var used = await usage.UsedAsync<ProductVariant>([.. removed.Select(v => v.Id)], cancellationToken).ConfigureAwait(false);
+        if (removed.FirstOrDefault(v => used.Contains(v.Id)) is { } inUse)
+        {
+            throw new BusinessRuleException($"Size \"{inUse.Label}\" is on a quotation, so it cannot be removed. Switch it off instead.");
+        }
 
         product.SetCode(code);
         DomainRules.Apply(() => product.Update(request.Name, request.CategoryId, request.ModelId, request.UnitId, request.HsnCodeId,
@@ -297,7 +305,7 @@ internal sealed class ProductService(
 
         foreach (var gone in existing.Where(v => !seen.Contains(v.Id)))
         {
-            db.ProductVariants.Remove(gone); // soft delete: hidden, never erased. Quotations (1.8) will register a usage check.
+            db.ProductVariants.Remove(gone); // soft delete: hidden, never erased (sizes on quotations were refused above)
         }
 
         if (product.IsActive && !requested.Any(v => v.IsActive))

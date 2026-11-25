@@ -1,0 +1,855 @@
+using System.Globalization;
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
+using Mostrar.Application;
+using Mostrar.Application.Abstractions;
+using Mostrar.Application.Authorization;
+using Mostrar.Application.Catalogue;
+using Mostrar.Application.Crm;
+using Mostrar.Application.Errors;
+using Mostrar.Application.Exporting;
+using Mostrar.Application.Numbering;
+using Mostrar.Application.Paging;
+using Mostrar.Application.Records;
+using Mostrar.Application.Sales;
+using Mostrar.Application.Search;
+using Mostrar.Application.Settings;
+using Mostrar.Domain.Catalogue;
+using Mostrar.Domain.Common;
+using Mostrar.Domain.Crm;
+using Mostrar.Domain.Identity;
+using Mostrar.Domain.Masters;
+using Mostrar.Domain.Numbering;
+using Mostrar.Domain.Records;
+using Mostrar.Domain.Sales;
+using Mostrar.Domain.Tax;
+using Mostrar.Domain.Workflow;
+using Mostrar.Infrastructure.Crm;
+using Mostrar.Infrastructure.Persistence;
+using Mostrar.Infrastructure.Settings;
+
+namespace Mostrar.Infrastructure.Sales;
+
+/// <summary>
+/// Quotations (task 1.8, spec §5). Rules decided 25 Nov 2026: see <see cref="Quotation"/>. Catalogue lines take the
+/// product's rate, unit, HSN and GST from the catalogue on every save of a Draft (the rate cannot be typed); typed lines
+/// and charges carry their own. Totals come from <see cref="GstCalculator"/> and are stored.
+/// </summary>
+internal sealed class QuotationService(
+    AppDbContext db,
+    ICurrentUser currentUser,
+    ICurrentPermissions permissions,
+    INumberingService numbering,
+    IActivityRecorder activity,
+    IClock clock,
+    ITextSearch search,
+    IExcelExporter exporter) : IQuotationService
+{
+    private static readonly Dictionary<string, Expression<Func<Quotation, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["number"] = q => q.Id, // numbers are given in order; text would sort "QT/0010" before "QT/9"
+        ["quoteDate"] = q => q.QuoteDate,
+        ["validTill"] = q => q.ValidTill,
+        ["grandTotal"] = q => q.GrandTotal,
+        ["status"] = q => q.Status,
+    };
+
+    private const string DefaultSort = "-number";
+
+    /// <summary>A line before it is stored: what the request (or a stored line) resolves to.</summary>
+    private sealed record Draft(
+        bool IsCharge, long? VariantId, string Description, long? FinishId, long? ColourId, long? UnitId, string? Hsn,
+        decimal Quantity, decimal Rate, decimal DiscountPercent, long TaxRateId, decimal GstPercent)
+    {
+        public GstLineInput Input => new(Quantity, Rate, DiscountPercent, GstPercent);
+
+        public static Draft Of(QuotationLine l) => new(l.IsCharge, l.ProductVariantId, l.Description, l.FinishId, l.ColourId, l.UnitId,
+            l.HsnCode, l.Quantity, l.Rate, l.DiscountPercent, l.TaxRateId, l.GstPercent);
+    }
+
+    private sealed record Row(
+        long Id, string Number, int VersionNumber, DateOnly QuoteDate, DateOnly ValidTill, string? CustomerName, string? LeadName,
+        string? AssignedTo, decimal GrandTotal, QuotationStatus Status)
+    {
+        public QuotationListItemDto ToDto() => new(Id, Number, VersionNumber, QuoteDate, ValidTill, CustomerName ?? LeadName ?? string.Empty,
+            CustomerName is null, AssignedTo, GrandTotal, Status.ToString());
+    }
+
+    public async Task<PagedResult<QuotationListItemDto>> ListAsync(PageRequest request, QuotationListFilter filter, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var page = await Rows(me, request, filter).ToPagedResultAsync(request, cancellationToken).ConfigureAwait(false);
+        return new PagedResult<QuotationListItemDto>([.. page.Items.Select(r => r.ToDto())], page.Total, page.Page, page.PageSize);
+    }
+
+    public async Task<ExportFile> ExportAsync(PageRequest request, QuotationListFilter filter, string? columns, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var names = await StatusNamesAsync(StatusRecord.Quotation, cancellationToken).ConfigureAwait(false);
+        var picked = ExportRules.Pick(QuotationExport.Columns(key => names.GetValueOrDefault(key, key)), columns);
+        var rows = await Rows(me, request, filter).ToExportRowsAsync(cancellationToken).ConfigureAwait(false);
+        return exporter.Build("Quotations", picked, [.. rows.Select(r => r.ToDto())]);
+    }
+
+    private IQueryable<Row> Rows(EffectivePermissions me, PageRequest request, QuotationListFilter filter)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(filter);
+        var query = Visible(me).AsNoTracking();
+        var customers = db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
+        var leads = db.Leads.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
+
+        var status = string.IsNullOrWhiteSpace(filter.Status) ? QuotationListFilters.Current : filter.Status;
+        if (string.Equals(status, QuotationListFilters.Current, StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(q => q.Status != QuotationStatus.Revised);
+        }
+        else if (!string.Equals(status, QuotationListFilters.All, StringComparison.OrdinalIgnoreCase))
+        {
+            var wanted = Enum.TryParse<QuotationStatus>(status, ignoreCase: true, out var s) && Enum.IsDefined(s)
+                ? s
+                : throw new InputValidationException("status", "Choose a status.");
+            query = query.Where(q => q.Status == wanted);
+        }
+
+        if (filter.AssignedToId is { } assignedToId)
+        {
+            query = query.Where(q => q.AssignedToId == assignedToId);
+        }
+
+        if (filter.CustomerId is { } customerId)
+        {
+            query = query.Where(q => q.CustomerId == customerId || leads.Any(l => l.Id == q.LeadId && l.CustomerId == customerId));
+        }
+
+        if (filter.LeadId is { } leadId)
+        {
+            query = query.Where(q => q.LeadId == leadId);
+        }
+
+        query = search.Apply(query, request.Search, q => q.Number,
+                q => customers.Where(c => c.Id == q.CustomerId).Select(c => c.BusinessName).FirstOrDefault(),
+                q => leads.Where(l => l.Id == q.LeadId).Select(l => l.BusinessName).FirstOrDefault())
+            .ApplySort(request.Sort, Sortable, DefaultSort);
+
+        var users = db.Users.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
+        return query.Select(q => new Row(
+            q.Id,
+            q.Number,
+            q.VersionNumber,
+            q.QuoteDate,
+            q.ValidTill,
+            customers.Where(c => c.Id == q.CustomerId).Select(c => c.BusinessName).FirstOrDefault(),
+            leads.Where(l => l.Id == q.LeadId).Select(l => l.BusinessName).FirstOrDefault(),
+            users.Where(u => u.Id == q.AssignedToId).Select(u => u.FullName).FirstOrDefault(),
+            q.GrandTotal,
+            q.Status));
+    }
+
+    public async Task<QuotationOptionsDto> OptionsAsync(CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var people = CanAssign(me)
+            ? await db.Users.AsNoTracking()
+                .Where(u => u.CompanyId == db.CurrentCompanyId && !u.IsSuperAdmin && u.IsActive)
+                .OrderBy(u => u.FullName)
+                .Select(u => new OptionDto(u.Id, u.FullName))
+                .ToListAsync(cancellationToken).ConfigureAwait(false)
+            : [];
+        var names = await StatusNamesAsync(StatusRecord.Quotation, cancellationToken).ConfigureAwait(false);
+        var statuses = Enum.GetValues<QuotationStatus>()
+            .Select(s => new StatusOptionDto(s.ToString(), names.GetValueOrDefault(s.ToString(), s.ToString()), s != QuotationStatus.Revised, false))
+            .ToList();
+        var units = await db.MasterItems.AsNoTracking().Where(m => m.List == MasterList.Unit).OrderBy(m => m.SortOrder)
+            .Select(m => new ListOptionDto(m.Id, m.Name, m.IsActive)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var rates = await db.TaxRates.AsNoTracking().OrderBy(r => r.SortOrder).ThenBy(r => r.RatePercent)
+            .Select(r => new TaxRateOptionDto(r.Id, r.Name, r.RatePercent, r.IsActive)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var hsn = await db.HsnCodes.AsNoTracking().OrderBy(h => h.Code)
+            .Select(h => new HsnOptionDto(h.Id, h.Code, h.Description, h.DefaultTaxRateId, h.IsActive)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var terms = await db.PrintLayouts.AsNoTracking().Where(p => p.Document == PrintDocument.Quotation).Select(p => p.Terms)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return new QuotationOptionsDto(
+            people,
+            statuses,
+            units,
+            rates,
+            hsn,
+            CanAssign(me),
+            me.Can(Permissions.Quotations, PermissionActions.Approve),
+            Limit(me),
+            await ValidityDaysAsync(cancellationToken).ConfigureAwait(false),
+            terms,
+            await CrmDefaults.StateCodeAsync(db, me, cancellationToken).ConfigureAwait(false));
+    }
+
+    public async Task<QuotationPreviewDto> PreviewAsync(QuotationPreviewRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var drafts = await BuildAsync(request.Lines, request.Charges, [], cancellationToken).ConfigureAwait(false);
+        var seller = await SellerStateAsync(currentUser.BranchId, cancellationToken).ConfigureAwait(false);
+        var totals = await CalculateAsync(seller, request.PlaceOfSupply, drafts, cancellationToken).ConfigureAwait(false);
+        var lines = await LineDtosAsync(drafts, totals.Lines.Concat(totals.Charges).ToList(), cancellationToken).ConfigureAwait(false);
+        var highest = Highest(drafts);
+        return new QuotationPreviewDto(
+            [.. lines.Where(l => !l.IsCharge)],
+            [.. lines.Where(l => l.IsCharge)],
+            new QuotationTotalsDto(totals.IsInterState, totals.Lines.Concat(totals.Charges).Sum(l => l.Gross), totals.Discount, totals.Taxable,
+                totals.Cgst, totals.Sgst, totals.Igst, totals.RoundOff, totals.GrandTotal, AmountInWords.Rupees(totals.GrandTotal), highest),
+            Limit(me) is { } limit && highest > limit);
+    }
+
+    public async Task<QuotationDto> GetAsync(long id, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var quotation = await Visible(me).AsNoTracking().SingleOrDefaultAsync(q => q.Id == id, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That quotation was not found.");
+        return await ToDtoAsync(me, quotation, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<QuotationDto> CreateAsync(SaveQuotationRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await CheckPartyAsync(me, request.CustomerId, request.LeadId, cancellationToken).ConfigureAwait(false);
+        var assignedToId = CanAssign(me) ? request.AssignedToId ?? me.UserId!.Value : me.UserId!.Value;
+        await CheckPersonAsync(assignedToId, null, cancellationToken).ConfigureAwait(false);
+        await CheckShowroomAsync(request.CustomerId, request.ShowroomId, cancellationToken).ConfigureAwait(false);
+        var drafts = await BuildAsync(request.Lines, request.Charges, [], cancellationToken).ConfigureAwait(false);
+        var seller = await SellerStateAsync(currentUser.BranchId, cancellationToken).ConfigureAwait(false);
+        var totals = await CalculateAsync(seller, request.PlaceOfSupply, drafts, cancellationToken).ConfigureAwait(false);
+
+        var quotation = new Quotation(request.CustomerId, request.LeadId, Today());
+        DomainRules.Apply(() => quotation.Update(request.ValidTill, request.ShowroomId, request.PlaceOfSupply, assignedToId, request.Terms, request.Notes));
+        quotation.SetTotals(seller, totals);
+
+        // The number is taken inside the save's transaction: a failed save gives it back (no gaps).
+        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+        {
+            db.Quotations.Add(quotation);
+            quotation.SetNumber(await numbering.NextAsync(DocumentType.Quotation, currentUser.BranchId, cancellationToken).ConfigureAwait(false), 1);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            SyncLines(quotation.Id, [], drafts, totals);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await GetAsync(quotation.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<QuotationDto> UpdateAsync(long id, SaveQuotationRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var quotation = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        if (!quotation.IsEditable)
+        {
+            throw new BusinessRuleException("Only a Draft can be changed. Use Revise to make a new version.");
+        }
+
+        var assignedToId = CanAssign(me) ? request.AssignedToId ?? quotation.AssignedToId!.Value : quotation.AssignedToId!.Value;
+        await CheckPersonAsync(assignedToId, quotation.AssignedToId, cancellationToken).ConfigureAwait(false);
+        await CheckShowroomAsync(quotation.CustomerId, request.ShowroomId, cancellationToken).ConfigureAwait(false);
+        var existing = await db.QuotationLines.Where(l => l.QuotationId == id).OrderBy(l => l.SortOrder)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var drafts = await BuildAsync(request.Lines, request.Charges, existing, cancellationToken).ConfigureAwait(false);
+        var seller = await SellerStateAsync(quotation.BranchId, cancellationToken).ConfigureAwait(false);
+        var totals = await CalculateAsync(seller, request.PlaceOfSupply, drafts, cancellationToken).ConfigureAwait(false);
+
+        DomainRules.Apply(() => quotation.Update(request.ValidTill, request.ShowroomId, request.PlaceOfSupply, assignedToId, request.Terms, request.Notes));
+        quotation.SetTotals(seller, totals);
+        SyncLines(quotation.Id, existing, drafts, totals);
+
+        // A change to lines only must still check and bump the quotation's version.
+        db.Entry(quotation).Property(q => q.UpdatedAtUtc).IsModified = true;
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<QuotationDto> SendAsync(long id, QuotationActionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var quotation = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        var lines = await db.QuotationLines.AsNoTracking().Where(l => l.QuotationId == id && !l.IsCharge)
+            .Select(l => l.DiscountPercent).ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (lines.Count == 0)
+        {
+            throw new BusinessRuleException("Add at least one line before sending.");
+        }
+
+        var highest = lines.Max();
+        var needsApproval = quotation.NeedsApproval(highest, Limit(me));
+        await ChangeAsync(quotation, q => q.Send(needsApproval, Today(), clock.UtcNow),
+            needsApproval ? $"discount {Percent(highest)}" : null, cancellationToken).ConfigureAwait(false);
+
+        if (quotation.Status == QuotationStatus.Sent && quotation.LeadId is { } leadId)
+        {
+            await MarkLeadQuotedAsync(leadId, quotation.Number, cancellationToken).ConfigureAwait(false);
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<QuotationDto> ApproveDiscountAsync(long id, QuotationActionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var quotation = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        var highest = await db.QuotationLines.AsNoTracking().Where(l => l.QuotationId == id && !l.IsCharge)
+            .MaxAsync(l => (decimal?)l.DiscountPercent, cancellationToken).ConfigureAwait(false) ?? 0m;
+        await ChangeAsync(quotation, q => q.ApproveDiscount(highest, me.UserId!.Value), $"discount {Percent(highest)} approved", cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<QuotationDto> TurnDownAsync(long id, QuotationActionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var reason = RequiredReason(request.Reason, "Say why the discount is turned down.");
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var quotation = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        await ChangeAsync(quotation, q => q.TurnDown(reason), $"discount turned down: {reason}", cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<QuotationDto> CustomerApprovedAsync(long id, QuotationActionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var quotation = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        await ChangeAsync(quotation, q => q.CustomerApproved(), "customer approved", cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<QuotationDto> CustomerRejectedAsync(long id, QuotationActionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var reason = RequiredReason(request.Reason, "Say why the customer said no.");
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var quotation = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        await ChangeAsync(quotation, q => q.CustomerRejected(reason), reason, cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<QuotationDto> ReviseAsync(long id, QuotationActionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var quotation = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        var days = await ValidityDaysAsync(cancellationToken).ConfigureAwait(false);
+        var lines = await db.QuotationLines.AsNoTracking().Where(l => l.QuotationId == id).OrderBy(l => l.SortOrder)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        Quotation next = null!;
+        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+        {
+            await ChangeAsync(quotation, q => next = q.Revise(Today(), days), $"v{quotation.VersionNumber + 1} made", cancellationToken).ConfigureAwait(false);
+            db.Quotations.Add(next);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            db.QuotationLines.AddRange(lines.Select(l => l.CopyTo(next.Id)));
+            activity.Add(Quotation.RecordKey, next.Id, ActivityKind.Note, $"Made from v{quotation.VersionNumber}.");
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await GetAsync(next.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task DeleteAsync(long id, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var quotation = await Visible(me).SingleOrDefaultAsync(q => q.Id == id, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That quotation was not found.");
+        if (quotation.Status != QuotationStatus.Draft || quotation.VersionNumber != 1)
+        {
+            throw new BusinessRuleException("Only a Draft that was never sent (version 1) can be deleted.");
+        }
+
+        db.QuotationLines.RemoveRange(await db.QuotationLines.Where(l => l.QuotationId == id).ToListAsync(cancellationToken).ConfigureAwait(false));
+        db.Quotations.Remove(quotation); // soft delete: hidden, never erased; the number is not given again
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<int> ExpireDueAsync(CancellationToken cancellationToken)
+    {
+        var today = Today();
+        var due = await db.Quotations
+            .Where(q => (q.Status == QuotationStatus.Draft || q.Status == QuotationStatus.PendingApproval || q.Status == QuotationStatus.Sent)
+                && q.ValidTill < today)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var quotation in due)
+        {
+            await ChangeAsync(quotation, q => q.Expire(today),
+                $"valid till {quotation.ValidTill.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)} passed", cancellationToken).ConfigureAwait(false);
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return due.Count;
+    }
+
+    /// <summary>The one place a status changes here: applies the domain step and adds the Activity line ("Draft → Sent (…)").</summary>
+    private async Task ChangeAsync(Quotation quotation, Action<Quotation> step, string? detail, CancellationToken cancellationToken)
+    {
+        var names = await StatusNamesAsync(StatusRecord.Quotation, cancellationToken).ConfigureAwait(false);
+        var from = quotation.Status;
+        DomainRules.Apply(() => step(quotation));
+        var text = $"{names[from.ToString()]} → {names[quotation.Status.ToString()]}" + (detail is null ? string.Empty : $" ({detail})");
+        activity.Add(Quotation.RecordKey, quotation.Id, ActivityKind.StatusChange, text);
+    }
+
+    /// <summary>Decided 25 Nov 2026: a lead's first sent quotation moves it to Quoted (unless it is Won, Lost or already Quoted).</summary>
+    private async Task MarkLeadQuotedAsync(long leadId, string number, CancellationToken cancellationToken)
+    {
+        var lead = await db.Leads.SingleOrDefaultAsync(l => l.Id == leadId, cancellationToken).ConfigureAwait(false);
+        if (lead is null || !lead.IsOpen || lead.Status == LeadStatus.Quoted)
+        {
+            return;
+        }
+
+        var names = await StatusNamesAsync(StatusRecord.Lead, cancellationToken).ConfigureAwait(false);
+        var from = lead.Status;
+        lead.ChangeStatus(LeadStatus.Quoted, null, null, clock.UtcNow);
+        activity.Add(Lead.RecordKey, lead.Id, ActivityKind.StatusChange, $"{names[from.ToString()]} → {names[nameof(LeadStatus.Quoted)]} ({number} sent)");
+    }
+
+    /// <summary>Updates the stored lines by position (lines first, then charges); extra old rows are removed.</summary>
+    private void SyncLines(long quotationId, List<QuotationLine> existing, List<Draft> drafts, GstTotals totals)
+    {
+        var results = totals.Lines.Concat(totals.Charges).ToList();
+        for (var i = 0; i < drafts.Count; i++)
+        {
+            QuotationLine line;
+            if (i < existing.Count)
+            {
+                line = existing[i];
+            }
+            else
+            {
+                line = new QuotationLine(quotationId, i);
+                db.QuotationLines.Add(line);
+            }
+
+            var d = drafts[i];
+            DomainRules.Apply(() => line.Set(d.IsCharge, d.VariantId, d.Description, d.FinishId, d.ColourId, d.UnitId, d.Hsn, d.Quantity, d.Rate,
+                d.DiscountPercent, d.TaxRateId, d.GstPercent));
+            line.SetResult(results[i]);
+        }
+
+        db.QuotationLines.RemoveRange(existing.Skip(drafts.Count));
+    }
+
+    /// <summary>
+    /// Resolves the editor's lines against the catalogue and the Settings lists. A switched-off product, size, unit, GST rate
+    /// or HSN code may stay on a quotation that already has it, but is not offered for new lines.
+    /// </summary>
+    private async Task<List<Draft>> BuildAsync(IReadOnlyList<SaveQuotationLineRequest> lines, IReadOnlyList<SaveQuotationChargeRequest> charges,
+        List<QuotationLine> existing, CancellationToken cancellationToken)
+    {
+        var keep = existing.SelectMany(l => new[] { l.ProductVariantId, l.UnitId, l.TaxRateId, l.FinishId, l.ColourId }).OfType<long>().ToHashSet();
+        var keepHsn = existing.Select(l => l.HsnCode).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var variantIds = lines.Select(l => l.ProductVariantId).OfType<long>().Distinct().ToList();
+        var variants = await (
+                from v in db.ProductVariants.AsNoTracking()
+                join p in db.Products.AsNoTracking() on v.ProductId equals p.Id
+                where variantIds.Contains(v.Id)
+                select new { v.Id, v.SalePrice, Active = v.IsActive && p.IsActive, p.Name, v.Label, ProductId = p.Id, p.UnitId, p.HsnCodeId, p.TaxRateId })
+            .ToDictionaryAsync(v => v.Id, cancellationToken).ConfigureAwait(false);
+        var productIds = variants.Values.Select(v => v.ProductId).Distinct().ToList();
+        var options = await (
+                from o in db.ProductOptions.AsNoTracking()
+                join m in db.MasterItems.AsNoTracking() on o.MasterItemId equals m.Id
+                where productIds.Contains(o.ProductId)
+                select new { o.ProductId, m.Id, m.List })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var rates = await db.TaxRates.AsNoTracking().ToDictionaryAsync(r => r.Id, r => new { r.RatePercent, r.IsActive }, cancellationToken).ConfigureAwait(false);
+        var hsn = await db.HsnCodes.AsNoTracking().ToDictionaryAsync(h => h.Id, h => new { h.Code, h.IsActive }, cancellationToken).ConfigureAwait(false);
+        var units = await db.MasterItems.AsNoTracking().Where(m => m.List == MasterList.Unit)
+            .ToDictionaryAsync(m => m.Id, m => m.IsActive, cancellationToken).ConfigureAwait(false);
+
+        decimal Rate(long? id, string field)
+        {
+            if (id is not { } rateId || !rates.TryGetValue(rateId, out var rate) || !(rate.IsActive || keep.Contains(rateId)))
+            {
+                throw new InputValidationException(field, "Choose the GST rate.");
+            }
+
+            return rate.RatePercent;
+        }
+
+        var drafts = new List<Draft>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var r = lines[i];
+            var field = $"lines[{i}]";
+            if (r.ProductVariantId is { } variantId)
+            {
+                if (!variants.TryGetValue(variantId, out var v) || !(v.Active || keep.Contains(variantId)))
+                {
+                    throw new InputValidationException($"{field}.productVariantId", "This product size is not available. Pick it again.");
+                }
+
+                CheckOption(r.FinishId, MasterList.Finish, $"{field}.finishId", "Pick a finish offered for this product.");
+                CheckOption(r.ColourId, MasterList.Colour, $"{field}.colourId", "Pick a colour offered for this product.");
+                var description = string.IsNullOrWhiteSpace(r.Description) ? $"{v.Name}, {v.Label}" : r.Description;
+                drafts.Add(new Draft(false, variantId, description.Trim(), r.FinishId, r.ColourId, v.UnitId, hsn.GetValueOrDefault(v.HsnCodeId)?.Code,
+                    r.Quantity, v.SalePrice, r.DiscountPercent, v.TaxRateId, Rate(v.TaxRateId, $"{field}.taxRateId")));
+
+                void CheckOption(long? itemId, MasterList list, string optionField, string message)
+                {
+                    if (itemId is { } id && !options.Any(o => o.ProductId == v.ProductId && o.Id == id && o.List == list) && !keep.Contains(id))
+                    {
+                        throw new InputValidationException(optionField, message);
+                    }
+                }
+            }
+            else
+            {
+                if (r.UnitId is not { } unitId || !units.TryGetValue(unitId, out var unitActive) || !(unitActive || keep.Contains(unitId)))
+                {
+                    throw new InputValidationException($"{field}.unitId", "Choose the unit.");
+                }
+
+                string? code = null;
+                if (r.HsnCodeId is { } hsnId)
+                {
+                    code = hsn.TryGetValue(hsnId, out var h) && (h.IsActive || keepHsn.Contains(h.Code))
+                        ? h.Code
+                        : throw new InputValidationException($"{field}.hsnCodeId", "Choose an HSN/SAC code from the list.");
+                }
+
+                drafts.Add(new Draft(false, null, (r.Description ?? string.Empty).Trim(), null, null, unitId, code, r.Quantity, r.Rate ?? 0m,
+                    r.DiscountPercent, r.TaxRateId!.Value, Rate(r.TaxRateId, $"{field}.taxRateId")));
+            }
+        }
+
+        for (var i = 0; i < charges.Count; i++)
+        {
+            var c = charges[i];
+            drafts.Add(new Draft(true, null, (c.Name ?? string.Empty).Trim(), null, null, null, null, 1, c.Amount, 0, c.TaxRateId!.Value,
+                Rate(c.TaxRateId, $"charges[{i}].taxRateId")));
+        }
+
+        return drafts;
+    }
+
+    private async Task<GstTotals> CalculateAsync(string seller, string placeOfSupply, List<Draft> drafts, CancellationToken cancellationToken)
+    {
+        var roundOff = await db.Companies.AsNoTracking().Where(c => c.Id == db.CurrentCompanyId).Select(c => c.RoundOff)
+            .FirstAsync(cancellationToken).ConfigureAwait(false);
+        return GstCalculator.Calculate(seller, placeOfSupply, drafts.Where(d => !d.IsCharge).Select(d => d.Input),
+            drafts.Where(d => d.IsCharge).Select(d => d.Input), roundOff);
+    }
+
+    /// <summary>The branch's state, else the company's (spec §5 "GST type").</summary>
+    private async Task<string> SellerStateAsync(long? branchId, CancellationToken cancellationToken) =>
+        (branchId is null
+            ? null
+            : await db.Branches.AsNoTracking().Where(b => b.Id == branchId).Select(b => b.StateCode).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false))
+        ?? await db.Companies.AsNoTracking().Where(c => c.Id == db.CurrentCompanyId).Select(c => c.StateCode).FirstAsync(cancellationToken).ConfigureAwait(false);
+
+    private async Task<Quotation> FindAsync(EffectivePermissions me, long id, int? version, CancellationToken cancellationToken)
+    {
+        var quotation = await Visible(me).SingleOrDefaultAsync(q => q.Id == id, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That quotation was not found.");
+        Concurrency.Expect(db, quotation, version);
+        return quotation;
+    }
+
+    /// <summary>Quotations the person may see (company filter is automatic; data scope applied here).</summary>
+    private IQueryable<Quotation> Visible(EffectivePermissions me) => db.Quotations.WithinScope(me, Permissions.Quotations);
+
+    private static bool CanAssign(EffectivePermissions me) => me.ScopeFor(Permissions.Quotations) != DataScope.Own;
+
+    /// <summary>The person's discount limit; null = no limit (the Owner, or a role with the limit left blank).</summary>
+    private static decimal? Limit(EffectivePermissions me) => me.IsFullAccess ? null : me.MaxDiscountPercent;
+
+    private static decimal Highest(IEnumerable<Draft> drafts) => drafts.Where(d => !d.IsCharge).Select(d => d.DiscountPercent).DefaultIfEmpty(0m).Max();
+
+    private static string Percent(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+    private DateOnly Today() => IndiaTime.DateOf(clock.UtcNow);
+
+    private static string RequiredReason(string? reason, string message) =>
+        string.IsNullOrWhiteSpace(reason) ? throw new InputValidationException("reason", message) : reason.Trim();
+
+    private async Task<int> ValidityDaysAsync(CancellationToken cancellationToken) =>
+        await db.WorkflowSettings.AsNoTracking().Select(w => (int?)w.QuoteValidityDays).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+        ?? WorkflowSettings.DefaultQuoteValidityDays;
+
+    /// <summary>Status key → the name shown (Settings → Workflow renames; blank = standard name).</summary>
+    private async Task<Dictionary<string, string>> StatusNamesAsync(StatusRecord record, CancellationToken cancellationToken)
+    {
+        var labels = await db.StatusLabels.AsNoTracking().Where(l => l.Record == record)
+            .ToDictionaryAsync(l => l.StatusKey, l => l.DisplayName, cancellationToken).ConfigureAwait(false);
+        return Statuses.Of(record).ToDictionary(s => s.Key, s => labels.GetValueOrDefault(s.Key, s.DefaultName));
+    }
+
+    /// <summary>A customer or an open lead the person may see (one of the two).</summary>
+    private async Task CheckPartyAsync(EffectivePermissions me, long? customerId, long? leadId, CancellationToken cancellationToken)
+    {
+        if ((customerId is > 0) == (leadId is > 0))
+        {
+            throw new InputValidationException("customerId", "Choose a customer or a lead.");
+        }
+
+        if (customerId is { } c)
+        {
+            if (!await db.Customers.WithinScope(me, Permissions.Customers).AnyAsync(x => x.Id == c && x.IsActive, cancellationToken).ConfigureAwait(false))
+            {
+                throw new InputValidationException("customerId", "Choose a customer.");
+            }
+
+            return;
+        }
+
+        var lead = await db.Leads.WithinScope(me, Permissions.Leads).AsNoTracking().Where(x => x.Id == leadId)
+            .Select(x => new { x.Status }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new InputValidationException("leadId", "Choose a lead.");
+        if (lead.Status == LeadStatus.Won)
+        {
+            throw new InputValidationException("leadId", "This lead is now a customer. Quote the customer instead.");
+        }
+
+        if (lead.Status == LeadStatus.Lost)
+        {
+            throw new InputValidationException("leadId", "This lead is Lost. Open it again first.");
+        }
+    }
+
+    private async Task CheckShowroomAsync(long? customerId, long? showroomId, CancellationToken cancellationToken)
+    {
+        if (showroomId is { } id && !await db.CustomerShowrooms.AnyAsync(s => s.Id == id && s.CustomerId == customerId, cancellationToken).ConfigureAwait(false))
+        {
+            throw new InputValidationException("showroomId", "Choose one of the customer's showrooms.");
+        }
+    }
+
+    /// <summary>An active person of this company. A switched-off person may stay on a quotation that already has them.</summary>
+    private async Task CheckPersonAsync(long userId, long? currentId, CancellationToken cancellationToken)
+    {
+        if (!await db.Users.AnyAsync(u => u.Id == userId && u.CompanyId == db.CurrentCompanyId && !u.IsSuperAdmin && (u.IsActive || u.Id == currentId), cancellationToken).ConfigureAwait(false))
+        {
+            throw new InputValidationException("assignedToId", "Choose the salesperson.");
+        }
+    }
+
+    /// <summary>Lines and charges with names, photos and amounts, for the page and the editor's live totals.</summary>
+    private async Task<List<QuotationLineDto>> LineDtosAsync(List<Draft> drafts, List<GstLineResult> results, CancellationToken cancellationToken)
+    {
+        var variantIds = drafts.Select(d => d.VariantId).OfType<long>().Distinct().ToList();
+        var files = db.Attachments.AsNoTracking();
+        var variants = await (
+                from v in db.ProductVariants.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking()
+                join p in db.Products.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking() on v.ProductId equals p.Id
+                where variantIds.Contains(v.Id)
+                select new
+                {
+                    v.Id,
+                    ProductId = p.Id,
+                    p.Code,
+                    v.Label,
+                    PhotoId = files.Where(a => a.RecordType == Product.RecordKey && a.RecordId == p.Id && a.ContentType.StartsWith("image/"))
+                        .OrderBy(a => a.Id == p.MainPhotoId ? 0 : 1).ThenBy(a => a.Id).Select(a => (long?)a.Id).FirstOrDefault(),
+                })
+            .ToDictionaryAsync(v => v.Id, cancellationToken).ConfigureAwait(false);
+        var itemIds = drafts.SelectMany(d => new[] { d.FinishId, d.ColourId, d.UnitId }).OfType<long>().Distinct().ToList();
+        var items = await db.MasterItems.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(m => itemIds.Contains(m.Id))
+            .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken).ConfigureAwait(false);
+
+        return
+        [
+            .. drafts.Select((d, i) =>
+            {
+                var r = results[i];
+                var v = d.VariantId is { } id ? variants.GetValueOrDefault(id) : null;
+                return new QuotationLineDto(d.IsCharge, d.VariantId, v?.ProductId, v?.Code, v?.Label, v?.PhotoId, d.Description,
+                    d.FinishId, d.FinishId is { } f ? items.GetValueOrDefault(f) : null,
+                    d.ColourId, d.ColourId is { } c ? items.GetValueOrDefault(c) : null,
+                    d.UnitId, d.UnitId is { } u ? items.GetValueOrDefault(u) : null,
+                    d.Hsn, d.Quantity, d.Rate, d.DiscountPercent, d.TaxRateId, d.GstPercent,
+                    r.Gross, r.Discount, r.Taxable, r.Cgst, r.Sgst, r.Igst, r.Amount);
+            }),
+        ];
+    }
+
+    private async Task<QuotationDto> ToDtoAsync(EffectivePermissions me, Quotation q, CancellationToken cancellationToken)
+    {
+        var stored = await db.QuotationLines.AsNoTracking().Where(l => l.QuotationId == q.Id).OrderBy(l => l.SortOrder)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var results = stored.Select(l =>
+        {
+            var gross = Math.Round(l.Quantity * l.Rate, 2, MidpointRounding.AwayFromZero);
+            return new GstLineResult(gross, gross - l.Taxable, l.Taxable, l.GstPercent, l.Cgst, l.Sgst, l.Igst);
+        }).ToList();
+        var drafts = stored.Select(Draft.Of).ToList();
+        var lines = await LineDtosAsync(drafts, results, cancellationToken).ConfigureAwait(false);
+        var highest = Highest(drafts);
+
+        string partyName;
+        string? partyCode, contactName, mobile, gstin = null;
+        if (q.CustomerId is { } customerId)
+        {
+            var c = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(x => x.Id == customerId)
+                .Select(x => new
+                {
+                    x.Code,
+                    x.BusinessName,
+                    x.Gstin,
+                    Contact = db.CustomerContacts.Where(k => k.CustomerId == x.Id).OrderByDescending(k => k.IsPrimary).ThenBy(k => k.Id)
+                        .Select(k => new { k.Name, k.Mobile }).FirstOrDefault(),
+                })
+                .FirstAsync(cancellationToken).ConfigureAwait(false);
+            (partyName, partyCode, contactName, mobile, gstin) = (c.BusinessName, c.Code, c.Contact?.Name, c.Contact?.Mobile, c.Gstin);
+        }
+        else
+        {
+            var l = await db.Leads.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(x => x.Id == q.LeadId)
+                .Select(x => new { x.Number, x.BusinessName, x.ContactName, x.Mobile }).FirstAsync(cancellationToken).ConfigureAwait(false);
+            (partyName, partyCode, contactName, mobile) = (l.BusinessName, l.Number, l.ContactName, l.Mobile);
+        }
+
+        var showroom = q.ShowroomId is { } showroomId
+            ? await db.CustomerShowrooms.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(s => s.Id == showroomId)
+                .Select(s => s.Name).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            : null;
+        var people = await db.Users.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking()
+            .Where(u => u.Id == q.AssignedToId || u.Id == q.CreatedById || u.Id == q.DiscountApprovedById)
+            .ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken).ConfigureAwait(false);
+        var versions = await Visible(me).AsNoTracking().Where(x => x.Number == q.Number).OrderBy(x => x.VersionNumber)
+            .Select(x => new { x.Id, x.VersionNumber, x.Status, x.QuoteDate, x.GrandTotal })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var canEdit = me.Can(Permissions.Quotations, PermissionActions.Edit);
+        return new QuotationDto(
+            q.Id,
+            q.Number,
+            q.VersionNumber,
+            q.QuoteDate,
+            q.ValidTill,
+            q.CustomerId,
+            q.LeadId,
+            partyName,
+            partyCode,
+            contactName,
+            mobile,
+            gstin,
+            q.ShowroomId,
+            showroom,
+            q.PlaceOfSupply,
+            q.SellerStateCode,
+            q.AssignedToId!.Value,
+            people.GetValueOrDefault(q.AssignedToId!.Value),
+            q.Terms,
+            q.Notes,
+            q.Status.ToString(),
+            q.Status == QuotationStatus.Draft ? q.TurnedDownReason : null,
+            q.RejectedReason,
+            q.ApprovedDiscountPercent,
+            q.DiscountApprovedById is { } a ? people.GetValueOrDefault(a) : null,
+            [.. lines.Where(l => !l.IsCharge)],
+            [.. lines.Where(l => l.IsCharge)],
+            new QuotationTotalsDto(q.PlaceOfSupply != q.SellerStateCode, q.Gross, q.Discount, q.Taxable, q.Cgst, q.Sgst, q.Igst, q.RoundOff, q.GrandTotal,
+                AmountInWords.Rupees(q.GrandTotal), highest),
+            [.. versions.Select(v => new QuotationVersionDto(v.Id, v.VersionNumber, v.Status.ToString(), v.QuoteDate, v.GrandTotal))],
+            q.CreatedAtUtc,
+            q.CreatedById is { } by ? people.GetValueOrDefault(by) : null,
+            q.IsEditable && canEdit,
+            q.Status == QuotationStatus.Draft && q.VersionNumber == 1 && me.Can(Permissions.Quotations, PermissionActions.Delete),
+            q.IsEditable && q.NeedsApproval(highest, Limit(me)),
+            q.IsEditable && canEdit && drafts.Any(d => !d.IsCharge),
+            q.Status == QuotationStatus.PendingApproval && me.Can(Permissions.Quotations, PermissionActions.Approve),
+            q.Status == QuotationStatus.Sent && canEdit,
+            Quotation.CanRevise(q.Status) && canEdit,
+            q.Version);
+    }
+}
+
+/// <summary>Quotations have Attachments and an Activity timeline (task 1.1 page kit).</summary>
+internal sealed class QuotationRecordType(AppDbContext db, ICurrentPermissions permissions) : IRecordType
+{
+    public string Key => Quotation.RecordKey;
+
+    public string ScreenKey => Permissions.Quotations;
+
+    public async Task<bool> IsVisibleAsync(long id, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        return await db.Quotations.WithinScope(me, Permissions.Quotations).AnyAsync(q => q.Id == id, cancellationToken).ConfigureAwait(false);
+    }
+}
+
+/// <summary>Top-bar search: the newest version of quotations by number or customer/lead name (only those the person may see).</summary>
+internal sealed class QuotationSearchProvider(AppDbContext db, ICurrentPermissions permissions, ITextSearch search) : IGlobalSearchProvider
+{
+    public string Group => "Quotations";
+
+    public int Order => 40;
+
+    public async Task<IReadOnlyList<SearchHitDto>> SearchAsync(string term, int take, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        if (!me.Can(Permissions.Quotations, PermissionActions.View))
+        {
+            return [];
+        }
+
+        var customers = db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
+        var leads = db.Leads.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
+        var query = db.Quotations.AsNoTracking().WithinScope(me, Permissions.Quotations).Where(q => q.Status != QuotationStatus.Revised);
+        query = search.Apply(query, term, q => q.Number,
+            q => customers.Where(c => c.Id == q.CustomerId).Select(c => c.BusinessName).FirstOrDefault(),
+            q => leads.Where(l => l.Id == q.LeadId).Select(l => l.BusinessName).FirstOrDefault());
+        var rows = await query.OrderByDescending(q => q.Id).Take(take)
+            .Select(q => new
+            {
+                q.Id,
+                q.Number,
+                q.VersionNumber,
+                Name = customers.Where(c => c.Id == q.CustomerId).Select(c => c.BusinessName).FirstOrDefault()
+                    ?? leads.Where(l => l.Id == q.LeadId).Select(l => l.BusinessName).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(r => new SearchHitDto(r.Name ?? r.Number, $"{r.Number} · v{r.VersionNumber}", $"/quotations/{r.Id}"))];
+    }
+}
+
+/// <summary>A product size on any quotation (even a deleted one) cannot be removed from the product, only switched off.</summary>
+internal sealed class QuotationsUseVariants(AppDbContext db) : IUsageCheck<ProductVariant>
+{
+    public async Task<IReadOnlySet<long>> FindUsedAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken)
+    {
+        long?[] wanted = [.. ids.Select(id => (long?)id)];
+        return (await db.QuotationLines.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking()
+            .Where(l => wanted.Contains(l.ProductVariantId)).Select(l => l.ProductVariantId!.Value).Distinct()
+            .ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
+    }
+}
+
+/// <summary>Units, finishes and colours on quotation lines cannot be deleted from Settings → Lists, only switched off.</summary>
+internal sealed class QuotationsUseListItems(AppDbContext db) : IUsageCheck<MasterItem>
+{
+    public async Task<IReadOnlySet<long>> FindUsedAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken)
+    {
+        long?[] wanted = [.. ids.Select(id => (long?)id)];
+        var lines = db.QuotationLines.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking();
+        var used = await lines.Where(l => wanted.Contains(l.UnitId)).Select(l => l.UnitId!.Value)
+            .Concat(lines.Where(l => wanted.Contains(l.FinishId)).Select(l => l.FinishId!.Value))
+            .Concat(lines.Where(l => wanted.Contains(l.ColourId)).Select(l => l.ColourId!.Value))
+            .Distinct().ToListAsync(cancellationToken).ConfigureAwait(false);
+        return used.ToHashSet();
+    }
+}
+
+/// <summary>A GST rate on a quotation line keeps its % and cannot be deleted.</summary>
+internal sealed class QuotationsUseTaxRates(AppDbContext db) : IUsageCheck<TaxRate>
+{
+    public async Task<IReadOnlySet<long>> FindUsedAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
+        (await db.QuotationLines.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking()
+            .Where(l => ids.Contains(l.TaxRateId)).Select(l => l.TaxRateId).Distinct()
+            .ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
+}

@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import type { RouteHandle } from './shell/TopBar'
 import { ALL_NAV_ITEMS } from './nav'
-import { ChangePasswordRoute, ConvertLeadRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, SettingsRoute, SetupRoute, SystemRoute, UiKitRoute } from './lazyPages'
+import { ChangePasswordRoute, ConvertLeadRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, QuotationFormRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SystemRoute, UiKitRoute } from './lazyPages'
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
 import { ComingSoonPage } from '../features/coming-soon/ComingSoonPage'
@@ -60,6 +60,19 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
         { path: 'price-update', element: gate(<PriceUpdateRoute />), handle: { crumbs: [item.group, item.label, 'Update prices'] } satisfies RouteHandle },
         { path: ':id', element: gate(<ProductRoute />), handle },
         { path: ':id/edit', element: gate(<ProductFormRoute />), handle: { crumbs: [item.group, item.label, 'Edit'] } satisfies RouteHandle },
+      ],
+    }
+  }
+  // Quotations (task 1.8): list, new, one quotation, edit a Draft.
+  if (item.path === '/quotations') {
+    const gate = (child: ReactNode) => <ScreenGate item={item}>{child}</ScreenGate>
+    return {
+      path: 'quotations',
+      children: [
+        { index: true, element: gate(<QuotationsRoute />), handle },
+        { path: 'new', element: gate(<QuotationFormRoute />), handle: { crumbs: [item.group, item.label, 'New'] } satisfies RouteHandle },
+        { path: ':id', element: gate(<QuotationRoute />), handle },
+        { path: ':id/edit', element: gate(<QuotationFormRoute />), handle: { crumbs: [item.group, item.label, 'Edit'] } satisfies RouteHandle },
       ],
     }
   }

@@ -1,0 +1,508 @@
+import { useEffect, useState } from 'react'
+import { useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { Image, PenLine, Plus, Shapes, Trash2 } from 'lucide-react'
+import {
+  Breadcrumbs, Button, Card, CardBody, CardHeader, ChoiceChips, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, SearchInput, Select,
+  State, Textarea, useToast,
+} from '../../shared/ui'
+import { formatINR } from '../../shared/lib/format'
+import { INDIAN_STATES } from '../../shared/lib/india'
+import { attachmentUrl } from '../../shared/records/recordsApi'
+import { PageSkeleton } from '../coming-soon/PageSkeleton'
+import { saveProblem } from '../settings/saveProblem'
+import { getCustomer, getCustomers } from '../crm/customersApi'
+import { getLead, getLeads, todayIst } from '../crm/leadsApi'
+import { ProductPicker } from './ProductPicker'
+import { Totals } from './QuotationPage'
+import {
+  createQuotation, docNo, getQuotation, getQuotationOptions, previewQuotation, QUOTATION_OPTIONS_KEY, quotationKey, QUOTATIONS_KEY, updateQuotation,
+  type Quotation, type QuotationOptions,
+} from './quotationsApi'
+import {
+  addDays, formField, newCharge, newTypedLine, quotationSchema, toInput, toPreview, toValues, type LineValues, type QuotationValues,
+} from './quotationSchema'
+import styles from './Quotations.module.css'
+
+/** Who the quotation is for: a customer (with showrooms) or a lead. */
+interface Party {
+  customerId: number | null
+  leadId: number | null
+  name: string
+  code: string
+  stateCode: string
+  showrooms: { id: number; name: string; stateCode: string }[]
+}
+
+/**
+ * New quotation (/quotations/new, optionally ?customerId= or ?leadId=) or edit a Draft (/quotations/:id/edit).
+ * A new one first asks who it is for, then opens the editor.
+ */
+export function QuotationFormPage() {
+  const { id } = useParams()
+  const [search] = useSearchParams()
+  const quotationId = id ? Number(id) : null
+  const [picked, setPicked] = useState<{ customerId: number | null; leadId: number | null } | null>(() => {
+    const customerId = Number(search.get('customerId')) || null
+    const leadId = Number(search.get('leadId')) || null
+    return customerId || leadId ? { customerId, leadId } : null
+  })
+  const { data: options, isError: optionsFailed } = useQuery({ queryKey: QUOTATION_OPTIONS_KEY, queryFn: ({ signal }) => getQuotationOptions(signal) })
+  const { data: quotation, isError: quotationFailed } = useQuery({
+    queryKey: quotationKey(quotationId ?? 0),
+    queryFn: ({ signal }) => getQuotation(quotationId!, signal),
+    enabled: quotationId !== null,
+  })
+  const target = quotation ? { customerId: quotation.customerId, leadId: quotation.leadId } : picked
+  const { data: party, isError: partyFailed } = useQuery({
+    queryKey: ['quotations', 'party', target?.customerId ?? 0, target?.leadId ?? 0],
+    queryFn: async ({ signal }): Promise<Party> => {
+      if (target!.customerId) {
+        const c = await getCustomer(target!.customerId, signal)
+        return { customerId: c.id, leadId: null, name: c.businessName, code: c.code, stateCode: c.stateCode, showrooms: c.showrooms }
+      }
+      const l = await getLead(target!.leadId!, signal)
+      return { customerId: null, leadId: l.id, name: l.businessName, code: l.number, stateCode: l.stateCode, showrooms: [] }
+    },
+    enabled: target !== null,
+  })
+
+  if (optionsFailed || quotationFailed || partyFailed) {
+    return <State kind="error" title="Could not load this quotation" description="It may not exist, or you may not have access to it." />
+  }
+  if (!options || (quotationId !== null && !quotation)) return <PageSkeleton />
+  if (quotation && !quotation.canEdit) {
+    return <State title="This quotation can no longer be changed" description="Only a Draft can be edited. Open it and use Revise to make a new version." />
+  }
+  if (!target) return <PartyPicker onPick={setPicked} />
+  if (!party) return <PageSkeleton />
+  return (
+    <QuotationForm
+      key={quotation?.version ?? `new-${party.customerId}-${party.leadId}`}
+      quotation={quotation ?? null}
+      party={party}
+      options={options}
+      onChangeParty={quotation ? null : () => setPicked(null)}
+    />
+  )
+}
+
+/** Step 1 of a new quotation: pick a customer or an open lead (decided 25 Nov 2026: either can be quoted). */
+function PartyPicker({ onPick }: { onPick: (p: { customerId: number | null; leadId: number | null }) => void }) {
+  const [kind, setKind] = useState<'customer' | 'lead'>('customer')
+  const [text, setText] = useState('')
+  const term = useDebounced(text, 300)
+  const { data, isPending, isError } = useQuery({
+    queryKey: ['quotations', 'party-search', kind, term],
+    queryFn: async ({ signal }) =>
+      kind === 'customer'
+        ? (await getCustomers({ sort: 'businessName', search: term, assignedToId: '', showInactive: false, page: 1, pageSize: 8 }, signal)).items.map((c) => ({
+            id: c.id, name: c.businessName, meta: [c.code, c.city, c.contactMobile].filter(Boolean).join(' · '),
+          }))
+        : (await getLeads({ sort: '-createdAtUtc', search: term, status: 'open', sourceId: '', assignedToId: '', page: 1, pageSize: 8 }, signal)).items.map((l) => ({
+            id: l.id, name: l.businessName, meta: [l.number, l.city, l.mobile].filter(Boolean).join(' · '),
+          })),
+    placeholderData: keepPreviousData,
+  })
+  return (
+    <>
+      <Breadcrumbs items={[{ label: 'Quotations', to: '/quotations' }, { label: 'New quotation' }]} />
+      <PageHeader title="New quotation" description="Who is it for? A lead can be quoted before it becomes a customer." />
+      <Card>
+        <CardBody>
+          <div className={styles.stack}>
+            <ChoiceChips
+              aria-label="Quote to"
+              options={[{ value: 'customer', label: 'Customer' }, { value: 'lead', label: 'Lead' }]}
+              value={kind}
+              onChange={(v) => setKind(v)}
+            />
+            <SearchInput label={kind === 'customer' ? 'Search customers' : 'Search open leads'} placeholder="Name, number, city or mobile" value={text} onChange={setText} />
+            {isError ? (
+              <State kind="error" title="Could not search" />
+            ) : !isPending && data.length === 0 ? (
+              <State title={kind === 'customer' ? 'No customer matches' : 'No open lead matches'} description="Change the search." />
+            ) : (
+              <ul className={styles.partyList}>
+                {(data ?? []).map((p) => (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      className={styles.partyButton}
+                      onClick={() => onPick(kind === 'customer' ? { customerId: p.id, leadId: null } : { customerId: null, leadId: p.id })}
+                    >
+                      <strong>{p.name}</strong>
+                      <span className={styles.meta}>{p.meta}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </CardBody>
+      </Card>
+    </>
+  )
+}
+
+/** The active items, plus the one the line already has even if it was switched off since. */
+const active = <T extends { id: number; isActive: boolean }>(items: T[], current: string) => items.filter((i) => i.isActive || String(i.id) === current)
+
+function QuotationForm({ quotation, party, options, onChangeParty }: {
+  quotation: Quotation | null
+  party: Party
+  options: QuotationOptions
+  onChangeParty: (() => void) | null
+}) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [problem, setProblem] = useState<string | null>(null)
+  const [picking, setPicking] = useState<{ index: number | null } | null>(null)
+  const form = useForm<QuotationValues>({
+    resolver: zodResolver(quotationSchema),
+    defaultValues: toValues(
+      quotation,
+      {
+        validTill: addDays(todayIst(), options.validityDays),
+        placeOfSupply: party.showrooms[0]?.stateCode ?? party.stateCode,
+        showroomId: party.showrooms[0]?.id ?? null,
+        terms: options.defaultTerms,
+        assignedToId: null,
+      },
+      options.hsnCodes,
+    ),
+  })
+  const lines = useFieldArray({ control: form.control, name: 'lines' })
+  const charges = useFieldArray({ control: form.control, name: 'charges' })
+  const values = useWatch({ control: form.control })
+  const e = form.formState.errors
+  const dirty = form.formState.isDirty
+
+  // Live totals from the server's GST calculator, a moment after typing stops; the last good totals stay while a row is half typed.
+  const request = useDebounced(JSON.stringify(toPreview(values)), 400)
+  const preview = useQuery({
+    queryKey: ['quotations', 'preview', request],
+    queryFn: ({ signal }) => previewQuotation(JSON.parse(request), signal),
+    enabled: request !== 'null' && (values.lines?.length ?? 0) + (values.charges?.length ?? 0) > 0,
+    placeholderData: keepPreviousData,
+  })
+  const rowResults = preview.data && preview.data.lines.length === (values.lines?.length ?? 0) ? preview.data.lines : null
+
+  async function save(v: QuotationValues) {
+    setProblem(null)
+    try {
+      const input = toInput(v, { customerId: party.customerId, leadId: party.leadId }, quotation?.version ?? null)
+      const saved = quotation ? await updateQuotation(quotation.id, input) : await createQuotation(input)
+      form.reset(v)
+      queryClient.setQueryData(quotationKey(saved.id), saved)
+      await queryClient.invalidateQueries({ queryKey: QUOTATIONS_KEY })
+      toast({ tone: 'success', title: quotation ? 'Quotation saved' : `Quotation ${saved.number} made` })
+      void navigate(`/quotations/${saved.id}`)
+    } catch (err) {
+      const { fields, message } = saveProblem(err, 'quotation')
+      const known = new Set(['showroomId', 'validTill', 'placeOfSupply', 'assignedToId', 'terms', 'notes'])
+      const other: string[] = []
+      for (const [key, text] of Object.entries(fields)) {
+        const field = formField(key)
+        if (known.has(field) || /^(lines|charges)\.\d+\./.test(field)) form.setError(field as keyof QuotationValues, { message: text })
+        else other.push(text)
+      }
+      setProblem(message ?? (other.length > 0 ? other.join(' ') : null))
+    }
+  }
+
+  const pickLine = (line: LineValues) => {
+    if (picking?.index == null) lines.append(line)
+    else lines.update(picking.index, line)
+  }
+
+  return (
+    <>
+      <Breadcrumbs
+        items={[
+          { label: 'Quotations', to: '/quotations' },
+          ...(quotation ? [{ label: docNo(quotation), to: `/quotations/${quotation.id}` }] : []),
+          { label: quotation ? 'Edit' : 'New quotation' },
+        ]}
+      />
+      <PageHeader title={quotation ? `Edit ${docNo(quotation)}` : 'New quotation'} description={`${party.code} · ${party.name}`} />
+      <form onSubmit={form.handleSubmit(save)} noValidate>
+        <LeaveGuard when={dirty && !form.formState.isSubmitSuccessful} />
+        <div className={styles.formCards}>
+          {problem && <Notice tone="bad">{problem}</Notice>}
+          {quotation?.turnedDownReason && <Notice tone="warn">Discount turned down: {quotation.turnedDownReason}</Notice>}
+
+          <Card>
+            <CardHeader title="Quote to" />
+            <CardBody>
+              <div className={styles.formGrid}>
+                <div className={`${styles.chosen} ${styles.full}`}>
+                  <span className={styles.person}>
+                    <strong>{party.name}</strong>
+                    <span className={styles.meta}>{party.customerId ? 'Customer' : 'Lead'} · {party.code}</span>
+                  </span>
+                  {onChangeParty && <Button variant="ghost" size="sm" onClick={onChangeParty}>Change</Button>}
+                </div>
+                {party.customerId && (
+                  <Field label="Showroom" hint="Where the goods go." error={e.showroomId?.message}>
+                    <Select
+                      {...form.register('showroomId', {
+                        onChange: (ev) => {
+                          const state = party.showrooms.find((s) => String(s.id) === ev.target.value)?.stateCode ?? party.stateCode
+                          form.setValue('placeOfSupply', state, { shouldDirty: true })
+                        },
+                      })}
+                    >
+                      <option value="">None</option>
+                      {party.showrooms.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </Select>
+                  </Field>
+                )}
+                <Field label="Place of supply" required hint="Same state as yours = CGST + SGST; another state = IGST." error={e.placeOfSupply?.message}>
+                  <Select {...form.register('placeOfSupply')}>
+                    <option value="">Choose…</option>
+                    {INDIAN_STATES.map((s) => <option key={s.code} value={s.code}>{s.name} ({s.code})</option>)}
+                  </Select>
+                </Field>
+                <Field label="Valid till" required error={e.validTill?.message}>
+                  <Input type="date" min={quotation?.quoteDate ?? todayIst()} {...form.register('validTill')} />
+                </Field>
+                {options.canAssign && (
+                  <Field label="Salesperson" error={e.assignedToId?.message}>
+                    <Select {...form.register('assignedToId')}>
+                      <option value="">Me</option>
+                      {options.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </Select>
+                  </Field>
+                )}
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Lines" />
+            <CardBody>
+              {typeof e.lines?.message === 'string' && <Notice tone="bad">{e.lines.message}</Notice>}
+              {lines.fields.length > 0 && (
+                <div className={styles.tableWrap}>
+                <table className={styles.lines}>
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Qty</th>
+                      <th>Unit</th>
+                      <th>Rate</th>
+                      <th>Disc %</th>
+                      <th>GST</th>
+                      <th className={styles.num}>Taxable</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lines.fields.map((row, i) => (
+                      <LineRow key={row.id} form={form} index={i} options={options} taxable={rowResults?.[i]?.taxable}
+                        onChange={() => setPicking({ index: i })} onRemove={() => lines.remove(i)} />
+                    ))}
+                  </tbody>
+                </table>
+                </div>
+              )}
+              <div className={styles.addRow}>
+                <Button variant="secondary" icon={<Shapes />} onClick={() => setPicking({ index: null })}>Add product</Button>
+                <Button variant="secondary" icon={<PenLine />} onClick={() => lines.append(newTypedLine())}>Add typed line</Button>
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Other charges and totals" />
+            <CardBody>
+              <div className={styles.bottom}>
+                <div className={styles.stack}>
+                  {charges.fields.length === 0 && <p className={styles.meta}>Transport, installation, packing… each with its own GST. Never discounted.</p>}
+                  {charges.fields.map((row, i) => (
+                    <div key={row.id} className={styles.charge}>
+                      <Field label="Charge" error={e.charges?.[i]?.name?.message}>
+                        <Input placeholder="Transport" {...form.register(`charges.${i}.name`)} />
+                      </Field>
+                      <Field label="Amount" error={e.charges?.[i]?.amount?.message}>
+                        <MoneyInput {...form.register(`charges.${i}.amount`)} />
+                      </Field>
+                      <Field label="GST" error={e.charges?.[i]?.taxRateId?.message}>
+                        <Select {...form.register(`charges.${i}.taxRateId`)}>
+                          <option value="">Choose…</option>
+                          {active(options.taxRates, values.charges?.[i]?.taxRateId ?? '').map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                        </Select>
+                      </Field>
+                      <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove charge ${i + 1}`} onClick={() => charges.remove(i)} />
+                    </div>
+                  ))}
+                  <div>
+                    <Button variant="secondary" icon={<Plus />} onClick={() => charges.append(newCharge())}>Add charge</Button>
+                  </div>
+                </div>
+                <div className={styles.stack}>
+                  {preview.data && lines.fields.length > 0 ? <Totals totals={preview.data.totals} /> : <p className={styles.meta}>Totals appear as you add lines.</p>}
+                  {preview.data?.needsApproval && (
+                    <Notice tone="info">
+                      A discount of {preview.data.totals.highestDiscountPercent}% is above your limit
+                      {options.maxDiscountPercent !== null ? ` of ${options.maxDiscountPercent}%` : ''}. The Owner approves it before it can be sent.
+                    </Notice>
+                  )}
+                </div>
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Terms and notes" />
+            <CardBody>
+              <div className={styles.formGrid}>
+                <Field label="Terms" hint="Printed on the quotation. Starts from Settings → Templates." className={styles.full} error={e.terms?.message}>
+                  <Textarea rows={5} {...form.register('terms')} />
+                </Field>
+                <Field label="Notes" hint="For your team; not printed." className={styles.full} error={e.notes?.message}>
+                  <Textarea rows={2} {...form.register('notes')} />
+                </Field>
+              </div>
+            </CardBody>
+          </Card>
+        </div>
+        <SaveBar
+          dirty={dirty || !quotation}
+          saving={form.formState.isSubmitting}
+          saveLabel={quotation ? 'Save' : 'Save quotation'}
+          onCancel={() => {
+            form.reset()
+            void navigate(quotation ? `/quotations/${quotation.id}` : '/quotations')
+          }}
+        />
+      </form>
+      {picking && (
+        <ProductPicker
+          line={picking.index === null ? null : (form.getValues(`lines.${picking.index}`) as LineValues)}
+          onPick={pickLine}
+          onClose={() => setPicking(null)}
+        />
+      )}
+    </>
+  )
+}
+
+/** One editor row: a product line (rate from the catalogue, read-only) or a typed line (everything typed). */
+function LineRow({ form, index: i, options, taxable, onChange, onRemove }: {
+  form: UseFormReturn<QuotationValues>
+  index: number
+  options: QuotationOptions
+  taxable: number | undefined
+  onChange: () => void
+  onRemove: () => void
+}) {
+  const line = useWatch({ control: form.control, name: `lines.${i}` })
+  const err = form.formState.errors.lines?.[i]
+  const isProduct = line.variantId !== null
+  const label = (text: string) => <span className={styles.cellLabel} aria-hidden="true">{text}</span>
+  const gst = options.taxRates.find((r) => String(r.id) === line.taxRateId)
+  const unit = options.units.find((u) => String(u.id) === line.unitId)
+
+  return (
+    <tr>
+      <td className={styles.wide}>
+        <span className={styles.itemCell}>
+          {isProduct && (
+            <span className={styles.thumb}>{line.photoId ? <img src={attachmentUrl(line.photoId)} alt="" /> : <Image size={18} aria-hidden="true" />}</span>
+          )}
+          <span className={styles.itemText}>
+            {isProduct && <span className={styles.meta}>{[line.label, line.finish, line.colour].filter(Boolean).join(' · ')}</span>}
+            <Field label={`Line ${i + 1} description`} hideLabel error={err?.description?.message}>
+              <Input placeholder={isProduct ? undefined : 'Counter set with arch backdrop'} {...form.register(`lines.${i}.description`)} />
+            </Field>
+            {!isProduct && (
+              <Field label={`Line ${i + 1} HSN/SAC code`} hideLabel>
+                <Select
+                  {...form.register(`lines.${i}.hsnCodeId`, {
+                    onChange: (ev) => {
+                      const usual = options.hsnCodes.find((h) => String(h.id) === ev.target.value)?.defaultTaxRateId
+                      if (usual) form.setValue(`lines.${i}.taxRateId`, String(usual), { shouldDirty: true })
+                    },
+                  })}
+                >
+                  <option value="">HSN/SAC code (optional)</option>
+                  {active(options.hsnCodes, line.hsnCodeId).map((h) => <option key={h.id} value={h.id}>{h.code} · {h.description}</option>)}
+                </Select>
+              </Field>
+            )}
+            <span className={styles.lineActions}>
+              {isProduct && <Button variant="ghost" size="sm" onClick={onChange}>Change</Button>}
+              <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove line ${i + 1}`} onClick={onRemove}>Remove</Button>
+            </span>
+          </span>
+        </span>
+      </td>
+      <td>
+        {label('Qty')}
+        <Field label={`Line ${i + 1} quantity`} hideLabel error={err?.quantity?.message}>
+          <Input inputMode="decimal" className={styles.narrow} {...form.register(`lines.${i}.quantity`)} />
+        </Field>
+      </td>
+      <td>
+        {label('Unit')}
+        {isProduct ? (
+          <span className={styles.nowrap}>{unit?.name ?? ''}</span>
+        ) : (
+          <Field label={`Line ${i + 1} unit`} hideLabel error={err?.unitId?.message}>
+            <Select className={styles.narrow} {...form.register(`lines.${i}.unitId`)}>
+              <option value="">Unit…</option>
+              {active(options.units, line.unitId).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </Select>
+          </Field>
+        )}
+      </td>
+      <td>
+        {label('Rate')}
+        {isProduct ? (
+          <span className={styles.num} title="From the price list">{formatINR(Number(line.rate))}</span>
+        ) : (
+          <Field label={`Line ${i + 1} rate`} hideLabel error={err?.rate?.message}>
+            <MoneyInput className={styles.mid} {...form.register(`lines.${i}.rate`)} />
+          </Field>
+        )}
+      </td>
+      <td>
+        {label('Disc %')}
+        <Field label={`Line ${i + 1} discount %`} hideLabel error={err?.discount?.message}>
+          <Input inputMode="decimal" placeholder="0" className={styles.narrow} {...form.register(`lines.${i}.discount`)} />
+        </Field>
+      </td>
+      <td>
+        {label('GST')}
+        {isProduct ? (
+          <span className={styles.nowrap}>{gst?.name ?? ''}</span>
+        ) : (
+          <Field label={`Line ${i + 1} GST`} hideLabel error={err?.taxRateId?.message}>
+            <Select className={styles.mid} {...form.register(`lines.${i}.taxRateId`)}>
+              <option value="">GST…</option>
+              {active(options.taxRates, line.taxRateId).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </Select>
+          </Field>
+        )}
+      </td>
+      <td className={styles.num}>
+        {label('Taxable')}
+        {taxable === undefined ? '—' : formatINR(taxable)}
+      </td>
+    </tr>
+  )
+}
+
+/** The value, once it has stopped changing for `ms`. */
+function useDebounced<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms)
+    return () => clearTimeout(timer)
+  }, [value, ms])
+  return settled
+}

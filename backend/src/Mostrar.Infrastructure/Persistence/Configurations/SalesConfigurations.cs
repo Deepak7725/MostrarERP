@@ -1,0 +1,62 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Mostrar.Domain.Catalogue;
+using Mostrar.Domain.Crm;
+using Mostrar.Domain.Identity;
+using Mostrar.Domain.Masters;
+using Mostrar.Domain.Organisation;
+using Mostrar.Domain.Sales;
+
+namespace Mostrar.Infrastructure.Persistence.Configurations;
+
+// Sales: quotations and their lines (task 1.8).
+
+internal sealed class QuotationConfiguration : IEntityTypeConfiguration<Quotation>
+{
+    public void Configure(EntityTypeBuilder<Quotation> builder)
+    {
+        builder.Property(x => x.Number).HasMaxLength(Quotation.NumberMaxLength).IsRequired();
+        builder.Property(x => x.PlaceOfSupply).HasMaxLength(2).IsRequired();
+        builder.Property(x => x.SellerStateCode).HasMaxLength(2).IsRequired();
+        builder.Property(x => x.Terms).HasMaxLength(Quotation.TermsMaxLength);
+        builder.Property(x => x.Notes).HasMaxLength(Quotation.NotesMaxLength);
+        builder.Property(x => x.TurnedDownReason).HasMaxLength(Quotation.ReasonMaxLength);
+        builder.Property(x => x.RejectedReason).HasMaxLength(Quotation.ReasonMaxLength);
+        builder.Property(x => x.ApprovedDiscountPercent).HasPrecision(9, 4);
+
+        builder.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Lead>().WithMany().HasForeignKey(x => x.LeadId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CustomerShowroom>().WithMany().HasForeignKey(x => x.ShowroomId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.AssignedToId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.DiscountApprovedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+
+        // A number + version is never reused, even after a delete (last guard behind the numbering service).
+        builder.HasIndex(x => new { x.CompanyId, x.Number, x.VersionNumber }).IsUnique();
+        builder.HasIndex(x => new { x.CompanyId, x.Status, x.ValidTill });
+        builder.HasIndex(x => x.CustomerId);
+        builder.HasIndex(x => x.LeadId);
+        builder.HasIndex(x => x.AssignedToId);
+    }
+}
+
+internal sealed class QuotationLineConfiguration : IEntityTypeConfiguration<QuotationLine>
+{
+    public void Configure(EntityTypeBuilder<QuotationLine> builder)
+    {
+        builder.Property(x => x.Description).HasMaxLength(QuotationLine.DescriptionMaxLength).IsRequired();
+        builder.Property(x => x.HsnCode).HasMaxLength(QuotationLine.HsnMaxLength);
+        builder.Property(x => x.Quantity).HasPrecision(18, 3);
+        builder.Property(x => x.DiscountPercent).HasPrecision(9, 4);
+        builder.Property(x => x.GstPercent).HasPrecision(9, 4);
+
+        builder.HasOne<Quotation>().WithMany().HasForeignKey(x => x.QuotationId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ProductVariant>().WithMany().HasForeignKey(x => x.ProductVariantId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MasterItem>().WithMany().HasForeignKey(x => x.FinishId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MasterItem>().WithMany().HasForeignKey(x => x.ColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MasterItem>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<TaxRate>().WithMany().HasForeignKey(x => x.TaxRateId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.QuotationId);
+        builder.HasIndex(x => x.ProductVariantId);
+    }
+}

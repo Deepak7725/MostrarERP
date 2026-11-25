@@ -112,6 +112,16 @@ public static class DependencyInjection
         services.AddScoped<Application.Website.IWebsiteSettingsService, Website.WebsiteSettingsService>();
         services.AddScoped<Application.Website.IWebsiteEnquiryService, Website.WebsiteEnquiryService>();
 
+        // Quotations (task 1.8): service, attachments/activity, top-bar search, "in use" checks, and the hourly expiry.
+        services.AddScoped<Application.Sales.IQuotationService, Sales.QuotationService>();
+        services.AddScoped<Application.Records.IRecordType, Sales.QuotationRecordType>();
+        services.AddScoped<IGlobalSearchProvider, Sales.QuotationSearchProvider>();
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Catalogue.ProductVariant>, Sales.QuotationsUseVariants>();
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>, Sales.QuotationsUseListItems>();
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>, Sales.QuotationsUseTaxRates>();
+        services.AddScoped<Jobs.JobCompany>();
+        services.AddHostedService<Jobs.HourlyJobs>();
+
         services.TryAddSingleton<IClock>(SystemClock.Instance);
         services.TryAddScoped<ICurrentUser>(_ => SystemCurrentUser.Instance);
         services.TryAddSingleton<ITextSearch, TextSearch>();

@@ -1,0 +1,431 @@
+/* Quotations (task 1.8): list cells, the quotation page, the editor's lines table and the product picker. */
+
+.person {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.meta {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.link {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.titleRow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.docNo {
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.formCards {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-5);
+}
+
+.full {
+  grid-column: 1 / -1;
+}
+
+.notes {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--ink-2);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  color: var(--ink-3);
+}
+
+/* Party picker on a new quotation. */
+.partyList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.partyButton {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.partyButton:hover {
+  border-color: var(--line-strong);
+}
+
+.partyButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.chosen {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* The lines table: a table on wide screens, one card per line on phones. */
+.lines {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.lines th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  padding: 0 var(--space-2) var(--space-2);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.lines td {
+  padding: var(--space-2);
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.lines .num {
+  padding-top: calc(var(--space-2) + 0.55rem);
+}
+
+.lines th.num {
+  padding-top: 0;
+  text-align: right;
+}
+
+.cellLabel {
+  display: none;
+}
+
+.itemCell {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  min-width: 12rem;
+}
+
+.thumb {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-3);
+  overflow: hidden;
+}
+
+.thumb img {
+  /* filled from the corners: a percentage height does not work inside a grid box */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* The lines table scrolls sideways inside its card when the card is narrow. */
+.tableWrap {
+  overflow-x: auto;
+}
+
+.itemText {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+}
+
+.narrow {
+  width: 4.75rem;
+}
+
+.mid {
+  width: 6.5rem;
+}
+
+.rowError {
+  color: var(--bad);
+  font-size: var(--text-xs);
+}
+
+.lineActions {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+.addRow {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
+/* Charges + totals side by side; totals stack under on narrow screens. */
+.bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.charge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8rem 8rem auto;
+  gap: var(--space-2);
+  align-items: end;
+}
+
+.totals {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.totals dt {
+  color: var(--ink-2);
+}
+
+.totals dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.grand {
+  font-weight: 600;
+  font-size: var(--text-md);
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2);
+}
+
+.words {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+/* Product picker. */
+.pickGrid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-3);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.pickCard {
+  width: 100%;
+  display: grid;
+  gap: var(--space-1);
+  padding: 0 0 var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.pickCard:hover {
+  border-color: var(--line-strong);
+}
+
+.pickCard:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.pickCard > :not(.pickThumb) {
+  padding: 0 var(--space-2);
+}
+
+.pickThumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  color: var(--ink-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.pickThumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pickName {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.pickHead {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.pickThumbSmall {
+  composes: thumb;
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+@media (max-width: 760px) {
+  .formGrid,
+  .bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lines thead {
+    display: none;
+  }
+
+  .lines,
+  .lines tbody {
+    display: block;
+  }
+
+  .lines tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .lines td {
+    display: grid;
+    gap: 2px;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+
+  .lines td.wide {
+    grid-column: 1 / -1;
+  }
+
+  .lines .num {
+    padding-top: 0;
+    text-align: left;
+  }
+
+  .cellLabel {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--ink-3);
+  }
+
+  .itemCell {
+    min-width: 0;
+  }
+
+  .narrow,
+  .mid {
+    width: 100%;
+  }
+
+  .charge {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .charge > :first-child {
+    grid-column: 1 / -1;
+  }
+}

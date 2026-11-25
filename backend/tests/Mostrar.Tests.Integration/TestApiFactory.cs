@@ -18,6 +18,7 @@ public class TestApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
         builder.UseSetting("Setup:DataPath", DataPath);
         builder.UseSetting("Setup:Key", SetupKeyValue);
+        builder.UseSetting("Jobs:Enabled", "false"); // tests run the hourly work directly
     }
 
     protected override void Dispose(bool disposing)

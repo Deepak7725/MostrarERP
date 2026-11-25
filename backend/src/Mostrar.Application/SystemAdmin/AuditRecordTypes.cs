@@ -45,6 +45,8 @@ public static class AuditRecordTypes
         ("ProductVariant", "Product size", "Catalogue"),
         ("ProductOption", "Product finish or colour", "Catalogue"),
         ("WebsiteSettings", "Website settings", "Website"),
+        ("Quotation", "Quotation", "Quotations"),
+        ("QuotationLine", "Quotation line or charge", "Quotations"),
     ];
 
     private static readonly Dictionary<string, (string Name, string Module)> ByKey =

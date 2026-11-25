@@ -1,0 +1,218 @@
+import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
+import type { BadgeVariant } from '../../shared/ui'
+import type { HsnOption, ListOption } from '../catalogue/productsApi'
+import type { Option } from '../crm/leadsApi'
+import type { Paged } from '../settings/settingsApi'
+
+// API types for Quotations (task 1.8). Same shapes as Application/Sales/QuotationContracts.cs.
+
+export type QuotationStatus = 'Draft' | 'PendingApproval' | 'Sent' | 'Approved' | 'Converted' | 'Revised' | 'Expired' | 'Rejected'
+
+export interface QuotationListItem {
+  id: number
+  number: string
+  versionNumber: number
+  quoteDate: string
+  validTill: string
+  partyName: string
+  isLead: boolean
+  assignedTo: string | null
+  grandTotal: number
+  status: QuotationStatus
+}
+
+export interface QuotationLine {
+  isCharge: boolean
+  productVariantId: number | null
+  productId: number | null
+  productCode: string | null
+  variantLabel: string | null
+  photoId: number | null
+  description: string
+  finishId: number | null
+  finish: string | null
+  colourId: number | null
+  colour: string | null
+  unitId: number | null
+  unit: string | null
+  hsnCode: string | null
+  quantity: number
+  rate: number
+  discountPercent: number
+  taxRateId: number
+  gstPercent: number
+  gross: number
+  discount: number
+  taxable: number
+  cgst: number
+  sgst: number
+  igst: number
+  amount: number
+}
+
+export interface QuotationTotals {
+  isInterState: boolean
+  gross: number
+  discount: number
+  taxable: number
+  cgst: number
+  sgst: number
+  igst: number
+  roundOff: number
+  grandTotal: number
+  amountInWords: string
+  highestDiscountPercent: number
+}
+
+export interface Quotation {
+  id: number
+  number: string
+  versionNumber: number
+  quoteDate: string
+  validTill: string
+  customerId: number | null
+  leadId: number | null
+  partyName: string
+  partyCode: string | null
+  contactName: string | null
+  mobile: string | null
+  gstin: string | null
+  showroomId: number | null
+  showroom: string | null
+  placeOfSupply: string
+  sellerStateCode: string
+  assignedToId: number
+  assignedTo: string | null
+  terms: string | null
+  notes: string | null
+  status: QuotationStatus
+  turnedDownReason: string | null
+  rejectedReason: string | null
+  approvedDiscountPercent: number | null
+  discountApprovedBy: string | null
+  lines: QuotationLine[]
+  charges: QuotationLine[]
+  totals: QuotationTotals
+  versions: { id: number; versionNumber: number; status: QuotationStatus; quoteDate: string; grandTotal: number }[]
+  createdAtUtc: string
+  createdBy: string | null
+  canEdit: boolean
+  canDelete: boolean
+  needsApproval: boolean
+  canSend: boolean
+  canApprove: boolean
+  canRecordAnswer: boolean
+  canRevise: boolean
+  version: number
+}
+
+export interface QuotationLineInput {
+  productVariantId: number | null
+  description: string | null
+  finishId: number | null
+  colourId: number | null
+  quantity: number
+  unitId: number | null
+  rate: number | null
+  discountPercent: number
+  taxRateId: number | null
+  hsnCodeId: number | null
+}
+
+export interface QuotationChargeInput {
+  name: string
+  amount: number
+  taxRateId: number | null
+}
+
+export interface QuotationInput {
+  customerId: number | null
+  leadId: number | null
+  showroomId: number | null
+  validTill: string
+  placeOfSupply: string
+  assignedToId: number | null
+  terms: string | null
+  notes: string | null
+  lines: QuotationLineInput[]
+  charges: QuotationChargeInput[]
+  version: number | null
+}
+
+export interface QuotationPreview {
+  lines: QuotationLine[]
+  charges: QuotationLine[]
+  totals: QuotationTotals
+  needsApproval: boolean
+}
+
+export interface TaxRateOption {
+  id: number
+  name: string
+  ratePercent: number
+  isActive: boolean
+}
+
+export interface QuotationOptions {
+  people: Option[]
+  statuses: { key: QuotationStatus; name: string; isOpen: boolean }[]
+  units: ListOption[]
+  taxRates: TaxRateOption[]
+  hsnCodes: HsnOption[]
+  canAssign: boolean
+  canApprove: boolean
+  maxDiscountPercent: number | null
+  validityDays: number
+  defaultTerms: string | null
+  sellerStateCode: string | null
+}
+
+export interface QuotationListQuery {
+  sort: string
+  search: string
+  /** A status key, "current" (all but Revised) or "all". */
+  status: string
+  assignedToId: string
+  customerId?: string
+  leadId?: string
+}
+
+export type QuotationAction = 'send' | 'approve-discount' | 'turn-down' | 'customer-approved' | 'customer-rejected' | 'revise'
+
+export const QUOTATIONS_KEY = ['quotations'] as const
+export const QUOTATION_OPTIONS_KEY = ['quotations', 'options'] as const
+export const quotationKey = (id: number) => ['quotations', 'one', id] as const
+
+export const getQuotations = (q: QuotationListQuery & { page: number; pageSize: number }, signal?: AbortSignal) =>
+  apiFetch<Paged<QuotationListItem>>(`/api/quotations?${queryString({ ...q })}`, { signal })
+export const exportQuotations = (q: QuotationListQuery, columns: string[]) =>
+  downloadFile(`/api/quotations/export?${queryString({ ...q, columns: columns.join(',') })}`)
+export const getQuotationOptions = (signal?: AbortSignal) => apiFetch<QuotationOptions>('/api/quotations/options', { signal })
+export const getQuotation = (id: number, signal?: AbortSignal) => apiFetch<Quotation>(`/api/quotations/${id}`, { signal })
+export const previewQuotation = (input: { placeOfSupply: string; lines: QuotationLineInput[]; charges: QuotationChargeInput[] }, signal?: AbortSignal) =>
+  apiFetch<QuotationPreview>('/api/quotations/preview', { body: input, signal })
+export const createQuotation = (input: QuotationInput) => apiFetch<Quotation>('/api/quotations', { body: input })
+export const updateQuotation = (id: number, input: QuotationInput) => apiFetch<Quotation>(`/api/quotations/${id}`, { method: 'PUT', body: input })
+export const deleteQuotation = (id: number) => apiFetch<void>(`/api/quotations/${id}`, { method: 'DELETE' })
+export const actOnQuotation = (id: number, action: QuotationAction, version: number, reason: string | null = null) =>
+  apiFetch<Quotation>(`/api/quotations/${id}/${action}`, { body: { reason, version } })
+
+/** Status → badge colour (design §5.4). */
+export const STATUS_BADGE: Record<QuotationStatus, BadgeVariant> = {
+  Draft: 'neutral',
+  PendingApproval: 'warn',
+  Sent: 'accent',
+  Approved: 'ok',
+  Converted: 'ok',
+  Revised: 'neutral',
+  Expired: 'bad',
+  Rejected: 'bad',
+}
+
+/** The name Settings → Workflow gives a status (the key while the options load). */
+export function statusName(options: QuotationOptions | undefined, key: string): string {
+  return options?.statuses.find((s) => s.key === key)?.name ?? key
+}
+
+/** "QT/0001 · v2" */
+export const docNo = (q: { number: string; versionNumber: number }) => `${q.number} · v${q.versionNumber}`

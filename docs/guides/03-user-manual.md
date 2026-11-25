@@ -6,7 +6,7 @@
 | Version | Grows with every build task. Each finished task adds its screens here. |
 | Last updated | 20 Nov 2026 (after task 1.2) |
 
-> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles, document numbering, tax (GST rates, HSN/SAC codes, rounding) and the drop-down lists, workflow, templates and alert rules, our team's System pages (audit log, errors, feature switches, info), the top-bar search, lists with column choice and Excel export, **Leads** (chapter 12), **My follow-ups** (chapter 13), and the app's layout, menu, light and dark mode and phone view. The other business modules (customers, quotations, orders, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
+> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles, document numbering, tax (GST rates, HSN/SAC codes, rounding) and the drop-down lists, workflow, templates and alert rules, our team's System pages (audit log, errors, feature switches, info), the top-bar search, lists with column choice and Excel export, **Leads** (chapter 12), **My follow-ups** (chapter 13), **Customers** (chapter 14), **Products** (chapter 15), **Quotations** (chapter 16), and the app's layout, menu, light and dark mode and phone view. The other business modules (orders, job cards, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
 
 ---
 
@@ -683,7 +683,7 @@ Click **Add customer** on the list. It is the same form (business, billing addre
 
 - At the top: the customer code and whether it is **Active**. **Edit** changes the details. Untick **Active** in the form to switch a customer off; it is hidden from the lists, never deleted.
 - **Summary** on the right: the main contact (tap the mobile to call), GSTIN, PAN, billing address, salesperson, payment terms and who added it. **Notes** sit below.
-- **Contacts**, **Showrooms**, **Leads**, **Activity** and **Attachments** are the tabs. Quotations, orders, invoices and payments will appear here as those parts of the app are built.
+- **Contacts**, **Showrooms**, **Leads**, **Quotations**, **Activity** and **Attachments** are the tabs. Orders, invoices and payments will appear here as those parts of the app are built.
 
 **Contacts.** Click **Add contact** (name, role, mobile, email). One contact is the **Primary** one: quotations and messages go to it. To change it, edit the other contact and tick **Primary contact**. The speech-bubble beside a mobile number opens WhatsApp to that number. A customer always keeps at least one contact.
 
@@ -692,6 +692,8 @@ Click **Add customer** on the list. It is the same form (business, billing addre
 **Showrooms.** Click **Add showroom** for each shop where we deliver and install: name, address, city, PIN, state and the person to meet (name and mobile). Edit or remove one with the buttons on its row.
 
 **Leads.** Every lead that was converted to, or linked to, this customer. Click a lead number to open it.
+
+**Quotations.** The customer's quotations (also those made while it was still a lead), with **New quotation** (chapter 16).
 
 **Activity and Attachments** work as on a lead (chapter 7, *Record pages*): log a call, visit, WhatsApp message or note; add photos or a PDF. The conversion is written into Activity by itself.
 
@@ -710,7 +712,7 @@ Click a name to open it (if it is yours). If it is a different shop, click **Sav
 
 ## 15. Products
 
-The **Products** page (menu: Catalogue) is the list of everything we sell: necklace busts, counter set parts, ring and bangle trays, earring stands, boxes and so on. Quotations (when they are built) pick their products and prices from here.
+The **Products** page (menu: Catalogue) is the list of everything we sell: necklace busts, counter set parts, ring and bangle trays, earring stands, boxes and so on. Quotations (chapter 16) pick their products and prices from here.
 
 Everyone who may open Products can look. The **Owner** adds and changes products. **Cost price** is shown only to people whose role has **See cost** (the Owner and Accounts by default). A Salesperson never sees it, on screen or in an Excel file.
 
@@ -730,7 +732,7 @@ Click **Add product** (Owner). The form has three parts:
 
 1. **Product**: code (short and unique, shown in capitals), name, category, model (optional), unit, **HSN code**, **GST rate** and a description that is printed on quotations. When you pick an HSN code that has a usual GST rate, the rate is filled in for you; you can change it. If the HSN list is empty, add codes first in **Settings → Tax**.
 2. **Finishes and colours**: tick every finish and colour we offer for this product. The choices come from **Settings → Lists**.
-3. **Sizes and prices**: every product has **at least one size**. A product with no sizes of its own keeps the one called **Standard**. Each size has a name (for example *H 30 cm*), a **sale price**, a **cost price** (only if you may see cost) and optional **length, width and height in cm**. **Add a size** for more; **Remove** takes one away. Untick **On** to stop offering a size on new quotations.
+3. **Sizes and prices**: every product has **at least one size**. A product with no sizes of its own keeps the one called **Standard**. Each size has a name (for example *H 30 cm*), a **sale price**, a **cost price** (only if you may see cost) and optional **length, width and height in cm**. **Add a size** for more; **Remove** takes one away (not a size that is on a quotation: untick **On** instead). Untick **On** to stop offering a size on new quotations.
 
 Click **Add product**. You land on the product page, where you can add photos. To switch a product off, open **Edit** and untick **Active**; it is hidden from the lists, never deleted.
 
@@ -763,6 +765,63 @@ Only **sale prices** change; **cost prices are never touched**. Switched-off pro
 On a phone the list shows two products to a row and the product page stacks:
 
 ![The product list on a phone](images/products-6-phone.jpg)
+
+## 16. Quotations
+
+A **quotation** tells a lead or a customer what we will supply and at what price, with GST worked out. Open **Quotations** in the menu (Sales). A quotation can be made for a **lead** (before it becomes a customer) or for a **customer**. Its number is QT/0001, QT/0002…; when it is changed after sending, the new copy keeps the number and gets the next **version** (v2, v3…).
+
+A **Salesperson** sees only their own quotations. The **Owner** sees everyone's and approves big discounts. Accounts can look but not change.
+
+### The quotations list
+
+![Quotations](images/quotations-1-list.jpg)
+
+- The list shows the **current version** of each quotation, newest first: who it is for, its status, total, date, valid-till date and salesperson. Choose a status, or **All versions** to see the old ones too.
+- People who approve discounts see a **Waiting for approval (n)** button at the top when quotations are waiting for them. Click it to see only those.
+- Search by customer or lead name, or the quotation number. Sort, choose columns and export to Excel as in every list (chapter 7). Export is for the Owner by default.
+
+### Make a quotation
+
+Click **New quotation** on the list, or **New quotation** on the **Quotations** tab of a lead or a customer.
+
+1. **Who is it for?** Choose **Customer** or **Lead**, search and click the name. (From a lead's or customer's page this step is skipped.) Only open leads can be quoted; once a lead is converted, quote the customer.
+2. **Quote to**: for a customer, pick the **showroom** where the goods go. The **place of supply** is filled in from the showroom's state (else the customer's or lead's state); you can change it. Same state as ours = **CGST + SGST**; another state = **IGST**. **Valid till** starts at today + the days in Settings → Workflow (15); you can move it, but not before today. The Owner can also pick the **salesperson**.
+3. **Lines**:
+   - **Add product** opens the product photos. Search or pick a category, tap a product, then choose the **size**, **finish**, **colour** and **quantity**, and click **Add line**. The **rate** comes from the price list and cannot be typed; give a lower price with the **Disc %** box. **Change** on a line opens the same box again.
+   - **Add typed line** is for a custom part: type the description, quantity, unit, rate, GST and (optionally) the HSN/SAC code.
+   - The trash button removes a line.
+4. **Other charges**: **Add charge** for transport, installation or packing: a name, an amount and its own GST. Charges are never discounted.
+5. The **totals** (gross, discount, taxable value, CGST + SGST or IGST, round off, total and the amount in words) update a moment after you stop typing.
+6. **Terms** start from Settings → Templates and are printed; **Notes** are for your team only.
+7. Click **Save quotation**. It is saved as a **Draft** and opens.
+
+![The quotation editor](images/quotations-2-editor.jpg)
+
+![Adding a product](images/quotations-3-picker.jpg)
+
+### A quotation's page
+
+![A quotation](images/quotations-4-page.jpg)
+
+- At the top: the number and version, the status, and the buttons for what can be done next. The lines and totals are shown as they will print. **Summary** on the right shows who it is for, the contact, showroom, place of supply, dates and salesperson. **Versions** lists the other versions; click one to open it.
+- **Activity** records every step by itself (sent, approved, revised, expired…); **Attachments** keeps photos or PDFs.
+- While it is a **Draft**: **Edit** changes it, **Delete** removes a Draft that was never sent (version 1 only; the number is not used again).
+
+### Sending, discount approval and the customer's answer
+
+- **Mark as sent**: press it after sending the quotation to the customer your own way. (The PDF and the WhatsApp and email buttons come with the next part of the app; they will mark it sent by themselves.) If it is for a lead, the lead moves to **Quoted**.
+- **A discount above your limit** (Salesperson: 5%, set per role in Settings → Roles): the button says **Ask for approval** instead, and the quotation becomes **Pending approval**. It is locked and cannot be sent.
+- **The Owner** opens it (from **Waiting for approval**) and clicks **Approve discount**, or **Turn down** with a short reason. Either way it goes back to **Draft**: after approval the salesperson presses **Mark as sent**; after a turn-down the reason shows at the top, the salesperson changes the discount and asks again. A discount the Owner approved stays approved on that quotation (and its next versions); going higher asks again.
+
+![Waiting for approval](images/quotations-5-approval.jpg)
+
+- On a **Sent** quotation, record the answer: **Customer approved**, or **Customer rejected** with the reason.
+- **Revise** (on a Sent, Approved, Rejected or Expired quotation) makes the next version as a new **Draft**, dated today, with the same lines. The old version becomes **Revised** and can no longer change.
+- **Expired**: a Draft, Pending approval or Sent quotation becomes Expired by itself after its **Valid till** date. Revise it to quote again.
+
+On a phone each line becomes a card and the page stacks:
+
+![A quotation on a phone](images/quotations-6-phone.jpg)
 
 ## Coming next (added here as each task is built)
 
