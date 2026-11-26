@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -104,14 +105,19 @@ public class DesignLibraryTests(DatabasesFixture databases)
         Assert.Equal("This model is 3.0 MB. The largest allowed is 1.5 MB: compress it (meshopt or Draco) or simplify it.", message);
         var notGlb = await UploadModelAsync(owner, prop.Id, [.. PngHead]);
         Assert.Equal(HttpStatusCode.BadRequest, notGlb.StatusCode);
+        // Task D.1b: its own size is read; at half the bust's size it fits once scaled to the 300 mm height.
         var withModel = await ReadAsync<DesignPropDto>(await UploadModelAsync(owner, prop.Id, Glb(triangles: 12)));
         Assert.Equal(("Uploaded", 12), (withModel.Source, withModel.Triangles!.Value));
+        Assert.Equal((100, 60, 150, (string?)null), (withModel.ModelLengthMm!.Value, withModel.ModelWidthMm!.Value, withModel.ModelHeightMm!.Value, withModel.SizeWarning));
+        var tooWide = await ReadAsync<DesignPropDto>(await UploadModelAsync(owner, prop.Id, Glb(triangles: 12, length: 0.15)));
+        Assert.Equal("Size check: at 300 mm high the model is 300 × 120 mm (L × D), but the size is 200 × 120 mm.", tooWide.SizeWarning);
         using (var model = await sales.GetAsync(Uri($"/api/design/props/{prop.Id}/model")))
         {
             Assert.Equal("model/gltf-binary", model.Content.Headers.ContentType?.MediaType);
         }
 
-        Assert.Equal("PhotoCard", (await ReadAsync<DesignPropDto>(await owner.DeleteAsync(Uri($"/api/design/props/{prop.Id}/model")))).Source);
+        var removed = await ReadAsync<DesignPropDto>(await owner.DeleteAsync(Uri($"/api/design/props/{prop.Id}/model")));
+        Assert.Equal(("PhotoCard", null, null), (removed.Source, removed.ModelHeightMm, removed.SizeWarning));
 
         // A size that is a prop cannot be removed from its product; a prop type in use cannot be deleted from Lists.
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.DeleteAsync(Uri($"/api/settings/lists/PropType/items/{s.NecklaceType}"))).StatusCode);
@@ -130,10 +136,11 @@ public class DesignLibraryTests(DatabasesFixture databases)
 
     private sealed record Setup(TestCompany Company, long Gst, long Velvet, long NecklaceType, long BustVariant, long FlatVariant);
 
-    /// <summary>A minimal valid .glb: one mesh whose index list draws the given number of triangles.</summary>
-    internal static byte[] Glb(int triangles)
+    /// <summary>A minimal valid .glb: one mesh whose index list draws the given number of triangles, of the given size in metres.</summary>
+    internal static byte[] Glb(int triangles, double length = 0.1, double height = 0.15, double depth = 0.06)
     {
-        var json = $$"""{"asset":{"version":"2.0"},"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}],"accessors":[{"count":3},{"count":{{triangles * 3}}}]}""";
+        var size = string.Create(CultureInfo.InvariantCulture, $"[{length},{height},{depth}]");
+        var json = $$"""{"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}],"accessors":[{"count":3,"min":[0,0,0],"max":{{size}}},{"count":{{triangles * 3}}}]}""";
         var body = Encoding.UTF8.GetBytes(json.PadRight((json.Length + 3) / 4 * 4));
         var file = new byte[20 + body.Length];
         "glTF"u8.CopyTo(file);

@@ -7,6 +7,10 @@ const apiTarget = 'http://localhost:5080'
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    // The 3D view (Three.js) is one lazy chunk of about 1 MB, loaded only where 3D is shown; other chunks stay far below.
+    chunkSizeWarningLimit: 1100,
+  },
   server: {
     port: 5173,
     strictPort: true,

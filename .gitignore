@@ -28,6 +28,7 @@ Thumbs.db
 
 # ---------- Large inputs from Mostrar (kept on disk, not in git) ----------
 inputs/**/*.fbx
+inputs/**/*.glb
 inputs/**/*.pdf
 inputs/**/*.zip
 

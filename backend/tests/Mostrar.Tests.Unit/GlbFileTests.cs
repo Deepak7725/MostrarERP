@@ -3,13 +3,14 @@ using Mostrar.Domain.Design;
 
 namespace Mostrar.Tests.Unit;
 
-/// <summary>Task D.1: uploaded 3D models must be .glb, at most 1.5 MB and 20,000 triangles (docs/06 §5.1).</summary>
+/// <summary>Tasks D.1/D.1b: uploaded 3D models must be .glb, at most 1.5 MB and 20,000 triangles; their size is read (docs/06 §5.1–5.2).</summary>
 public class GlbFileTests
 {
     [Fact]
     public void A_small_glb_passes_with_its_triangle_count()
     {
-        Assert.Equal((12, (string?)null), GlbFile.Inspect(Glb("""{"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}],"accessors":[{"count":3},{"count":36}]}""")));
+        var small = GlbFile.Inspect(Glb("""{"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}],"accessors":[{"count":3,"min":[-0.1,0,-0.05],"max":[0.1,0.3,0.05]},{"count":36}]}"""));
+        Assert.Equal((12, new GlbSize(200, 100, 300), (string?)null), small);
 
         // No index list: the positions make the triangles; a strip of 10 points draws 8; lines draw none.
         Assert.Equal(8, GlbFile.Inspect(Glb("""{"meshes":[{"primitives":[{"attributes":{"POSITION":0},"mode":5},{"attributes":{"POSITION":0},"mode":1}]}],"accessors":[{"count":10}]}""")).Triangles);
@@ -29,6 +30,35 @@ public class GlbFileTests
         var version1 = Glb("{}");
         version1[4] = 1;
         Assert.StartsWith("Only glTF version 2", GlbFile.Inspect(version1).Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_size_follows_the_node_scale_rotation_and_matrix()
+    {
+        // A 0.4 × 0.6 × 0.2 m mesh, halved by a child node under a moved parent: 200 × 100 × 300 mm (L × D × H).
+        const string mesh = """ "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"accessors":[{"count":36,"min":[-0.2,0,-0.1],"max":[0.2,0.6,0.1]}]""";
+        Assert.Equal(new GlbSize(200, 100, 300), GlbFile.Inspect(Glb($$"""{"scenes":[{"nodes":[0]}],"nodes":[{"children":[1],"translation":[5,0,0]},{"mesh":0,"scale":[0.5,0.5,0.5]}],{{mesh}}}""")).Size);
+
+        // Turned a quarter round the upright axis: length and depth swap.
+        Assert.Equal(new GlbSize(200, 400, 600), GlbFile.Inspect(Glb($$"""{"nodes":[{"mesh":0,"rotation":[0,0.70710677,0,0.70710677]}],{{mesh}}}""")).Size);
+
+        // A column-by-column matrix doubling the size and moving it.
+        Assert.Equal(new GlbSize(800, 400, 1200), GlbFile.Inspect(Glb($$"""{"nodes":[{"mesh":0,"matrix":[2,0,0,0,0,2,0,0,0,0,2,0,1,2,3,1]}],{{mesh}}}""")).Size);
+
+        // No bounds in the file: refused, as the size cannot be checked.
+        Assert.StartsWith("Could not read this model's size", GlbFile.Inspect(Glb("""{"nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"accessors":[{"count":3}]}""")).Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_model_scaled_to_the_catalogue_height_warns_when_length_or_depth_is_over_10_percent_off()
+    {
+        Assert.Null(DesignProp.SizeWarning(250, 120, 300, 260, 125, 300));   // 4% off: fine
+        Assert.Null(DesignProp.SizeWarning(250, 120, 300, 275, 120, 300));   // exactly 10%: fine
+        Assert.Equal(
+            "Size check: at 300 mm high the model is 310 × 120 mm (L × D), but the size is 250 × 120 mm.",
+            DesignProp.SizeWarning(250, 120, 300, 310, 120, 300));
+        Assert.NotNull(DesignProp.SizeWarning(250, 120, 300, 100, 60, 150));   // doubled to 200 × 120: 20% short
+        Assert.Null(DesignProp.SizeWarning(250, 120, null, 100, 60, 150));     // a size missing: nothing to compare
     }
 
     private static byte[] Glb(string json)

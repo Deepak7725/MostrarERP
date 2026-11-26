@@ -419,14 +419,13 @@ public class Backdrop : CompanyEntity
 
 public enum PropSource
 {
-    /// <summary>The product's main photo on a flat cut-out; the library shows "Needs 3D model".</summary>
+    /// <summary>No model yet: a grey block of the real size in the design; the library shows "Needs 3D model" (changed in D.1b).</summary>
     PhotoCard = 1,
 
     /// <summary>A .glb file uploaded by the Owner.</summary>
     Uploaded = 2,
 
-    /// <summary>Made in the prop builder (task D.1b).</summary>
-    Builder = 3,
+    // 3 was "Builder": the prop builder was dropped on 26 Nov 2026 (docs/06 §5.2); never reuse it.
 }
 
 /// <summary>
@@ -453,6 +452,13 @@ public class DesignProp : CompanyEntity
 
     public int? Triangles { get; private set; }
 
+    /// <summary>The model's own size in mm as read from the file (docs/06 §5.2); used for the size warning.</summary>
+    public int? ModelLengthMm { get; private set; }
+
+    public int? ModelWidthMm { get; private set; }
+
+    public int? ModelHeightMm { get; private set; }
+
     public bool IsActive { get; private set; } = true;
 
     private DesignProp()
@@ -478,21 +484,48 @@ public class DesignProp : CompanyEntity
         DefaultPerUnit = defaultPerUnit;
     }
 
-    public void SetModel(string key, long bytes, int triangles)
+    public void SetModel(string key, long bytes, int triangles, GlbSize size)
     {
         ModelKey = TextRules.Required(key, 80, nameof(key));
         ModelBytes = bytes;
         Triangles = triangles;
+        ModelLengthMm = size.LengthMm;
+        ModelWidthMm = size.WidthMm;
+        ModelHeightMm = size.HeightMm;
         Source = PropSource.Uploaded;
     }
 
-    /// <summary>Back to the photo card (the old file stays on disk, like removed attachments).</summary>
+    /// <summary>Back to "Needs 3D model" (the old file stays on disk, like removed attachments).</summary>
     public void ClearModel()
     {
         ModelKey = null;
         ModelBytes = null;
         Triangles = null;
+        ModelLengthMm = null;
+        ModelWidthMm = null;
+        ModelHeightMm = null;
         Source = PropSource.PhotoCard;
+    }
+
+    /// <summary>
+    /// The model is scaled evenly to the catalogue height (decided 26 Nov 2026). If its length or depth is then more
+    /// than 10% off the catalogue size, this says so; nothing is stretched. Null when it fits or a size is missing.
+    /// </summary>
+    public static string? SizeWarning(int? lengthMm, int? widthMm, int? heightMm, int? modelLengthMm, int? modelWidthMm, int? modelHeightMm)
+    {
+        if (lengthMm is not > 0 || widthMm is not > 0 || heightMm is not > 0 || modelLengthMm is not > 0 || modelWidthMm is not > 0 || modelHeightMm is not > 0)
+        {
+            return null;
+        }
+
+        var scale = (decimal)heightMm.Value / modelHeightMm.Value;
+        var length = (int)Math.Round(modelLengthMm.Value * scale, MidpointRounding.AwayFromZero);
+        var width = (int)Math.Round(modelWidthMm.Value * scale, MidpointRounding.AwayFromZero);
+        return Off(length, lengthMm.Value) || Off(width, widthMm.Value)
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Size check: at {heightMm} mm high the model is {length} × {width} mm (L × D), but the size is {lengthMm} × {widthMm} mm.")
+            : null;
+
+        static bool Off(int model, int catalogue) => Math.Abs(model - catalogue) * 10 > catalogue; // more than 10%
     }
 
     public void SetActive(bool isActive) => IsActive = isActive;

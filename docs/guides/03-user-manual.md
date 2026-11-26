@@ -912,11 +912,19 @@ A **prop** is a product size from **Products** that the designer places in units
 ![The props (sample photos)](images/design-4-props.jpg)
 
 1. **Add prop**: search the product, pick the size, the **prop type** (Necklace, Earring… from Settings → Lists → Prop types) and, if you like, how many usually go in one unit.
-2. Until it has a 3D model the prop shows the product photo and **Needs 3D model**.
-3. **Upload .glb** adds the 3D model: a glTF Binary file exported from Blender, **at most 1.5 MB and 20,000 triangles**. A bigger file is refused with the reason, for example "This model is 3.0 MB. The largest allowed is 1.5 MB: compress it (meshopt or Draco) or simplify it." The card then shows the file size and triangles. The × button goes back to the photo.
-4. A product size that is a prop cannot be removed from the product; switch it off instead.
+2. Until it has a 3D model the prop shows **Needs 3D model**, and shop designs show it as a **plain grey block** of its real size.
+3. **Upload .glb** adds the 3D model: a glTF Binary file exported from Blender, **at most 1.5 MB and 20,000 triangles**. A bigger file is refused with the reason, for example "This model is 3.0 MB. The largest allowed is 1.5 MB: compress it (meshopt or Draco) or simplify it." The card then shows the file size and triangles. The × button removes the model (back to the grey block).
+4. **View 3D** shows the model beside the product photo. Drag to turn it; scroll or pinch to zoom. The floor squares are 1 cm, with a darker line every 10 cm, so you can see its real size. Under it, pick palette colours for the **Body** and **Metal** to see the prop in other finishes (this saves nothing; themes and designs pick the colours).
+5. **Size check:** every model is scaled to the **height** in Products. If its length or depth is then more than 10% off the size in Products, the card shows **Size check** and View 3D says by how much, for example "at 300 mm high the model is 310 × 120 mm (L × D), but the size is 250 × 120 mm". Fix the size in Products or the model in Blender.
+6. A product size that is a prop cannot be removed from the product; switch it off instead.
 
-The **prop builder** (making a simple 3D prop from its measurements without Blender) comes in the next task.
+![View 3D: the model beside its photo, with body and metal colours](images/design-5-view-3d.jpg)
+
+**Making a model for a new prop (for Mostrar's designer, in Blender):**
+1. Model the prop at its real size (Blender works in metres), standing on the floor, one size per file.
+2. Name the coloured parts' materials **body** (velvet, suede…) and **metal** (gold or silver parts). Only those two change colour in designs; other parts keep their own colour.
+3. **File → Export → glTF 2.0**, Format **glTF Binary (.glb)**, tick **Apply Modifiers**. If the file is over 1.5 MB, tick **Compression** (Draco) and export again.
+4. Upload it on the prop's card and check it with **View 3D**.
 
 ### Extra charges
 Design charge, Transport, Installation, Packing and Site visit start at ₹0 with GST 18%: set your usual amounts. A charge can be a fixed **amount** or a **% of the items**. They are offered by **Add from list…** in the quotation editor (chapter 16), where the amount can still be changed for each customer.
@@ -925,4 +933,4 @@ Design charge, Transport, Installation, Packing and Site visit start at ₹0 wit
 
 | Task | What you will be able to do |
 |---|---|
-| D.1b – D.9 | Sales: the prop builder and the 3D Site designer in the customer's shop |
+| D.2 – D.9 | Sales: the 3D Site designer in the customer's shop |

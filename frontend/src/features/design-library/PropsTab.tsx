@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Image, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
+import { Box, Image, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
 import { Badge, Button, Checkbox, Field, NumberInput, SearchInput, Select, Skeleton, State, Toolbar, useToast } from '../../shared/ui'
 import { attachmentUrl } from '../../shared/records/recordsApi'
 import { ApiError } from '../../shared/api/http'
@@ -15,11 +15,13 @@ import {
   deleteProp, fileSize, LIBRARY_KEY, MAX_MODEL_BYTES, propSize, removeModel, saveProp, uploadModel, type DesignLibrary, type DesignProp,
 } from './designLibraryApi'
 import { propSchema, type PropValues } from './designSchema'
+import { PropViewDialog } from './PropViewDialog'
 import styles from './DesignLibrary.module.css'
 
 /**
  * Props (docs/06 §5.1): catalogue sizes that the Site designer places in units, at their real H × L × D from Products.
- * Each has an uploaded .glb model or, until one is made, a photo card ("Needs 3D model"). The prop builder comes in D.1b.
+ * Each has an uploaded .glb model or, until one is made, a grey block of its real size ("Needs 3D model").
+ * View 3D (task D.1b) shows the model beside the photo, scaled to the catalogue height.
  */
 export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
   const { canCreate, canEdit, canDelete } = useLibraryRights()
@@ -29,6 +31,7 @@ export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
   const [typeId, setTypeId] = useState('')
   const [editing, setEditing] = useState<DesignProp | 'new' | null>(null)
   const [deleting, setDeleting] = useState<DesignProp | null>(null)
+  const [viewing, setViewing] = useState<DesignProp | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const uploadFor = useRef<DesignProp | null>(null)
@@ -51,7 +54,10 @@ export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
     try {
       const saved = await uploadModel(prop.id, file)
       await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
-      toast({ tone: 'success', title: `3D model added: ${saved.triangles?.toLocaleString('en-IN')} triangles` })
+      toast({
+        tone: saved.sizeWarning ? 'error' : 'success',
+        title: saved.sizeWarning ?? `3D model added: ${saved.triangles?.toLocaleString('en-IN')} triangles`,
+      })
     } catch (err) {
       const message = err instanceof ApiError ? (err.fieldErrors.file ?? err.message) : 'Could not upload the model. Try again.'
       toast({ tone: 'error', title: message })
@@ -65,7 +71,7 @@ export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
     try {
       await removeModel(prop.id)
       await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
-      toast({ tone: 'success', title: 'Back to the photo card' })
+      toast({ tone: 'success', title: 'Model removed: the prop shows as a grey block' })
     } catch {
       toast({ tone: 'error', title: 'Could not remove the model. Try again.' })
     } finally {
@@ -76,7 +82,7 @@ export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
   return (
     <LibraryCard
       title="3D props"
-      description="Catalogue sizes the designer places in units, drawn at their real size from Products. Upload a .glb model (up to 1.5 MB and 20,000 triangles) or use the product photo until one is made."
+      description="Catalogue sizes the designer places in units, drawn at their real size from Products. Upload a .glb model from Blender (up to 1.5 MB and 20,000 triangles); until then the prop is a grey block."
       action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add prop</Button>}
       toolbar={
         <Toolbar>
@@ -125,13 +131,14 @@ export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
                   ) : (
                     <Badge variant="ok">{`3D model · ${fileSize(p.modelBytes ?? 0)} · ${(p.triangles ?? 0).toLocaleString('en-IN')} triangles`}</Badge>
                   )}
+                  {p.sizeWarning && <Badge variant="warn">Size check</Badge>}
                   {!p.isActive && <Badge variant="neutral">Off</Badge>}
                   {!p.sizeActive && <Badge variant="neutral">Size switched off</Badge>}
                 </span>
               </div>
-              {(canEdit || canDelete) && (
-                <div className={styles.cardActions}>
-                  {canEdit && (
+              <div className={styles.cardActions}>
+                <Button size="sm" variant="secondary" icon={<Box />} onClick={() => setViewing(p)}>View 3D</Button>
+                {canEdit && (
                     <>
                       <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditing(p)}>Edit</Button>
                       <Button
@@ -150,14 +157,14 @@ export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
                         <Button size="sm" variant="ghost" iconOnly icon={<X />} aria-label={`Remove the 3D model of ${p.productName}`} disabled={busyId === p.id} onClick={() => void unload(p)} />
                       )}
                     </>
-                  )}
-                  {canDelete && <Button size="sm" variant="ghost" iconOnly icon={<Trash2 />} aria-label={`Delete prop ${p.productName} ${p.variantLabel}`} onClick={() => setDeleting(p)} />}
-                </div>
-              )}
+                )}
+                {canDelete && <Button size="sm" variant="ghost" iconOnly icon={<Trash2 />} aria-label={`Delete prop ${p.productName} ${p.variantLabel}`} onClick={() => setDeleting(p)} />}
+              </div>
             </li>
           ))}
         </ul>
       )}
+      {viewing && library && <PropViewDialog prop={viewing} library={library} onClose={() => setViewing(null)} />}
       {editing && library && <PropDialog library={library} prop={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {deleting && (
         <ConfirmDelete

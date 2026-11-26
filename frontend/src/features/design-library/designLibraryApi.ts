@@ -99,9 +99,16 @@ export interface DesignProp {
   photoId: number | null
   propTypeId: number
   defaultPerUnit: number | null
-  source: 'PhotoCard' | 'Uploaded' | 'Builder'
+  /** PhotoCard = no model yet (a grey block in designs). */
+  source: 'PhotoCard' | 'Uploaded'
   modelBytes: number | null
   triangles: number | null
+  /** The uploaded model's own size, read from the file (task D.1b). */
+  modelLengthMm: number | null
+  modelWidthMm: number | null
+  modelHeightMm: number | null
+  /** Set when the model, scaled to the catalogue height, is more than 10% off in length or depth. */
+  sizeWarning: string | null
   isActive: boolean
   /** False when the product or the size is switched off in Products. */
   sizeActive: boolean

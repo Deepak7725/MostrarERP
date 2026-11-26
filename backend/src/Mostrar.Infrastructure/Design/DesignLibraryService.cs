@@ -339,7 +339,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
 
         using var buffer = new MemoryStream();
         await model.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
-        var (triangles, error) = GlbFile.Inspect(buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+        var (triangles, size, error) = GlbFile.Inspect(buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
         if (error is not null)
         {
             throw new InputValidationException("file", error);
@@ -347,7 +347,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
 
         buffer.Position = 0;
         var key = await files.SaveAsync(buffer, ".glb", cancellationToken).ConfigureAwait(false);
-        prop.SetModel(key, buffer.Length, triangles);
+        prop.SetModel(key, buffer.Length, triangles, size);
         await SaveOrForgetAsync(key, cancellationToken).ConfigureAwait(false); // an older model file stays on disk
         return await PropDtoAsync(id, cancellationToken).ConfigureAwait(false);
     }
@@ -498,8 +498,10 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
             p.Id, v.Id, pr.Id, pr.Code, pr.Name, v.Label, v.LengthMm, v.WidthMm, v.HeightMm,
             db.Attachments.Where(a => a.RecordType == Product.RecordKey && a.RecordId == pr.Id && a.ContentType.StartsWith("image/"))
                 .OrderBy(a => a.Id == pr.MainPhotoId ? 0 : 1).ThenBy(a => a.Id).Select(a => (long?)a.Id).FirstOrDefault(),
-            p.PropTypeId, p.DefaultPerUnit, p.Source.ToString(), p.ModelBytes, p.Triangles, p.IsActive,
-            pr.IsActive && v.IsActive && !v.IsDeleted, p.Version);
+            p.PropTypeId, p.DefaultPerUnit, p.Source.ToString(), p.ModelBytes, p.Triangles,
+            p.ModelLengthMm, p.ModelWidthMm, p.ModelHeightMm,
+            DesignProp.SizeWarning(v.LengthMm, v.WidthMm, v.HeightMm, p.ModelLengthMm, p.ModelWidthMm, p.ModelHeightMm),
+            p.IsActive, pr.IsActive && v.IsActive && !v.IsDeleted, p.Version);
 
     private static HashSet<long> ThemeColourIds(IEnumerable<DesignTheme> themes) =>
         [.. themes.SelectMany(t => Enum.GetValues<ThemeSlot>().Select(t.Get)).OfType<long>()];

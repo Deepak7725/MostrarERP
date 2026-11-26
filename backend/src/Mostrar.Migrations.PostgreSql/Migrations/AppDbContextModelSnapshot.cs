@@ -744,9 +744,18 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<long?>("ModelBytes")
                         .HasColumnType("bigint");
 
+                    b.Property<int?>("ModelHeightMm")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ModelKey")
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
+
+                    b.Property<int?>("ModelLengthMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ModelWidthMm")
+                        .HasColumnType("integer");
 
                     b.Property<long>("PropTypeId")
                         .HasColumnType("bigint");

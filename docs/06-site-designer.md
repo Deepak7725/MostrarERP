@@ -51,7 +51,7 @@ This is the **first step of every sale** (process map §1, step 2).
 |---|---|---|---|
 | 15 | Counters in the middle of the shop | **Yes.** They design everything in the CMR sheet: wall units (W), niches (N) and counters (C). | Free-standing counters and islands are part of v1, with their boards and props |
 | 16 | Backdrop pricing | It will go into the quotation; the exact method is not fixed yet | Each backdrop has a **pricing method** (per piece, per sq ft or lump sum) and a rate. Both can be edited on the quotation line (§7). |
-| 17 | Who makes the 3D props | Their employee or our team, from **photos plus H × L × D** that Mostrar gives for each item | Two routes: the in-app **prop builder** (§5.2) for most items, and a `.glb` upload for detailed models |
+| 17 | Who makes the 3D props | Their employee or our team, from **photos plus H × L × D** that Mostrar gives for each item | Two routes: the in-app **prop builder** (§5.2) for most items, and a `.glb` upload for detailed models. **Changed 26 Nov 2026:** Mostrar's props exist as Blender models, so every prop is a `.glb` model and the prop builder is dropped (§5.2). |
 | 18 | Prop list | Coming later | D.1 starts with sample props; the real list is imported when it arrives |
 | 19 | Colours | **We provide a colour palette** for props, backdrops, walls and everything else | A shared **colour and material palette** (§5.5). Every surface in the design picks from it. |
 | 20 | Backdrop upload | Salespeople can upload backdrops | Salespeople get "upload backdrop" (§9) |
@@ -143,31 +143,24 @@ Each prop is a **catalogue product variant** (spec §4) with a 3D part added:
 | Product + variant\* | Gives the name, real size and price |
 | Real size (H × L × D mm)\* | Given by Mostrar for every item. Every model is scaled to it, so a 300 mm bust is always 300 mm in the shop. |
 | Photos\* | Front photo at least; side and back help the person making the model |
-| 3D source\* | **Prop builder** (§5.2), **Uploaded model** (`.glb`), or **Photo card** (the photo on a flat cut-out, as a last resort). A prop on Photo card shows **"Needs 3D model"**. |
+| 3D source\* | **Uploaded model** (`.glb`, §5.2). Until it has one, the prop is a grey block of its real size and shows **"Needs 3D model"**. |
 | Finish slots | Which parts of the model take a palette finish, for example "body: velvet", "stem: metal", "base: acrylic" |
 | Category\* | Necklace, Earring, Jumka, Kada, Bracelet, Bangle, Ring, Chain, Other. Used for auto-fill and for the "product key" on the sheet. |
 | Default per unit or board | The suggested count for auto-fill |
 
-**Who makes the models:** Mostrar's employee or our team, from the photos and H × L × D that Mostrar gives. Most props are made in the **prop builder** in minutes. Only props that are too detailed for it are modelled in Blender and uploaded as `.glb`. Mostrar's existing 3D files are converted to `.glb` once in Blender.
+**Who makes the models:** Mostrar's employee or our team, from the photos and H × L × D that Mostrar gives. Mostrar's props are already modelled in Blender: the existing files are converted to `.glb` once (§5.2) and new ones are exported as `.glb`.
 
 Limits for uploaded models: at most **1.5 MB** after compression and about 20,000 triangles. The app checks both and refuses a model that is too big.
 
-### 5.2 Prop builder (make a 3D prop without Blender)
-A screen in the prop library that makes a simple, true-to-size 3D prop from a **shape template** and the item's measurements:
+### 5.2 3D models (changed 26 Nov 2026: no prop builder)
+Mostrar's props already exist as **Blender models** (26 FBX files received on 18 Nov 2026), so the in-app prop builder was dropped. Every prop gets a real model:
 
-| Template | Inputs (mm) | Good for |
-|---|---|---|
-| Bust | Height, shoulder width, depth, neck width, neck height, base height | Necklace busts (short neck, long neck, Turki) |
-| Bust + stand | The bust inputs plus stand height and stem width | Bust with earring stand |
-| Tray / board | Length, depth, height, slot rows × columns, slot shape (ring, bangle, square, oval), slope angle | Ring trays, earring trays, counter boards |
-| Stand / T-bar | Height, bar length, base size, stem width | Earring, bracelet and watch stands |
-| Bangle / kada roll | Length, diameter, base size | Bangle and kada props |
-| Block / box | Length, depth, height, corner radius | Raisers, ring blocks, boxes |
-
-- A live 3D preview sits beside the inputs, with the product photo next to it for comparison.
-- Each part of the template is a finish slot, so the palette (§5.5) colours it.
-- The output is saved as a `.glb` on the prop, so it loads like an uploaded model.
-- New templates can be added later as new prop shapes appear.
+- **Existing FBX files** are converted once by our team with Blender and a script (`tools/props`): one `.glb` per size (a file with several sizes holds one object per size), parts named `body` and `metal`, checked against the 1.5 MB and 20,000-triangle limits.
+- **New props:** Mostrar's designer exports them from Blender as glTF Binary (`.glb`), one file per size, with the parts named `body` and `metal`.
+- **Size:** on upload the app reads the model's own H × L × D. In the design it is scaled evenly to the **catalogue height**; if its length or depth is then more than 10% off the catalogue size, the prop shows a **size warning** (nothing is stretched).
+- **Colours:** parts named `body` or `metal` take the palette colour of the theme's "Prop body" / "Prop metal" (or the one the salesperson picks); other parts keep the model's own colour.
+- **View 3D** in the prop library shows the model beside the product photo, at its scaled size, with swatches to try the colours.
+- **No model yet:** the prop is a **plain grey block** of its real H × L × D (marked "Needs 3D model" in the library). Photos are never placed in the 3D scene.
 
 ### 5.3 Backdrop library
 Backdrop ideas come from **Pinterest** and from Mostrar's own work. Salespeople and the Owner can add backdrops.
@@ -248,14 +241,14 @@ These are made by the app and replace today's AutoCAD drawings. They use the sam
 | Make quotation from a design | Yes | Yes (own discount limit) | — |
 | Share on WhatsApp | Yes | Yes | — |
 | Add backdrops | Yes | **Yes** | — |
-| Prop library and prop builder, palette, themes, unit types, extra charges list | Full | View | — |
+| Prop library, palette, themes, unit types, extra charges list | Full | View | — |
 
 ## 10. Settings added (Settings → Site designer)
 
 *Decided 25 Nov 2026 (task D.1):* these live on one **Design library** page (Sales menu) instead of Settings. Starting rows: our first palette (Mostrar checks it), 6 unit types with sizes from the CMR sheets (the Owner checks them), 5 extra charges at ₹0 with GST 18%, 9 prop types (a Settings list). A prop's real size is the catalogue size's L × W × H (not typed again). Backdrops are uploaded only (no "paste a link and the app downloads it"); the Pinterest page link is kept as text. Not built: palette textures and backdrop tinting (later, if needed); link validity (D.9) and eye height (D.6) come with their tasks.
 
 - **Unit types:** name, starting width, height, depth, base height, glass height, shelf heights, colour in the floor plan.
-- **Colour and material palette** (§5.5), **Themes** (§5.4), **Prop library** and **Prop builder** (§5.1–5.2), **Backdrop library** (§5.3).
+- **Colour and material palette** (§5.5), **Themes** (§5.4), **Prop library** with 3D models (§5.1–5.2), **Backdrop library** (§5.3).
 - **Extra charges list:** name, default amount or %, GST rate, HSN/SAC.
 - **Shared 3D link validity** (days; default the same as the quotation link).
 - **Walk mode eye height** (default 1600 mm).
@@ -263,7 +256,7 @@ These are made by the app and replace today's AutoCAD drawings. They use the sam
 ## 11. Still to get from Mostrar
 1. **Prop list** (coming later): the 30–50 props with **H × L × D mm** and photos for each, plus any existing 3D files.
 2. **Backdrop pricing:** the default method (per piece, per sq ft or lump sum) and rates. Until then each backdrop line is priced by hand on the quotation.
-3. **Who builds the props:** decide whether Mostrar's employee or our team builds each prop in the prop builder. Both are possible; this only changes who is given access.
+3. **Who builds the props:** Mostrar's designer makes new props in Blender and exports `.glb` (§5.2); we converted the first FBX files.
 4. **Palette check:** Mostrar reviews the first colour and material palette we draw up.
 
 ## 12. How we will check it (acceptance)

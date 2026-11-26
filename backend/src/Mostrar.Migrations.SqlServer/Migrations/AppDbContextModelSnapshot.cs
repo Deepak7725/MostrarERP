@@ -744,9 +744,18 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<long?>("ModelBytes")
                         .HasColumnType("bigint");
 
+                    b.Property<int?>("ModelHeightMm")
+                        .HasColumnType("int");
+
                     b.Property<string>("ModelKey")
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
+
+                    b.Property<int?>("ModelLengthMm")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ModelWidthMm")
+                        .HasColumnType("int");
 
                     b.Property<long>("PropTypeId")
                         .HasColumnType("bigint");

@@ -97,7 +97,7 @@ Default roles created at setup:
 | Dashboard & reports | All | Own dashboard and reports | Accounts dashboard and finance reports |
 | Site designer (shop designs) | Full, All | View/Create/Edit, **Own**; make quotation | View |
 | Site designer: add backdrops | Yes | Yes | — |
-| Site designer libraries (props, prop builder, palette, themes) | Full | View | — |
+| Site designer libraries (props, palette, themes) | Full | View | — |
 | See cost | Yes | No | Yes |
 
 **2.5 Numbering**: one row per document type (Lead, Customer, Shop design, Quotation, Sales order, Job card, Delivery challan, Invoice, Receipt, Credit note, Purchase order, Goods receipt, Supplier payment).
@@ -161,7 +161,7 @@ Each item has a name\*, code, sort order and active flag. Items in use cannot be
 
 Decided 25 Nov 2026 (task 1.5): **Settings → Website** has only the two enquiry rows above and uses the **Company and branches** permission row (Owner only by default). The website address, contact details, sections, prices and publishing rows were dropped with the Website showcase module (tasks 1.12 to 1.14, dropped 25 Nov 2026).
 
-**2.13 Site designer**: colour and material palette (used by every surface), unit types with starting sizes, themes, prop library and prop builder, backdrop library (with pricing method), extra charges list (name, default amount or %, GST, HSN/SAC), shared 3D link validity, walk-mode eye height. Details: [06-site-designer.md](06-site-designer.md) §10.
+**2.13 Site designer**: colour and material palette (used by every surface), unit types with starting sizes, themes, prop library (3D models), backdrop library (with pricing method), extra charges list (name, default amount or %, GST, HSN/SAC), shared 3D link validity, walk-mode eye height. Details: [06-site-designer.md](06-site-designer.md) §10.
 
 Decided 25 Nov 2026 (task D.1): the libraries live on one **Design library** page (Sales menu, tabs), not in Settings, so salespeople can look and add backdrops. Prop types are a Settings list ("Prop types"). The extra charges list feeds "Add from list…" in the quotation editor. Link validity and eye height come with D.9 and D.6.
 
@@ -504,7 +504,7 @@ Rules in short:
 - All sizes are whole **mm**; names are free text.
 - Only props, priced backdrops and extra charges go into the quotation. Cabinets, glass and lights are drawn for context and never priced.
 - Every colour comes from the shared **colour and material palette**; there is no free colour picking.
-- Props are made in the in-app **prop builder** from photos and H × L × D, or uploaded as `.glb`.
+- Props are 3D models (`.glb`) from Mostrar's Blender files, one per size (docs/06 §5.2; the prop builder was dropped on 26 Nov 2026).
 - Backdrops are priced per piece, per sq ft or lump sum, and can be edited on the quotation line.
 - Pinterest images are uploaded by hand as **Reference** backdrops and watermarked in shared output. The app never scrapes Pinterest.
 - A design change after quoting asks to **Update quotation** (a new quotation version).

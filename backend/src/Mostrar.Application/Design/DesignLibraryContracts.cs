@@ -60,13 +60,16 @@ public sealed record SaveBackdropRequest(
     string? Name, string? Tags, int? RepeatWidthMm, int? RepeatHeightMm, string? Source, string? SourceLink,
     string? Pricing, decimal Rate, bool IsActive, int? Version);
 
-/// <param name="PhotoId">The product's main photo (an attachment), shown on the card and used as the photo card.</param>
-/// <param name="Source">"PhotoCard", "Uploaded" or "Builder".</param>
+/// <param name="PhotoId">The product's main photo (an attachment), shown on the card and beside the 3D view.</param>
+/// <param name="Source">"PhotoCard" (no model yet: a grey block in the design) or "Uploaded".</param>
+/// <param name="ModelLengthMm">The uploaded model's own size, read from the file (also width and height).</param>
+/// <param name="SizeWarning">Set when the model, scaled to the catalogue height, is more than 10% off in length or depth.</param>
 /// <param name="SizeActive">False when the product or the size is switched off in the catalogue.</param>
 public sealed record DesignPropDto(
     long Id, long VariantId, long ProductId, string ProductCode, string ProductName, string VariantLabel,
     int? LengthMm, int? WidthMm, int? HeightMm, long? PhotoId, long PropTypeId, int? DefaultPerUnit,
-    string Source, long? ModelBytes, int? Triangles, bool IsActive, bool SizeActive, int Version);
+    string Source, long? ModelBytes, int? Triangles, int? ModelLengthMm, int? ModelWidthMm, int? ModelHeightMm, string? SizeWarning,
+    bool IsActive, bool SizeActive, int Version);
 
 public sealed record SaveDesignPropRequest(long VariantId, long PropTypeId, int? DefaultPerUnit, bool IsActive, int? Version);
 

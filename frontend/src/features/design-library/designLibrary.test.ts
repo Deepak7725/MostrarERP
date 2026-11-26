@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fileSize, parseShelves, propSize } from './designLibraryApi'
 import { backdropSchema, chargeAmount, chargeSchema, picksInput, unitTypeSchema } from './designSchema'
+import { fitScale, lookOf, partOf } from './propLook'
 
 describe('design library rules (task D.1)', () => {
   it('reads shelf heights as whole mm going up', () => {
@@ -50,5 +51,25 @@ describe('design library rules (task D.1)', () => {
     expect(fileSize(320 * 1024)).toBe('320 KB')
     expect(propSize({ heightMm: 300, lengthMm: 200, widthMm: 120 })).toBe('300 × 200 × 120 mm')
     expect(propSize({ heightMm: 300, lengthMm: null, widthMm: 120 })).toBeNull()
+  })
+})
+
+describe('prop models in 3D (task D.1b)', () => {
+  it('colours only parts named body or metal', () => {
+    expect(partOf('Body.001', 'Velvet')).toBe('body')
+    expect(partOf(undefined, 'metal_gold')).toBe('metal')
+    expect(partOf('Cylinder', 'Material.002', undefined)).toBeNull()
+  })
+
+  it('scales a model evenly to the catalogue height', () => {
+    expect(fitScale(0.15, 300)).toBeCloseTo(2)
+    expect(fitScale(0.3, null)).toBe(1)
+    expect(fitScale(0, 300)).toBe(1)
+  })
+
+  it('makes metal shiny and glass see-through', () => {
+    expect(lookOf('Metal').metalness).toBe(1)
+    expect(lookOf('Glass').opacity).toBeLessThan(1)
+    expect(lookOf('Velvet')).toEqual({ roughness: 0.95, metalness: 0, opacity: 1 })
   })
 })

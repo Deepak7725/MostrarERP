@@ -93,7 +93,7 @@ The role system stays fully configurable in **Settings → Roles & permissions**
 | 8 | **Dispatch & Installation** | Packing list by counter, delivery challan, installation visit, sign-off photos |
 | 9 | **Billing & Payments** | GST invoices (CGST+SGST inside Tamil Nadu, IGST for Kerala and other states), receipts, outstanding and ageing, credit notes |
 | 10 | **Dashboard & Reports** | Owner dashboard, sales, pipeline, production, stock, outstanding; export to Excel and PDF |
-| 11 | **Site Designer** | Floor plan from wall sizes (mm), wall units, niches and counters, colour and material palette, themes and backdrops, prop library (30–50 props) with an in-app prop builder, 3D view and walk-through, quotation from prop counts, wall elevation and prop layout PDFs, shared 3D link. Full spec: [06-site-designer.md](06-site-designer.md) |
+| 11 | **Site Designer** | Floor plan from wall sizes (mm), wall units, niches and counters, colour and material palette, themes and backdrops, prop library (30–50 props) as 3D models from Mostrar's Blender files, 3D view and walk-through, quotation from prop counts, wall elevation and prop layout PDFs, shared 3D link. Full spec: [06-site-designer.md](06-site-designer.md) |
 
 ### 5.2 Not in version 1 (later or never)
 - Payroll and HR
