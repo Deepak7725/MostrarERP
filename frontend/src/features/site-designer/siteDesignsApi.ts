@@ -33,6 +33,44 @@ export interface ShopOpening {
   heightMm: number | null
 }
 
+/** A unit (task D.3). Wall units use fromLeftMm; free-standing ones xMm, yMm and rotationDegrees. */
+export interface ShopUnit {
+  id: number
+  unitTypeId: number
+  name: string
+  code: string | null
+  widthMm: number
+  heightMm: number
+  depthMm: number
+  baseHeightMm: number
+  glassHeightMm: number
+  shelfHeights: number[]
+  pillarAfterMm: number
+  fromLeftMm: number
+  xMm: number
+  yMm: number
+  rotationDegrees: number
+  boardCount: number
+  boardLengthMm: number | null
+  boardWidthMm: number | null
+}
+
+export type ShopUnitInput = Omit<ShopUnit, 'id'> & { id: number | null }
+
+/** Same shape as the Design library's unit type (starting sizes for a new unit). */
+export interface UnitTypeOption {
+  id: number
+  name: string
+  widthMm: number
+  heightMm: number
+  depthMm: number
+  baseHeightMm: number
+  glassHeightMm: number
+  shelfHeights: number[]
+  planColour: string
+  isActive: boolean
+}
+
 export interface ShopWall {
   id: number
   name: string
@@ -40,6 +78,7 @@ export interface ShopWall {
   heightMm: number
   cornerDegrees: number
   openings: ShopOpening[]
+  units: ShopUnit[]
 }
 
 export interface ShopDesign {
@@ -58,6 +97,7 @@ export interface ShopDesign {
   notes: string | null
   status: ShopDesignStatus
   walls: ShopWall[]
+  freeUnits: ShopUnit[]
   revisions: { id: number; revision: string; status: ShopDesignStatus; updatedAtUtc: string }[]
   createdAtUtc: string
   createdBy: string | null
@@ -85,6 +125,7 @@ export interface ShopWallInput {
   heightMm: number
   cornerDegrees: number
   openings: ShopOpeningInput[]
+  units: ShopUnitInput[]
 }
 
 export interface ShopDesignInput {
@@ -95,6 +136,7 @@ export interface ShopDesignInput {
   assignedToId: number | null
   notes: string | null
   walls: ShopWallInput[]
+  freeUnits: ShopUnitInput[]
   version: number | null
 }
 
@@ -102,6 +144,7 @@ export interface ShopDesignOptions {
   people: Option[]
   statuses: { key: ShopDesignStatus; name: string; isOpen: boolean }[]
   canAssign: boolean
+  unitTypes: UnitTypeOption[]
 }
 
 export interface ShopDesignListQuery {

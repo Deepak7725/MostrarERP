@@ -41,7 +41,13 @@ public static class ShopDesignExport
 
 public sealed record ShopOpeningDto(long Id, string Type, string? Name, int FromLeftMm, int WidthMm, int FromFloorMm, int? HeightMm);
 
-public sealed record ShopWallDto(long Id, string Name, int LengthMm, int HeightMm, int CornerDegrees, IReadOnlyList<ShopOpeningDto> Openings);
+/// <summary>A unit (task D.3). Wall units use <see cref="FromLeftMm"/>; free-standing ones <see cref="XMm"/>, <see cref="YMm"/>, <see cref="RotationDegrees"/>.</summary>
+public sealed record ShopUnitDto(
+    long Id, long UnitTypeId, string Name, string? Code, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
+    IReadOnlyList<int> ShelfHeights, int PillarAfterMm, int FromLeftMm, int XMm, int YMm, int RotationDegrees,
+    int BoardCount, int? BoardLengthMm, int? BoardWidthMm);
+
+public sealed record ShopWallDto(long Id, string Name, int LengthMm, int HeightMm, int CornerDegrees, IReadOnlyList<ShopOpeningDto> Openings, IReadOnlyList<ShopUnitDto> Units);
 
 public sealed record ShopDesignRevisionDto(long Id, string Revision, string Status, DateTime UpdatedAtUtc);
 
@@ -61,6 +67,7 @@ public sealed record ShopDesignDto(
     string? Notes,
     string Status,
     IReadOnlyList<ShopWallDto> Walls,
+    IReadOnlyList<ShopUnitDto> FreeUnits,
     IReadOnlyList<ShopDesignRevisionDto> Revisions,
     DateTime CreatedAtUtc,
     string? CreatedBy,
@@ -73,8 +80,15 @@ public sealed record ShopDesignDto(
 /// <summary><see cref="Id"/> null = a new opening.</summary>
 public sealed record SaveShopOpeningRequest(long? Id, string Type, string? Name, int FromLeftMm, int WidthMm, int FromFloorMm, int? HeightMm);
 
-/// <summary><see cref="Id"/> null = a new wall. Walls are saved in the order sent.</summary>
-public sealed record SaveShopWallRequest(long? Id, string Name, int LengthMm, int HeightMm, int CornerDegrees, IReadOnlyList<SaveShopOpeningRequest> Openings);
+/// <summary><see cref="Id"/> null = a new unit. Units are saved in the order sent; placement fields of the other kind are ignored.</summary>
+public sealed record SaveShopUnitRequest(
+    long? Id, long UnitTypeId, string Name, string? Code, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
+    IReadOnlyList<int>? ShelfHeights, int PillarAfterMm, int FromLeftMm, int XMm, int YMm, int RotationDegrees,
+    int BoardCount, int? BoardLengthMm, int? BoardWidthMm);
+
+/// <summary><see cref="Id"/> null = a new wall. Walls are saved in the order sent. Removing a wall removes its units.</summary>
+public sealed record SaveShopWallRequest(
+    long? Id, string Name, int LengthMm, int HeightMm, int CornerDegrees, IReadOnlyList<SaveShopOpeningRequest> Openings, IReadOnlyList<SaveShopUnitRequest>? Units = null);
 
 /// <summary>Create: <see cref="CustomerId"/> or <see cref="LeadId"/>. Update: those two are ignored; <see cref="Version"/> is needed.</summary>
 public sealed record SaveShopDesignRequest(
@@ -85,12 +99,14 @@ public sealed record SaveShopDesignRequest(
     long? AssignedToId,
     string? Notes,
     IReadOnlyList<SaveShopWallRequest> Walls,
-    int? Version);
+    int? Version,
+    IReadOnlyList<SaveShopUnitRequest>? FreeUnits = null);
 
 public sealed record ShopDesignActionRequest(int? Version);
 
 /// <param name="CanAssign">False for people who see only their own designs.</param>
-public sealed record ShopDesignOptionsDto(IReadOnlyList<OptionDto> People, IReadOnlyList<StatusOptionDto> Statuses, bool CanAssign);
+/// <param name="UnitTypes">All unit types (switched-off ones too, for units that still use them); new units pick active ones.</param>
+public sealed record ShopDesignOptionsDto(IReadOnlyList<OptionDto> People, IReadOnlyList<StatusOptionDto> Statuses, bool CanAssign, IReadOnlyList<UnitTypeDto> UnitTypes);
 
 public interface IShopDesignService
 {
@@ -146,7 +162,11 @@ public sealed class SaveShopDesignRequestValidator : AbstractValidator<SaveShopD
                 .Must((w, o) => (o.HeightMm is { } h ? o.FromFloorMm + h : o.FromFloorMm + 1) <= w.HeightMm).WithMessage("The opening is taller than the wall.")
                 .Must((w, o) => !w.Openings.Any(other => !ReferenceEquals(other, o) && ShopOpening.Overlap(Box(o, w), Box(other, w))))
                 .WithMessage("This opening overlaps another one on the same wall.");
+            wall.RuleFor(w => w.Units).Must(u => u is null || u.Count <= ShopUnit.MaxPerWall).WithMessage($"A wall has at most {ShopUnit.MaxPerWall} units.");
+            wall.RuleForEach(w => w.Units).SetValidator(new SaveShopUnitRequestValidator());
         });
+        RuleFor(x => x.FreeUnits).Must(u => u is null || u.Count <= ShopUnit.MaxFree).WithMessage($"A design has at most {ShopUnit.MaxFree} free-standing units.");
+        RuleForEach(x => x.FreeUnits).SetValidator(new SaveShopUnitRequestValidator());
     }
 
     private static (int Left, int Width, int Floor, int Top) Box(SaveShopOpeningRequest o, SaveShopWallRequest wall) =>
@@ -157,4 +177,34 @@ public sealed class ShopDesignActionRequestValidator : AbstractValidator<ShopDes
 {
     public ShopDesignActionRequestValidator() =>
         RuleFor(x => x.Version).NotNull().WithMessage("The version of the record you edited is missing. Reload and try again.");
+}
+
+/// <summary>One unit (task D.3): the same size rules as a unit type, plus pillar, placement and boards.</summary>
+public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUnitRequest>
+{
+    public SaveShopUnitRequestValidator()
+    {
+        RuleFor(x => x.UnitTypeId).GreaterThan(0).WithMessage("Choose the unit type.");
+        RuleFor(x => x.Name).NotEmpty().WithMessage("Enter the unit's name.")
+            .MaximumLength(ShopUnit.NameMaxLength).WithMessage($"Keep it under {ShopUnit.NameMaxLength} characters.");
+        RuleFor(x => x.Code).MaximumLength(ShopUnit.CodeMaxLength).WithMessage($"Keep it under {ShopUnit.CodeMaxLength} characters.");
+        RuleFor(x => x.WidthMm).InclusiveBetween(1, 100_000).WithMessage("Enter the width in mm.");
+        RuleFor(x => x.HeightMm).InclusiveBetween(1, 100_000).WithMessage("Enter the height in mm.");
+        RuleFor(x => x.DepthMm).InclusiveBetween(1, 100_000).WithMessage("Enter the depth in mm.");
+        RuleFor(x => x.BaseHeightMm).GreaterThanOrEqualTo(0).LessThan(x => x.HeightMm).WithMessage("The base must be lower than the unit.");
+        RuleFor(x => x.GlassHeightMm).GreaterThanOrEqualTo(0).Must((x, g) => x.BaseHeightMm + g <= x.HeightMm)
+            .WithMessage("Base and glass together cannot be taller than the unit.");
+        RuleFor(x => x.ShelfHeights).Must((x, s) => s is null || IsShelfList(s, x.HeightMm - x.BaseHeightMm))
+            .WithMessage("Shelf heights go from low to high, above the base and below the top.");
+        RuleFor(x => x.PillarAfterMm).InclusiveBetween(0, ShopUnit.MaxPillarMm).WithMessage("Enter the pillar in mm (0 for none).");
+        RuleFor(x => x.FromLeftMm).InclusiveBetween(0, 100_000).WithMessage("Enter the mm from the wall's left end.");
+        RuleFor(x => x.XMm).InclusiveBetween(-100_000, 100_000).WithMessage("Enter the position in mm.");
+        RuleFor(x => x.YMm).InclusiveBetween(-100_000, 100_000).WithMessage("Enter the position in mm.");
+        RuleFor(x => x.BoardCount).InclusiveBetween(0, ShopUnit.MaxBoards).WithMessage($"Enter 0 to {ShopUnit.MaxBoards} boards.");
+        RuleFor(x => x.BoardLengthMm).NotNull().InclusiveBetween(1, 100_000).When(x => x.BoardCount > 0).WithMessage("Enter the board length in mm.");
+        RuleFor(x => x.BoardWidthMm).NotNull().InclusiveBetween(1, 100_000).When(x => x.BoardCount > 0).WithMessage("Enter the board width in mm.");
+    }
+
+    private static bool IsShelfList(IReadOnlyList<int> shelves, int space) =>
+        shelves.Count <= UnitType.MaxShelves && shelves.Select((h, i) => h >= 1 && h < space && (i == 0 || h > shelves[i - 1])).All(ok => ok);
 }

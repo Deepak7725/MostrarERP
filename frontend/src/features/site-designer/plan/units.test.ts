@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest'
+import { codeLetter, fillWall, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
+
+describe('Fill wall (task D.3)', () => {
+  it('fills CMR wall A with 12 units of 1490 and 42 mm pillars, 418 mm left over', () => {
+    const units = fillWall(18760, [], 1490, 42)
+    expect(units).toHaveLength(12)
+    expect(units[1]!.fromLeftMm).toBe(1532)
+    expect(units[11]).toMatchObject({ fromLeftMm: 16852, pillarAfterMm: 0 })
+    expect(units.slice(0, 11).every((u) => u.pillarAfterMm === 42)).toBe(true)
+    expect(leftovers(18760, [], units)).toEqual([{ start: 0, end: 18760, mm: 418 }])
+  })
+
+  it('fills each free stretch between openings on its own', () => {
+    const openings = [{ fromLeftMm: 5000, widthMm: 1800 }]
+    expect(freeStretches(10000, openings)).toEqual([{ start: 0, end: 5000 }, { start: 6800, end: 10000 }])
+    const units = fillWall(10000, openings, 1490, 42)
+    expect(units.map((u) => u.fromLeftMm)).toEqual([0, 1532, 3064, 6800, 8332])
+    expect(leftovers(10000, openings, units).map((l) => l.mm)).toEqual([5000 - 3 * 1490 - 2 * 42, 3200 - 2 * 1490 - 42])
+  })
+
+  it('warns about a unit past the end, over an opening or overlapping another', () => {
+    const w = wallUnitWarnings(3000, [{ fromLeftMm: 2000, widthMm: 500, name: 'Door' }], [
+      { fromLeftMm: 0, widthMm: 1000, pillarAfterMm: 0 },
+      { fromLeftMm: 900, widthMm: 1200, pillarAfterMm: 0 },
+      { fromLeftMm: 2600, widthMm: 600, pillarAfterMm: 0 },
+    ])
+    expect(w[0]).toEqual(['Overlaps another unit.'])
+    expect(w[1]).toEqual(['Covers Door.', 'Overlaps another unit.'])
+    expect(w[2]).toEqual(['Runs 200 mm past the end of the wall.'])
+  })
+
+  it('moves the rest of the row when a unit gets wider', () => {
+    const units = fillWall(18760, [], 1490, 42)
+    const moved = shiftAfter(units, 0, 1490, 100, 18760)
+    expect(moved[0]!.fromLeftMm).toBe(0)
+    expect(moved[1]!.fromLeftMm).toBe(1632)
+    expect(moved[11]!.fromLeftMm).toBe(16952)
+  })
+})
+
+describe('codes, turning and shapes', () => {
+  it('suggests the next code for the type letter', () => {
+    expect(codeLetter('Wall showcase')).toBe('W')
+    expect(codeLetter('Other')).toBe('O')
+    expect(nextCode('C', ['C12', 'W3', 'c7', null, 'C12a'])).toBe('C13')
+    expect(nextCode('N', [])).toBe('N1')
+    expect(turn(350, 15)).toBe(5)
+    expect(turn(0, -15)).toBe(345)
+  })
+
+  it('finds overlapping units on the plan, not ones side by side', () => {
+    const a = { x: 0, y: 0 }
+    const b = { x: 10000, y: 0 }
+    const w1 = wallUnitCorners(a, b, { fromLeftMm: 0, widthMm: 1000, depthMm: 600 })
+    const w2 = wallUnitCorners(a, b, { fromLeftMm: 1000, widthMm: 1000, depthMm: 600 })
+    expect(w1[3]).toEqual({ x: 0, y: 600 }) // depth goes into the room (down the screen)
+    expect(shapesOverlap(w1, w2)).toBe(false)
+    const counter = freeUnitCorners({ xMm: 900, yMm: 800, widthMm: 1200, depthMm: 600, rotationDegrees: 45 })
+    expect(shapesOverlap(w1, counter)).toBe(true)
+    expect(shapesOverlap(w1, freeUnitCorners({ xMm: 5000, yMm: 3000, widthMm: 1200, depthMm: 600, rotationDegrees: 30 }))).toBe(false)
+  })
+})
+
+describe('unitLayout', () => {
+  it('flags units of two walls that clash in a corner, and a counter on top of a wall unit', () => {
+    const unit = (fromLeftMm: number) => ({ fromLeftMm, widthMm: 1000, depthMm: 600, pillarAfterMm: 0 })
+    const room = [
+      { lengthMm: 5000, cornerDegrees: 90, openings: [], units: [unit(4000)] },
+      { lengthMm: 3000, cornerDegrees: 90, openings: [], units: [unit(0), unit(1500)] },
+      { lengthMm: 5000, cornerDegrees: 90, openings: [], units: [] },
+      { lengthMm: 3000, cornerDegrees: 90, openings: [], units: [] },
+    ]
+    const counter = { xMm: 2500, yMm: 1500, widthMm: 1200, depthMm: 600, rotationDegrees: 0 }
+    const onUnit = { xMm: 4800, yMm: 2000, widthMm: 600, depthMm: 600, rotationDegrees: 0 }
+    const out = unitLayout(room, [counter, onUnit])
+    expect(out.wallWarnings[0]).toEqual([['Overlaps another unit.']])
+    expect(out.wallWarnings[1]).toEqual([['Overlaps another unit.'], ['Overlaps another unit.']])
+    expect(out.freeWarnings).toEqual([[], ['Overlaps another unit.']])
+  })
+})

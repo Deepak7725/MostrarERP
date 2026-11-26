@@ -116,14 +116,110 @@ public class ShopDesignsTests(DatabasesFixture databases)
         Assert.Equal("C", revC.Revision);
     }
 
+    /// <summary>
+    /// Task D.3 "Done when": right wall A (18,760 mm) holds 12 units of 1490 mm with 42 mm pillars (418 mm left over); counter
+    /// C12 is placed, turned and holds 2 boards of 572 × 559 mm. Plus field errors, ids kept, revision copy, a removed wall
+    /// taking its units, and a unit type in use that can only be switched off.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Units_on_walls_and_free_standing(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            await db.SaveChangesAsync();
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, company.Owner);
+        using var sales = await SignInAsync(api, company.Salesperson);
+        var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
+        var types = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!.UnitTypes;
+        var showcase = types.Single(t => t.Name == "Wall showcase");
+        var counter = types.Single(t => t.Name == "Counter");
+
+        // Fill wall (done by the screen): 12 × 1490 with a 42 mm pillar between them, none after the last.
+        var wallUnits = Enumerable.Range(0, 12)
+            .Select(i => Unit(showcase, $"W{i + 1}", 1490, i < 11 ? 42 : 0) with { FromLeftMm = i * 1532, Name = i < 2 ? "Vessels" : "Wall showcase" })
+            .ToArray();
+        var c12 = Unit(counter, "C12", 1200, 0) with { XMm = 4200, YMm = 3000, RotationDegrees = 30, BoardCount = 2, BoardLengthMm = 572, BoardWidthMm = 559 };
+        var created = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null,
+        [
+            Wall(null, "A", 18760) with { Units = wallUnits },
+            Wall(null, "B", 6200),
+            Wall(null, "C", 18760),
+            Wall(null, "Front", 6200, new SaveShopOpeningRequest(null, "Entrance", null, 2100, 2000, 0, 2400)),
+        ], null, [c12]));
+        var a = created.Walls[0];
+        Assert.Equal(12, a.Units.Count);
+        Assert.Equal(418, a.LengthMm - (a.Units[^1].FromLeftMm + a.Units[^1].WidthMm));
+        Assert.Equal(("Vessels", "W1", 750, "400,800"), (a.Units[0].Name, a.Units[0].Code, a.Units[0].BaseHeightMm, string.Join(",", a.Units[0].ShelfHeights)));
+        var free = Assert.Single(created.FreeUnits);
+        Assert.Equal(("C12", 4200, 3000, 30, 2, (int?)572, (int?)559), (free.Code, free.XMm, free.YMm, free.RotationDegrees, free.BoardCount, free.BoardLengthMm, free.BoardWidthMm));
+        Assert.Equal(0, free.FromLeftMm);
+
+        // Field errors beside the unit: boards without a size, shelves out of order.
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { FreeUnits = [c12 with { BoardLengthMm = null }] }),
+            "freeUnits[0].boardLengthMm");
+        var badShelves = Save(created).Walls.ToList();
+        badShelves[0] = badShelves[0] with { Units = [wallUnits[0] with { ShelfHeights = [800, 400] }] };
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { Walls = badShelves }), "walls[0].units[0].shelfHeights");
+
+        // Edit: the counter turns -15° (kept as 345) and keeps its id; W12 widened to take the left-over.
+        var save = Save(created);
+        var walls = save.Walls.ToList();
+        var units = walls[0].Units!.ToList();
+        units[11] = units[11] with { WidthMm = 1908 };
+        walls[0] = walls[0] with { Units = units };
+        var edited = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}",
+            save with { Walls = walls, FreeUnits = [save.FreeUnits![0] with { RotationDegrees = -15 }] });
+        Assert.Equal(created.Walls[0].Units.Select(u => u.Id), edited.Walls[0].Units.Select(u => u.Id));
+        Assert.Equal(1908, edited.Walls[0].Units[11].WidthMm);
+        Assert.Equal((free.Id, 345), (edited.FreeUnits[0].Id, edited.FreeUnits[0].RotationDegrees));
+
+        // New revision copies the units onto the copied walls.
+        var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{created.Id}/new-revision", new ShopDesignActionRequest(edited.Version));
+        Assert.Equal(edited.Walls[0].Units.Select(u => (u.Code, u.FromLeftMm, u.WidthMm)), revB.Walls[0].Units.Select(u => (u.Code, u.FromLeftMm, u.WidthMm)));
+        Assert.DoesNotContain(revB.Walls[0].Units[0].Id, edited.Walls[0].Units.Select(u => u.Id));
+        Assert.Equal(("C12", 345, 2), (revB.FreeUnits[0].Code, revB.FreeUnits[0].RotationDegrees, revB.FreeUnits[0].BoardCount));
+
+        // Removing wall A removes its units; the counter stays.
+        var noA = Save(revB) with { Walls = [.. Save(revB).Walls.Skip(1)] };
+        var withoutA = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revB.Id}", noA);
+        Assert.All(withoutA.Walls, w => Assert.Empty(w.Units));
+        Assert.Single(withoutA.FreeUnits);
+
+        // A unit type in use cannot be deleted (switch it off instead); a switched-off type cannot be picked for a new unit.
+        using (var response = await owner.DeleteAsync(Uri($"/api/design/unit-types/{counter.Id}")))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        }
+
+        await SendAsync<UnitTypeDto>(owner, HttpMethod.Put, $"/api/design/unit-types/{counter.Id}", new SaveUnitTypeRequest(
+            counter.Name, counter.WidthMm, counter.HeightMm, counter.DepthMm, counter.BaseHeightMm, counter.GlassHeightMm, counter.ShelfHeights, counter.PlanColour, false, counter.Version));
+        var kept = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revB.Id}", Save(withoutA)); // the existing counter may keep its type
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{revB.Id}"), Save(kept) with { FreeUnits = [.. Save(kept).FreeUnits!, c12 with { Code = "C13" }] }),
+            "freeUnits[1].unitTypeId");
+    }
+
+    private static SaveShopUnitRequest Unit(UnitTypeDto type, string code, int width, int pillar) =>
+        new(null, type.Id, type.Name, code, width, type.HeightMm, type.DepthMm, type.BaseHeightMm, type.GlassHeightMm, type.ShelfHeights, pillar, 0, 0, 0, 0, 0, null, null);
+
+    private static SaveShopUnitRequest ToSave(ShopUnitDto u) =>
+        new(u.Id, u.UnitTypeId, u.Name, u.Code, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.ShelfHeights, u.PillarAfterMm,
+            u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm);
+
     private static SaveShopWallRequest Wall(long? id, string name, int length, params SaveShopOpeningRequest[] openings) =>
         new(id, name, length, 3000, 90, openings);
 
     private static SaveShopDesignRequest Save(ShopDesignDto d) =>
         new(null, null, d.ShowroomId, d.FloorName, d.AssignedToId, d.Notes,
             [.. d.Walls.Select(w => new SaveShopWallRequest(w.Id, w.Name, w.LengthMm, w.HeightMm, w.CornerDegrees,
-                [.. w.Openings.Select(o => new SaveShopOpeningRequest(o.Id, o.Type, o.Name, o.FromLeftMm, o.WidthMm, o.FromFloorMm, o.HeightMm))]))],
-            d.Version);
+                [.. w.Openings.Select(o => new SaveShopOpeningRequest(o.Id, o.Type, o.Name, o.FromLeftMm, o.WidthMm, o.FromFloorMm, o.HeightMm))],
+                [.. w.Units.Select(ToSave)]))],
+            d.Version,
+            [.. d.FreeUnits.Select(ToSave)]);
 
     private static async Task<LeadDto> LeadAsync(HttpClient client, string name, string mobile)
     {

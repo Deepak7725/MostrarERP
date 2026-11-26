@@ -931,7 +931,7 @@ Design charge, Transport, Installation, Packing and Site visit start at ₹0 wit
 
 ## 18. Site designs: measuring the shop
 
-The first step of the Site designer: in the customer's shop, type each wall in mm and the app draws the **floor plan to scale** while you type. Units, 3D, props and the quotation are added in the next tasks. **Sales → Site designs.** Salespeople see and change only their own designs; the Owner sees everyone's.
+The first steps of the Site designer: in the customer's shop, type each wall in mm and the app draws the **floor plan to scale** while you type; then fill the walls with **units** (showcases, niches) and place the **counters**. 3D, props and the quotation are added in the next tasks. **Sales → Site designs.** Salespeople see and change only their own designs; the Owner sees everyone's.
 
 ![Site designs](images/site-designs-1-list.jpg)
 
@@ -955,6 +955,31 @@ The first step of the Site designer: in the customer's shop, type each wall in m
 
 ![A shop design](images/site-designs-3-design-page.jpg)
 
+**Units: showcases, niches and counters**
+
+Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan stays beside it and draws every unit to scale in its unit type's colour, with its code.
+
+![The Units tab](images/site-designs-4-units.jpg)
+
+- **Fill wall** (one button per wall) splits the wall into equal units. Pick the **unit type**, a **name** (for example *Vessels*), the **unit width** and the **pillar** between units (starts at 42 mm). The box shows at once how many units fit and the mm **left over**. Each free stretch between openings (an entrance, a waiting area) is filled on its own. There is no pillar at the ends of a stretch.
+- Example: wall A of 18,760 mm with 1,490 mm units and 42 mm pillars gives **12 units and 418 mm left over**.
+- The left-over stays on screen under the wall. To use it up, open a unit and make it wider (for example the last one 1,908 mm). When you change a unit's width or pillar, the units after it in the same stretch move along with it.
+- Tapping **Fill wall** again on a wall that has units asks **"Replace the 12 units on wall A?"** first.
+
+![Fill wall](images/site-designs-5-fill-wall.jpg)
+
+- **Add unit** (pick the type first) adds one unit after the last one on that wall.
+- The **pencil** opens a unit: name, code, type, width, height, depth, base height, glass height (0 = no glass), shelf heights (from the top of the base, for example *400, 800*), mm from the left end of the wall, pillar after it, and **boards** (how many and their size, for example 2 boards of 572 × 559 mm). The starting sizes come from the unit type in the Design library. The bin removes the unit.
+- **Codes** are suggested as you add units: the first letter of the unit type (W for Wall showcase, N for Niche, C for Counter…) and the next number. Change or clear them as you like.
+- **Free-standing** units (counters, islands): pick the type and tap **Add free-standing unit**. It starts in the middle of the room. **Drag it on the plan** (it moves in 10 mm steps), or type **X** and **Y** (mm from the start of the first wall: X along the first wall, Y into the room) and the **Angle**. The turn buttons turn it 15° at a time.
+- A unit that overlaps another unit, covers an opening or runs past the end of its wall gets a **red outline** on the plan and a red line under it. It is only a warning: you can still save.
+- Removing a wall that has units asks first, and removes its units too.
+- **New revision** copies the units as well. Backdrops and colours per unit come with the 3D view.
+
+The design page lists all units with their sizes, pillars and boards:
+
+![Units on the design page](images/site-designs-6-units-list.jpg)
+
 **Revisions**
 - **New revision** copies the walls and openings into the next letter (Rev B, Rev C…) under the same number (SD/0001). The older revision is marked **Superseded** and can no longer be changed; the **Revisions** card links to each one.
 - The Site designs list shows the working revision of each design; pick **All revisions** to see the older ones too.
@@ -965,4 +990,4 @@ The first step of the Site designer: in the customer's shop, type each wall in m
 
 | Task | What you will be able to do |
 |---|---|
-| D.3 – D.9 | Sales: units, 3D view, props and the quotation in the Site designer |
+| D.4 – D.9 | Sales: 3D view, props and the quotation in the Site designer |

@@ -25,9 +25,9 @@ using Mostrar.Infrastructure.Settings;
 namespace Mostrar.Infrastructure.Design;
 
 /// <summary>
-/// Shop designs with their walls and openings (task D.2, docs/06 §3–4). Rules decided 26 Nov 2026: see
-/// <see cref="ShopDesign"/>. The header, walls and openings are saved together; walls and openings keep their ids
-/// (units in D.3 point at walls), so a save updates them by id, adds new ones and removes the rest.
+/// Shop designs with their walls, openings and units (tasks D.2–D.3, docs/06 §3–4). Rules decided 26 Nov 2026: see
+/// <see cref="ShopDesign"/> and <see cref="ShopUnit"/>. The header, walls, openings and units are saved together and keep
+/// their ids, so a save updates them by id, adds new ones and removes the rest.
 /// </summary>
 internal sealed class ShopDesignService(
     AppDbContext db,
@@ -144,7 +144,11 @@ internal sealed class ShopDesignService(
         var statuses = Enum.GetValues<ShopDesignStatus>()
             .Select(s => new StatusOptionDto(s.ToString(), names.GetValueOrDefault(s.ToString(), s.ToString()), s != ShopDesignStatus.Superseded, false))
             .ToList();
-        return new ShopDesignOptionsDto(people, statuses, CanAssign(me));
+        await DesignLibraryDefaults.EnsureAsync(db, cancellationToken).ConfigureAwait(false);
+        var unitTypes = await db.UnitTypes.AsNoTracking().OrderBy(u => u.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new ShopDesignOptionsDto(people, statuses, CanAssign(me), [
+            .. unitTypes.Select(u => new UnitTypeDto(u.Id, u.Name, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.PlanColour, u.IsActive, u.Version)),
+        ]);
     }
 
     public async Task<ShopDesignDto> GetAsync(long id, CancellationToken cancellationToken)
@@ -173,7 +177,8 @@ internal sealed class ShopDesignService(
             db.ShopDesigns.Add(design);
             design.SetNumber(await numbering.NextAsync(DocumentType.ShopDesign, currentUser.BranchId, cancellationToken).ConfigureAwait(false), QuotationDesign.LetterFor(1));
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await SyncWallsAsync(design.Id, request.Walls, cancellationToken).ConfigureAwait(false);
+            var walls = await SyncWallsAsync(design.Id, request.Walls, cancellationToken).ConfigureAwait(false);
+            await SyncUnitsAsync(design.Id, walls, request.FreeUnits ?? [], cancellationToken).ConfigureAwait(false);
             if (design.LeadId is { } leadId)
             {
                 await MarkLeadRequirementTakenAsync(leadId, design.Number, cancellationToken).ConfigureAwait(false);
@@ -201,7 +206,8 @@ internal sealed class ShopDesignService(
             // A change to walls only must still check and bump the design's version.
             db.Entry(design).Property(d => d.UpdatedAtUtc).IsModified = true;
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await SyncWallsAsync(design.Id, request.Walls, cancellationToken).ConfigureAwait(false);
+            var walls = await SyncWallsAsync(design.Id, request.Walls, cancellationToken).ConfigureAwait(false);
+            await SyncUnitsAsync(design.Id, walls, request.FreeUnits ?? [], cancellationToken).ConfigureAwait(false);
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
 
@@ -222,6 +228,7 @@ internal sealed class ShopDesignService(
         var wallIds = walls.Select(w => w.Id).ToList();
         var openings = await db.ShopOpenings.AsNoTracking().Where(o => wallIds.Contains(o.ShopWallId))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var units = await db.ShopUnits.AsNoTracking().Where(u => u.ShopDesignId == id).ToListAsync(cancellationToken).ConfigureAwait(false);
 
         await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -234,6 +241,9 @@ internal sealed class ShopDesignService(
             {
                 db.ShopOpenings.AddRange(openings.Where(o => o.ShopWallId == old.Id).Select(o => o.CopyTo(copy.Id, copy.LengthMm, copy.HeightMm)));
             }
+
+            var newWallIds = copies.ToDictionary(c => c.Old.Id, c => c.New.Id);
+            db.ShopUnits.AddRange(units.Select(u => u.CopyTo(next.Id, u.ShopWallId is { } w ? newWallIds[w] : null)));
 
             activity.Add(ShopDesign.RecordKey, next.Id, ActivityKind.Note, $"Rev {next.Revision} made from Rev {design.Revision}.");
             activity.Add(ShopDesign.RecordKey, design.Id, ActivityKind.Note, $"Superseded by Rev {next.Revision}.");
@@ -259,6 +269,7 @@ internal sealed class ShopDesignService(
         var walls = await db.ShopWalls.Where(w => w.ShopDesignId == id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var wallIds = walls.Select(w => w.Id).ToList();
         db.ShopOpenings.RemoveRange(await db.ShopOpenings.Where(o => wallIds.Contains(o.ShopWallId)).ToListAsync(cancellationToken).ConfigureAwait(false));
+        db.ShopUnits.RemoveRange(await db.ShopUnits.Where(u => u.ShopDesignId == id).ToListAsync(cancellationToken).ConfigureAwait(false));
         db.ShopWalls.RemoveRange(walls);
         db.ShopDesigns.Remove(design); // soft delete: hidden, never erased; the number and letter are not given again
         if (previous is not null)
@@ -273,8 +284,9 @@ internal sealed class ShopDesignService(
     /// <summary>
     /// Saves the walls in the order sent and their openings: known ids are updated, new ones added, missing ones removed.
     /// Runs inside the caller's transaction; walls are saved first so new openings can point at new walls.
+    /// Returns the walls kept, in order, with what was sent for each (units are saved next).
     /// </summary>
-    private async Task SyncWallsAsync(long designId, IReadOnlyList<SaveShopWallRequest> requested, CancellationToken cancellationToken)
+    private async Task<List<(ShopWall Wall, SaveShopWallRequest Request)>> SyncWallsAsync(long designId, IReadOnlyList<SaveShopWallRequest> requested, CancellationToken cancellationToken)
     {
         var walls = await db.ShopWalls.Where(w => w.ShopDesignId == designId).ToListAsync(cancellationToken).ConfigureAwait(false);
         var wallIds = walls.Select(w => w.Id).ToList();
@@ -316,6 +328,52 @@ internal sealed class ShopDesignService(
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return kept;
+    }
+
+    /// <summary>
+    /// Saves the units of every kept wall and the free-standing ones: known ids are updated (a unit may move to another
+    /// wall or onto the floor), new ones added, the rest removed (so a removed wall takes its units with it).
+    /// A new unit, or one whose type changes, needs a unit type that is switched on.
+    /// </summary>
+    private async Task SyncUnitsAsync(long designId, List<(ShopWall Wall, SaveShopWallRequest Request)> walls, IReadOnlyList<SaveShopUnitRequest> free, CancellationToken cancellationToken)
+    {
+        var existing = await db.ShopUnits.Where(u => u.ShopDesignId == designId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var activeTypes = await db.UnitTypes.Where(t => t.IsActive).Select(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var requested = walls
+            .SelectMany((w, i) => (w.Request.Units ?? []).Select((u, j) => (Wall: (ShopWall?)w.Wall, Request: u, Order: j + 1, Field: $"walls[{i}].units[{j}]")))
+            .Concat(free.Select((u, j) => (Wall: (ShopWall?)null, Request: u, Order: j + 1, Field: $"freeUnits[{j}]")))
+            .ToList();
+
+        var kept = new List<ShopUnit>();
+        foreach (var (wall, r, order, field) in requested)
+        {
+            var unit = r.Id is { } unitId
+                ? existing.FirstOrDefault(u => u.Id == unitId) ?? throw new InputValidationException(field, "This unit is no longer on the design. Reload and try again.")
+                : db.ShopUnits.Add(new ShopUnit(designId)).Entity;
+            if ((r.Id is null || unit.UnitTypeId != r.UnitTypeId) && !activeTypes.Contains(r.UnitTypeId))
+            {
+                throw new InputValidationException($"{field}.unitTypeId", "Choose a unit type that is switched on.");
+            }
+
+            DomainRules.Apply(() =>
+            {
+                unit.Set(order, r.UnitTypeId, r.Name, r.Code, r.WidthMm, r.HeightMm, r.DepthMm, r.BaseHeightMm, r.GlassHeightMm, r.ShelfHeights ?? [],
+                    r.PillarAfterMm, r.BoardCount, r.BoardLengthMm, r.BoardWidthMm);
+                if (wall is not null)
+                {
+                    unit.PlaceOnWall(wall.Id, r.FromLeftMm);
+                }
+                else
+                {
+                    unit.PlaceFree(r.XMm, r.YMm, r.RotationDegrees);
+                }
+            });
+            kept.Add(unit);
+        }
+
+        db.ShopUnits.RemoveRange(existing.Where(u => !kept.Contains(u)));
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Process map §1 step 2: a lead's first shop design moves it from New or Contacted to Requirement taken.</summary>
@@ -347,6 +405,10 @@ internal sealed class ShopDesignService(
         return design;
     }
 
+    private static ShopUnitDto ToDto(ShopUnit u) => new(
+        u.Id, u.UnitTypeId, u.Name, u.Code, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.PillarAfterMm,
+        u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm);
+
     /// <summary>Designs the person may see (company filter is automatic; data scope applied here).</summary>
     private IQueryable<ShopDesign> Visible(EffectivePermissions me) => db.ShopDesigns.WithinScope(me, Permissions.SiteDesigns);
 
@@ -367,6 +429,8 @@ internal sealed class ShopDesignService(
         var wallIds = walls.Select(w => w.Id).ToList();
         var openings = await db.ShopOpenings.AsNoTracking().Where(o => wallIds.Contains(o.ShopWallId))
             .OrderBy(o => o.FromLeftMm).ThenBy(o => o.FromFloorMm).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var units = await db.ShopUnits.AsNoTracking().Where(u => u.ShopDesignId == d.Id).OrderBy(u => u.SortOrder)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         string partyName;
         string? partyCode;
@@ -412,8 +476,10 @@ internal sealed class ShopDesignService(
             d.Status.ToString(),
             [
                 .. walls.Select(w => new ShopWallDto(w.Id, w.Name, w.LengthMm, w.HeightMm, w.CornerDegrees,
-                    [.. openings.Where(o => o.ShopWallId == w.Id).Select(o => new ShopOpeningDto(o.Id, o.Type.ToString(), o.Name, o.FromLeftMm, o.WidthMm, o.FromFloorMm, o.HeightMm))])),
+                    [.. openings.Where(o => o.ShopWallId == w.Id).Select(o => new ShopOpeningDto(o.Id, o.Type.ToString(), o.Name, o.FromLeftMm, o.WidthMm, o.FromFloorMm, o.HeightMm))],
+                    [.. units.Where(u => u.ShopWallId == w.Id).Select(ToDto)])),
             ],
+            [.. units.Where(u => u.IsFree).Select(ToDto)],
             revisions,
             d.CreatedAtUtc,
             d.CreatedById is { } by ? people.GetValueOrDefault(by) : null,

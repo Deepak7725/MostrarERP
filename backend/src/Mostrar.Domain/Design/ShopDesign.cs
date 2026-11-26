@@ -1,3 +1,4 @@
+using System.Globalization;
 using Mostrar.Domain.Common;
 
 namespace Mostrar.Domain.Design;
@@ -271,6 +272,160 @@ public class ShopOpening : CompanyEntity
     {
         var copy = new ShopOpening(shopWallId);
         copy.Set(Type, Name, FromLeftMm, WidthMm, FromFloorMm, HeightMm, wallLengthMm, wallHeightMm);
+        return copy;
+    }
+}
+
+/// <summary>
+/// A showcase, niche, counter, island or other unit of a shop design (docs/06 §4, task D.3). It stands on a wall
+/// (<see cref="ShopWallId"/> + <see cref="FromLeftMm"/>) or free on the floor (<see cref="XMm"/>, <see cref="YMm"/> from the
+/// room's first corner, turned by <see cref="RotationDegrees"/>). Decided 26 Nov 2026 with the owner: overlaps and units past
+/// the wall end are only warnings (the screen shows them), boards are allowed on any unit, backdrop and finishes come in D.4.
+/// </summary>
+public class ShopUnit : CompanyEntity
+{
+    public const int NameMaxLength = 60;
+    public const int CodeMaxLength = 10;
+    public const int MaxPerWall = 100;
+    public const int MaxFree = 200;
+    public const int MaxBoards = 20;
+    public const int MaxPillarMm = 10_000;
+
+    public long ShopDesignId { get; private set; }
+
+    /// <summary>Null = free-standing.</summary>
+    public long? ShopWallId { get; private set; }
+
+    public long UnitTypeId { get; private set; }
+
+    public int SortOrder { get; private set; }
+
+    public string Name { get; private set; } = string.Empty;
+
+    /// <summary>Optional, for example W1, N4, C12 (the screen suggests the next one).</summary>
+    public string? Code { get; private set; }
+
+    public int WidthMm { get; private set; }
+
+    public int HeightMm { get; private set; }
+
+    public int DepthMm { get; private set; }
+
+    public int BaseHeightMm { get; private set; }
+
+    /// <summary>0 = no glass.</summary>
+    public int GlassHeightMm { get; private set; }
+
+    /// <summary>Measured from the base, lowest first, as "400,800" (blank = no shelves).</summary>
+    public string ShelfHeights { get; private set; } = string.Empty;
+
+    /// <summary>Width of the pillar or gap after this unit (wall units).</summary>
+    public int PillarAfterMm { get; private set; }
+
+    /// <summary>Wall units: mm from the wall's left end (its start).</summary>
+    public int FromLeftMm { get; private set; }
+
+    /// <summary>Free-standing: centre of the unit, mm from the room's first corner (x along the first wall, y into the room).</summary>
+    public int XMm { get; private set; }
+
+    public int YMm { get; private set; }
+
+    /// <summary>Free-standing: 0–359, clockwise on the plan.</summary>
+    public int RotationDegrees { get; private set; }
+
+    /// <summary>Display boards on the unit (0 = none), each <see cref="BoardLengthMm"/> × <see cref="BoardWidthMm"/>.</summary>
+    public int BoardCount { get; private set; }
+
+    public int? BoardLengthMm { get; private set; }
+
+    public int? BoardWidthMm { get; private set; }
+
+    private ShopUnit()
+    {
+    }
+
+    public ShopUnit(long shopDesignId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shopDesignId);
+        ShopDesignId = shopDesignId;
+    }
+
+    public IReadOnlyList<int> Shelves => UnitType.ParseShelves(ShelfHeights);
+
+    public bool IsFree => ShopWallId is null;
+
+    public void Set(int sortOrder, long unitTypeId, string name, string? code, int widthMm, int heightMm, int depthMm, int baseHeightMm,
+        int glassHeightMm, IReadOnlyList<int> shelfHeights, int pillarAfterMm, int boardCount, int? boardLengthMm, int? boardWidthMm)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(unitTypeId);
+        DesignRules.UnitSizes(widthMm, heightMm, depthMm, baseHeightMm, glassHeightMm, shelfHeights, UnitType.MaxShelves);
+        if (pillarAfterMm is < 0 or > MaxPillarMm)
+        {
+            throw new ArgumentException($"Enter a pillar from 0 to {MaxPillarMm:N0} mm.", nameof(pillarAfterMm));
+        }
+
+        if (boardCount is < 0 or > MaxBoards)
+        {
+            throw new ArgumentException($"Enter 0 to {MaxBoards} boards.", nameof(boardCount));
+        }
+
+        if (boardCount > 0 && (boardLengthMm is not (>= 1 and <= DesignRules.MaxMm) || boardWidthMm is not (>= 1 and <= DesignRules.MaxMm)))
+        {
+            throw new ArgumentException("Enter the board size in mm.", nameof(boardLengthMm));
+        }
+
+        SortOrder = sortOrder;
+        UnitTypeId = unitTypeId;
+        Name = TextRules.Required(name, NameMaxLength, nameof(name));
+        Code = TextRules.Optional(code, CodeMaxLength);
+        WidthMm = widthMm;
+        HeightMm = heightMm;
+        DepthMm = depthMm;
+        BaseHeightMm = baseHeightMm;
+        GlassHeightMm = glassHeightMm;
+        ShelfHeights = string.Join(',', shelfHeights.Select(h => h.ToString(CultureInfo.InvariantCulture)));
+        PillarAfterMm = pillarAfterMm;
+        BoardCount = boardCount;
+        BoardLengthMm = boardCount > 0 ? boardLengthMm : null;
+        BoardWidthMm = boardCount > 0 ? boardWidthMm : null;
+    }
+
+    /// <summary>On a wall. A unit may run past the wall end (the screen warns); it may not start before the wall.</summary>
+    public void PlaceOnWall(long shopWallId, int fromLeftMm)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shopWallId);
+        if (fromLeftMm is < 0 or > DesignRules.MaxMm)
+        {
+            throw new ArgumentException("Enter the mm from the wall's left end.", nameof(fromLeftMm));
+        }
+
+        (ShopWallId, FromLeftMm, XMm, YMm, RotationDegrees) = (shopWallId, fromLeftMm, 0, 0, 0);
+    }
+
+    /// <summary>Free on the floor; the angle is kept between 0 and 359.</summary>
+    public void PlaceFree(int xMm, int yMm, int rotationDegrees)
+    {
+        if (Math.Abs(xMm) > DesignRules.MaxMm || Math.Abs(yMm) > DesignRules.MaxMm)
+        {
+            throw new ArgumentException($"Keep the position within {DesignRules.MaxMm:N0} mm of the first corner.", nameof(xMm));
+        }
+
+        (ShopWallId, FromLeftMm, XMm, YMm, RotationDegrees) = (null, 0, xMm, yMm, ((rotationDegrees % 360) + 360) % 360);
+    }
+
+    public ShopUnit CopyTo(long shopDesignId, long? shopWallId)
+    {
+        var copy = new ShopUnit(shopDesignId);
+        copy.Set(SortOrder, UnitTypeId, Name, Code, WidthMm, HeightMm, DepthMm, BaseHeightMm, GlassHeightMm, Shelves, PillarAfterMm, BoardCount, BoardLengthMm, BoardWidthMm);
+        if (shopWallId is { } wallId)
+        {
+            copy.PlaceOnWall(wallId, FromLeftMm);
+        }
+        else
+        {
+            copy.PlaceFree(XMm, YMm, RotationDegrees);
+        }
+
         return copy;
     }
 }

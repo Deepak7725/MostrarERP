@@ -1,0 +1,194 @@
+// Unit maths for shop designs (task D.3). Everything in whole mm, on the plan axes of plan.ts (x to the right, y down = into the room).
+//
+// Decided 26 Nov 2026 with the owner: Fill wall fills each free stretch between openings on its own, with pillars only
+// between units, and shows the left-over (the salesperson widens a unit by hand). Overlaps, units past the wall end and
+// units over an opening are warnings only. Codes: the first letter of the unit type's name + the next number for that letter.
+
+import type { FloorPlanUnit } from './FloorPlan'
+import { along, outward, tracePlan, type Point } from './plan'
+
+export interface Span {
+  start: number
+  end: number
+}
+
+export interface WallUnit {
+  fromLeftMm: number
+  widthMm: number
+  pillarAfterMm: number
+}
+
+export interface FilledUnit extends WallUnit {
+  stretch: Span
+}
+
+/** The parts of a wall not covered by an opening, left to right. */
+export function freeStretches(lengthMm: number, openings: { fromLeftMm: number; widthMm: number }[]): Span[] {
+  const blocked = openings
+    .map((o) => ({ start: Math.max(0, o.fromLeftMm), end: Math.min(lengthMm, o.fromLeftMm + o.widthMm) }))
+    .filter((b) => b.end > b.start)
+    .sort((a, b) => a.start - b.start)
+  const free: Span[] = []
+  let at = 0
+  for (const b of blocked) {
+    if (b.start > at) free.push({ start: at, end: b.start })
+    at = Math.max(at, b.end)
+  }
+  if (lengthMm > at) free.push({ start: at, end: lengthMm })
+  return free
+}
+
+/** Fill wall: as many units of `widthMm` as fit in each free stretch, with `pillarMm` between them (none after the last). */
+export function fillWall(lengthMm: number, openings: { fromLeftMm: number; widthMm: number }[], widthMm: number, pillarMm: number): FilledUnit[] {
+  if (!(widthMm > 0) || !(pillarMm >= 0)) return []
+  return freeStretches(lengthMm, openings).flatMap((stretch) => {
+    const count = Math.floor((stretch.end - stretch.start + pillarMm) / (widthMm + pillarMm))
+    return Array.from({ length: Math.max(0, count) }, (_, k) => ({
+      stretch,
+      fromLeftMm: stretch.start + k * (widthMm + pillarMm),
+      widthMm,
+      pillarAfterMm: k < count - 1 ? pillarMm : 0,
+    }))
+  })
+}
+
+/**
+ * The mm still free in each stretch that has units: its length less the units and the pillars between them
+ * (a negative number = the units run over). Stretches without units are left out.
+ */
+export function leftovers(lengthMm: number, openings: { fromLeftMm: number; widthMm: number }[], units: WallUnit[]): (Span & { mm: number })[] {
+  return freeStretches(lengthMm, openings).flatMap((s) => {
+    const inside = units.filter((u) => u.fromLeftMm >= s.start && u.fromLeftMm < s.end).sort((a, b) => a.fromLeftMm - b.fromLeftMm)
+    if (inside.length === 0) return []
+    const used = inside.reduce((sum, u, i) => sum + u.widthMm + (i < inside.length - 1 ? u.pillarAfterMm : 0), 0)
+    return [{ ...s, mm: s.end - s.start - used }]
+  })
+}
+
+/** Problems with one wall unit: past the wall end, over an opening, overlapping another unit on the same wall. */
+export function wallUnitWarnings(lengthMm: number, openings: { fromLeftMm: number; widthMm: number; name?: string | null; type?: string }[], units: WallUnit[]): string[][] {
+  return units.map((u, i) => {
+    const end = u.fromLeftMm + u.widthMm
+    const out: string[] = []
+    if (end > lengthMm) out.push(`Runs ${(end - lengthMm).toLocaleString('en-IN')} mm past the end of the wall.`)
+    const hit = openings.find((o) => u.fromLeftMm < o.fromLeftMm + o.widthMm && o.fromLeftMm < end)
+    if (hit) out.push(`Covers ${hit.name || hit.type || 'an opening'}.`)
+    if (units.some((v, j) => j !== i && u.fromLeftMm < v.fromLeftMm + v.widthMm && v.fromLeftMm < end)) out.push('Overlaps another unit.')
+    return out
+  })
+}
+
+/**
+ * After a unit's width or pillar changes by `deltaMm`, the units after it in the same stretch move along with it
+ * (so a row stays a row). Units in later stretches stay put.
+ */
+export function shiftAfter<T extends WallUnit>(units: T[], index: number, oldEndMm: number, deltaMm: number, stretchEndMm: number): T[] {
+  if (deltaMm === 0) return units
+  return units.map((u, i) => (i !== index && u.fromLeftMm >= oldEndMm && u.fromLeftMm < stretchEndMm ? { ...u, fromLeftMm: Math.max(0, u.fromLeftMm + deltaMm) } : u))
+}
+
+/** The code letter of a unit type: the first letter of its name (Wall showcase → W, Counter → C). */
+export const codeLetter = (typeName: string) => (typeName.trim().match(/[A-Za-z]/)?.[0] ?? 'U').toUpperCase()
+
+/** The next free code for a letter: one more than the highest used (C12 used → C13). */
+export function nextCode(letter: string, used: (string | null | undefined)[]): string {
+  const pattern = new RegExp(`^${letter}(\\d+)$`, 'i')
+  const highest = used.reduce((max, code) => Math.max(max, Number(pattern.exec(code?.trim() ?? '')?.[1] ?? 0)), 0)
+  return `${letter}${highest + 1}`
+}
+
+/** The four corners of a wall unit on the plan: along the wall from its left end, `depthMm` into the room. */
+export function wallUnitCorners(a: Point, b: Point, u: { fromLeftMm: number; widthMm: number; depthMm: number }): Point[] {
+  const out = outward(a, b)
+  const s = along(a, b, u.fromLeftMm)
+  const e = along(a, b, u.fromLeftMm + u.widthMm)
+  const d = { x: -out.x * u.depthMm, y: -out.y * u.depthMm }
+  return [s, e, { x: e.x + d.x, y: e.y + d.y }, { x: s.x + d.x, y: s.y + d.y }]
+}
+
+/** The four corners of a free-standing unit: centred on x, y, turned clockwise on the plan. */
+export function freeUnitCorners(u: { xMm: number; yMm: number; widthMm: number; depthMm: number; rotationDegrees: number }): Point[] {
+  const r = (u.rotationDegrees * Math.PI) / 180
+  const [cos, sin] = [Math.cos(r), Math.sin(r)]
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
+    const x = (sx! * u.widthMm) / 2
+    const y = (sy! * u.depthMm) / 2
+    return { x: u.xMm + x * cos - y * sin, y: u.yMm + x * sin + y * cos }
+  })
+}
+
+/** True when two convex shapes overlap by more than 1 mm (touching side by side does not count). */
+export function shapesOverlap(p: Point[], q: Point[]): boolean {
+  for (const shape of [p, q]) {
+    for (let i = 0; i < shape.length; i++) {
+      const a = shape[i]!
+      const b = shape[(i + 1) % shape.length]!
+      const axis = { x: a.y - b.y, y: b.x - a.x }
+      const length = Math.hypot(axis.x, axis.y) || 1
+      const project = (s: Point[]) => s.map((pt) => (pt.x * axis.x + pt.y * axis.y) / length)
+      const [pp, qq] = [project(p), project(q)]
+      if (Math.max(...pp) <= Math.min(...qq) + 1 || Math.max(...qq) <= Math.min(...pp) + 1) return false
+    }
+  }
+  return true
+}
+
+interface ShapeWall {
+  lengthMm: number
+  cornerDegrees: number
+  openings: { fromLeftMm: number; widthMm: number; name?: string | null; type?: string }[]
+  units: (WallUnit & { depthMm: number })[]
+}
+
+type ShapeFree = { xMm: number; yMm: number; widthMm: number; depthMm: number; rotationDegrees: number }
+
+/**
+ * Plan corners and warnings for every unit: wall units (per wall, in order) and free-standing ones. Units on the same
+ * wall are checked along the wall; any other pair (a counter, or units on two walls meeting in a corner) by their shapes.
+ */
+export function unitLayout(walls: ShapeWall[], free: ShapeFree[]) {
+  const plan = tracePlan(walls)
+  const wall = walls.map((w, i) => w.units.map((u) => wallUnitCorners(plan.points[i]!, plan.points[i + 1]!, u)))
+  const freeShapes = free.map(freeUnitCorners)
+  const wallWarnings = walls.map((w) => wallUnitWarnings(w.lengthMm, w.openings, w.units))
+  const freeWarnings = free.map(() => [] as string[])
+  const all = [
+    ...wall.flatMap((shapes, i) => shapes.map((shape, j) => ({ shape, wall: i, warn: wallWarnings[i]![j]! }))),
+    ...freeShapes.map((shape, j) => ({ shape, wall: -1, warn: freeWarnings[j]! })),
+  ]
+  for (let a = 0; a < all.length; a++) {
+    for (let b = a + 1; b < all.length; b++) {
+      const [p, q] = [all[a]!, all[b]!]
+      if (p.wall >= 0 && p.wall === q.wall) continue
+      if (shapesOverlap(p.shape, q.shape)) {
+        for (const x of [p, q]) if (!x.warn.includes('Overlaps another unit.')) x.warn.push('Overlaps another unit.')
+      }
+    }
+  }
+  return { wall, free: freeShapes, wallWarnings, freeWarnings }
+}
+
+type PlanUnit = ShapeFree & WallUnit & { unitTypeId: number; code: string | null; name: string }
+
+/** unitLayout plus the shapes FloorPlan draws: coloured by unit type, labelled with the code, red when something is wrong. */
+export function planUnits(walls: (Omit<ShapeWall, 'units'> & { units: PlanUnit[] })[], free: PlanUnit[], unitTypes: { id: number; planColour: string }[]) {
+  const layout = unitLayout(walls, free)
+  const colour = (typeId: number) => unitTypes.find((t) => t.id === Number(typeId))?.planColour ?? '#9A9A9A'
+  const shape = (u: PlanUnit, corners: Point[], warn: string[], key: string, freeIndex?: number): FloorPlanUnit => ({
+    key, corners, freeIndex, colour: colour(u.unitTypeId), label: u.code || '', warn: warn.length > 0,
+    title: `${u.code ? `${u.code} · ` : ''}${u.name}: ${u.widthMm} × ${u.depthMm} mm${warn.length ? `. ${warn.join(' ')}` : ''}`,
+  })
+  const shapes = [
+    ...walls.flatMap((w, i) => w.units.map((u, j) => shape(u, layout.wall[i]![j]!, layout.wallWarnings[i]![j]!, `w${i}-${j}`))),
+    ...free.map((u, j) => shape(u, layout.free[j]!, layout.freeWarnings[j]!, `f${j}`, j)),
+  ]
+  return { layout, shapes }
+}
+
+/** Turn buttons step this many degrees; the result stays between 0 and 359. */
+export const TURN_STEP = 15
+export const turn = (degrees: number, by: number) => (((Math.round(degrees) + by) % 360) + 360) % 360
+
+/** Dragging on the plan moves in steps of this many mm. */
+export const DRAG_STEP_MM = 10
+export const snap = (value: number) => Math.round(value / DRAG_STEP_MM) * DRAG_STEP_MM

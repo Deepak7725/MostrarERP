@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { OPENING_TYPES, type ShopDesign, type ShopDesignInput } from './siteDesignsApi'
+import { OPENING_TYPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
 
 // The shop design editor (task D.2). Sizes are whole mm; the server checks again (and checks that openings fit their
 // wall and do not overlap, shown beside the opening).
@@ -20,6 +20,45 @@ const openingSchema = z.object({
   heightMm: z.number().int({ error: 'Whole mm only.' }).min(1, { error: 'Leave it blank for full height.' }).nullable(),
 })
 
+/** "400, 800" → [400, 800]; null when it is not a list of whole numbers. */
+export function parseShelves(text: string): number[] | null {
+  const parts = text.split(',').map((p) => p.trim()).filter(Boolean)
+  return parts.every((p) => /^\d+$/.test(p)) ? parts.map(Number) : null
+}
+
+const unitSchema = z
+  .object({
+    id: z.number().nullable(),
+    unitTypeId: z.number({ error: 'Choose the unit type.' }),
+    name: z.string().trim().min(1, { error: "Enter the unit's name." }).max(60, { error: 'Keep it under 60 characters.' }),
+    code: z.string().trim().max(10, { error: 'Keep it under 10 characters.' }),
+    widthMm: whole('width', 1, 100_000),
+    heightMm: whole('height', 1, 100_000),
+    depthMm: whole('depth', 1, 100_000),
+    baseHeightMm: whole('base height', 0, 100_000),
+    glassHeightMm: whole('glass height', 0, 100_000),
+    shelfHeights: z.string(),
+    pillarAfterMm: whole('pillar (0 for none)', 0, 10_000),
+    fromLeftMm: whole('mm from the left end', 0, 100_000),
+    xMm: whole('position', -100_000, 100_000),
+    yMm: whole('position', -100_000, 100_000),
+    rotationDegrees: whole('angle', -359, 359),
+    boardCount: whole('number of boards (0 for none)', 0, 20),
+    boardLengthMm: z.number().int({ error: 'Whole mm only.' }).min(1, { error: 'Enter the board length.' }).nullable(),
+    boardWidthMm: z.number().int({ error: 'Whole mm only.' }).min(1, { error: 'Enter the board width.' }).nullable(),
+  })
+  .superRefine((u, ctx) => {
+    if (u.baseHeightMm >= u.heightMm) ctx.addIssue({ code: 'custom', path: ['baseHeightMm'], message: 'The base must be lower than the unit.' })
+    if (u.baseHeightMm + u.glassHeightMm > u.heightMm) ctx.addIssue({ code: 'custom', path: ['glassHeightMm'], message: 'Base and glass together cannot be taller than the unit.' })
+    const shelves = parseShelves(u.shelfHeights)
+    const space = u.heightMm - u.baseHeightMm
+    if (!shelves || shelves.length > 20 || shelves.some((h, i) => h < 1 || h >= space || (i > 0 && h <= shelves[i - 1]!))) {
+      ctx.addIssue({ code: 'custom', path: ['shelfHeights'], message: 'Low to high, in mm above the base, separated by commas.' })
+    }
+    if (u.boardCount > 0 && u.boardLengthMm === null) ctx.addIssue({ code: 'custom', path: ['boardLengthMm'], message: 'Enter the board length.' })
+    if (u.boardCount > 0 && u.boardWidthMm === null) ctx.addIssue({ code: 'custom', path: ['boardWidthMm'], message: 'Enter the board width.' })
+  })
+
 const wallSchema = z.object({
   id: z.number().nullable(),
   name: z.string().trim().min(1, { error: 'Enter the wall name.' }).max(60, { error: 'Keep it under 60 characters.' }),
@@ -27,6 +66,7 @@ const wallSchema = z.object({
   heightMm: whole('height', 1, 20_000),
   cornerDegrees: z.number({ error: 'Enter the corner angle.' }).int({ error: 'Whole degrees only.' }).min(1, { error: 'From 1 to 359.' }).max(359, { error: 'From 1 to 359.' }),
   openings: z.array(openingSchema).max(30, { error: 'A wall has at most 30 openings.' }),
+  units: z.array(unitSchema).max(100, { error: 'A wall has at most 100 units.' }),
 })
 
 export const siteDesignSchema = z.object({
@@ -35,18 +75,54 @@ export const siteDesignSchema = z.object({
   assignedToId: z.string(),
   notes: z.string().max(2000, { error: 'Keep it under 2000 characters.' }),
   walls: z.array(wallSchema).max(60, { error: 'A design has at most 60 walls.' }),
+  freeUnits: z.array(unitSchema).max(200, { error: 'A design has at most 200 free-standing units.' }),
 })
 
 export type SiteDesignValues = z.infer<typeof siteDesignSchema>
 export type WallValues = SiteDesignValues['walls'][number]
 export type OpeningValues = WallValues['openings'][number]
+export type UnitValues = WallValues['units'][number]
+
+/** A new unit with the unit type's starting sizes. */
+export const newUnit = (type: UnitTypeOption, code: string, place: Partial<Pick<UnitValues, 'fromLeftMm' | 'widthMm' | 'pillarAfterMm' | 'xMm' | 'yMm' | 'name'>> = {}): UnitValues => ({
+  id: null,
+  unitTypeId: type.id,
+  name: type.name,
+  code,
+  widthMm: type.widthMm,
+  heightMm: type.heightMm,
+  depthMm: type.depthMm,
+  baseHeightMm: type.baseHeightMm,
+  glassHeightMm: type.glassHeightMm,
+  shelfHeights: type.shelfHeights.join(', '),
+  pillarAfterMm: 0,
+  fromLeftMm: 0,
+  xMm: 0,
+  yMm: 0,
+  rotationDegrees: 0,
+  boardCount: 0,
+  boardLengthMm: null,
+  boardWidthMm: null,
+  ...place,
+})
+
+const unitValues = (u: ShopUnit): UnitValues => ({ ...u, code: u.code ?? '', shelfHeights: u.shelfHeights.join(', ') })
+
+const unitInput = (u: UnitValues): ShopUnitInput => ({
+  ...u,
+  name: u.name.trim(),
+  code: u.code.trim() || null,
+  shelfHeights: parseShelves(u.shelfHeights) ?? [],
+  boardLengthMm: u.boardCount > 0 ? u.boardLengthMm : null,
+  boardWidthMm: u.boardCount > 0 ? u.boardWidthMm : null,
+})
 
 /** A, B, C… for the n-th wall (0 = A), the way Mostrar's drawings name them. */
 export const wallLetter = (index: number) => (index < 26 ? String.fromCharCode(65 + index) : `W${index + 1}`)
 
 /** A new wall: the next letter, the previous wall's height, a normal corner. Length is left for the tape. */
 export const newWall = (index: number, previous: WallValues | undefined) =>
-  ({ id: null, name: wallLetter(index), lengthMm: null, heightMm: previous?.heightMm ?? null, cornerDegrees: 90, openings: [] }) as unknown as WallValues
+  ({ id: null, name: wallLetter(index), lengthMm: null, heightMm: previous?.heightMm ?? null, cornerDegrees: 90, openings: [], units: [] }) as unknown as WallValues
 
 export const newOpening = () =>
   ({ id: null, type: 'Door', name: '', fromLeftMm: null, widthMm: null, fromFloorMm: 0, heightMm: null }) as unknown as OpeningValues
@@ -64,7 +140,9 @@ export function toValues(design: ShopDesign | null, showroomId: number | null): 
       heightMm: w.heightMm,
       cornerDegrees: w.cornerDegrees,
       openings: w.openings.map((o) => ({ ...o, name: o.name ?? '' })),
+      units: w.units.map(unitValues),
     })),
+    freeUnits: (design?.freeUnits ?? []).map(unitValues),
   }
 }
 
@@ -75,7 +153,8 @@ export function toInput(v: SiteDesignValues, party: { customerId: number | null;
     floorName: v.floorName.trim(),
     assignedToId: v.assignedToId ? Number(v.assignedToId) : null,
     notes: v.notes.trim() || null,
-    walls: v.walls.map((w) => ({ ...w, name: w.name.trim(), openings: w.openings.map((o) => ({ ...o, name: o.name.trim() || null })) })),
+    walls: v.walls.map((w) => ({ ...w, name: w.name.trim(), openings: w.openings.map((o) => ({ ...o, name: o.name.trim() || null })), units: w.units.map(unitInput) })),
+    freeUnits: v.freeUnits.map(unitInput),
     version,
   }
 }
@@ -83,3 +162,17 @@ export function toInput(v: SiteDesignValues, party: { customerId: number | null;
 /** Server field key ("walls[0].openings[1]" or "Walls[0].LengthMm") → form path ("walls.0.openings.1"). */
 export const formPath = (key: string) =>
   key.replace(/\[(\d+)\]/g, '.$1').split('.').map((part) => part.charAt(0).toLowerCase() + part.slice(1)).join('.')
+
+/** Form values (numbers may be null while typing) → plain numbers for the maths. */
+export function numeric(u: UnitValues) {
+  return {
+    ...u,
+    fromLeftMm: Number(u.fromLeftMm) || 0,
+    widthMm: Number(u.widthMm) || 0,
+    depthMm: Number(u.depthMm) || 0,
+    pillarAfterMm: Number(u.pillarAfterMm) || 0,
+    xMm: Number(u.xMm) || 0,
+    yMm: Number(u.yMm) || 0,
+    rotationDegrees: Number(u.rotationDegrees) || 0,
+  }
+}

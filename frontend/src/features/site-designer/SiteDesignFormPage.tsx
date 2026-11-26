@@ -5,20 +5,23 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import {
-  Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, Notice, NumberInput, PageHeader, SaveBar, Select, State, Textarea,
-  useToast,
+  Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, Notice, NumberInput, PageHeader, SaveBar, Select, State, Tabs, TabsContent,
+  TabsList, TabsTrigger, Textarea, useToast,
 } from '../../shared/ui'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
+import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import { getCustomer } from '../crm/customersApi'
 import { getLead, LEADS_KEY } from '../crm/leadsApi'
 import { PartyPicker } from '../quotations/QuotationFormPage'
 import { FloorPlan } from './plan/FloorPlan'
+import { planUnits } from './plan/units'
+import { UnitsPanel } from './UnitsPanel'
 import {
   createSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, OPENING_TYPES, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
   updateSiteDesign, type ShopDesign, type ShopDesignOptions,
 } from './siteDesignsApi'
-import { formPath, newOpening, newWall, siteDesignSchema, toInput, toNumber, toValues, type SiteDesignValues } from './siteDesignSchema'
+import { formPath, newOpening, newWall, numeric, siteDesignSchema, toInput, toNumber, toValues, type SiteDesignValues } from './siteDesignSchema'
 import styles from './SiteDesigns.module.css'
 
 interface Party {
@@ -31,7 +34,8 @@ interface Party {
 
 /**
  * New shop design (/site-designs/new, optionally ?customerId= or ?leadId=) or edit the working revision
- * (/site-designs/:id/edit). Decided 26 Nov 2026: the walls table on the left, the plan on the right, redrawn as you type.
+ * (/site-designs/:id/edit). Decided 26 Nov 2026: the walls table on the left, the plan on the right, redrawn as you type;
+ * a Units tab beside the walls (task D.3) with the same plan, where free-standing units can be dragged.
  */
 export function SiteDesignFormPage() {
   const { id } = useParams()
@@ -101,12 +105,15 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [problem, setProblem] = useState<string | null>(null)
+  const [tab, setTab] = useState('walls')
+  const [removing, setRemoving] = useState<number | null>(null)
   const form = useForm<SiteDesignValues>({
     resolver: zodResolver(siteDesignSchema),
     defaultValues: toValues(design, party.showrooms[0]?.id ?? null),
   })
   const walls = useFieldArray({ control: form.control, name: 'walls', keyName: 'key' })
   const watched = useWatch({ control: form.control, name: 'walls' })
+  const watchedFree = useWatch({ control: form.control, name: 'freeUnits' })
   const e = form.formState.errors
   const dirty = form.formState.isDirty
 
@@ -139,6 +146,10 @@ function DesignForm({ design, party, options, onChangeParty }: {
     cornerDegrees: Number(w.cornerDegrees) || 90,
     openings: (w.openings ?? []).map((o) => ({ type: o.type ?? '', name: o.name || null, fromLeftMm: Number(o.fromLeftMm) || 0, widthMm: Number(o.widthMm) || 0 })),
   }))
+  const wallUnits = (watched ?? []).map((w) => (w.units ?? []).map(numeric))
+  const freeUnits = (watchedFree ?? []).map(numeric)
+  const { layout, shapes } = planUnits(plan.map((w, i) => ({ ...w, units: wallUnits[i]! })), freeUnits, options.unitTypes)
+  const unitsOnWall = (i: number) => form.getValues(`walls.${i}.units`)?.length ?? 0
 
   return (
     <>
@@ -150,7 +161,16 @@ function DesignForm({ design, party, options, onChangeParty }: {
         ]}
       />
       <PageHeader title={design ? `Edit ${designNo(design)}` : 'New shop design'} description={`${party.code} · ${party.name}`} />
-      <form onSubmit={form.handleSubmit(save)} noValidate>
+      <form
+        onSubmit={form.handleSubmit(save, (errors) => {
+          // Show the tab with the problem: units' errors are on the Units tab, the rest on Walls.
+          const unitErrors = !!errors.freeUnits || (Array.isArray(errors.walls) && errors.walls.some((w) => w?.units))
+          const wallErrors = Array.isArray(errors.walls) && errors.walls.some((w) => w && Object.keys(w).some((k) => k !== 'units'))
+          if (unitErrors && !wallErrors) setTab('units')
+          else if (wallErrors) setTab('walls')
+        })}
+        noValidate
+      >
         <LeaveGuard when={dirty && !form.formState.isSubmitSuccessful} />
         <div className={styles.formCards}>
           {problem && <Notice tone="bad">{problem}</Notice>}
@@ -193,42 +213,68 @@ function DesignForm({ design, party, options, onChangeParty }: {
 
           <div className={styles.planLayout}>
             <Card>
-              <CardHeader title="Walls" />
               <CardBody>
-                <p className={styles.meta}>
-                  Go round the room in order, the shop front too. Corner = the angle inside the room to the next wall: 90 for a normal corner,
-                  270 where it sticks into the room.
-                </p>
-                {typeof e.walls?.message === 'string' && <Notice tone="bad">{e.walls.message}</Notice>}
-                <ol className={styles.walls}>
-                  {walls.fields.map((row, i) => (
-                    <WallRow
-                      key={row.key}
-                      form={form}
-                      index={i}
-                      count={walls.fields.length}
-                      onMove={(to) => walls.move(i, to)}
-                      onRemove={() => walls.remove(i)}
-                    />
-                  ))}
-                </ol>
-                <div className={styles.addRow}>
-                  <Button variant="secondary" icon={<Plus />} onClick={() => walls.append(newWall(walls.fields.length, form.getValues(`walls.${walls.fields.length - 1}`)))}>
-                    Add wall
-                  </Button>
-                </div>
+                <Tabs value={tab} onValueChange={setTab}>
+                  <TabsList aria-label="Shop design editor">
+                    <TabsTrigger value="walls">Walls & openings</TabsTrigger>
+                    <TabsTrigger value="units">Units</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="walls">
+                    <p className={styles.meta}>
+                      Go round the room in order, the shop front too. Corner = the angle inside the room to the next wall: 90 for a normal corner,
+                      270 where it sticks into the room.
+                    </p>
+                    {typeof e.walls?.message === 'string' && <Notice tone="bad">{e.walls.message}</Notice>}
+                    <ol className={styles.walls}>
+                      {walls.fields.map((row, i) => (
+                        <WallRow
+                          key={row.key}
+                          form={form}
+                          index={i}
+                          count={walls.fields.length}
+                          onMove={(to) => walls.move(i, to)}
+                          onRemove={() => (unitsOnWall(i) > 0 ? setRemoving(i) : walls.remove(i))}
+                        />
+                      ))}
+                    </ol>
+                    <div className={styles.addRow}>
+                      <Button variant="secondary" icon={<Plus />} onClick={() => walls.append(newWall(walls.fields.length, form.getValues(`walls.${walls.fields.length - 1}`)))}>
+                        Add wall
+                      </Button>
+                    </div>
+                  </TabsContent>
+                  <TabsContent value="units">
+                    <UnitsPanel form={form} unitTypes={options.unitTypes} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }} />
+                  </TabsContent>
+                </Tabs>
               </CardBody>
             </Card>
             <div className={styles.planSide}>
               <Card>
                 <CardHeader title="Floor plan" />
                 <CardBody>
-                  <FloorPlan walls={plan} />
+                  <FloorPlan
+                    walls={plan}
+                    units={shapes}
+                    onMoveFree={(j, x, y) => {
+                      form.setValue(`freeUnits.${j}.xMm`, x, { shouldDirty: true })
+                      form.setValue(`freeUnits.${j}.yMm`, y, { shouldDirty: true })
+                    }}
+                  />
                 </CardBody>
               </Card>
             </div>
           </div>
         </div>
+        {removing !== null && (
+          <ConfirmDelete
+            title={`Remove ${form.getValues(`walls.${removing}.name`) || 'this wall'}?`}
+            description={`It has ${unitsOnWall(removing)} units. The wall and its units are removed when you save the design.`}
+            action="Remove wall and units"
+            onConfirm={async () => walls.remove(removing)}
+            onClose={() => setRemoving(null)}
+          />
+        )}
         <SaveBar
           dirty={dirty || !design}
           saving={form.formState.isSubmitting}

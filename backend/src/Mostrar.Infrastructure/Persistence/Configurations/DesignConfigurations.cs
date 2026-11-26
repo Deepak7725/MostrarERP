@@ -127,3 +127,19 @@ internal sealed class ShopOpeningConfiguration : IEntityTypeConfiguration<ShopOp
         builder.HasIndex(x => x.ShopWallId);
     }
 }
+
+internal sealed class ShopUnitConfiguration : IEntityTypeConfiguration<ShopUnit>
+{
+    public void Configure(EntityTypeBuilder<ShopUnit> builder)
+    {
+        builder.Property(x => x.Name).HasMaxLength(ShopUnit.NameMaxLength).IsRequired();
+        builder.Property(x => x.Code).HasMaxLength(ShopUnit.CodeMaxLength);
+        builder.Property(x => x.ShelfHeights).HasMaxLength(200).IsRequired();
+        builder.HasOne<ShopDesign>().WithMany().HasForeignKey(x => x.ShopDesignId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ShopWall>().WithMany().HasForeignKey(x => x.ShopWallId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<UnitType>().WithMany().HasForeignKey(x => x.UnitTypeId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.ShopDesignId);
+        builder.HasIndex(x => x.ShopWallId);
+        builder.HasIndex(x => x.UnitTypeId);
+    }
+}

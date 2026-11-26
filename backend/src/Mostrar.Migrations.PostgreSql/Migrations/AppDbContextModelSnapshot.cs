@@ -1201,6 +1201,120 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.ToTable("ShopOpenings");
                 });
 
+            modelBuilder.Entity("Mostrar.Domain.Design.ShopUnit", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("BaseHeightMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BoardCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("BoardLengthMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("BoardWidthMm")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("CreatedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("DeletedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("DepthMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FromLeftMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GlassHeightMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("HeightMm")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("PillarAfterMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RotationDegrees")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ShelfHeights")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<long>("ShopDesignId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("ShopWallId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("UnitTypeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("UpdatedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WidthMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("XMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("YMm")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("ShopDesignId");
+
+                    b.HasIndex("ShopWallId");
+
+                    b.HasIndex("UnitTypeId");
+
+                    b.ToTable("ShopUnits");
+                });
+
             modelBuilder.Entity("Mostrar.Domain.Design.ShopWall", b =>
                 {
                     b.Property<long>("Id")
@@ -3817,6 +3931,32 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.HasOne("Mostrar.Domain.Design.ShopWall", null)
                         .WithMany()
                         .HasForeignKey("ShopWallId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Mostrar.Domain.Design.ShopUnit", b =>
+                {
+                    b.HasOne("Mostrar.Domain.Organisation.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mostrar.Domain.Design.ShopDesign", null)
+                        .WithMany()
+                        .HasForeignKey("ShopDesignId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mostrar.Domain.Design.ShopWall", null)
+                        .WithMany()
+                        .HasForeignKey("ShopWallId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Mostrar.Domain.Design.UnitType", null)
+                        .WithMany()
+                        .HasForeignKey("UnitTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

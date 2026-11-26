@@ -1,5 +1,7 @@
+import { useRef, useState, type PointerEvent } from 'react'
 import { Notice } from '../../../shared/ui'
-import { along, mm, outward, tracePlan } from './plan'
+import { along, mm, outward, tracePlan, type Point } from './plan'
+import { snap } from './units'
 import styles from './FloorPlan.module.css'
 
 export interface FloorPlanWall {
@@ -9,11 +11,30 @@ export interface FloorPlanWall {
   openings: { type: string; name: string | null; fromLeftMm: number; widthMm: number }[]
 }
 
+/** A unit drawn on the plan (task D.3). `freeIndex` makes it draggable (free-standing units). */
+export interface FloorPlanUnit {
+  key: string
+  corners: Point[]
+  colour: string
+  label: string
+  title: string
+  warn: boolean
+  freeIndex?: number
+}
+
 /**
  * The 2D floor plan, drawn to scale from the walls (task D.2, design §5.9: thin ink lines, gold wall names, mm in mono).
  * Openings are gold marks on their wall; a room that does not close shows the gap as a dashed red line and a warning.
+ * Units (task D.3) are filled in their unit type's colour with their code; units with a warning get a red outline.
+ * With `onMoveFree`, free-standing units can be dragged (10 mm steps; x, y and angle can also be typed).
  */
-export function FloorPlan({ walls }: { walls: FloorPlanWall[] }) {
+export function FloorPlan({ walls, units = [], onMoveFree }: {
+  walls: FloorPlanWall[]
+  units?: FloorPlanUnit[]
+  onMoveFree?: (index: number, xMm: number, yMm: number) => void
+}) {
+  const svg = useRef<SVGSVGElement>(null)
+  const [drag, setDrag] = useState<{ index: number; dx: number; dy: number } | null>(null)
   const plan = tracePlan(walls)
   if (walls.length === 0) return <p className={styles.empty}>Add the walls to see the plan.</p>
 
@@ -25,11 +46,21 @@ export function FloorPlan({ walls }: { walls: FloorPlanWall[] }) {
   const first = plan.points[0]!
   const last = plan.points[plan.points.length - 1]!
   const bar = scaleBar(span)
+  const toPlan = (e: PointerEvent) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse())
+  const centre = (c: Point[]) => ({ x: c.reduce((s, p) => s + p.x, 0) / c.length, y: c.reduce((s, p) => s + p.y, 0) / c.length })
 
   return (
     <div className={styles.wrap}>
       <svg
+        ref={svg}
         className={styles.plan}
+        onPointerMove={(e) => {
+          if (!drag || !onMoveFree) return
+          const p = toPlan(e)
+          onMoveFree(drag.index, snap(p.x - drag.dx), snap(p.y - drag.dy))
+        }}
+        onPointerUp={() => setDrag(null)}
+        onPointerCancel={() => setDrag(null)}
         viewBox={viewBox}
         role="img"
         aria-label={`Floor plan with ${walls.length} walls. ${plan.closes ? 'The room closes.' : `Gap of ${mm(plan.gapMm)}.`}`}
@@ -58,6 +89,28 @@ export function FloorPlan({ walls }: { walls: FloorPlanWall[] }) {
               })}
               <text className={styles.name} style={anchor} x={label.x} y={label.y - font * 0.6} fontSize={font}>{wall.name || `Wall ${i + 1}`}</text>
               <text className={styles.size} style={anchor} x={label.x} y={label.y + font * 0.7} fontSize={font * 0.85}>{mm(wall.lengthMm || 0)}</text>
+            </g>
+          )
+        })}
+        {units.map((u) => {
+          const c = centre(u.corners)
+          const movable = onMoveFree && u.freeIndex !== undefined
+          return (
+            <g key={u.key}>
+              <polygon
+                className={`${styles.unit} ${u.warn ? styles.unitWarn : ''} ${movable ? styles.movable : ''}`}
+                points={u.corners.map((p) => `${p.x},${p.y}`).join(' ')}
+                style={{ fill: u.colour }}
+                onPointerDown={(e) => {
+                  if (!movable) return
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  const p = toPlan(e)
+                  setDrag({ index: u.freeIndex!, dx: p.x - c.x, dy: p.y - c.y })
+                }}
+              >
+                <title>{u.title}</title>
+              </polygon>
+              <text className={styles.unitLabel} x={c.x} y={c.y} fontSize={font * 0.7}>{u.label}</text>
             </g>
           )
         })}

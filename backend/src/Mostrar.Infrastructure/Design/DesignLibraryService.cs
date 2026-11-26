@@ -215,8 +215,12 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
 
     public async Task DeleteUnitTypeAsync(long id, CancellationToken cancellationToken)
     {
-        // shortcut: unit types are free to delete until shop designs (D.2) use them; add a usage check then.
         var unit = await db.UnitTypes.SingleOrDefaultAsync(u => u.Id == id, cancellationToken).ConfigureAwait(false) ?? throw NotFound("unit type");
+        if (await db.ShopUnits.AnyAsync(u => u.UnitTypeId == id, cancellationToken).ConfigureAwait(false))
+        {
+            throw new BusinessRuleException("Shop designs use this unit type, so it cannot be deleted. Switch it off instead.");
+        }
+
         db.UnitTypes.Remove(unit);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }

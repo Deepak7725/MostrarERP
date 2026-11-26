@@ -51,6 +51,37 @@ internal static partial class DesignRules
     public static int Mm(int value, int min, string paramName) =>
         value < min || value > MaxMm ? throw new ArgumentException($"Enter {min} to {MaxMm:N0} mm.", paramName) : value;
 
+    /// <summary>The size rules a unit type and a unit share: base below the top, base + glass within the unit, shelves low to high.</summary>
+    public static void UnitSizes(int widthMm, int heightMm, int depthMm, int baseHeightMm, int glassHeightMm, IReadOnlyList<int> shelfHeights, int maxShelves)
+    {
+        ArgumentNullException.ThrowIfNull(shelfHeights);
+        Mm(widthMm, 1, nameof(widthMm));
+        Mm(heightMm, 1, nameof(heightMm));
+        Mm(depthMm, 1, nameof(depthMm));
+        if (baseHeightMm < 0 || baseHeightMm >= heightMm)
+        {
+            throw new ArgumentException("The base must be lower than the unit.", nameof(baseHeightMm));
+        }
+
+        if (glassHeightMm < 0 || baseHeightMm + glassHeightMm > heightMm)
+        {
+            throw new ArgumentException("Base and glass together cannot be taller than the unit.", nameof(glassHeightMm));
+        }
+
+        if (shelfHeights.Count > maxShelves)
+        {
+            throw new ArgumentException($"At most {maxShelves} shelves.", nameof(shelfHeights));
+        }
+
+        for (var i = 0; i < shelfHeights.Count; i++)
+        {
+            if (shelfHeights[i] < 1 || shelfHeights[i] >= heightMm - baseHeightMm || (i > 0 && shelfHeights[i] <= shelfHeights[i - 1]))
+            {
+                throw new ArgumentException("Shelf heights go from low to high, above the base and below the top.", nameof(shelfHeights));
+            }
+        }
+    }
+
     [GeneratedRegex("^#[0-9A-F]{6}$", RegexOptions.CultureInvariant)]
     private static partial Regex HexPattern();
 }
@@ -272,33 +303,7 @@ public class UnitType : CompanyEntity
 
     public void Update(string name, int widthMm, int heightMm, int depthMm, int baseHeightMm, int glassHeightMm, IReadOnlyList<int> shelfHeights, string planColour)
     {
-        ArgumentNullException.ThrowIfNull(shelfHeights);
-        DesignRules.Mm(widthMm, 1, nameof(widthMm));
-        DesignRules.Mm(heightMm, 1, nameof(heightMm));
-        DesignRules.Mm(depthMm, 1, nameof(depthMm));
-        if (baseHeightMm < 0 || baseHeightMm >= heightMm)
-        {
-            throw new ArgumentException("The base must be lower than the unit.", nameof(baseHeightMm));
-        }
-
-        if (glassHeightMm < 0 || baseHeightMm + glassHeightMm > heightMm)
-        {
-            throw new ArgumentException("Base and glass together cannot be taller than the unit.", nameof(glassHeightMm));
-        }
-
-        if (shelfHeights.Count > MaxShelves)
-        {
-            throw new ArgumentException($"At most {MaxShelves} shelves.", nameof(shelfHeights));
-        }
-
-        for (var i = 0; i < shelfHeights.Count; i++)
-        {
-            if (shelfHeights[i] < 1 || shelfHeights[i] >= heightMm - baseHeightMm || (i > 0 && shelfHeights[i] <= shelfHeights[i - 1]))
-            {
-                throw new ArgumentException("Shelf heights go from low to high, above the base and below the top.", nameof(shelfHeights));
-            }
-        }
-
+        DesignRules.UnitSizes(widthMm, heightMm, depthMm, baseHeightMm, glassHeightMm, shelfHeights, MaxShelves);
         Name = TextRules.Required(name, NameMaxLength, nameof(name));
         WidthMm = widthMm;
         HeightMm = heightMm;

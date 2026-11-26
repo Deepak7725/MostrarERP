@@ -87,6 +87,8 @@ The salesperson can save at any step and continue later from the office. Every s
 
 *Decided 26 Nov 2026 (task D.2):* the walls go all the way round the room, and the **shop front is a wall too** (the Entrance is an opening on it). The angle typed for each wall is the **corner inside the room** to the next wall (90 = normal, 270 = sticks into the room). The plan warns "the room does not close" when the last wall ends **more than 50 mm** from the first corner (a warning only; it still saves). The walls table and the plan sit side by side and the plan redraws as you type. **New revision** copies the walls and openings into the next letter (same number); the older one becomes Superseded and is locked; only the Owner deletes, and only the newest revision. A design starts from the Site designs list or the **Shop designs** tab of a lead or Customer 360; the first design of a New or Contacted lead moves it to Requirement taken.
 
+*Decided 26 Nov 2026 (task D.3):* **Fill wall** fills each free stretch between openings on its own, with pillars **only between units** (none at the ends), and shows the **left-over mm**, which the salesperson uses up by widening a unit by hand; filling a wall that has units asks before replacing them. Changing a unit's width or pillar moves the units after it in the same stretch. Units are edited on a **Units tab** beside Walls & openings, with the same live plan. Free-standing units are dragged on the plan (10 mm steps) or typed (x, y, angle); turn buttons step 15°, any angle can be typed. Overlaps, units over an opening and units past the wall end are **warnings only**. Codes: the first letter of the unit type and the next number for that letter (editable). Removing a wall asks first and removes its units. **Boards are allowed on any unit.** Backdrop and finishes per unit come with the theme in D.4.
+
 ## 4. Records
 
 All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the room's first corner.
@@ -119,9 +121,9 @@ All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the 
 | Placement\* | **On a wall** (wall + from-left) **or** **free-standing** (x, y, rotation on the floor plan) |
 | Width\*, Height\*, Depth\* | Starting values come from the unit type |
 | Base height, Glass height, Shelf heights | The 3D view uses these. Shelf heights are a list measured from the base. |
-| Backdrop | From the backdrop library, or the theme default |
-| Boards | For counters and niches that hold display boards (like "2 boards x 4 props" on the CMR sheet): number of boards and board size, for example 2 × (572 × 559 mm, the CMR 22.5″ × 22″ board) |
-| Finishes | Cabinet, shelf, pillar, glass tint and board finish, each from the palette; blank = the theme |
+| Backdrop | From the backdrop library, or the theme default. *Added in D.4 with the theme.* |
+| Boards | For units that hold display boards (any unit type, decided in D.3) (like "2 boards x 4 props" on the CMR sheet): number of boards and board size, for example 2 × (572 × 559 mm, the CMR 22.5″ × 22″ board) |
+| Finishes | Cabinet, shelf, pillar, glass tint and board finish, each from the palette; blank = the theme. *Added in D.4.* |
 | Pillar after | Width of the pillar or gap after this unit (for example 42) |
 
 **Placement** (a prop in a unit)

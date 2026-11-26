@@ -14,9 +14,10 @@ import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import { FloorPlan } from './plan/FloorPlan'
 import { mm } from './plan/plan'
+import { planUnits } from './plan/units'
 import {
   deleteSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, newSiteDesignRevision, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
-  STATUS_BADGE, statusName, type ShopWall,
+  STATUS_BADGE, statusName, type ShopUnit, type ShopWall,
 } from './siteDesignsApi'
 import styles from './SiteDesigns.module.css'
 
@@ -85,6 +86,34 @@ export function SiteDesignPage() {
     { id: 'corner', header: 'Corner', align: 'end', cell: (w) => <span className={styles.num}>{w.cornerDegrees}°</span> },
   ]
 
+  const unitTypes = options?.unitTypes ?? []
+  const { layout, shapes } = planUnits(d.walls, d.freeUnits, unitTypes)
+  const unitRows = [
+    ...d.walls.flatMap((w, i) => w.units.map((u, j) => ({ ...u, where: `${w.name} · ${mm(u.fromLeftMm)} from left`, warn: layout.wallWarnings[i]![j]! }))),
+    ...d.freeUnits.map((u, j) => ({ ...u, where: `Free · ${u.xMm}, ${u.yMm} · ${u.rotationDegrees}°`, warn: layout.freeWarnings[j]! })),
+  ]
+  const typeLabel = (u: ShopUnit) => {
+    const name = unitTypes.find((t) => t.id === u.unitTypeId)?.name
+    return name && name !== u.name ? `${name} · ` : ''
+  }
+  const unitColumns: Column<ShopUnit & { where: string; warn: string[] }>[] = [
+    {
+      id: 'name',
+      header: 'Unit',
+      primary: true,
+      cell: (u) => (
+        <span className={styles.person}>
+          <strong>{u.code ? `${u.code} · ` : ''}{u.name}</strong>
+          <span className={styles.meta}>{typeLabel(u)}{u.where}</span>
+          {u.warn.length > 0 && <span className={styles.rowError}>{u.warn.join(' ')}</span>}
+        </span>
+      ),
+    },
+    { id: 'size', header: 'W × D × H', align: 'end', cell: (u) => <span className={styles.num}>{u.widthMm} × {u.depthMm} × {u.heightMm}</span> },
+    { id: 'pillar', header: 'Pillar', align: 'end', cell: (u) => <span className={styles.num}>{u.pillarAfterMm || '—'}</span> },
+    { id: 'boards', header: 'Boards', align: 'end', cell: (u) => <span className={styles.num}>{u.boardCount ? `${u.boardCount} × ${u.boardLengthMm} × ${u.boardWidthMm}` : '—'}</span> },
+  ]
+
   return (
     <>
       <Breadcrumbs items={[{ label: 'Site designs', to: '/site-designs' }, { label: designNo(d) }]} />
@@ -98,7 +127,7 @@ export function SiteDesignPage() {
         description={`${d.partyName} · ${d.floorName}`}
         actions={
           <>
-            {d.canEdit && <Button variant="primary" icon={<Pencil />} onClick={() => void navigate(`/site-designs/${d.id}/edit`)}>Edit walls</Button>}
+            {d.canEdit && <Button variant="primary" icon={<Pencil />} onClick={() => void navigate(`/site-designs/${d.id}/edit`)}>Edit design</Button>}
             {d.canRevise && <Button variant="secondary" icon={<CopyPlus />} loading={busy} onClick={() => void revise()}>New revision</Button>}
             {d.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>}
           </>
@@ -116,14 +145,21 @@ export function SiteDesignPage() {
               <Card>
                 <CardHeader title="Floor plan" />
                 <CardBody>
-                  <FloorPlan walls={d.walls} />
+                  <FloorPlan walls={d.walls} units={shapes} />
                 </CardBody>
               </Card>
               <Card>
                 <CardHeader title="Walls" />
                 <CardBody>
                   <DataTable caption="Walls" columns={columns} data={d.walls} getRowId={(w) => String(w.id)}
-                    empty={<State title="No walls yet" description={d.canEdit ? 'Use Edit walls to enter them in mm.' : undefined} />} />
+                    empty={<State title="No walls yet" description={d.canEdit ? 'Use Edit design to enter them in mm.' : undefined} />} />
+                </CardBody>
+              </Card>
+              <Card>
+                <CardHeader title={`Units (${unitRows.length})`} />
+                <CardBody>
+                  <DataTable caption="Units" columns={unitColumns} data={unitRows} getRowId={(u) => String(u.id)}
+                    empty={<State title="No units yet" description={d.canEdit ? 'Use Edit design, then the Units tab and Fill wall.' : undefined} />} />
                 </CardBody>
               </Card>
               <Card>

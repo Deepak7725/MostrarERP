@@ -70,3 +70,33 @@
   background: var(--sunken);
   border-radius: var(--radius-md);
 }
+
+/* Units (task D.3): filled in the unit type's colour (data, set inline), ink outline; red outline when something is wrong. */
+.unit {
+  fill-opacity: 0.45;
+  stroke: var(--ink-2);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.unitWarn {
+  stroke: var(--bad);
+  stroke-width: 2.5px;
+}
+
+.movable {
+  cursor: grab;
+  touch-action: none;
+}
+
+.movable:active {
+  cursor: grabbing;
+}
+
+.unitLabel {
+  fill: var(--ink);
+  font-family: var(--font-mono);
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+}
