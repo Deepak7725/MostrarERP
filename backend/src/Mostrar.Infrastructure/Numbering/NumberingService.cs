@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Mostrar.Application.Abstractions;
 using Mostrar.Application.Errors;
 using Mostrar.Application.Numbering;
@@ -26,7 +27,7 @@ public sealed class NumberingService(AppDbContext db, ICurrentUser currentUser, 
         var series = await LoadSeriesAsync(documentType, cancellationToken).ConfigureAwait(false);
         if (series is null)
         {
-            await EnsureInOwnContextAsync(documentType, null, cancellationToken).ConfigureAwait(false);
+            await EnsureInSameTransactionAsync(documentType, null, cancellationToken).ConfigureAwait(false);
             series = await LoadSeriesAsync(documentType, cancellationToken).ConfigureAwait(false)
                 ?? throw new InvalidOperationException("The numbering series could not be created.");
         }
@@ -40,8 +41,8 @@ public sealed class NumberingService(AppDbContext db, ICurrentUser currentUser, 
         var sequence = await RaiseAsync(documentType, counterBranch, cancellationToken).ConfigureAwait(false);
         if (sequence is null)
         {
-            // A branch added after the counters were made: create its counter (in a separate, short transaction), then retry.
-            await EnsureInOwnContextAsync(documentType, counterBranch, cancellationToken).ConfigureAwait(false);
+            // A branch added after the counters were made: create its counter (in the same transaction), then retry.
+            await EnsureInSameTransactionAsync(documentType, counterBranch, cancellationToken).ConfigureAwait(false);
             sequence = await RaiseAsync(documentType, counterBranch, cancellationToken).ConfigureAwait(false)
                 ?? throw new BusinessRuleException("That branch was not found.");
         }
@@ -83,14 +84,18 @@ public sealed class NumberingService(AppDbContext db, ICurrentUser currentUser, 
     }
 
     /// <summary>
-    /// Creates a missing series or counter with a second DbContext (own connection, own short transaction), so the
-    /// caller's pending changes are not saved early. It never reads counter rows, so it cannot wait on a counter
-    /// that the caller's own transaction has locked.
+    /// Creates a missing series or counter with a second DbContext, so the caller's pending changes are not saved early.
+    /// It shares the caller's connection and transaction: a second connection would wait on locks held by other
+    /// callers while this caller keeps its own locks, a loop the database cannot see as a deadlock (50 saves at once
+    /// hung on SQL Server), and it doubled the connections (PostgreSQL ran out). A clash with a request creating the
+    /// same row is undone by EF's automatic savepoint, so the caller's transaction carries on.
     /// </summary>
-    private async Task EnsureInOwnContextAsync(DocumentType documentType, long? counterBranch, CancellationToken cancellationToken)
+    private async Task EnsureInSameTransactionAsync(DocumentType documentType, long? counterBranch, CancellationToken cancellationToken)
     {
         var options = (DbContextOptions<AppDbContext>)db.GetService<IDbContextOptions>();
         await using var own = new AppDbContext(options, currentUser, clock);
+        own.Database.SetDbConnection(db.Database.GetDbConnection());
+        await own.Database.UseTransactionAsync(db.Database.CurrentTransaction!.GetDbTransaction(), cancellationToken).ConfigureAwait(false);
         await NumberingDefaults.EnsureOneAsync(own, documentType, counterBranch, cancellationToken).ConfigureAwait(false);
     }
 
@@ -170,9 +175,10 @@ internal static class NumberingDefaults
         {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (DbUpdateException) when (db.Database.CurrentTransaction is null)
+        catch (DbUpdateException) when (db.Database.CurrentTransaction is null || db.Database.AutoSavepointsEnabled)
         {
             // Another request created the same rows at the same moment (unique index). Theirs are used.
+            // Inside a caller's transaction EF has already rolled back to its savepoint, so that transaction is still usable.
             foreach (var entry in db.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
             {
                 entry.State = EntityState.Detached;
