@@ -1,0 +1,84 @@
+using FluentValidation;
+using Microsoft.AspNetCore.Mvc;
+using Mostrar.Api.Auth;
+using Mostrar.Application;
+using Mostrar.Application.Design;
+using Mostrar.Application.Paging;
+using Mostrar.Application.Validation;
+using Mostrar.Domain.Identity;
+
+namespace Mostrar.Api.Controllers;
+
+/// <summary>Shop designs: walls, openings and revisions (task D.2, docs/06 §3–4). Data scope is applied by the service.</summary>
+[ApiController]
+[Route("api/site-designs")]
+public sealed class ShopDesignsController(IShopDesignService designs) : ControllerBase
+{
+    /// <param name="status">A status key, "current" (default: all but Superseded) or "all".</param>
+    [HttpGet]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.View)]
+    public Task<PagedResult<ShopDesignListItemDto>> List(
+        [FromQuery] PageRequest request,
+        [FromQuery] string? status,
+        [FromQuery] long? assignedToId,
+        [FromQuery] long? customerId,
+        [FromQuery] long? leadId,
+        CancellationToken cancellationToken) =>
+        designs.ListAsync(request, new ShopDesignListFilter(status, assignedToId, customerId, leadId), cancellationToken);
+
+    [HttpGet("export")]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.Export)]
+    public async Task<FileContentResult> Export(
+        [FromQuery] PageRequest request,
+        [FromQuery] string? status,
+        [FromQuery] long? assignedToId,
+        [FromQuery] long? customerId,
+        [FromQuery] long? leadId,
+        [FromQuery] string? columns,
+        CancellationToken cancellationToken)
+    {
+        var file = await designs.ExportAsync(request, new ShopDesignListFilter(status, assignedToId, customerId, leadId), columns, cancellationToken);
+        return File(file.Content, Application.Exporting.ExportFile.ContentType, file.FileName);
+    }
+
+    [HttpGet("options")]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.View)]
+    public Task<ShopDesignOptionsDto> Options(CancellationToken cancellationToken) => designs.OptionsAsync(cancellationToken);
+
+    [HttpGet("{id:long}")]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.View)]
+    public Task<ShopDesignDto> Get(long id, CancellationToken cancellationToken) => designs.GetAsync(id, cancellationToken);
+
+    [HttpPost]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.Create)]
+    public async Task<ShopDesignDto> Create(SaveShopDesignRequest request, [FromServices] IValidator<SaveShopDesignRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await designs.CreateAsync(request, cancellationToken);
+    }
+
+    [HttpPut("{id:long}")]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.Edit)]
+    public async Task<ShopDesignDto> Update(long id, SaveShopDesignRequest request, [FromServices] IValidator<SaveShopDesignRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await designs.UpdateAsync(id, request, cancellationToken);
+    }
+
+    /// <summary>Copies this revision into the next letter and returns the new one.</summary>
+    [HttpPost("{id:long}/new-revision")]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.Edit)]
+    public async Task<ShopDesignDto> NewRevision(long id, ShopDesignActionRequest request, [FromServices] IValidator<ShopDesignActionRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await designs.NewRevisionAsync(id, request, cancellationToken);
+    }
+
+    [HttpDelete("{id:long}")]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.Delete)]
+    public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)
+    {
+        await designs.DeleteAsync(id, cancellationToken);
+        return NoContent();
+    }
+}

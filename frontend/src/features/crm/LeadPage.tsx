@@ -15,6 +15,7 @@ import { SCREENS, usePermission } from '../auth/permissions'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { FollowUpDoneDialog } from './FollowUpDoneDialog'
 import { PartyQuotations } from '../quotations/QuotationsPage'
+import { PartySiteDesigns } from '../site-designer/SiteDesignsPage'
 import { saveProblem } from '../settings/saveProblem'
 import {
   changeLeadStatus, deleteLead, getLead, getLeadOptions, LEAD_OPTIONS_KEY, leadKey, LEADS_KEY, STATUS_BADGE, statusName, todayIst,
@@ -36,6 +37,7 @@ export function LeadPage() {
   const [followingUp, setFollowingUp] = useState(false)
   const canFollowUp = usePermission(SCREENS.followUps, 'edit')
   const canSeeQuotations = usePermission(SCREENS.quotations, 'view')
+  const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
   const { data: lead, isError } = useQuery({ queryKey: leadKey(id), queryFn: ({ signal }) => getLead(id, signal) })
   const { data: options } = useQuery({ queryKey: LEAD_OPTIONS_KEY, queryFn: ({ signal }) => getLeadOptions(signal) })
 
@@ -97,9 +99,15 @@ export function LeadPage() {
               <Tabs defaultValue="activity">
                 <TabsList aria-label="Lead">
                   <TabsTrigger value="activity">Activity</TabsTrigger>
+                  {canSeeDesigns && <TabsTrigger value="designs">Shop designs</TabsTrigger>}
                   {canSeeQuotations && <TabsTrigger value="quotations">Quotations</TabsTrigger>}
                   <TabsTrigger value="files">Attachments</TabsTrigger>
                 </TabsList>
+                {canSeeDesigns && (
+                  <TabsContent value="designs">
+                    <PartySiteDesigns leadId={lead.id} open={lead.status !== 'Won' && lead.status !== 'Lost'} />
+                  </TabsContent>
+                )}
                 {canSeeQuotations && (
                   <TabsContent value="quotations">
                     <PartyQuotations leadId={lead.id} open={lead.status !== 'Won' && lead.status !== 'Lost'} />

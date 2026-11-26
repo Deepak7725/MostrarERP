@@ -302,7 +302,7 @@ How the work flows: a few rules, the production stages, and your own names for s
 
 ![Status names](images/workflow-3-status-names.jpg)
 
-- Choose a record (Lead, Quotation, Design, Sales order, Job card, Purchase order, Invoice). Each status has a box with its standard name in grey.
+- Choose a record (Lead, Quotation, Design, Sales order, Job card, Purchase order, Invoice, Shop design). Each status has a box with its standard name in grey.
 - Type a new name (for example "Order received" instead of "Won"), then **Save status names**. Leave a box empty to keep the standard name.
 - Only the name shown changes. The steps and their order stay the same. Two statuses of one record can't have the same name.
 
@@ -610,7 +610,7 @@ Click **Change status** and pick the new one.
 - **Contacted**, **Requirement taken**, **Quoted** and **On hold** can be picked at any time, and a lead can go back to **New**.
 - **Lost** asks **why** (the reasons are in Settings → Lists). The follow-up date is cleared.
 - A Lost lead can be opened again; the app then asks for the next follow-up date.
-- **Won** is not picked by hand: it is set when the lead is converted to a customer (the **Convert to customer** button, chapter 14). Later, making the shop design and the quotation will move the lead to *Requirement taken* and *Quoted* by themselves.
+- **Won** is not picked by hand: it is set when the lead is converted to a customer (the **Convert to customer** button, chapter 14). Saving the lead's first **shop design** (chapter 18) moves a New or Contacted lead to *Requirement taken*, and sending its first quotation moves it to *Quoted*, by themselves.
 - Status names can be renamed in Settings → Workflow (for example "Requirement taken" → "Site visited").
 
 ### Delete a lead
@@ -697,7 +697,7 @@ Click **Add customer** on the list. It is the same form (business, billing addre
 
 - At the top: the customer code and whether it is **Active**. **Edit** changes the details. Untick **Active** in the form to switch a customer off; it is hidden from the lists, never deleted.
 - **Summary** on the right: the main contact (tap the mobile to call), GSTIN, PAN, billing address, salesperson, payment terms and who added it. **Notes** sit below.
-- **Contacts**, **Showrooms**, **Leads**, **Quotations**, **Activity** and **Attachments** are the tabs. Orders, invoices and payments will appear here as those parts of the app are built.
+- **Contacts**, **Showrooms**, **Leads**, **Shop designs**, **Quotations**, **Activity** and **Attachments** are the tabs. Orders, invoices and payments will appear here as those parts of the app are built.
 
 **Contacts.** Click **Add contact** (name, role, mobile, email). One contact is the **Primary** one: quotations and messages go to it. To change it, edit the other contact and tick **Primary contact**. The speech-bubble beside a mobile number opens WhatsApp to that number. A customer always keeps at least one contact.
 
@@ -929,8 +929,40 @@ A **prop** is a product size from **Products** that the designer places in units
 ### Extra charges
 Design charge, Transport, Installation, Packing and Site visit start at ₹0 with GST 18%: set your usual amounts. A charge can be a fixed **amount** or a **% of the items**. They are offered by **Add from list…** in the quotation editor (chapter 16), where the amount can still be changed for each customer.
 
+## 18. Site designs: measuring the shop
+
+The first step of the Site designer: in the customer's shop, type each wall in mm and the app draws the **floor plan to scale** while you type. Units, 3D, props and the quotation are added in the next tasks. **Sales → Site designs.** Salespeople see and change only their own designs; the Owner sees everyone's.
+
+![Site designs](images/site-designs-1-list.jpg)
+
+**Start a design**
+1. Open the lead (or customer), go to the **Shop designs** tab and tap **New shop design**. Or use **New shop design** on the Site designs list and pick the customer or lead.
+2. Type the **Floor**, for example *First floor*. For a customer you can pick the showroom.
+3. Saving the first design of a lead moves it to **Requirement taken** (if it was New or Contacted).
+
+**Type the walls**
+- **Add wall** for each wall, **in order around the room**, and include the **shop front** as a wall too. Walls are named A, B, C… to start with; change them to anything you like.
+- For each wall: **Length** and **Height** in mm, and the **Corner** to the next wall: the angle inside the room. **90** is a normal corner (it starts at 90), **270** is a corner that sticks into the room, **135** a slanted one.
+- The arrows move a wall up or down; the bin removes it.
+- **Add door, entrance, pillar…** under a wall adds an opening: Door, Entrance, Window, Pillar, Gap or Other, an optional name (*Waiting area*), mm **from the left end** of the wall (as you stand inside, facing it), the width, mm from the floor and the height (blank = full height). An opening must fit inside its wall and must not overlap another one on the same wall.
+
+![Typing the walls, with the plan beside them](images/site-designs-2-editor.jpg)
+
+**The plan**
+- The first wall starts at the black dot and runs to the right; the room is drawn going round clockwise. Wall names are in gold, lengths in mm, openings as gold marks, with a scale bar.
+- If the last wall does not end where the first one starts, the plan says **"The room does not close"** with the gap in mm and draws it as a red dashed line. Tape measurements are never exact, so a gap of up to **50 mm** still counts as closed. It is only a warning: you can save and fix it later.
+- **Save draft** keeps everything. You can come back from the office and continue.
+
+![A shop design](images/site-designs-3-design-page.jpg)
+
+**Revisions**
+- **New revision** copies the walls and openings into the next letter (Rev B, Rev C…) under the same number (SD/0001). The older revision is marked **Superseded** and can no longer be changed; the **Revisions** card links to each one.
+- The Site designs list shows the working revision of each design; pick **All revisions** to see the older ones too.
+- Only the Owner can **delete**, and only the newest revision. The one before it becomes the working revision again.
+- **Site photos** of the shop go in the tab of that name (photos or PDF, as on other pages).
+
 ## Coming next (added here as each task is built)
 
 | Task | What you will be able to do |
 |---|---|
-| D.2 – D.9 | Sales: the 3D Site designer in the customer's shop |
+| D.3 – D.9 | Sales: units, 3D view, props and the quotation in the Site designer |

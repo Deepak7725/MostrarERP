@@ -216,3 +216,32 @@ export function QuotationFormRoute() {
     </Suspense>
   )
 }
+
+/** Site designs (task D.2): list, one shop design and the walls editor, each loaded when opened. */
+const SiteDesigns = lazy(() => import('../features/site-designer/SiteDesignsPage').then((m) => ({ default: m.SiteDesignsPage })))
+const SiteDesign = lazy(() => import('../features/site-designer/SiteDesignPage').then((m) => ({ default: m.SiteDesignPage })))
+const SiteDesignForm = lazy(() => import('../features/site-designer/SiteDesignFormPage').then((m) => ({ default: m.SiteDesignFormPage })))
+
+export function SiteDesignsRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <SiteDesigns />
+    </Suspense>
+  )
+}
+
+export function SiteDesignRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <SiteDesign />
+    </Suspense>
+  )
+}
+
+export function SiteDesignFormRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <SiteDesignForm />
+    </Suspense>
+  )
+}

@@ -1,0 +1,93 @@
+import { Notice } from '../../../shared/ui'
+import { along, mm, outward, tracePlan } from './plan'
+import styles from './FloorPlan.module.css'
+
+export interface FloorPlanWall {
+  name: string
+  lengthMm: number
+  cornerDegrees: number
+  openings: { type: string; name: string | null; fromLeftMm: number; widthMm: number }[]
+}
+
+/**
+ * The 2D floor plan, drawn to scale from the walls (task D.2, design §5.9: thin ink lines, gold wall names, mm in mono).
+ * Openings are gold marks on their wall; a room that does not close shows the gap as a dashed red line and a warning.
+ */
+export function FloorPlan({ walls }: { walls: FloorPlanWall[] }) {
+  const plan = tracePlan(walls)
+  if (walls.length === 0) return <p className={styles.empty}>Add the walls to see the plan.</p>
+
+  const { minX, minY, maxX, maxY } = plan.bounds
+  const span = Math.max(maxX - minX, maxY - minY, 1000)
+  const font = span / 32
+  const pad = font * 6
+  const viewBox = [minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2].join(' ')
+  const first = plan.points[0]!
+  const last = plan.points[plan.points.length - 1]!
+  const bar = scaleBar(span)
+
+  return (
+    <div className={styles.wrap}>
+      <svg
+        className={styles.plan}
+        viewBox={viewBox}
+        role="img"
+        aria-label={`Floor plan with ${walls.length} walls. ${plan.closes ? 'The room closes.' : `Gap of ${mm(plan.gapMm)}.`}`}
+      >
+        {walls.map((wall, i) => {
+          const a = plan.points[i]!
+          const b = plan.points[i + 1]!
+          const out = outward(a, b)
+          const mid = along(a, b, wall.lengthMm / 2)
+          // Names sit outside the room: centred above or below a wall that runs across, beside one that runs up or down.
+          const side = Math.abs(out.x) > 0.7
+          const gap = side ? font * 0.8 : font * 2.2
+          const label = { x: mid.x + out.x * gap, y: mid.y + out.y * gap }
+          const anchor = { textAnchor: side ? (out.x < 0 ? 'end' : 'start') : 'middle' } as const
+          return (
+            <g key={i}>
+              <line className={styles.wall} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+              {wall.openings.map((o, j) => {
+                const s = along(a, b, o.fromLeftMm)
+                const e = along(a, b, o.fromLeftMm + o.widthMm)
+                return (
+                  <line key={j} className={styles.opening} x1={s.x} y1={s.y} x2={e.x} y2={e.y}>
+                    <title>{`${o.name ?? o.type}: ${mm(o.widthMm)}`}</title>
+                  </line>
+                )
+              })}
+              <text className={styles.name} style={anchor} x={label.x} y={label.y - font * 0.6} fontSize={font}>{wall.name || `Wall ${i + 1}`}</text>
+              <text className={styles.size} style={anchor} x={label.x} y={label.y + font * 0.7} fontSize={font * 0.85}>{mm(wall.lengthMm || 0)}</text>
+            </g>
+          )
+        })}
+        {!plan.closes && plan.gapMm > 0 && <line className={styles.gap} x1={last.x} y1={last.y} x2={first.x} y2={first.y} />}
+        <circle className={styles.start} cx={first.x} cy={first.y} r={font * 0.35}>
+          <title>Start of the first wall</title>
+        </circle>
+        <g transform={`translate(${minX - pad + font}, ${maxY + pad - font})`}>
+          <line className={styles.wall} x1={0} y1={0} x2={bar.mm} y2={0} />
+          <line className={styles.wall} x1={0} y1={-font * 0.4} x2={0} y2={font * 0.4} />
+          <line className={styles.wall} x1={bar.mm} y1={-font * 0.4} x2={bar.mm} y2={font * 0.4} />
+          <text className={styles.size} x={bar.mm / 2} y={-font * 0.7} fontSize={font * 0.8}>{bar.label}</text>
+        </g>
+      </svg>
+      {walls.length >= 3 &&
+        (plan.closes ? (
+          <p className={styles.ok}>The room closes{plan.gapMm > 0 ? ` (within ${mm(plan.gapMm)})` : ''}.</p>
+        ) : (
+          <Notice tone="warn">
+            The room does not close: the last wall ends {mm(plan.gapMm)} from the start of the first wall. Check the lengths and corner angles.
+          </Notice>
+        ))}
+    </div>
+  )
+}
+
+/** A round scale-bar length (1 m, 2 m, 5 m…) about a fifth of the drawing. */
+function scaleBar(span: number): { mm: number; label: string } {
+  const steps = [500, 1000, 2000, 5000, 10000, 20000]
+  const size = steps.find((s) => s >= span / 6) ?? 20000
+  return { mm: size, label: size < 1000 ? `${size} mm` : `${size / 1000} m` }
+}
+

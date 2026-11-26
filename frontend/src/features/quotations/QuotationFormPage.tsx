@@ -90,8 +90,21 @@ export function QuotationFormPage() {
   )
 }
 
-/** Step 1 of a new quotation: pick a customer or an open lead (decided 25 Nov 2026: either can be quoted). */
-function PartyPicker({ onPick }: { onPick: (p: { customerId: number | null; leadId: number | null }) => void }) {
+/**
+ * Step 1 of a new quotation or shop design: pick a customer or an open lead (decided 25 Nov 2026: either can be quoted).
+ * The wording defaults to the quotation's.
+ */
+export function PartyPicker({
+  onPick,
+  list = { label: 'Quotations', to: '/quotations' },
+  title = 'New quotation',
+  description = 'Who is it for? A lead can be quoted before it becomes a customer.',
+}: {
+  onPick: (p: { customerId: number | null; leadId: number | null }) => void
+  list?: { label: string; to: string }
+  title?: string
+  description?: string
+}) {
   const [kind, setKind] = useState<'customer' | 'lead'>('customer')
   const [text, setText] = useState('')
   const term = useDebounced(text, 300)
@@ -109,13 +122,13 @@ function PartyPicker({ onPick }: { onPick: (p: { customerId: number | null; lead
   })
   return (
     <>
-      <Breadcrumbs items={[{ label: 'Quotations', to: '/quotations' }, { label: 'New quotation' }]} />
-      <PageHeader title="New quotation" description="Who is it for? A lead can be quoted before it becomes a customer." />
+      <Breadcrumbs items={[list, { label: title }]} />
+      <PageHeader title={title} description={description} />
       <Card>
         <CardBody>
           <div className={styles.stack}>
             <ChoiceChips
-              aria-label="Quote to"
+              aria-label="For a customer or a lead"
               options={[{ value: 'customer', label: 'Customer' }, { value: 'lead', label: 'Lead' }]}
               value={kind}
               onChange={(v) => setKind(v)}

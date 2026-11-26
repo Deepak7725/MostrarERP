@@ -54,6 +54,9 @@ public static class AuditRecordTypes
         ("Backdrop", "Backdrop", "Design library"),
         ("DesignProp", "3D prop", "Design library"),
         ("ExtraCharge", "Extra charge", "Design library"),
+        ("ShopDesign", "Shop design", "Site designs"),
+        ("ShopWall", "Shop wall", "Site designs"),
+        ("ShopOpening", "Wall opening", "Site designs"),
     ];
 
     private static readonly Dictionary<string, (string Name, string Module)> ByKey =

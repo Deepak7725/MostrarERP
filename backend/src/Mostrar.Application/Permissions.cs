@@ -51,7 +51,7 @@ public static class Permissions
         new(Leads, "Sales", "Leads", Crud | Export, Scoped: true),
         new(FollowUps, "Sales", "Follow-ups", Crud, Scoped: true),
         new(Customers, "Sales", "Customers", Crud | Export, Scoped: true),
-        new(SiteDesigns, "Sales", "Site designs", Crud | Print, Scoped: true),
+        new(SiteDesigns, "Sales", "Site designs", Crud | Export | Print, Scoped: true),
         new(SiteDesignBackdrops, "Sales", "Site designs: add backdrops", Create, Scoped: false),
         new(SiteDesignLibraries, "Sales", "Site designer libraries (props, palette, themes)", Crud, Scoped: false),
         new(Quotations, "Sales", "Quotations", Crud | Approve | Export | Print, Scoped: true),

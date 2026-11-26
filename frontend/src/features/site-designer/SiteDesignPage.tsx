@@ -1,0 +1,199 @@
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate, useParams } from 'react-router'
+import { CopyPlus, Pencil, Trash2 } from 'lucide-react'
+import {
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, KeyValueList, Notice, PageHeader, State, Tabs, TabsContent, TabsList,
+  TabsTrigger, useToast, type Column, type KeyValue,
+} from '../../shared/ui'
+import { formatDate, formatDateTime } from '../../shared/lib/format'
+import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
+import { recordKey } from '../../shared/records/recordsApi'
+import { PageSkeleton } from '../coming-soon/PageSkeleton'
+import { ConfirmDelete } from '../settings/ConfirmDelete'
+import { saveProblem } from '../settings/saveProblem'
+import { FloorPlan } from './plan/FloorPlan'
+import { mm } from './plan/plan'
+import {
+  deleteSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, newSiteDesignRevision, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
+  STATUS_BADGE, statusName, type ShopWall,
+} from './siteDesignsApi'
+import styles from './SiteDesigns.module.css'
+
+/** One shop design revision (/site-designs/:id): the floor plan, the walls and openings, site photos, revisions and Activity. */
+export function SiteDesignPage() {
+  const id = Number(useParams().id)
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const { data: d, isError } = useQuery({ queryKey: siteDesignKey(id), queryFn: ({ signal }) => getSiteDesign(id, signal) })
+  const { data: options } = useQuery({ queryKey: SITE_DESIGN_OPTIONS_KEY, queryFn: ({ signal }) => getSiteDesignOptions(signal) })
+
+  if (isError) return <State kind="error" title="Could not open this shop design" description="It may have been deleted, or you may not have access to it." />
+  if (!d) return <PageSkeleton />
+
+  const newest = d.revisions[d.revisions.length - 1]
+  const revise = async () => {
+    setBusy(true)
+    try {
+      const saved = await newSiteDesignRevision(d.id, d.version)
+      queryClient.setQueryData(siteDesignKey(saved.id), saved)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: SITE_DESIGNS_KEY }),
+        queryClient.invalidateQueries({ queryKey: recordKey('shop-design', d.id) }),
+      ])
+      toast({ tone: 'success', title: `Rev ${saved.revision} made` })
+      void navigate(`/site-designs/${saved.id}`)
+    } catch (err) {
+      toast({ tone: 'error', title: saveProblem(err, 'shop design').message ?? 'Could not do that. Try again.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const rows: KeyValue[] = [
+    {
+      label: d.customerId ? 'Customer' : 'Lead',
+      value: <Link className={styles.link} to={d.customerId ? `/customers/${d.customerId}` : `/leads/${d.leadId}`}>{d.partyCode} · {d.partyName}</Link>,
+    },
+    ...(d.showroom ? [{ label: 'Showroom', value: d.showroom }] : []),
+    { label: 'Floor', value: d.floorName },
+    { label: 'Salesperson', value: d.assignedTo ?? '—' },
+    { label: 'Made on', value: `${formatDate(d.createdAtUtc)}${d.createdBy ? ` by ${d.createdBy}` : ''}` },
+    { label: 'Last saved', value: formatDateTime(d.updatedAtUtc) },
+  ]
+  const columns: Column<ShopWall>[] = [
+    {
+      id: 'name',
+      header: 'Wall',
+      primary: true,
+      cell: (w) => (
+        <span className={styles.person}>
+          <strong>{w.name}</strong>
+          {w.openings.map((o) => (
+            <span key={o.id} className={styles.meta}>
+              {o.name ? `${o.type}: ${o.name}` : o.type} · {mm(o.widthMm)} wide, {mm(o.fromLeftMm)} from left
+            </span>
+          ))}
+        </span>
+      ),
+    },
+    { id: 'length', header: 'Length', align: 'end', cell: (w) => <span className={styles.num}>{mm(w.lengthMm)}</span> },
+    { id: 'height', header: 'Height', align: 'end', cell: (w) => <span className={styles.num}>{mm(w.heightMm)}</span> },
+    { id: 'corner', header: 'Corner', align: 'end', cell: (w) => <span className={styles.num}>{w.cornerDegrees}°</span> },
+  ]
+
+  return (
+    <>
+      <Breadcrumbs items={[{ label: 'Site designs', to: '/site-designs' }, { label: designNo(d) }]} />
+      <PageHeader
+        title={
+          <span className={styles.titleRow}>
+            <span className={styles.docNo}>{designNo(d)}</span>
+            <Badge variant={STATUS_BADGE[d.status]}>{statusName(options, d.status)}</Badge>
+          </span>
+        }
+        description={`${d.partyName} · ${d.floorName}`}
+        actions={
+          <>
+            {d.canEdit && <Button variant="primary" icon={<Pencil />} onClick={() => void navigate(`/site-designs/${d.id}/edit`)}>Edit walls</Button>}
+            {d.canRevise && <Button variant="secondary" icon={<CopyPlus />} loading={busy} onClick={() => void revise()}>New revision</Button>}
+            {d.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>}
+          </>
+        }
+      />
+      <div className={styles.stack}>
+        {d.status === 'Superseded' && newest && newest.id !== d.id && (
+          <Notice tone="info">
+            This is an older revision. <Link className={styles.link} to={`/site-designs/${newest.id}`}>Open Rev {newest.revision}</Link> to make changes.
+          </Notice>
+        )}
+        <DetailLayout
+          main={
+            <div className={styles.stack}>
+              <Card>
+                <CardHeader title="Floor plan" />
+                <CardBody>
+                  <FloorPlan walls={d.walls} />
+                </CardBody>
+              </Card>
+              <Card>
+                <CardHeader title="Walls" />
+                <CardBody>
+                  <DataTable caption="Walls" columns={columns} data={d.walls} getRowId={(w) => String(w.id)}
+                    empty={<State title="No walls yet" description={d.canEdit ? 'Use Edit walls to enter them in mm.' : undefined} />} />
+                </CardBody>
+              </Card>
+              <Card>
+                <CardBody>
+                  <Tabs defaultValue="photos">
+                    <TabsList aria-label="Shop design">
+                      <TabsTrigger value="photos">Site photos</TabsTrigger>
+                      <TabsTrigger value="activity">Activity</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="photos">
+                      <RecordAttachments type="shop-design" id={d.id} />
+                    </TabsContent>
+                    <TabsContent value="activity">
+                      <RecordActivity type="shop-design" id={d.id} />
+                    </TabsContent>
+                  </Tabs>
+                </CardBody>
+              </Card>
+            </div>
+          }
+          aside={
+            <div className={styles.stack}>
+              <Card>
+                <CardHeader title="Summary" />
+                <CardBody>
+                  <KeyValueList rows={rows} />
+                </CardBody>
+              </Card>
+              {d.revisions.length > 1 && (
+                <Card>
+                  <CardHeader title="Revisions" />
+                  <CardBody>
+                    <KeyValueList
+                      rows={d.revisions.map((r) => ({
+                        label: r.id === d.id ? `Rev ${r.revision} (this one)` : `Rev ${r.revision}`,
+                        value: r.id === d.id
+                          ? statusName(options, r.status)
+                          : <Link className={styles.link} to={`/site-designs/${r.id}`}>{statusName(options, r.status)} · {formatDate(r.updatedAtUtc)}</Link>,
+                      }))}
+                    />
+                  </CardBody>
+                </Card>
+              )}
+              {d.notes && (
+                <Card>
+                  <CardHeader title="Notes" />
+                  <CardBody>
+                    <p className={styles.notes}>{d.notes}</p>
+                  </CardBody>
+                </Card>
+              )}
+            </div>
+          }
+        />
+      </div>
+      {deleting && (
+        <ConfirmDelete
+          title={`Delete ${designNo(d)}?`}
+          description={d.revisions.length > 1 ? 'The revision before it becomes the working revision again.' : 'The design is hidden; its number is not given again.'}
+          action="Delete revision"
+          onClose={() => setDeleting(false)}
+          onConfirm={async () => {
+            await deleteSiteDesign(d.id)
+            await queryClient.invalidateQueries({ queryKey: SITE_DESIGNS_KEY })
+            toast({ tone: 'success', title: `${designNo(d)} deleted` })
+            const previous = d.revisions.filter((r) => r.id !== d.id).at(-1)
+            void navigate(previous ? `/site-designs/${previous.id}` : '/site-designs')
+          }}
+        />
+      )}
+    </>
+  )
+}

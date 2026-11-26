@@ -1,0 +1,323 @@
+import { useState } from 'react'
+import { useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import {
+  Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, Notice, NumberInput, PageHeader, SaveBar, Select, State, Textarea,
+  useToast,
+} from '../../shared/ui'
+import { PageSkeleton } from '../coming-soon/PageSkeleton'
+import { saveProblem } from '../settings/saveProblem'
+import { getCustomer } from '../crm/customersApi'
+import { getLead, LEADS_KEY } from '../crm/leadsApi'
+import { PartyPicker } from '../quotations/QuotationFormPage'
+import { FloorPlan } from './plan/FloorPlan'
+import {
+  createSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, OPENING_TYPES, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
+  updateSiteDesign, type ShopDesign, type ShopDesignOptions,
+} from './siteDesignsApi'
+import { formPath, newOpening, newWall, siteDesignSchema, toInput, toNumber, toValues, type SiteDesignValues } from './siteDesignSchema'
+import styles from './SiteDesigns.module.css'
+
+interface Party {
+  customerId: number | null
+  leadId: number | null
+  name: string
+  code: string
+  showrooms: { id: number; name: string }[]
+}
+
+/**
+ * New shop design (/site-designs/new, optionally ?customerId= or ?leadId=) or edit the working revision
+ * (/site-designs/:id/edit). Decided 26 Nov 2026: the walls table on the left, the plan on the right, redrawn as you type.
+ */
+export function SiteDesignFormPage() {
+  const { id } = useParams()
+  const [search] = useSearchParams()
+  const designId = id ? Number(id) : null
+  const [picked, setPicked] = useState<{ customerId: number | null; leadId: number | null } | null>(() => {
+    const customerId = Number(search.get('customerId')) || null
+    const leadId = Number(search.get('leadId')) || null
+    return customerId || leadId ? { customerId, leadId } : null
+  })
+  const { data: options, isError: optionsFailed } = useQuery({ queryKey: SITE_DESIGN_OPTIONS_KEY, queryFn: ({ signal }) => getSiteDesignOptions(signal) })
+  const { data: design, isError: designFailed } = useQuery({
+    queryKey: siteDesignKey(designId ?? 0),
+    queryFn: ({ signal }) => getSiteDesign(designId!, signal),
+    enabled: designId !== null,
+  })
+  const target = design ? { customerId: design.customerId, leadId: design.leadId } : picked
+  const { data: party, isError: partyFailed } = useQuery({
+    queryKey: ['site-designs', 'party', target?.customerId ?? 0, target?.leadId ?? 0],
+    queryFn: async ({ signal }): Promise<Party> => {
+      if (target!.customerId) {
+        const c = await getCustomer(target!.customerId, signal)
+        return { customerId: c.id, leadId: null, name: c.businessName, code: c.code, showrooms: c.showrooms }
+      }
+      const l = await getLead(target!.leadId!, signal)
+      return { customerId: null, leadId: l.id, name: l.businessName, code: l.number, showrooms: [] }
+    },
+    enabled: target !== null,
+  })
+
+  if (optionsFailed || designFailed || partyFailed) {
+    return <State kind="error" title="Could not load this shop design" description="It may not exist, or you may not have access to it." />
+  }
+  if (!options || (designId !== null && !design)) return <PageSkeleton />
+  if (design && !design.canEdit) {
+    return <State title="This revision can no longer be changed" description="It is superseded by a newer revision. Open the newest one to change it." />
+  }
+  if (!target) {
+    return (
+      <PartyPicker
+        onPick={setPicked}
+        list={{ label: 'Site designs', to: '/site-designs' }}
+        title="New shop design"
+        description="Whose shop is it? A lead can have a design before it becomes a customer."
+      />
+    )
+  }
+  if (!party) return <PageSkeleton />
+  return (
+    <DesignForm
+      key={design?.version ?? `new-${party.customerId}-${party.leadId}`}
+      design={design ?? null}
+      party={party}
+      options={options}
+      onChangeParty={design ? null : () => setPicked(null)}
+    />
+  )
+}
+
+function DesignForm({ design, party, options, onChangeParty }: {
+  design: ShopDesign | null
+  party: Party
+  options: ShopDesignOptions
+  onChangeParty: (() => void) | null
+}) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [problem, setProblem] = useState<string | null>(null)
+  const form = useForm<SiteDesignValues>({
+    resolver: zodResolver(siteDesignSchema),
+    defaultValues: toValues(design, party.showrooms[0]?.id ?? null),
+  })
+  const walls = useFieldArray({ control: form.control, name: 'walls', keyName: 'key' })
+  const watched = useWatch({ control: form.control, name: 'walls' })
+  const e = form.formState.errors
+  const dirty = form.formState.isDirty
+
+  async function save(v: SiteDesignValues) {
+    setProblem(null)
+    try {
+      const input = toInput(v, { customerId: party.customerId, leadId: party.leadId }, design?.version ?? null)
+      const saved = design ? await updateSiteDesign(design.id, input) : await createSiteDesign(input)
+      form.reset(v)
+      queryClient.setQueryData(siteDesignKey(saved.id), saved)
+      await Promise.all([queryClient.invalidateQueries({ queryKey: SITE_DESIGNS_KEY }), queryClient.invalidateQueries({ queryKey: LEADS_KEY })])
+      toast({ tone: 'success', title: design ? 'Shop design saved' : `Shop design ${saved.number} made` })
+      void navigate(`/site-designs/${saved.id}`)
+    } catch (err) {
+      const { fields, message } = saveProblem(err, 'shop design')
+      const other: string[] = []
+      for (const [key, text] of Object.entries(fields)) {
+        const path = formPath(key)
+        if (/^(floorName|showroomId|assignedToId|notes|walls(\.\d+(\.\w+(\.\d+(\.\w+)?)?)?)?)$/.test(path)) {
+          form.setError(path as keyof SiteDesignValues, { message: text })
+        } else other.push(text)
+      }
+      setProblem(message ?? (other.length > 0 ? other.join(' ') : null))
+    }
+  }
+
+  const plan = (watched ?? []).map((w) => ({
+    name: w.name ?? '',
+    lengthMm: Number(w.lengthMm) || 0,
+    cornerDegrees: Number(w.cornerDegrees) || 90,
+    openings: (w.openings ?? []).map((o) => ({ type: o.type ?? '', name: o.name || null, fromLeftMm: Number(o.fromLeftMm) || 0, widthMm: Number(o.widthMm) || 0 })),
+  }))
+
+  return (
+    <>
+      <Breadcrumbs
+        items={[
+          { label: 'Site designs', to: '/site-designs' },
+          ...(design ? [{ label: designNo(design), to: `/site-designs/${design.id}` }] : []),
+          { label: design ? 'Edit' : 'New shop design' },
+        ]}
+      />
+      <PageHeader title={design ? `Edit ${designNo(design)}` : 'New shop design'} description={`${party.code} · ${party.name}`} />
+      <form onSubmit={form.handleSubmit(save)} noValidate>
+        <LeaveGuard when={dirty && !form.formState.isSubmitSuccessful} />
+        <div className={styles.formCards}>
+          {problem && <Notice tone="bad">{problem}</Notice>}
+          <Card>
+            <CardHeader title="Shop" />
+            <CardBody>
+              <div className={styles.formGrid}>
+                <div className={`${styles.chosen} ${styles.full}`}>
+                  <span className={styles.person}>
+                    <strong>{party.name}</strong>
+                    <span className={styles.meta}>{party.customerId ? 'Customer' : 'Lead'} · {party.code}</span>
+                  </span>
+                  {onChangeParty && <Button variant="ghost" size="sm" onClick={onChangeParty}>Change</Button>}
+                </div>
+                <Field label="Floor" required hint="For example First floor." error={e.floorName?.message}>
+                  <Input {...form.register('floorName')} />
+                </Field>
+                {party.customerId && (
+                  <Field label="Showroom" error={e.showroomId?.message}>
+                    <Select {...form.register('showroomId')}>
+                      <option value="">None</option>
+                      {party.showrooms.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </Select>
+                  </Field>
+                )}
+                {options.canAssign && (
+                  <Field label="Salesperson" error={e.assignedToId?.message}>
+                    <Select {...form.register('assignedToId')}>
+                      <option value="">{design ? 'Keep as it is' : 'Me'}</option>
+                      {options.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </Select>
+                  </Field>
+                )}
+                <Field label="Notes" className={styles.full} error={e.notes?.message}>
+                  <Textarea rows={2} {...form.register('notes')} />
+                </Field>
+              </div>
+            </CardBody>
+          </Card>
+
+          <div className={styles.planLayout}>
+            <Card>
+              <CardHeader title="Walls" />
+              <CardBody>
+                <p className={styles.meta}>
+                  Go round the room in order, the shop front too. Corner = the angle inside the room to the next wall: 90 for a normal corner,
+                  270 where it sticks into the room.
+                </p>
+                {typeof e.walls?.message === 'string' && <Notice tone="bad">{e.walls.message}</Notice>}
+                <ol className={styles.walls}>
+                  {walls.fields.map((row, i) => (
+                    <WallRow
+                      key={row.key}
+                      form={form}
+                      index={i}
+                      count={walls.fields.length}
+                      onMove={(to) => walls.move(i, to)}
+                      onRemove={() => walls.remove(i)}
+                    />
+                  ))}
+                </ol>
+                <div className={styles.addRow}>
+                  <Button variant="secondary" icon={<Plus />} onClick={() => walls.append(newWall(walls.fields.length, form.getValues(`walls.${walls.fields.length - 1}`)))}>
+                    Add wall
+                  </Button>
+                </div>
+              </CardBody>
+            </Card>
+            <div className={styles.planSide}>
+              <Card>
+                <CardHeader title="Floor plan" />
+                <CardBody>
+                  <FloorPlan walls={plan} />
+                </CardBody>
+              </Card>
+            </div>
+          </div>
+        </div>
+        <SaveBar
+          dirty={dirty || !design}
+          saving={form.formState.isSubmitting}
+          saveLabel={design ? 'Save draft' : 'Save shop design'}
+          onCancel={() => {
+            form.reset()
+            void navigate(design ? `/site-designs/${design.id}` : '/site-designs')
+          }}
+        />
+      </form>
+    </>
+  )
+}
+
+/** One wall: name, length, height, corner, move and remove, with its openings below. */
+function WallRow({ form, index: i, count, onMove, onRemove }: {
+  form: UseFormReturn<SiteDesignValues>
+  index: number
+  count: number
+  onMove: (to: number) => void
+  onRemove: () => void
+}) {
+  const openings = useFieldArray({ control: form.control, name: `walls.${i}.openings`, keyName: 'key' })
+  const err = form.formState.errors.walls?.[i]
+  const name = useWatch({ control: form.control, name: `walls.${i}.name` }) || `Wall ${i + 1}`
+  const num = { setValueAs: toNumber }
+
+  return (
+    <li className={styles.wall}>
+      <div className={styles.wallHead}>
+        <span className={styles.wallNo} aria-hidden="true">{i + 1}</span>
+        <div className={styles.wallFields}>
+          <Field label="Wall name" className={styles.wallName} error={err?.name?.message}>
+            <Input {...form.register(`walls.${i}.name`)} />
+          </Field>
+          <Field label="Length (mm)" error={err?.lengthMm?.message}>
+            <NumberInput inputMode="numeric" {...form.register(`walls.${i}.lengthMm`, num)} />
+          </Field>
+          <Field label="Height (mm)" error={err?.heightMm?.message}>
+            <NumberInput inputMode="numeric" {...form.register(`walls.${i}.heightMm`, num)} />
+          </Field>
+          <Field label="Corner (°)" error={err?.cornerDegrees?.message}>
+            <NumberInput inputMode="numeric" {...form.register(`walls.${i}.cornerDegrees`, num)} />
+          </Field>
+        </div>
+        <span className={styles.wallActions}>
+          <Button variant="ghost" size="sm" icon={<ArrowUp />} aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => onMove(i - 1)} />
+          <Button variant="ghost" size="sm" icon={<ArrowDown />} aria-label={`Move ${name} down`} disabled={i === count - 1} onClick={() => onMove(i + 1)} />
+          <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={onRemove} />
+        </span>
+      </div>
+      {openings.fields.length > 0 && (
+        <ul className={styles.openings} aria-label={`Openings on ${name}`}>
+          {openings.fields.map((row, j) => {
+            const oe = err?.openings?.[j]
+            return (
+              <li key={row.key} className={styles.opening}>
+                <div className={styles.openingFields}>
+                  <Field label="Type" error={oe?.type?.message}>
+                    <Select {...form.register(`walls.${i}.openings.${j}.type`)}>
+                      {OPENING_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                    </Select>
+                  </Field>
+                  <Field label="Name" hint="Optional" error={oe?.name?.message}>
+                    <Input placeholder="Waiting area" {...form.register(`walls.${i}.openings.${j}.name`)} />
+                  </Field>
+                  <Field label="From left (mm)" error={oe?.fromLeftMm?.message}>
+                    <NumberInput inputMode="numeric" {...form.register(`walls.${i}.openings.${j}.fromLeftMm`, num)} />
+                  </Field>
+                  <Field label="Width (mm)" error={oe?.widthMm?.message}>
+                    <NumberInput inputMode="numeric" {...form.register(`walls.${i}.openings.${j}.widthMm`, num)} />
+                  </Field>
+                  <Field label="From floor (mm)" error={oe?.fromFloorMm?.message}>
+                    <NumberInput inputMode="numeric" {...form.register(`walls.${i}.openings.${j}.fromFloorMm`, num)} />
+                  </Field>
+                  <Field label="Height (mm)" hint="Blank = full" error={oe?.heightMm?.message}>
+                    <NumberInput inputMode="numeric" {...form.register(`walls.${i}.openings.${j}.heightMm`, num)} />
+                  </Field>
+                </div>
+                <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove opening ${j + 1} on ${name}`} onClick={() => openings.remove(j)} />
+                {oe?.message && <p className={styles.rowError} role="alert">{oe.message}</p>}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <div>
+        <Button variant="ghost" size="sm" icon={<Plus />} onClick={() => openings.append(newOpening())}>Add door, entrance, pillar…</Button>
+      </div>
+    </li>
+  )
+}

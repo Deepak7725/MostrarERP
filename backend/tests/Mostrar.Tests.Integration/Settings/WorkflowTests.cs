@@ -114,7 +114,7 @@ public class WorkflowTests(DatabasesFixture databases)
         using var owner = await SignInAsync(api, company.Owner);
 
         var records = (await owner.GetFromJsonAsync<List<StatusRecordDto>>(Uri("/api/settings/workflow/statuses")))!;
-        Assert.Equal(7, records.Count);
+        Assert.Equal(8, records.Count); // Shop design joined in task D.2
         var order = records.Single(r => r.Key == "SalesOrder");
         Assert.Equal(8, order.Statuses.Count);
         Assert.All(order.Statuses, s => Assert.Null(s.CustomName));

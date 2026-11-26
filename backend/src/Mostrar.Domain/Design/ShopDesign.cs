@@ -1,0 +1,276 @@
+using Mostrar.Domain.Common;
+
+namespace Mostrar.Domain.Design;
+
+/// <summary>
+/// Shop design statuses (docs/06 §4). Decided 26 Nov 2026 (task D.2): only Draft and Superseded now; Shown to customer,
+/// Quoted, Changes asked and Approved come with the tasks that cause them (D.4/D.6, D.7). Keys match
+/// <c>Workflow.Statuses</c> (Shop design). Stored as a number.
+/// </summary>
+public enum ShopDesignStatus
+{
+    Draft = 1,
+    Superseded = 2,
+}
+
+/// <summary>What an opening on a wall is (docs/06 §4). Stored as a number; travels as its name.</summary>
+public enum OpeningType
+{
+    Door = 1,
+    Entrance = 2,
+    Window = 3,
+    Pillar = 4,
+    Gap = 5,
+    Other = 6,
+}
+
+/// <summary>
+/// A shop design: one floor of a lead's or customer's shop (docs/06 §3–4, task D.2). Decided 26 Nov 2026 with the owner:
+/// the walls go all the way round the room (the shop front is a wall too, with the Entrance as an opening); each wall
+/// has the corner angle to the next one as seen from inside (90 = normal corner); "New revision" copies the walls and
+/// openings into the next letter under the same number and marks this one Superseded (locked).
+/// </summary>
+public class ShopDesign : BranchEntity, IAssignable
+{
+    public const string RecordKey = "shop-design";
+    public const int NumberMaxLength = 30;
+    public const int RevisionMaxLength = 3;
+    public const int FloorNameMaxLength = 60;
+    public const int NotesMaxLength = 2000;
+    public const int MaxWalls = 60;
+
+    /// <summary>From Settings → Numbering (SD/0001). Every revision keeps the same number.</summary>
+    public string Number { get; private set; } = string.Empty;
+
+    /// <summary>A, B, C… (see <c>QuotationDesign.LetterFor</c>).</summary>
+    public string Revision { get; private set; } = string.Empty;
+
+    /// <summary>Exactly one of <see cref="CustomerId"/> and <see cref="LeadId"/> is set.</summary>
+    public long? CustomerId { get; private set; }
+
+    public long? LeadId { get; private set; }
+
+    /// <summary>The customer's showroom (customers only).</summary>
+    public long? ShowroomId { get; private set; }
+
+    public string FloorName { get; private set; } = string.Empty;
+
+    /// <summary>The salesperson. The Own data scope uses it.</summary>
+    public long? AssignedToId { get; private set; }
+
+    public string? Notes { get; private set; }
+
+    public ShopDesignStatus Status { get; private set; } = ShopDesignStatus.Draft;
+
+    private ShopDesign()
+    {
+    }
+
+    public ShopDesign(long? customerId, long? leadId)
+    {
+        if ((customerId is > 0) == (leadId is > 0))
+        {
+            throw new ArgumentException("Choose a customer or a lead.", nameof(customerId));
+        }
+
+        CustomerId = customerId;
+        LeadId = leadId;
+    }
+
+    public bool IsEditable => Status == ShopDesignStatus.Draft;
+
+    public void SetNumber(string number, string revision)
+    {
+        if (Number.Length > 0)
+        {
+            throw new InvalidOperationException("The shop design already has a number.");
+        }
+
+        Number = TextRules.Required(number, NumberMaxLength, nameof(number));
+        Revision = TextRules.Required(revision, RevisionMaxLength, nameof(revision));
+    }
+
+    public void Update(string floorName, long? showroomId, long assignedToId, string? notes)
+    {
+        EnsureEditable();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(assignedToId);
+        if (showroomId is not null && CustomerId is null)
+        {
+            throw new ArgumentException("Only a customer's design has a showroom.", nameof(showroomId));
+        }
+
+        FloorName = TextRules.Required(floorName, FloorNameMaxLength, nameof(floorName));
+        ShowroomId = showroomId;
+        AssignedToId = assignedToId;
+        Notes = TextRules.Optional(notes, NotesMaxLength);
+    }
+
+    /// <summary>A copy of the header as the next revision (a Draft); this one becomes Superseded. Walls are copied by the caller.</summary>
+    public ShopDesign NewRevision(string revision)
+    {
+        EnsureEditable();
+        var next = new ShopDesign(CustomerId, LeadId)
+        {
+            BranchId = BranchId,
+            Number = Number,
+            Revision = TextRules.Required(revision, RevisionMaxLength, nameof(revision)),
+            ShowroomId = ShowroomId,
+            FloorName = FloorName,
+            AssignedToId = AssignedToId,
+            Notes = Notes,
+        };
+        Status = ShopDesignStatus.Superseded;
+        return next;
+    }
+
+    /// <summary>The newest revision was deleted: the one before it is the working revision again.</summary>
+    public void Reopen()
+    {
+        if (Status != ShopDesignStatus.Superseded)
+        {
+            throw new ArgumentException("Only a superseded revision can be opened again.", nameof(Status));
+        }
+
+        Status = ShopDesignStatus.Draft;
+    }
+
+    private void EnsureEditable()
+    {
+        if (!IsEditable)
+        {
+            throw new ArgumentException("This revision is superseded and can no longer change. Open the newest revision.", nameof(Status));
+        }
+    }
+}
+
+/// <summary>A wall of a shop design, in order around the room. Sizes are whole mm.</summary>
+public class ShopWall : CompanyEntity
+{
+    public const int NameMaxLength = 60;
+    public const int MaxLengthMm = 100_000;
+    public const int MaxHeightMm = 20_000;
+    public const int DefaultCorner = 90;
+    public const int MaxOpenings = 30;
+
+    public long ShopDesignId { get; private set; }
+
+    public int SortOrder { get; private set; }
+
+    public string Name { get; private set; } = string.Empty;
+
+    public int LengthMm { get; private set; }
+
+    public int HeightMm { get; private set; }
+
+    /// <summary>The corner to the next wall in degrees, seen from inside the room: 90 normal, 270 sticks in, 135 slanted.</summary>
+    public int CornerDegrees { get; private set; } = DefaultCorner;
+
+    private ShopWall()
+    {
+    }
+
+    public ShopWall(long shopDesignId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shopDesignId);
+        ShopDesignId = shopDesignId;
+    }
+
+    public void Set(int sortOrder, string name, int lengthMm, int heightMm, int cornerDegrees)
+    {
+        if (lengthMm is < 1 or > MaxLengthMm)
+        {
+            throw new ArgumentException($"Enter a length from 1 to {MaxLengthMm:N0} mm.", nameof(lengthMm));
+        }
+
+        if (heightMm is < 1 or > MaxHeightMm)
+        {
+            throw new ArgumentException($"Enter a height from 1 to {MaxHeightMm:N0} mm.", nameof(heightMm));
+        }
+
+        if (cornerDegrees is < 1 or > 359)
+        {
+            throw new ArgumentException("Enter a corner angle from 1 to 359 degrees.", nameof(cornerDegrees));
+        }
+
+        SortOrder = sortOrder;
+        Name = TextRules.Required(name, NameMaxLength, nameof(name));
+        LengthMm = lengthMm;
+        HeightMm = heightMm;
+        CornerDegrees = cornerDegrees;
+    }
+
+    public ShopWall CopyTo(long shopDesignId)
+    {
+        var copy = new ShopWall(shopDesignId);
+        copy.Set(SortOrder, Name, LengthMm, HeightMm, CornerDegrees);
+        return copy;
+    }
+}
+
+/// <summary>A door, entrance, window, pillar or gap on a wall. Positions are mm from the wall's left end and from the floor.</summary>
+public class ShopOpening : CompanyEntity
+{
+    public const int NameMaxLength = 60;
+
+    public long ShopWallId { get; private set; }
+
+    public OpeningType Type { get; private set; }
+
+    public string? Name { get; private set; }
+
+    public int FromLeftMm { get; private set; }
+
+    public int WidthMm { get; private set; }
+
+    public int FromFloorMm { get; private set; }
+
+    /// <summary>Null = up to the top of the wall.</summary>
+    public int? HeightMm { get; private set; }
+
+    private ShopOpening()
+    {
+    }
+
+    public ShopOpening(long shopWallId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shopWallId);
+        ShopWallId = shopWallId;
+    }
+
+    /// <summary>Checks the opening against its wall (it must fit inside it).</summary>
+    public void Set(OpeningType type, string? name, int fromLeftMm, int widthMm, int fromFloorMm, int? heightMm, int wallLengthMm, int wallHeightMm)
+    {
+        if (!Enum.IsDefined(type))
+        {
+            throw new ArgumentException("Choose the type of opening.", nameof(type));
+        }
+
+        if (fromLeftMm < 0 || widthMm < 1 || fromLeftMm + widthMm > wallLengthMm)
+        {
+            throw new ArgumentException($"The opening must fit inside the wall ({wallLengthMm:N0} mm long).", nameof(widthMm));
+        }
+
+        if (fromFloorMm < 0 || heightMm is < 1 || (heightMm is { } h ? fromFloorMm + h : fromFloorMm + 1) > wallHeightMm)
+        {
+            throw new ArgumentException($"The opening must fit below the top of the wall ({wallHeightMm:N0} mm high).", nameof(heightMm));
+        }
+
+        Type = type;
+        Name = TextRules.Optional(name, NameMaxLength);
+        FromLeftMm = fromLeftMm;
+        WidthMm = widthMm;
+        FromFloorMm = fromFloorMm;
+        HeightMm = heightMm;
+    }
+
+    /// <summary>True when two openings (left, width, from floor, top in mm) cover some of the same wall, side by side and up and down.</summary>
+    public static bool Overlap((int Left, int Width, int Floor, int Top) a, (int Left, int Width, int Floor, int Top) b) =>
+        a.Left < b.Left + b.Width && b.Left < a.Left + a.Width && a.Floor < b.Top && b.Floor < a.Top;
+
+    public ShopOpening CopyTo(long shopWallId, int wallLengthMm, int wallHeightMm)
+    {
+        var copy = new ShopOpening(shopWallId);
+        copy.Set(Type, Name, FromLeftMm, WidthMm, FromFloorMm, HeightMm, wallLengthMm, wallHeightMm);
+        return copy;
+    }
+}

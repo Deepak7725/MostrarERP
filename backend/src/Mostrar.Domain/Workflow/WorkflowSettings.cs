@@ -69,6 +69,7 @@ public enum StatusRecord
     JobCard = 5,
     PurchaseOrder = 6,
     Invoice = 7,
+    ShopDesign = 8,
 }
 
 /// <summary>
@@ -88,6 +89,7 @@ public static class Statuses
         (StatusRecord.JobCard, "Job card"),
         (StatusRecord.PurchaseOrder, "Purchase order"),
         (StatusRecord.Invoice, "Invoice"),
+        (StatusRecord.ShopDesign, "Shop design"),
     ];
 
     public static IReadOnlyList<Status> All { get; } =
@@ -138,6 +140,8 @@ public static class Statuses
         new(StatusRecord.Invoice, "PartPaid", "Part paid"),
         new(StatusRecord.Invoice, "Paid", "Paid"),
         new(StatusRecord.Invoice, "Cancelled", "Cancelled"),
+        new(StatusRecord.ShopDesign, "Draft", "Draft"), // task D.2; Shown, Quoted, Changes asked, Approved come with D.4–D.7
+        new(StatusRecord.ShopDesign, "Superseded", "Superseded"),
     ];
 
     public static IEnumerable<Status> Of(StatusRecord record) => All.Where(s => s.Record == record);

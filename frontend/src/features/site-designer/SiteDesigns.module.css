@@ -1,0 +1,240 @@
+/* Site designs (task D.2): list cells, the design page and the walls editor with its live plan. */
+
+.person {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.meta {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.link {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.titleRow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.docNo {
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+}
+
+.notes {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--ink-2);
+}
+
+/* Editor */
+.formCards {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-5);
+}
+
+.full {
+  grid-column: 1 / -1;
+}
+
+.chosen {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* Walls on the left, the plan on the right (it stays in view while scrolling); stacked below 1100 px. */
+.planLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.planSide {
+  position: sticky;
+  top: var(--space-4);
+  min-width: 0;
+}
+
+.walls {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.wall {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.wallHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.wallNo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: var(--space-5);
+  border-radius: var(--radius-full);
+  background: var(--gold-soft);
+  color: var(--gold);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.wallFields {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+
+.wallName {
+  grid-column: 1 / -1;
+}
+
+.wallActions {
+  flex: none;
+  display: flex;
+  margin-top: var(--space-5);
+}
+
+.openings {
+  margin: 0 0 0 40px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.opening {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--gold);
+  background: var(--sunken);
+  border-radius: var(--radius-sm);
+}
+
+.openingFields {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+
+.rowError {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--bad);
+}
+
+.addRow {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 1100px) {
+  .planLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The plan first on narrower screens, so the room is seen while typing below it. */
+  .planSide {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .formGrid,
+  .openingFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wallNo {
+    display: none;
+  }
+
+  /* Arrows and remove on their own row, so the mm boxes get the full width. */
+  .wallHead {
+    flex-wrap: wrap;
+  }
+
+  .wallActions {
+    order: -1;
+    flex-basis: 100%;
+    justify-content: flex-end;
+    margin-top: 0;
+  }
+
+  .openings {
+    margin-left: 0;
+  }
+}

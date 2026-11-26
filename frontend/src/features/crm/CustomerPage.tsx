@@ -14,6 +14,7 @@ import { ContactsPanel, ShowroomsPanel } from './CustomerPanels'
 import { customerKey, getCustomer, getCustomerLeads, type CustomerLead } from './customersApi'
 import { STATUS_BADGE } from './leadsApi'
 import { PartyQuotations } from '../quotations/QuotationsPage'
+import { PartySiteDesigns } from '../site-designer/SiteDesignsPage'
 import styles from './Leads.module.css'
 
 /**
@@ -25,6 +26,7 @@ export function CustomerPage() {
   const navigate = useNavigate()
   const canSeeLeads = usePermission(SCREENS.leads, 'view')
   const canSeeQuotations = usePermission(SCREENS.quotations, 'view')
+  const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
   const { data: customer, isError } = useQuery({ queryKey: customerKey(id), queryFn: ({ signal }) => getCustomer(id, signal) })
 
   if (isError) return <State kind="error" title="Could not open this customer" description="It may not exist, or you may not have access to it." />
@@ -63,6 +65,7 @@ export function CustomerPage() {
                   <TabsTrigger value="contacts">Contacts ({customer.contacts.length})</TabsTrigger>
                   <TabsTrigger value="showrooms">Showrooms ({customer.showrooms.length})</TabsTrigger>
                   {canSeeLeads && <TabsTrigger value="leads">Leads</TabsTrigger>}
+                  {canSeeDesigns && <TabsTrigger value="designs">Shop designs</TabsTrigger>}
                   {canSeeQuotations && <TabsTrigger value="quotations">Quotations</TabsTrigger>}
                   <TabsTrigger value="activity">Activity</TabsTrigger>
                   <TabsTrigger value="files">Attachments</TabsTrigger>
@@ -76,6 +79,11 @@ export function CustomerPage() {
                 {canSeeLeads && (
                   <TabsContent value="leads">
                     <LeadsPanel customerId={customer.id} />
+                  </TabsContent>
+                )}
+                {canSeeDesigns && (
+                  <TabsContent value="designs">
+                    <PartySiteDesigns customerId={customer.id} />
                   </TabsContent>
                 )}
                 {canSeeQuotations && (

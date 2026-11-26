@@ -1,0 +1,476 @@
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
+using Mostrar.Application;
+using Mostrar.Application.Abstractions;
+using Mostrar.Application.Authorization;
+using Mostrar.Application.Crm;
+using Mostrar.Application.Design;
+using Mostrar.Application.Errors;
+using Mostrar.Application.Exporting;
+using Mostrar.Application.Numbering;
+using Mostrar.Application.Paging;
+using Mostrar.Application.Records;
+using Mostrar.Application.Search;
+using Mostrar.Domain.Crm;
+using Mostrar.Domain.Design;
+using Mostrar.Domain.Identity;
+using Mostrar.Domain.Numbering;
+using Mostrar.Domain.Records;
+using Mostrar.Domain.Sales;
+using Mostrar.Domain.Workflow;
+using Mostrar.Infrastructure.Persistence;
+using Mostrar.Infrastructure.Sales;
+using Mostrar.Infrastructure.Settings;
+
+namespace Mostrar.Infrastructure.Design;
+
+/// <summary>
+/// Shop designs with their walls and openings (task D.2, docs/06 §3–4). Rules decided 26 Nov 2026: see
+/// <see cref="ShopDesign"/>. The header, walls and openings are saved together; walls and openings keep their ids
+/// (units in D.3 point at walls), so a save updates them by id, adds new ones and removes the rest.
+/// </summary>
+internal sealed class ShopDesignService(
+    AppDbContext db,
+    ICurrentUser currentUser,
+    ICurrentPermissions permissions,
+    INumberingService numbering,
+    IActivityRecorder activity,
+    IClock clock,
+    ITextSearch search,
+    IExcelExporter exporter) : IShopDesignService
+{
+    private static readonly Dictionary<string, Expression<Func<ShopDesign, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["number"] = d => d.Id, // numbers are given in order
+        ["floorName"] = d => d.FloorName,
+        ["updatedAtUtc"] = d => d.UpdatedAtUtc,
+        ["status"] = d => d.Status,
+    };
+
+    private const string DefaultSort = "-updatedAtUtc";
+    private const string Current = "current";
+    private const string All = "all";
+
+    private sealed record Row(
+        long Id, string Number, string Revision, string FloorName, string? CustomerName, string? LeadName, string? AssignedTo,
+        int WallCount, DateTime UpdatedAtUtc, ShopDesignStatus Status)
+    {
+        public ShopDesignListItemDto ToDto() => new(Id, Number, Revision, FloorName, CustomerName ?? LeadName ?? string.Empty,
+            CustomerName is null, AssignedTo, WallCount, UpdatedAtUtc, Status.ToString());
+    }
+
+    public async Task<PagedResult<ShopDesignListItemDto>> ListAsync(PageRequest request, ShopDesignListFilter filter, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var page = await Rows(me, request, filter).ToPagedResultAsync(request, cancellationToken).ConfigureAwait(false);
+        return new PagedResult<ShopDesignListItemDto>([.. page.Items.Select(r => r.ToDto())], page.Total, page.Page, page.PageSize);
+    }
+
+    public async Task<ExportFile> ExportAsync(PageRequest request, ShopDesignListFilter filter, string? columns, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var names = await StatusNamesAsync(StatusRecord.ShopDesign, cancellationToken).ConfigureAwait(false);
+        var picked = ExportRules.Pick(ShopDesignExport.Columns(key => names.GetValueOrDefault(key, key)), columns);
+        var rows = await Rows(me, request, filter).ToExportRowsAsync(cancellationToken).ConfigureAwait(false);
+        return exporter.Build("Site designs", picked, [.. rows.Select(r => r.ToDto())]);
+    }
+
+    private IQueryable<Row> Rows(EffectivePermissions me, PageRequest request, ShopDesignListFilter filter)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(filter);
+        var query = Visible(me).AsNoTracking();
+        var customers = db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
+        var leads = db.Leads.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
+
+        var status = string.IsNullOrWhiteSpace(filter.Status) ? Current : filter.Status;
+        if (string.Equals(status, Current, StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(d => d.Status != ShopDesignStatus.Superseded);
+        }
+        else if (!string.Equals(status, All, StringComparison.OrdinalIgnoreCase))
+        {
+            var wanted = Enum.TryParse<ShopDesignStatus>(status, ignoreCase: true, out var s) && Enum.IsDefined(s)
+                ? s
+                : throw new InputValidationException("status", "Choose a status.");
+            query = query.Where(d => d.Status == wanted);
+        }
+
+        if (filter.AssignedToId is { } assignedToId)
+        {
+            query = query.Where(d => d.AssignedToId == assignedToId);
+        }
+
+        if (filter.CustomerId is { } customerId)
+        {
+            query = query.Where(d => d.CustomerId == customerId || leads.Any(l => l.Id == d.LeadId && l.CustomerId == customerId));
+        }
+
+        if (filter.LeadId is { } leadId)
+        {
+            query = query.Where(d => d.LeadId == leadId);
+        }
+
+        query = search.Apply(query, request.Search, d => d.Number, d => d.FloorName,
+                d => customers.Where(c => c.Id == d.CustomerId).Select(c => c.BusinessName).FirstOrDefault(),
+                d => leads.Where(l => l.Id == d.LeadId).Select(l => l.BusinessName).FirstOrDefault())
+            .ApplySort(request.Sort, Sortable, DefaultSort);
+
+        var users = db.Users.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
+        return query.Select(d => new Row(
+            d.Id,
+            d.Number,
+            d.Revision,
+            d.FloorName,
+            customers.Where(c => c.Id == d.CustomerId).Select(c => c.BusinessName).FirstOrDefault(),
+            leads.Where(l => l.Id == d.LeadId).Select(l => l.BusinessName).FirstOrDefault(),
+            users.Where(u => u.Id == d.AssignedToId).Select(u => u.FullName).FirstOrDefault(),
+            db.ShopWalls.Count(w => w.ShopDesignId == d.Id),
+            d.UpdatedAtUtc,
+            d.Status));
+    }
+
+    public async Task<ShopDesignOptionsDto> OptionsAsync(CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var people = CanAssign(me)
+            ? await db.Users.AsNoTracking()
+                .Where(u => u.CompanyId == db.CurrentCompanyId && !u.IsSuperAdmin && u.IsActive)
+                .OrderBy(u => u.FullName)
+                .Select(u => new OptionDto(u.Id, u.FullName))
+                .ToListAsync(cancellationToken).ConfigureAwait(false)
+            : [];
+        var names = await StatusNamesAsync(StatusRecord.ShopDesign, cancellationToken).ConfigureAwait(false);
+        var statuses = Enum.GetValues<ShopDesignStatus>()
+            .Select(s => new StatusOptionDto(s.ToString(), names.GetValueOrDefault(s.ToString(), s.ToString()), s != ShopDesignStatus.Superseded, false))
+            .ToList();
+        return new ShopDesignOptionsDto(people, statuses, CanAssign(me));
+    }
+
+    public async Task<ShopDesignDto> GetAsync(long id, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var design = await Visible(me).AsNoTracking().SingleOrDefaultAsync(d => d.Id == id, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That shop design was not found.");
+        return await ToDtoAsync(me, design, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ShopDesignDto> CreateAsync(SaveShopDesignRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await PartyChecks.CheckPartyAsync(db, me, request.CustomerId, request.LeadId, "This lead is now a customer. Make the design for the customer instead.", cancellationToken).ConfigureAwait(false);
+        var assignedToId = CanAssign(me) ? request.AssignedToId ?? me.UserId!.Value : me.UserId!.Value;
+        await PartyChecks.CheckPersonAsync(db, assignedToId, null, cancellationToken).ConfigureAwait(false);
+        await PartyChecks.CheckShowroomAsync(db, request.CustomerId, request.ShowroomId, cancellationToken).ConfigureAwait(false);
+
+        var design = new ShopDesign(request.CustomerId, request.LeadId);
+        DomainRules.Apply(() => design.Update(request.FloorName, request.ShowroomId, assignedToId, request.Notes));
+
+        // The number is taken inside the save's transaction: a failed save gives it back (no gaps).
+        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+        {
+            db.ShopDesigns.Add(design);
+            design.SetNumber(await numbering.NextAsync(DocumentType.ShopDesign, currentUser.BranchId, cancellationToken).ConfigureAwait(false), QuotationDesign.LetterFor(1));
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await SyncWallsAsync(design.Id, request.Walls, cancellationToken).ConfigureAwait(false);
+            if (design.LeadId is { } leadId)
+            {
+                await MarkLeadRequirementTakenAsync(leadId, design.Number, cancellationToken).ConfigureAwait(false);
+            }
+
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await GetAsync(design.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ShopDesignDto> UpdateAsync(long id, SaveShopDesignRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var design = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        var assignedToId = CanAssign(me) ? request.AssignedToId ?? design.AssignedToId!.Value : design.AssignedToId!.Value;
+        await PartyChecks.CheckPersonAsync(db, assignedToId, design.AssignedToId, cancellationToken).ConfigureAwait(false);
+        await PartyChecks.CheckShowroomAsync(db, design.CustomerId, request.ShowroomId, cancellationToken).ConfigureAwait(false);
+        DomainRules.Apply(() => design.Update(request.FloorName, request.ShowroomId, assignedToId, request.Notes));
+
+        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+        {
+            // A change to walls only must still check and bump the design's version.
+            db.Entry(design).Property(d => d.UpdatedAtUtc).IsModified = true;
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await SyncWallsAsync(design.Id, request.Walls, cancellationToken).ConfigureAwait(false);
+            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ShopDesignDto> NewRevisionAsync(long id, ShopDesignActionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var design = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        // Letters are never reused: deleted revisions count too.
+        var count = await db.ShopDesigns.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter])
+            .CountAsync(d => d.Number == design.Number, cancellationToken).ConfigureAwait(false);
+        var next = DomainRules.Apply(() => design.NewRevision(QuotationDesign.LetterFor(count + 1)));
+        var walls = await db.ShopWalls.AsNoTracking().Where(w => w.ShopDesignId == id).OrderBy(w => w.SortOrder)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var wallIds = walls.Select(w => w.Id).ToList();
+        var openings = await db.ShopOpenings.AsNoTracking().Where(o => wallIds.Contains(o.ShopWallId))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+        {
+            db.ShopDesigns.Add(next);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            var copies = walls.Select(w => (Old: w, New: w.CopyTo(next.Id))).ToList();
+            db.ShopWalls.AddRange(copies.Select(c => c.New));
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var (old, copy) in copies)
+            {
+                db.ShopOpenings.AddRange(openings.Where(o => o.ShopWallId == old.Id).Select(o => o.CopyTo(copy.Id, copy.LengthMm, copy.HeightMm)));
+            }
+
+            activity.Add(ShopDesign.RecordKey, next.Id, ActivityKind.Note, $"Rev {next.Revision} made from Rev {design.Revision}.");
+            activity.Add(ShopDesign.RecordKey, design.Id, ActivityKind.Note, $"Superseded by Rev {next.Revision}.");
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await GetAsync(next.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task DeleteAsync(long id, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var design = await Visible(me).SingleOrDefaultAsync(d => d.Id == id, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That shop design was not found.");
+        if (!design.IsEditable)
+        {
+            throw new BusinessRuleException("Only the newest revision can be deleted.");
+        }
+
+        var previous = await db.ShopDesigns.Where(d => d.Number == design.Number && d.Id != id)
+            .OrderByDescending(d => d.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var walls = await db.ShopWalls.Where(w => w.ShopDesignId == id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var wallIds = walls.Select(w => w.Id).ToList();
+        db.ShopOpenings.RemoveRange(await db.ShopOpenings.Where(o => wallIds.Contains(o.ShopWallId)).ToListAsync(cancellationToken).ConfigureAwait(false));
+        db.ShopWalls.RemoveRange(walls);
+        db.ShopDesigns.Remove(design); // soft delete: hidden, never erased; the number and letter are not given again
+        if (previous is not null)
+        {
+            previous.Reopen();
+            activity.Add(ShopDesign.RecordKey, previous.Id, ActivityKind.Note, $"Rev {design.Revision} was deleted; this is the working revision again.");
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Saves the walls in the order sent and their openings: known ids are updated, new ones added, missing ones removed.
+    /// Runs inside the caller's transaction; walls are saved first so new openings can point at new walls.
+    /// </summary>
+    private async Task SyncWallsAsync(long designId, IReadOnlyList<SaveShopWallRequest> requested, CancellationToken cancellationToken)
+    {
+        var walls = await db.ShopWalls.Where(w => w.ShopDesignId == designId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var wallIds = walls.Select(w => w.Id).ToList();
+        var openings = await db.ShopOpenings.Where(o => wallIds.Contains(o.ShopWallId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var kept = new List<(ShopWall Wall, SaveShopWallRequest Request)>();
+        for (var i = 0; i < requested.Count; i++)
+        {
+            var r = requested[i];
+            var wall = r.Id is { } wallId
+                ? walls.FirstOrDefault(w => w.Id == wallId) ?? throw new InputValidationException($"walls[{i}]", "This wall is no longer on the design. Reload and try again.")
+                : db.ShopWalls.Add(new ShopWall(designId)).Entity;
+            DomainRules.Apply(() => wall.Set(i + 1, r.Name, r.LengthMm, r.HeightMm, r.CornerDegrees));
+            kept.Add((wall, r));
+        }
+
+        foreach (var gone in walls.Where(w => !kept.Any(k => k.Wall == w)))
+        {
+            db.ShopOpenings.RemoveRange(openings.Where(o => o.ShopWallId == gone.Id));
+            db.ShopWalls.Remove(gone);
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        foreach (var (wall, r) in kept)
+        {
+            var mine = openings.Where(o => o.ShopWallId == wall.Id).ToList();
+            var keptOpenings = new List<ShopOpening>();
+            foreach (var o in r.Openings)
+            {
+                var opening = o.Id is { } openingId
+                    ? mine.FirstOrDefault(x => x.Id == openingId) ?? throw new InputValidationException("walls", "An opening is no longer on the design. Reload and try again.")
+                    : db.ShopOpenings.Add(new ShopOpening(wall.Id)).Entity;
+                DomainRules.Apply(() => opening.Set(Enum.Parse<OpeningType>(o.Type), o.Name, o.FromLeftMm, o.WidthMm, o.FromFloorMm, o.HeightMm, wall.LengthMm, wall.HeightMm));
+                keptOpenings.Add(opening);
+            }
+
+            db.ShopOpenings.RemoveRange(mine.Where(x => !keptOpenings.Contains(x)));
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Process map §1 step 2: a lead's first shop design moves it from New or Contacted to Requirement taken.</summary>
+    private async Task MarkLeadRequirementTakenAsync(long leadId, string number, CancellationToken cancellationToken)
+    {
+        var lead = await db.Leads.SingleOrDefaultAsync(l => l.Id == leadId, cancellationToken).ConfigureAwait(false);
+        if (lead is null || lead.Status is not (LeadStatus.New or LeadStatus.Contacted))
+        {
+            return;
+        }
+
+        var names = await StatusNamesAsync(StatusRecord.Lead, cancellationToken).ConfigureAwait(false);
+        var from = lead.Status;
+        lead.ChangeStatus(LeadStatus.RequirementTaken, null, null, clock.UtcNow);
+        activity.Add(Lead.RecordKey, lead.Id, ActivityKind.StatusChange,
+            $"{names[from.ToString()]} → {names[nameof(LeadStatus.RequirementTaken)]} ({number} shop design made)");
+    }
+
+    private async Task<ShopDesign> FindAsync(EffectivePermissions me, long id, int? version, CancellationToken cancellationToken)
+    {
+        var design = await Visible(me).SingleOrDefaultAsync(d => d.Id == id, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That shop design was not found.");
+        if (!design.IsEditable)
+        {
+            throw new BusinessRuleException("This revision is superseded and can no longer change. Open the newest revision.");
+        }
+
+        Concurrency.Expect(db, design, version);
+        return design;
+    }
+
+    /// <summary>Designs the person may see (company filter is automatic; data scope applied here).</summary>
+    private IQueryable<ShopDesign> Visible(EffectivePermissions me) => db.ShopDesigns.WithinScope(me, Permissions.SiteDesigns);
+
+    private static bool CanAssign(EffectivePermissions me) => me.ScopeFor(Permissions.SiteDesigns) != DataScope.Own;
+
+    /// <summary>Status key → the name shown (Settings → Workflow renames; blank = standard name).</summary>
+    private async Task<Dictionary<string, string>> StatusNamesAsync(StatusRecord record, CancellationToken cancellationToken)
+    {
+        var labels = await db.StatusLabels.AsNoTracking().Where(l => l.Record == record)
+            .ToDictionaryAsync(l => l.StatusKey, l => l.DisplayName, cancellationToken).ConfigureAwait(false);
+        return Statuses.Of(record).ToDictionary(s => s.Key, s => labels.GetValueOrDefault(s.Key, s.DefaultName));
+    }
+
+    private async Task<ShopDesignDto> ToDtoAsync(EffectivePermissions me, ShopDesign d, CancellationToken cancellationToken)
+    {
+        var walls = await db.ShopWalls.AsNoTracking().Where(w => w.ShopDesignId == d.Id).OrderBy(w => w.SortOrder)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var wallIds = walls.Select(w => w.Id).ToList();
+        var openings = await db.ShopOpenings.AsNoTracking().Where(o => wallIds.Contains(o.ShopWallId))
+            .OrderBy(o => o.FromLeftMm).ThenBy(o => o.FromFloorMm).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        string partyName;
+        string? partyCode;
+        if (d.CustomerId is { } customerId)
+        {
+            var c = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(x => x.Id == customerId)
+                .Select(x => new { x.Code, x.BusinessName }).FirstAsync(cancellationToken).ConfigureAwait(false);
+            (partyName, partyCode) = (c.BusinessName, c.Code);
+        }
+        else
+        {
+            var l = await db.Leads.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(x => x.Id == d.LeadId)
+                .Select(x => new { x.Number, x.BusinessName }).FirstAsync(cancellationToken).ConfigureAwait(false);
+            (partyName, partyCode) = (l.BusinessName, l.Number);
+        }
+
+        var showroom = d.ShowroomId is { } showroomId
+            ? await db.CustomerShowrooms.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(s => s.Id == showroomId)
+                .Select(s => s.Name).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            : null;
+        var people = await db.Users.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking()
+            .Where(u => u.Id == d.AssignedToId || u.Id == d.CreatedById)
+            .ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken).ConfigureAwait(false);
+        var revisions = await Visible(me).AsNoTracking().Where(x => x.Number == d.Number).OrderBy(x => x.Id)
+            .Select(x => new ShopDesignRevisionDto(x.Id, x.Revision, x.Status.ToString(), x.UpdatedAtUtc))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var canEdit = d.IsEditable && me.Can(Permissions.SiteDesigns, PermissionActions.Edit);
+        return new ShopDesignDto(
+            d.Id,
+            d.Number,
+            d.Revision,
+            d.CustomerId,
+            d.LeadId,
+            partyName,
+            partyCode,
+            d.ShowroomId,
+            showroom,
+            d.FloorName,
+            d.AssignedToId!.Value,
+            people.GetValueOrDefault(d.AssignedToId!.Value),
+            d.Notes,
+            d.Status.ToString(),
+            [
+                .. walls.Select(w => new ShopWallDto(w.Id, w.Name, w.LengthMm, w.HeightMm, w.CornerDegrees,
+                    [.. openings.Where(o => o.ShopWallId == w.Id).Select(o => new ShopOpeningDto(o.Id, o.Type.ToString(), o.Name, o.FromLeftMm, o.WidthMm, o.FromFloorMm, o.HeightMm))])),
+            ],
+            revisions,
+            d.CreatedAtUtc,
+            d.CreatedById is { } by ? people.GetValueOrDefault(by) : null,
+            d.UpdatedAtUtc,
+            canEdit,
+            d.IsEditable && me.Can(Permissions.SiteDesigns, PermissionActions.Delete),
+            canEdit,
+            d.Version);
+    }
+}
+
+/// <summary>Shop designs have Attachments (site photos) and an Activity timeline (task 1.1 page kit).</summary>
+internal sealed class ShopDesignRecordType(AppDbContext db, ICurrentPermissions permissions) : IRecordType
+{
+    public string Key => ShopDesign.RecordKey;
+
+    public string ScreenKey => Permissions.SiteDesigns;
+
+    public async Task<bool> IsVisibleAsync(long id, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        return await db.ShopDesigns.WithinScope(me, Permissions.SiteDesigns).AnyAsync(d => d.Id == id, cancellationToken).ConfigureAwait(false);
+    }
+}
+
+/// <summary>Top-bar search: the working revision of shop designs by number, floor or customer/lead name.</summary>
+internal sealed class ShopDesignSearchProvider(AppDbContext db, ICurrentPermissions permissions, ITextSearch search) : IGlobalSearchProvider
+{
+    public string Group => "Site designs";
+
+    public int Order => 45;
+
+    public async Task<IReadOnlyList<SearchHitDto>> SearchAsync(string term, int take, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        if (!me.Can(Permissions.SiteDesigns, PermissionActions.View))
+        {
+            return [];
+        }
+
+        var customers = db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
+        var leads = db.Leads.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
+        var query = db.ShopDesigns.AsNoTracking().WithinScope(me, Permissions.SiteDesigns).Where(d => d.Status != ShopDesignStatus.Superseded);
+        query = search.Apply(query, term, d => d.Number, d => d.FloorName,
+            d => customers.Where(c => c.Id == d.CustomerId).Select(c => c.BusinessName).FirstOrDefault(),
+            d => leads.Where(l => l.Id == d.LeadId).Select(l => l.BusinessName).FirstOrDefault());
+        var rows = await query.OrderByDescending(d => d.Id).Take(take)
+            .Select(d => new
+            {
+                d.Id,
+                d.Number,
+                d.Revision,
+                d.FloorName,
+                Name = customers.Where(c => c.Id == d.CustomerId).Select(c => c.BusinessName).FirstOrDefault()
+                    ?? leads.Where(l => l.Id == d.LeadId).Select(l => l.BusinessName).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(r => new SearchHitDto(r.Name ?? r.Number, $"{r.Number} · Rev {r.Revision} · {r.FloorName}", $"/site-designs/{r.Id}"))];
+    }
+}

@@ -85,6 +85,8 @@ flowchart LR
 
 The salesperson can save at any step and continue later from the office. Every save is a draft of the current revision.
 
+*Decided 26 Nov 2026 (task D.2):* the walls go all the way round the room, and the **shop front is a wall too** (the Entrance is an opening on it). The angle typed for each wall is the **corner inside the room** to the next wall (90 = normal, 270 = sticks into the room). The plan warns "the room does not close" when the last wall ends **more than 50 mm** from the first corner (a warning only; it still saves). The walls table and the plan sit side by side and the plan redraws as you type. **New revision** copies the walls and openings into the next letter (same number); the older one becomes Superseded and is locked; only the Owner deletes, and only the newest revision. A design starts from the Site designs list or the **Shop designs** tab of a lead or Customer 360; the first design of a New or Contacted lead moves it to Requirement taken.
+
 ## 4. Records
 
 All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the room's first corner.
@@ -98,10 +100,10 @@ All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the 
 | Floor name\* | Free text, for example "First floor" |
 | Salesperson\* | |
 | Revision\* | A, B, C… This is the same **Design revision** used by the quotation (spec §5), so an approval works the same way. |
-| Theme | From the theme library (§5.4) |
+| Theme | From the theme library (§5.4). *Added in D.4 (decided 26 Nov 2026), with the shop surfaces and wall thickness.* |
 | Shop surfaces | Floor, ceiling and wall finish, each picked from the colour palette (§5.5), so the customer sees their own shop |
 | Site photos, Notes | |
-| Status\* | Draft → Shown to customer → Quoted → Changes asked → Approved (and Superseded when a new revision is made) |
+| Status\* | Draft → Shown to customer → Quoted → Changes asked → Approved (and Superseded when a new revision is made). *Task D.2 builds Draft and Superseded only; the others come with the tasks that cause them (D.4/D.6 show, D.7 quotation).* |
 
 **Wall**: name\* (free text), order\*, length\*, height\*, turn to the next wall in degrees (default 90), thickness (for drawing only), wall finish (palette; blank = the shop default).
 

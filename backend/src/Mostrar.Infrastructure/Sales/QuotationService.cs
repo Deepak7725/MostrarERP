@@ -221,10 +221,10 @@ internal sealed class QuotationService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
-        await CheckPartyAsync(me, request.CustomerId, request.LeadId, cancellationToken).ConfigureAwait(false);
+        await PartyChecks.CheckPartyAsync(db, me, request.CustomerId, request.LeadId, "This lead is now a customer. Quote the customer instead.", cancellationToken).ConfigureAwait(false);
         var assignedToId = CanAssign(me) ? request.AssignedToId ?? me.UserId!.Value : me.UserId!.Value;
-        await CheckPersonAsync(assignedToId, null, cancellationToken).ConfigureAwait(false);
-        await CheckShowroomAsync(request.CustomerId, request.ShowroomId, cancellationToken).ConfigureAwait(false);
+        await PartyChecks.CheckPersonAsync(db, assignedToId, null, cancellationToken).ConfigureAwait(false);
+        await PartyChecks.CheckShowroomAsync(db, request.CustomerId, request.ShowroomId, cancellationToken).ConfigureAwait(false);
         var drafts = await BuildAsync(request.Lines, request.Charges, [], cancellationToken).ConfigureAwait(false);
         var seller = await SellerStateAsync(currentUser.BranchId, cancellationToken).ConfigureAwait(false);
         var totals = await CalculateAsync(seller, request.PlaceOfSupply, drafts, cancellationToken).ConfigureAwait(false);
@@ -258,8 +258,8 @@ internal sealed class QuotationService(
         }
 
         var assignedToId = CanAssign(me) ? request.AssignedToId ?? quotation.AssignedToId!.Value : quotation.AssignedToId!.Value;
-        await CheckPersonAsync(assignedToId, quotation.AssignedToId, cancellationToken).ConfigureAwait(false);
-        await CheckShowroomAsync(quotation.CustomerId, request.ShowroomId, cancellationToken).ConfigureAwait(false);
+        await PartyChecks.CheckPersonAsync(db, assignedToId, quotation.AssignedToId, cancellationToken).ConfigureAwait(false);
+        await PartyChecks.CheckShowroomAsync(db, quotation.CustomerId, request.ShowroomId, cancellationToken).ConfigureAwait(false);
         var existing = await db.QuotationLines.Where(l => l.QuotationId == id).OrderBy(l => l.SortOrder)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var drafts = await BuildAsync(request.Lines, request.Charges, existing, cancellationToken).ConfigureAwait(false);
@@ -602,55 +602,6 @@ internal sealed class QuotationService(
         var labels = await db.StatusLabels.AsNoTracking().Where(l => l.Record == record)
             .ToDictionaryAsync(l => l.StatusKey, l => l.DisplayName, cancellationToken).ConfigureAwait(false);
         return Statuses.Of(record).ToDictionary(s => s.Key, s => labels.GetValueOrDefault(s.Key, s.DefaultName));
-    }
-
-    /// <summary>A customer or an open lead the person may see (one of the two).</summary>
-    private async Task CheckPartyAsync(EffectivePermissions me, long? customerId, long? leadId, CancellationToken cancellationToken)
-    {
-        if ((customerId is > 0) == (leadId is > 0))
-        {
-            throw new InputValidationException("customerId", "Choose a customer or a lead.");
-        }
-
-        if (customerId is { } c)
-        {
-            if (!await db.Customers.WithinScope(me, Permissions.Customers).AnyAsync(x => x.Id == c && x.IsActive, cancellationToken).ConfigureAwait(false))
-            {
-                throw new InputValidationException("customerId", "Choose a customer.");
-            }
-
-            return;
-        }
-
-        var lead = await db.Leads.WithinScope(me, Permissions.Leads).AsNoTracking().Where(x => x.Id == leadId)
-            .Select(x => new { x.Status }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
-            ?? throw new InputValidationException("leadId", "Choose a lead.");
-        if (lead.Status == LeadStatus.Won)
-        {
-            throw new InputValidationException("leadId", "This lead is now a customer. Quote the customer instead.");
-        }
-
-        if (lead.Status == LeadStatus.Lost)
-        {
-            throw new InputValidationException("leadId", "This lead is Lost. Open it again first.");
-        }
-    }
-
-    private async Task CheckShowroomAsync(long? customerId, long? showroomId, CancellationToken cancellationToken)
-    {
-        if (showroomId is { } id && !await db.CustomerShowrooms.AnyAsync(s => s.Id == id && s.CustomerId == customerId, cancellationToken).ConfigureAwait(false))
-        {
-            throw new InputValidationException("showroomId", "Choose one of the customer's showrooms.");
-        }
-    }
-
-    /// <summary>An active person of this company. A switched-off person may stay on a quotation that already has them.</summary>
-    private async Task CheckPersonAsync(long userId, long? currentId, CancellationToken cancellationToken)
-    {
-        if (!await db.Users.AnyAsync(u => u.Id == userId && u.CompanyId == db.CurrentCompanyId && !u.IsSuperAdmin && (u.IsActive || u.Id == currentId), cancellationToken).ConfigureAwait(false))
-        {
-            throw new InputValidationException("assignedToId", "Choose the salesperson.");
-        }
     }
 
     /// <summary>Lines and charges with names, photos and amounts, for the page and the editor's live totals.</summary>

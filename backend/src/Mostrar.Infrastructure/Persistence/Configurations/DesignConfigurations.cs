@@ -1,8 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Mostrar.Domain.Catalogue;
+using Mostrar.Domain.Crm;
 using Mostrar.Domain.Design;
+using Mostrar.Domain.Identity;
 using Mostrar.Domain.Masters;
+using Mostrar.Domain.Organisation;
 
 namespace Mostrar.Infrastructure.Persistence.Configurations;
 
@@ -77,5 +80,50 @@ internal sealed class ExtraChargeConfiguration : IEntityTypeConfiguration<ExtraC
         builder.Property(x => x.DefaultPercent).HasPrecision(9, 4);
         builder.HasOne<TaxRate>().WithMany().HasForeignKey(x => x.TaxRateId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<HsnCode>().WithMany().HasForeignKey(x => x.HsnCodeId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+// Shop designs (task D.2).
+
+internal sealed class ShopDesignConfiguration : IEntityTypeConfiguration<ShopDesign>
+{
+    public void Configure(EntityTypeBuilder<ShopDesign> builder)
+    {
+        builder.Property(x => x.Number).HasMaxLength(ShopDesign.NumberMaxLength).IsRequired();
+        builder.Property(x => x.Revision).HasMaxLength(ShopDesign.RevisionMaxLength).IsRequired();
+        builder.Property(x => x.FloorName).HasMaxLength(ShopDesign.FloorNameMaxLength).IsRequired();
+        builder.Property(x => x.Notes).HasMaxLength(ShopDesign.NotesMaxLength);
+
+        builder.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Lead>().WithMany().HasForeignKey(x => x.LeadId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CustomerShowroom>().WithMany().HasForeignKey(x => x.ShowroomId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.AssignedToId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+
+        // A number + revision letter is never reused, even after a delete (last guard behind the numbering service).
+        builder.HasIndex(x => new { x.CompanyId, x.Number, x.Revision }).IsUnique();
+        builder.HasIndex(x => x.CustomerId);
+        builder.HasIndex(x => x.LeadId);
+        builder.HasIndex(x => x.AssignedToId);
+    }
+}
+
+internal sealed class ShopWallConfiguration : IEntityTypeConfiguration<ShopWall>
+{
+    public void Configure(EntityTypeBuilder<ShopWall> builder)
+    {
+        builder.Property(x => x.Name).HasMaxLength(ShopWall.NameMaxLength).IsRequired();
+        builder.HasOne<ShopDesign>().WithMany().HasForeignKey(x => x.ShopDesignId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.ShopDesignId);
+    }
+}
+
+internal sealed class ShopOpeningConfiguration : IEntityTypeConfiguration<ShopOpening>
+{
+    public void Configure(EntityTypeBuilder<ShopOpening> builder)
+    {
+        builder.Property(x => x.Name).HasMaxLength(ShopOpening.NameMaxLength);
+        builder.HasOne<ShopWall>().WithMany().HasForeignKey(x => x.ShopWallId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.ShopWallId);
     }
 }

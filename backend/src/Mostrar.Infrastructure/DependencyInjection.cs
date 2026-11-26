@@ -129,6 +129,9 @@ public static class DependencyInjection
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>, Design.DesignLibraryUsesListItems>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>, Design.ExtraChargesUseTax>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.HsnCode>, Design.ExtraChargesUseTax>();
+        services.AddScoped<Application.Design.IShopDesignService, Design.ShopDesignService>(); // task D.2
+        services.AddScoped<Application.Records.IRecordType, Design.ShopDesignRecordType>();
+        services.AddScoped<IGlobalSearchProvider, Design.ShopDesignSearchProvider>();
         services.AddHostedService<Jobs.HourlyJobs>();
 
         services.TryAddSingleton<IClock>(SystemClock.Instance);

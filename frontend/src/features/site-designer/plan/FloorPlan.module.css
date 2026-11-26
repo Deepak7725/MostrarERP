@@ -1,0 +1,72 @@
+/* The 2D floor plan (task D.2): print identity of design §5.9 (thin ink lines, gold names, mm in IBM Plex Mono). */
+
+.wrap {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.plan {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.wall {
+  stroke: var(--ink);
+  stroke-width: 2px;
+  stroke-linecap: square;
+  vector-effect: non-scaling-stroke;
+}
+
+.opening {
+  stroke: var(--gold);
+  stroke-width: 7px;
+  vector-effect: non-scaling-stroke;
+}
+
+.gap {
+  stroke: var(--bad);
+  stroke-width: 2px;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.start {
+  fill: var(--ink);
+}
+
+.name,
+.size {
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.name {
+  fill: var(--gold);
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+.size {
+  fill: var(--ink-2);
+  font-family: var(--font-mono);
+}
+
+.ok {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ok);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--ink-3);
+  background: var(--sunken);
+  border-radius: var(--radius-md);
+}
