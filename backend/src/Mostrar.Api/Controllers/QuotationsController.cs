@@ -121,6 +121,18 @@ public sealed class QuotationsController(IQuotationService quotations) : Control
     public Task<QuotationDto> Revise(long id, QuotationActionRequest request, [FromServices] IValidator<QuotationActionRequest> validator, CancellationToken cancellationToken) =>
         Act(request, validator, () => quotations.ReviseAsync(id, request, cancellationToken), cancellationToken);
 
+    /// <summary>Make quotation (task D.7): a Draft counted from the shop design revision, or the one already made from it.</summary>
+    [HttpPost("from-design/{shopDesignId:long}")]
+    [HasPermission(Permissions.Quotations, PermissionActions.Create)]
+    public Task<QuotationDto> MakeFromDesign(long shopDesignId, CancellationToken cancellationToken) =>
+        quotations.MakeFromDesignAsync(shopDesignId, cancellationToken);
+
+    /// <summary>Update quotation: counts the design lines again from the newest revision (a sent one becomes the next version).</summary>
+    [HttpPost("{id:long}/update-from-design")]
+    [HasPermission(Permissions.Quotations, PermissionActions.Edit)]
+    public Task<QuotationDto> UpdateFromDesign(long id, QuotationActionRequest request, [FromServices] IValidator<QuotationActionRequest> validator, CancellationToken cancellationToken) =>
+        Act(request, validator, () => quotations.UpdateFromDesignAsync(id, request, cancellationToken), cancellationToken);
+
     [HttpDelete("{id:long}")]
     [HasPermission(Permissions.Quotations, PermissionActions.Delete)]
     public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)

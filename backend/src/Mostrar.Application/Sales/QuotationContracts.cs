@@ -77,7 +77,8 @@ public sealed record QuotationLineDto(
     decimal Cgst,
     decimal Sgst,
     decimal Igst,
-    decimal Amount);
+    decimal Amount,
+    bool FromDesign);
 
 public sealed record QuotationTotalsDto(
     bool IsInterState,
@@ -139,7 +140,15 @@ public sealed record QuotationDto(
     bool CanRecordAnswer,
     bool CanRevise,
     bool CanShare,
+    QuotationDesignLinkDto? ShopDesign,
     int Version);
+
+/// <summary>
+/// The shop design revision a quotation was made from (task D.7). <see cref="Changed"/>: the newest revision of that design
+/// now counts different lines ("Design changed after this quotation"); <see cref="CanUpdate"/>: the person may run
+/// Update quotation (a Draft is updated, a Sent / Approved / Rejected / Expired one becomes the next version).
+/// </summary>
+public sealed record QuotationDesignLinkDto(long Id, string Number, string Revision, long NewestId, string NewestRevision, bool Changed, bool CanUpdate);
 
 /// <summary>
 /// A product line has <see cref="ProductVariantId"/>: rate, unit, HSN and GST come from the catalogue (the rate cannot be
@@ -156,7 +165,8 @@ public sealed record SaveQuotationLineRequest(
     decimal? Rate,
     decimal DiscountPercent,
     long? TaxRateId,
-    long? HsnCodeId);
+    long? HsnCodeId,
+    bool FromDesign = false);
 
 /// <summary>Transport, installation, packing…: a name, an amount and its own GST rate. Never discounted.</summary>
 public sealed record SaveQuotationChargeRequest(string? Name, decimal Amount, long? TaxRateId);
@@ -240,6 +250,18 @@ public interface IQuotationService
 
     /// <summary>Makes the next version (a Draft) and returns it; this version becomes Revised.</summary>
     Task<QuotationDto> ReviseAsync(long id, QuotationActionRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Make quotation (task D.7): a Draft counted from the shop design revision, linked to it; the revision becomes Quoted.
+    /// When a quotation was already made from this revision, returns that one.
+    /// </summary>
+    Task<QuotationDto> MakeFromDesignAsync(long shopDesignId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Update quotation (task D.7): the design lines are counted again from the newest revision; other lines and charges stay.
+    /// A Draft is changed; a Sent, Approved, Rejected or Expired quotation becomes the next version first. Returns the result.
+    /// </summary>
+    Task<QuotationDto> UpdateFromDesignAsync(long id, QuotationActionRequest request, CancellationToken cancellationToken);
 
     /// <summary>Only a Draft v1; the row is hidden, never erased, and the number is not reused.</summary>
     Task DeleteAsync(long id, CancellationToken cancellationToken);

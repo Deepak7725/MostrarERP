@@ -157,9 +157,10 @@ public static class Statuses
         new(StatusRecord.Invoice, "PartPaid", "Part paid"),
         new(StatusRecord.Invoice, "Paid", "Paid"),
         new(StatusRecord.Invoice, "Cancelled", "Cancelled"),
-        new(StatusRecord.ShopDesign, "Draft", "Draft"), // task D.2; Quoted, Changes asked, Approved come with D.7
+        new(StatusRecord.ShopDesign, "Draft", "Draft"), // task D.2
         new(StatusRecord.ShopDesign, "Superseded", "Superseded"),
         new(StatusRecord.ShopDesign, "ShownToCustomer", "Shown to customer"), // task D.6
+        new(StatusRecord.ShopDesign, "Quoted", "Quoted"), // task D.7
     ];
 
     public static IEnumerable<Status> Of(StatusRecord record) => All.Where(s => s.Record == record);

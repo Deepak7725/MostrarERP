@@ -565,6 +565,16 @@ internal sealed class ShopDesignService(
             .Select(x => new ShopDesignRevisionDto(x.Id, x.Revision, x.Status.ToString(), x.UpdatedAtUtc))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
+        // The quotation made from this design (any revision; its newest version), when the person may see quotations (task D.7).
+        // A newer revision does not get a second quotation: its quotation offers Update quotation instead.
+        var revisionIds = db.ShopDesigns.Where(x => x.Number == d.Number).Select(x => x.Id);
+        var quotation = me.Can(Permissions.Quotations, PermissionActions.View)
+            ? await db.Quotations.WithinScope(me, Permissions.Quotations).AsNoTracking()
+                .Where(q => q.ShopDesignId != null && revisionIds.Contains(q.ShopDesignId.Value) && q.Status != QuotationStatus.Revised).OrderByDescending(q => q.Id)
+                .Select(q => new ShopDesignQuotationDto(q.Id, q.Number, q.VersionNumber, q.Status.ToString()))
+                .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            : null;
+
         var canEdit = d.IsEditable && me.Can(Permissions.SiteDesigns, PermissionActions.Edit);
         return new ShopDesignDto(
             d.Id,
@@ -600,7 +610,9 @@ internal sealed class ShopDesignService(
             d.IsEditable && me.Can(Permissions.SiteDesigns, PermissionActions.Delete),
             d.CanRevise && me.Can(Permissions.SiteDesigns, PermissionActions.Edit),
             d.Version,
-            canEdit);
+            canEdit,
+            quotation,
+            quotation is null && d.Status != ShopDesignStatus.Superseded && me.Can(Permissions.Quotations, PermissionActions.Create));
     }
 }
 

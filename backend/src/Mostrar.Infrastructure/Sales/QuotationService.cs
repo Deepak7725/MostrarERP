@@ -17,6 +17,7 @@ using Mostrar.Application.Settings;
 using Mostrar.Domain.Catalogue;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Crm;
+using Mostrar.Domain.Design;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Masters;
 using Mostrar.Domain.Numbering;
@@ -59,12 +60,12 @@ internal sealed class QuotationService(
     /// <summary>A line before it is stored: what the request (or a stored line) resolves to.</summary>
     private sealed record Draft(
         bool IsCharge, long? VariantId, string Description, long? FinishId, long? ColourId, long? UnitId, string? Hsn,
-        decimal Quantity, decimal Rate, decimal DiscountPercent, long TaxRateId, decimal GstPercent)
+        decimal Quantity, decimal Rate, decimal DiscountPercent, long TaxRateId, decimal GstPercent, bool FromDesign = false)
     {
         public GstLineInput Input => new(Quantity, Rate, DiscountPercent, GstPercent);
 
         public static Draft Of(QuotationLine l) => new(l.IsCharge, l.ProductVariantId, l.Description, l.FinishId, l.ColourId, l.UnitId,
-            l.HsnCode, l.Quantity, l.Rate, l.DiscountPercent, l.TaxRateId, l.GstPercent);
+            l.HsnCode, l.Quantity, l.Rate, l.DiscountPercent, l.TaxRateId, l.GstPercent, l.FromDesign);
     }
 
     private sealed record Row(
@@ -222,6 +223,16 @@ internal sealed class QuotationService(
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
         await PartyChecks.CheckPartyAsync(db, me, request.CustomerId, request.LeadId, "This lead is now a customer. Quote the customer instead.", cancellationToken).ConfigureAwait(false);
+        var id = await SaveNewAsync(me, request, null, cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Saves a new quotation with its number in one transaction (a failed save gives the number back: no gaps).
+    /// <paramref name="inTransaction"/> adds more steps to the same transaction (Make quotation links the design).
+    /// </summary>
+    private async Task<long> SaveNewAsync(EffectivePermissions me, SaveQuotationRequest request, Func<Quotation, Task>? inTransaction, CancellationToken cancellationToken)
+    {
         var assignedToId = CanAssign(me) ? request.AssignedToId ?? me.UserId!.Value : me.UserId!.Value;
         await PartyChecks.CheckPersonAsync(db, assignedToId, null, cancellationToken).ConfigureAwait(false);
         await PartyChecks.CheckShowroomAsync(db, request.CustomerId, request.ShowroomId, cancellationToken).ConfigureAwait(false);
@@ -233,18 +244,218 @@ internal sealed class QuotationService(
         DomainRules.Apply(() => quotation.Update(request.ValidTill, request.ShowroomId, request.PlaceOfSupply, assignedToId, request.Terms, request.Notes));
         quotation.SetTotals(seller, totals);
 
-        // The number is taken inside the save's transaction: a failed save gives it back (no gaps).
         await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
             db.Quotations.Add(quotation);
             quotation.SetNumber(await numbering.NextAsync(DocumentType.Quotation, currentUser.BranchId, cancellationToken).ConfigureAwait(false), 1);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             SyncLines(quotation.Id, [], drafts, totals);
+            if (inTransaction is not null)
+            {
+                await inTransaction(quotation).ConfigureAwait(false);
+            }
+
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        return await GetAsync(quotation.Id, cancellationToken).ConfigureAwait(false);
+        return quotation.Id;
+    }
+
+    public async Task<QuotationDto> MakeFromDesignAsync(long shopDesignId, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var design = await db.ShopDesigns.WithinScope(me, Permissions.SiteDesigns).SingleOrDefaultAsync(d => d.Id == shopDesignId, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That shop design was not found.");
+        if (design.Status == ShopDesignStatus.Superseded)
+        {
+            throw new BusinessRuleException(design.LockedMessage);
+        }
+
+        // One quotation per design: a second tap, or Make quotation on a newer revision, opens the one already made
+        // (which then offers Update quotation).
+        var revisionIds = db.ShopDesigns.Where(x => x.Number == design.Number).Select(x => x.Id);
+        var made = await db.Quotations.AsNoTracking()
+            .Where(q => q.ShopDesignId != null && revisionIds.Contains(q.ShopDesignId.Value) && q.Status != QuotationStatus.Revised)
+            .OrderByDescending(q => q.Id).Select(q => new { q.Id, q.Number }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (made is not null)
+        {
+            return await Visible(me).AnyAsync(q => q.Id == made.Id, cancellationToken).ConfigureAwait(false)
+                ? await GetAsync(made.Id, cancellationToken).ConfigureAwait(false)
+                : throw new BusinessRuleException($"Quotation {made.Number} was already made from this design.");
+        }
+
+        var (counted, fingerprint) = await DesignQuoteLines.CountAsync(db, design, cancellationToken).ConfigureAwait(false);
+        if (counted.Count == 0)
+        {
+            throw new BusinessRuleException("This design has no props or backdrops to price yet. Fill the units with props first.");
+        }
+
+        // A lead that became a customer since the design was made: quote the customer.
+        long? customerId = design.CustomerId, leadId = design.LeadId, showroomId = design.ShowroomId;
+        string? partyState = null;
+        if (leadId is { } l)
+        {
+            var lead = await db.Leads.AsNoTracking().Where(x => x.Id == l).Select(x => new { x.CustomerId, x.StateCode }).FirstAsync(cancellationToken).ConfigureAwait(false);
+            if (lead.CustomerId is { } converted)
+            {
+                (customerId, leadId, showroomId) = (converted, null, null);
+            }
+
+            partyState = lead.StateCode;
+        }
+
+        if (customerId is { } c)
+        {
+            partyState = (showroomId is { } s
+                    ? await db.CustomerShowrooms.AsNoTracking().Where(x => x.Id == s).Select(x => x.StateCode).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+                    : null)
+                ?? await db.Customers.AsNoTracking().Where(x => x.Id == c).Select(x => x.StateCode).FirstAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var placeOfSupply = IndianStates.IsValidCode(partyState ?? string.Empty)
+            ? partyState!
+            : await SellerStateAsync(currentUser.BranchId, cancellationToken).ConfigureAwait(false);
+        var assignedToId = design.AssignedToId is { } a && await db.Users.AnyAsync(u => u.Id == a && u.IsActive, cancellationToken).ConfigureAwait(false)
+            ? a
+            : me.UserId!.Value;
+        var terms = await db.PrintLayouts.AsNoTracking().Where(p => p.Document == PrintDocument.Quotation).Select(p => p.Terms)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var taxRateId = await BackdropTaxRateAsync(cancellationToken).ConfigureAwait(false);
+        var request = new SaveQuotationRequest(customerId, leadId, showroomId, Today().AddDays(await ValidityDaysAsync(cancellationToken).ConfigureAwait(false)),
+            placeOfSupply, assignedToId, terms, null, [.. counted.Select(d => LineRequest(d, 0m, taxRateId))], [], null);
+
+        var id = await DesignStepAsync(async () =>
+        {
+            await PartyChecks.CheckPartyAsync(db, me, customerId, leadId, "This lead is now a customer. Quote the customer instead.", cancellationToken).ConfigureAwait(false);
+            return await SaveNewAsync(me, request, async q =>
+            {
+                q.LinkDesign(design.Id, fingerprint);
+                await MarkDesignQuotedAsync(design, q.Number, cancellationToken).ConfigureAwait(false);
+                activity.Add(Quotation.RecordKey, q.Id, ActivityKind.Note, $"Made from shop design {design.Number} Rev {design.Revision}.");
+            }, cancellationToken).ConfigureAwait(false);
+        }).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<QuotationDto> UpdateFromDesignAsync(long id, QuotationActionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var quotation = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        if (quotation.ShopDesignId is not { } linkedId)
+        {
+            throw new BusinessRuleException("This quotation was not made from a shop design.");
+        }
+
+        if (!quotation.IsEditable && !Quotation.CanRevise(quotation.Status))
+        {
+            throw new BusinessRuleException(quotation.Status == QuotationStatus.PendingApproval
+                ? "Approve or turn down the discount first."
+                : "This version can no longer change. Open the newest version.");
+        }
+
+        var newest = await NewestRevisionAsync(linkedId, cancellationToken).ConfigureAwait(false);
+        var (counted, fingerprint) = await DesignQuoteLines.CountAsync(db, newest, cancellationToken).ConfigureAwait(false);
+        if (fingerprint == quotation.DesignFingerprint)
+        {
+            throw new BusinessRuleException("The design has not changed since this quotation was made.");
+        }
+
+        if (counted.Count == 0)
+        {
+            throw new BusinessRuleException($"Rev {newest.Revision} has no props or backdrops to price yet.");
+        }
+
+        var taxRateId = await BackdropTaxRateAsync(cancellationToken).ConfigureAwait(false);
+        var targetId = await DesignStepAsync(async () =>
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            var target = quotation;
+            List<QuotationLine> existing;
+            if (quotation.IsEditable)
+            {
+                existing = await db.QuotationLines.Where(l => l.QuotationId == id).OrderBy(l => l.SortOrder).ToListAsync(cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                (target, existing) = await ReviseCoreAsync(quotation, cancellationToken).ConfigureAwait(false);
+            }
+
+            // A product keeps the discount it had on the old design lines; typed lines and charges stay as they are.
+            var discounts = existing.Where(l => l.FromDesign && l.ProductVariantId is not null)
+                .GroupBy(l => l.ProductVariantId!.Value).ToDictionary(g => g.Key, g => g.Max(l => l.DiscountPercent));
+            var designDrafts = await BuildAsync(
+                [.. counted.Select(d => LineRequest(d, d.VariantId is { } v ? discounts.GetValueOrDefault(v) : 0m, taxRateId))], [], existing, cancellationToken).ConfigureAwait(false);
+            var drafts = designDrafts
+                .Concat(existing.Where(l => !l.IsCharge && !l.FromDesign).Select(Draft.Of))
+                .Concat(existing.Where(l => l.IsCharge).Select(Draft.Of))
+                .ToList();
+            var seller = await SellerStateAsync(target.BranchId, cancellationToken).ConfigureAwait(false);
+            var totals = await CalculateAsync(seller, target.PlaceOfSupply, drafts, cancellationToken).ConfigureAwait(false);
+            target.SetTotals(seller, totals);
+            target.LinkDesign(newest.Id, fingerprint);
+            SyncLines(target.Id, existing, drafts, totals);
+            await MarkDesignQuotedAsync(newest, target.Number, cancellationToken).ConfigureAwait(false);
+            activity.Add(Quotation.RecordKey, target.Id, ActivityKind.Note, $"Design lines counted again from shop design {newest.Number} Rev {newest.Revision}.");
+            db.Entry(target).Property(q => q.UpdatedAtUtc).IsModified = true;
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return target.Id;
+        }).ConfigureAwait(false);
+        return await GetAsync(targetId, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>A counted line as an editor line: a prop size (rate from the catalogue) or a typed backdrop line.</summary>
+    private static SaveQuotationLineRequest LineRequest(DesignLine d, decimal discountPercent, long taxRateId) => d.VariantId is { } v
+        ? new SaveQuotationLineRequest(v, d.Description, null, null, d.Quantity, null, null, discountPercent, null, null, FromDesign: true)
+        : new SaveQuotationLineRequest(null, d.Description, null, null, d.Quantity, d.UnitId, d.Rate, discountPercent, taxRateId, null, FromDesign: true);
+
+    /// <summary>
+    /// A line counted from the design fails the catalogue checks (a product size switched off, no unit in Settings…): tell
+    /// the person what to fix instead of pointing at an editor field they cannot see.
+    /// </summary>
+    private static async Task<long> DesignStepAsync(Func<Task<long>> step)
+    {
+        try
+        {
+            return await step().ConfigureAwait(false);
+        }
+        catch (InputValidationException e)
+        {
+            var message = e.Errors.Values.SelectMany(m => m).FirstOrDefault() ?? "A line could not be made.";
+            throw new BusinessRuleException($"The quotation could not be made from the design: {message}");
+        }
+    }
+
+    /// <summary>Backdrop lines start at GST 18% (decided 27 Nov 2026), else the first active rate; editable on the line.</summary>
+    private async Task<long> BackdropTaxRateAsync(CancellationToken cancellationToken) =>
+        await db.TaxRates.AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.RatePercent == 18m ? 0 : 1).ThenBy(r => r.SortOrder)
+            .Select(r => (long?)r.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+        ?? throw new BusinessRuleException("Switch on a GST rate in Settings → Tax first.");
+
+    /// <summary>The newest revision of the design a quotation points at (the one Update quotation counts from).</summary>
+    private async Task<ShopDesign> NewestRevisionAsync(long shopDesignId, CancellationToken cancellationToken)
+    {
+        var number = await db.ShopDesigns.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(d => d.Id == shopDesignId)
+            .Select(d => d.Number).FirstAsync(cancellationToken).ConfigureAwait(false);
+        return await db.ShopDesigns.Where(d => d.Number == number).OrderByDescending(d => d.Id).FirstAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The revision a quotation was counted from becomes Quoted (task D.7) and is locked; an Activity line says so.</summary>
+    private async Task MarkDesignQuotedAsync(ShopDesign design, string quotationNumber, CancellationToken cancellationToken)
+    {
+        if (design.Status == ShopDesignStatus.Quoted)
+        {
+            activity.Add(ShopDesign.RecordKey, design.Id, ActivityKind.Note, $"Quotation {quotationNumber} counted from this revision.");
+            return;
+        }
+
+        var names = await StatusNamesAsync(StatusRecord.ShopDesign, cancellationToken).ConfigureAwait(false);
+        var from = design.Status;
+        DomainRules.Apply(() => design.MarkQuoted());
+        activity.Add(ShopDesign.RecordKey, design.Id, ActivityKind.StatusChange,
+            $"{names[from.ToString()]} → {names[nameof(ShopDesignStatus.Quoted)]} (quotation {quotationNumber})");
     }
 
     public async Task<QuotationDto> UpdateAsync(long id, SaveQuotationRequest request, CancellationToken cancellationToken)
@@ -351,23 +562,31 @@ internal sealed class QuotationService(
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
         var quotation = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
-        var days = await ValidityDaysAsync(cancellationToken).ConfigureAwait(false);
-        var lines = await db.QuotationLines.AsNoTracking().Where(l => l.QuotationId == id).OrderBy(l => l.SortOrder)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-
-        Quotation next = null!;
+        Quotation next;
         await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
-            await ChangeAsync(quotation, q => next = q.Revise(Today(), days), $"v{quotation.VersionNumber + 1} made", cancellationToken).ConfigureAwait(false);
-            db.Quotations.Add(next);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            db.QuotationLines.AddRange(lines.Select(l => l.CopyTo(next.Id)));
-            activity.Add(Quotation.RecordKey, next.Id, ActivityKind.Note, $"Made from v{quotation.VersionNumber}.");
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            (next, _) = await ReviseCoreAsync(quotation, cancellationToken).ConfigureAwait(false);
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
 
         return await GetAsync(next.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Makes the next version with copies of the lines (saved; the caller owns the transaction). Returns it and its lines.</summary>
+    private async Task<(Quotation Next, List<QuotationLine> Lines)> ReviseCoreAsync(Quotation quotation, CancellationToken cancellationToken)
+    {
+        var days = await ValidityDaysAsync(cancellationToken).ConfigureAwait(false);
+        var lines = await db.QuotationLines.AsNoTracking().Where(l => l.QuotationId == quotation.Id).OrderBy(l => l.SortOrder)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        Quotation next = null!;
+        await ChangeAsync(quotation, q => next = q.Revise(Today(), days), $"v{quotation.VersionNumber + 1} made", cancellationToken).ConfigureAwait(false);
+        db.Quotations.Add(next);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var copies = lines.Select(l => l.CopyTo(next.Id)).ToList();
+        db.QuotationLines.AddRange(copies);
+        activity.Add(Quotation.RecordKey, next.Id, ActivityKind.Note, $"Made from v{quotation.VersionNumber}.");
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return (next, copies);
     }
 
     public async Task DeleteAsync(long id, CancellationToken cancellationToken)
@@ -451,7 +670,7 @@ internal sealed class QuotationService(
 
             var d = drafts[i];
             DomainRules.Apply(() => line.Set(d.IsCharge, d.VariantId, d.Description, d.FinishId, d.ColourId, d.UnitId, d.Hsn, d.Quantity, d.Rate,
-                d.DiscountPercent, d.TaxRateId, d.GstPercent));
+                d.DiscountPercent, d.TaxRateId, d.GstPercent, d.FromDesign));
             line.SetResult(results[i]);
         }
 
@@ -512,7 +731,7 @@ internal sealed class QuotationService(
                 CheckOption(r.ColourId, MasterList.Colour, $"{field}.colourId", "Pick a colour offered for this product.");
                 var description = string.IsNullOrWhiteSpace(r.Description) ? $"{v.Name}, {v.Label}" : r.Description;
                 drafts.Add(new Draft(false, variantId, description.Trim(), r.FinishId, r.ColourId, v.UnitId, hsn.GetValueOrDefault(v.HsnCodeId)?.Code,
-                    r.Quantity, v.SalePrice, r.DiscountPercent, v.TaxRateId, Rate(v.TaxRateId, $"{field}.taxRateId")));
+                    r.Quantity, v.SalePrice, r.DiscountPercent, v.TaxRateId, Rate(v.TaxRateId, $"{field}.taxRateId"), r.FromDesign));
 
                 void CheckOption(long? itemId, MasterList list, string optionField, string message)
                 {
@@ -538,7 +757,7 @@ internal sealed class QuotationService(
                 }
 
                 drafts.Add(new Draft(false, null, (r.Description ?? string.Empty).Trim(), null, null, unitId, code, r.Quantity, r.Rate ?? 0m,
-                    r.DiscountPercent, r.TaxRateId!.Value, Rate(r.TaxRateId, $"{field}.taxRateId")));
+                    r.DiscountPercent, r.TaxRateId!.Value, Rate(r.TaxRateId, $"{field}.taxRateId"), r.FromDesign));
             }
         }
 
@@ -638,7 +857,7 @@ internal sealed class QuotationService(
                     d.ColourId, d.ColourId is { } c ? items.GetValueOrDefault(c) : null,
                     d.UnitId, d.UnitId is { } u ? items.GetValueOrDefault(u) : null,
                     d.Hsn, d.Quantity, d.Rate, d.DiscountPercent, d.TaxRateId, d.GstPercent,
-                    r.Gross, r.Discount, r.Taxable, r.Cgst, r.Sgst, r.Igst, r.Amount);
+                    r.Gross, r.Discount, r.Taxable, r.Cgst, r.Sgst, r.Igst, r.Amount, d.FromDesign);
             }),
         ];
     }
@@ -734,7 +953,34 @@ internal sealed class QuotationService(
             canEdit && (q.IsEditable
                 ? drafts.Any(d => !d.IsCharge) && !q.NeedsApproval(highest, Limit(me))
                 : q.Status is QuotationStatus.Sent or QuotationStatus.Approved && q.LinkState(Today()) == QuotationLinkState.Open),
+            await DesignLinkAsync(q, canEdit, cancellationToken).ConfigureAwait(false),
             q.Version);
+    }
+
+    /// <summary>
+    /// The design revision the quotation was counted from, and whether the newest revision of that design counts other
+    /// lines now (decided 27 Nov 2026: only a change in what is priced shows the banner). Not worked out for a replaced or
+    /// converted version, which can no longer be updated.
+    /// </summary>
+    private async Task<QuotationDesignLinkDto?> DesignLinkAsync(Quotation q, bool canEdit, CancellationToken cancellationToken)
+    {
+        if (q.ShopDesignId is not { } linkedId)
+        {
+            return null;
+        }
+
+        var linked = await db.ShopDesigns.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(d => d.Id == linkedId)
+            .Select(d => new { d.Number, d.Revision }).FirstAsync(cancellationToken).ConfigureAwait(false);
+        var updatable = q.IsEditable || Quotation.CanRevise(q.Status);
+        if (!updatable)
+        {
+            return new QuotationDesignLinkDto(linkedId, linked.Number, linked.Revision, linkedId, linked.Revision, false, false);
+        }
+
+        var newest = await NewestRevisionAsync(linkedId, cancellationToken).ConfigureAwait(false);
+        var (_, fingerprint) = await DesignQuoteLines.CountAsync(db, newest, cancellationToken).ConfigureAwait(false);
+        var changed = fingerprint != q.DesignFingerprint;
+        return new QuotationDesignLinkDto(linkedId, linked.Number, linked.Revision, newest.Id, newest.Revision, changed, changed && canEdit);
     }
 }
 

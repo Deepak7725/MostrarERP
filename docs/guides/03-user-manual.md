@@ -796,7 +796,7 @@ A **Salesperson** sees only their own quotations. The **Owner** sees everyone's 
 
 ### Make a quotation
 
-Click **New quotation** on the list, or **New quotation** on the **Quotations** tab of a lead or a customer.
+Click **New quotation** on the list, or **New quotation** on the **Quotations** tab of a lead or a customer. For a shop designed in the app, use **Make quotation** on the shop design instead: it fills in the props and backdrops for you (see chapter 18, "Make quotation").
 
 1. **Who is it for?** Choose **Customer** or **Lead**, search and click the name. (From a lead's or customer's page this step is skipped.) Only open leads can be quoted; once a lead is converted, quote the customer.
 2. **Quote to**: for a customer, pick the **showroom** where the goods go. The **place of supply** is filled in from the showroom's state (else the customer's or lead's state); you can change it. Same state as ours = **CGST + SGST**; another state = **IGST**. **Valid till** starts at today + the days in Settings → Workflow (15); you can move it, but not before today. The Owner can also pick the **salesperson**.
@@ -1073,8 +1073,31 @@ When the customer has seen the design, tap **Mark shown to customer** on the des
 
 ![A revision shown to the customer](images/site-designs-16-shown.jpg)
 
+**Make quotation**
+
+When the props are placed, tap **Make quotation** on the design page. The app counts the design and opens a new **Draft quotation** in the quotation editor, for the design's lead or customer (a lead that has since become a customer is quoted as the customer):
+
+- **Props:** one line per catalogue size and colours, for example *UVI neck bust, H 30 cm – body Beige velvet* with the count of every piece of that size and colour in the whole shop. The rate comes from the price list, as on any quotation. A colour left blank on the design is the theme's colour.
+- **Backdrops:** one line per backdrop, priced the way the Design library says: **per piece** (one for each unit that uses it), **per sq ft** (width × height above the base of those units, added up) or **lump sum** (1). The rate comes from the library and GST starts at 18%; both can be changed on the line.
+- Cabinets, glass and lighting are never priced.
+- **Extra charges** are not added by themselves: add the ones you need with **Add from list…** in the editor and type the amount. Set any discount within your limit, then save and send as usual.
+
+The quotation shows **Shop design SD/0001 · Rev A** in its summary, and the revision becomes **Quoted** and is **locked**. The design page then shows **Open quotation** instead of Make quotation; each design has one quotation (later revisions open the same one).
+
+![Make quotation on a shop design](images/site-designs-17-make-quotation.jpg)
+
+**When the design changes after quoting**
+
+Make a **New revision**, change it (for example W5 from 72 to 60 busts) and save. If the new revision counts other props or backdrops, the quotation shows **Design changed after this quotation** with an **Update quotation** button. Moving a unit or changing a wall colour does not show it; only a change in what is priced does.
+
+**Update quotation** counts the design lines again from the newest revision. Your typed lines and charges stay, and each product keeps its discount %. A **Draft** is updated as it is; a **Sent, Approved, Rejected or Expired** quotation becomes the **next version** (v2) with the new counts, just like Revise. The newest revision then becomes Quoted.
+
+![The design changed after quoting](images/quotations-14-design-changed.jpg)
+
+![A quoted revision](images/site-designs-18-quoted.jpg)
+
 **Revisions**
-- **New revision** copies the walls and openings into the next letter (Rev B, Rev C…) under the same number (SD/0001). The older revision is marked **Superseded** and can no longer be changed; the **Revisions** card links to each one. A revision can be copied while it is a Draft or after it was shown to the customer.
+- **New revision** copies the walls and openings into the next letter (Rev B, Rev C…) under the same number (SD/0001). The older revision is marked **Superseded** and can no longer be changed; the **Revisions** card links to each one. A revision can be copied while it is a Draft, after it was shown to the customer, or after it was quoted.
 - The Site designs list shows the working revision of each design; pick **All revisions** to see the older ones too.
 - Only the Owner can **delete**, and only the newest revision. The one before it becomes the working revision again.
 - **Site photos** of the shop go in the **Files** tab (photos or PDF, as on other pages), next to the snapshots.
@@ -1083,4 +1106,4 @@ When the customer has seen the design, tap **Mark shown to customer** on the des
 
 | Task | What you will be able to do |
 |---|---|
-| D.7 – D.9 | Sales: the quotation from a design, the PDF sheets and sharing in the Site designer |
+| D.8 – D.9 | Sales: the PDF sheets and sharing in the Site designer |

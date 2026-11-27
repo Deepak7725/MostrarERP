@@ -99,7 +99,12 @@ public sealed record ShopDesignDto(
     bool CanDelete,
     bool CanRevise,
     int Version,
-    bool CanMarkShown = false);
+    bool CanMarkShown = false,
+    ShopDesignQuotationDto? Quotation = null,
+    bool CanMakeQuotation = false);
+
+/// <summary>The quotation made from this revision (task D.7), when the person may see it.</summary>
+public sealed record ShopDesignQuotationDto(long Id, string Number, int VersionNumber, string Status);
 
 /// <summary><see cref="Id"/> null = a new opening.</summary>
 public sealed record SaveShopOpeningRequest(long? Id, string Type, string? Name, int FromLeftMm, int WidthMm, int FromFloorMm, int? HeightMm);

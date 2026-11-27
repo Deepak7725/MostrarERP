@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Check, CopyPlus, FileDown, Image, Mail, MessageCircle, Pencil, Send, ShieldCheck, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
+import { Check, CopyPlus, FileDown, Image, Mail, MessageCircle, Pencil, RefreshCw, Send, ShieldCheck, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, KeyValueList, Notice, PageHeader, StatusSteps, State,
   Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
@@ -90,6 +90,12 @@ export function QuotationPage() {
     ...(q.mobile ? [{ label: 'Mobile', value: <a className={styles.link} href={`tel:+91${q.mobile}`}>{q.mobile}</a>, mono: true }] : []),
     ...(q.gstin ? [{ label: 'GSTIN', value: q.gstin, mono: true }] : []),
     ...(q.showroom ? [{ label: 'Showroom', value: q.showroom }] : []),
+    ...(q.shopDesign
+      ? [{
+          label: 'Shop design',
+          value: <Link className={styles.link} to={`/site-designs/${q.shopDesign.id}`}>{q.shopDesign.number} · Rev {q.shopDesign.revision}</Link>,
+        }]
+      : []),
     { label: 'Place of supply', value: `${stateName(q.placeOfSupply)} (${q.placeOfSupply})` },
     { label: 'Date', value: formatDate(q.quoteDate) },
     { label: 'Valid till', value: formatDate(q.validTill) },
@@ -160,6 +166,23 @@ export function QuotationPage() {
         )}
         {q.status === 'Draft' && q.needsApproval && !q.turnedDownReason && (
           <Notice tone="info">A discount of {q.totals.highestDiscountPercent}% is above your limit, so it goes to the Owner for approval first.</Notice>
+        )}
+        {q.shopDesign?.changed && (
+          <Notice
+            tone="warn"
+            title="Design changed after this quotation"
+            action={q.shopDesign.canUpdate && (
+              <Button variant="secondary" icon={<RefreshCw />} loading={busy === 'update-from-design'}
+                onClick={() => void act('update-from-design', (s) => (s.id === q.id ? 'Quotation updated from the design' : `Version ${s.versionNumber} made from the design`))}>
+                Update quotation
+              </Button>
+            )}
+          >
+            Shop design {q.shopDesign.number} Rev {q.shopDesign.newestRevision} now counts other props or backdrops.
+            {q.shopDesign.canUpdate && (q.status === 'Draft'
+              ? ' Update quotation counts the design lines again; your typed lines and charges stay.'
+              : ' Update quotation makes the next version with the new counts; your typed lines and charges stay.')}
+          </Notice>
         )}
         {q.rejectedReason && q.status === 'Rejected' && <Notice tone="bad">Customer said no: {q.rejectedReason}</Notice>}
         {approved && (

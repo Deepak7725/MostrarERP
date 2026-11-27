@@ -297,7 +297,7 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 2. **Quotation editor**: lines grid with keyboard entry, live totals, product picker with photos.
 3. **Quotation view**: the print layout, with buttons for PDF, **Send on WhatsApp**, Email, Revise and Convert to order.
 4. **Design panel** on the quotation: revisions with thumbnails and the status of each, and **Open in Site designer**.
-5. **Make quotation** (from the Site designer): prop counts → lines, extra charges, and **Update quotation** when the design changed after quoting.
+5. **Make quotation** (from the Site designer): prop counts → lines, extra charges, and **Update quotation** when the design changed after quoting. *Built in D.7 (27 Nov 2026): rules in docs/06 §3; the quotation stores the revision it was counted from and marks its design lines.*
 
 ### Rules
 - **GST type:** if the customer's state = the company's (or branch's) state, apply CGST + SGST (half each); otherwise IGST.

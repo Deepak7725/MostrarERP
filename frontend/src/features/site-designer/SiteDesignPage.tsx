@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { CopyPlus, Eye, Pencil, Trash2 } from 'lucide-react'
+import { CopyPlus, Eye, FileText, Pencil, Trash2 } from 'lucide-react'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, Dialog, KeyValueList, Notice, PageHeader, State, Tabs, TabsContent, TabsList,
   TabsTrigger, useToast, type Column, type KeyValue,
@@ -12,6 +12,7 @@ import { getAttachments, recordKey, uploadAttachment } from '../../shared/record
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
+import { makeQuotationFromDesign, quotationKey, QUOTATIONS_KEY } from '../quotations/quotationsApi'
 import { FloorPlan } from './plan/FloorPlan'
 import { DesignViews } from './scene/DesignViews'
 import { fromDesign, type Library } from './scene/look'
@@ -76,6 +77,26 @@ export function SiteDesignPage() {
     }
   }
 
+  // Make quotation (task D.7): a Draft counted from this revision, opened in the editor to add charges and discounts.
+  const makeQuotation = async () => {
+    setBusy(true)
+    try {
+      const quote = await makeQuotationFromDesign(d.id)
+      queryClient.setQueryData(quotationKey(quote.id), quote)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: QUOTATIONS_KEY }),
+        queryClient.invalidateQueries({ queryKey: SITE_DESIGNS_KEY }),
+        queryClient.invalidateQueries({ queryKey: recordKey('shop-design', d.id) }),
+      ])
+      toast({ tone: 'success', title: `Quotation ${quote.number} made from ${designNo(d)}` })
+      void navigate(quote.canEdit ? `/quotations/${quote.id}/edit` : `/quotations/${quote.id}`)
+    } catch (err) {
+      toast({ tone: 'error', title: saveProblem(err, 'quotation').message ?? 'Could not make the quotation. Try again.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   // Snapshots go to this revision's files as "Snapshot 1.png", "Snapshot 2.png"… (task D.6).
   const saveSnapshot = async (png: Blob) => {
     try {
@@ -96,6 +117,9 @@ export function SiteDesignPage() {
       value: <Link className={styles.link} to={d.customerId ? `/customers/${d.customerId}` : `/leads/${d.leadId}`}>{d.partyCode} · {d.partyName}</Link>,
     },
     ...(d.showroom ? [{ label: 'Showroom', value: d.showroom }] : []),
+    ...(d.quotation
+      ? [{ label: 'Quotation', value: <Link className={styles.link} to={`/quotations/${d.quotation.id}`}>{d.quotation.number} · v{d.quotation.versionNumber}</Link> }]
+      : []),
     { label: 'Floor', value: d.floorName },
     { label: 'Salesperson', value: d.assignedTo ?? '—' },
     { label: 'Theme', value: options?.themes.find((t) => t.id === d.themeId)?.name ?? 'None' },
@@ -167,6 +191,14 @@ export function SiteDesignPage() {
         actions={
           <>
             {d.canEdit && <Button variant="primary" icon={<Pencil />} onClick={() => void navigate(`/site-designs/${d.id}/edit`)}>Edit design</Button>}
+            {d.canMakeQuotation && (
+              <Button variant={d.canEdit ? 'secondary' : 'primary'} icon={<FileText />} loading={busy} onClick={() => void makeQuotation()}>Make quotation</Button>
+            )}
+            {d.quotation && (
+              <Button variant="secondary" icon={<FileText />} onClick={() => void navigate(`/quotations/${d.quotation!.id}`)}>
+                Open quotation {d.quotation.number}
+              </Button>
+            )}
             {d.canMarkShown && <Button variant="secondary" icon={<Eye />} onClick={() => setShowing(true)}>Mark shown to customer</Button>}
             {d.canRevise && <Button variant="secondary" icon={<CopyPlus />} loading={busy} onClick={() => void revise()}>New revision</Button>}
             {d.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>}
@@ -176,6 +208,9 @@ export function SiteDesignPage() {
       <div className={styles.stack}>
         {d.status === 'ShownToCustomer' && (
           <Notice tone="info">The customer has seen this revision, so it is locked.{d.canRevise && ' Use New revision to make changes.'}</Notice>
+        )}
+        {d.status === 'Quoted' && (
+          <Notice tone="info">A quotation was made from this revision, so it is locked.{d.canRevise && ' Use New revision to make changes; the quotation then offers Update quotation.'}</Notice>
         )}
         {d.status === 'Superseded' && newest && newest.id !== d.id && (
           <Notice tone="info">

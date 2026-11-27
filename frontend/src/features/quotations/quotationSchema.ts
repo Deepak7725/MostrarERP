@@ -27,6 +27,8 @@ export const lineSchema = z
     discount,
     taxRateId: z.string(),
     hsnCodeId: z.string(),
+    /** Counted from the shop design (task D.7); kept through edits so Update quotation knows which lines to replace. */
+    fromDesign: z.boolean().optional(),
   })
   .superRefine((l, ctx) => {
     if (l.variantId !== null) return
@@ -102,6 +104,7 @@ export function toValues(
       discount: l.discountPercent ? String(l.discountPercent) : '',
       taxRateId: id(l.taxRateId),
       hsnCodeId: id(hsnCodes.find((h) => h.code === l.hsnCode)?.id),
+      fromDesign: l.fromDesign,
     })),
     charges: q.charges.map((c) => ({ name: c.description, amount: String(c.rate), taxRateId: id(c.taxRateId) })),
   }
@@ -113,10 +116,12 @@ export function toLineInputs(lines: LineValues[]): QuotationLineInput[] {
       ? {
           productVariantId: l.variantId, description: l.description.trim() || null, finishId: num(l.finishId), colourId: num(l.colourId),
           quantity: Number(l.quantity), unitId: null, rate: null, discountPercent: Number(l.discount || 0), taxRateId: null, hsnCodeId: null,
+          fromDesign: l.fromDesign ?? false,
         }
       : {
           productVariantId: null, description: l.description.trim(), finishId: null, colourId: null, quantity: Number(l.quantity),
           unitId: num(l.unitId), rate: num(l.rate), discountPercent: Number(l.discount || 0), taxRateId: num(l.taxRateId), hsnCodeId: num(l.hsnCodeId),
+          fromDesign: l.fromDesign ?? false,
         },
   )
 }

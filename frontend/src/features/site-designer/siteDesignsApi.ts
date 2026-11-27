@@ -7,7 +7,7 @@ import type { Placement } from './props/props'
 
 // API types for shop designs (task D.2). Same shapes as Application/Design/ShopDesignContracts.cs.
 
-export type ShopDesignStatus = 'Draft' | 'Superseded' | 'ShownToCustomer'
+export type ShopDesignStatus = 'Draft' | 'Superseded' | 'ShownToCustomer' | 'Quoted'
 
 export const OPENING_TYPES = ['Door', 'Entrance', 'Window', 'Pillar', 'Gap', 'Other'] as const
 export type OpeningType = (typeof OPENING_TYPES)[number]
@@ -129,6 +129,10 @@ export interface ShopDesign {
   version: number
   /** A Draft and the Edit right (task D.6). */
   canMarkShown: boolean
+  /** The quotation made from this revision, when the person may see it (task D.7). */
+  quotation: { id: number; number: string; versionNumber: number; status: string } | null
+  /** Make quotation offered: no quotation yet, not superseded, and the Quotations Create right. */
+  canMakeQuotation: boolean
 }
 
 export interface ShopOpeningInput {
@@ -211,7 +215,7 @@ export const newSiteDesignRevision = (id: number, version: number) => apiFetch<S
 export const markSiteDesignShown = (id: number, version: number) => apiFetch<ShopDesign>(`/api/site-designs/${id}/mark-shown`, { body: { version } })
 export const deleteSiteDesign = (id: number) => apiFetch<void>(`/api/site-designs/${id}`, { method: 'DELETE' })
 
-export const STATUS_BADGE: Record<ShopDesignStatus, BadgeVariant> = { Draft: 'neutral', Superseded: 'neutral', ShownToCustomer: 'accent' }
+export const STATUS_BADGE: Record<ShopDesignStatus, BadgeVariant> = { Draft: 'neutral', Superseded: 'neutral', ShownToCustomer: 'accent', Quoted: 'ok' }
 
 /** The name Settings → Workflow gives a status (the key while the options load). */
 export const statusName = (options: ShopDesignOptions | undefined, key: string) => options?.statuses.find((s) => s.key === key)?.name ?? key

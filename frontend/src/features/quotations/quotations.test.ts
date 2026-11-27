@@ -17,11 +17,17 @@ describe('quotation editor rules', () => {
     const input = toInput(values([productLine, typedLine]), { customerId: null, leadId: 4 }, null)
     expect(input.lines[0]).toEqual({
       productVariantId: 7, description: 'Neck bust, H 30 cm', finishId: 5, colourId: null, quantity: 4, unitId: null, rate: null,
-      discountPercent: 6, taxRateId: null, hsnCodeId: null,
+      discountPercent: 6, taxRateId: null, hsnCodeId: null, fromDesign: false,
     })
     expect(input.lines[1]).toMatchObject({ productVariantId: null, unitId: 1, rate: 86000, discountPercent: 0, taxRateId: 2, hsnCodeId: null })
     expect(input.leadId).toBe(4)
     expect(input.terms).toBeNull()
+  })
+
+  it('keeps the design flag of lines counted from the shop design (task D.7) through an edit', () => {
+    const input = toInput(values([{ ...productLine, fromDesign: true }, { ...typedLine, fromDesign: true }, typedLine]), { customerId: null, leadId: 4 }, 3)
+    expect(input.lines.map((l) => l.fromDesign)).toEqual([true, true, false])
+    expect(quotationSchema.safeParse(values([{ ...productLine, fromDesign: true }])).success).toBe(true)
   })
 
   it('asks a typed line for its description, unit, rate and GST', () => {

@@ -2930,6 +2930,10 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<long?>("DeletedById")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("DesignFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<decimal>("Discount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -2997,6 +3001,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasMaxLength(43)
                         .HasColumnType("character varying(43)");
 
+                    b.Property<long?>("ShopDesignId")
+                        .HasColumnType("bigint");
+
                     b.Property<long?>("ShowroomId")
                         .HasColumnType("bigint");
 
@@ -3047,6 +3054,8 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.HasIndex("ShareToken")
                         .IsUnique();
+
+                    b.HasIndex("ShopDesignId");
 
                     b.HasIndex("ShowroomId");
 
@@ -3175,6 +3184,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.Property<long?>("FinishId")
                         .HasColumnType("bigint");
+
+                    b.Property<bool>("FromDesign")
+                        .HasColumnType("boolean");
 
                     b.Property<decimal>("GstPercent")
                         .HasPrecision(9, 4)
@@ -4433,6 +4445,11 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.HasOne("Mostrar.Domain.Crm.Lead", null)
                         .WithMany()
                         .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Mostrar.Domain.Design.ShopDesign", null)
+                        .WithMany()
+                        .HasForeignKey("ShopDesignId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Mostrar.Domain.Crm.CustomerShowroom", null)

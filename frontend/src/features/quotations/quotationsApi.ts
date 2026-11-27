@@ -48,6 +48,8 @@ export interface QuotationLine {
   sgst: number
   igst: number
   amount: number
+  /** Counted from the shop design (task D.7): Update quotation replaces these lines. */
+  fromDesign: boolean
 }
 
 export interface QuotationTotals {
@@ -105,7 +107,20 @@ export interface Quotation {
   canRevise: boolean
   /** Send on WhatsApp / Email offered (task 1.9). */
   canShare: boolean
+  /** The shop design revision it was counted from (task D.7). */
+  shopDesign: QuotationDesignLink | null
   version: number
+}
+
+/** The design a quotation was made from; `changed` = the newest revision now counts other lines. */
+export interface QuotationDesignLink {
+  id: number
+  number: string
+  revision: string
+  newestId: number
+  newestRevision: string
+  changed: boolean
+  canUpdate: boolean
 }
 
 /** What the Send box starts with (task 1.9): the customer's link and the Settings → Templates texts, filled in. */
@@ -129,6 +144,7 @@ export interface QuotationLineInput {
   discountPercent: number
   taxRateId: number | null
   hsnCodeId: number | null
+  fromDesign?: boolean
 }
 
 export interface QuotationChargeInput {
@@ -191,7 +207,7 @@ export interface QuotationListQuery {
   leadId?: string
 }
 
-export type QuotationAction = 'send' | 'approve-discount' | 'turn-down' | 'customer-approved' | 'customer-rejected' | 'revise'
+export type QuotationAction = 'send' | 'approve-discount' | 'turn-down' | 'customer-approved' | 'customer-rejected' | 'revise' | 'update-from-design'
 
 export const QUOTATIONS_KEY = ['quotations'] as const
 export const QUOTATION_OPTIONS_KEY = ['quotations', 'options'] as const
@@ -210,6 +226,9 @@ export const updateQuotation = (id: number, input: QuotationInput) => apiFetch<Q
 export const deleteQuotation = (id: number) => apiFetch<void>(`/api/quotations/${id}`, { method: 'DELETE' })
 export const actOnQuotation = (id: number, action: QuotationAction, version: number, reason: string | null = null) =>
   apiFetch<Quotation>(`/api/quotations/${id}/${action}`, { body: { reason, version } })
+
+/** Make quotation (task D.7): a Draft counted from the shop design revision, or the one already made from it. */
+export const makeQuotationFromDesign = (shopDesignId: number) => apiFetch<Quotation>(`/api/quotations/from-design/${shopDesignId}`, { method: 'POST' })
 
 export const getQuotationShare = (id: number, signal?: AbortSignal) => apiFetch<QuotationShare>(`/api/quotations/${id}/share`, { signal })
 export const downloadQuotationPdf = (id: number) => downloadFile(`/api/quotations/${id}/pdf`)

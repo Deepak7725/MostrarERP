@@ -2931,6 +2931,10 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<long?>("DeletedById")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("DesignFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<decimal>("Discount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -2998,6 +3002,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasMaxLength(43)
                         .HasColumnType("nvarchar(43)");
 
+                    b.Property<long?>("ShopDesignId")
+                        .HasColumnType("bigint");
+
                     b.Property<long?>("ShowroomId")
                         .HasColumnType("bigint");
 
@@ -3048,6 +3055,8 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.HasIndex("ShareToken")
                         .IsUnique();
+
+                    b.HasIndex("ShopDesignId");
 
                     b.HasIndex("ShowroomId");
 
@@ -3176,6 +3185,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.Property<long?>("FinishId")
                         .HasColumnType("bigint");
+
+                    b.Property<bool>("FromDesign")
+                        .HasColumnType("bit");
 
                     b.Property<decimal>("GstPercent")
                         .HasPrecision(9, 4)
@@ -4435,6 +4447,11 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.HasOne("Mostrar.Domain.Crm.Lead", null)
                         .WithMany()
                         .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Mostrar.Domain.Design.ShopDesign", null)
+                        .WithMany()
+                        .HasForeignKey("ShopDesignId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Mostrar.Domain.Crm.CustomerShowroom", null)

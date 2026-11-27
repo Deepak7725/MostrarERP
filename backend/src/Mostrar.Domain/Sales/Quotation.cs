@@ -114,6 +114,17 @@ public class Quotation : BranchEntity, IAssignable
     [NotAudited]
     public string ShareToken { get; private set; } = NewShareToken();
 
+    public const int FingerprintLength = 64;
+
+    /// <summary>The shop design revision the design lines were counted from (task D.7, Make quotation); null = typed by hand.</summary>
+    public long? ShopDesignId { get; private set; }
+
+    /// <summary>
+    /// What the design lines were counted from (a hash of prop sizes, colours, backdrops and counts). When the newest revision
+    /// of the design gives another one, the quotation shows "Design changed after this quotation" (decided 27 Nov 2026).
+    /// </summary>
+    public string? DesignFingerprint { get; private set; }
+
     private Quotation()
     {
     }
@@ -196,6 +207,15 @@ public class Quotation : BranchEntity, IAssignable
         AssignedToId = assignedToId;
         Terms = TextRules.Optional(terms, TermsMaxLength);
         Notes = TextRules.Optional(notes, NotesMaxLength);
+    }
+
+    /// <summary>Links a Draft to the shop design revision its design lines were counted from.</summary>
+    public void LinkDesign(long shopDesignId, string fingerprint)
+    {
+        EnsureEditable();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shopDesignId);
+        ShopDesignId = shopDesignId;
+        DesignFingerprint = TextRules.Required(fingerprint, FingerprintLength, nameof(fingerprint));
     }
 
     /// <summary>Stores the worked-out totals (the lines store their own).</summary>
@@ -311,6 +331,8 @@ public class Quotation : BranchEntity, IAssignable
             Igst = Igst,
             RoundOff = RoundOff,
             GrandTotal = GrandTotal,
+            ShopDesignId = ShopDesignId,
+            DesignFingerprint = DesignFingerprint,
         };
         Status = QuotationStatus.Revised;
         return next;
@@ -350,6 +372,9 @@ public class QuotationLine : CompanyEntity
     public int SortOrder { get; private set; }
 
     public bool IsCharge { get; private set; }
+
+    /// <summary>Counted from the shop design (task D.7): "Update quotation" replaces these lines and keeps the others.</summary>
+    public bool FromDesign { get; private set; }
 
     /// <summary>Null for a typed line or a charge.</summary>
     public long? ProductVariantId { get; private set; }
@@ -400,7 +425,7 @@ public class QuotationLine : CompanyEntity
     public GstLineInput ToGstInput() => new(Quantity, Rate, DiscountPercent, GstPercent);
 
     public void Set(bool isCharge, long? productVariantId, string description, long? finishId, long? colourId, long? unitId,
-        string? hsnCode, decimal quantity, decimal rate, decimal discountPercent, long taxRateId, decimal gstPercent)
+        string? hsnCode, decimal quantity, decimal rate, decimal discountPercent, long taxRateId, decimal gstPercent, bool fromDesign = false)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(taxRateId);
         if (quantity <= 0 || quantity > MaxQuantity || decimal.Round(quantity, 3) != quantity)
@@ -428,7 +453,13 @@ public class QuotationLine : CompanyEntity
             throw new ArgumentException("Choose the unit.", nameof(unitId));
         }
 
+        if (isCharge && fromDesign)
+        {
+            throw new ArgumentException("A charge is never counted from the design.", nameof(fromDesign));
+        }
+
         IsCharge = isCharge;
+        FromDesign = fromDesign;
         ProductVariantId = productVariantId;
         Description = TextRules.Required(description, DescriptionMaxLength, nameof(description));
         FinishId = finishId;
@@ -455,7 +486,7 @@ public class QuotationLine : CompanyEntity
     public QuotationLine CopyTo(long quotationId)
     {
         var copy = new QuotationLine(quotationId, SortOrder);
-        copy.Set(IsCharge, ProductVariantId, Description, FinishId, ColourId, UnitId, HsnCode, Quantity, Rate, DiscountPercent, TaxRateId, GstPercent);
+        copy.Set(IsCharge, ProductVariantId, Description, FinishId, ColourId, UnitId, HsnCode, Quantity, Rate, DiscountPercent, TaxRateId, GstPercent, FromDesign);
         copy.Taxable = Taxable;
         copy.Cgst = Cgst;
         copy.Sgst = Sgst;

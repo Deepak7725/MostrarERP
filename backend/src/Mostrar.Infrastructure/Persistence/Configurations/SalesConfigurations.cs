@@ -41,6 +41,11 @@ internal sealed class QuotationConfiguration : IEntityTypeConfiguration<Quotatio
         // The customer's link finds the quotation by this key across companies (task 1.9).
         builder.Property(x => x.ShareToken).HasMaxLength(Quotation.ShareTokenLength).IsRequired();
         builder.HasIndex(x => x.ShareToken).IsUnique();
+
+        // Made from a shop design revision (task D.7).
+        builder.Property(x => x.DesignFingerprint).HasMaxLength(Quotation.FingerprintLength);
+        builder.HasOne<Domain.Design.ShopDesign>().WithMany().HasForeignKey(x => x.ShopDesignId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.ShopDesignId);
     }
 }
 
