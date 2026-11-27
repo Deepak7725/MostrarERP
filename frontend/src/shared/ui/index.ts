@@ -5,6 +5,7 @@ export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from '.
 export { Card, CardBody, CardHeader, StatCard, type StatTone } from './Card/Card'
 export { Checkbox, type CheckboxProps } from './Checkbox/Checkbox'
 export { ChoiceChips, type ChoiceChip } from './ChoiceChips/ChoiceChips'
+export { SwatchPicker, type SwatchOption } from './SwatchPicker/SwatchPicker'
 export { Dialog, DialogClose, type DialogProps } from './Dialog/Dialog'
 export { Drawer, DrawerClose, type DrawerProps } from './Drawer/Drawer'
 export { Field, type FieldProps } from './Field/Field'

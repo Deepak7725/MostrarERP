@@ -10,7 +10,7 @@ import { saveProblem } from '../settings/saveProblem'
 import { LibraryCard, SaveDialog, StatusBadge, Swatch } from './LibraryParts'
 import { useLibraryRights } from './libraryRights'
 import {
-  deleteCharge, deleteUnitType, LIBRARY_KEY, parseShelves, saveCharge, saveUnitType, type DesignLibrary, type ExtraCharge, type UnitType,
+  deleteCharge, deleteUnitType, GLASS_LABELS, LIBRARY_KEY, parseShelves, saveCharge, saveUnitType, type DesignLibrary, type ExtraCharge, type GlassStyle, type UnitType,
 } from './designLibraryApi'
 import { chargeSchema, unitTypeSchema, type ChargeValues, type UnitTypeValues } from './designSchema'
 import styles from './DesignLibrary.module.css'
@@ -38,6 +38,7 @@ export function UnitTypesTab({ library }: { library: DesignLibrary | undefined }
     },
     { id: 'size', header: 'W × H × D (mm)', mono: true, value: (u) => `${u.widthMm} × ${u.heightMm} × ${u.depthMm}` },
     { id: 'base', header: 'Base / glass (mm)', mono: true, value: (u) => `${u.baseHeightMm} / ${u.glassHeightMm}` },
+    { id: 'glass', header: 'Glass', value: (u) => GLASS_LABELS[u.glass] },
     { id: 'shelves', header: 'Shelves (mm)', mono: true, value: (u) => (u.shelfHeights.length ? u.shelfHeights.join(', ') : 'None') },
     { id: 'status', header: 'Status', cell: (u) => <StatusBadge active={u.isActive} /> },
     {
@@ -89,6 +90,7 @@ function UnitTypeDialog({ unit, onClose }: { unit: UnitType | null; onClose: () 
       glassHeightMm: text(unit?.glassHeightMm, '0'),
       shelfHeights: unit?.shelfHeights.join(', ') ?? '',
       planColour: unit?.planColour ?? '#9A9A9A',
+      glass: unit?.glass ?? 'Front',
       isActive: unit?.isActive ?? true,
     },
   })
@@ -107,6 +109,7 @@ function UnitTypeDialog({ unit, onClose }: { unit: UnitType | null; onClose: () 
         glassHeightMm: Number(v.glassHeightMm),
         shelfHeights: parseShelves(v.shelfHeights) ?? [],
         planColour: v.planColour.toUpperCase(),
+        glass: v.glass,
         isActive: v.isActive,
         version: unit?.version ?? null,
       })
@@ -131,6 +134,11 @@ function UnitTypeDialog({ unit, onClose }: { unit: UnitType | null; onClose: () 
         <Field label="Depth (mm)" required error={e.depthMm?.message}><NumberInput {...form.register('depthMm')} /></Field>
         <Field label="Base height (mm)" hint="The closed part below the display." error={e.baseHeightMm?.message}><NumberInput {...form.register('baseHeightMm')} /></Field>
         <Field label="Glass height (mm)" hint="0 = no glass." error={e.glassHeightMm?.message}><NumberInput {...form.register('glassHeightMm')} /></Field>
+        <Field label="Glass in 3D" hint="Shows only where the glass height is above 0." error={e.glass?.message}>
+          <Select {...form.register('glass')}>
+            {(Object.keys(GLASS_LABELS) as GlassStyle[]).map((g) => <option key={g} value={g}>{GLASS_LABELS[g]}</option>)}
+          </Select>
+        </Field>
         <Field label="Floor plan colour" error={e.planColour?.message}>
           <span className={styles.colourField}>
             <input type="color" aria-label="Floor plan colour" value={colour.length === 7 ? colour.toLowerCase() : '#000000'} onChange={(ev) => form.setValue('planColour', ev.target.value.toUpperCase(), { shouldDirty: true })} />

@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   ChoiceChips,
+  SwatchPicker,
   TYPED_KINDS,
   type TypedActivityKind,
   Card,
@@ -84,6 +85,18 @@ const STATUS_MAP: Array<[BadgeVariant, string[]]> = [
   ['bad', ['Rejected', 'Overdue', 'Late']],
   ['gold', ['Featured', 'Converted', 'VIP customer']],
 ]
+
+/** Swatch picker sample: a floor finish in the shop design's Look card (task D.4). */
+function SwatchDemo() {
+  const [value, setValue] = useState<number | null>(null)
+  const options = [
+    { id: 1, name: 'Italian white marble', hex: '#ECE9E4' },
+    { id: 2, name: 'Natural oak', hex: '#C49A6C' },
+    { id: 3, name: 'Walnut', hex: '#5C3A21' },
+    { id: 4, name: 'Black marble', hex: '#2B2B2B' },
+  ]
+  return <SwatchPicker aria-label="Floor finish" options={options} value={value} onChange={setValue} defaultSwatch={options[1]} />
+}
 
 /** Section wrapper with a display-font heading. */
 /** Choice chips sample: the "How" row of the Follow-up done box (task 1.3). */
@@ -255,6 +268,9 @@ export function UiKitPage() {
             </Field>
             <Field label="How (choice chips: one tap, 2–5 options)" className={styles.full}>
               <ChipsDemo />
+            </Field>
+            <Field label="Floor finish (swatch picker: palette colours, first = use the theme)" className={styles.full}>
+              <SwatchDemo />
             </Field>
           </CardBody>
         </Card>

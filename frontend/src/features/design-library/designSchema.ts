@@ -38,6 +38,7 @@ export const unitTypeSchema = z
     glassHeightMm: mm(0),
     shelfHeights: z.string().refine((v) => parseShelves(v) !== null, 'Whole mm from low to high, for example 400, 800.'),
     planColour: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Choose a colour.'),
+    glass: z.enum(['None', 'Front', 'Box', 'AllRound']),
     isActive: z.boolean(),
   })
   .superRefine((v, ctx) => {

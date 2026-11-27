@@ -344,3 +344,36 @@
     flex-basis: 100%;
   }
 }
+
+/* Backdrop and finishes in the unit dialog (task D.4). */
+.finishes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.finishTitle {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* A wall's own finish, under its sizes. */
+.wallFinish {
+  padding-left: var(--space-7);
+}
+
+@media (max-width: 760px) {
+  .finishes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wallFinish {
+    padding-left: 0;
+  }
+}

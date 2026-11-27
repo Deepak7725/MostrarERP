@@ -45,9 +45,11 @@ public sealed record ShopOpeningDto(long Id, string Type, string? Name, int From
 public sealed record ShopUnitDto(
     long Id, long UnitTypeId, string Name, string? Code, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
     IReadOnlyList<int> ShelfHeights, int PillarAfterMm, int FromLeftMm, int XMm, int YMm, int RotationDegrees,
-    int BoardCount, int? BoardLengthMm, int? BoardWidthMm);
+    int BoardCount, int? BoardLengthMm, int? BoardWidthMm,
+    long? BackdropId, long? CabinetColourId, long? ShelfColourId, long? PillarColourId, long? GlassColourId, long? BoardColourId);
 
-public sealed record ShopWallDto(long Id, string Name, int LengthMm, int HeightMm, int CornerDegrees, IReadOnlyList<ShopOpeningDto> Openings, IReadOnlyList<ShopUnitDto> Units);
+/// <param name="ColourId">The wall's own finish; null = the shop's (task D.4).</param>
+public sealed record ShopWallDto(long Id, string Name, int LengthMm, int HeightMm, int CornerDegrees, IReadOnlyList<ShopOpeningDto> Openings, IReadOnlyList<ShopUnitDto> Units, long? ColourId);
 
 public sealed record ShopDesignRevisionDto(long Id, string Revision, string Status, DateTime UpdatedAtUtc);
 
@@ -66,6 +68,11 @@ public sealed record ShopDesignDto(
     string? AssignedTo,
     string? Notes,
     string Status,
+    long? ThemeId,
+    long? FloorColourId,
+    long? CeilingColourId,
+    long? WallColourId,
+    int WallThicknessMm,
     IReadOnlyList<ShopWallDto> Walls,
     IReadOnlyList<ShopUnitDto> FreeUnits,
     IReadOnlyList<ShopDesignRevisionDto> Revisions,
@@ -84,11 +91,13 @@ public sealed record SaveShopOpeningRequest(long? Id, string Type, string? Name,
 public sealed record SaveShopUnitRequest(
     long? Id, long UnitTypeId, string Name, string? Code, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
     IReadOnlyList<int>? ShelfHeights, int PillarAfterMm, int FromLeftMm, int XMm, int YMm, int RotationDegrees,
-    int BoardCount, int? BoardLengthMm, int? BoardWidthMm);
+    int BoardCount, int? BoardLengthMm, int? BoardWidthMm,
+    long? BackdropId = null, long? CabinetColourId = null, long? ShelfColourId = null, long? PillarColourId = null, long? GlassColourId = null, long? BoardColourId = null);
 
 /// <summary><see cref="Id"/> null = a new wall. Walls are saved in the order sent. Removing a wall removes its units.</summary>
 public sealed record SaveShopWallRequest(
-    long? Id, string Name, int LengthMm, int HeightMm, int CornerDegrees, IReadOnlyList<SaveShopOpeningRequest> Openings, IReadOnlyList<SaveShopUnitRequest>? Units = null);
+    long? Id, string Name, int LengthMm, int HeightMm, int CornerDegrees, IReadOnlyList<SaveShopOpeningRequest> Openings, IReadOnlyList<SaveShopUnitRequest>? Units = null,
+    long? ColourId = null);
 
 /// <summary>Create: <see cref="CustomerId"/> or <see cref="LeadId"/>. Update: those two are ignored; <see cref="Version"/> is needed.</summary>
 public sealed record SaveShopDesignRequest(
@@ -100,13 +109,21 @@ public sealed record SaveShopDesignRequest(
     string? Notes,
     IReadOnlyList<SaveShopWallRequest> Walls,
     int? Version,
-    IReadOnlyList<SaveShopUnitRequest>? FreeUnits = null);
+    IReadOnlyList<SaveShopUnitRequest>? FreeUnits = null,
+    long? ThemeId = null,
+    long? FloorColourId = null,
+    long? CeilingColourId = null,
+    long? WallColourId = null,
+    int? WallThicknessMm = null);
 
 public sealed record ShopDesignActionRequest(int? Version);
 
 /// <param name="CanAssign">False for people who see only their own designs.</param>
 /// <param name="UnitTypes">All unit types (switched-off ones too, for units that still use them); new units pick active ones.</param>
-public sealed record ShopDesignOptionsDto(IReadOnlyList<OptionDto> People, IReadOnlyList<StatusOptionDto> Statuses, bool CanAssign, IReadOnlyList<UnitTypeDto> UnitTypes);
+/// <param name="Colours">The palette, themes and backdrops the 3D view and the swatch pickers use (switched-off ones too, for designs that still use them).</param>
+public sealed record ShopDesignOptionsDto(
+    IReadOnlyList<OptionDto> People, IReadOnlyList<StatusOptionDto> Statuses, bool CanAssign, IReadOnlyList<UnitTypeDto> UnitTypes,
+    IReadOnlyList<PaletteColourDto> Colours, IReadOnlyList<DesignThemeDto> Themes, IReadOnlyList<BackdropDto> Backdrops);
 
 public interface IShopDesignService
 {
@@ -137,6 +154,8 @@ public sealed class SaveShopDesignRequestValidator : AbstractValidator<SaveShopD
         RuleFor(x => x.FloorName).NotEmpty().WithMessage("Enter the floor, for example First floor.")
             .MaximumLength(ShopDesign.FloorNameMaxLength).WithMessage($"Keep it under {ShopDesign.FloorNameMaxLength} characters.");
         RuleFor(x => x.Notes).MaximumLength(ShopDesign.NotesMaxLength).WithMessage($"Keep it under {ShopDesign.NotesMaxLength} characters.");
+        RuleFor(x => x.WallThicknessMm).InclusiveBetween(1, ShopDesign.MaxWallThicknessMm).When(x => x.WallThicknessMm is not null)
+            .WithMessage($"Enter a wall thickness from 1 to {ShopDesign.MaxWallThicknessMm:N0} mm.");
         RuleFor(x => x.Walls).NotNull().Must(w => w.Count <= ShopDesign.MaxWalls).WithMessage($"A design has at most {ShopDesign.MaxWalls} walls.");
         RuleForEach(x => x.Walls).ChildRules(wall =>
         {

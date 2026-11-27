@@ -30,7 +30,10 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         var props = await PropRows(db.DesignProps.AsNoTracking()).ToListAsync(cancellationToken).ConfigureAwait(false);
 
         var usedColours = ThemeColourIds(themes);
+        usedColours.UnionWith(await DesignColourIdsAsync(cancellationToken).ConfigureAwait(false));
         var usedBackdrops = themes.Where(t => t.BackdropId is not null).Select(t => t.BackdropId!.Value).ToHashSet();
+        usedBackdrops.UnionWith(await db.ShopUnits.Where(u => u.BackdropId != null).Select(u => u.BackdropId!.Value).Distinct()
+            .ToListAsync(cancellationToken).ConfigureAwait(false));
         var names = await RecordNames.UsersAsync(db, backdrops.Select(b => b.CreatedById), cancellationToken).ConfigureAwait(false);
 
         var items = await db.MasterItems.AsNoTracking()
@@ -109,6 +112,11 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
             throw new BusinessRuleException("A theme uses this colour, so it cannot be deleted. Switch it off instead.");
         }
 
+        if ((await DesignColourIdsAsync(cancellationToken).ConfigureAwait(false)).Contains(id))
+        {
+            throw new BusinessRuleException("A shop design uses this colour, so it cannot be deleted. Switch it off instead.");
+        }
+
         db.PaletteColours.Remove(colour);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -171,8 +179,12 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
 
     public async Task DeleteThemeAsync(long id, CancellationToken cancellationToken)
     {
-        // shortcut: themes are free to delete until shop designs (D.2) point at them; add a usage check then.
         var theme = await db.DesignThemes.SingleOrDefaultAsync(t => t.Id == id, cancellationToken).ConfigureAwait(false) ?? throw NotFound("theme");
+        if (await db.ShopDesigns.AnyAsync(d => d.ThemeId == id, cancellationToken).ConfigureAwait(false))
+        {
+            throw new BusinessRuleException("Shop designs use this theme, so it cannot be deleted. Switch it off instead.");
+        }
+
         db.DesignThemes.Remove(theme);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -206,6 +218,11 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         {
             var target = unit;
             DomainRules.Apply(() => target.Update(name, request.WidthMm, request.HeightMm, request.DepthMm, request.BaseHeightMm, request.GlassHeightMm, shelves, request.PlanColour!));
+        }
+
+        if (request.Glass is { } glass)
+        {
+            unit.SetGlass(Enum.Parse<GlassStyle>(glass));
         }
 
         unit.SetActive(request.IsActive);
@@ -267,6 +284,11 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         if (await db.DesignThemes.AnyAsync(t => t.BackdropId == id, cancellationToken).ConfigureAwait(false))
         {
             throw new BusinessRuleException("A theme uses this backdrop, so it cannot be deleted. Switch it off instead.");
+        }
+
+        if (await db.ShopUnits.AnyAsync(u => u.BackdropId == id, cancellationToken).ConfigureAwait(false))
+        {
+            throw new BusinessRuleException("A shop design uses this backdrop, so it cannot be deleted. Switch it off instead.");
         }
 
         db.Backdrops.Remove(backdrop);
@@ -522,7 +544,20 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         t.Version);
 
     private static UnitTypeDto ToDto(UnitType u) => new(
-        u.Id, u.Name, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.PlanColour, u.IsActive, u.Version);
+        u.Id, u.Name, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.PlanColour, u.IsActive, u.Version, u.Glass.ToString());
+
+    /// <summary>Palette colours picked anywhere in a shop design: shop surfaces, wall finishes and unit finishes (task D.4).</summary>
+    private async Task<HashSet<long>> DesignColourIdsAsync(CancellationToken cancellationToken)
+    {
+        var designs = await db.ShopDesigns.Select(d => new[] { d.FloorColourId, d.CeilingColourId, d.WallColourId })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var walls = await db.ShopWalls.Where(w => w.ColourId != null).Select(w => w.ColourId).Distinct()
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var units = await db.ShopUnits
+            .Select(u => new[] { u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. designs.SelectMany(x => x).Concat(walls).Concat(units.SelectMany(x => x)).OfType<long>()];
+    }
 
     private static BackdropDto ToDto(Backdrop b, bool inUse, Dictionary<long, string> names) => new(
         b.Id, b.Name, b.Tags, b.RepeatWidthMm, b.RepeatHeightMm, b.Source.ToString(), b.SourceLink, b.Pricing.ToString(), b.Rate,

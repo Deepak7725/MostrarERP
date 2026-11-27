@@ -1,0 +1,169 @@
+import type { Backdrop, DesignTheme, Material, PaletteColour, Surface, ThemeSlot } from '../../design-library/designLibraryApi'
+import { parseShelves, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
+import type { ShopDesign, ShopUnit } from '../siteDesignsApi'
+import type { SceneOpening, SceneUnitShape } from './geometry'
+
+// What the 3D view draws and with which colours (task D.4). Decided 27 Nov 2026: plain palette colours with the look of
+// their material type (no texture images except backdrop pictures); a pick on a unit or wall beats the shop's, which
+// beats the theme's; nothing picked anywhere = the neutral stand-ins below.
+
+export interface Paint {
+  hex: string
+  material: Material
+}
+
+export type ScenePart = 'wall' | 'floor' | 'ceiling' | 'cabinet' | 'shelf' | 'pillar' | 'glass' | 'board' | 'back'
+
+/** Stand-in colours when nothing is picked. Scene data for Three.js, not page styling, so not design tokens. */
+const NEUTRAL: Record<ScenePart, Paint> = {
+  wall: { hex: '#F1EEE8', material: 'Paint' },
+  floor: { hex: '#D8D3CA', material: 'Marble' },
+  ceiling: { hex: '#FAF9F6', material: 'Paint' },
+  cabinet: { hex: '#B9B3A8', material: 'Wood' },
+  shelf: { hex: '#D0CABF', material: 'Wood' },
+  pillar: { hex: '#C4BEB3', material: 'Paint' },
+  glass: { hex: '#DCEAEE', material: 'Glass' },
+  board: { hex: '#E6DFD1', material: 'Velvet' },
+  back: { hex: '#ECE5D7', material: 'Velvet' },
+}
+
+/** The theme slot each part falls back to. */
+const SLOT: Record<ScenePart, ThemeSlot> = {
+  wall: 'Wall', floor: 'Floor', ceiling: 'Ceiling', cabinet: 'Cabinet', shelf: 'Shelf', pillar: 'Pillar', glass: 'GlassTint', board: 'Board', back: 'BackPanel',
+}
+
+export interface Library {
+  colours: PaletteColour[]
+  themes: DesignTheme[]
+  backdrops: Backdrop[]
+}
+
+/** Resolves picks to paints for one design's theme. */
+export function makeLook(library: Library, themeId: number | null) {
+  const theme = library.themes.find((t) => t.id === themeId) ?? null
+  const colour = (id: number | null | undefined) => (id ? library.colours.find((c) => c.id === id) ?? null : null)
+  return {
+    /** The colour the theme gives a part (for the swatch pickers' "Theme" swatch). */
+    themeColour: (part: ScenePart) => colour(theme?.picks[SLOT[part]]),
+    /** The first pick that is set wins; then the theme; then the neutral stand-in. */
+    paint(part: ScenePart, ...picks: (number | null | undefined)[]): Paint {
+      const c = picks.map(colour).find(Boolean) ?? colour(theme?.picks[SLOT[part]])
+      return c ? { hex: c.hex, material: c.material } : NEUTRAL[part]
+    },
+    /** The unit's backdrop, else the theme's default; null = the plain back panel colour. */
+    backdrop: (id: number | null | undefined) => library.backdrops.find((b) => b.id === (id ?? theme?.backdropId)) ?? null,
+  }
+}
+
+export type Look = ReturnType<typeof makeLook>
+
+/** Palette colours offered for a surface: active ones, plus the one already picked even if switched off since. */
+export const coloursFor = (colours: PaletteColour[], surface: Surface, picked: number | null) =>
+  colours.filter((c) => c.usedFor.includes(surface) && (c.isActive || c.id === picked))
+
+// ----- One shape for the scene, from a saved design or from the editor's form values -----
+
+export interface SceneUnit extends SceneUnitShape {
+  unitTypeId: number
+  name: string
+  code: string | null
+  pillarAfterMm: number
+  fromLeftMm: number
+  xMm: number
+  yMm: number
+  rotationDegrees: number
+  backdropId: number | null
+  cabinetColourId: number | null
+  shelfColourId: number | null
+  pillarColourId: number | null
+  glassColourId: number | null
+  boardColourId: number | null
+}
+
+export interface SceneWall {
+  name: string
+  lengthMm: number
+  heightMm: number
+  cornerDegrees: number
+  colourId: number | null
+  openings: (SceneOpening & { name: string | null })[]
+  units: SceneUnit[]
+}
+
+export interface SceneShop {
+  walls: SceneWall[]
+  freeUnits: SceneUnit[]
+  themeId: number | null
+  floorColourId: number | null
+  ceilingColourId: number | null
+  wallColourId: number | null
+  wallThicknessMm: number
+}
+
+const toSceneUnit = (u: ShopUnit): SceneUnit => ({ ...u })
+
+export function fromDesign(d: ShopDesign): SceneShop {
+  return {
+    walls: d.walls.map((w) => ({ ...w, units: w.units.map(toSceneUnit) })),
+    freeUnits: d.freeUnits.map(toSceneUnit),
+    themeId: d.themeId,
+    floorColourId: d.floorColourId,
+    ceilingColourId: d.ceilingColourId,
+    wallColourId: d.wallColourId,
+    wallThicknessMm: d.wallThicknessMm,
+  }
+}
+
+/** Form values while typing: blank boxes count as 0 so the view keeps drawing. */
+const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+
+const id = (v: number | null | undefined) => v ?? null
+
+function unitFromValues(u: UnitValues): SceneUnit {
+  return {
+    unitTypeId: n(u.unitTypeId),
+    name: u.name ?? '',
+    code: u.code || null,
+    widthMm: n(u.widthMm),
+    heightMm: n(u.heightMm),
+    depthMm: n(u.depthMm),
+    baseHeightMm: n(u.baseHeightMm),
+    glassHeightMm: n(u.glassHeightMm),
+    shelfHeights: parseShelves(u.shelfHeights ?? '') ?? [],
+    pillarAfterMm: n(u.pillarAfterMm),
+    fromLeftMm: n(u.fromLeftMm),
+    xMm: n(u.xMm),
+    yMm: n(u.yMm),
+    rotationDegrees: n(u.rotationDegrees),
+    boardCount: n(u.boardCount),
+    boardLengthMm: id(u.boardLengthMm),
+    boardWidthMm: id(u.boardWidthMm),
+    backdropId: id(u.backdropId),
+    cabinetColourId: id(u.cabinetColourId),
+    shelfColourId: id(u.shelfColourId),
+    pillarColourId: id(u.pillarColourId),
+    glassColourId: id(u.glassColourId),
+    boardColourId: id(u.boardColourId),
+  }
+}
+
+/** The form's values are complete (every field has a default); number boxes may be blank while typing. */
+export function fromValues(v: SiteDesignValues): SceneShop {
+  return {
+    walls: (v.walls ?? []).map((w) => ({
+      name: w.name ?? '',
+      lengthMm: n(w.lengthMm),
+      heightMm: n(w.heightMm),
+      cornerDegrees: Number(w.cornerDegrees) || 90,
+      colourId: w.colourId ?? null,
+      openings: (w.openings ?? []).map((o) => ({ type: o.type ?? 'Other', name: o.name || null, fromLeftMm: n(o.fromLeftMm), widthMm: n(o.widthMm), fromFloorMm: n(o.fromFloorMm), heightMm: o.heightMm ? n(o.heightMm) : null })),
+      units: (w.units ?? []).map(unitFromValues),
+    })),
+    freeUnits: (v.freeUnits ?? []).map(unitFromValues),
+    themeId: v.themeId ? Number(v.themeId) : null,
+    floorColourId: v.floorColourId ?? null,
+    ceilingColourId: v.ceilingColourId ?? null,
+    wallColourId: v.wallColourId ?? null,
+    wallThicknessMm: n(v.wallThicknessMm) || 230,
+  }
+}

@@ -1055,6 +1055,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<long?>("BranchId")
                         .HasColumnType("bigint");
 
+                    b.Property<long?>("CeilingColourId")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
 
@@ -1071,6 +1074,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<long?>("DeletedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("FloorColourId")
                         .HasColumnType("bigint");
 
                     b.Property<string>("FloorName")
@@ -1104,6 +1110,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<long?>("ThemeId")
+                        .HasColumnType("bigint");
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1114,19 +1123,33 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("integer");
 
+                    b.Property<long?>("WallColourId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("WallThicknessMm")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AssignedToId");
 
                     b.HasIndex("BranchId");
 
+                    b.HasIndex("CeilingColourId");
+
                     b.HasIndex("CompanyId");
 
                     b.HasIndex("CustomerId");
 
+                    b.HasIndex("FloorColourId");
+
                     b.HasIndex("LeadId");
 
                     b.HasIndex("ShowroomId");
+
+                    b.HasIndex("ThemeId");
+
+                    b.HasIndex("WallColourId");
 
                     b.HasIndex("CompanyId", "Number", "Revision")
                         .IsUnique();
@@ -1209,8 +1232,14 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<long?>("BackdropId")
+                        .HasColumnType("bigint");
+
                     b.Property<int>("BaseHeightMm")
                         .HasColumnType("integer");
+
+                    b.Property<long?>("BoardColourId")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("BoardCount")
                         .HasColumnType("integer");
@@ -1220,6 +1249,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.Property<int?>("BoardWidthMm")
                         .HasColumnType("integer");
+
+                    b.Property<long?>("CabinetColourId")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Code")
                         .HasMaxLength(10)
@@ -1246,6 +1278,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("FromLeftMm")
                         .HasColumnType("integer");
 
+                    b.Property<long?>("GlassColourId")
+                        .HasColumnType("bigint");
+
                     b.Property<int>("GlassHeightMm")
                         .HasColumnType("integer");
 
@@ -1263,8 +1298,14 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("PillarAfterMm")
                         .HasColumnType("integer");
 
+                    b.Property<long?>("PillarColourId")
+                        .HasColumnType("bigint");
+
                     b.Property<int>("RotationDegrees")
                         .HasColumnType("integer");
+
+                    b.Property<long?>("ShelfColourId")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("ShelfHeights")
                         .IsRequired()
@@ -1304,7 +1345,19 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BackdropId");
+
+                    b.HasIndex("BoardColourId");
+
+                    b.HasIndex("CabinetColourId");
+
                     b.HasIndex("CompanyId");
+
+                    b.HasIndex("GlassColourId");
+
+                    b.HasIndex("PillarColourId");
+
+                    b.HasIndex("ShelfColourId");
 
                     b.HasIndex("ShopDesignId");
 
@@ -1322,6 +1375,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasColumnType("bigint");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("ColourId")
+                        .HasColumnType("bigint");
 
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
@@ -1373,6 +1429,8 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ColourId");
+
                     b.HasIndex("CompanyId");
 
                     b.HasIndex("ShopDesignId");
@@ -1407,6 +1465,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasColumnType("bigint");
 
                     b.Property<int>("DepthMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Glass")
                         .HasColumnType("integer");
 
                     b.Property<int>("GlassHeightMm")
@@ -3898,6 +3959,11 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasForeignKey("BranchId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
+                        .WithMany()
+                        .HasForeignKey("CeilingColourId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Mostrar.Domain.Organisation.Company", null)
                         .WithMany()
                         .HasForeignKey("CompanyId")
@@ -3909,6 +3975,11 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
+                        .WithMany()
+                        .HasForeignKey("FloorColourId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Mostrar.Domain.Crm.Lead", null)
                         .WithMany()
                         .HasForeignKey("LeadId")
@@ -3917,6 +3988,16 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.HasOne("Mostrar.Domain.Crm.CustomerShowroom", null)
                         .WithMany()
                         .HasForeignKey("ShowroomId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Mostrar.Domain.Design.DesignTheme", null)
+                        .WithMany()
+                        .HasForeignKey("ThemeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
+                        .WithMany()
+                        .HasForeignKey("WallColourId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -3937,11 +4018,41 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
             modelBuilder.Entity("Mostrar.Domain.Design.ShopUnit", b =>
                 {
+                    b.HasOne("Mostrar.Domain.Design.Backdrop", null)
+                        .WithMany()
+                        .HasForeignKey("BackdropId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
+                        .WithMany()
+                        .HasForeignKey("BoardColourId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
+                        .WithMany()
+                        .HasForeignKey("CabinetColourId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Mostrar.Domain.Organisation.Company", null)
                         .WithMany()
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
+                        .WithMany()
+                        .HasForeignKey("GlassColourId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
+                        .WithMany()
+                        .HasForeignKey("PillarColourId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
+                        .WithMany()
+                        .HasForeignKey("ShelfColourId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Mostrar.Domain.Design.ShopDesign", null)
                         .WithMany()
@@ -3963,6 +4074,11 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
             modelBuilder.Entity("Mostrar.Domain.Design.ShopWall", b =>
                 {
+                    b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
+                        .WithMany()
+                        .HasForeignKey("ColourId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Mostrar.Domain.Organisation.Company", null)
                         .WithMany()
                         .HasForeignKey("CompanyId")

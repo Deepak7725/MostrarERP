@@ -896,6 +896,8 @@ A **theme** is a named set of palette picks for a whole floor, for example "Navy
 ### Unit types
 Wall showcase, Niche, Counter, Island, Tower and Other, each with the **starting sizes** a new unit gets in mm (width, height, depth, base height, glass height, shelf heights from the base) and its colour on the floor plan. The starting sizes are a first guess from the CMR sheets: **check and correct them**. Each unit in a design can still be changed.
 
+**Glass in 3D** says where the glass goes in the 3D view: **Front** (wall showcases, niches), **Box on top** (counters, islands: front, sides, back and a glass lid), **All round** (towers) or **No glass**. Glass is drawn only where the glass height is above 0. Unit types made before this setting existed start as **Front**: set counters, islands and towers yourself.
+
 ### Backdrops
 Pictures for the back of a unit. To use an idea from **Pinterest**: save the picture to your phone or computer, then **Add backdrop**, choose the picture, mark it **Reference (Pinterest)** and paste the Pinterest page link. The app never searches Pinterest itself. Reference pictures will be marked "Design reference" on shared links and PDFs, so it is clear they are ideas and not Mostrar's own work.
 
@@ -931,7 +933,7 @@ Design charge, Transport, Installation, Packing and Site visit start at ₹0 wit
 
 ## 18. Site designs: measuring the shop
 
-The first steps of the Site designer: in the customer's shop, type each wall in mm and the app draws the **floor plan to scale** while you type; then fill the walls with **units** (showcases, niches) and place the **counters**. 3D, props and the quotation are added in the next tasks. **Sales → Site designs.** Salespeople see and change only their own designs; the Owner sees everyone's.
+The first steps of the Site designer: in the customer's shop, type each wall in mm and the app draws the **floor plan to scale** while you type; then fill the walls with **units** (showcases, niches), place the **counters**, pick the **look** and show the shop **in 3D**. Props and the quotation are added in the next tasks. **Sales → Site designs.** Salespeople see and change only their own designs; the Owner sees everyone's.
 
 ![Site designs](images/site-designs-1-list.jpg)
 
@@ -974,11 +976,42 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 - **Free-standing** units (counters, islands): pick the type and tap **Add free-standing unit**. It starts in the middle of the room. **Drag it on the plan** (it moves in 10 mm steps), or type **X** and **Y** (mm from the start of the first wall: X along the first wall, Y into the room) and the **Angle**. The turn buttons turn it 15° at a time.
 - A unit that overlaps another unit, covers an opening or runs past the end of its wall gets a **red outline** on the plan and a red line under it. It is only a warning: you can still save.
 - Removing a wall that has units asks first, and removes its units too.
-- **New revision** copies the units as well. Backdrops and colours per unit come with the 3D view.
+- **New revision** copies the units as well, with their backdrop and colours.
 
 The design page lists all units with their sizes, pillars and boards:
 
 ![Units on the design page](images/site-designs-6-units-list.jpg)
+
+**Look: theme and colours**
+
+The **Look** card (under *Shop* when you edit a design) sets how the shop looks in 3D. Every colour comes from the palette in the Design library (chapter 17), so everything can be made in the workshop.
+
+![The Look card](images/site-designs-9-look.jpg)
+
+- **Theme**: one set of colours for the whole floor (for example *Gold, beige and acrylic*). A new design starts with the first theme; pick another or **None** for plain colours.
+- **Wall thickness**: one thickness for every wall, only for drawing (starts at 230 mm, a 9-inch brick wall).
+- **Floor**, **Walls** and **Ceiling**: tap a swatch. The first, faded swatch means "use the theme", and its name shows underneath (*Theme: Italian white marble*). The ceiling is not drawn in the 3D view yet; it shows in walk mode later.
+- **One wall in another colour** (a feature wall): under each wall on *Walls & openings*, the **Finish** swatches. The first swatch means "same as the shop walls".
+- **One unit in other colours**: open the unit (pencil). Under **Backdrop and finishes** pick a **backdrop** picture for its back panel and swatches for the **cabinet**, **shelves**, **pillar**, **glass tint** and **boards**. Anything left on the first swatch follows the theme.
+
+![Backdrop and finishes of one unit](images/site-designs-10-finishes.jpg)
+
+The 3D view changes as soon as you tap a swatch or type a size. **Save draft** keeps it.
+
+**3D view and wall elevation**
+
+Beside the editor, and on the design page, one card switches between **2D plan**, **3D** and **Elevation**. **Full screen** opens it over the whole page to show the customer; **Exit full screen** (or Esc) closes it.
+
+![The shop in 3D](images/site-designs-7-3d.jpg)
+
+- The 3D shop is built from your numbers: floor, walls with the doors, entrance and windows cut out, pillars, every unit with its base, back panel and backdrop, shelves, glass, the pillars between units, and the boards. Change a unit's width and the 3D changes at once.
+- It is a **dollhouse view**: there is no ceiling, and the walls between you and the room are cut down low so you can see inside.
+- **Turn**: drag with one finger (or the mouse). **Zoom**: pinch with two fingers, or the mouse wheel. **Move sideways**: drag with two fingers (or the right mouse button). The buttons in the corner do the same: turn left, turn right, zoom in, zoom out, and the house button goes back to the starting view.
+- Glass follows the unit type (Design library → Unit types → **Glass in 3D**): wall showcases and niches have glass in front, counters and islands a glass box on top, towers glass all round. Glass is drawn only where the unit's glass height is above 0.
+- Boards stand against the back of wall showcases and lie flat on top of counters.
+- **Elevation** draws one wall flat from the front, to scale, like the AutoCAD wall sheet: pick the wall from the list. It shows the units with their code and name above, the base line, the glass part, shelves, the pillars, openings dashed, each width in mm underneath, the wall's length and its height.
+
+![Wall elevation](images/site-designs-8-elevation.jpg)
 
 **Revisions**
 - **New revision** copies the walls and openings into the next letter (Rev B, Rev C…) under the same number (SD/0001). The older revision is marked **Superseded** and can no longer be changed; the **Revisions** card links to each one.
@@ -990,4 +1023,4 @@ The design page lists all units with their sizes, pillars and boards:
 
 | Task | What you will be able to do |
 |---|---|
-| D.4 – D.9 | Sales: 3D view, props and the quotation in the Site designer |
+| D.5 – D.9 | Sales: props, walk mode and the quotation in the Site designer |

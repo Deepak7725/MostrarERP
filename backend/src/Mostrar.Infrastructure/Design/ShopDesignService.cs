@@ -37,7 +37,8 @@ internal sealed class ShopDesignService(
     IActivityRecorder activity,
     IClock clock,
     ITextSearch search,
-    IExcelExporter exporter) : IShopDesignService
+    IExcelExporter exporter,
+    IDesignLibraryService library) : IShopDesignService
 {
     private static readonly Dictionary<string, Expression<Func<ShopDesign, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -144,11 +145,9 @@ internal sealed class ShopDesignService(
         var statuses = Enum.GetValues<ShopDesignStatus>()
             .Select(s => new StatusOptionDto(s.ToString(), names.GetValueOrDefault(s.ToString(), s.ToString()), s != ShopDesignStatus.Superseded, false))
             .ToList();
-        await DesignLibraryDefaults.EnsureAsync(db, cancellationToken).ConfigureAwait(false);
-        var unitTypes = await db.UnitTypes.AsNoTracking().OrderBy(u => u.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return new ShopDesignOptionsDto(people, statuses, CanAssign(me), [
-            .. unitTypes.Select(u => new UnitTypeDto(u.Id, u.Name, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.PlanColour, u.IsActive, u.Version)),
-        ]);
+        // The library's own read (it makes sure the starting rows exist); the screen needs its unit types, palette, themes and backdrops.
+        var lib = await library.GetAsync(cancellationToken).ConfigureAwait(false);
+        return new ShopDesignOptionsDto(people, statuses, CanAssign(me), lib.UnitTypes, lib.Colours, lib.Themes, lib.Backdrops);
     }
 
     public async Task<ShopDesignDto> GetAsync(long id, CancellationToken cancellationToken)
@@ -170,6 +169,8 @@ internal sealed class ShopDesignService(
 
         var design = new ShopDesign(request.CustomerId, request.LeadId);
         DomainRules.Apply(() => design.Update(request.FloorName, request.ShowroomId, assignedToId, request.Notes));
+        var look = await LookRules.LoadAsync(db, cancellationToken).ConfigureAwait(false);
+        ApplyLook(design, request, look);
 
         // The number is taken inside the save's transaction: a failed save gives it back (no gaps).
         await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
@@ -177,8 +178,8 @@ internal sealed class ShopDesignService(
             db.ShopDesigns.Add(design);
             design.SetNumber(await numbering.NextAsync(DocumentType.ShopDesign, currentUser.BranchId, cancellationToken).ConfigureAwait(false), QuotationDesign.LetterFor(1));
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            var walls = await SyncWallsAsync(design.Id, request.Walls, cancellationToken).ConfigureAwait(false);
-            await SyncUnitsAsync(design.Id, walls, request.FreeUnits ?? [], cancellationToken).ConfigureAwait(false);
+            var walls = await SyncWallsAsync(design.Id, request.Walls, look, cancellationToken).ConfigureAwait(false);
+            await SyncUnitsAsync(design.Id, walls, request.FreeUnits ?? [], look, cancellationToken).ConfigureAwait(false);
             if (design.LeadId is { } leadId)
             {
                 await MarkLeadRequirementTakenAsync(leadId, design.Number, cancellationToken).ConfigureAwait(false);
@@ -200,14 +201,16 @@ internal sealed class ShopDesignService(
         await PartyChecks.CheckPersonAsync(db, assignedToId, design.AssignedToId, cancellationToken).ConfigureAwait(false);
         await PartyChecks.CheckShowroomAsync(db, design.CustomerId, request.ShowroomId, cancellationToken).ConfigureAwait(false);
         DomainRules.Apply(() => design.Update(request.FloorName, request.ShowroomId, assignedToId, request.Notes));
+        var look = await LookRules.LoadAsync(db, cancellationToken).ConfigureAwait(false);
+        ApplyLook(design, request, look);
 
         await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
             // A change to walls only must still check and bump the design's version.
             db.Entry(design).Property(d => d.UpdatedAtUtc).IsModified = true;
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            var walls = await SyncWallsAsync(design.Id, request.Walls, cancellationToken).ConfigureAwait(false);
-            await SyncUnitsAsync(design.Id, walls, request.FreeUnits ?? [], cancellationToken).ConfigureAwait(false);
+            var walls = await SyncWallsAsync(design.Id, request.Walls, look, cancellationToken).ConfigureAwait(false);
+            await SyncUnitsAsync(design.Id, walls, request.FreeUnits ?? [], look, cancellationToken).ConfigureAwait(false);
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
 
@@ -286,7 +289,7 @@ internal sealed class ShopDesignService(
     /// Runs inside the caller's transaction; walls are saved first so new openings can point at new walls.
     /// Returns the walls kept, in order, with what was sent for each (units are saved next).
     /// </summary>
-    private async Task<List<(ShopWall Wall, SaveShopWallRequest Request)>> SyncWallsAsync(long designId, IReadOnlyList<SaveShopWallRequest> requested, CancellationToken cancellationToken)
+    private async Task<List<(ShopWall Wall, SaveShopWallRequest Request)>> SyncWallsAsync(long designId, IReadOnlyList<SaveShopWallRequest> requested, LookRules look, CancellationToken cancellationToken)
     {
         var walls = await db.ShopWalls.Where(w => w.ShopDesignId == designId).ToListAsync(cancellationToken).ConfigureAwait(false);
         var wallIds = walls.Select(w => w.Id).ToList();
@@ -300,6 +303,7 @@ internal sealed class ShopDesignService(
                 ? walls.FirstOrDefault(w => w.Id == wallId) ?? throw new InputValidationException($"walls[{i}]", "This wall is no longer on the design. Reload and try again.")
                 : db.ShopWalls.Add(new ShopWall(designId)).Entity;
             DomainRules.Apply(() => wall.Set(i + 1, r.Name, r.LengthMm, r.HeightMm, r.CornerDegrees));
+            wall.SetColour(look.Colour(r.ColourId, wall.ColourId, DesignSurface.Wall, $"walls[{i}].colourId"));
             kept.Add((wall, r));
         }
 
@@ -336,7 +340,7 @@ internal sealed class ShopDesignService(
     /// wall or onto the floor), new ones added, the rest removed (so a removed wall takes its units with it).
     /// A new unit, or one whose type changes, needs a unit type that is switched on.
     /// </summary>
-    private async Task SyncUnitsAsync(long designId, List<(ShopWall Wall, SaveShopWallRequest Request)> walls, IReadOnlyList<SaveShopUnitRequest> free, CancellationToken cancellationToken)
+    private async Task SyncUnitsAsync(long designId, List<(ShopWall Wall, SaveShopWallRequest Request)> walls, IReadOnlyList<SaveShopUnitRequest> free, LookRules look, CancellationToken cancellationToken)
     {
         var existing = await db.ShopUnits.Where(u => u.ShopDesignId == designId).ToListAsync(cancellationToken).ConfigureAwait(false);
         var activeTypes = await db.UnitTypes.Where(t => t.IsActive).Select(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -369,6 +373,14 @@ internal sealed class ShopDesignService(
                     unit.PlaceFree(r.XMm, r.YMm, r.RotationDegrees);
                 }
             });
+            var had = unit.Finishes;
+            unit.SetFinishes(new UnitFinishes(
+                look.Backdrop(r.BackdropId, had.BackdropId, $"{field}.backdropId"),
+                look.Colour(r.CabinetColourId, had.CabinetColourId, DesignSurface.Cabinet, $"{field}.cabinetColourId"),
+                look.Colour(r.ShelfColourId, had.ShelfColourId, DesignSurface.Cabinet, $"{field}.shelfColourId"),
+                look.Colour(r.PillarColourId, had.PillarColourId, DesignSurface.Cabinet, $"{field}.pillarColourId"),
+                look.Colour(r.GlassColourId, had.GlassColourId, DesignSurface.Cabinet, $"{field}.glassColourId"),
+                look.Colour(r.BoardColourId, had.BoardColourId, DesignSurface.Board, $"{field}.boardColourId")));
             kept.Add(unit);
         }
 
@@ -407,7 +419,40 @@ internal sealed class ShopDesignService(
 
     private static ShopUnitDto ToDto(ShopUnit u) => new(
         u.Id, u.UnitTypeId, u.Name, u.Code, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.PillarAfterMm,
-        u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm);
+        u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
+        u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId);
+
+    /// <summary>Theme, shop surfaces and wall thickness from the request (a blank thickness keeps the current one).</summary>
+    private static void ApplyLook(ShopDesign design, SaveShopDesignRequest r, LookRules look) =>
+        DomainRules.Apply(() => design.SetLook(
+            look.Theme(r.ThemeId, design.ThemeId),
+            look.Colour(r.FloorColourId, design.FloorColourId, DesignSurface.Floor, "floorColourId"),
+            look.Colour(r.CeilingColourId, design.CeilingColourId, DesignSurface.Ceiling, "ceilingColourId"),
+            look.Colour(r.WallColourId, design.WallColourId, DesignSurface.Wall, "wallColourId"),
+            r.WallThicknessMm ?? design.WallThicknessMm));
+
+    /// <summary>
+    /// Checks a design's picks (task D.4): a new pick must be an active palette colour allowed on that surface, an active
+    /// backdrop or an active theme; a pick that is kept stays even if it was switched off since (as themes do).
+    /// </summary>
+    private sealed class LookRules(Dictionary<long, (DesignSurface UsedFor, bool Active)> colours, Dictionary<long, bool> backdrops, Dictionary<long, bool> themes)
+    {
+        public static async Task<LookRules> LoadAsync(AppDbContext db, CancellationToken cancellationToken) => new(
+            await db.PaletteColours.AsNoTracking().ToDictionaryAsync(c => c.Id, c => (c.UsedFor, c.IsActive), cancellationToken).ConfigureAwait(false),
+            await db.Backdrops.AsNoTracking().ToDictionaryAsync(b => b.Id, b => b.IsActive, cancellationToken).ConfigureAwait(false),
+            await db.DesignThemes.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.IsActive, cancellationToken).ConfigureAwait(false));
+
+        public long? Colour(long? wanted, long? kept, DesignSurface surface, string field) =>
+            wanted is not { } id || id == kept || (colours.TryGetValue(id, out var c) && c.Active && c.UsedFor.HasFlag(surface))
+                ? wanted
+                : throw new InputValidationException(field, "Choose an active colour allowed here.");
+
+        public long? Backdrop(long? wanted, long? kept, string field) =>
+            wanted is not { } id || id == kept || backdrops.GetValueOrDefault(id) ? wanted : throw new InputValidationException(field, "Choose an active backdrop.");
+
+        public long? Theme(long? wanted, long? kept) =>
+            wanted is not { } id || id == kept || themes.GetValueOrDefault(id) ? wanted : throw new InputValidationException("themeId", "Choose an active theme.");
+    }
 
     /// <summary>Designs the person may see (company filter is automatic; data scope applied here).</summary>
     private IQueryable<ShopDesign> Visible(EffectivePermissions me) => db.ShopDesigns.WithinScope(me, Permissions.SiteDesigns);
@@ -474,10 +519,15 @@ internal sealed class ShopDesignService(
             people.GetValueOrDefault(d.AssignedToId!.Value),
             d.Notes,
             d.Status.ToString(),
+            d.ThemeId,
+            d.FloorColourId,
+            d.CeilingColourId,
+            d.WallColourId,
+            d.WallThicknessMm,
             [
                 .. walls.Select(w => new ShopWallDto(w.Id, w.Name, w.LengthMm, w.HeightMm, w.CornerDegrees,
                     [.. openings.Where(o => o.ShopWallId == w.Id).Select(o => new ShopOpeningDto(o.Id, o.Type.ToString(), o.Name, o.FromLeftMm, o.WidthMm, o.FromFloorMm, o.HeightMm))],
-                    [.. units.Where(u => u.ShopWallId == w.Id).Select(ToDto)])),
+                    [.. units.Where(u => u.ShopWallId == w.Id).Select(ToDto)], w.ColourId)),
             ],
             [.. units.Where(u => u.IsFree).Select(ToDto)],
             revisions,

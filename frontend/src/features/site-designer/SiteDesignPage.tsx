@@ -13,6 +13,8 @@ import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import { FloorPlan } from './plan/FloorPlan'
+import { DesignViews } from './scene/DesignViews'
+import { fromDesign } from './scene/look'
 import { mm } from './plan/plan'
 import { planUnits } from './plan/units'
 import {
@@ -62,6 +64,8 @@ export function SiteDesignPage() {
     ...(d.showroom ? [{ label: 'Showroom', value: d.showroom }] : []),
     { label: 'Floor', value: d.floorName },
     { label: 'Salesperson', value: d.assignedTo ?? '—' },
+    { label: 'Theme', value: options?.themes.find((t) => t.id === d.themeId)?.name ?? 'None' },
+    { label: 'Wall thickness', value: mm(d.wallThicknessMm) },
     { label: 'Made on', value: `${formatDate(d.createdAtUtc)}${d.createdBy ? ` by ${d.createdBy}` : ''}` },
     { label: 'Last saved', value: formatDateTime(d.updatedAtUtc) },
   ]
@@ -142,12 +146,12 @@ export function SiteDesignPage() {
         <DetailLayout
           main={
             <div className={styles.stack}>
-              <Card>
-                <CardHeader title="Floor plan" />
-                <CardBody>
-                  <FloorPlan walls={d.walls} units={shapes} />
-                </CardBody>
-              </Card>
+              <DesignViews
+                plan={<FloorPlan walls={d.walls} units={shapes} />}
+                shop={fromDesign(d)}
+                library={{ colours: options?.colours ?? [], themes: options?.themes ?? [], backdrops: options?.backdrops ?? [] }}
+                unitTypes={unitTypes}
+              />
               <Card>
                 <CardHeader title="Walls" />
                 <CardBody>

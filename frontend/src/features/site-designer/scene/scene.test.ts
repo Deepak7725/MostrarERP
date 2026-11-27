@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest'
+import { cornerReach, holesOf, placeFreeUnit, placeWallUnit, unitParts, wallPieces } from './geometry'
+import { dimensionChain } from './elevation'
+import { fromValues, makeLook, type Library } from './look'
+import { toValues } from '../siteDesignSchema'
+
+const area = (rects: { start: number; end: number; bottom: number; top: number }[]) => rects.reduce((s, r) => s + (r.end - r.start) * (r.top - r.bottom), 0)
+
+describe('wall pieces', () => {
+  it('cuts a door and a window out of the wall and keeps the rest', () => {
+    const holes = holesOf(6000, 3000, [
+      { type: 'Door', fromLeftMm: 1000, widthMm: 900, fromFloorMm: 0, heightMm: 2100 },
+      { type: 'Window', fromLeftMm: 3000, widthMm: 1200, fromFloorMm: 900, heightMm: 1200 },
+      { type: 'Pillar', fromLeftMm: 5000, widthMm: 300, fromFloorMm: 0, heightMm: null }, // a column, not a hole
+    ])
+    expect(holes).toHaveLength(2)
+    const pieces = wallPieces(6000, 3000, holes)
+    expect(area(pieces)).toBe(6000 * 3000 - 900 * 2100 - 1200 * 1200)
+    // Nothing solid inside the door.
+    expect(pieces.some((p) => p.start < 1900 && p.end > 1000 && p.bottom < 2100)).toBe(false)
+  })
+
+  it('an entrance with no height goes right through', () => {
+    const pieces = wallPieces(6200, 3000, holesOf(6200, 3000, [{ type: 'Entrance', fromLeftMm: 2100, widthMm: 2000, fromFloorMm: 0, heightMm: null }]))
+    expect(pieces).toEqual([{ start: 0, end: 2100, bottom: 0, top: 3000 }, { start: 4100, end: 6200, bottom: 0, top: 3000 }])
+  })
+
+  it('a plain wall is one piece', () => {
+    expect(wallPieces(18760, 3000, [])).toEqual([{ start: 0, end: 18760, bottom: 0, top: 3000 }])
+  })
+
+  it('corners reach out on a normal corner and pull back where the wall sticks in', () => {
+    expect(cornerReach(230, 90)).toBeCloseTo(230)
+    expect(cornerReach(230, 270)).toBeCloseTo(-230)
+    expect(cornerReach(230, 180)).toBeCloseTo(0)
+  })
+})
+
+describe('placing units', () => {
+  it('a wall unit stands inside the room, facing it', () => {
+    // First wall runs to the right along y = 0; the room is below it (y > 0).
+    const p = placeWallUnit({ x: 0, y: 0 }, { x: 6000, y: 0 }, 0, 1490, 600)
+    expect(p.x).toBeCloseTo(0.745)
+    expect(p.z).toBeCloseTo(0.3)
+    expect(p.rotationY).toBeCloseTo(0)
+  })
+
+  it('a free counter keeps its plan position and turns the same way as on the plan', () => {
+    const p = placeFreeUnit(4200, 3000, 90)
+    expect([p.x, p.z]).toEqual([4.2, 3])
+    expect(p.rotationY).toBeCloseTo(-Math.PI / 2)
+  })
+})
+
+describe('unit parts', () => {
+  const showcase = { widthMm: 1490, heightMm: 2225, depthMm: 600, baseHeightMm: 750, glassHeightMm: 1200, shelfHeights: [400, 800], boardCount: 0, boardLengthMm: null, boardWidthMm: null }
+
+  it('a wall showcase: base, back panel, sides, canopy, front glass and two shelves', () => {
+    const parts = unitParts(showcase, 'Front')
+    const count = (part: string) => parts.filter((p) => p.part === part).length
+    expect([count('back'), count('glass'), count('shelf'), count('deck')]).toEqual([1, 1, 2, 1])
+    const glass = parts.find((p) => p.part === 'glass')!
+    expect(glass.size[1]).toBeCloseTo(1.2)
+    expect(glass.position[1]).toBeCloseTo(0.75 + 0.6) // from the base up the glass height
+    // Canopy above the glass: 2225 − 1950 = 275 mm.
+    expect(parts.some((p) => p.part === 'cabinet' && Math.abs(p.size[1] - 0.275) < 1e-9)).toBe(true)
+  })
+
+  it('a counter gets a glass box with a lid and boards lying on the deck', () => {
+    const counter = { widthMm: 1200, heightMm: 1050, depthMm: 600, baseHeightMm: 900, glassHeightMm: 150, shelfHeights: [], boardCount: 2, boardLengthMm: 572, boardWidthMm: 559 }
+    const parts = unitParts(counter, 'Box')
+    expect(parts.filter((p) => p.part === 'glass')).toHaveLength(5)
+    expect(parts.filter((p) => p.part === 'back')).toHaveLength(0)
+    const boards = parts.filter((p) => p.part === 'board')
+    expect(boards).toHaveLength(2)
+    expect(boards[0]!.size[0]).toBeCloseTo(0.572)
+  })
+
+  it('no glass when the glass height is 0, whatever the type says', () => {
+    expect(unitParts({ ...showcase, glassHeightMm: 0 }, 'Front').some((p) => p.part === 'glass')).toBe(false)
+  })
+
+  it('changing the width changes the boxes at once (the "done when" of D.4)', () => {
+    const wider = unitParts({ ...showcase, widthMm: 1908 }, 'Front').find((p) => p.part === 'back')!
+    expect(wider.size[0]).toBeCloseTo(1.908)
+  })
+})
+
+describe('elevation', () => {
+  it('the dimension chain adds up to the wall: units, pillars and the left-over', () => {
+    const units = Array.from({ length: 12 }, (_, i) => ({
+      name: 'Wall showcase', code: `W${i + 1}`, fromLeftMm: i * 1532, widthMm: 1490, heightMm: 2225, baseHeightMm: 750, glassHeightMm: 1200, shelfHeights: [], pillarAfterMm: i < 11 ? 42 : 0,
+    }))
+    const chain = dimensionChain(18760, units)
+    expect(chain.filter((s) => s.kind === 'unit')).toHaveLength(12)
+    expect(chain.filter((s) => s.kind === 'pillar')).toHaveLength(11)
+    expect(chain.at(-1)).toEqual({ kind: 'gap', from: 18342, to: 18760 }) // 418 mm left over
+    expect(chain.reduce((s, x) => s + x.to - x.from, 0)).toBe(18760)
+  })
+})
+
+describe('look', () => {
+  const colours: Library['colours'] = [
+    { id: 1, name: 'Navy velvet', code: null, material: 'Velvet', hex: '#1F2A44', usedFor: ['Cabinet'], catalogueOptionId: null, isActive: true, inUse: false, version: 1 },
+    { id: 2, name: 'Walnut', code: null, material: 'Wood', hex: '#5C3A21', usedFor: ['Cabinet', 'Floor'], catalogueOptionId: null, isActive: true, inUse: false, version: 1 },
+  ]
+  const library: Library = { colours, themes: [{ id: 7, name: 'Gold', picks: { Cabinet: 1 }, backdropId: null, isActive: true, version: 1 }], backdrops: [] }
+
+  it('a unit pick beats the theme, the theme beats the neutral stand-in', () => {
+    const look = makeLook(library, 7)
+    expect(look.paint('cabinet', 2).hex).toBe('#5C3A21')
+    expect(look.paint('cabinet', null).hex).toBe('#1F2A44')
+    expect(look.paint('floor', null).material).toBe('Marble') // nothing picked: stand-in
+  })
+
+  it('a new design starts with the first theme and a 230 mm wall', () => {
+    const v = toValues(null, null, 7)
+    expect([v.themeId, v.wallThicknessMm]).toEqual(['7', 230])
+    expect(fromValues(v).themeId).toBe(7)
+  })
+})

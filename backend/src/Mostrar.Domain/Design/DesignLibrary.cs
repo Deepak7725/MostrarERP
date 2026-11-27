@@ -284,6 +284,9 @@ public class UnitType : CompanyEntity
     /// <summary>Colour of this unit on the floor plan.</summary>
     public string PlanColour { get; private set; } = string.Empty;
 
+    /// <summary>Where the glass goes in 3D (task D.4).</summary>
+    public GlassStyle Glass { get; private set; } = GlassStyle.Front;
+
     public bool IsActive { get; private set; } = true;
 
     private UnitType()
@@ -314,7 +317,23 @@ public class UnitType : CompanyEntity
         PlanColour = DesignRules.Hex(planColour, nameof(planColour));
     }
 
+    public void SetGlass(GlassStyle glass) =>
+        Glass = Enum.IsDefined(glass) ? glass : throw new ArgumentException("Choose where the glass goes.", nameof(glass));
+
     public void SetActive(bool isActive) => IsActive = isActive;
+}
+
+/// <summary>
+/// Where a unit type's glass goes in 3D (task D.4, decided 27 Nov 2026): wall showcases and niches a front, counters and
+/// islands a box on top (front, sides, back and lid), towers glass all round. Glass shows only where the glass height is above 0.
+/// Stored as a number; travels as its name.
+/// </summary>
+public enum GlassStyle
+{
+    None = 0,
+    Front = 1,
+    Box = 2,
+    AllRound = 3,
 }
 
 public enum BackdropSource

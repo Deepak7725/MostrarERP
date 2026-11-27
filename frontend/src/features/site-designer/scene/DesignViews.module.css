@@ -1,0 +1,52 @@
+/* 2D plan | 3D | Elevation card (task D.4). */
+
+.tabs {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.body {
+  min-width: 0;
+}
+
+/* 4:3 on tablets and laptops; taller than wide on phones so the room is not a sliver. */
+.stage {
+  height: min(70vh, 560px);
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 100%;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+/* Full screen: the same card over the whole page (above the app shell). */
+.full {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  border-radius: 0;
+  overflow: auto;
+}
+
+.full .stage {
+  height: calc(100vh - 7rem);
+}
+
+@media (max-width: 760px) {
+  .stage {
+    height: 60vh;
+  }
+}

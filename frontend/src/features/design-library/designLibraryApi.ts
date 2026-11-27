@@ -7,6 +7,9 @@ export type Material = 'Velvet' | 'Suede' | 'Leatherette' | 'Metal' | 'Acrylic' 
 export type Surface = 'Prop' | 'Backdrop' | 'Board' | 'Cabinet' | 'Wall' | 'Floor' | 'Ceiling'
 export type ThemeSlot = 'PropBody' | 'PropMetal' | 'BackPanel' | 'Board' | 'Cabinet' | 'Shelf' | 'Pillar' | 'GlassTint' | 'Wall' | 'Floor' | 'Ceiling'
 export type BackdropSource = 'Own' | 'Reference'
+/** Where a unit type's glass goes in 3D (task D.4). */
+export type GlassStyle = 'None' | 'Front' | 'Box' | 'AllRound'
+export const GLASS_LABELS: Record<GlassStyle, string> = { Front: 'Front', Box: 'Box on top', AllRound: 'All round', None: 'No glass' }
 export type BackdropPricing = 'PerPiece' | 'PerSqFt' | 'LumpSum'
 
 export const MATERIALS: Material[] = ['Velvet', 'Suede', 'Leatherette', 'Metal', 'Acrylic', 'Glass', 'Wood', 'Paint', 'Marble', 'Fabric', 'Other']
@@ -66,6 +69,7 @@ export interface UnitType {
   planColour: string
   isActive: boolean
   version: number
+  glass: GlassStyle
 }
 
 export interface Backdrop {

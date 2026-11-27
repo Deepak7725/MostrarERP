@@ -42,11 +42,12 @@ public sealed record SaveDesignThemeRequest(string? Name, IReadOnlyDictionary<st
 
 public sealed record UnitTypeDto(
     long Id, string Name, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
-    IReadOnlyList<int> ShelfHeights, string PlanColour, bool IsActive, int Version);
+    IReadOnlyList<int> ShelfHeights, string PlanColour, bool IsActive, int Version, string Glass);
 
+/// <param name="Glass">A <see cref="GlassStyle"/> name; null = Front for a new type, unchanged otherwise.</param>
 public sealed record SaveUnitTypeRequest(
     string? Name, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
-    IReadOnlyList<int>? ShelfHeights, string? PlanColour, bool IsActive, int? Version);
+    IReadOnlyList<int>? ShelfHeights, string? PlanColour, bool IsActive, int? Version, string? Glass = null);
 
 /// <param name="Source">"Own" or "Reference".</param>
 /// <param name="Pricing">"PerPiece", "PerSqFt" or "LumpSum".</param>
@@ -166,6 +167,8 @@ public sealed class SaveUnitTypeRequestValidator : AbstractValidator<SaveUnitTyp
         RuleFor(x => x.ShelfHeights).Must((x, s) => s is null || IsShelfList(s, x.HeightMm - x.BaseHeightMm))
             .WithMessage("Shelf heights go from low to high, above the base and below the top.");
         RuleFor(x => x.PlanColour).Matches("^#[0-9A-Fa-f]{6}$").WithMessage("Choose a colour.");
+        RuleFor(x => x.Glass).Must(g => g is null || (Enum.TryParse<GlassStyle>(g, ignoreCase: false, out var v) && Enum.IsDefined(v)))
+            .WithMessage("Choose where the glass goes.");
     }
 
     private static bool IsShelfList(IReadOnlyList<int> shelves, int space) =>

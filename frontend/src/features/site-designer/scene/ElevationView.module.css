@@ -1,0 +1,91 @@
+/* Wall elevation (task D.4): a flat drawing in mm, coloured with the design tokens (light and dark). */
+
+.wrap {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.pick {
+  max-width: 320px;
+}
+
+.svg {
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  font-family: var(--font-mono);
+}
+
+.empty {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.wall {
+  fill: var(--surface);
+  stroke: var(--ink-2);
+  stroke-width: 0.15em;
+}
+
+.floor {
+  stroke: var(--ink);
+  stroke-width: 0.25em;
+}
+
+.opening {
+  fill: var(--sunken);
+  stroke: var(--ink-3);
+  stroke-width: 0.1em;
+  stroke-dasharray: 0.6em 0.4em;
+}
+
+.openingText {
+  fill: var(--ink-3);
+}
+
+.unit {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 0.12em;
+}
+
+.base,
+.shelf {
+  stroke: var(--ink-2);
+  stroke-width: 0.08em;
+}
+
+.shelf {
+  stroke-dasharray: 0.3em 0.3em;
+}
+
+.glass {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 0.06em;
+}
+
+.pillar {
+  fill: var(--line);
+  stroke: var(--ink-2);
+  stroke-width: 0.08em;
+}
+
+.label {
+  fill: var(--ink);
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+.tick {
+  stroke: var(--ink-3);
+  stroke-width: 0.06em;
+}
+
+.dim {
+  fill: var(--ink);
+}
+
+.dimSoft {
+  fill: var(--ink-3);
+}

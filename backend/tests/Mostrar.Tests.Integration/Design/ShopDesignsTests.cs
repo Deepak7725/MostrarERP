@@ -203,12 +203,84 @@ public class ShopDesignsTests(DatabasesFixture databases)
             "freeUnits[1].unitTypeId");
     }
 
+    /// <summary>
+    /// Task D.4: theme, shop surfaces, wall thickness, a wall's own finish and a unit's backdrop and finishes are saved, checked
+    /// against the palette (surface and switched off), copied to a new revision, and keep the library rows they use from being deleted.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Theme_surfaces_and_unit_finishes(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            await db.SaveChangesAsync();
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, company.Owner);
+        using var sales = await SignInAsync(api, company.Salesperson);
+        var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
+        var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
+        Assert.Equal(("Front", "Box", "AllRound", "None"), (
+            options.UnitTypes.Single(t => t.Name == "Wall showcase").Glass, options.UnitTypes.Single(t => t.Name == "Counter").Glass,
+            options.UnitTypes.Single(t => t.Name == "Tower").Glass, options.UnitTypes.Single(t => t.Name == "Other").Glass));
+        long ColourFor(string surface) => options.Colours.First(c => c.IsActive && c.UsedFor.Contains(surface)).Id;
+        var floor = ColourFor("Floor");
+        var wall = ColourFor("Wall");
+        var cabinet = ColourFor("Cabinet");
+        var board = ColourFor("Board");
+        var notForFloor = options.Colours.First(c => !c.UsedFor.Contains("Floor")).Id;
+        var theme = await SendAsync<DesignThemeDto>(owner, HttpMethod.Post, "/api/design/themes", new SaveDesignThemeRequest("Gold and beige", null, null, true, null));
+        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
+
+        var request = new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null,
+            [Wall(null, "A", 6000) with { Units = [Unit(showcase, "W1", 1490, 0) with { CabinetColourId = cabinet, BoardColourId = board }], ColourId = wall }, Wall(null, "B", 4000), Wall(null, "C", 6000)],
+            null, null, theme.Id, floor, null, wall, 115);
+        var created = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", request);
+        Assert.Equal((theme.Id, floor, (long?)null, wall, 115), (created.ThemeId, created.FloorColourId, created.CeilingColourId, created.WallColourId, created.WallThicknessMm));
+        Assert.Equal(wall, created.Walls[0].ColourId);
+        Assert.Null(created.Walls[1].ColourId);
+        Assert.Equal((cabinet, board, (long?)null), (created.Walls[0].Units[0].CabinetColourId, created.Walls[0].Units[0].BoardColourId, created.Walls[0].Units[0].ShelfColourId));
+
+        // A colour not allowed on that surface is refused beside its field; a blank thickness keeps the saved one.
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { FloorColourId = notForFloor }), "floorColourId");
+        var units = Save(created).Walls.ToList();
+        var notForBoard = options.Colours.First(c => c.IsActive && !c.UsedFor.Contains("Board")).Id;
+        units[0] = units[0] with { Units = [ToSave(created.Walls[0].Units[0]) with { BoardColourId = notForBoard }] };
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { Walls = units }), "walls[0].units[0].boardColourId");
+
+        var kept = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}", Save(created) with { WallThicknessMm = null });
+        Assert.Equal(115, kept.WallThicknessMm);
+
+        // A switched-off colour stays where it was picked, but cannot be picked again elsewhere.
+        var cab = options.Colours.Single(c => c.Id == cabinet);
+        await SendAsync<PaletteColourDto>(owner, HttpMethod.Put, $"/api/design/colours/{cabinet}",
+            new SavePaletteColourRequest(cab.Name, cab.Code, cab.Material, cab.Hex, cab.UsedFor, cab.CatalogueOptionId, false, cab.Version));
+        kept = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}", Save(kept));
+        var again = Save(kept).Walls.ToList();
+        again[0] = again[0] with { Units = [ToSave(kept.Walls[0].Units[0]) with { ShelfColourId = cabinet }] };
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(kept) with { Walls = again }), "walls[0].units[0].shelfColourId");
+
+        // A new revision copies the look.
+        var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{created.Id}/new-revision", new ShopDesignActionRequest(kept.Version));
+        Assert.Equal((theme.Id, floor, wall, 115, (long?)wall, (long?)cabinet), (revB.ThemeId, revB.FloorColourId, revB.WallColourId, revB.WallThicknessMm, revB.Walls[0].ColourId, revB.Walls[0].Units[0].CabinetColourId));
+
+        // Library rows a design uses cannot be deleted.
+        foreach (var path in new[] { $"/api/design/themes/{theme.Id}", $"/api/design/colours/{floor}" })
+        {
+            using var response = await owner.DeleteAsync(Uri(path));
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        }
+    }
+
     private static SaveShopUnitRequest Unit(UnitTypeDto type, string code, int width, int pillar) =>
         new(null, type.Id, type.Name, code, width, type.HeightMm, type.DepthMm, type.BaseHeightMm, type.GlassHeightMm, type.ShelfHeights, pillar, 0, 0, 0, 0, 0, null, null);
 
     private static SaveShopUnitRequest ToSave(ShopUnitDto u) =>
         new(u.Id, u.UnitTypeId, u.Name, u.Code, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.ShelfHeights, u.PillarAfterMm,
-            u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm);
+            u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
+            u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId);
 
     private static SaveShopWallRequest Wall(long? id, string name, int length, params SaveShopOpeningRequest[] openings) =>
         new(id, name, length, 3000, 90, openings);
@@ -217,9 +289,10 @@ public class ShopDesignsTests(DatabasesFixture databases)
         new(null, null, d.ShowroomId, d.FloorName, d.AssignedToId, d.Notes,
             [.. d.Walls.Select(w => new SaveShopWallRequest(w.Id, w.Name, w.LengthMm, w.HeightMm, w.CornerDegrees,
                 [.. w.Openings.Select(o => new SaveShopOpeningRequest(o.Id, o.Type, o.Name, o.FromLeftMm, o.WidthMm, o.FromFloorMm, o.HeightMm))],
-                [.. w.Units.Select(ToSave)]))],
+                [.. w.Units.Select(ToSave)], w.ColourId))],
             d.Version,
-            [.. d.FreeUnits.Select(ToSave)]);
+            [.. d.FreeUnits.Select(ToSave)],
+            d.ThemeId, d.FloorColourId, d.CeilingColourId, d.WallColourId, d.WallThicknessMm);
 
     private static async Task<LeadDto> LeadAsync(HttpClient client, string name, string mobile)
     {

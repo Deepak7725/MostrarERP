@@ -45,15 +45,18 @@ public static class DesignLibraryDefaults
         ("Black marble", MaterialType.Marble, "#2B2B2B", DesignSurface.Floor | DesignSurface.Wall | DesignSurface.Board),
     ];
 
-    /// <summary>Width × height × depth, base, glass, shelves (mm). Wall showcase from the CMR sheet; the rest are our first guess.</summary>
-    internal static IReadOnlyList<(string Name, int W, int H, int D, int Base, int Glass, int[] Shelves, string Colour)> UnitTypes { get; } =
+    /// <summary>
+    /// Width × height × depth, base, glass, shelves (mm), plan colour, where the glass goes (decided 27 Nov 2026, task D.4).
+    /// Wall showcase from the CMR sheet; the rest are our first guess.
+    /// </summary>
+    internal static IReadOnlyList<(string Name, int W, int H, int D, int Base, int Glass, int[] Shelves, string Colour, GlassStyle Style)> UnitTypes { get; } =
     [
-        ("Wall showcase", 1490, 2225, 600, 750, 1200, [400, 800], "#C9A227"),
-        ("Niche", 900, 1200, 450, 0, 0, [], "#7A8FA6"),
-        ("Counter", 1200, 1050, 600, 900, 150, [], "#8C5B0D"),
-        ("Island", 1800, 1050, 900, 900, 150, [], "#5F7F5A"),
-        ("Tower", 600, 2100, 600, 300, 1500, [400, 800, 1200], "#8E6C8A"),
-        ("Other", 1000, 1000, 500, 0, 0, [], "#9A9A9A"),
+        ("Wall showcase", 1490, 2225, 600, 750, 1200, [400, 800], "#C9A227", GlassStyle.Front),
+        ("Niche", 900, 1200, 450, 0, 0, [], "#7A8FA6", GlassStyle.Front),
+        ("Counter", 1200, 1050, 600, 900, 150, [], "#8C5B0D", GlassStyle.Box),
+        ("Island", 1800, 1050, 900, 900, 150, [], "#5F7F5A", GlassStyle.Box),
+        ("Tower", 600, 2100, 600, 300, 1500, [400, 800, 1200], "#8E6C8A", GlassStyle.AllRound),
+        ("Other", 1000, 1000, 500, 0, 0, [], "#9A9A9A", GlassStyle.None),
     ];
 
     internal static IReadOnlyList<string> Charges { get; } = ["Design charge", "Transport", "Installation", "Packing", "Site visit"];
@@ -82,7 +85,12 @@ public static class DesignLibraryDefaults
 
         if (!hasUnits)
         {
-            db.UnitTypes.AddRange(UnitTypes.Select(u => new UnitType(company, u.Name, u.W, u.H, u.D, u.Base, u.Glass, u.Shelves, u.Colour)));
+            db.UnitTypes.AddRange(UnitTypes.Select(u =>
+            {
+                var type = new UnitType(company, u.Name, u.W, u.H, u.D, u.Base, u.Glass, u.Shelves, u.Colour);
+                type.SetGlass(u.Style);
+                return type;
+            }));
         }
 
         if (!hasCharges)

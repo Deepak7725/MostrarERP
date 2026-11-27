@@ -63,6 +63,22 @@ public class ShopDesign : BranchEntity, IAssignable
 
     public ShopDesignStatus Status { get; private set; } = ShopDesignStatus.Draft;
 
+    public const int DefaultWallThicknessMm = 230;
+    public const int MaxWallThicknessMm = 1000;
+
+    /// <summary>The floor's theme (task D.4); blank = neutral colours. A new design starts with the first theme (the screen picks it).</summary>
+    public long? ThemeId { get; private set; }
+
+    /// <summary>Shop surfaces (palette colours); blank = the theme's.</summary>
+    public long? FloorColourId { get; private set; }
+
+    public long? CeilingColourId { get; private set; }
+
+    public long? WallColourId { get; private set; }
+
+    /// <summary>One thickness for every wall, for drawing only (decided 27 Nov 2026: 230 mm, a 9-inch brick wall).</summary>
+    public int WallThicknessMm { get; private set; } = DefaultWallThicknessMm;
+
     private ShopDesign()
     {
     }
@@ -106,6 +122,18 @@ public class ShopDesign : BranchEntity, IAssignable
         Notes = TextRules.Optional(notes, NotesMaxLength);
     }
 
+    /// <summary>Theme, shop surfaces and wall thickness (task D.4). The service checks the picks against the palette.</summary>
+    public void SetLook(long? themeId, long? floorColourId, long? ceilingColourId, long? wallColourId, int wallThicknessMm)
+    {
+        EnsureEditable();
+        if (wallThicknessMm is < 1 or > MaxWallThicknessMm)
+        {
+            throw new ArgumentException($"Enter a wall thickness from 1 to {MaxWallThicknessMm:N0} mm.", nameof(wallThicknessMm));
+        }
+
+        (ThemeId, FloorColourId, CeilingColourId, WallColourId, WallThicknessMm) = (themeId, floorColourId, ceilingColourId, wallColourId, wallThicknessMm);
+    }
+
     /// <summary>A copy of the header as the next revision (a Draft); this one becomes Superseded. Walls are copied by the caller.</summary>
     public ShopDesign NewRevision(string revision)
     {
@@ -119,6 +147,11 @@ public class ShopDesign : BranchEntity, IAssignable
             FloorName = FloorName,
             AssignedToId = AssignedToId,
             Notes = Notes,
+            ThemeId = ThemeId,
+            FloorColourId = FloorColourId,
+            CeilingColourId = CeilingColourId,
+            WallColourId = WallColourId,
+            WallThicknessMm = WallThicknessMm,
         };
         Status = ShopDesignStatus.Superseded;
         return next;
@@ -166,6 +199,9 @@ public class ShopWall : CompanyEntity
     /// <summary>The corner to the next wall in degrees, seen from inside the room: 90 normal, 270 sticks in, 135 slanted.</summary>
     public int CornerDegrees { get; private set; } = DefaultCorner;
 
+    /// <summary>This wall's finish (palette colour); blank = the shop's wall finish (task D.4).</summary>
+    public long? ColourId { get; private set; }
+
     private ShopWall()
     {
     }
@@ -200,9 +236,11 @@ public class ShopWall : CompanyEntity
         CornerDegrees = cornerDegrees;
     }
 
+    public void SetColour(long? colourId) => ColourId = colourId;
+
     public ShopWall CopyTo(long shopDesignId)
     {
-        var copy = new ShopWall(shopDesignId);
+        var copy = new ShopWall(shopDesignId) { ColourId = ColourId };
         copy.Set(SortOrder, Name, LengthMm, HeightMm, CornerDegrees);
         return copy;
     }
@@ -280,7 +318,7 @@ public class ShopOpening : CompanyEntity
 /// A showcase, niche, counter, island or other unit of a shop design (docs/06 §4, task D.3). It stands on a wall
 /// (<see cref="ShopWallId"/> + <see cref="FromLeftMm"/>) or free on the floor (<see cref="XMm"/>, <see cref="YMm"/> from the
 /// room's first corner, turned by <see cref="RotationDegrees"/>). Decided 26 Nov 2026 with the owner: overlaps and units past
-/// the wall end are only warnings (the screen shows them), boards are allowed on any unit, backdrop and finishes come in D.4.
+/// the wall end are only warnings (the screen shows them), boards are allowed on any unit; backdrop and finishes per unit come with the theme (task D.4).
 /// </summary>
 public class ShopUnit : CompanyEntity
 {
@@ -339,6 +377,21 @@ public class ShopUnit : CompanyEntity
     public int? BoardLengthMm { get; private set; }
 
     public int? BoardWidthMm { get; private set; }
+
+    /// <summary>Backdrop picture and finishes (task D.4); each blank = the theme's.</summary>
+    public long? BackdropId { get; private set; }
+
+    public long? CabinetColourId { get; private set; }
+
+    public long? ShelfColourId { get; private set; }
+
+    public long? PillarColourId { get; private set; }
+
+    public long? GlassColourId { get; private set; }
+
+    public long? BoardColourId { get; private set; }
+
+    public UnitFinishes Finishes => new(BackdropId, CabinetColourId, ShelfColourId, PillarColourId, GlassColourId, BoardColourId);
 
     private ShopUnit()
     {
@@ -413,10 +466,16 @@ public class ShopUnit : CompanyEntity
         (ShopWallId, FromLeftMm, XMm, YMm, RotationDegrees) = (null, 0, xMm, yMm, ((rotationDegrees % 360) + 360) % 360);
     }
 
+    /// <summary>The service checks each pick against the palette and the backdrop library.</summary>
+    public void SetFinishes(UnitFinishes finishes) =>
+        (BackdropId, CabinetColourId, ShelfColourId, PillarColourId, GlassColourId, BoardColourId) =
+            (finishes.BackdropId, finishes.CabinetColourId, finishes.ShelfColourId, finishes.PillarColourId, finishes.GlassColourId, finishes.BoardColourId);
+
     public ShopUnit CopyTo(long shopDesignId, long? shopWallId)
     {
         var copy = new ShopUnit(shopDesignId);
         copy.Set(SortOrder, UnitTypeId, Name, Code, WidthMm, HeightMm, DepthMm, BaseHeightMm, GlassHeightMm, Shelves, PillarAfterMm, BoardCount, BoardLengthMm, BoardWidthMm);
+        copy.SetFinishes(Finishes);
         if (shopWallId is { } wallId)
         {
             copy.PlaceOnWall(wallId, FromLeftMm);
@@ -429,3 +488,6 @@ public class ShopUnit : CompanyEntity
         return copy;
     }
 }
+
+/// <summary>A unit's backdrop and finishes (task D.4); each blank = the theme's.</summary>
+public readonly record struct UnitFinishes(long? BackdropId, long? CabinetColourId, long? ShelfColourId, long? PillarColourId, long? GlassColourId, long? BoardColourId);

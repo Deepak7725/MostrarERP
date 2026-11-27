@@ -6,6 +6,8 @@ import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { mm, tracePlan } from './plan/plan'
 import { codeLetter, fillWall, freeStretches, leftovers, nextCode, shiftAfter, snap, turn, TURN_STEP } from './plan/units'
 import type { UnitTypeOption } from './siteDesignsApi'
+import { UnitFinishFields } from './LookFields'
+import type { Library } from './scene/look'
 import { newUnit, numeric, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
 import styles from './SiteDesigns.module.css'
 
@@ -15,6 +17,7 @@ const DEFAULT_PILLAR_MM = 42
 interface UnitsPanelProps {
   form: UseFormReturn<SiteDesignValues>
   unitTypes: UnitTypeOption[]
+  library: Library
   /** Warnings per unit from unitLayout: per wall per unit, and per free-standing unit. */
   warnings: { wall: string[][][]; free: string[][] }
 }
@@ -23,7 +26,7 @@ interface UnitsPanelProps {
  * The Units tab of the shop design editor (task D.3, docs/06 §3 step 4): per wall, Fill wall and the units on it;
  * below, the free-standing units (counters, islands) with x, y and angle. Each unit opens in a dialog for all its sizes.
  */
-export function UnitsPanel({ form, unitTypes, warnings }: UnitsPanelProps) {
+export function UnitsPanel({ form, unitTypes, library, warnings }: UnitsPanelProps) {
   const walls = useWatch({ control: form.control, name: 'walls' }) ?? []
   const free = useFieldArray({ control: form.control, name: 'freeUnits', keyName: 'key' })
   const freeValues = useWatch({ control: form.control, name: 'freeUnits' }) ?? []
@@ -48,7 +51,7 @@ export function UnitsPanel({ form, unitTypes, warnings }: UnitsPanelProps) {
         Fill wall splits each free stretch of a wall into equal units with pillars between them. Then open any unit to change its name and sizes.
       </p>
       {walls.map((_, i) => (
-        <WallUnits key={i} form={form} index={i} unitTypes={unitTypes} warnings={warnings.wall[i] ?? []} usedCodes={usedCodes} />
+        <WallUnits key={i} form={form} index={i} unitTypes={unitTypes} library={library} warnings={warnings.wall[i] ?? []} usedCodes={usedCodes} />
       ))}
 
       <section className={styles.wall} aria-labelledby="free-units">
@@ -93,17 +96,18 @@ export function UnitsPanel({ form, unitTypes, warnings }: UnitsPanelProps) {
         <AddUnit types={active} value={freeType} onChange={setFreeType} onAdd={addFree} label="Add free-standing unit" />
       </section>
       {editing !== null && freeValues[editing] && (
-        <UnitDialog form={form} path={`freeUnits.${editing}`} unitTypes={unitTypes} free onClose={() => setEditing(null)} />
+        <UnitDialog form={form} path={`freeUnits.${editing}`} unitTypes={unitTypes} library={library} free onClose={() => setEditing(null)} />
       )}
     </div>
   )
 }
 
 /** One wall in the Units tab: Fill wall, its units in order, the left-over per free stretch and "Add unit". */
-function WallUnits({ form, index: i, unitTypes, warnings, usedCodes }: {
+function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes }: {
   form: UseFormReturn<SiteDesignValues>
   index: number
   unitTypes: UnitTypeOption[]
+  library: Library
   warnings: string[][]
   usedCodes: () => (string | null | undefined)[]
 }) {
@@ -194,7 +198,7 @@ function WallUnits({ form, index: i, unitTypes, warnings, usedCodes }: {
         />
       )}
       {editing !== null && wall?.units?.[editing] && (
-        <UnitDialog form={form} path={`walls.${i}.units.${editing}`} unitTypes={unitTypes} onClose={closeEditor} />
+        <UnitDialog form={form} path={`walls.${i}.units.${editing}`} unitTypes={unitTypes} library={library} onClose={closeEditor} />
       )}
     </section>
   )
@@ -281,10 +285,11 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, existing, onClose
 }
 
 /** All of a unit's fields, edited straight in the form; Done closes it (the form is saved with the design). */
-function UnitDialog({ form, path, unitTypes, free = false, onClose }: {
+function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
   form: UseFormReturn<SiteDesignValues>
   path: `walls.${number}.units.${number}` | `freeUnits.${number}`
   unitTypes: UnitTypeOption[]
+  library: Library
   free?: boolean
   onClose: (before: { end: number; pillar: number } | null) => void
 }) {
@@ -364,6 +369,7 @@ function UnitDialog({ form, path, unitTypes, free = false, onClose }: {
           </>
         )}
       </div>
+      <UnitFinishFields form={form} path={path} library={library} />
     </Dialog>
   )
 }

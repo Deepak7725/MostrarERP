@@ -99,6 +99,10 @@ internal sealed class ShopDesignConfiguration : IEntityTypeConfiguration<ShopDes
         builder.HasOne<CustomerShowroom>().WithMany().HasForeignKey(x => x.ShowroomId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.AssignedToId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<DesignTheme>().WithMany().HasForeignKey(x => x.ThemeId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.FloorColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.CeilingColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.WallColourId).OnDelete(DeleteBehavior.Restrict);
 
         // A number + revision letter is never reused, even after a delete (last guard behind the numbering service).
         builder.HasIndex(x => new { x.CompanyId, x.Number, x.Revision }).IsUnique();
@@ -114,6 +118,7 @@ internal sealed class ShopWallConfiguration : IEntityTypeConfiguration<ShopWall>
     {
         builder.Property(x => x.Name).HasMaxLength(ShopWall.NameMaxLength).IsRequired();
         builder.HasOne<ShopDesign>().WithMany().HasForeignKey(x => x.ShopDesignId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.ColourId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.ShopDesignId);
     }
 }
@@ -138,6 +143,13 @@ internal sealed class ShopUnitConfiguration : IEntityTypeConfiguration<ShopUnit>
         builder.HasOne<ShopDesign>().WithMany().HasForeignKey(x => x.ShopDesignId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ShopWall>().WithMany().HasForeignKey(x => x.ShopWallId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<UnitType>().WithMany().HasForeignKey(x => x.UnitTypeId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Backdrop>().WithMany().HasForeignKey(x => x.BackdropId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.CabinetColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.ShelfColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.PillarColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.GlassColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.BoardColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.Ignore(x => x.Finishes);
         builder.HasIndex(x => x.ShopDesignId);
         builder.HasIndex(x => x.ShopWallId);
         builder.HasIndex(x => x.UnitTypeId);

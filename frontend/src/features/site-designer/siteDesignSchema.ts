@@ -46,6 +46,12 @@ const unitSchema = z
     boardCount: whole('number of boards (0 for none)', 0, 20),
     boardLengthMm: z.number().int({ error: 'Whole mm only.' }).min(1, { error: 'Enter the board length.' }).nullable(),
     boardWidthMm: z.number().int({ error: 'Whole mm only.' }).min(1, { error: 'Enter the board width.' }).nullable(),
+    backdropId: z.number().nullable(),
+    cabinetColourId: z.number().nullable(),
+    shelfColourId: z.number().nullable(),
+    pillarColourId: z.number().nullable(),
+    glassColourId: z.number().nullable(),
+    boardColourId: z.number().nullable(),
   })
   .superRefine((u, ctx) => {
     if (u.baseHeightMm >= u.heightMm) ctx.addIssue({ code: 'custom', path: ['baseHeightMm'], message: 'The base must be lower than the unit.' })
@@ -67,6 +73,7 @@ const wallSchema = z.object({
   cornerDegrees: z.number({ error: 'Enter the corner angle.' }).int({ error: 'Whole degrees only.' }).min(1, { error: 'From 1 to 359.' }).max(359, { error: 'From 1 to 359.' }),
   openings: z.array(openingSchema).max(30, { error: 'A wall has at most 30 openings.' }),
   units: z.array(unitSchema).max(100, { error: 'A wall has at most 100 units.' }),
+  colourId: z.number().nullable(),
 })
 
 export const siteDesignSchema = z.object({
@@ -76,12 +83,23 @@ export const siteDesignSchema = z.object({
   notes: z.string().max(2000, { error: 'Keep it under 2000 characters.' }),
   walls: z.array(wallSchema).max(60, { error: 'A design has at most 60 walls.' }),
   freeUnits: z.array(unitSchema).max(200, { error: 'A design has at most 200 free-standing units.' }),
+  themeId: z.string(),
+  floorColourId: z.number().nullable(),
+  ceilingColourId: z.number().nullable(),
+  wallColourId: z.number().nullable(),
+  wallThicknessMm: whole('wall thickness', 1, 1000),
 })
 
 export type SiteDesignValues = z.infer<typeof siteDesignSchema>
 export type WallValues = SiteDesignValues['walls'][number]
 export type OpeningValues = WallValues['openings'][number]
 export type UnitValues = WallValues['units'][number]
+
+/** A unit with every finish left to the theme. */
+export const NO_FINISHES = { backdropId: null, cabinetColourId: null, shelfColourId: null, pillarColourId: null, glassColourId: null, boardColourId: null }
+
+/** Decided 27 Nov 2026 (task D.4): one wall thickness for the shop, starting at a 9-inch brick wall. */
+export const DEFAULT_WALL_THICKNESS_MM = 230
 
 /** A new unit with the unit type's starting sizes. */
 export const newUnit = (type: UnitTypeOption, code: string, place: Partial<Pick<UnitValues, 'fromLeftMm' | 'widthMm' | 'pillarAfterMm' | 'xMm' | 'yMm' | 'name'>> = {}): UnitValues => ({
@@ -103,6 +121,7 @@ export const newUnit = (type: UnitTypeOption, code: string, place: Partial<Pick<
   boardCount: 0,
   boardLengthMm: null,
   boardWidthMm: null,
+  ...NO_FINISHES,
   ...place,
 })
 
@@ -122,12 +141,13 @@ export const wallLetter = (index: number) => (index < 26 ? String.fromCharCode(6
 
 /** A new wall: the next letter, the previous wall's height, a normal corner. Length is left for the tape. */
 export const newWall = (index: number, previous: WallValues | undefined) =>
-  ({ id: null, name: wallLetter(index), lengthMm: null, heightMm: previous?.heightMm ?? null, cornerDegrees: 90, openings: [], units: [] }) as unknown as WallValues
+  ({ id: null, name: wallLetter(index), lengthMm: null, heightMm: previous?.heightMm ?? null, cornerDegrees: 90, openings: [], units: [], colourId: null }) as unknown as WallValues
 
 export const newOpening = () =>
   ({ id: null, type: 'Door', name: '', fromLeftMm: null, widthMm: null, fromFloorMm: 0, heightMm: null }) as unknown as OpeningValues
 
-export function toValues(design: ShopDesign | null, showroomId: number | null): SiteDesignValues {
+/** A new design starts with the first active theme (decided 27 Nov 2026). */
+export function toValues(design: ShopDesign | null, showroomId: number | null, firstThemeId: number | null = null): SiteDesignValues {
   return {
     floorName: design?.floorName ?? '',
     showroomId: String(design ? (design.showroomId ?? '') : (showroomId ?? '')),
@@ -141,8 +161,14 @@ export function toValues(design: ShopDesign | null, showroomId: number | null): 
       cornerDegrees: w.cornerDegrees,
       openings: w.openings.map((o) => ({ ...o, name: o.name ?? '' })),
       units: w.units.map(unitValues),
+      colourId: w.colourId,
     })),
     freeUnits: (design?.freeUnits ?? []).map(unitValues),
+    themeId: String(design ? (design.themeId ?? '') : (firstThemeId ?? '')),
+    floorColourId: design?.floorColourId ?? null,
+    ceilingColourId: design?.ceilingColourId ?? null,
+    wallColourId: design?.wallColourId ?? null,
+    wallThicknessMm: design?.wallThicknessMm ?? DEFAULT_WALL_THICKNESS_MM,
   }
 }
 
@@ -156,6 +182,11 @@ export function toInput(v: SiteDesignValues, party: { customerId: number | null;
     walls: v.walls.map((w) => ({ ...w, name: w.name.trim(), openings: w.openings.map((o) => ({ ...o, name: o.name.trim() || null })), units: w.units.map(unitInput) })),
     freeUnits: v.freeUnits.map(unitInput),
     version,
+    themeId: v.themeId ? Number(v.themeId) : null,
+    floorColourId: v.floorColourId,
+    ceilingColourId: v.ceilingColourId,
+    wallColourId: v.wallColourId,
+    wallThicknessMm: v.wallThicknessMm,
   }
 }
 

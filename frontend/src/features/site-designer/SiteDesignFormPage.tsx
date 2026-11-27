@@ -15,6 +15,9 @@ import { getCustomer } from '../crm/customersApi'
 import { getLead, LEADS_KEY } from '../crm/leadsApi'
 import { PartyPicker } from '../quotations/QuotationFormPage'
 import { FloorPlan } from './plan/FloorPlan'
+import { ColourField, LookCard } from './LookFields'
+import { DesignViews } from './scene/DesignViews'
+import { fromValues, type Library } from './scene/look'
 import { planUnits } from './plan/units'
 import { UnitsPanel } from './UnitsPanel'
 import {
@@ -109,11 +112,13 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const [removing, setRemoving] = useState<number | null>(null)
   const form = useForm<SiteDesignValues>({
     resolver: zodResolver(siteDesignSchema),
-    defaultValues: toValues(design, party.showrooms[0]?.id ?? null),
+    defaultValues: toValues(design, party.showrooms[0]?.id ?? null, options.themes.find((t) => t.isActive)?.id ?? null),
   })
   const walls = useFieldArray({ control: form.control, name: 'walls', keyName: 'key' })
   const watched = useWatch({ control: form.control, name: 'walls' })
   const watchedFree = useWatch({ control: form.control, name: 'freeUnits' })
+  const watchedAll = useWatch({ control: form.control })
+  const library: Library = { colours: options.colours, themes: options.themes, backdrops: options.backdrops }
   const e = form.formState.errors
   const dirty = form.formState.isDirty
 
@@ -132,7 +137,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
       const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
         const path = formPath(key)
-        if (/^(floorName|showroomId|assignedToId|notes|walls(\.\d+(\.\w+(\.\d+(\.\w+)?)?)?)?)$/.test(path)) {
+        if (/^(floorName|showroomId|assignedToId|notes|themeId|floorColourId|ceilingColourId|wallColourId|wallThicknessMm|freeUnits\.\d+\.\w+|walls(\.\d+(\.\w+(\.\d+(\.\w+)?)?)?)?)$/.test(path)) {
           form.setError(path as keyof SiteDesignValues, { message: text })
         } else other.push(text)
       }
@@ -211,6 +216,8 @@ function DesignForm({ design, party, options, onChangeParty }: {
             </CardBody>
           </Card>
 
+          <LookCard form={form} library={library} />
+
           <div className={styles.planLayout}>
             <Card>
               <CardBody>
@@ -232,6 +239,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
                           form={form}
                           index={i}
                           count={walls.fields.length}
+                          library={library}
                           onMove={(to) => walls.move(i, to)}
                           onRemove={() => (unitsOnWall(i) > 0 ? setRemoving(i) : walls.remove(i))}
                         />
@@ -244,15 +252,14 @@ function DesignForm({ design, party, options, onChangeParty }: {
                     </div>
                   </TabsContent>
                   <TabsContent value="units">
-                    <UnitsPanel form={form} unitTypes={options.unitTypes} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }} />
+                    <UnitsPanel form={form} unitTypes={options.unitTypes} library={library} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }} />
                   </TabsContent>
                 </Tabs>
               </CardBody>
             </Card>
             <div className={styles.planSide}>
-              <Card>
-                <CardHeader title="Floor plan" />
-                <CardBody>
+              <DesignViews
+                plan={
                   <FloorPlan
                     walls={plan}
                     units={shapes}
@@ -261,8 +268,11 @@ function DesignForm({ design, party, options, onChangeParty }: {
                       form.setValue(`freeUnits.${j}.yMm`, y, { shouldDirty: true })
                     }}
                   />
-                </CardBody>
-              </Card>
+                }
+                shop={fromValues(watchedAll as SiteDesignValues)}
+                library={library}
+                unitTypes={options.unitTypes}
+              />
             </div>
           </div>
         </div>
@@ -290,10 +300,11 @@ function DesignForm({ design, party, options, onChangeParty }: {
 }
 
 /** One wall: name, length, height, corner, move and remove, with its openings below. */
-function WallRow({ form, index: i, count, onMove, onRemove }: {
+function WallRow({ form, index: i, count, library, onMove, onRemove }: {
   form: UseFormReturn<SiteDesignValues>
   index: number
   count: number
+  library: Library
   onMove: (to: number) => void
   onRemove: () => void
 }) {
@@ -301,6 +312,7 @@ function WallRow({ form, index: i, count, onMove, onRemove }: {
   const err = form.formState.errors.walls?.[i]
   const name = useWatch({ control: form.control, name: `walls.${i}.name` }) || `Wall ${i + 1}`
   const num = { setValueAs: toNumber }
+  const shopWall = useWatch({ control: form.control, name: 'wallColourId' })
 
   return (
     <li className={styles.wall}>
@@ -325,6 +337,9 @@ function WallRow({ form, index: i, count, onMove, onRemove }: {
           <Button variant="ghost" size="sm" icon={<ArrowDown />} aria-label={`Move ${name} down`} disabled={i === count - 1} onClick={() => onMove(i + 1)} />
           <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={onRemove} />
         </span>
+      </div>
+      <div className={styles.wallFinish}>
+        <ColourField form={form} name={`walls.${i}.colourId`} label={`Finish of ${name}`} surface="Wall" part="wall" library={library} fallbackId={shopWall} fallbackLabel="Shop walls" />
       </div>
       {openings.fields.length > 0 && (
         <ul className={styles.openings} aria-label={`Openings on ${name}`}>

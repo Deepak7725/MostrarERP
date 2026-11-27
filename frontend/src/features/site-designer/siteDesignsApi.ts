@@ -2,6 +2,7 @@ import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
 import type { Option } from '../crm/leadsApi'
 import type { Paged } from '../settings/settingsApi'
+import type { Backdrop, DesignTheme, GlassStyle, PaletteColour } from '../design-library/designLibraryApi'
 
 // API types for shop designs (task D.2). Same shapes as Application/Design/ShopDesignContracts.cs.
 
@@ -53,6 +54,13 @@ export interface ShopUnit {
   boardCount: number
   boardLengthMm: number | null
   boardWidthMm: number | null
+  /** Backdrop and finishes (task D.4); null = the theme's. */
+  backdropId: number | null
+  cabinetColourId: number | null
+  shelfColourId: number | null
+  pillarColourId: number | null
+  glassColourId: number | null
+  boardColourId: number | null
 }
 
 export type ShopUnitInput = Omit<ShopUnit, 'id'> & { id: number | null }
@@ -69,7 +77,10 @@ export interface UnitTypeOption {
   shelfHeights: number[]
   planColour: string
   isActive: boolean
+  /** Where the glass goes in 3D (task D.4). */
+  glass: GlassStyle
 }
+
 
 export interface ShopWall {
   id: number
@@ -79,6 +90,8 @@ export interface ShopWall {
   cornerDegrees: number
   openings: ShopOpening[]
   units: ShopUnit[]
+  /** This wall's finish; null = the shop's. */
+  colourId: number | null
 }
 
 export interface ShopDesign {
@@ -96,6 +109,11 @@ export interface ShopDesign {
   assignedTo: string | null
   notes: string | null
   status: ShopDesignStatus
+  themeId: number | null
+  floorColourId: number | null
+  ceilingColourId: number | null
+  wallColourId: number | null
+  wallThicknessMm: number
   walls: ShopWall[]
   freeUnits: ShopUnit[]
   revisions: { id: number; revision: string; status: ShopDesignStatus; updatedAtUtc: string }[]
@@ -126,6 +144,7 @@ export interface ShopWallInput {
   cornerDegrees: number
   openings: ShopOpeningInput[]
   units: ShopUnitInput[]
+  colourId: number | null
 }
 
 export interface ShopDesignInput {
@@ -138,6 +157,11 @@ export interface ShopDesignInput {
   walls: ShopWallInput[]
   freeUnits: ShopUnitInput[]
   version: number | null
+  themeId: number | null
+  floorColourId: number | null
+  ceilingColourId: number | null
+  wallColourId: number | null
+  wallThicknessMm: number
 }
 
 export interface ShopDesignOptions {
@@ -145,6 +169,10 @@ export interface ShopDesignOptions {
   statuses: { key: ShopDesignStatus; name: string; isOpen: boolean }[]
   canAssign: boolean
   unitTypes: UnitTypeOption[]
+  /** For the swatch pickers and the 3D view (switched-off rows too, for designs that still use them). */
+  colours: PaletteColour[]
+  themes: DesignTheme[]
+  backdrops: Backdrop[]
 }
 
 export interface ShopDesignListQuery {

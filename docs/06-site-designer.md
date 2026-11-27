@@ -89,6 +89,8 @@ The salesperson can save at any step and continue later from the office. Every s
 
 *Decided 26 Nov 2026 (task D.3):* **Fill wall** fills each free stretch between openings on its own, with pillars **only between units** (none at the ends), and shows the **left-over mm**, which the salesperson uses up by widening a unit by hand; filling a wall that has units asks before replacing them. Changing a unit's width or pillar moves the units after it in the same stretch. Units are edited on a **Units tab** beside Walls & openings, with the same live plan. Free-standing units are dragged on the plan (10 mm steps) or typed (x, y, angle); turn buttons step 15°, any angle can be typed. Overlaps, units over an opening and units past the wall end are **warnings only**. Codes: the first letter of the unit type and the next number for that letter (editable). Removing a wall asks first and removes its units. **Boards are allowed on any unit.** Backdrop and finishes per unit come with the theme in D.4.
 
+*Decided 27 Nov 2026 (task D.4):* the views sit in **one card beside the editor** (and on the design page) with a **2D plan | 3D | Elevation** switch and a **Full screen** button, so a change shows at once. The 3D orbit is a **dollhouse**: no ceiling, and the walls between the camera and the room are cut low. Colours are **plain palette colours with the look of their material type** (no palette textures; backdrop pictures are the only images). **All six unit finishes** can be changed per unit (backdrop, cabinet, shelf, pillar, glass tint, board); the shop has floor, ceiling and wall finish and **any single wall may have its own finish**. Picks change the 3D at once and are stored with **Save**, like the walls. A new design starts with the **first theme**; older designs without one use neutral colours. **One wall thickness for the shop, 230 mm** to start. Glass follows a new **Glass in 3D** setting on each unit type (Front for wall showcases and niches, Box on top for counters and islands, All round for towers, None for Other), drawn only where the glass height is above 0. The **elevation** shows one wall at a time, picked from a list. The 3D view **works on phones too** (smaller). The status **Shown to customer** comes with D.6.
+
 ## 4. Records
 
 All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the room's first corner.
@@ -102,12 +104,12 @@ All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the 
 | Floor name\* | Free text, for example "First floor" |
 | Salesperson\* | |
 | Revision\* | A, B, C… This is the same **Design revision** used by the quotation (spec §5), so an approval works the same way. |
-| Theme | From the theme library (§5.4). *Added in D.4 (decided 26 Nov 2026), with the shop surfaces and wall thickness.* |
+| Theme | From the theme library (§5.4). *Added in D.4, with the shop surfaces and one wall thickness for the shop (starts at 230 mm).* |
 | Shop surfaces | Floor, ceiling and wall finish, each picked from the colour palette (§5.5), so the customer sees their own shop |
 | Site photos, Notes | |
 | Status\* | Draft → Shown to customer → Quoted → Changes asked → Approved (and Superseded when a new revision is made). *Task D.2 builds Draft and Superseded only; the others come with the tasks that cause them (D.4/D.6 show, D.7 quotation).* |
 
-**Wall**: name\* (free text), order\*, length\*, height\*, turn to the next wall in degrees (default 90), thickness (for drawing only), wall finish (palette; blank = the shop default).
+**Wall**: name\* (free text), order\*, length\*, height\*, turn to the next wall in degrees (default 90), wall finish (palette; blank = the shop default). *Thickness is one value on the shop design (decided 27 Nov 2026).*
 
 **Opening** (on a wall): type\* (Door, Entrance, Window, Pillar, Gap, Other), name, from-left\*, width\*, from-floor, height.
 
@@ -251,7 +253,7 @@ These are made by the app and replace today's AutoCAD drawings. They use the sam
 
 *Decided 25 Nov 2026 (task D.1):* these live on one **Design library** page (Sales menu) instead of Settings. Starting rows: our first palette (Mostrar checks it), 6 unit types with sizes from the CMR sheets (the Owner checks them), 5 extra charges at ₹0 with GST 18%, 9 prop types (a Settings list). A prop's real size is the catalogue size's L × W × H (not typed again). Backdrops are uploaded only (no "paste a link and the app downloads it"); the Pinterest page link is kept as text. Not built: palette textures and backdrop tinting (later, if needed); link validity (D.9) and eye height (D.6) come with their tasks.
 
-- **Unit types:** name, starting width, height, depth, base height, glass height, shelf heights, colour in the floor plan.
+- **Unit types:** name, starting width, height, depth, base height, glass height, shelf heights, colour in the floor plan, where the glass goes in 3D (Front, Box on top, All round, None; added in D.4).
 - **Colour and material palette** (§5.5), **Themes** (§5.4), **Prop library** with 3D models (§5.1–5.2), **Backdrop library** (§5.3).
 - **Extra charges list:** name, default amount or %, GST rate, HSN/SAC.
 - **Shared 3D link validity** (days; default the same as the quotation link).
