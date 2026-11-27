@@ -76,4 +76,6 @@ public static class RateLimits
     public const string WebsiteEnquiry = "website-enquiry";
 
     public const string PublicQuotation = "public-quotation";
+
+    public const string PublicDesign = "public-design";
 }

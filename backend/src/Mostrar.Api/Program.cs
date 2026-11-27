@@ -48,6 +48,11 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy(RateLimits.PublicQuotation, context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromHours(1) }));
+
+    // The customer's design links (task D.9): one opening of the 3D page fetches every model and backdrop it uses.
+    options.AddPolicy(RateLimits.PublicDesign, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromHours(1) }));
 });
 
 // CORS only for the website's Enquiry form (task 1.5): any site may post to that one endpoint, without cookies.

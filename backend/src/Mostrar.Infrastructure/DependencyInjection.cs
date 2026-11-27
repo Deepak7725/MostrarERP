@@ -131,6 +131,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.HsnCode>, Design.ExtraChargesUseTax>();
         services.AddScoped<Application.Design.IShopDesignService, Design.ShopDesignService>(); // task D.2
         services.AddScoped<Application.Design.IShopDesignSheets, Design.ShopDesignSheets>(); // task D.8
+        services.AddScoped<Application.Design.ISharedDesigns, Design.SharedDesigns>(); // task D.9
         services.AddScoped<Application.Records.IRecordType, Design.ShopDesignRecordType>();
         services.AddScoped<IGlobalSearchProvider, Design.ShopDesignSearchProvider>();
         services.AddHostedService<Jobs.HourlyJobs>();

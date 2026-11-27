@@ -161,6 +161,9 @@ public interface IShopDesignService
 
     Task<ShopDesignDto> GetAsync(long id, CancellationToken cancellationToken);
 
+    /// <summary>The customer's link only (task D.9): no rights check and no notes for the screen's buttons; call it in the link's company scope.</summary>
+    Task<ShopDesignDto> GetForLinkAsync(long id, CancellationToken cancellationToken);
+
     /// <summary>Revision A with its walls; a New or Contacted lead moves to Requirement taken.</summary>
     Task<ShopDesignDto> CreateAsync(SaveShopDesignRequest request, CancellationToken cancellationToken);
 

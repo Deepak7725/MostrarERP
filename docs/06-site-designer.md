@@ -97,6 +97,8 @@ The salesperson can save at any step and continue later from the office. Every s
 
 *Decided 27 Nov 2026 (task D.7):* **Make quotation** on the design page saves a **Draft quotation** for the design's lead or customer (a lead that became a customer is quoted as the customer) and opens the editor. Props are grouped by catalogue size + body colour + metal colour (a blank colour is the theme's) and the **colours are named in the line text** (palette colours are not linked to the catalogue's Finish / Colour lists); the rate is the price list's. Each backdrop (a unit's own, else the theme's) is **one line**: per piece = units using it, per sq ft = width × (height − base) of those units, lump sum = 1; rate from the library, **GST 18%** to start, both editable. **No extra charges are added by themselves** (the editor's "Add from list…"). The revision becomes **Quoted** (locked); a design has **one quotation** (any later revision opens it). **"Design changed after this quotation"** shows only when the newest revision **counts different lines** (sizes, colours, backdrops, counts; not names or rates). **Update quotation** replaces only the lines counted from the design; typed lines and charges stay and a product keeps its discount %; a Draft is changed in place, a Sent / Approved / Rejected / Expired quotation becomes the next version first (a quotation waiting for discount approval must be approved or turned down first).
 
+*Decided 27 Nov 2026 (task D.9):* sharing goes through the **quotation's own Send on WhatsApp / Email box**: for a quotation made from a design it adds *Design sheet: …* and *See your shop in 3D: …* below the template text (no new template blanks). Both links use the **quotation's link key**, so they open once the quotation is sent, last **until its Valid till** and say "replaced" once it is revised; they show the **design revision on that quotation**. The 3D page (`/view/<key>`) has **3D and Walk only** (no plan, elevation or prop count), the company logo and name, the shop, floor and revision, and "View only · works till …"; no prices, notes or editing. Only the theme, backdrops and props the design uses leave the server. **Reference** backdrops carry "Design reference" printed faintly across the picture in that page. Snapshots on the design sheet are left as taken (no mark).
+
 ## 4. Records
 
 All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the room's first corner.
@@ -264,7 +266,7 @@ Built in task D.8 (owner's answers, 27 Nov 2026): **Print** on the design page o
 - **Unit types:** name, starting width, height, depth, base height, glass height, shelf heights, colour in the floor plan, where the glass goes in 3D (Front, Box on top, All round, None; added in D.4).
 - **Colour and material palette** (§5.5), **Themes** (§5.4), **Prop library** with 3D models (§5.1–5.2), **Backdrop library** (§5.3).
 - **Extra charges list:** name, default amount or %, GST rate, HSN/SAC.
-- **Shared 3D link validity** (days; default the same as the quotation link).
+- ~~Shared 3D link validity~~: no setting (decided 27 Nov 2026, task D.9): the link works as long as the quotation's PDF link.
 - **Walk mode eye height** (default 1600 mm).
 
 ## 11. Still to get from Mostrar

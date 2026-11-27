@@ -20,6 +20,18 @@ internal sealed class ShopDesignSheets(IShopDesignService designs, AppDbContext 
     {
         // GetAsync checks the data scope (404 for a design the person may not see).
         var design = await designs.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        return await RenderAsync(design, sheet, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ShopDesignSheetFile> CustomerSheetAsync(long id, CancellationToken cancellationToken)
+    {
+        var design = await designs.GetForLinkAsync(id, cancellationToken).ConfigureAwait(false);
+        return await RenderAsync(design, ShopDesignSheet.DesignSheet, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ShopDesignSheetFile> RenderAsync(ShopDesignDto design, ShopDesignSheet sheet, CancellationToken cancellationToken)
+    {
+        var id = design.Id;
         var options = await designs.OptionsAsync(cancellationToken).ConfigureAwait(false);
         var company = await db.Companies.AsNoTracking().Where(c => c.Id == db.CurrentCompanyId).Select(c => c.Name).FirstAsync(cancellationToken).ConfigureAwait(false);
         var logo = await db.CompanyImages.AsNoTracking().Where(i => i.Kind == CompanyImageKind.Logo).Select(i => i.Data)

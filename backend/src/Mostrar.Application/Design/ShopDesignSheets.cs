@@ -22,4 +22,7 @@ public interface IShopDesignSheets
 {
     /// <summary>Anyone who may view the design may print it (the same data scope as opening it).</summary>
     Task<ShopDesignSheetFile> PdfAsync(long id, ShopDesignSheet sheet, CancellationToken cancellationToken);
+
+    /// <summary>The customer's design sheet for their link (task D.9): no rights check; call it in the link's company scope.</summary>
+    Task<ShopDesignSheetFile> CustomerSheetAsync(long id, CancellationToken cancellationToken);
 }

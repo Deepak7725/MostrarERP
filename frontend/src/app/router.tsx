@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import type { RouteHandle } from './shell/TopBar'
 import { ALL_NAV_ITEMS } from './nav'
-import { ChangePasswordRoute, ConvertLeadRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, QuotationFormRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SystemRoute, UiKitRoute } from './lazyPages'
+import { ChangePasswordRoute, ConvertLeadRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, QuotationFormRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SystemRoute, UiKitRoute } from './lazyPages'
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
 import { ComingSoonPage } from '../features/coming-soon/ComingSoonPage'
@@ -100,6 +100,8 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
 })
 
 export const router = createBrowserRouter([
+  // The customer's 3D link (task D.9): no sign-in and no setup check, so it never sends a customer to /login.
+  { path: '/view/:token', element: <SharedDesignRoute /> },
   {
     // Until first-time setup is done, every address leads to /setup; afterwards /setup leads home.
     element: <SetupGate />,

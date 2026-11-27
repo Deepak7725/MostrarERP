@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Mostrar.Application;
 using Mostrar.Application.Abstractions;
 using Mostrar.Application.Authorization;
+using Mostrar.Application.Design;
 using Mostrar.Application.Errors;
 using Mostrar.Application.Sales;
 using Mostrar.Domain.Common;
@@ -50,8 +51,13 @@ internal sealed class QuotationDocuments(
         };
         string Fill(string text) => values.Aggregate(text, (t, v) => t.Replace(v.Key, v.Value, StringComparison.Ordinal));
 
+        // Made from a shop design (task D.9): the design sheet and the 3D view go below the template text, on the same key.
+        var designLines = q.ShopDesignId is null
+            ? string.Empty
+            : $"\n\nDesign sheet: {DesignLinks.Sheet(siteAddress, q.ShareToken)}\nSee your shop in 3D: {DesignLinks.View(siteAddress, q.ShareToken)}";
+
         return new QuotationShareDto(link, party.Mobile, party.Email,
-            Fill(template?.WhatsAppText ?? start.WhatsApp), Fill(template?.EmailSubject ?? start.Subject), Fill(template?.EmailBody ?? start.Body));
+            Fill(template?.WhatsAppText ?? start.WhatsApp) + designLines, Fill(template?.EmailSubject ?? start.Subject), Fill(template?.EmailBody ?? start.Body) + designLines);
     }
 
     public async Task<PublicQuotationFile?> PublicPdfAsync(string token, CancellationToken cancellationToken)

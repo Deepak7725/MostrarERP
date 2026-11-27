@@ -158,6 +158,14 @@ internal sealed class ShopDesignService(
         return await ToDtoAsync(me, design, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<ShopDesignDto> GetForLinkAsync(long id, CancellationToken cancellationToken)
+    {
+        // No rights check: only the customer's link calls this, in the company's own scope (task D.9).
+        var design = await db.ShopDesigns.AsNoTracking().SingleOrDefaultAsync(d => d.Id == id, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That shop design was not found.");
+        return await ToDtoAsync(EffectivePermissions.None, design, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<ShopDesignDto> CreateAsync(SaveShopDesignRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

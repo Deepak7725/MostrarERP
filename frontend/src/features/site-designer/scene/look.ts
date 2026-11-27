@@ -1,4 +1,4 @@
-import type { Backdrop, DesignTheme, Material, PaletteColour, Surface, ThemeSlot } from '../../design-library/designLibraryApi'
+import { backdropImageUrl, modelUrl, type Backdrop, type DesignTheme, type Material, type PaletteColour, type Surface, type ThemeSlot } from '../../design-library/designLibraryApi'
 import { parseShelves, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
 import type { ShopDesign, ShopUnit } from '../siteDesignsApi'
 import type { Placement } from '../props/props'
@@ -36,12 +36,27 @@ const SLOT: Record<ScenePart, ThemeSlot> = {
   wall: 'Wall', floor: 'Floor', ceiling: 'Ceiling', cabinet: 'Cabinet', shelf: 'Shelf', pillar: 'Pillar', glass: 'GlassTint', board: 'Board', back: 'BackPanel', propBody: 'PropBody', propMetal: 'PropMetal',
 }
 
+/** What the scene needs of a backdrop (the customer's link sends no price, task D.9). */
+export type SceneBackdrop = Pick<Backdrop, 'id' | 'name' | 'version' | 'repeatWidthMm' | 'repeatHeightMm' | 'source' | 'isActive'>
+
+/** Where the scene loads pictures and models from: the library's own addresses, or the customer's link (task D.9). */
+export interface SceneFiles {
+  backdrop: (b: SceneBackdrop) => string
+  model: (p: DesignProp) => string
+  /** Print "Design reference" across Reference (Pinterest) backdrops: on for shared links. */
+  markReferences: boolean
+}
+
+const LIBRARY_FILES: SceneFiles = { backdrop: backdropImageUrl, model: modelUrl, markReferences: false }
+
 export interface Library {
   colours: PaletteColour[]
   themes: DesignTheme[]
-  backdrops: Backdrop[]
+  backdrops: SceneBackdrop[]
   /** The prop library (task D.5); sizes and models for the props on units. */
   props: DesignProp[]
+  /** Leave out for the signed-in screens. */
+  files?: SceneFiles
 }
 
 /** Resolves picks to paints for one design's theme. */
@@ -49,6 +64,7 @@ export function makeLook(library: Library, themeId: number | null) {
   const theme = library.themes.find((t) => t.id === themeId) ?? null
   const colour = (id: number | null | undefined) => (id ? library.colours.find((c) => c.id === id) ?? null : null)
   return {
+    files: library.files ?? LIBRARY_FILES,
     /** The colour the theme gives a part (for the swatch pickers' "Theme" swatch). */
     themeColour: (part: ScenePart) => colour(theme?.picks[SLOT[part]]),
     /** The first pick that is set wins; then the theme; then the neutral stand-in. */
@@ -109,7 +125,7 @@ export interface SceneShop {
 
 const toSceneUnit = (u: ShopUnit): SceneUnit => ({ ...u })
 
-export function fromDesign(d: ShopDesign): SceneShop {
+export function fromDesign(d: Pick<ShopDesign, 'walls' | 'freeUnits' | 'themeId' | 'floorColourId' | 'ceilingColourId' | 'wallColourId' | 'wallThicknessMm'>): SceneShop {
   return {
     walls: d.walls.map((w) => ({ ...w, units: w.units.map(toSceneUnit) })),
     freeUnits: d.freeUnits.map(toSceneUnit),

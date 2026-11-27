@@ -4,6 +4,7 @@ import { PageSkeleton } from '../features/coming-soon/PageSkeleton'
 // Pages loaded on demand, so their code stays out of the main bundle.
 const UiKit = lazy(() => import('../features/ui-kit/UiKitPage').then((m) => ({ default: m.UiKitPage })))
 const Setup = lazy(() => import('../features/setup/SetupPage').then((m) => ({ default: m.SetupPage })))
+const SharedDesign = lazy(() => import('../features/site-designer/share/SharedDesignPage').then((m) => ({ default: m.SharedDesignPage })))
 const Login = lazy(() => import('../features/auth/LoginPage').then((m) => ({ default: m.LoginPage })))
 const Settings = lazy(() => import('../features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const System = lazy(() => import('../features/system/SystemPage').then((m) => ({ default: m.SystemPage })))
@@ -242,6 +243,15 @@ export function SiteDesignFormRoute() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <SiteDesignForm />
+    </Suspense>
+  )
+}
+
+/** The customer's 3D link (task D.9): no sign-in, outside the app shell. */
+export function SharedDesignRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <SharedDesign />
     </Suspense>
   )
 }

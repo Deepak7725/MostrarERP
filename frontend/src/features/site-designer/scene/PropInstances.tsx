@@ -1,7 +1,7 @@
 import { Component, Suspense, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { Box3, BoxGeometry, BufferGeometry, Color, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three'
-import { modelUrl, type DesignProp } from '../../design-library/designLibraryApi'
+import type { DesignProp } from '../../design-library/designLibraryApi'
 import { fitScale, lookOf, partOf } from '../../design-library/propLook'
 import type { ScenePiece } from '../props/props'
 import type { Look, Paint } from './look'
@@ -46,7 +46,7 @@ export function PropInstances({ pieces, props, look }: { pieces: ScenePiece[]; p
       ? (
         <Fallback key={g.key} fallback={block}>
           <Suspense fallback={block}>
-            <Model group={g} />
+            <Model group={g} url={look.files.model(g.prop)} />
           </Suspense>
         </Fallback>
       )
@@ -64,8 +64,8 @@ function Block({ group }: { group: Group }) {
 }
 
 /** The prop's model, scaled evenly to its catalogue height; parts named body / metal take the colours. */
-function Model({ group }: { group: Group }) {
-  const { scene } = useGLTF(modelUrl(group.prop), DRACO_PATH)
+function Model({ group, url }: { group: Group; url: string }) {
+  const { scene } = useGLTF(url, DRACO_PATH)
   const { body, metal, prop } = group
   const parts = useMemo(() => {
     scene.updateMatrixWorld(true)

@@ -850,6 +850,8 @@ On a phone each line becomes a card and the page stacks:
 
 **The link to the PDF.** The customer taps the link and the PDF opens; no sign-in is needed. The link is a long random code, so it cannot be guessed. It works from the moment the quotation is sent **until the end of its Valid till day**. After that, or as soon as the quotation is **revised**, the link shows a short note instead (a revised quotation's note asks the customer for the latest one), so a customer never sees an old price. Each new version has its own link; send it again after revising.
 
+**A quotation made from a shop design** also carries two more lines below the message, for WhatsApp and email alike: **Design sheet** (the customer's design sheet PDF) and **See your shop in 3D** (see *Sharing the design with the customer* in section 18). Both use the same key as the PDF link, so they open, expire and say "replaced" together with it.
+
 ![The PDF](images/quotations-8-pdf.jpg)
 
 ![What the customer sees on an old link](images/quotations-9-link-replaced.jpg)
@@ -1114,6 +1116,20 @@ Anyone who can open the design can print it.
 
 ![The design sheet's props table](images/site-designs-22-design-sheet.jpg)
 
+**Sharing the design with the customer**
+
+Make the quotation from the design (**Make quotation**), then use the quotation's **Send on WhatsApp** or **Email**. Below the usual message the box adds two lines: the **design sheet** link and the **See your shop in 3D** link. Edit the message if you like and send it.
+
+![The Send box with the design links](images/site-designs-24-share-box.jpg)
+
+- The customer taps the 3D link and the shop opens on their phone, tablet or computer **without signing in**. They can turn it around (**3D**) and walk through it (**Walk**), and use **Full screen**. They cannot change anything, and **no prices** are shown.
+- Backdrops added as **Reference (Pinterest)** carry the words **Design reference** across the picture, so the customer knows they are ideas, not Mostrar's finished work. Own designs are shown plain.
+- The page shows the design revision on the quotation, and says how long the link works: until the quotation's **Valid till** day. After that, or once the quotation is **revised**, the page shows a short note instead (send the new version's links).
+- The design sheet link opens the same A4 design sheet as **Print → Design sheet**.
+- Snapshots on the design sheet are as they were taken, without the Design reference mark.
+
+![The 3D link on a phone](images/site-designs-23-shared-3d.jpg)
+
 **Revisions**
 - **New revision** copies the walls and openings into the next letter (Rev B, Rev C…) under the same number (SD/0001). The older revision is marked **Superseded** and can no longer be changed; the **Revisions** card links to each one. A revision can be copied while it is a Draft, after it was shown to the customer, or after it was quoted.
 - The Site designs list shows the working revision of each design; pick **All revisions** to see the older ones too.
@@ -1124,4 +1140,3 @@ Anyone who can open the design can print it.
 
 | Task | What you will be able to do |
 |---|---|
-| D.9 | Sales: share from the shop (WhatsApp with the quotation, the design sheet and a 3D link) |

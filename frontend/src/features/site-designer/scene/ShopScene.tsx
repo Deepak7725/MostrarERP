@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { CameraControls, Environment, Lightformer } from '@react-three/drei'
-import { BackSide, BoxGeometry, Color, FrontSide, Group, Material, MeshStandardMaterial, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader } from 'three'
+import { BackSide, BoxGeometry, CanvasTexture, Color, FrontSide, Group, Material, MeshStandardMaterial, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader } from 'three'
 import { House, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
-import { backdropImageUrl, type Backdrop } from '../../design-library/designLibraryApi'
 import { lookOf } from '../../design-library/propLook'
 import { tracePlan } from '../plan/plan'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import {
   cornerReach, holesOf, M, placeFreeUnit, placeWallPiece, placeWallUnit, unitParts, wallPieces, type Placed, type UnitPart,
 } from './geometry'
-import { makeLook, type Library, type Look, type Paint, type SceneShop, type SceneUnit } from './look'
+import { makeLook, type Library, type Look, type Paint, type SceneBackdrop, type SceneFiles, type SceneShop, type SceneUnit } from './look'
+import { markReference } from './watermark'
 import { PropInstances } from './PropInstances'
 import { scenePieces } from '../props/props'
 import { WalkControls, WalkPad } from './WalkControls'
@@ -244,7 +244,7 @@ function Unit({ unit, at, look, material, unitTypes }: {
   const parts = useMemo(() => unitParts(unit, glass), [unit, glass])
   const backdrop = look.backdrop(unit.backdropId)
   const panel = parts.find((p) => p.part === 'back')
-  const picture = useBackdrop(backdrop, panel ? panel.size[0] / M : 0, panel ? panel.size[1] / M : 0)
+  const picture = useBackdrop(backdrop, look.files, panel ? panel.size[0] / M : 0, panel ? panel.size[1] / M : 0)
 
   const paints: Record<UnitPart, Paint> = {
     cabinet: look.paint('cabinet', unit.cabinetColourId),
@@ -265,14 +265,19 @@ function Unit({ unit, at, look, material, unitTypes }: {
 }
 
 /** A backdrop picture as the back panel's material: stretched to the panel, or repeated every W × H mm. Null until loaded or if it fails. */
-function useBackdrop(backdrop: Backdrop | null, panelWidthMm: number, panelHeightMm: number) {
-  const url = backdrop ? backdropImageUrl(backdrop) : null
+function useBackdrop(backdrop: SceneBackdrop | null, files: SceneFiles, panelWidthMm: number, panelHeightMm: number) {
+  const url = backdrop ? files.backdrop(backdrop) : null
+  const mark = files.markReferences && backdrop?.source === 'Reference'
   const [texture, setTexture] = useState<{ url: string; tex: Texture } | null>(null)
   useEffect(() => {
     if (!url) return
     let alive = true
     let loaded: Texture | null = null
-    new TextureLoader().load(url, (tex) => {
+    new TextureLoader().load(url, (picture) => {
+      // Shared links (task D.9): Reference backdrops carry "Design reference" across the picture.
+      const marked = mark ? markReference(picture.image as HTMLImageElement) : null
+      const tex = marked ? new CanvasTexture(marked) : picture
+      if (marked) picture.dispose()
       loaded = tex
       tex.colorSpace = SRGBColorSpace
       if (alive) setTexture({ url, tex })
@@ -282,7 +287,7 @@ function useBackdrop(backdrop: Backdrop | null, panelWidthMm: number, panelHeigh
       alive = false
       loaded?.dispose()
     }
-  }, [url])
+  }, [url, mark])
 
   const [rw, rh] = [backdrop?.repeatWidthMm ?? null, backdrop?.repeatHeightMm ?? null]
   const made = useMemo(() => {

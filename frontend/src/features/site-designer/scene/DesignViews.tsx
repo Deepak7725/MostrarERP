@@ -13,15 +13,18 @@ const ShopScene = lazy(() => import('./ShopScene'))
 
 export type DesignView = 'plan' | '3d' | 'walk' | 'elevation'
 
+const ALL_VIEWS: DesignView[] = ['plan', '3d', 'walk', 'elevation']
+const VIEW_NAMES: Record<DesignView, string> = { plan: '2D plan', '3d': '3D', walk: 'Walk', elevation: 'Elevation' }
+
 /**
  * The views of a shop design (task D.4, decided 27 Nov 2026): the live 2D plan, the 3D view and the wall elevation, switched
  * in one card beside the editor so a change shows at once; "Full screen" opens the same card over the whole page for
  * showing the customer (Esc or the button closes it). Task D.6 adds Walk (first person at the eye height) and, on the design
  * page, "Take snapshot" in 3D and Walk.
  */
-export function DesignViews({ plan, shop, library, unitTypes, onPlacements, eyeHeightMm, onSnapshot }: {
-  /** The FloorPlan, drawn by the page (it may allow dragging counters). */
-  plan: ReactNode
+export function DesignViews({ plan, shop, library, unitTypes, onPlacements, eyeHeightMm, onSnapshot, views = ALL_VIEWS }: {
+  /** The FloorPlan, drawn by the page (it may allow dragging counters); needed when the views include "plan". */
+  plan?: ReactNode
   shop: SceneShop
   library: Library
   unitTypes: UnitTypeOption[]
@@ -31,8 +34,10 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, eyeH
   eyeHeightMm: number
   /** Saves a snapshot PNG to the design revision; without it there is no snapshot button. */
   onSnapshot?: (png: Blob) => Promise<void>
+  /** The views offered, in order; the first opens. The customer's link has 3D and Walk only (task D.9). */
+  views?: DesignView[]
 }) {
-  const [view, setView] = useState<DesignView>('plan')
+  const [view, setView] = useState<DesignView>(views[0])
   const [full, setFull] = useState(false)
   const [snapping, setSnapping] = useState(false)
   const snapshotRef = useRef<TakeSnapshot | null>(null)
@@ -63,10 +68,7 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, eyeH
         <Tabs value={view} onValueChange={(v) => setView(v as DesignView)} className={styles.tabs}>
           <div className={styles.head}>
             <TabsList aria-label="Design view">
-              <TabsTrigger value="plan">2D plan</TabsTrigger>
-              <TabsTrigger value="3d">3D</TabsTrigger>
-              <TabsTrigger value="walk">Walk</TabsTrigger>
-              <TabsTrigger value="elevation">Elevation</TabsTrigger>
+              {views.map((v) => <TabsTrigger key={v} value={v}>{VIEW_NAMES[v]}</TabsTrigger>)}
             </TabsList>
             <div className={styles.actions}>
               {onSnapshot && in3d && (

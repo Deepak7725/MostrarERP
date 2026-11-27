@@ -684,6 +684,145 @@ public class ShopDesignsTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync(Uri($"/api/site-designs/{design.Id + 999}/sheets/WallElevation"))).StatusCode);
     }
 
+    /// <summary>
+    /// Task D.9: the quotation made from a design shares the design sheet and a 3D link. Both need no sign-in, open only once
+    /// the quotation is sent, show no prices or notes, hand out only the files the design uses, and stop after Valid till.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Share_from_the_shop(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        long propId, otherPropId;
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            var rate = new TaxRate(company.CompanyId, 18m, 1, true);
+            var hsn = new HsnCode(company.CompanyId, "9403", "Display fixtures", null);
+            db.TaxRates.Add(rate);
+            db.HsnCodes.Add(hsn);
+            await db.SaveChangesAsync();
+            var items = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == company.CompanyId).ToListAsync();
+            long Id(MasterList list, string name) => items.Single(m => m.List == list && m.Name == name).Id;
+            var product = new Product("UVI-NECK", "UVI neck bust", Id(MasterList.ProductCategory, "Necklace bust"), null, Id(MasterList.Unit, "Nos"), hsn.Id, rate.Id, null);
+            SetCompany(product, company.CompanyId);
+            db.Products.Add(product);
+            await db.SaveChangesAsync();
+            var bust = new ProductVariant(product.Id, "H 30 cm", 200, 120, 300, 1234.56m, null, true);
+            var small = new ProductVariant(product.Id, "H 23 cm", 150, 100, 230, 800m, null, true);
+            SetCompany(bust, company.CompanyId);
+            SetCompany(small, company.CompanyId);
+            db.ProductVariants.AddRange(bust, small);
+            await db.SaveChangesAsync();
+            await Infrastructure.Design.DesignLibraryDefaults.EnsureAsync(db, default, company.CompanyId);
+            var necklace = await db.MasterItems.IgnoreQueryFilters().SingleAsync(m => m.CompanyId == company.CompanyId && m.List == MasterList.PropType && m.Name == "Necklace");
+            var prop = new DesignProp(bust.Id, necklace.Id, null);
+            var other = new DesignProp(small.Id, necklace.Id, null);
+            SetCompany(prop, company.CompanyId);
+            SetCompany(other, company.CompanyId);
+            db.DesignProps.AddRange(prop, other);
+            await db.SaveChangesAsync();
+            (propId, otherPropId) = (prop.Id, other.Id);
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var sales = await SignInAsync(api, company.Salesperson);
+        using var anyone = api.CreateClient();
+        var used = await AddBackdropAsync(sales, "Arch, gold line", "Reference");
+        var unused = await AddBackdropAsync(sales, "Fluted beige", "Own");
+        var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
+        var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
+        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
+        var w1 = Unit(showcase, "W1", 1490, 0) with { BackdropId = used.Id, Placements = [new SaveShopPlacementRequest(null, propId, 1, 0, 18)] };
+        var design = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs",
+            new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, "Owner gives 10% off if pushed",
+                [Wall(null, "A", 6000) with { Units = [w1] }, Wall(null, "B", 4000), Wall(null, "C", 6000)], null));
+        var quote = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/from-design/{design.Id}", new { });
+
+        // The Send box texts carry the design sheet and the 3D view below the template text, on the quotation's key.
+        var share = (await sales.GetFromJsonAsync<QuotationShareDto>(Uri($"/api/quotations/{quote.Id}/share")))!;
+        var token = share.Link[(share.Link.LastIndexOf('/') + 1)..];
+        Assert.Contains($"Design sheet: http://localhost/{DesignLinks.PublicPath}{token}/sheet", share.WhatsAppText, StringComparison.Ordinal);
+        Assert.Contains($"See your shop in 3D: http://localhost/view/{token}", share.WhatsAppText, StringComparison.Ordinal);
+        Assert.Contains($"/view/{token}", share.EmailBody, StringComparison.Ordinal);
+        var view = Uri($"/{DesignLinks.PublicPath}{token}");
+        var sheet = Uri($"/{DesignLinks.PublicPath}{token}/sheet");
+        var image = Uri($"/{DesignLinks.PublicPath}{token}/backdrops/{used.Id}/image");
+
+        // Not sent yet: nothing opens.
+        Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(view)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(sheet)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(image)).StatusCode);
+
+        // Sent: the 3D data with only what the design uses, and no prices or notes anywhere in it.
+        await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{quote.Id}/send", new QuotationActionRequest(null, quote.Version));
+        using (var opened = await anyone.GetAsync(view))
+        {
+            Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
+            Assert.True(opened.Headers.CacheControl?.NoStore);
+            var json = await opened.Content.ReadAsStringAsync();
+            Assert.DoesNotContain("rate", json, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("1234", json, StringComparison.Ordinal);
+            Assert.DoesNotContain("10% off", json, StringComparison.Ordinal);
+            Assert.DoesNotContain("pinterest", json, StringComparison.OrdinalIgnoreCase);
+            var shared = (await opened.Content.ReadFromJsonAsync<SharedDesignDto>())!;
+            Assert.Equal(("CMR Jewellery", "First floor", "A", quote.ValidTill), (shared.PartyName, shared.FloorName, shared.Revision, shared.ValidTill));
+            Assert.Equal([(used.Id, "Reference")], shared.Backdrops.Select(b => (b.Id, b.Source)));
+            Assert.Equal([propId], shared.Props.Select(p => p.Id));
+            Assert.Equal(18, shared.Walls[0].Units[0].Placements[0].Quantity);
+        }
+
+        using (var pdf = await anyone.GetAsync(sheet))
+        {
+            Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+            Assert.Equal("%PDF"u8.ToArray(), (await pdf.Content.ReadAsByteArrayAsync())[..4]);
+        }
+
+        // Files: only the ones this design uses (the prop here has no model yet).
+        Assert.Equal(HttpStatusCode.OK, (await anyone.GetAsync(image)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(Uri($"/{DesignLinks.PublicPath}{token}/backdrops/{unused.Id}/image"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(Uri($"/{DesignLinks.PublicPath}{token}/props/{propId}/model"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(Uri($"/{DesignLinks.PublicPath}{token}/props/{otherPropId}/model"))).StatusCode);
+
+        // Past Valid till: the page says expired, the sheet too, and files stop.
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.Quotations.IgnoreQueryFilters().Where(q => q.Id == quote.Id).ExecuteUpdateAsync(u => u.SetProperty(q => q.ValidTill, Today.AddDays(-1)));
+        }
+
+        using (var expired = await anyone.GetAsync(view))
+        {
+            Assert.Equal(HttpStatusCode.Gone, expired.StatusCode);
+            Assert.Contains("expired", (await expired.Content.ReadFromJsonAsync<ProblemDetails>())!.Detail, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(HttpStatusCode.Gone, (await anyone.GetAsync(sheet)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(image)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(Uri($"/{DesignLinks.PublicPath}{new string('x', 43)}"))).StatusCode);
+    }
+
+    private static async Task<BackdropDto> AddBackdropAsync(HttpClient client, string name, string source)
+    {
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent(name), "name" },
+            { new StringContent(source), "source" },
+            { new StringContent("PerPiece"), "pricing" },
+            { new StringContent("2500"), "rate" },
+            { new StringContent("true"), "isActive" },
+        };
+        if (source == "Reference")
+        {
+            form.Add(new StringContent("https://www.pinterest.com/pin/123/"), "sourceLink");
+        }
+
+        var png = new ByteArrayContent(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
+        png.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        form.Add(png, "image", "backdrop.png");
+        using var response = await client.PostAsync(Uri("/api/design/backdrops"), form);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<BackdropDto>())!;
+    }
+
     private static SaveQuotationLineRequest ToSave(QuotationLineDto l) =>
         new(l.ProductVariantId, l.Description, l.FinishId, l.ColourId, l.Quantity, l.UnitId, l.Rate, l.DiscountPercent, l.TaxRateId, null, l.FromDesign);
 

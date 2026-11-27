@@ -42,7 +42,7 @@ public sealed class PublicQuotationsController(IQuotationDocuments documents) : 
         return Notice(status, result?.CompanyName, message);
     }
 
-    private static ContentResult Notice(int status, string? companyName, string message)
+    internal static ContentResult Notice(int status, string? companyName, string message)
     {
         var title = WebUtility.HtmlEncode(companyName ?? "Quotation");
         var html = $$"""
