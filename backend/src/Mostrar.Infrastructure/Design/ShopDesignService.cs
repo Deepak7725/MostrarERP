@@ -147,7 +147,7 @@ internal sealed class ShopDesignService(
             .ToList();
         // The library's own read (it makes sure the starting rows exist); the screen needs its unit types, palette, themes and backdrops.
         var lib = await library.GetAsync(cancellationToken).ConfigureAwait(false);
-        return new ShopDesignOptionsDto(people, statuses, CanAssign(me), lib.UnitTypes, lib.Colours, lib.Themes, lib.Backdrops, lib.Props, lib.Options.PropTypes);
+        return new ShopDesignOptionsDto(people, statuses, CanAssign(me), lib.UnitTypes, lib.Colours, lib.Themes, lib.Backdrops, lib.Props, lib.Options.PropTypes, lib.Walk.EyeHeightMm);
     }
 
     public async Task<ShopDesignDto> GetAsync(long id, CancellationToken cancellationToken)
@@ -221,7 +221,7 @@ internal sealed class ShopDesignService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
-        var design = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        var design = await FindAsync(me, id, request.Version, cancellationToken, forRevision: true).ConfigureAwait(false);
         // Letters are never reused: deleted revisions count too.
         var count = await db.ShopDesigns.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter])
             .CountAsync(d => d.Number == design.Number, cancellationToken).ConfigureAwait(false);
@@ -263,6 +263,17 @@ internal sealed class ShopDesignService(
         }
 
         return await GetAsync(next.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ShopDesignDto> MarkShownAsync(long id, ShopDesignActionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var design = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        design.MarkShown();
+        activity.Add(ShopDesign.RecordKey, design.Id, ActivityKind.Note, "Shown to the customer.");
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task DeleteAsync(long id, CancellationToken cancellationToken)
@@ -450,13 +461,13 @@ internal sealed class ShopDesignService(
             $"{names[from.ToString()]} → {names[nameof(LeadStatus.RequirementTaken)]} ({number} shop design made)");
     }
 
-    private async Task<ShopDesign> FindAsync(EffectivePermissions me, long id, int? version, CancellationToken cancellationToken)
+    private async Task<ShopDesign> FindAsync(EffectivePermissions me, long id, int? version, CancellationToken cancellationToken, bool forRevision = false)
     {
         var design = await Visible(me).SingleOrDefaultAsync(d => d.Id == id, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That shop design was not found.");
-        if (!design.IsEditable)
+        if (!(forRevision ? design.CanRevise : design.IsEditable))
         {
-            throw new BusinessRuleException("This revision is superseded and can no longer change. Open the newest revision.");
+            throw new BusinessRuleException(design.LockedMessage);
         }
 
         Concurrency.Expect(db, design, version);
@@ -587,8 +598,9 @@ internal sealed class ShopDesignService(
             d.UpdatedAtUtc,
             canEdit,
             d.IsEditable && me.Can(Permissions.SiteDesigns, PermissionActions.Delete),
-            canEdit,
-            d.Version);
+            d.CanRevise && me.Can(Permissions.SiteDesigns, PermissionActions.Edit),
+            d.Version,
+            canEdit);
     }
 }
 

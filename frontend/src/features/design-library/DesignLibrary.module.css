@@ -290,3 +290,10 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
+
+/* Walk mode tab (task D.6): one number and Save. */
+.walkForm {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 20rem;
+}

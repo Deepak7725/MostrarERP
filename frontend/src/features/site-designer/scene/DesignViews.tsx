@@ -1,23 +1,25 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { Maximize2, Minimize2 } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Camera, Maximize2, Minimize2 } from 'lucide-react'
 import { Button, Card, CardBody, Spinner, Tabs, TabsContent, TabsList, TabsTrigger } from '../../../shared/ui'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { ElevationView } from './ElevationView'
 import type { Library, SceneShop } from './look'
 import type { Placement } from '../props/props'
+import type { TakeSnapshot } from './ShopScene'
 import styles from './DesignViews.module.css'
 
 // Three.js stays out of every other page: the 3D view is its own chunk, loaded the first time "3D" is opened.
 const ShopScene = lazy(() => import('./ShopScene'))
 
-export type DesignView = 'plan' | '3d' | 'elevation'
+export type DesignView = 'plan' | '3d' | 'walk' | 'elevation'
 
 /**
  * The views of a shop design (task D.4, decided 27 Nov 2026): the live 2D plan, the 3D view and the wall elevation, switched
  * in one card beside the editor so a change shows at once; "Full screen" opens the same card over the whole page for
- * showing the customer (Esc or the button closes it).
+ * showing the customer (Esc or the button closes it). Task D.6 adds Walk (first person at the eye height) and, on the design
+ * page, "Take snapshot" in 3D and Walk.
  */
-export function DesignViews({ plan, shop, library, unitTypes, onPlacements }: {
+export function DesignViews({ plan, shop, library, unitTypes, onPlacements, eyeHeightMm, onSnapshot }: {
   /** The FloorPlan, drawn by the page (it may allow dragging counters). */
   plan: ReactNode
   shop: SceneShop
@@ -25,9 +27,28 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements }: {
   unitTypes: UnitTypeOption[]
   /** The editor: single props moved, swapped or removed on the elevation (task D.5). */
   onPlacements?: (wall: number, unit: number, next: Placement[]) => void
+  /** Walk mode eye height in mm (from the design options). */
+  eyeHeightMm: number
+  /** Saves a snapshot PNG to the design revision; without it there is no snapshot button. */
+  onSnapshot?: (png: Blob) => Promise<void>
 }) {
   const [view, setView] = useState<DesignView>('plan')
   const [full, setFull] = useState(false)
+  const [snapping, setSnapping] = useState(false)
+  const snapshotRef = useRef<TakeSnapshot | null>(null)
+  const in3d = view === '3d' || view === 'walk'
+
+  const snap = async () => {
+    const take = snapshotRef.current
+    if (!take || !onSnapshot) return
+    setSnapping(true)
+    try {
+      const png = await take()
+      if (png) await onSnapshot(png)
+    } finally {
+      setSnapping(false)
+    }
+  }
 
   useEffect(() => {
     if (!full) return
@@ -44,17 +65,30 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements }: {
             <TabsList aria-label="Design view">
               <TabsTrigger value="plan">2D plan</TabsTrigger>
               <TabsTrigger value="3d">3D</TabsTrigger>
+              <TabsTrigger value="walk">Walk</TabsTrigger>
               <TabsTrigger value="elevation">Elevation</TabsTrigger>
             </TabsList>
-            <Button size="sm" variant="ghost" icon={full ? <Minimize2 /> : <Maximize2 />} onClick={() => setFull(!full)}>
-              {full ? 'Exit full screen' : 'Full screen'}
-            </Button>
+            <div className={styles.actions}>
+              {onSnapshot && in3d && (
+                <Button size="sm" variant="secondary" icon={<Camera />} loading={snapping} onClick={() => void snap()}>Take snapshot</Button>
+              )}
+              <Button size="sm" variant="ghost" icon={full ? <Minimize2 /> : <Maximize2 />} onClick={() => setFull(!full)}>
+                {full ? 'Exit full screen' : 'Full screen'}
+              </Button>
+            </div>
           </div>
           <TabsContent value="plan" className={styles.body}>{plan}</TabsContent>
           <TabsContent value="3d" className={styles.body}>
             <div className={styles.stage}>
               <Suspense fallback={<div className={styles.loading}><Spinner /> Loading the 3D view…</div>}>
-                <ShopScene shop={shop} library={library} unitTypes={unitTypes} />
+                <ShopScene shop={shop} library={library} unitTypes={unitTypes} snapshotRef={snapshotRef} />
+              </Suspense>
+            </div>
+          </TabsContent>
+          <TabsContent value="walk" className={styles.body}>
+            <div className={styles.stage}>
+              <Suspense fallback={<div className={styles.loading}><Spinner /> Loading the 3D view…</div>}>
+                <ShopScene shop={shop} library={library} unitTypes={unitTypes} snapshotRef={snapshotRef} mode="walk" eyeHeightMm={eyeHeightMm} />
               </Suspense>
             </div>
           </TabsContent>

@@ -109,3 +109,9 @@ export function chargeAmount(charge: { defaultAmount: number | null; defaultPerc
   if (charge.defaultAmount !== null) return charge.defaultAmount
   return Math.round(((charge.defaultPercent ?? 0) * itemsTaxable) / 100 * 100) / 100
 }
+
+/** Walk mode eye height (task D.6): whole mm, 1,000 to 2,000. */
+export const walkSchema = z.object({
+  eyeHeightMm: z.string().trim().regex(/^\d{1,4}$/, 'Enter whole mm.').refine((v) => Number(v) >= 1000 && Number(v) <= 2000, 'Enter 1,000 to 2,000 mm.'),
+})
+export type WalkValues = z.infer<typeof walkSchema>

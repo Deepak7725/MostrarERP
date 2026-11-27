@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { CopyPlus, Pencil, Trash2 } from 'lucide-react'
+import { CopyPlus, Eye, Pencil, Trash2 } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, KeyValueList, Notice, PageHeader, State, Tabs, TabsContent, TabsList,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, Dialog, KeyValueList, Notice, PageHeader, State, Tabs, TabsContent, TabsList,
   TabsTrigger, useToast, type Column, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatDateTime } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
-import { recordKey } from '../../shared/records/recordsApi'
+import { getAttachments, recordKey, uploadAttachment } from '../../shared/records/recordsApi'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
@@ -19,12 +19,12 @@ import { PropCount } from './props/PropCount'
 import { mm } from './plan/plan'
 import { planUnits } from './plan/units'
 import {
-  deleteSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, newSiteDesignRevision, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
+  deleteSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, markSiteDesignShown, newSiteDesignRevision, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
   STATUS_BADGE, statusName, type ShopUnit, type ShopWall,
 } from './siteDesignsApi'
 import styles from './SiteDesigns.module.css'
 
-/** One shop design revision (/site-designs/:id): the floor plan, the walls and openings, site photos, revisions and Activity. */
+/** One shop design revision (/site-designs/:id): the views (with walk mode and snapshots), walls, units, files, revisions and Activity. */
 export function SiteDesignPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
@@ -32,6 +32,7 @@ export function SiteDesignPage() {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [showing, setShowing] = useState(false)
   const { data: d, isError } = useQuery({ queryKey: siteDesignKey(id), queryFn: ({ signal }) => getSiteDesign(id, signal) })
   const { data: options } = useQuery({ queryKey: SITE_DESIGN_OPTIONS_KEY, queryFn: ({ signal }) => getSiteDesignOptions(signal) })
 
@@ -54,6 +55,38 @@ export function SiteDesignPage() {
       toast({ tone: 'error', title: saveProblem(err, 'shop design').message ?? 'Could not do that. Try again.' })
     } finally {
       setBusy(false)
+    }
+  }
+
+  const markShown = async () => {
+    setBusy(true)
+    try {
+      const saved = await markSiteDesignShown(d.id, d.version)
+      queryClient.setQueryData(siteDesignKey(saved.id), saved)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: SITE_DESIGNS_KEY }),
+        queryClient.invalidateQueries({ queryKey: recordKey('shop-design', d.id) }),
+      ])
+      setShowing(false)
+      toast({ tone: 'success', title: `${designNo(d)} marked as shown to the customer` })
+    } catch (err) {
+      toast({ tone: 'error', title: saveProblem(err, 'shop design').message ?? 'Could not do that. Try again.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Snapshots go to this revision's files as "Snapshot 1.png", "Snapshot 2.png"… (task D.6).
+  const saveSnapshot = async (png: Blob) => {
+    try {
+      const files = await getAttachments('shop-design', d.id)
+      const used = files.items.map((f) => Number(/^Snapshot (\d+)\.png$/.exec(f.fileName)?.[1] ?? 0))
+      const name = `Snapshot ${Math.max(0, ...used) + 1}.png`
+      await uploadAttachment('shop-design', d.id, new File([png], name, { type: 'image/png' }))
+      await queryClient.invalidateQueries({ queryKey: recordKey('shop-design', d.id) })
+      toast({ tone: 'success', title: `${name} saved to Files` })
+    } catch (err) {
+      toast({ tone: 'error', title: saveProblem(err, 'snapshot').message ?? 'Could not save the snapshot. Try again.' })
     }
   }
 
@@ -134,12 +167,16 @@ export function SiteDesignPage() {
         actions={
           <>
             {d.canEdit && <Button variant="primary" icon={<Pencil />} onClick={() => void navigate(`/site-designs/${d.id}/edit`)}>Edit design</Button>}
+            {d.canMarkShown && <Button variant="secondary" icon={<Eye />} onClick={() => setShowing(true)}>Mark shown to customer</Button>}
             {d.canRevise && <Button variant="secondary" icon={<CopyPlus />} loading={busy} onClick={() => void revise()}>New revision</Button>}
             {d.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>}
           </>
         }
       />
       <div className={styles.stack}>
+        {d.status === 'ShownToCustomer' && (
+          <Notice tone="info">The customer has seen this revision, so it is locked.{d.canRevise && ' Use New revision to make changes.'}</Notice>
+        )}
         {d.status === 'Superseded' && newest && newest.id !== d.id && (
           <Notice tone="info">
             This is an older revision. <Link className={styles.link} to={`/site-designs/${newest.id}`}>Open Rev {newest.revision}</Link> to make changes.
@@ -153,6 +190,8 @@ export function SiteDesignPage() {
                 shop={fromDesign(d)}
                 library={library}
                 unitTypes={unitTypes}
+                eyeHeightMm={options?.eyeHeightMm ?? 1600}
+                onSnapshot={d.canRevise ? saveSnapshot : undefined}
               />
               <PropCount placements={[...d.walls.flatMap((w) => w.units), ...d.freeUnits].flatMap((u) => u.placements)} library={library} themeId={d.themeId} />
               <Card>
@@ -173,7 +212,7 @@ export function SiteDesignPage() {
                 <CardBody>
                   <Tabs defaultValue="photos">
                     <TabsList aria-label="Shop design">
-                      <TabsTrigger value="photos">Site photos</TabsTrigger>
+                      <TabsTrigger value="photos">Files</TabsTrigger>
                       <TabsTrigger value="activity">Activity</TabsTrigger>
                     </TabsList>
                     <TabsContent value="photos">
@@ -222,6 +261,20 @@ export function SiteDesignPage() {
           }
         />
       </div>
+      {showing && (
+        <Dialog
+          open
+          onOpenChange={(open) => !open && setShowing(false)}
+          title={`Mark ${designNo(d)} as shown to the customer?`}
+          description="The revision is then locked. Any change after this needs a new revision."
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setShowing(false)}>Cancel</Button>
+              <Button variant="primary" loading={busy} onClick={() => void markShown()}>Mark shown</Button>
+            </>
+          }
+        />
+      )}
       {deleting && (
         <ConfirmDelete
           title={`Delete ${designNo(d)}?`}

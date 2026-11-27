@@ -878,7 +878,7 @@ A customer rarely approves the first design. The **Design revisions** card on th
 
 ## 17. Design library
 
-Everything the 3D **Site designer** draws from, kept in one place: **Sales → Design library**. It has six tabs. The Owner keeps it; salespeople can look at every tab and **add backdrops**; Accounts does not see it. The 3D designer itself comes in the next tasks, so for now this page only builds the library.
+Everything the 3D **Site designer** draws from, kept in one place: **Sales → Design library**. It has seven tabs. The Owner keeps it; salespeople can look at every tab and **add backdrops**; Accounts does not see it.
 
 ### Colours
 The **colour and material palette**. Every surface in a shop design (props, backdrops, boards, cabinets, walls, floor, ceiling) is picked from these swatches, so every colour can actually be made in the workshop. A new install starts with 25 swatches drawn up by our team (velvets, suedes, leatherettes, metals, acrylics, glass, wood, paint, marble). **Mostrar should check them** and change or add their own.
@@ -930,6 +930,11 @@ A **prop** is a product size from **Products** that the designer places in units
 
 ### Extra charges
 Design charge, Transport, Installation, Packing and Site visit start at ₹0 with GST 18%: set your usual amounts. A charge can be a fixed **amount** or a **% of the items**. They are offered by **Add from list…** in the quotation editor (chapter 16), where the amount can still be changed for each customer.
+
+### Walk mode
+**Eye height** is how high the eyes are when someone walks through a shop design in 3D (see *Walking through the shop* in chapter 18). It starts at **1,600 mm**; type 1,000 to 2,000 and tap **Save**. It is one number for every design. Only the Owner (or anyone with the libraries' Edit right) can change it.
+
+![Walk mode eye height](images/design-6-walk-mode.jpg)
 
 ## 18. Site designs: measuring the shop
 
@@ -1000,7 +1005,7 @@ The 3D view changes as soon as you tap a swatch or type a size. **Save draft** k
 
 **3D view and wall elevation**
 
-Beside the editor, and on the design page, one card switches between **2D plan**, **3D** and **Elevation**. **Full screen** opens it over the whole page to show the customer; **Exit full screen** (or Esc) closes it.
+Beside the editor, and on the design page, one card switches between **2D plan**, **3D**, **Walk** and **Elevation**. **Full screen** opens it over the whole page to show the customer; **Exit full screen** (or Esc) closes it.
 
 ![The shop in 3D](images/site-designs-7-3d.jpg)
 
@@ -1045,14 +1050,37 @@ The **Prop count** card (beside the editor and on the design page) adds up every
 
 ![The prop count](images/site-designs-14-prop-count.jpg)
 
+**Walking through the shop**
+
+The **Walk** view (beside 2D plan and 3D) puts you inside the shop at eye height, with the ceiling on, so the customer can see their showroom as if standing in it. Tap **Full screen** first when showing the customer.
+
+![Walking through the shop](images/site-designs-15-walk.jpg)
+
+- You start **just inside the Entrance**, looking into the shop (in the middle of the room if the design has no Entrance).
+- **On a tablet or phone**: push the round **stick** (bottom left) to walk forwards, backwards or sideways; drag anywhere else on the picture to look around.
+- **On a laptop**: click the picture once, then **W A S D** or the **arrow keys** walk (left and right arrows turn); drag with the mouse to look around.
+- The buttons bottom right turn left, turn right, and the house button goes **back to the start**.
+- Walls stop you; counters and showcases do not (you can walk through them, so you never get stuck).
+- The eye height comes from Design library → **Walk mode** (1,600 mm to start).
+
+**Snapshots**
+
+On the design page, **Take snapshot** (shown in the 3D and Walk views) saves a picture of exactly what is on screen to this revision's **Files** tab, named *Snapshot 1.png*, *Snapshot 2.png*… Turn or walk to the view you want, then tap it. The customer design sheet (coming in a later task) uses these pictures. Snapshots are removed like any other file. Accounts can look and walk but cannot take snapshots. Snapshots are taken from the design page, not the editor, so they always show the saved design.
+
+**Shown to customer**
+
+When the customer has seen the design, tap **Mark shown to customer** on the design page and confirm. The status becomes **Shown to customer** and the revision is **locked**: any change after this is made in a **New revision** (Rev B…), so there is always a record of what the customer saw. You can still walk through it and take snapshots.
+
+![A revision shown to the customer](images/site-designs-16-shown.jpg)
+
 **Revisions**
-- **New revision** copies the walls and openings into the next letter (Rev B, Rev C…) under the same number (SD/0001). The older revision is marked **Superseded** and can no longer be changed; the **Revisions** card links to each one.
+- **New revision** copies the walls and openings into the next letter (Rev B, Rev C…) under the same number (SD/0001). The older revision is marked **Superseded** and can no longer be changed; the **Revisions** card links to each one. A revision can be copied while it is a Draft or after it was shown to the customer.
 - The Site designs list shows the working revision of each design; pick **All revisions** to see the older ones too.
 - Only the Owner can **delete**, and only the newest revision. The one before it becomes the working revision again.
-- **Site photos** of the shop go in the tab of that name (photos or PDF, as on other pages).
+- **Site photos** of the shop go in the **Files** tab (photos or PDF, as on other pages), next to the snapshots.
 
 ## Coming next (added here as each task is built)
 
 | Task | What you will be able to do |
 |---|---|
-| D.6 – D.9 | Sales: walk mode, snapshots, the quotation and the PDF sheets in the Site designer |
+| D.7 – D.9 | Sales: the quotation from a design, the PDF sheets and sharing in the Site designer |

@@ -280,6 +280,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
                 shop={scene}
                 library={library}
                 unitTypes={options.unitTypes}
+                eyeHeightMm={options.eyeHeightMm}
                 onPlacements={(i, k, next) => form.setValue(`walls.${i}.units.${k}.placements`, next, { shouldDirty: true })}
               />
               <PropCount placements={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.placements)} library={library} themeId={scene.themeId} />

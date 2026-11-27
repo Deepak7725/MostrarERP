@@ -7,7 +7,7 @@ import type { Placement } from './props/props'
 
 // API types for shop designs (task D.2). Same shapes as Application/Design/ShopDesignContracts.cs.
 
-export type ShopDesignStatus = 'Draft' | 'Superseded'
+export type ShopDesignStatus = 'Draft' | 'Superseded' | 'ShownToCustomer'
 
 export const OPENING_TYPES = ['Door', 'Entrance', 'Window', 'Pillar', 'Gap', 'Other'] as const
 export type OpeningType = (typeof OPENING_TYPES)[number]
@@ -127,6 +127,8 @@ export interface ShopDesign {
   canDelete: boolean
   canRevise: boolean
   version: number
+  /** A Draft and the Edit right (task D.6). */
+  canMarkShown: boolean
 }
 
 export interface ShopOpeningInput {
@@ -179,6 +181,8 @@ export interface ShopDesignOptions {
   /** The prop library (switched-off ones too, for placements that still use them). */
   props: DesignProp[]
   propTypes: { id: number; name: string; isActive: boolean }[]
+  /** Walk mode eye height in mm (task D.6). */
+  eyeHeightMm: number
 }
 
 export interface ShopDesignListQuery {
@@ -204,9 +208,10 @@ export const getSiteDesign = (id: number, signal?: AbortSignal) => apiFetch<Shop
 export const createSiteDesign = (input: ShopDesignInput) => apiFetch<ShopDesign>('/api/site-designs', { body: input })
 export const updateSiteDesign = (id: number, input: ShopDesignInput) => apiFetch<ShopDesign>(`/api/site-designs/${id}`, { method: 'PUT', body: input })
 export const newSiteDesignRevision = (id: number, version: number) => apiFetch<ShopDesign>(`/api/site-designs/${id}/new-revision`, { body: { version } })
+export const markSiteDesignShown = (id: number, version: number) => apiFetch<ShopDesign>(`/api/site-designs/${id}/mark-shown`, { body: { version } })
 export const deleteSiteDesign = (id: number) => apiFetch<void>(`/api/site-designs/${id}`, { method: 'DELETE' })
 
-export const STATUS_BADGE: Record<ShopDesignStatus, BadgeVariant> = { Draft: 'neutral', Superseded: 'neutral' }
+export const STATUS_BADGE: Record<ShopDesignStatus, BadgeVariant> = { Draft: 'neutral', Superseded: 'neutral', ShownToCustomer: 'accent' }
 
 /** The name Settings → Workflow gives a status (the key while the options load). */
 export const statusName = (options: ShopDesignOptions | undefined, key: string) => options?.statuses.find((s) => s.key === key)?.name ?? key

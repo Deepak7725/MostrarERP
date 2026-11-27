@@ -56,7 +56,19 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
                 [.. items.Where(i => i.List == MasterList.PropType).Select(i => new ListOptionDto(i.Id, i.Name, i.IsActive))],
                 [.. items.Where(i => i.List != MasterList.PropType).Select(i => new ListOptionDto(i.Id, $"{(i.List == MasterList.Finish ? "Finish" : "Colour")}: {i.Name}", i.IsActive))],
                 rates,
-                hsn));
+                hsn),
+            new WalkSettingsDto(await db.WorkflowSettings.AsNoTracking().Select(s => (int?)s.WalkEyeHeightMm).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+                ?? WorkflowSettings.DefaultWalkEyeHeightMm));
+    }
+
+    public async Task<WalkSettingsDto> SaveWalkAsync(WalkSettingsDto request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        await WorkflowDefaults.EnsureAsync(db, cancellationToken).ConfigureAwait(false);
+        var settings = await db.WorkflowSettings.SingleAsync(cancellationToken).ConfigureAwait(false);
+        DomainRules.Apply(() => settings.SetWalkEyeHeight(request.EyeHeightMm));
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new WalkSettingsDto(settings.WalkEyeHeightMm);
     }
 
     // ----- Palette colours -----

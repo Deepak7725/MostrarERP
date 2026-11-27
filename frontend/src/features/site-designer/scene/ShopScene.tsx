@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { CameraControls, Environment, Lightformer } from '@react-three/drei'
-import { BoxGeometry, Color, Group, Material, MeshStandardMaterial, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader } from 'three'
+import { BackSide, BoxGeometry, Color, FrontSide, Group, Material, MeshStandardMaterial, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader } from 'three'
 import { House, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
 import { backdropImageUrl, type Backdrop } from '../../design-library/designLibraryApi'
@@ -14,16 +14,28 @@ import {
 import { makeLook, type Library, type Look, type Paint, type SceneShop, type SceneUnit } from './look'
 import { PropInstances } from './PropInstances'
 import { scenePieces } from '../props/props'
+import { WalkControls, WalkPad } from './WalkControls'
+import { useWalkInput } from './useWalkInput'
 import styles from './ShopScene.module.css'
 
 // The 3D view of a shop design (task D.4, docs/06 §6). Loaded lazily (its own chunk with Three.js). Everything is
 // generated from the mm numbers. Decided 27 Nov 2026: a "dollhouse" orbit view with no ceiling, the walls between the
 // camera and the room cut low; one finger turns, two fingers zoom and pan, and every move also has a button.
+// Task D.6 adds walk mode (first person at the eye height, ceiling on, see WalkControls) and snapshots.
+
+/** Draws the current view and returns it as a PNG (task D.6). */
+export type TakeSnapshot = () => Promise<Blob | null>
 
 export interface ShopSceneProps {
   shop: SceneShop
   library: Library
   unitTypes: UnitTypeOption[]
+  /** "orbit" (the dollhouse, default) or "walk" (first person). */
+  mode?: 'orbit' | 'walk'
+  /** Walk mode eye height (Design library, default 1600). */
+  eyeHeightMm?: number
+  /** Filled with a function that takes a snapshot of this view. */
+  snapshotRef?: RefObject<TakeSnapshot | null>
 }
 
 /** Walls facing the camera are cut down to this height (mm). */
@@ -37,9 +49,11 @@ const CUBE = new BoxGeometry(1, 1, 1)
 /** A design token's colour (the background follows light and dark mode). */
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
-type GetMaterial = (paint: Paint) => Material
+type GetMaterial = (paint: Paint, back?: boolean) => Material
 
-export default function ShopScene({ shop, library, unitTypes }: ShopSceneProps) {
+export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef }: ShopSceneProps) {
+  const walking = mode === 'walk'
+  const walk = useWalkInput()
   const look = useMemo(() => makeLook(library, shop.themeId), [library, shop.themeId])
   const plan = useMemo(() => tracePlan(shop.walls), [shop.walls])
   const controls = useRef<CameraControls>(null)
@@ -66,12 +80,14 @@ export default function ShopScene({ shop, library, unitTypes }: ShopSceneProps) 
   }, [roomKey, home])
 
   return (
-    <div className={styles.scene}>
+    <div className={styles.scene} {...(walking ? walk.surface : {})}>
       <Canvas
         role="img"
-        aria-label="3D view of the shop. Drag to turn, pinch or scroll to zoom, or use the buttons."
+        aria-label={walking
+          ? 'Walk through the shop. Move with the stick or the W A S D and arrow keys; drag to look around.'
+          : '3D view of the shop. Drag to turn, pinch or scroll to zoom, or use the buttons.'}
         dpr={[1, 1.75]}
-        camera={{ fov: 45, near: 0.05, far: 500, position: [home[0], home[1], home[2]] }}
+        camera={walking ? { fov: 70, near: 0.05, far: 500 } : { fov: 45, near: 0.05, far: 500, position: [home[0], home[1], home[2]] }}
       >
         <color attach="background" args={[token('--sunken') || '#EEEEEE']} />
         <hemisphereLight args={['#FFFFFF', '#8A8378', 1.4]} />
@@ -85,7 +101,8 @@ export default function ShopScene({ shop, library, unitTypes }: ShopSceneProps) 
           <Lightformer intensity={1} position={[-5, 1, 0]} rotation={[0, Math.PI / 2, 0]} scale={[10, 2, 1]} />
         </Environment>
         <Floor shop={shop} look={look} material={material} />
-        <Walls shop={shop} look={look} material={material} />
+        {walking && <Floor shop={shop} look={look} material={material} ceiling />}
+        <Walls shop={shop} look={look} material={material} cut={!walking} />
         {shop.walls.map((w, i) =>
           w.units.map((u, j) => {
             const p = placeWallUnit(plan.points[i]!, plan.points[i + 1]!, u.fromLeftMm, u.widthMm, u.depthMm)
@@ -105,36 +122,56 @@ export default function ShopScene({ shop, library, unitTypes }: ShopSceneProps) 
           <Unit key={`f${j}`} unit={u} at={placeFreeUnit(u.xMm, u.yMm, u.rotationDegrees)} look={look} material={material} unitTypes={unitTypes} />
         ))}
         <PropInstances pieces={pieces} props={library.props} look={look} />
-        <CameraControls ref={attach} makeDefault minDistance={0.5} maxDistance={span * 4} maxPolarAngle={Math.PI / 2 - 0.05} dollyToCursor />
+        {walking
+          ? <WalkControls walls={shop.walls} eyeHeightMm={eyeHeightMm} inputRef={walk.inputRef} />
+          : <CameraControls ref={attach} makeDefault minDistance={0.5} maxDistance={span * 4} maxPolarAngle={Math.PI / 2 - 0.05} dollyToCursor />}
+        {snapshotRef && <Snapshotter targetRef={snapshotRef} />}
       </Canvas>
-      <div className={styles.controls}>
+      {walking ? <WalkPad inputRef={walk.inputRef} /> : <div className={styles.controls}>
         <Button size="sm" variant="secondary" iconOnly icon={<RotateCcw />} aria-label="Turn left" onClick={() => void controls.current?.rotate(-TURN, 0, true)} />
         <Button size="sm" variant="secondary" iconOnly icon={<RotateCw />} aria-label="Turn right" onClick={() => void controls.current?.rotate(TURN, 0, true)} />
         <Button size="sm" variant="secondary" iconOnly icon={<ZoomIn />} aria-label="Zoom in" onClick={() => void controls.current?.dolly(span * 0.15, true)} />
         <Button size="sm" variant="secondary" iconOnly icon={<ZoomOut />} aria-label="Zoom out" onClick={() => void controls.current?.dolly(-span * 0.15, true)} />
         <Button size="sm" variant="secondary" iconOnly icon={<House />} aria-label="Back to the starting view" onClick={reset} />
-      </div>
+      </div>}
     </div>
   )
+}
+
+/** Hands the page a function that draws one frame and reads it back as a PNG (the buffer is not kept between frames). */
+function Snapshotter({ targetRef }: { targetRef: RefObject<TakeSnapshot | null> }) {
+  const { gl, scene, camera } = useThree()
+  useEffect(() => {
+    targetRef.current = () => {
+      gl.render(scene, camera)
+      return new Promise((resolve) => gl.domElement.toBlob(resolve, 'image/png'))
+    }
+    return () => void (targetRef.current = null)
+  }, [gl, scene, camera, targetRef])
+  return null
 }
 
 /** One material per palette colour and material type, shared by every box that uses it, freed when the view closes. */
 function useMaterials(): GetMaterial {
   const [cache] = useState(() => new Map<string, MeshStandardMaterial>())
   useEffect(() => () => cache.forEach((m) => m.dispose()), [cache])
-  return useCallback((paint: Paint) => {
-    const key = `${paint.hex}|${paint.material}`
+  return useCallback((paint: Paint, back = false) => {
+    const key = `${paint.hex}|${paint.material}|${back ? 'back' : 'front'}`
     let m = cache.get(key)
     if (!m) {
       const l = lookOf(paint.material)
-      m = new MeshStandardMaterial({ color: new Color(paint.hex), roughness: l.roughness, metalness: l.metalness, transparent: l.opacity < 1, opacity: l.opacity, depthWrite: l.opacity >= 1 })
+      m = new MeshStandardMaterial({
+        color: new Color(paint.hex), roughness: l.roughness, metalness: l.metalness, transparent: l.opacity < 1, opacity: l.opacity, depthWrite: l.opacity >= 1,
+        side: back ? BackSide : FrontSide,
+      })
       cache.set(key, m)
     }
     return m
   }, [cache])
 }
 
-function Floor({ shop, look, material }: { shop: SceneShop; look: Look; material: GetMaterial }) {
+/** The floor; with `ceiling`, the same outline at the tallest wall's height, seen from below (walk mode only). */
+function Floor({ shop, look, material, ceiling = false }: { shop: SceneShop; look: Look; material: GetMaterial; ceiling?: boolean }) {
   const points = tracePlan(shop.walls).points
   const shape = useMemo(() => {
     if (points.length < 4) return null
@@ -144,17 +181,18 @@ function Floor({ shop, look, material }: { shop: SceneShop; look: Look; material
     // eslint-disable-next-line react-hooks/exhaustive-deps -- redrawn when a corner moves
   }, [JSON.stringify(points)])
   if (!shape) return null
-  const floor = material(look.paint('floor', shop.floorColourId))
+  const paint = ceiling ? material(look.paint('ceiling', shop.ceilingColourId), true) : material(look.paint('floor', shop.floorColourId))
+  const height = ceiling ? Math.max(...shop.walls.map((w) => w.heightMm)) * M : 0
   return (
     // Drawn on x, -y and laid flat face up, so the plan's y becomes the scene's z.
-    <mesh rotation={[-Math.PI / 2, 0, 0]} material={floor}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, height, 0]} material={paint}>
       <shapeGeometry args={[shape]} />
     </mesh>
   )
 }
 
 /** Every wall with its holes, and pillar openings standing in front of it. Walls between the camera and the room are cut low. */
-function Walls({ shop, look, material }: { shop: SceneShop; look: Look; material: GetMaterial }) {
+function Walls({ shop, look, material, cut }: { shop: SceneShop; look: Look; material: GetMaterial; cut: boolean }) {
   const plan = tracePlan(shop.walls)
   const T = shop.wallThicknessMm
   const groups = useRef<(Group | null)[]>([])
@@ -178,7 +216,7 @@ function Walls({ shop, look, material }: { shop: SceneShop; look: Look; material
     walls.forEach((w, i) => {
       const g = groups.current[i]
       if (!g) return
-      const facing = (camera.position.x - w.mid.x) * w.out.x + (camera.position.z - w.mid.z) * w.out.z > 0
+      const facing = cut && (camera.position.x - w.mid.x) * w.out.x + (camera.position.z - w.mid.z) * w.out.z > 0
       g.scale.y = facing && w.wall.heightMm > CUT_MM ? CUT_MM / w.wall.heightMm : 1
     })
   })

@@ -163,7 +163,7 @@ Decided 25 Nov 2026 (task 1.5): **Settings → Website** has only the two enquir
 
 **2.13 Site designer**: colour and material palette (used by every surface), unit types with starting sizes, themes, prop library (3D models), backdrop library (with pricing method), extra charges list (name, default amount or %, GST, HSN/SAC), shared 3D link validity, walk-mode eye height. Details: [06-site-designer.md](06-site-designer.md) §10.
 
-Decided 25 Nov 2026 (task D.1): the libraries live on one **Design library** page (Sales menu, tabs), not in Settings, so salespeople can look and add backdrops. Prop types are a Settings list ("Prop types"). The extra charges list feeds "Add from list…" in the quotation editor. Link validity and eye height come with D.9 and D.6.
+Decided 25 Nov 2026 (task D.1): the libraries live on one **Design library** page (Sales menu, tabs), not in Settings, so salespeople can look and add backdrops. Prop types are a Settings list ("Prop types"). The extra charges list feeds "Add from list…" in the quotation editor. Link validity comes with D.9; the walk-mode eye height is the Design library's Walk mode tab (task D.6).
 
 ---
 

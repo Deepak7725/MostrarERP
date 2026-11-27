@@ -121,6 +121,72 @@ public class ShopDesignsTests(DatabasesFixture databases)
     }
 
     /// <summary>
+    /// Task D.6: snapshots land on the design revision as files (Accounts, view only, cannot add them); "Mark shown to customer"
+    /// locks the revision, a new revision is made from it; the walk eye height is 1,600 mm until the Owner changes it (1,000–2,000).
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Snapshots_shown_to_customer_and_eye_height(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            await db.SaveChangesAsync();
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, company.Owner);
+        using var sales = await SignInAsync(api, company.Salesperson);
+        using var accounts = await SignInAsync(api, company.Accounts);
+        var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
+        var design = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null,
+            [Wall(null, "A", 6000), Wall(null, "Front", 6000, new SaveShopOpeningRequest(null, "Entrance", null, 2000, 2000, 0, 2400))], null));
+        Assert.True(design.CanMarkShown);
+
+        // Eye height: default 1,600 mm, in the design options too; only the libraries Edit right changes it, within 1,000–2,000.
+        Assert.Equal(1600, (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!.EyeHeightMm);
+        Assert.Equal(HttpStatusCode.Forbidden, (await sales.PutAsJsonAsync(Uri("/api/design/walk"), new WalkSettingsDto(1500))).StatusCode);
+        await ExpectFieldErrorAsync(owner.PutAsJsonAsync(Uri("/api/design/walk"), new WalkSettingsDto(900)), "eyeHeightMm");
+        Assert.Equal(1550, (await SendAsync<WalkSettingsDto>(owner, HttpMethod.Put, "/api/design/walk", new WalkSettingsDto(1550))).EyeHeightMm);
+        Assert.Equal(1550, (await owner.GetFromJsonAsync<DesignLibraryDto>(Uri("/api/design/library")))!.Walk.EyeHeightMm);
+        Assert.Equal(1550, (await accounts.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!.EyeHeightMm);
+
+        // Snapshot: a PNG on the revision's files; Accounts may look but not add one or mark it shown.
+        Assert.Equal(HttpStatusCode.OK, await UploadSnapshotAsync(sales, design.Id));
+        Assert.Equal(HttpStatusCode.Forbidden, await UploadSnapshotAsync(accounts, design.Id));
+        var files = (await accounts.GetFromJsonAsync<AttachmentListDto>(Uri($"/api/records/shop-design/{design.Id}/attachments")))!.Items;
+        Assert.Equal(["Snapshot 1.png"], files.Select(f => f.FileName));
+        var forAccounts = (await accounts.GetFromJsonAsync<ShopDesignDto>(Uri($"/api/site-designs/{design.Id}")))!;
+        Assert.False(forAccounts.CanMarkShown || forAccounts.CanEdit);
+        Assert.Equal(HttpStatusCode.Forbidden, (await accounts.PostAsJsonAsync(Uri($"/api/site-designs/{design.Id}/mark-shown"), new ShopDesignActionRequest(design.Version))).StatusCode);
+
+        // Mark shown: locked (no edit, no second mark), still revisable; the new revision is a Draft again.
+        var shown = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{design.Id}/mark-shown", new ShopDesignActionRequest(design.Version));
+        Assert.Equal("ShownToCustomer", shown.Status);
+        Assert.False(shown.CanEdit || shown.CanMarkShown);
+        Assert.True(shown.CanRevise);
+        Assert.Contains("Shown to the customer.", (await sales.GetFromJsonAsync<ActivityPageDto>(Uri($"/api/records/shop-design/{design.Id}/activity")))!.Items.Select(a => a.Text));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await sales.PutAsJsonAsync(Uri($"/api/site-designs/{design.Id}"), Save(shown))).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await sales.PostAsJsonAsync(Uri($"/api/site-designs/{design.Id}/mark-shown"), new ShopDesignActionRequest(shown.Version))).StatusCode);
+        Assert.Contains((await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!.Statuses, s => s.Key == "ShownToCustomer" && s.Name == "Shown to customer");
+        Assert.Equal([design.Id], (await ListAsync(sales, "/api/site-designs")).Items.Select(d => d.Id));
+
+        var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{design.Id}/new-revision", new ShopDesignActionRequest(shown.Version));
+        Assert.Equal(("B", "Draft"), (revB.Revision, revB.Status));
+        Assert.Equal("Superseded", (await sales.GetFromJsonAsync<ShopDesignDto>(Uri($"/api/site-designs/{design.Id}")))!.Status);
+    }
+
+    private static async Task<HttpStatusCode> UploadSnapshotAsync(HttpClient client, long designId)
+    {
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 1, 2, 3]);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        form.Add(file, "file", "Snapshot 1.png");
+        using var response = await client.PostAsync(Uri($"/api/records/shop-design/{designId}/attachments"), form);
+        return response.StatusCode;
+    }
+
+    /// <summary>
     /// Task D.3 "Done when": right wall A (18,760 mm) holds 12 units of 1490 mm with 42 mm pillars (418 mm left over); counter
     /// C12 is placed, turned and holds 2 boards of 572 × 559 mm. Plus field errors, ids kept, revision copy, a removed wall
     /// taking its units, and a unit type in use that can only be switched off.

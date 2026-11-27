@@ -74,6 +74,15 @@ public sealed class ShopDesignsController(IShopDesignService designs) : Controll
         return await designs.NewRevisionAsync(id, request, cancellationToken);
     }
 
+    /// <summary>The customer has seen this Draft: it becomes Shown to customer and is locked (task D.6).</summary>
+    [HttpPost("{id:long}/mark-shown")]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.Edit)]
+    public async Task<ShopDesignDto> MarkShown(long id, ShopDesignActionRequest request, [FromServices] IValidator<ShopDesignActionRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await designs.MarkShownAsync(id, request, cancellationToken);
+    }
+
     [HttpDelete("{id:long}")]
     [HasPermission(Permissions.SiteDesigns, PermissionActions.Delete)]
     public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)

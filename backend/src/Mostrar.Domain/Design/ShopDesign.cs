@@ -4,14 +4,15 @@ using Mostrar.Domain.Common;
 namespace Mostrar.Domain.Design;
 
 /// <summary>
-/// Shop design statuses (docs/06 §4). Decided 26 Nov 2026 (task D.2): only Draft and Superseded now; Shown to customer,
-/// Quoted, Changes asked and Approved come with the tasks that cause them (D.4/D.6, D.7). Keys match
+/// Shop design statuses (docs/06 §4). Draft and Superseded (task D.2), Shown to customer (task D.6, marked by hand and
+/// locked: a change needs a new revision); Quoted, Changes asked and Approved come with D.7. Keys match
 /// <c>Workflow.Statuses</c> (Shop design). Stored as a number.
 /// </summary>
 public enum ShopDesignStatus
 {
     Draft = 1,
     Superseded = 2,
+    ShownToCustomer = 3,
 }
 
 /// <summary>What an opening on a wall is (docs/06 §4). Stored as a number; travels as its name.</summary>
@@ -96,6 +97,16 @@ public class ShopDesign : BranchEntity, IAssignable
 
     public bool IsEditable => Status == ShopDesignStatus.Draft;
 
+    /// <summary>A new revision can be made from the working revision, shown or not.</summary>
+    public bool CanRevise => Status is ShopDesignStatus.Draft or ShopDesignStatus.ShownToCustomer;
+
+    /// <summary>The customer has seen this revision (task D.6); from now on a change needs a new revision.</summary>
+    public void MarkShown()
+    {
+        EnsureEditable();
+        Status = ShopDesignStatus.ShownToCustomer;
+    }
+
     public void SetNumber(string number, string revision)
     {
         if (Number.Length > 0)
@@ -137,7 +148,11 @@ public class ShopDesign : BranchEntity, IAssignable
     /// <summary>A copy of the header as the next revision (a Draft); this one becomes Superseded. Walls are copied by the caller.</summary>
     public ShopDesign NewRevision(string revision)
     {
-        EnsureEditable();
+        if (!CanRevise)
+        {
+            throw new InvalidOperationException("This revision is superseded. Open the newest revision.");
+        }
+
         var next = new ShopDesign(CustomerId, LeadId)
         {
             BranchId = BranchId,
@@ -172,9 +187,13 @@ public class ShopDesign : BranchEntity, IAssignable
     {
         if (!IsEditable)
         {
-            throw new ArgumentException("This revision is superseded and can no longer change. Open the newest revision.", nameof(Status));
+            throw new ArgumentException(LockedMessage, nameof(Status));
         }
     }
+
+    public string LockedMessage => Status == ShopDesignStatus.ShownToCustomer
+        ? "This revision was shown to the customer and can no longer change. Make a new revision."
+        : "This revision is superseded and can no longer change. Open the newest revision.";
 }
 
 /// <summary>A wall of a shop design, in order around the room. Sizes are whole mm.</summary>

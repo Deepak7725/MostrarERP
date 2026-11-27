@@ -144,6 +144,8 @@ export interface DesignLibrary {
     taxRates: ListOption[]
     hsnCodes: HsnOption[]
   }
+  /** Walk mode (task D.6). */
+  walk: { eyeHeightMm: number }
 }
 
 export const LIBRARY_KEY = ['design', 'library'] as const
@@ -152,6 +154,8 @@ export const getLibrary = (signal?: AbortSignal) => apiFetch<DesignLibrary>('/ap
 
 const save = <T>(path: string, id: number | null, body: unknown) =>
   id === null ? apiFetch<T>(`/api/design/${path}`, { body }) : apiFetch<T>(`/api/design/${path}/${id}`, { method: 'PUT', body })
+
+export const saveWalk = (eyeHeightMm: number) => apiFetch<{ eyeHeightMm: number }>('/api/design/walk', { method: 'PUT', body: { eyeHeightMm } })
 
 const remove = (path: string, id: number) => apiFetch<void>(`/api/design/${path}/${id}`, { method: 'DELETE' })
 

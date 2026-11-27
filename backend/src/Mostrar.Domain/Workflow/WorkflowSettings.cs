@@ -28,6 +28,23 @@ public class WorkflowSettings : CompanyEntity
     /// <summary>Largest file that can be attached to a record, in MB (spec §0 "Detail pages"; default 10, decided 19 Nov 2026).</summary>
     public int MaxAttachmentMb { get; private set; } = DefaultMaxAttachmentMb;
 
+    public const int DefaultWalkEyeHeightMm = 1600;
+    public const int MinWalkEyeHeightMm = 1000;
+    public const int MaxWalkEyeHeightMm = 2000;
+
+    /// <summary>Site designer walk mode: the camera's height above the floor (task D.6, docs/06 §10). Edited on the Design library page.</summary>
+    public int WalkEyeHeightMm { get; private set; } = DefaultWalkEyeHeightMm;
+
+    public void SetWalkEyeHeight(int mm)
+    {
+        if (mm is < MinWalkEyeHeightMm or > MaxWalkEyeHeightMm)
+        {
+            throw new ArgumentException($"Enter {MinWalkEyeHeightMm:N0} to {MaxWalkEyeHeightMm:N0} mm.", nameof(mm));
+        }
+
+        WalkEyeHeightMm = mm;
+    }
+
     private WorkflowSettings()
     {
     }
@@ -140,8 +157,9 @@ public static class Statuses
         new(StatusRecord.Invoice, "PartPaid", "Part paid"),
         new(StatusRecord.Invoice, "Paid", "Paid"),
         new(StatusRecord.Invoice, "Cancelled", "Cancelled"),
-        new(StatusRecord.ShopDesign, "Draft", "Draft"), // task D.2; Shown, Quoted, Changes asked, Approved come with D.4–D.7
+        new(StatusRecord.ShopDesign, "Draft", "Draft"), // task D.2; Quoted, Changes asked, Approved come with D.7
         new(StatusRecord.ShopDesign, "Superseded", "Superseded"),
+        new(StatusRecord.ShopDesign, "ShownToCustomer", "Shown to customer"), // task D.6
     ];
 
     public static IEnumerable<Status> Of(StatusRecord record) => All.Where(s => s.Record == record);

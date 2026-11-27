@@ -17,3 +17,34 @@
   display: flex;
   gap: var(--space-2);
 }
+
+/* Walk mode (task D.6): the box takes keys once focused; the stick sits bottom left. */
+.scene:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.stick {
+  position: absolute;
+  left: var(--space-3);
+  bottom: var(--space-3);
+  width: 6rem;
+  height: 6rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  opacity: 0.85;
+  touch-action: none;
+  cursor: grab;
+}
+
+.knob {
+  width: 50%;
+  height: 50%;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+}

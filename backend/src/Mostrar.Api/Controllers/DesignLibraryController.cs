@@ -213,6 +213,16 @@ public sealed class DesignLibraryController(IDesignLibraryService library) : Con
     public async Task<IActionResult> Model(long id, CancellationToken cancellationToken) =>
         Send(await library.OpenModelAsync(id, cancellationToken));
 
+    // ----- Walk mode (task D.6) -----
+
+    [HttpPut("walk")]
+    [HasPermission(Permissions.SiteDesignLibraries, PermissionActions.Edit)]
+    public async Task<WalkSettingsDto> SaveWalk(WalkSettingsDto request, [FromServices] IValidator<WalkSettingsDto> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await library.SaveWalkAsync(request, cancellationToken);
+    }
+
     // ----- Extra charges -----
 
     [HttpPost("charges")]

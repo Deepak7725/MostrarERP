@@ -13,7 +13,7 @@ import { useLibraryRights } from './libraryRights'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import { BackdropsTab } from './BackdropsTab'
-import { ChargesTab, UnitTypesTab } from './LibraryTabs'
+import { ChargesTab, UnitTypesTab, WalkTab } from './LibraryTabs'
 import { PropsTab } from './PropsTab'
 import {
   deleteColour, deleteTheme, getLibrary, LIBRARY_KEY, MATERIALS, saveColour, saveTheme, SURFACES, THEME_SLOTS,
@@ -29,6 +29,7 @@ const TABS = [
   { slug: 'backdrops', label: 'Backdrops' },
   { slug: 'props', label: 'Props' },
   { slug: 'charges', label: 'Extra charges' },
+  { slug: 'walk', label: 'Walk mode' },
 ] as const
 
 /**
@@ -43,7 +44,7 @@ export function DesignLibraryPage() {
 
   return (
     <>
-      <PageHeader title="Design library" description="Colours, themes, unit types, backdrops, 3D props and extra charges used by the Site designer." />
+      <PageHeader title="Design library" description="Colours, themes, unit types, backdrops, 3D props, extra charges and walk mode used by the Site designer." />
       {library.isError ? (
         <Card>
           <State kind="error" title="Could not load the design library" action={<Button onClick={() => void library.refetch()}>Try again</Button>} />
@@ -59,6 +60,7 @@ export function DesignLibraryPage() {
           <TabsContent value="backdrops"><BackdropsTab library={library.data} /></TabsContent>
           <TabsContent value="props"><PropsTab library={library.data} /></TabsContent>
           <TabsContent value="charges"><ChargesTab library={library.data} /></TabsContent>
+          <TabsContent value="walk"><WalkTab library={library.data} /></TabsContent>
         </Tabs>
       )}
     </>

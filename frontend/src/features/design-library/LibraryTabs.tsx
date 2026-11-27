@@ -10,9 +10,9 @@ import { saveProblem } from '../settings/saveProblem'
 import { LibraryCard, SaveDialog, StatusBadge, Swatch } from './LibraryParts'
 import { useLibraryRights } from './libraryRights'
 import {
-  deleteCharge, deleteUnitType, GLASS_LABELS, LIBRARY_KEY, parseShelves, saveCharge, saveUnitType, type DesignLibrary, type ExtraCharge, type GlassStyle, type UnitType,
+  deleteCharge, deleteUnitType, GLASS_LABELS, LIBRARY_KEY, parseShelves, saveCharge, saveUnitType, saveWalk, type DesignLibrary, type ExtraCharge, type GlassStyle, type UnitType,
 } from './designLibraryApi'
-import { chargeSchema, unitTypeSchema, type ChargeValues, type UnitTypeValues } from './designSchema'
+import { chargeSchema, unitTypeSchema, walkSchema, type ChargeValues, type UnitTypeValues, type WalkValues } from './designSchema'
 import styles from './DesignLibrary.module.css'
 
 // ----- Unit types -----
@@ -285,5 +285,38 @@ function ChargeDialog({ library, charge, onClose }: { library: DesignLibrary; ch
       </div>
       <Checkbox label="Active" hint="Switched-off charges are not offered on new quotations." {...form.register('isActive')} />
     </SaveDialog>
+  )
+}
+
+// ----- Walk mode (task D.6) -----
+
+/** The eye height of walk mode, for every design of the company. Saved with its own button (one number). */
+export function WalkTab({ library }: { library: DesignLibrary | undefined }) {
+  const { canEdit } = useLibraryRights()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const saved = library ? String(library.walk.eyeHeightMm) : ''
+  const form = useForm<WalkValues>({ resolver: zodResolver(walkSchema), values: { eyeHeightMm: saved } })
+  const submit = form.handleSubmit(async (v) => {
+    try {
+      await saveWalk(Number(v.eyeHeightMm))
+      await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
+      await queryClient.invalidateQueries({ queryKey: ['site-designs', 'options'] })
+      toast({ tone: 'success', title: 'Eye height saved' })
+    } catch (err) {
+      const { fields, message } = saveProblem(err, 'eye height')
+      form.setError('eyeHeightMm', { message: fields.eyeHeightMm ?? message ?? 'Could not save. Try again.' })
+    }
+  })
+
+  return (
+    <LibraryCard title="Walk mode" description="How high the eyes are when walking through a shop design in 3D. Most people: 1,500 to 1,700 mm.">
+      <form className={styles.walkForm} onSubmit={(e) => void submit(e)}>
+        <Field label="Eye height (mm)" required hint="From the floor, 1,000 to 2,000." error={form.formState.errors.eyeHeightMm?.message}>
+          <NumberInput readOnly={!canEdit} {...form.register('eyeHeightMm')} />
+        </Field>
+        {canEdit && <div><Button type="submit" variant="primary" loading={form.formState.isSubmitting} disabled={!form.formState.isDirty}>Save</Button></div>}
+      </form>
+    </LibraryCard>
   )
 }

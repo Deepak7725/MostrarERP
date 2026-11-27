@@ -98,7 +98,8 @@ public sealed record ShopDesignDto(
     bool CanEdit,
     bool CanDelete,
     bool CanRevise,
-    int Version);
+    int Version,
+    bool CanMarkShown = false);
 
 /// <summary><see cref="Id"/> null = a new opening.</summary>
 public sealed record SaveShopOpeningRequest(long? Id, string Type, string? Name, int FromLeftMm, int WidthMm, int FromFloorMm, int? HeightMm);
@@ -143,7 +144,7 @@ public sealed record ShopDesignActionRequest(int? Version);
 public sealed record ShopDesignOptionsDto(
     IReadOnlyList<OptionDto> People, IReadOnlyList<StatusOptionDto> Statuses, bool CanAssign, IReadOnlyList<UnitTypeDto> UnitTypes,
     IReadOnlyList<PaletteColourDto> Colours, IReadOnlyList<DesignThemeDto> Themes, IReadOnlyList<BackdropDto> Backdrops,
-    IReadOnlyList<DesignPropDto> Props, IReadOnlyList<ListOptionDto> PropTypes);
+    IReadOnlyList<DesignPropDto> Props, IReadOnlyList<ListOptionDto> PropTypes, int EyeHeightMm);
 
 public interface IShopDesignService
 {
@@ -160,8 +161,11 @@ public interface IShopDesignService
 
     Task<ShopDesignDto> UpdateAsync(long id, SaveShopDesignRequest request, CancellationToken cancellationToken);
 
-    /// <summary>Copies this Draft into the next letter and returns it; this one becomes Superseded.</summary>
+    /// <summary>Copies this Draft or Shown revision into the next letter and returns it; this one becomes Superseded.</summary>
     Task<ShopDesignDto> NewRevisionAsync(long id, ShopDesignActionRequest request, CancellationToken cancellationToken);
+
+    /// <summary>A Draft becomes Shown to customer (task D.6) and is locked; changes need a new revision.</summary>
+    Task<ShopDesignDto> MarkShownAsync(long id, ShopDesignActionRequest request, CancellationToken cancellationToken);
 
     /// <summary>Only the newest revision while it is a Draft; the one before it becomes the Draft again.</summary>
     Task DeleteAsync(long id, CancellationToken cancellationToken);

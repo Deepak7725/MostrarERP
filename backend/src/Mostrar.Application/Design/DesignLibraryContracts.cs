@@ -16,7 +16,11 @@ public sealed record DesignLibraryDto(
     IReadOnlyList<BackdropDto> Backdrops,
     IReadOnlyList<DesignPropDto> Props,
     IReadOnlyList<ExtraChargeDto> Charges,
-    DesignLibraryOptionsDto Options);
+    DesignLibraryOptionsDto Options,
+    WalkSettingsDto Walk);
+
+/// <summary>Walk mode (task D.6): the eye height in mm, 1,000 to 2,000 (default 1,600).</summary>
+public sealed record WalkSettingsDto(int EyeHeightMm);
 
 /// <param name="CatalogueOptions">Items of the Finishes and Colours lists, named "Finish: Velvet" / "Colour: Gold".</param>
 public sealed record DesignLibraryOptionsDto(
@@ -128,6 +132,16 @@ public interface IDesignLibraryService
     Task<ExtraChargeDto> SaveChargeAsync(long? id, SaveExtraChargeRequest request, CancellationToken cancellationToken);
 
     Task DeleteChargeAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>Walk mode eye height (task D.6); the libraries Edit right.</summary>
+    Task<WalkSettingsDto> SaveWalkAsync(WalkSettingsDto request, CancellationToken cancellationToken);
+}
+
+public sealed class WalkSettingsDtoValidator : AbstractValidator<WalkSettingsDto>
+{
+    public WalkSettingsDtoValidator() =>
+        RuleFor(x => x.EyeHeightMm).InclusiveBetween(Domain.Workflow.WorkflowSettings.MinWalkEyeHeightMm, Domain.Workflow.WorkflowSettings.MaxWalkEyeHeightMm)
+            .WithMessage($"Enter {Domain.Workflow.WorkflowSettings.MinWalkEyeHeightMm:N0} to {Domain.Workflow.WorkflowSettings.MaxWalkEyeHeightMm:N0} mm.");
 }
 
 public sealed class SavePaletteColourRequestValidator : AbstractValidator<SavePaletteColourRequest>
