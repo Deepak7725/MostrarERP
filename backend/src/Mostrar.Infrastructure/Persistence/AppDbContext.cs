@@ -133,6 +133,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Domain.Design.ShopUnit> ShopUnits => Set<Domain.Design.ShopUnit>();
 
+    public DbSet<Domain.Design.ShopPlacement> ShopPlacements => Set<Domain.Design.ShopPlacement>();
+
     /// <summary>Read by the company filter on every query (EF sends it as a parameter).</summary>
     public long? CurrentCompanyId => _currentUser.CompanyId;
 

@@ -12,6 +12,8 @@ import {
   cornerReach, holesOf, M, placeFreeUnit, placeWallPiece, placeWallUnit, unitParts, wallPieces, type Placed, type UnitPart,
 } from './geometry'
 import { makeLook, type Library, type Look, type Paint, type SceneShop, type SceneUnit } from './look'
+import { PropInstances } from './PropInstances'
+import { scenePieces } from '../props/props'
 import styles from './ShopScene.module.css'
 
 // The 3D view of a shop design (task D.4, docs/06 §6). Loaded lazily (its own chunk with Three.js). Everything is
@@ -42,6 +44,7 @@ export default function ShopScene({ shop, library, unitTypes }: ShopSceneProps) 
   const plan = useMemo(() => tracePlan(shop.walls), [shop.walls])
   const controls = useRef<CameraControls>(null)
   const material = useMaterials()
+  const pieces = useMemo(() => scenePieces(shop, unitTypes, library.props), [shop, unitTypes, library.props])
 
   const { minX, minY, maxX, maxY } = plan.bounds
   const span = Math.max(maxX - minX, maxY - minY, 3000) * M
@@ -101,6 +104,7 @@ export default function ShopScene({ shop, library, unitTypes }: ShopSceneProps) 
         {shop.freeUnits.map((u, j) => (
           <Unit key={`f${j}`} unit={u} at={placeFreeUnit(u.xMm, u.yMm, u.rotationDegrees)} look={look} material={material} unitTypes={unitTypes} />
         ))}
+        <PropInstances pieces={pieces} props={library.props} look={look} />
         <CameraControls ref={attach} makeDefault minDistance={0.5} maxDistance={span * 4} maxPolarAngle={Math.PI / 2 - 0.05} dollyToCursor />
       </Canvas>
       <div className={styles.controls}>

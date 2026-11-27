@@ -1,17 +1,43 @@
-import { useState } from 'react'
-import { Field, Select } from '../../../shared/ui'
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { Trash2 } from 'lucide-react'
+import { Button, Field, Select } from '../../../shared/ui'
 import { mm } from '../plan/plan'
+import {
+  levelAt, levelKey, levelsOf, movePiece, piecesOf, propName, removePiece, swapPiece, type Level, type PieceRef, type Placement,
+} from '../props/props'
+import type { UnitTypeOption } from '../siteDesignsApi'
 import { dimensionChain } from './elevation'
-import type { SceneWall } from './look'
+import type { Library, SceneUnit, SceneWall } from './look'
 import styles from './ElevationView.module.css'
+
+/** Arrow keys move a picked piece this much (mm). */
+const KEY_STEP = 10
+
+/** A picked piece: wall unit number and the piece. */
+interface Picked {
+  unit: number
+  ref: PieceRef
+}
 
 /**
  * Wall elevation (task D.4): pick a wall and see it drawn to scale from the front, with each unit's width and the
  * pillars in mm underneath, base and glass lines, shelves, unit codes and names above, and openings dashed.
  * Decided 27 Nov 2026: one wall at a time, picked from a list.
+ *
+ * Props (task D.5): every piece is drawn on its level. In the editor (onPlacements given) a piece can be tapped to swap or
+ * remove it, dragged along its level or onto another shelf, or moved with the arrow keys once picked.
  */
-export function ElevationView({ walls }: { walls: SceneWall[] }) {
+export function ElevationView({ walls, library, unitTypes, onPlacements }: {
+  walls: SceneWall[]
+  library: Library
+  unitTypes: UnitTypeOption[]
+  /** The editor: new placements for unit `unit` of wall `wall`. Leave out for a read-only drawing. */
+  onPlacements?: (wall: number, unit: number, next: Placement[]) => void
+}) {
   const [picked, setPicked] = useState(0)
+  const [piece, setPiece] = useState<Picked | null>(null)
+  const [drag, setDrag] = useState<{ x: number; y: number; moved: boolean } | null>(null)
+  const svg = useRef<SVGSVGElement>(null)
   const index = Math.min(picked, Math.max(0, walls.length - 1))
   const wall = walls[index]
   if (!wall || !(wall.lengthMm > 0) || !(wall.heightMm > 0)) {
@@ -24,22 +50,125 @@ export function ElevationView({ walls }: { walls: SceneWall[] }) {
   const below = fs * 4.5
   const y = (up: number) => H - up // SVG y runs down; the drawing's height runs up from the floor
   const chain = dimensionChain(L, wall.units)
+  const editable = !!onPlacements
+  const levelsOfUnit = (u: SceneUnit) => levelsOf(u, unitTypes.find((t) => t.id === u.unitTypeId)?.glass ?? 'Front')
+  const propOf = (id: number) => library.props.find((x) => x.id === id)
+
+  /** A point on the drawing in mm (x along the wall, up from the floor). */
+  const toMm = (e: PointerEvent) => {
+    const m = svg.current?.getScreenCTM()
+    if (!m) return null
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())
+    return { x: p.x, up: H - p.y }
+  }
+
+  const change = (unit: number, next: Placement[], keep: Picked | null) => {
+    onPlacements?.(index, unit, next)
+    setPiece(keep)
+  }
+
+  /** Moves the picked piece to x along the wall, landing on the level at height `up`. */
+  const moveTo = (p: Picked, x: number, up: number) => {
+    const u = wall.units[p.unit]!
+    const levels = levelsOfUnit(u)
+    const from = u.placements[p.ref.placement]
+    const current = levels.find((l) => from && levelKey(l) === levelKey(from))
+    if (!current) return
+    const target = levelAt(levels, up, current)
+    const same = levelKey(target) === levelKey(current)
+    change(p.unit, movePiece(u.placements, levels, library.props, p.ref, target, x - u.fromLeftMm - u.widthMm / 2), same ? p : null)
+  }
+
+  const onKey = (e: KeyboardEvent, p: Picked, at: { x: number; level: Level }) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      setPiece(p)
+      return
+    }
+    if (!piece || piece.unit !== p.unit || piece.ref.placement !== p.ref.placement || piece.ref.piece !== p.ref.piece) return
+    const shelves = levelsOfUnit(wall.units[p.unit]!).filter((l) => l.board === 0).sort((a, b) => a.y - b.y)
+    const k = shelves.findIndex((l) => l.y === at.level.y)
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') moveTo(p, at.x + (e.key === 'ArrowLeft' ? -KEY_STEP : KEY_STEP), at.level.y)
+    else if (e.key === 'ArrowUp' && shelves[k + 1]) moveTo(p, at.x, shelves[k + 1]!.y)
+    else if (e.key === 'ArrowDown' && k > 0) moveTo(p, at.x, shelves[k - 1]!.y)
+    else if (e.key === 'Escape') setPiece(null)
+    else return
+    e.preventDefault()
+  }
+
+  /** A unit's props, back rows first so the front ones are on top. */
+  const pieceRects = (u: SceneUnit, k: number) => {
+      const isPicked = (ref: PieceRef) => Number(piece?.unit === k && piece.ref.placement === ref.placement && piece.ref.piece === ref.piece)
+      const levels = levelsOfUnit(u)
+      const centre = u.fromLeftMm + u.widthMm / 2
+      const all = u.placements.flatMap((pl, pi) => {
+        const prop = propOf(pl.propId)
+        const level = levels.find((l) => levelKey(l) === levelKey(pl))
+        if (!prop || !level) return []
+        return piecesOf(pl, levels, prop).map((q, qi) => ({ pl, prop, level, q, ref: { placement: pi, piece: qi } }))
+      }).sort((a, b) => isPicked(a.ref) - isPicked(b.ref) || a.q.z - b.q.z) // the picked one on top
+      return all.map(({ prop, level, q, ref }) => {
+        const me: Picked = { unit: k, ref }
+        const on = piece?.unit === k && piece.ref.placement === ref.placement && piece.ref.piece === ref.piece
+        const [w, h] = [prop.lengthMm ?? 100, prop.heightMm ?? 100]
+        const x = on && drag ? drag.x : centre + q.x
+        const up = on && drag ? drag.y : level.y
+        return (
+          <rect
+            key={`p${ref.placement}-${ref.piece}`}
+            className={on ? styles.pieceOn : styles.piece}
+            x={x - w / 2} y={y(up + h)} width={w} height={h}
+            tabIndex={editable ? 0 : undefined}
+            role={editable ? 'button' : undefined}
+            aria-label={editable ? `${propName(prop)} on ${u.code || u.name}, ${level.label}` : undefined}
+            aria-pressed={editable ? on : undefined}
+            onKeyDown={editable ? (e) => onKey(e, me, { x: centre + q.x, level }) : undefined}
+            onPointerDown={editable ? (e) => {
+              e.stopPropagation()
+              e.currentTarget.setPointerCapture(e.pointerId)
+              setPiece(me)
+              setDrag({ x: centre + q.x, y: level.y, moved: false })
+            } : undefined}
+            onPointerMove={editable ? (e) => {
+              if (!on || !drag) return
+              const p = toMm(e)
+              if (!p) return
+              const moved = drag.moved || Math.abs(p.x - (centre + q.x)) > 5 || Math.abs(p.up - level.y) > 30
+              setDrag({ x: p.x, y: p.up, moved })
+            } : undefined}
+            onPointerUp={editable ? () => {
+              if (on && drag?.moved) moveTo(me, drag.x, drag.y)
+              setDrag(null)
+            } : undefined}
+          />
+        )
+      })
+  }
+
+  const pickedUnit = piece ? wall.units[piece.unit] : undefined
+  const pickedPlacement = pickedUnit?.placements[piece!.ref.placement]
+  const pickedProp = pickedPlacement ? propOf(pickedPlacement.propId) : undefined
 
   return (
     <div className={styles.wrap}>
       <Field label="Wall" className={styles.pick}>
-        <Select value={index} onChange={(e) => setPicked(Number(e.target.value))}>
+        <Select value={index} onChange={(e) => {
+          setPicked(Number(e.target.value))
+          setPiece(null)
+        }}>
           {walls.map((w, i) => <option key={i} value={i}>{w.name || `Wall ${i + 1}`} · {mm(w.lengthMm)}</option>)}
         </Select>
       </Field>
       <svg
+        ref={svg}
         className={styles.svg}
         viewBox={`${-pad * 2} ${-pad * 1.5} ${L + pad * 3} ${H + pad * 1.5 + below}`}
         role="img"
         aria-label={`Elevation of wall ${wall.name}: ${mm(L)} long, ${mm(H)} high, ${wall.units.length} units`}
         style={{ fontSize: fs }}
+        onPointerDown={(e) => e.target === e.currentTarget && setPiece(null)}
       >
-        <rect className={styles.wall} x={0} y={0} width={L} height={H} />
+        <rect className={styles.wall} x={0} y={0} width={L} height={H} onPointerDown={() => setPiece(null)} />
         {wall.openings.map((o, k) => {
           const top = o.heightMm === null ? H : o.fromFloorMm + o.heightMm
           return (
@@ -56,7 +185,7 @@ export function ElevationView({ walls }: { walls: SceneWall[] }) {
           const label = u.code ? `${u.code} ${u.name}` : u.name
           return (
             <g key={`u${k}`}>
-              <rect className={styles.unit} x={u.fromLeftMm} y={y(u.heightMm)} width={u.widthMm} height={u.heightMm} />
+              <rect className={styles.unit} x={u.fromLeftMm} y={y(u.heightMm)} width={u.widthMm} height={u.heightMm} onPointerDown={() => setPiece(null)} />
               {u.baseHeightMm > 0 && <line className={styles.base} x1={u.fromLeftMm} x2={end} y1={y(u.baseHeightMm)} y2={y(u.baseHeightMm)} />}
               {u.glassHeightMm > 0 && (
                 <rect className={styles.glass} x={u.fromLeftMm + fs * 0.3} y={y(u.baseHeightMm + u.glassHeightMm)} width={Math.max(0, u.widthMm - fs * 0.6)} height={u.glassHeightMm} />
@@ -68,6 +197,7 @@ export function ElevationView({ walls }: { walls: SceneWall[] }) {
                 {label}
               </text>
               {u.pillarAfterMm > 0 && <rect className={styles.pillar} x={end} y={y(u.heightMm)} width={u.pillarAfterMm} height={u.heightMm} />}
+              {pieceRects(u, k)}
             </g>
           )
         })}
@@ -87,6 +217,26 @@ export function ElevationView({ walls }: { walls: SceneWall[] }) {
         <text className={styles.dim} x={L / 2} y={H + fs * 3} textAnchor="middle">{mm(L)}</text>
         <text className={styles.dim} x={-fs * 0.8} y={H / 2} textAnchor="middle" transform={`rotate(-90 ${-fs * 0.8} ${H / 2})`}>{mm(H)}</text>
       </svg>
+      {editable && piece && pickedUnit && pickedPlacement && (
+        <div className={styles.pieceBar} role="group" aria-label="Picked prop">
+          <span className={styles.pieceName}>
+            <strong>{propName(pickedProp)}</strong> · {pickedUnit.code || pickedUnit.name}
+          </span>
+          <Field label="Swap this one for">
+            <Select value={pickedPlacement.propId} onChange={(e) => {
+              const levels = levelsOfUnit(pickedUnit)
+              change(piece.unit, swapPiece(pickedUnit.placements, levels, library.props, piece.ref, Number(e.target.value)), null)
+            }}>
+              {library.props.filter((x) => x.isActive || x.id === pickedPlacement.propId).map((x) => <option key={x.id} value={x.id}>{propName(x)}</option>)}
+            </Select>
+          </Field>
+          <Button variant="ghost" size="sm" icon={<Trash2 />} onClick={() =>
+            change(piece.unit, removePiece(pickedUnit.placements, levelsOfUnit(pickedUnit), library.props, piece.ref), null)}>
+            Remove this one
+          </Button>
+        </div>
+      )}
+      {editable && <p className={styles.empty}>Tap a prop to swap or remove it; drag it along its shelf or onto another one (arrow keys once picked).</p>}
     </div>
   )
 }

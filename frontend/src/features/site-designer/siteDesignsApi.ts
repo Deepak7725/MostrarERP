@@ -2,7 +2,8 @@ import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
 import type { Option } from '../crm/leadsApi'
 import type { Paged } from '../settings/settingsApi'
-import type { Backdrop, DesignTheme, GlassStyle, PaletteColour } from '../design-library/designLibraryApi'
+import type { Backdrop, DesignProp, DesignTheme, GlassStyle, PaletteColour } from '../design-library/designLibraryApi'
+import type { Placement } from './props/props'
 
 // API types for shop designs (task D.2). Same shapes as Application/Design/ShopDesignContracts.cs.
 
@@ -61,6 +62,8 @@ export interface ShopUnit {
   pillarColourId: number | null
   glassColourId: number | null
   boardColourId: number | null
+  /** Props on its levels (task D.5). */
+  placements: Placement[]
 }
 
 export type ShopUnitInput = Omit<ShopUnit, 'id'> & { id: number | null }
@@ -173,6 +176,9 @@ export interface ShopDesignOptions {
   colours: PaletteColour[]
   themes: DesignTheme[]
   backdrops: Backdrop[]
+  /** The prop library (switched-off ones too, for placements that still use them). */
+  props: DesignProp[]
+  propTypes: { id: number; name: string; isActive: boolean }[]
 }
 
 export interface ShopDesignListQuery {

@@ -20,6 +20,8 @@ import { DesignViews } from './scene/DesignViews'
 import { fromValues, type Library } from './scene/look'
 import { planUnits } from './plan/units'
 import { UnitsPanel } from './UnitsPanel'
+import { PropsPanel } from './props/PropsPanel'
+import { PropCount } from './props/PropCount'
 import {
   createSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, OPENING_TYPES, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
   updateSiteDesign, type ShopDesign, type ShopDesignOptions,
@@ -110,6 +112,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const [problem, setProblem] = useState<string | null>(null)
   const [tab, setTab] = useState('walls')
   const [removing, setRemoving] = useState<number | null>(null)
+  const [propUnit, setPropUnit] = useState<`walls.${number}.units.${number}` | `freeUnits.${number}` | null>(null)
   const form = useForm<SiteDesignValues>({
     resolver: zodResolver(siteDesignSchema),
     defaultValues: toValues(design, party.showrooms[0]?.id ?? null, options.themes.find((t) => t.isActive)?.id ?? null),
@@ -118,7 +121,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const watched = useWatch({ control: form.control, name: 'walls' })
   const watchedFree = useWatch({ control: form.control, name: 'freeUnits' })
   const watchedAll = useWatch({ control: form.control })
-  const library: Library = { colours: options.colours, themes: options.themes, backdrops: options.backdrops }
+  const library: Library = { colours: options.colours, themes: options.themes, backdrops: options.backdrops, props: options.props }
   const e = form.formState.errors
   const dirty = form.formState.isDirty
 
@@ -154,6 +157,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const wallUnits = (watched ?? []).map((w) => (w.units ?? []).map(numeric))
   const freeUnits = (watchedFree ?? []).map(numeric)
   const { layout, shapes } = planUnits(plan.map((w, i) => ({ ...w, units: wallUnits[i]! })), freeUnits, options.unitTypes)
+  const scene = fromValues(watchedAll as SiteDesignValues)
   const unitsOnWall = (i: number) => form.getValues(`walls.${i}.units`)?.length ?? 0
 
   return (
@@ -225,6 +229,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
                   <TabsList aria-label="Shop design editor">
                     <TabsTrigger value="walls">Walls & openings</TabsTrigger>
                     <TabsTrigger value="units">Units</TabsTrigger>
+                    <TabsTrigger value="props">Props</TabsTrigger>
                   </TabsList>
                   <TabsContent value="walls">
                     <p className={styles.meta}>
@@ -254,6 +259,9 @@ function DesignForm({ design, party, options, onChangeParty }: {
                   <TabsContent value="units">
                     <UnitsPanel form={form} unitTypes={options.unitTypes} library={library} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }} />
                   </TabsContent>
+                  <TabsContent value="props">
+                    <PropsPanel form={form} unitTypes={options.unitTypes} library={library} unit={propUnit} onUnit={setPropUnit} />
+                  </TabsContent>
                 </Tabs>
               </CardBody>
             </Card>
@@ -269,10 +277,12 @@ function DesignForm({ design, party, options, onChangeParty }: {
                     }}
                   />
                 }
-                shop={fromValues(watchedAll as SiteDesignValues)}
+                shop={scene}
                 library={library}
                 unitTypes={options.unitTypes}
+                onPlacements={(i, k, next) => form.setValue(`walls.${i}.units.${k}.placements`, next, { shouldDirty: true })}
               />
+              <PropCount placements={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.placements)} library={library} themeId={scene.themeId} />
             </div>
           </div>
         </div>

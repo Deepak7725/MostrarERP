@@ -4,6 +4,7 @@ import { Button, Card, CardBody, Spinner, Tabs, TabsContent, TabsList, TabsTrigg
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { ElevationView } from './ElevationView'
 import type { Library, SceneShop } from './look'
+import type { Placement } from '../props/props'
 import styles from './DesignViews.module.css'
 
 // Three.js stays out of every other page: the 3D view is its own chunk, loaded the first time "3D" is opened.
@@ -16,12 +17,14 @@ export type DesignView = 'plan' | '3d' | 'elevation'
  * in one card beside the editor so a change shows at once; "Full screen" opens the same card over the whole page for
  * showing the customer (Esc or the button closes it).
  */
-export function DesignViews({ plan, shop, library, unitTypes }: {
+export function DesignViews({ plan, shop, library, unitTypes, onPlacements }: {
   /** The FloorPlan, drawn by the page (it may allow dragging counters). */
   plan: ReactNode
   shop: SceneShop
   library: Library
   unitTypes: UnitTypeOption[]
+  /** The editor: single props moved, swapped or removed on the elevation (task D.5). */
+  onPlacements?: (wall: number, unit: number, next: Placement[]) => void
 }) {
   const [view, setView] = useState<DesignView>('plan')
   const [full, setFull] = useState(false)
@@ -56,7 +59,7 @@ export function DesignViews({ plan, shop, library, unitTypes }: {
             </div>
           </TabsContent>
           <TabsContent value="elevation" className={styles.body}>
-            <ElevationView walls={shop.walls} />
+            <ElevationView walls={shop.walls} library={library} unitTypes={unitTypes} onPlacements={onPlacements} />
           </TabsContent>
         </Tabs>
       </CardBody>

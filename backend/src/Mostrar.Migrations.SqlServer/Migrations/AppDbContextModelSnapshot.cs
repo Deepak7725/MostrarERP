@@ -1224,6 +1224,84 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.ToTable("ShopOpenings");
                 });
 
+            modelBuilder.Entity("Mostrar.Domain.Design.ShopPlacement", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Board")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("BodyColourId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("CreatedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("DeletedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<long?>("MetalColourId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Positions")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<long>("PropId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Shelf")
+                        .HasColumnType("int");
+
+                    b.Property<long>("ShopUnitId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("UpdatedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BodyColourId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("MetalColourId");
+
+                    b.HasIndex("PropId");
+
+                    b.HasIndex("ShopUnitId");
+
+                    b.ToTable("ShopPlacements");
+                });
+
             modelBuilder.Entity("Mostrar.Domain.Design.ShopUnit", b =>
                 {
                     b.Property<long>("Id")
@@ -4014,6 +4092,37 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.HasOne("Mostrar.Domain.Design.ShopWall", null)
                         .WithMany()
                         .HasForeignKey("ShopWallId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Mostrar.Domain.Design.ShopPlacement", b =>
+                {
+                    b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
+                        .WithMany()
+                        .HasForeignKey("BodyColourId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Mostrar.Domain.Organisation.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
+                        .WithMany()
+                        .HasForeignKey("MetalColourId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Mostrar.Domain.Design.DesignProp", null)
+                        .WithMany()
+                        .HasForeignKey("PropId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mostrar.Domain.Design.ShopUnit", null)
+                        .WithMany()
+                        .HasForeignKey("ShopUnitId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+import type { SceneUnitShape } from '../scene/geometry'
+import { arrange, countProps, fitWarnings, levelAt, levelsOf, maxFit, movePiece, piecesOf, removePiece, suggestedCount, swapPiece, withoutPiece, type Placement } from './props'
+
+const showcase: SceneUnitShape = {
+  widthMm: 1200, heightMm: 2100, depthMm: 600, baseHeightMm: 900, glassHeightMm: 900, shelfHeights: [450],
+  boardCount: 0, boardLengthMm: null, boardWidthMm: null,
+}
+const bust = { lengthMm: 200, widthMm: 120, heightMm: 300 }
+const place = (over: Partial<Placement>): Placement => ({
+  id: null, propId: 1, shelf: 0, board: 0, quantity: 1, positions: null, bodyColourId: null, metalColourId: null, ...over,
+})
+
+describe('props on units', () => {
+  it('finds the deck and shelves with their free height', () => {
+    const [deck, shelf] = levelsOf(showcase, 'Front')
+    expect(deck).toMatchObject({ label: 'Deck', x0: -582, x1: 582, z0: -282, z1: 294, y: 902, clear: 442 })
+    expect(shelf).toMatchObject({ label: 'Shelf 1', x0: -580, x1: 580, z0: -262, z1: 280, y: 1356, clear: 444 })
+  })
+
+  it('puts boards on a counter as levels of their own, lying on the deck', () => {
+    const counter = { ...showcase, glassHeightMm: 300, shelfHeights: [], boardCount: 2, boardLengthMm: 500, boardWidthMm: 400 }
+    const levels = levelsOf(counter, 'Box')
+    expect(levels.map((l) => l.label)).toEqual(['Deck', 'Board 1', 'Board 2'])
+    expect(levels[1]).toMatchObject({ x0: expect.closeTo(-531.3, 1), x1: expect.closeTo(-31.3, 1), z0: -200, z1: 200, y: 922, clear: 278 })
+  })
+
+  it('counts what fits and suggests the default or the most that fit', () => {
+    const shelf = levelsOf(showcase, 'Front')[1]!
+    expect(maxFit(shelf, bust)).toBe(20)
+    expect(maxFit(shelf, { ...bust, heightMm: 500 })).toBe(0)
+    expect(suggestedCount(shelf, { ...bust, defaultPerUnit: 24 })).toBe(24)
+    expect(suggestedCount(shelf, { ...bust, defaultPerUnit: null })).toBe(20)
+  })
+
+  it('spreads pieces evenly, front row first', () => {
+    const shelf = levelsOf(showcase, 'Front')[1]!
+    const pieces = arrange(shelf, bust, 7)
+    expect(pieces).toHaveLength(7)
+    expect(pieces.filter((p) => p.z === pieces[0]!.z)).toHaveLength(4)
+    expect(pieces[0]!.z).toBeGreaterThan(pieces[6]!.z)
+    expect(pieces.slice(0, 4).map((p) => p.x)).toEqual([-435, -145, 145, 435])
+  })
+
+  it('warns when props do not fit or their level is gone', () => {
+    const levels = levelsOf(showcase, 'Front')
+    expect(fitWarnings(place({ shelf: 1, quantity: 20 }), levels, bust)).toEqual([])
+    expect(fitWarnings(place({ shelf: 1, quantity: 72 }), levels, bust)).toEqual(['Does not fit: 72 on Shelf 1, room for 20.'])
+    expect(fitWarnings(place({ shelf: 1 }), levels, { ...bust, heightMm: 500 })).toEqual(['Too tall for Shelf 1: 500 mm, room for 444 mm.'])
+    expect(fitWarnings(place({ shelf: 2 }), levels, bust)).toEqual(['Shelf 2 is not on this unit any more: move or remove these props.'])
+    expect(fitWarnings(place({ positions: [{ x: 570, z: 0 }] }), levels, bust)).toEqual(['Some props stand off Deck.'])
+    expect(piecesOf(place({ shelf: 2, quantity: 3 }), levels, bust)).toEqual([])
+  })
+
+  it('counts pieces by prop and colours, and takes single pieces out', () => {
+    const rows = countProps([place({ quantity: 72 }), place({ quantity: 3, bodyColourId: 5 }), place({ quantity: 8 }), place({ propId: 2, quantity: 1 })])
+    expect(rows.map((r) => [r.propId, r.bodyColourId, r.count])).toEqual([[1, null, 80], [1, 5, 3], [2, null, 1]])
+    const p = place({ quantity: 3 })
+    const pieces = [{ x: 1, z: 0 }, { x: 2, z: 0 }, { x: 3, z: 0 }]
+    expect(withoutPiece(p, pieces, 1)).toMatchObject({ quantity: 2, positions: [{ x: 1, z: 0 }, { x: 3, z: 0 }] })
+    expect(withoutPiece(place({ quantity: 1 }), pieces.slice(0, 1), 0)).toBeNull()
+  })
+})
+
+describe('single pieces', () => {
+  const levels = levelsOf(showcase, 'Front')
+  const props = [{ id: 1, ...bust }, { id: 2, ...bust, heightMm: 230 }]
+  const list = [place({ shelf: 1, quantity: 3 })]
+
+  it('moves a piece along its level, keeping the others', () => {
+    const moved = movePiece(list, levels, props, { placement: 0, piece: 1 }, levels[1]!, 60)
+    expect(moved).toHaveLength(1)
+    expect(moved[0]!.positions!.map((p) => p.x)).toEqual([-387, 60, 387])
+  })
+
+  it('moves a piece to another level as its own group, or into the same prop there', () => {
+    const moved = movePiece(list, levels, props, { placement: 0, piece: 0 }, levels[0]!, 100)
+    expect(moved.map((p) => [p.shelf, p.quantity, p.positions?.length])).toEqual([[1, 2, 2], [0, 1, 1]])
+    expect(moved[1]!.positions![0]).toEqual({ x: 100, z: 234 })
+    const back = movePiece(moved, levels, props, { placement: 1, piece: 0 }, levels[1]!, 0)
+    expect(back.map((p) => [p.shelf, p.quantity])).toEqual([[1, 3]])
+  })
+
+  it('swaps or removes one piece', () => {
+    const swapped = swapPiece(list, levels, props, { placement: 0, piece: 2 }, 2)
+    expect(swapped.map((p) => [p.propId, p.quantity])).toEqual([[1, 2], [2, 1]])
+    expect(swapPiece([place({ quantity: 1 })], levels, props, { placement: 0, piece: 0 }, 2)).toMatchObject([{ propId: 2, quantity: 1 }])
+    expect(removePiece(list, levels, props, { placement: 0, piece: 0 })).toMatchObject([{ quantity: 2 }])
+    expect(removePiece([place({ quantity: 1 })], levels, props, { placement: 0, piece: 0 })).toEqual([])
+  })
+
+  it('finds the level a piece is dropped on', () => {
+    expect(levelAt(levels, 1500, levels[0]!).label).toBe('Shelf 1')
+    expect(levelAt(levels, 1000, levels[1]!).label).toBe('Deck')
+  })
+})

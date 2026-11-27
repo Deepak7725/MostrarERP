@@ -1,0 +1,294 @@
+// Props on units (task D.5, docs/06 §3 step 6). Plain functions, no Three.js, so they can be tested.
+//
+// Decided 27 Nov 2026 with the owner: a unit's levels are the deck, each shelf and each board; one prop kind per level
+// (single pieces swapped to another prop are the exception); auto-fill spreads a count evenly on one level; the suggested
+// count is the prop's "Default per unit", else the most that fit; props that do not fit are warnings only.
+//
+// Positions are mm in the unit's own frame: x across the width from the unit's centre, z to the front, y up from the floor.
+
+import type { DesignProp, GlassStyle } from '../../design-library/designLibraryApi'
+import type { SiteDesignValues } from '../siteDesignSchema'
+import { tracePlan } from '../plan/plan'
+import { BOARD, boardCentres, GLASS, innerWidth, isWallType, M, PANEL, placeFreeUnit, placeWallUnit, SHELF, type SceneUnitShape } from '../scene/geometry'
+import type { SceneShop, SceneUnit } from '../scene/look'
+
+export interface PiecePosition {
+  x: number
+  z: number
+}
+
+/** Props of one kind on one level. positions null = Auto (worked out by arrange). */
+export interface Placement {
+  id: number | null
+  propId: number
+  /** 0 = the deck, 1… = shelf number from the bottom (0 when on a board). */
+  shelf: number
+  /** 0 = not on a board, 1… = board number. */
+  board: number
+  quantity: number
+  positions: PiecePosition[] | null
+  bodyColourId: number | null
+  metalColourId: number | null
+}
+
+/** The flat area a level offers: x and z ranges in the unit's frame, the height it stands at and the free height above. */
+export interface Level {
+  shelf: number
+  board: number
+  label: string
+  x0: number
+  x1: number
+  z0: number
+  z1: number
+  /** mm from the floor to the surface. */
+  y: number
+  /** mm free above the surface (Infinity on an open counter). */
+  clear: number
+}
+
+export interface PropSize {
+  lengthMm: number | null
+  widthMm: number | null
+  heightMm: number | null
+}
+
+export const levelKey = (p: { shelf: number; board: number }) => (p.board > 0 ? `b${p.board}` : `s${p.shelf}`)
+
+export const levelLabel = (p: { shelf: number; board: number }) => (p.board > 0 ? `Board ${p.board}` : p.shelf > 0 ? `Shelf ${p.shelf}` : 'Deck')
+
+/**
+ * The levels of a unit, lowest first: the deck (top of the base), each shelf, then each board. Boards on wall-type units
+ * stand against the back, so their props stand on the deck in front of the board, across the board's length (a shortcut:
+ * they share the deck's area); boards on counters lie on the deck and their props stand on the board.
+ */
+export function levelsOf(u: SceneUnitShape, glass: GlassStyle): Level[] {
+  const [W, H, D, B] = [u.widthMm, u.heightMm, u.depthMm, Math.min(u.baseHeightMm, u.heightMm)]
+  if (!(W > 0 && H > 0 && D > 0)) return []
+  const wall = isWallType(glass)
+  const G = Math.max(0, Math.min(u.glassHeightMm, H - B))
+  const inner = innerWidth(u, glass)
+  // The inside top: under the canopy or lid, or open above.
+  const top = G > 0 ? B + G : wall ? H - PANEL : Infinity
+  const shelfTops = u.shelfHeights.filter((h) => h > 0 && B + h < H).map((h) => B + h)
+  const ceiling = (y: number) => Math.min(top, ...shelfTops.map((s) => s - SHELF / 2).filter((s) => s > y)) - y
+
+  const deckY = B + 2
+  const deck: Level = {
+    shelf: 0, board: 0, label: 'Deck', x0: -inner / 2, x1: inner / 2,
+    z0: wall ? -D / 2 + PANEL : -D / 2 + GLASS, z1: D / 2 - (wall ? (G > 0 && glass === 'Front' ? GLASS : 0) : GLASS),
+    y: deckY, clear: 0,
+  }
+  deck.clear = ceiling(deck.y)
+
+  const shelves = shelfTops.map((s, i): Level => {
+    const depth = D - (wall ? PANEL : 2 * GLASS) - 40
+    const zc = wall ? PANEL / 2 : 0
+    const y = s + SHELF / 2
+    return { shelf: i + 1, board: 0, label: `Shelf ${i + 1}`, x0: -(inner - 4) / 2, x1: (inner - 4) / 2, z0: zc - depth / 2, z1: zc + depth / 2, y, clear: ceiling(y) }
+  })
+
+  const [L, BW] = [u.boardLengthMm ?? 0, u.boardWidthMm ?? 0]
+  const boards = boardCentres(u, glass).map((x, k): Level => {
+    if (wall) return { ...deck, shelf: 0, board: k + 1, label: `Board ${k + 1}`, x0: x - L / 2, x1: x + L / 2, z0: -D / 2 + PANEL + BOARD }
+    const d = Math.min(BW, D - 2 * GLASS)
+    const y = deckY + BOARD
+    return { shelf: 0, board: k + 1, label: `Board ${k + 1}`, x0: x - L / 2, x1: x + L / 2, z0: -d / 2, z1: d / 2, y, clear: ceiling(y) }
+  })
+  return [deck, ...shelves, ...boards]
+}
+
+/** How many pieces go across and how many rows deep fit on a level (at least 0). */
+function grid(level: Level, prop: PropSize) {
+  const [L, D] = [prop.lengthMm || 1, prop.widthMm || 1]
+  return { across: Math.max(0, Math.floor((level.x1 - level.x0) / L)), deep: Math.max(0, Math.floor((level.z1 - level.z0) / D)) }
+}
+
+/** The most pieces that fit on a level side by side and in rows going back (0 when the prop is too tall). */
+export function maxFit(level: Level, prop: PropSize): number {
+  if ((prop.heightMm ?? 0) > level.clear) return 0
+  const g = grid(level, prop)
+  return g.across * g.deep
+}
+
+/** The count auto-fill suggests: the prop's default per unit, else the most that fit (at least 1). */
+export const suggestedCount = (level: Level, prop: PropSize & { defaultPerUnit: number | null }) =>
+  prop.defaultPerUnit ?? Math.max(1, maxFit(level, prop))
+
+/**
+ * An even arrangement: as few rows as needed (front row first), each row's pieces spaced evenly across the level.
+ * When there are more pieces than fit, the rows go on getting fuller (the warning tells the salesperson).
+ */
+export function arrange(level: Level, prop: PropSize, quantity: number): PiecePosition[] {
+  if (quantity <= 0) return []
+  const g = grid(level, prop)
+  const rows = Math.max(1, Math.min(Math.max(1, g.deep), Math.ceil(quantity / Math.max(1, g.across))))
+  const width = level.x1 - level.x0
+  const depth = level.z1 - level.z0
+  const out: PiecePosition[] = []
+  for (let r = 0; r < rows; r++) {
+    const inRow = Math.floor(quantity / rows) + (r < quantity % rows ? 1 : 0)
+    const z = level.z1 - ((r + 0.5) * depth) / rows
+    for (let i = 0; i < inRow; i++) out.push({ x: Math.round(level.x0 + ((i + 0.5) * width) / inRow), z: Math.round(z) })
+  }
+  return out
+}
+
+/** Where every piece of a placement stands (Manual: as stored; Auto: arranged). Empty when its level is gone. */
+export function piecesOf(p: Placement, levels: Level[], prop: PropSize | undefined): PiecePosition[] {
+  const level = levels.find((l) => levelKey(l) === levelKey(p))
+  if (!level) return []
+  return p.positions ?? (prop ? arrange(level, prop, p.quantity) : [])
+}
+
+/** Warnings for one placement: its level is gone, the prop is too tall, there are more than fit, or a piece stands off the level. */
+export function fitWarnings(p: Placement, levels: Level[], prop: PropSize | undefined): string[] {
+  const level = levels.find((l) => levelKey(l) === levelKey(p))
+  if (!level) return [`${levelLabel(p)} is not on this unit any more: move or remove these props.`]
+  if (!prop) return []
+  const out: string[] = []
+  if ((prop.heightMm ?? 0) > level.clear) out.push(`Too tall for ${level.label}: ${prop.heightMm} mm, room for ${Math.floor(level.clear)} mm.`)
+  if (p.positions) {
+    const [hl, hd] = [(prop.lengthMm ?? 0) / 2, (prop.widthMm ?? 0) / 2]
+    if (p.positions.some((q) => q.x - hl < level.x0 - 1 || q.x + hl > level.x1 + 1 || q.z - hd < level.z0 - 1 || q.z + hd > level.z1 + 1)) {
+      out.push(`Some props stand off ${level.label}.`)
+    }
+  } else {
+    const most = maxFit(level, prop)
+    if (p.quantity > most && (prop.heightMm ?? 0) <= level.clear) out.push(`Does not fit: ${p.quantity} on ${level.label}, room for ${most}.`)
+  }
+  return out
+}
+
+export interface CountRow {
+  propId: number
+  bodyColourId: number | null
+  metalColourId: number | null
+  count: number
+}
+
+/** The live count: pieces grouped by prop and colours (D.7 makes one quotation line per row), most first. */
+export function countProps(placements: Placement[]): CountRow[] {
+  const rows = new Map<string, CountRow>()
+  for (const p of placements) {
+    const key = `${p.propId}|${p.bodyColourId ?? ''}|${p.metalColourId ?? ''}`
+    const row = rows.get(key) ?? { propId: p.propId, bodyColourId: p.bodyColourId, metalColourId: p.metalColourId, count: 0 }
+    row.count += p.quantity
+    rows.set(key, row)
+  }
+  return [...rows.values()].sort((a, b) => b.count - a.count || a.propId - b.propId)
+}
+
+/** A piece in the scene: metres, turned about the vertical axis to face the unit's front. */
+export interface ScenePiece {
+  propId: number
+  bodyColourId: number | null
+  metalColourId: number | null
+  position: [number, number, number]
+  rotationY: number
+}
+
+/** Every prop piece of the shop, placed in the scene (metres). Units turn with their wall or angle; pieces face the unit's front. */
+export function scenePieces(shop: SceneShop, unitTypes: { id: number; glass: GlassStyle }[], props: (PropSize & { id: number })[]): ScenePiece[] {
+  const plan = tracePlan(shop.walls)
+  const out: ScenePiece[] = []
+  const add = (u: SceneUnit, at: { x: number; z: number; rotationY: number }) => {
+    if (u.placements.length === 0) return
+    const levels = levelsOf(u, unitTypes.find((t) => t.id === u.unitTypeId)?.glass ?? 'Front')
+    const [c, s] = [Math.cos(at.rotationY), Math.sin(at.rotationY)]
+    for (const p of u.placements) {
+      const level = levels.find((l) => levelKey(l) === levelKey(p))
+      if (!level) continue
+      for (const q of piecesOf(p, levels, props.find((x) => x.id === p.propId))) {
+        out.push({
+          propId: p.propId, bodyColourId: p.bodyColourId, metalColourId: p.metalColourId, rotationY: at.rotationY,
+          position: [at.x + (q.x * c + q.z * s) * M, level.y * M, at.z + (-q.x * s + q.z * c) * M],
+        })
+      }
+    }
+  }
+  shop.walls.forEach((w, i) => w.units.forEach((u) => add(u, placeWallUnit(plan.points[i]!, plan.points[i + 1]!, u.fromLeftMm, u.widthMm, u.depthMm))))
+  shop.freeUnits.forEach((u) => add(u, placeFreeUnit(u.xMm, u.yMm, u.rotationDegrees)))
+  return out
+}
+
+/** Takes one piece out of a placement: it becomes Manual with the rest where they stand. Null when it was the last one. */
+export function withoutPiece(p: Placement, pieces: PiecePosition[], index: number): Placement | null {
+  if (p.quantity <= 1) return null
+  const positions = pieces.filter((_, i) => i !== index)
+  return { ...p, quantity: positions.length, positions }
+}
+
+/** "UVI neck bust · H 30 cm" */
+export const propName = (p: Pick<DesignProp, 'productName' | 'variantLabel'> | undefined) => (p ? `${p.productName} · ${p.variantLabel}` : 'Prop no longer in the library')
+
+export type UnitPath = `walls.${number}.units.${number}` | `freeUnits.${number}`
+
+/** Every unit of the design as "W5 · Vessels (A)", with its form path. */
+export function unitChoices(v: SiteDesignValues): { path: UnitPath; label: string }[] {
+  const name = (u: { code?: string; name?: string }, j: number) => `${u.code ? `${u.code} · ` : ''}${u.name || `Unit ${j + 1}`}`
+  return [
+    ...(v.walls ?? []).flatMap((w, i) => (w.units ?? []).map((u, j) => ({ path: `walls.${i}.units.${j}` as UnitPath, label: `${name(u, j)} (${w.name || `Wall ${i + 1}`})` }))),
+    ...(v.freeUnits ?? []).map((u, j) => ({ path: `freeUnits.${j}` as UnitPath, label: `${name(u, j)} (free-standing)` })),
+  ]
+}
+
+
+// ----- Single pieces (moved, swapped or removed on the elevation) -----
+
+/** A piece: which placement of the unit, and which of its pieces. */
+export interface PieceRef {
+  placement: number
+  piece: number
+}
+
+type PropList = (PropSize & { id: number })[]
+const sizeOf = (props: PropList, id: number) => props.find((x) => x.id === id)
+
+/** The level a piece dropped at height y lands on: the highest deck or shelf at or just below it; the same height keeps its own level (boards). */
+export function levelAt(levels: Level[], y: number, current: Level): Level {
+  const below = levels.filter((l) => l.board === 0 && l.y <= y + 30).sort((a, b) => b.y - a.y)[0] ?? levels[0] ?? current
+  return below.y === current.y ? current : below
+}
+
+/** Takes a piece out: its placement keeps the rest where they stand (Manual), or goes when it was the last one. */
+export function removePiece(list: Placement[], levels: Level[], props: PropList, ref: PieceRef): Placement[] {
+  const p = list[ref.placement]
+  if (!p) return list
+  const rest = withoutPiece(p, piecesOf(p, levels, sizeOf(props, p.propId)), ref.piece)
+  return rest ? list.map((x, i) => (i === ref.placement ? rest : x)) : list.filter((_, i) => i !== ref.placement)
+}
+
+/** Adds a piece to a level: joins the props there with the same prop and colours, else is its own placement (a swapped or moved piece). */
+function addPiece(list: Placement[], levels: Level[], props: PropList, level: Level, piece: PiecePosition, like: Pick<Placement, 'propId' | 'bodyColourId' | 'metalColourId'>): Placement[] {
+  const i = list.findIndex((p) => levelKey(p) === levelKey(level) && p.propId === like.propId && p.bodyColourId === like.bodyColourId && p.metalColourId === like.metalColourId)
+  if (i >= 0) {
+    const pieces = piecesOf(list[i]!, levels, sizeOf(props, like.propId))
+    return list.map((x, k) => (k === i ? { ...x, quantity: pieces.length + 1, positions: [...pieces, piece] } : x))
+  }
+  return [...list, { id: null, ...like, shelf: level.shelf, board: level.board, quantity: 1, positions: [piece] }]
+}
+
+/** Moves a piece to x (mm from the unit's centre) on a level: along its own level, or onto another one at the front. */
+export function movePiece(list: Placement[], levels: Level[], props: PropList, ref: PieceRef, level: Level, x: number): Placement[] {
+  const p = list[ref.placement]
+  const pieces = p ? piecesOf(p, levels, sizeOf(props, p.propId)) : []
+  const q = pieces[ref.piece]
+  if (!p || !q) return list
+  const at = Math.round(x)
+  if (levelKey(level) === levelKey(p)) {
+    return list.map((y, k) => (k === ref.placement ? { ...y, positions: pieces.map((r, i) => (i === ref.piece ? { ...r, x: at } : r)) } : y))
+  }
+  const z = Math.round(level.z1 - (sizeOf(props, p.propId)?.widthMm ?? 0) / 2)
+  return addPiece(removePiece(list, levels, props, ref), levels, props, level, { x: at, z }, p)
+}
+
+/** Swaps one piece for another prop where it stands (a placement of one piece just changes its prop). */
+export function swapPiece(list: Placement[], levels: Level[], props: PropList, ref: PieceRef, propId: number): Placement[] {
+  const p = list[ref.placement]
+  if (!p || p.propId === propId) return list
+  if (p.quantity <= 1) return list.map((y, k) => (k === ref.placement ? { ...y, propId } : y))
+  const q = piecesOf(p, levels, sizeOf(props, p.propId))[ref.piece]
+  const level = levels.find((l) => levelKey(l) === levelKey(p))
+  if (!q || !level) return list
+  return addPiece(removePiece(list, levels, props, ref), levels, props, level, q, { ...p, propId })
+}

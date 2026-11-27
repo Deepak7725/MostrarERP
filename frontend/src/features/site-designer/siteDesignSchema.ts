@@ -26,6 +26,17 @@ export function parseShelves(text: string): number[] | null {
   return parts.every((p) => /^\d+$/.test(p)) ? parts.map(Number) : null
 }
 
+const placementSchema = z.object({
+  id: z.number().nullable(),
+  propId: z.number(),
+  shelf: z.number().int().min(0),
+  board: z.number().int().min(0),
+  quantity: whole('number of props', 1, 500),
+  positions: z.array(z.object({ x: z.number().int(), z: z.number().int() })).nullable(),
+  bodyColourId: z.number().nullable(),
+  metalColourId: z.number().nullable(),
+})
+
 const unitSchema = z
   .object({
     id: z.number().nullable(),
@@ -52,6 +63,7 @@ const unitSchema = z
     pillarColourId: z.number().nullable(),
     glassColourId: z.number().nullable(),
     boardColourId: z.number().nullable(),
+    placements: z.array(placementSchema).max(40, { error: 'A unit holds at most 40 groups of props.' }),
   })
   .superRefine((u, ctx) => {
     if (u.baseHeightMm >= u.heightMm) ctx.addIssue({ code: 'custom', path: ['baseHeightMm'], message: 'The base must be lower than the unit.' })
@@ -94,6 +106,7 @@ export type SiteDesignValues = z.infer<typeof siteDesignSchema>
 export type WallValues = SiteDesignValues['walls'][number]
 export type OpeningValues = WallValues['openings'][number]
 export type UnitValues = WallValues['units'][number]
+export type PlacementValues = UnitValues['placements'][number]
 
 /** A unit with every finish left to the theme. */
 export const NO_FINISHES = { backdropId: null, cabinetColourId: null, shelfColourId: null, pillarColourId: null, glassColourId: null, boardColourId: null }
@@ -122,6 +135,7 @@ export const newUnit = (type: UnitTypeOption, code: string, place: Partial<Pick<
   boardLengthMm: null,
   boardWidthMm: null,
   ...NO_FINISHES,
+  placements: [],
   ...place,
 })
 

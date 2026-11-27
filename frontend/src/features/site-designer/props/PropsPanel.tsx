@@ -1,0 +1,170 @@
+import { useState } from 'react'
+import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
+import { LayoutGrid, Plus, Trash2 } from 'lucide-react'
+import { Button, Field, NumberInput, Select } from '../../../shared/ui'
+import type { DesignProp } from '../../design-library/designLibraryApi'
+import { ColourField } from '../LookFields'
+import { unitFromValues, type Library } from '../scene/look'
+import { toNumber, type SiteDesignValues } from '../siteDesignSchema'
+import type { UnitTypeOption } from '../siteDesignsApi'
+import { fitWarnings, unitChoices, levelKey, levelLabel, levelsOf, maxFit, propName, suggestedCount, type Level, type UnitPath } from './props'
+import styles from '../SiteDesigns.module.css'
+
+/**
+ * The Props tab of the shop design editor (task D.5, docs/06 §3 step 6). Decided 27 Nov 2026 with the owner: pick a unit,
+ * then fill one level at a time (deck, shelf or board) with one prop; the count starts at the prop's default per unit,
+ * else the most that fit. Each level's props can be counted, recoloured, swapped or removed; single pieces are moved,
+ * swapped or removed on the elevation.
+ */
+export function PropsPanel({ form, unitTypes, library, unit, onUnit }: {
+  form: UseFormReturn<SiteDesignValues>
+  unitTypes: UnitTypeOption[]
+  library: Library
+  /** The unit picked (shared with the elevation, which shows its wall). */
+  unit: UnitPath | null
+  onUnit: (path: UnitPath) => void
+}) {
+  const values = useWatch({ control: form.control }) as SiteDesignValues
+  const choices = unitChoices(values)
+  const picked = choices.find((c) => c.path === unit) ?? choices[0]
+
+  if (choices.length === 0) return <p className={styles.meta}>Add units first (Units tab); then fill them with props here.</p>
+  if (library.props.length === 0) return <p className={styles.meta}>The prop library is empty. The Owner adds props in Design library → Props.</p>
+
+  return (
+    <div className={styles.unitsPanel}>
+      <Field label="Unit">
+        <Select value={picked!.path} onChange={(e) => onUnit(e.target.value as UnitPath)}>
+          {choices.map((c) => <option key={c.path} value={c.path}>{c.label}</option>)}
+        </Select>
+      </Field>
+      <UnitProps key={picked!.path} form={form} path={picked!.path} unitTypes={unitTypes} library={library} />
+    </div>
+  )
+}
+
+function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<SiteDesignValues>; path: UnitPath; unitTypes: UnitTypeOption[]; library: Library }) {
+  const p = path as `freeUnits.${number}`
+  const placements = useFieldArray({ control: form.control, name: `${p}.placements`, keyName: 'key' })
+  const unit = useWatch({ control: form.control, name: p })
+  if (!unit) return null
+  const glass = unitTypes.find((t) => t.id === Number(unit.unitTypeId))?.glass ?? 'Front'
+  const levels = levelsOf(unitFromValues(unit), glass)
+  const list = (unit.placements ?? []).map((pl, k) => ({ pl, k }))
+  const gone = list.filter(({ pl }) => !levels.some((l) => levelKey(l) === levelKey(pl)))
+  const errors = (path.startsWith('walls')
+    ? form.formState.errors.walls?.[Number(path.split('.')[1])]?.units?.[Number(path.split('.')[3])]
+    : form.formState.errors.freeUnits?.[Number(path.split('.')[1])])?.placements
+
+  const row = (k: number) => (
+    <PlacementRow key={placements.fields[k]?.key ?? k} form={form} path={`${p}.placements.${k}`} library={library} levels={levels}
+      error={errors?.[k] ? 'Check these props.' : null} onRemove={() => placements.remove(k)} />
+  )
+
+  return (
+    <>
+      {typeof errors?.message === 'string' && <p className={styles.rowError}>{errors.message}</p>}
+      {levels.length === 0 && <p className={styles.meta}>Give the unit its width, height and depth first.</p>}
+      {levels.map((level) => {
+        const here = list.filter(({ pl }) => levelKey(pl) === levelKey(level))
+        return (
+          <section key={levelKey(level)} className={styles.wall} aria-label={level.label}>
+            <div className={styles.unitsHead}>
+              <h3 className={styles.unitsTitle}>{level.label}</h3>
+              <span className={styles.meta}>
+                {Math.round(level.x1 - level.x0)} × {Math.round(level.z1 - level.z0)} mm{Number.isFinite(level.clear) ? ` · ${Math.floor(level.clear)} mm high` : ''}
+              </span>
+            </div>
+            {here.length > 0
+              ? <ul className={styles.unitList}>{here.map(({ k }) => row(k))}</ul>
+              : <FillRow level={level} props={library.props} onFill={(propId, quantity) => placements.append({
+                  id: null, propId, shelf: level.shelf, board: level.board, quantity, positions: null, bodyColourId: null, metalColourId: null,
+                })} />}
+          </section>
+        )
+      })}
+      {gone.length > 0 && (
+        <section className={styles.wall} aria-label="Props on levels no longer on the unit">
+          <h3 className={styles.unitsTitle}>Not on a level</h3>
+          <ul className={styles.unitList}>{gone.map(({ k }) => row(k))}</ul>
+        </section>
+      )}
+    </>
+  )
+}
+
+/** An empty level: pick a prop and a count, then Fill. */
+function FillRow({ level, props, onFill }: { level: Level; props: DesignProp[]; onFill: (propId: number, quantity: number) => void }) {
+  const active = props.filter((x) => x.isActive)
+  const [propId, setPropId] = useState('')
+  const [count, setCount] = useState<number | null>(null)
+  const prop = active.find((x) => String(x.id) === propId)
+  return (
+    <div className={styles.addUnit}>
+      <Select aria-label={`Prop for ${level.label}`} value={propId} onChange={(e) => {
+        setPropId(e.target.value)
+        const next = active.find((x) => String(x.id) === e.target.value)
+        setCount(next ? suggestedCount(level, next) : null)
+      }}>
+        <option value="">Choose a prop…</option>
+        {active.map((x) => <option key={x.id} value={x.id}>{propName(x)}</option>)}
+      </Select>
+      <NumberInput aria-label={`How many on ${level.label}`} className={styles.countInput} inputMode="numeric" value={count ?? ''} onChange={(e) => setCount(toNumber(e.target.value))} />
+      <Button variant="secondary" size="sm" icon={<Plus />} disabled={!prop || !count || count < 1 || count > 500} onClick={() => onFill(prop!.id, count!)}>Fill</Button>
+      {prop && <span className={styles.meta}>Room for {maxFit(level, prop)}</span>}
+    </div>
+  )
+}
+
+/** One group of props on a level: count (or "moved by hand"), colours, swap and remove, with its warnings. */
+function PlacementRow({ form, path, library, levels, error, onRemove }: {
+  form: UseFormReturn<SiteDesignValues>
+  path: `freeUnits.${number}.placements.${number}`
+  library: Library
+  levels: Level[]
+  error: string | null
+  onRemove: () => void
+}) {
+  const pl = useWatch({ control: form.control, name: path })
+  if (!pl) return null
+  const prop = library.props.find((x) => x.id === pl.propId)
+  const name = propName(prop)
+  const placement = { ...pl, quantity: Number(pl.quantity) || 0 }
+  const warnings = fitWarnings(placement, levels, prop)
+  const swapTo = library.props.filter((x) => x.isActive || x.id === pl.propId)
+  return (
+    <li className={styles.unitRow}>
+      <span className={styles.unitSummary}>
+        <span>
+          <strong>{name}</strong>
+          {prop && <span className={styles.meta}> {prop.lengthMm} × {prop.widthMm} × {prop.heightMm} mm{prop.source === 'PhotoCard' ? ' · Needs 3D model' : ''}</span>}
+        </span>
+      </span>
+      {pl.positions
+        ? (
+          <span className={styles.addUnit}>
+            <span className={styles.meta}>{pl.positions.length} placed by hand</span>
+            <Button variant="ghost" size="sm" icon={<LayoutGrid />} onClick={() => form.setValue(`${path}.positions`, null, { shouldDirty: true })}>Arrange evenly</Button>
+          </span>
+        )
+        : (
+          <Field label="Count" className={styles.countField}>
+            <NumberInput inputMode="numeric" {...form.register(`${path}.quantity`, { setValueAs: toNumber })} />
+          </Field>
+        )}
+      <Field label="Swap for">
+        <Select value={pl.propId} onChange={(e) => form.setValue(`${path}.propId`, Number(e.target.value), { shouldDirty: true })}>
+          {swapTo.map((x) => <option key={x.id} value={x.id}>{propName(x)}</option>)}
+        </Select>
+      </Field>
+      <span className={styles.wallActions}>
+        <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name} from ${levelLabel(pl)}`} onClick={onRemove} />
+      </span>
+      <div className={styles.propColours}>
+        <ColourField form={form} name={`${path}.bodyColourId` as FieldPath<SiteDesignValues>} label="Body" surface="Prop" part="propBody" library={library} />
+        <ColourField form={form} name={`${path}.metalColourId` as FieldPath<SiteDesignValues>} label="Metal" surface="Prop" part="propMetal" library={library} />
+      </div>
+      {(error || warnings.length > 0) && <p className={styles.rowError}>{[error, ...warnings].filter(Boolean).join(' ')}</p>}
+    </li>
+  )
+}

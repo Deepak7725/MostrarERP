@@ -2,13 +2,17 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Mostrar.Application.Auth;
 using Mostrar.Application.Crm;
 using Mostrar.Application.Design;
 using Mostrar.Application.Paging;
 using Mostrar.Application.Records;
+using Mostrar.Domain.Catalogue;
 using Mostrar.Domain.Common;
+using Mostrar.Domain.Design;
 using Mostrar.Domain.Identity;
+using Mostrar.Domain.Masters;
 using Mostrar.Infrastructure.Persistence;
 using Mostrar.Infrastructure.Settings;
 using Mostrar.Tests.Integration.Auth;
@@ -274,13 +278,122 @@ public class ShopDesignsTests(DatabasesFixture databases)
         }
     }
 
+    /// <summary>
+    /// Task D.5: props on a unit's levels are saved with the design (Auto and Manual), checked (one position per piece, an
+    /// active prop for new ones), copied to a new revision, removed when left out, and keep their prop from being deleted.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Props_on_unit_levels(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        long propId, otherPropId;
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            var rate = new TaxRate(company.CompanyId, 18m, 1, true);
+            var hsn = new HsnCode(company.CompanyId, "9403", "Display fixtures", null);
+            db.HsnCodes.Add(hsn);
+            db.TaxRates.Add(rate);
+            await db.SaveChangesAsync();
+            var items = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == company.CompanyId).ToListAsync();
+            long Id(MasterList list, string name) => items.Single(m => m.List == list && m.Name == name).Id;
+            var product = new Product("UVI-NECK", "UVI neck bust", Id(MasterList.ProductCategory, "Necklace bust"), null, Id(MasterList.Unit, "Nos"), hsn.Id, rate.Id, null);
+            SetCompany(product, company.CompanyId);
+            db.Products.Add(product);
+            await db.SaveChangesAsync();
+            var bust = new ProductVariant(product.Id, "H 30 cm", 200, 120, 300, 1000m, null, true);
+            var small = new ProductVariant(product.Id, "H 23 cm", 150, 100, 230, 800m, null, true);
+            SetCompany(bust, company.CompanyId);
+            SetCompany(small, company.CompanyId);
+            db.ProductVariants.AddRange(bust, small);
+            await db.SaveChangesAsync();
+            await Infrastructure.Design.DesignLibraryDefaults.EnsureAsync(db, default, company.CompanyId);
+            var necklace = await db.MasterItems.IgnoreQueryFilters().SingleAsync(m => m.CompanyId == company.CompanyId && m.List == MasterList.PropType && m.Name == "Necklace");
+            var prop = new DesignProp(bust.Id, necklace.Id, 24);
+            var other = new DesignProp(small.Id, necklace.Id, null);
+            SetCompany(prop, company.CompanyId);
+            SetCompany(other, company.CompanyId);
+            db.DesignProps.AddRange(prop, other);
+            await db.SaveChangesAsync();
+            (propId, otherPropId) = (prop.Id, other.Id);
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, company.Owner);
+        using var sales = await SignInAsync(api, company.Salesperson);
+        var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
+        var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
+        Assert.Contains(options.Props, p => p.Id == propId && p.DefaultPerUnit == 24);
+        Assert.Contains(options.PropTypes, t => t.Name == "Necklace");
+        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
+        var body = options.Colours.First(c => c.IsActive && c.UsedFor.Contains("Prop")).Id;
+
+        // W5: 72 busts on shelf 1 (Auto), one piece swapped to the other prop (Manual), 2 on a board.
+        var w5 = Unit(showcase, "W5", 2400, 0) with
+        {
+            BoardCount = 1, BoardLengthMm = 572, BoardWidthMm = 559,
+            Placements = [
+                new SaveShopPlacementRequest(null, propId, 1, 0, 72, null, body),
+                new SaveShopPlacementRequest(null, otherPropId, 1, 0, 1, [new PiecePositionDto(-300, 40)]),
+                new SaveShopPlacementRequest(null, propId, 0, 1, 2),
+            ],
+        };
+        var request = new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null,
+            [Wall(null, "A", 6000) with { Units = [w5] }, Wall(null, "B", 4000), Wall(null, "C", 6000)], null);
+        var created = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", request);
+        var placed = created.Walls[0].Units[0].Placements;
+        Assert.Equal([(propId, 1, 0, 72), (otherPropId, 1, 0, 1), (propId, 0, 1, 2)], placed.Select(p => (p.PropId, p.Shelf, p.Board, p.Quantity)));
+        Assert.Null(placed[0].Positions);
+        Assert.Equal(body, placed[0].BodyColourId);
+        Assert.Equal([new PiecePositionDto(-300, 40)], placed[1].Positions!);
+
+        // One position per piece; a shelf and a board at once is refused.
+        var walls = Save(created).Walls.ToList();
+        var unit = walls[0].Units![0];
+        walls[0] = walls[0] with { Units = [unit with { Placements = [unit.Placements![0] with { Positions = [new PiecePositionDto(0, 0)] }] }] };
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { Walls = walls }), "walls[0].units[0].placements[0].positions");
+        walls[0] = walls[0] with { Units = [unit with { Placements = [unit.Placements![0] with { Board = 1 }] }] };
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { Walls = walls }), "walls[0].units[0].placements[0].shelf");
+
+        // A switched-off prop stays where it is, but cannot be placed again.
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.DesignProps.IgnoreQueryFilters().Where(p => p.Id == otherPropId).ExecuteUpdateAsync(s => s.SetProperty(p => p.IsActive, false));
+        }
+
+        var kept = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}", Save(created));
+        Assert.Equal(3, kept.Walls[0].Units[0].Placements.Count);
+        walls = Save(kept).Walls.ToList();
+        unit = walls[0].Units![0];
+        walls[0] = walls[0] with { Units = [unit with { Placements = [.. unit.Placements!, new SaveShopPlacementRequest(null, otherPropId, 2, 0, 3)] }] };
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(kept) with { Walls = walls }), "walls[0].units[0].placements[3].propId");
+
+        // A new revision copies the props; leaving one out removes it.
+        var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{created.Id}/new-revision", new ShopDesignActionRequest(kept.Version));
+        Assert.Equal(75, revB.Walls[0].Units[0].Placements.Sum(p => p.Quantity));
+        Assert.Equal([new PiecePositionDto(-300, 40)], revB.Walls[0].Units[0].Placements[1].Positions!);
+        walls = Save(revB).Walls.ToList();
+        unit = walls[0].Units![0];
+        walls[0] = walls[0] with { Units = [unit with { Placements = [unit.Placements![0]] }] };
+        var trimmed = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revB.Id}", Save(revB) with { Walls = walls });
+        Assert.Equal(revB.Walls[0].Units[0].Placements[0].Id, Assert.Single(trimmed.Walls[0].Units[0].Placements).Id);
+
+        // A prop that designs use cannot be deleted.
+        using var response = await owner.DeleteAsync(Uri($"/api/design/props/{propId}"));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+    }
+
+    private static void SetCompany(object entity, long companyId) =>
+        entity.GetType().GetProperty("CompanyId")!.SetValue(entity, companyId);
+
     private static SaveShopUnitRequest Unit(UnitTypeDto type, string code, int width, int pillar) =>
         new(null, type.Id, type.Name, code, width, type.HeightMm, type.DepthMm, type.BaseHeightMm, type.GlassHeightMm, type.ShelfHeights, pillar, 0, 0, 0, 0, 0, null, null);
 
     private static SaveShopUnitRequest ToSave(ShopUnitDto u) =>
         new(u.Id, u.UnitTypeId, u.Name, u.Code, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.ShelfHeights, u.PillarAfterMm,
             u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
-            u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId);
+            u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId,
+            [.. u.Placements.Select(p => new SaveShopPlacementRequest(p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions, p.BodyColourId, p.MetalColourId))]);
 
     private static SaveShopWallRequest Wall(long? id, string name, int length, params SaveShopOpeningRequest[] openings) =>
         new(id, name, length, 3000, 90, openings);

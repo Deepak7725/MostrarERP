@@ -91,6 +91,8 @@ The salesperson can save at any step and continue later from the office. Every s
 
 *Decided 27 Nov 2026 (task D.4):* the views sit in **one card beside the editor** (and on the design page) with a **2D plan | 3D | Elevation** switch and a **Full screen** button, so a change shows at once. The 3D orbit is a **dollhouse**: no ceiling, and the walls between the camera and the room are cut low. Colours are **plain palette colours with the look of their material type** (no palette textures; backdrop pictures are the only images). **All six unit finishes** can be changed per unit (backdrop, cabinet, shelf, pillar, glass tint, board); the shop has floor, ceiling and wall finish and **any single wall may have its own finish**. Picks change the 3D at once and are stored with **Save**, like the walls. A new design starts with the **first theme**; older designs without one use neutral colours. **One wall thickness for the shop, 230 mm** to start. Glass follows a new **Glass in 3D** setting on each unit type (Front for wall showcases and niches, Box on top for counters and islands, All round for towers, None for Other), drawn only where the glass height is above 0. The **elevation** shows one wall at a time, picked from a list. The 3D view **works on phones too** (smaller). The status **Shown to customer** comes with D.6.
 
+*Decided 27 Nov 2026 (task D.5):* props are placed on a unit's **levels**: the deck (top of the base), each shelf and each board. The salesperson **fills one level at a time** with **one prop** (a single piece swapped to another prop is the only exception) and a count; the count starts at the prop's *Default per unit*, else the most that fit; the pieces are spread evenly, front row first. Each level's props have their own **body / metal colours** (theme by default) and D.7 counts each colour as its own line. Single pieces are **tapped, dragged, swapped or removed on the wall elevation**; moving one makes that level Manual (each piece's position stored), and "Arrange evenly" makes it Auto again. Props that do not fit, are too tall, stand off the level or sit on a level that no longer exists are **warnings only**. The live **Prop count** (prop + colours) is on the Props tab and the design page. On wall showcases the boards stand at the back, so their props stand on the deck in front of the board; on counters the boards lie on the deck and the props stand on them. In 3D every prop + colours is one instanced mesh per model part; a prop without a model is a grey block.
+
 ## 4. Records
 
 All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the room's first corner.
@@ -134,8 +136,8 @@ All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the 
 |---|---|
 | Unit\*, Prop\* (catalogue product + variant) | |
 | Quantity\* | |
-| Arrangement\* | **Auto** (an even grid on a chosen shelf or board) or **Manual** (a stored x, y, z position and rotation for each piece) |
-| Finish | From the palette. The default comes from the theme and can be changed per placement. |
+| Arrangement\* | **Auto** (an even grid on a chosen shelf or board) or **Manual** (a stored position for each piece: mm across the unit and to the front; the height is the level's; pieces face the front). *Task D.5: the level is the deck, a shelf or a board.* |
+| Finish | Body and metal colours from the palette. The default comes from the theme (Prop body / Prop metal) and can be changed per placement. |
 
 **Extra charge line** (on the quotation, see §7).
 

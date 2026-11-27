@@ -1013,6 +1013,38 @@ Beside the editor, and on the design page, one card switches between **2D plan**
 
 ![Wall elevation](images/site-designs-8-elevation.jpg)
 
+**Props: filling the units**
+
+Open **Edit design** and the **Props** tab (beside *Units*). Props are what Mostrar sells, so their count is what the quotation is made from.
+
+![The Props tab](images/site-designs-11-props.jpg)
+
+- Pick the **Unit** at the top. Its **levels** are listed from the bottom: the **Deck** (the top of the base), each **Shelf** and each **Board**, with the space each one has (width × depth and the height free above it).
+- **Fill a level**: choose a prop, check the count, tap **Fill**. The count starts at the prop's *Default per unit* from the Design library; if that is blank, at the most that fit (shown as *Room for 28*). The props are spread evenly, front row first.
+- **One prop per level.** For busts on one shelf and earring stands on the next, fill each shelf on its own.
+- On a filled level: change the **Count**, **Swap for** another prop (all of them on that level), the bin removes them all, and **Body** and **Metal** pick the props' colours (the first swatch = the theme's prop colours). Props in another colour are counted as a separate line.
+- **Warnings** (in red; you can still save): *Does not fit: 72 on Shelf 1, room for 28*, *Too tall for Shelf 1*, *Some props stand off the shelf*, or *Shelf 3 is not on this unit any more* after a shelf was taken away (move or remove those props).
+- A prop without a 3D model shows *Needs 3D model* and is a grey block of its real size in 3D.
+
+**Single props on the elevation**
+
+On the **Elevation** view (beside the editor), each prop is drawn on its shelf.
+
+![Moving, swapping or removing one prop](images/site-designs-12-elevation-props.jpg)
+
+- **Tap a prop** to pick it (it turns gold). Underneath, **Swap this one for** changes just that piece to another prop, and **Remove this one** takes it away.
+- **Drag a prop** left or right along its shelf, or up or down onto another shelf of the same unit. With a keyboard: pick it, then the arrow keys (left/right 10 mm, up/down a shelf).
+- Once you move, swap or remove a single piece, that level shows *14 placed by hand*. **Arrange evenly** on the Props tab spreads them out again.
+- Counters and islands are not on a wall's elevation: change their props on the Props tab.
+
+![Props in 3D](images/site-designs-13-3d-props.jpg)
+
+**Prop count**
+
+The **Prop count** card (beside the editor and on the design page) adds up every prop in the design, one line per prop and colours, for example *UVI neck bust · H 30 cm, Plain / Plain: 70*. It changes as you type; **Save draft** keeps it. A new revision copies the props too.
+
+![The prop count](images/site-designs-14-prop-count.jpg)
+
 **Revisions**
 - **New revision** copies the walls and openings into the next letter (Rev B, Rev C…) under the same number (SD/0001). The older revision is marked **Superseded** and can no longer be changed; the **Revisions** card links to each one.
 - The Site designs list shows the working revision of each design; pick **All revisions** to see the older ones too.
@@ -1023,4 +1055,4 @@ Beside the editor, and on the design page, one card switches between **2D plan**
 
 | Task | What you will be able to do |
 |---|---|
-| D.5 – D.9 | Sales: props, walk mode and the quotation in the Site designer |
+| D.6 – D.9 | Sales: walk mode, snapshots, the quotation and the PDF sheets in the Site designer |

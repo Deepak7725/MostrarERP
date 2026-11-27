@@ -489,5 +489,86 @@ public class ShopUnit : CompanyEntity
     }
 }
 
+/// <summary>
+/// Props of one kind on one level of a unit (docs/06 §4 Placement, task D.5). Decided 27 Nov 2026 with the owner: a level is
+/// the deck (<see cref="Shelf"/> 0), a shelf (1, 2…) or a board (<see cref="Board"/> 1, 2…); one prop kind per level, except
+/// single pieces swapped to another prop (their own placement on the same level). Auto = an even arrangement worked out by the
+/// screen; Manual = each piece's centre stored in mm in the unit's own frame (x across the width from the unit's centre, z to
+/// the front). Props that do not fit, and levels that no longer exist on the unit, are only warnings (the screen shows them).
+/// </summary>
+public class ShopPlacement : CompanyEntity
+{
+    public const int MaxQuantity = 500;
+    public const int MaxPerUnit = 40;
+
+    public long ShopUnitId { get; private set; }
+
+    public long PropId { get; private set; }
+
+    public int SortOrder { get; private set; }
+
+    /// <summary>0 = the deck (top of the base), 1… = shelf number from the bottom. 0 when on a board.</summary>
+    public int Shelf { get; private set; }
+
+    /// <summary>0 = not on a board, 1… = board number.</summary>
+    public int Board { get; private set; }
+
+    public int Quantity { get; private set; }
+
+    /// <summary>Manual: "x,z;x,z…" (one per piece, mm); null = Auto.</summary>
+    public string? Positions { get; private set; }
+
+    /// <summary>Prop colours (palette); blank = the theme's Prop body / Prop metal.</summary>
+    public long? BodyColourId { get; private set; }
+
+    public long? MetalColourId { get; private set; }
+
+    private ShopPlacement()
+    {
+    }
+
+    public ShopPlacement(long shopUnitId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shopUnitId);
+        ShopUnitId = shopUnitId;
+    }
+
+    public bool IsManual => Positions is not null;
+
+    public void Set(int sortOrder, long propId, int shelf, int board, int quantity, IReadOnlyList<(int X, int Z)>? positions, long? bodyColourId, long? metalColourId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(propId);
+        if (shelf is < 0 or > UnitType.MaxShelves || board is < 0 or > ShopUnit.MaxBoards || (board > 0 && shelf > 0))
+        {
+            throw new ArgumentException("Choose the deck, a shelf or a board.", nameof(shelf));
+        }
+
+        if (quantity is < 1 or > MaxQuantity)
+        {
+            throw new ArgumentException($"Enter 1 to {MaxQuantity} props.", nameof(quantity));
+        }
+
+        if (positions is not null && (positions.Count != quantity || positions.Any(p => Math.Abs(p.X) > DesignRules.MaxMm || Math.Abs(p.Z) > DesignRules.MaxMm)))
+        {
+            throw new ArgumentException("Give one position in mm for every prop.", nameof(positions));
+        }
+
+        (SortOrder, PropId, Shelf, Board, Quantity, BodyColourId, MetalColourId) = (sortOrder, propId, shelf, board, quantity, bodyColourId, metalColourId);
+        Positions = positions is null ? null : string.Join(';', positions.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.X},{p.Z}")));
+    }
+
+    public IReadOnlyList<(int X, int Z)>? PositionList => Positions is null
+        ? null
+        : [.. Positions.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split(',')).Select(p =>
+            (int.Parse(p[0], CultureInfo.InvariantCulture), int.Parse(p[1], CultureInfo.InvariantCulture)))];
+
+    public ShopPlacement CopyTo(long shopUnitId)
+    {
+        var copy = new ShopPlacement(shopUnitId);
+        copy.Set(SortOrder, PropId, Shelf, Board, Quantity, PositionList, BodyColourId, MetalColourId);
+        return copy;
+    }
+}
+
 /// <summary>A unit's backdrop and finishes (task D.4); each blank = the theme's.</summary>
 public readonly record struct UnitFinishes(long? BackdropId, long? CabinetColourId, long? ShelfColourId, long? PillarColourId, long? GlassColourId, long? BoardColourId);

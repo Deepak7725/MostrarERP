@@ -1,4 +1,5 @@
 using FluentValidation;
+using Mostrar.Application.Catalogue;
 using Mostrar.Application.Crm;
 using Mostrar.Application.Exporting;
 using Mostrar.Application.Paging;
@@ -46,7 +47,22 @@ public sealed record ShopUnitDto(
     long Id, long UnitTypeId, string Name, string? Code, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
     IReadOnlyList<int> ShelfHeights, int PillarAfterMm, int FromLeftMm, int XMm, int YMm, int RotationDegrees,
     int BoardCount, int? BoardLengthMm, int? BoardWidthMm,
-    long? BackdropId, long? CabinetColourId, long? ShelfColourId, long? PillarColourId, long? GlassColourId, long? BoardColourId);
+    long? BackdropId, long? CabinetColourId, long? ShelfColourId, long? PillarColourId, long? GlassColourId, long? BoardColourId,
+    IReadOnlyList<ShopPlacementDto> Placements);
+
+/// <summary>A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front.</summary>
+public sealed record PiecePositionDto(int X, int Z);
+
+/// <summary>
+/// Props of one kind on one level of a unit (task D.5): <see cref="Shelf"/> 0 = the deck, 1… = a shelf; <see cref="Board"/> 1… = a board.
+/// <see cref="Positions"/> null = Auto (an even arrangement the screen works out), otherwise one per piece (Manual).
+/// </summary>
+public sealed record ShopPlacementDto(
+    long Id, long PropId, int Shelf, int Board, int Quantity, IReadOnlyList<PiecePositionDto>? Positions, long? BodyColourId, long? MetalColourId);
+
+/// <summary><see cref="Id"/> null = a new placement. Saved in the order sent.</summary>
+public sealed record SaveShopPlacementRequest(
+    long? Id, long PropId, int Shelf, int Board, int Quantity, IReadOnlyList<PiecePositionDto>? Positions = null, long? BodyColourId = null, long? MetalColourId = null);
 
 /// <param name="ColourId">The wall's own finish; null = the shop's (task D.4).</param>
 public sealed record ShopWallDto(long Id, string Name, int LengthMm, int HeightMm, int CornerDegrees, IReadOnlyList<ShopOpeningDto> Openings, IReadOnlyList<ShopUnitDto> Units, long? ColourId);
@@ -92,7 +108,8 @@ public sealed record SaveShopUnitRequest(
     long? Id, long UnitTypeId, string Name, string? Code, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
     IReadOnlyList<int>? ShelfHeights, int PillarAfterMm, int FromLeftMm, int XMm, int YMm, int RotationDegrees,
     int BoardCount, int? BoardLengthMm, int? BoardWidthMm,
-    long? BackdropId = null, long? CabinetColourId = null, long? ShelfColourId = null, long? PillarColourId = null, long? GlassColourId = null, long? BoardColourId = null);
+    long? BackdropId = null, long? CabinetColourId = null, long? ShelfColourId = null, long? PillarColourId = null, long? GlassColourId = null, long? BoardColourId = null,
+    IReadOnlyList<SaveShopPlacementRequest>? Placements = null);
 
 /// <summary><see cref="Id"/> null = a new wall. Walls are saved in the order sent. Removing a wall removes its units.</summary>
 public sealed record SaveShopWallRequest(
@@ -121,9 +138,12 @@ public sealed record ShopDesignActionRequest(int? Version);
 /// <param name="CanAssign">False for people who see only their own designs.</param>
 /// <param name="UnitTypes">All unit types (switched-off ones too, for units that still use them); new units pick active ones.</param>
 /// <param name="Colours">The palette, themes and backdrops the 3D view and the swatch pickers use (switched-off ones too, for designs that still use them).</param>
+/// <param name="Props">The prop library (switched-off ones too, for placements that still use them); new placements pick active ones.</param>
+/// <param name="PropTypes">Names of the prop types (Necklace, Earring…).</param>
 public sealed record ShopDesignOptionsDto(
     IReadOnlyList<OptionDto> People, IReadOnlyList<StatusOptionDto> Statuses, bool CanAssign, IReadOnlyList<UnitTypeDto> UnitTypes,
-    IReadOnlyList<PaletteColourDto> Colours, IReadOnlyList<DesignThemeDto> Themes, IReadOnlyList<BackdropDto> Backdrops);
+    IReadOnlyList<PaletteColourDto> Colours, IReadOnlyList<DesignThemeDto> Themes, IReadOnlyList<BackdropDto> Backdrops,
+    IReadOnlyList<DesignPropDto> Props, IReadOnlyList<ListOptionDto> PropTypes);
 
 public interface IShopDesignService
 {
@@ -222,6 +242,17 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
         RuleFor(x => x.BoardCount).InclusiveBetween(0, ShopUnit.MaxBoards).WithMessage($"Enter 0 to {ShopUnit.MaxBoards} boards.");
         RuleFor(x => x.BoardLengthMm).NotNull().InclusiveBetween(1, 100_000).When(x => x.BoardCount > 0).WithMessage("Enter the board length in mm.");
         RuleFor(x => x.BoardWidthMm).NotNull().InclusiveBetween(1, 100_000).When(x => x.BoardCount > 0).WithMessage("Enter the board width in mm.");
+        RuleFor(x => x.Placements).Must(p => p is null || p.Count <= ShopPlacement.MaxPerUnit)
+            .WithMessage($"A unit holds at most {ShopPlacement.MaxPerUnit} groups of props.");
+        RuleForEach(x => x.Placements).ChildRules(p =>
+        {
+            p.RuleFor(x => x.PropId).GreaterThan(0).WithMessage("Choose the prop.");
+            p.RuleFor(x => x.Shelf).InclusiveBetween(0, UnitType.MaxShelves).WithMessage("Choose the deck, a shelf or a board.");
+            p.RuleFor(x => x.Board).InclusiveBetween(0, ShopUnit.MaxBoards).WithMessage("Choose the deck, a shelf or a board.");
+            p.RuleFor(x => x.Shelf).Equal(0).When(x => x.Board > 0).WithMessage("Choose a shelf or a board, not both.");
+            p.RuleFor(x => x.Quantity).InclusiveBetween(1, ShopPlacement.MaxQuantity).WithMessage($"Enter 1 to {ShopPlacement.MaxQuantity} props.");
+            p.RuleFor(x => x.Positions).Must((x, pos) => pos is null || pos.Count == x.Quantity).WithMessage("Give one position for every prop.");
+        });
     }
 
     private static bool IsShelfList(IReadOnlyList<int> shelves, int space) =>

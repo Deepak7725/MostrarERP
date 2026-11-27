@@ -348,8 +348,12 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
 
     public async Task DeletePropAsync(long id, CancellationToken cancellationToken)
     {
-        // shortcut: props are free to delete until placements (D.5) use them; add a usage check then.
         var prop = await FindPropAsync(id, cancellationToken).ConfigureAwait(false);
+        if (await db.ShopPlacements.AnyAsync(p => p.PropId == id, cancellationToken).ConfigureAwait(false))
+        {
+            throw new BusinessRuleException("Shop designs use this prop, so it cannot be deleted. Switch it off instead.");
+        }
+
         db.DesignProps.Remove(prop);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -556,7 +560,9 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         var units = await db.ShopUnits
             .Select(u => new[] { u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return [.. designs.SelectMany(x => x).Concat(walls).Concat(units.SelectMany(x => x)).OfType<long>()];
+        var props = await db.ShopPlacements.Select(p => new[] { p.BodyColourId, p.MetalColourId })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. designs.SelectMany(x => x).Concat(walls).Concat(units.SelectMany(x => x)).Concat(props.SelectMany(x => x)).OfType<long>()];
     }
 
     private static BackdropDto ToDto(Backdrop b, bool inUse, Dictionary<long, string> names) => new(

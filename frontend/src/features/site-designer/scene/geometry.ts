@@ -138,10 +138,10 @@ export interface SceneUnitShape {
 }
 
 /** Panel thickness (sides, back, top) and glass thickness, in mm. */
-const PANEL = 18
-const GLASS = 6
-const SHELF = 12
-const BOARD = 20
+export const PANEL = 18
+export const GLASS = 6
+export const SHELF = 12
+export const BOARD = 20
 
 /**
  * The boxes a unit is drawn with (decided 27 Nov 2026): a closed base; above it a lined deck; wall-type units (glass
@@ -185,15 +185,26 @@ export function unitParts(u: SceneUnitShape, glass: GlassStyle): PartBox[] {
     if (h > 0 && B + h < H) box('shelf', 0, B + h, wallType ? PANEL / 2 : 0, inner - 4, SHELF, D - (wallType ? PANEL : 2 * GLASS) - 40)
   }
 
-  const n = Math.max(0, Math.min(20, u.boardCount))
   const [L, BW] = [u.boardLengthMm ?? 0, u.boardWidthMm ?? 0]
-  if (n > 0 && L > 0 && BW > 0) {
-    const gap = Math.max(0, (inner - n * L) / (n + 1))
-    for (let k = 0; k < n; k++) {
-      const x = -inner / 2 + gap + L / 2 + k * (L + gap)
-      if (wallType) box('board', x, B + BW / 2, -D / 2 + PANEL + BOARD / 2, L, BW, BOARD)
-      else box('board', x, B + 2 + BOARD / 2, 0, L, BOARD, Math.min(BW, D - 2 * GLASS))
-    }
+  for (const x of boardCentres(u, glass)) {
+    if (wallType) box('board', x, B + BW / 2, -D / 2 + PANEL + BOARD / 2, L, BW, BOARD)
+    else box('board', x, B + 2 + BOARD / 2, 0, L, BOARD, Math.min(BW, D - 2 * GLASS))
   }
   return out
+}
+
+/** Wall-type units (glass Front or None) have a back panel and side panels; the others are open or glass boxes. */
+export const isWallType = (glass: GlassStyle) => glass === 'Front' || glass === 'None'
+
+/** The inside width between the side panels (wall type) or the glass. */
+export const innerWidth = (u: SceneUnitShape, glass: GlassStyle) => u.widthMm - 2 * (isWallType(glass) ? PANEL : GLASS)
+
+/** Centres (mm across the width from the unit's centre) of the unit's boards, spread evenly. */
+export function boardCentres(u: SceneUnitShape, glass: GlassStyle): number[] {
+  const n = Math.max(0, Math.min(20, u.boardCount))
+  const [L, BW] = [u.boardLengthMm ?? 0, u.boardWidthMm ?? 0]
+  if (!(n > 0 && L > 0 && BW > 0)) return []
+  const inner = innerWidth(u, glass)
+  const gap = Math.max(0, (inner - n * L) / (n + 1))
+  return Array.from({ length: n }, (_, k) => -inner / 2 + gap + L / 2 + k * (L + gap))
 }

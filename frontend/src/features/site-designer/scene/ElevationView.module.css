@@ -89,3 +89,47 @@
 .dimSoft {
   fill: var(--ink-3);
 }
+
+/* Props on the elevation (task D.5) */
+.piece,
+.pieceOn {
+  fill: var(--gold-soft);
+  stroke: var(--gold);
+  stroke-width: 0.08em;
+  touch-action: none;
+}
+
+.pieceOn {
+  fill: var(--gold);
+  stroke: var(--focus-ring);
+  stroke-width: 0.2em;
+}
+
+.piece[tabindex],
+.pieceOn[tabindex] {
+  cursor: grab;
+}
+
+.piece:focus-visible,
+.pieceOn:focus-visible {
+  outline: none;
+  stroke: var(--focus-ring);
+  stroke-width: 0.3em;
+}
+
+.pieceBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+}
+
+.pieceName {
+  flex: 1 1 14rem;
+  align-self: center;
+  font-size: var(--text-sm);
+}

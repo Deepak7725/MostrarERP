@@ -377,3 +377,19 @@
     padding-left: 0;
   }
 }
+
+/* Props tab (task D.5) */
+.countInput {
+  width: 6rem;
+}
+
+.countField {
+  width: 6rem;
+}
+
+.propColours {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-2);
+}

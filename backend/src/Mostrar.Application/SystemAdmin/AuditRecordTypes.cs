@@ -58,6 +58,7 @@ public static class AuditRecordTypes
         ("ShopWall", "Shop wall", "Site designs"),
         ("ShopOpening", "Wall opening", "Site designs"),
         ("ShopUnit", "Shop unit", "Site designs"),
+        ("ShopPlacement", "Prop placement", "Site designs"),
     ];
 
     private static readonly Dictionary<string, (string Name, string Module)> ByKey =

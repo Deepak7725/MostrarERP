@@ -1,6 +1,8 @@
 import type { Backdrop, DesignTheme, Material, PaletteColour, Surface, ThemeSlot } from '../../design-library/designLibraryApi'
 import { parseShelves, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
 import type { ShopDesign, ShopUnit } from '../siteDesignsApi'
+import type { Placement } from '../props/props'
+import type { DesignProp } from '../../design-library/designLibraryApi'
 import type { SceneOpening, SceneUnitShape } from './geometry'
 
 // What the 3D view draws and with which colours (task D.4). Decided 27 Nov 2026: plain palette colours with the look of
@@ -12,7 +14,7 @@ export interface Paint {
   material: Material
 }
 
-export type ScenePart = 'wall' | 'floor' | 'ceiling' | 'cabinet' | 'shelf' | 'pillar' | 'glass' | 'board' | 'back'
+export type ScenePart = 'wall' | 'floor' | 'ceiling' | 'cabinet' | 'shelf' | 'pillar' | 'glass' | 'board' | 'back' | 'propBody' | 'propMetal'
 
 /** Stand-in colours when nothing is picked. Scene data for Three.js, not page styling, so not design tokens. */
 const NEUTRAL: Record<ScenePart, Paint> = {
@@ -25,17 +27,21 @@ const NEUTRAL: Record<ScenePart, Paint> = {
   glass: { hex: '#DCEAEE', material: 'Glass' },
   board: { hex: '#E6DFD1', material: 'Velvet' },
   back: { hex: '#ECE5D7', material: 'Velvet' },
+  propBody: { hex: '#E9DFCB', material: 'Velvet' },
+  propMetal: { hex: '#C9A45C', material: 'Metal' },
 }
 
 /** The theme slot each part falls back to. */
 const SLOT: Record<ScenePart, ThemeSlot> = {
-  wall: 'Wall', floor: 'Floor', ceiling: 'Ceiling', cabinet: 'Cabinet', shelf: 'Shelf', pillar: 'Pillar', glass: 'GlassTint', board: 'Board', back: 'BackPanel',
+  wall: 'Wall', floor: 'Floor', ceiling: 'Ceiling', cabinet: 'Cabinet', shelf: 'Shelf', pillar: 'Pillar', glass: 'GlassTint', board: 'Board', back: 'BackPanel', propBody: 'PropBody', propMetal: 'PropMetal',
 }
 
 export interface Library {
   colours: PaletteColour[]
   themes: DesignTheme[]
   backdrops: Backdrop[]
+  /** The prop library (task D.5); sizes and models for the props on units. */
+  props: DesignProp[]
 }
 
 /** Resolves picks to paints for one design's theme. */
@@ -78,6 +84,7 @@ export interface SceneUnit extends SceneUnitShape {
   pillarColourId: number | null
   glassColourId: number | null
   boardColourId: number | null
+  placements: Placement[]
 }
 
 export interface SceneWall {
@@ -119,7 +126,7 @@ const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
 
 const id = (v: number | null | undefined) => v ?? null
 
-function unitFromValues(u: UnitValues): SceneUnit {
+export function unitFromValues(u: UnitValues): SceneUnit {
   return {
     unitTypeId: n(u.unitTypeId),
     name: u.name ?? '',
@@ -144,6 +151,7 @@ function unitFromValues(u: UnitValues): SceneUnit {
     pillarColourId: id(u.pillarColourId),
     glassColourId: id(u.glassColourId),
     boardColourId: id(u.boardColourId),
+    placements: (u.placements ?? []).map((p) => ({ ...p, quantity: n(p.quantity) })),
   }
 }
 

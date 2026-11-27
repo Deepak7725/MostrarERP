@@ -14,7 +14,8 @@ import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import { FloorPlan } from './plan/FloorPlan'
 import { DesignViews } from './scene/DesignViews'
-import { fromDesign } from './scene/look'
+import { fromDesign, type Library } from './scene/look'
+import { PropCount } from './props/PropCount'
 import { mm } from './plan/plan'
 import { planUnits } from './plan/units'
 import {
@@ -90,6 +91,7 @@ export function SiteDesignPage() {
     { id: 'corner', header: 'Corner', align: 'end', cell: (w) => <span className={styles.num}>{w.cornerDegrees}°</span> },
   ]
 
+  const library: Library = { colours: options?.colours ?? [], themes: options?.themes ?? [], backdrops: options?.backdrops ?? [], props: options?.props ?? [] }
   const unitTypes = options?.unitTypes ?? []
   const { layout, shapes } = planUnits(d.walls, d.freeUnits, unitTypes)
   const unitRows = [
@@ -149,9 +151,10 @@ export function SiteDesignPage() {
               <DesignViews
                 plan={<FloorPlan walls={d.walls} units={shapes} />}
                 shop={fromDesign(d)}
-                library={{ colours: options?.colours ?? [], themes: options?.themes ?? [], backdrops: options?.backdrops ?? [] }}
+                library={library}
                 unitTypes={unitTypes}
               />
+              <PropCount placements={[...d.walls.flatMap((w) => w.units), ...d.freeUnits].flatMap((u) => u.placements)} library={library} themeId={d.themeId} />
               <Card>
                 <CardHeader title="Walls" />
                 <CardBody>

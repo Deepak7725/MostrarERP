@@ -104,7 +104,7 @@ describe('look', () => {
     { id: 1, name: 'Navy velvet', code: null, material: 'Velvet', hex: '#1F2A44', usedFor: ['Cabinet'], catalogueOptionId: null, isActive: true, inUse: false, version: 1 },
     { id: 2, name: 'Walnut', code: null, material: 'Wood', hex: '#5C3A21', usedFor: ['Cabinet', 'Floor'], catalogueOptionId: null, isActive: true, inUse: false, version: 1 },
   ]
-  const library: Library = { colours, themes: [{ id: 7, name: 'Gold', picks: { Cabinet: 1 }, backdropId: null, isActive: true, version: 1 }], backdrops: [] }
+  const library: Library = { colours, themes: [{ id: 7, name: 'Gold', picks: { Cabinet: 1 }, backdropId: null, isActive: true, version: 1 }], backdrops: [], props: [] }
 
   it('a unit pick beats the theme, the theme beats the neutral stand-in', () => {
     const look = makeLook(library, 7)

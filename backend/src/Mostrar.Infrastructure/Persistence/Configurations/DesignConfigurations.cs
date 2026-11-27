@@ -155,3 +155,17 @@ internal sealed class ShopUnitConfiguration : IEntityTypeConfiguration<ShopUnit>
         builder.HasIndex(x => x.UnitTypeId);
     }
 }
+
+internal sealed class ShopPlacementConfiguration : IEntityTypeConfiguration<ShopPlacement>
+{
+    public void Configure(EntityTypeBuilder<ShopPlacement> builder)
+    {
+        builder.HasOne<ShopUnit>().WithMany().HasForeignKey(x => x.ShopUnitId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<DesignProp>().WithMany().HasForeignKey(x => x.PropId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.BodyColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.MetalColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.Ignore(x => x.PositionList);
+        builder.HasIndex(x => x.ShopUnitId);
+        builder.HasIndex(x => x.PropId);
+    }
+}
