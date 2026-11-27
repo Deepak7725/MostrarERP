@@ -17,6 +17,7 @@ import { FloorPlan } from './plan/FloorPlan'
 import { DesignViews } from './scene/DesignViews'
 import { fromDesign, type Library } from './scene/look'
 import { PropCount } from './props/PropCount'
+import { PrintSheets } from './PrintSheets'
 import { mm } from './plan/plan'
 import { planUnits } from './plan/units'
 import {
@@ -199,6 +200,7 @@ export function SiteDesignPage() {
                 Open quotation {d.quotation.number}
               </Button>
             )}
+            <PrintSheets id={d.id} />
             {d.canMarkShown && <Button variant="secondary" icon={<Eye />} onClick={() => setShowing(true)}>Mark shown to customer</Button>}
             {d.canRevise && <Button variant="secondary" icon={<CopyPlus />} loading={busy} onClick={() => void revise()}>New revision</Button>}
             {d.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>}

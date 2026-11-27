@@ -83,6 +83,15 @@ public sealed class ShopDesignsController(IShopDesignService designs) : Controll
         return await designs.MarkShownAsync(id, request, cancellationToken);
     }
 
+    /// <summary>A printed sheet of this revision (task D.8): WallElevation, PropLayout or DesignSheet. No prices on any of them.</summary>
+    [HttpGet("{id:long}/sheets/{sheet}")]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.View)]
+    public async Task<FileContentResult> Sheet(long id, ShopDesignSheet sheet, [FromServices] IShopDesignSheets sheets, CancellationToken cancellationToken)
+    {
+        var file = await sheets.PdfAsync(id, sheet, cancellationToken);
+        return File(file.Content, ShopDesignSheetFile.ContentType, file.FileName);
+    }
+
     [HttpDelete("{id:long}")]
     [HasPermission(Permissions.SiteDesigns, PermissionActions.Delete)]
     public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)

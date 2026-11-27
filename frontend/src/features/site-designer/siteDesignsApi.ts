@@ -222,3 +222,8 @@ export const statusName = (options: ShopDesignOptions | undefined, key: string) 
 
 /** "SD/0001 · Rev A" */
 export const designNo = (d: { number: string; revision: string }) => `${d.number} · Rev ${d.revision}`
+
+/** The printed sheets of a revision (task D.8). No prices on any of them. */
+export type DesignSheet = 'WallElevation' | 'PropLayout' | 'DesignSheet'
+
+export const downloadDesignSheet = (id: number, sheet: DesignSheet) => downloadFile(`/api/site-designs/${id}/sheets/${sheet}`)

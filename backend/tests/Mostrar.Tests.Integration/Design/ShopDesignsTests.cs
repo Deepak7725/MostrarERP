@@ -586,6 +586,104 @@ public class ShopDesignsTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.UnprocessableEntity, again.StatusCode);
     }
 
+    /// <summary>
+    /// Task D.8: the three printed sheets of a CMR-like floor (wall A of 12 showcases with 42 mm pillars, W5 with 72 busts,
+    /// counter C29 with 2 boards × 20 props, an Entrance on the front). Anyone who may open the design may print it; a damaged
+    /// snapshot is left out. Set MOSTRAR_SHEETS_DIR to keep the PDFs for a look.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Printed_sheets(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        long bustId, earringId;
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            var rate = new TaxRate(company.CompanyId, 18m, 1, true);
+            var hsn = new HsnCode(company.CompanyId, "9403", "Display fixtures", null);
+            db.TaxRates.Add(rate);
+            db.HsnCodes.Add(hsn);
+            await db.SaveChangesAsync();
+            var items = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == company.CompanyId).ToListAsync();
+            long Id(MasterList list, string name) => items.Single(m => m.List == list && m.Name == name).Id;
+            var product = new Product("UVI-NECK", "Necklace bust", Id(MasterList.ProductCategory, "Necklace bust"), null, Id(MasterList.Unit, "Nos"), hsn.Id, rate.Id, null);
+            SetCompany(product, company.CompanyId);
+            db.Products.Add(product);
+            await db.SaveChangesAsync();
+            var bust = new ProductVariant(product.Id, "H 30 cm", 200, 120, 300, 1000m, null, true);
+            var stand = new ProductVariant(product.Id, "Ear ring stand", 100, 100, 150, 400m, null, true);
+            SetCompany(bust, company.CompanyId);
+            SetCompany(stand, company.CompanyId);
+            db.ProductVariants.AddRange(bust, stand);
+            await db.SaveChangesAsync();
+            await Infrastructure.Design.DesignLibraryDefaults.EnsureAsync(db, default, company.CompanyId);
+            var types = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == company.CompanyId && m.List == MasterList.PropType).ToListAsync();
+            var bustProp = new DesignProp(bust.Id, types.Single(t => t.Name == "Necklace").Id, null);
+            var earringProp = new DesignProp(stand.Id, types.First(t => t.Name != "Necklace").Id, null);
+            SetCompany(bustProp, company.CompanyId);
+            SetCompany(earringProp, company.CompanyId);
+            db.DesignProps.AddRange(bustProp, earringProp);
+            await db.SaveChangesAsync();
+            (bustId, earringId) = (bustProp.Id, earringProp.Id);
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var sales = await SignInAsync(api, company.Salesperson);
+        using var accounts = await SignInAsync(api, company.Accounts);
+        var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
+        var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
+        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
+        var counter = options.UnitTypes.Single(t => t.Name == "Counter");
+        string[] sections = ["VESSELS", "VESSELS", "KOLUSU", "KOLUSU", "SILVER", "IVANA", "IVANA", "GIFT", "RING", "RING", "CASH COUNTER", "CASH COUNTER"];
+        var wallA = Enumerable.Range(0, 12).Select(i => Unit(showcase, $"W{i + 1}", 1490, i < 11 ? 42 : 0) with
+        {
+            Name = sections[i],
+            FromLeftMm = 100 + (i * 1532),
+            Placements = i == 4 ? [new SaveShopPlacementRequest(null, bustId, 1, 0, 72)] : i == 5 ? [new SaveShopPlacementRequest(null, bustId, 0, 0, 4), new SaveShopPlacementRequest(null, earringId, 0, 0, 2)] : [],
+        }).ToList();
+        var c29 = Unit(counter, "C29", 1200, 0) with
+        {
+            XMm = 9000, YMm = 3000, BoardCount = 2, BoardLengthMm = 572, BoardWidthMm = 559,
+            Placements = [new SaveShopPlacementRequest(null, earringId, 0, 1, 20), new SaveShopPlacementRequest(null, earringId, 0, 2, 20)],
+        };
+        var design = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null,
+            [
+                Wall(null, "A", 18760) with { Units = wallA },
+                Wall(null, "B", 6200),
+                Wall(null, "C", 18760),
+                Wall(null, "Front", 6200, new SaveShopOpeningRequest(null, "Entrance", null, 2000, 2000, 0, 2400)),
+            ], null, [c29], options.Themes.Count > 0 ? options.Themes[0].Id : null));
+
+        using (var form = new MultipartFormDataContent())
+        {
+            var png = new ByteArrayContent(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
+            png.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+            form.Add(png, "file", "Snapshot 2.png");
+            using var uploaded = await sales.PostAsync(Uri($"/api/records/shop-design/{design.Id}/attachments"), form);
+            Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, await UploadSnapshotAsync(sales, design.Id)); // not a real picture: left out
+
+        var keep = Environment.GetEnvironmentVariable("MOSTRAR_SHEETS_DIR");
+        foreach (var sheet in new[] { "WallElevation", "PropLayout", "DesignSheet" })
+        {
+            using var response = await accounts.GetAsync(Uri($"/api/site-designs/{design.Id}/sheets/{sheet}"));
+            Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+            Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
+            var pdf = await response.Content.ReadAsByteArrayAsync();
+            Assert.Equal("%PDF"u8.ToArray(), pdf[..4]);
+            if (keep is not null)
+            {
+                Directory.CreateDirectory(keep);
+                await File.WriteAllBytesAsync(Path.Combine(keep, $"{provider}-{sheet}.pdf"), pdf);
+            }
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await sales.GetAsync(Uri($"/api/site-designs/{design.Id}/sheets/Invoice"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync(Uri($"/api/site-designs/{design.Id + 999}/sheets/WallElevation"))).StatusCode);
+    }
+
     private static SaveQuotationLineRequest ToSave(QuotationLineDto l) =>
         new(l.ProductVariantId, l.Description, l.FinishId, l.ColourId, l.Quantity, l.UnitId, l.Rate, l.DiscountPercent, l.TaxRateId, null, l.FromDesign);
 

@@ -1,0 +1,63 @@
+using Mostrar.Domain.Design;
+using static Mostrar.Domain.Design.DesignLayout;
+
+namespace Mostrar.Tests.Unit;
+
+/// <summary>
+/// Task D.8: the printed sheets use a server copy of the screen's layout maths. These cases are the same as the screen's
+/// own tests (frontend site-designer props.test.ts, plan.test.ts), so the PDF puts walls and props where the screen does.
+/// </summary>
+public class DesignLayoutTests
+{
+    private static readonly UnitShape Showcase = new(1200, 2100, 600, 900, 900, [450], 0, null, null);
+
+    [Fact]
+    public void Finds_the_deck_and_shelves_as_the_screen_does()
+    {
+        var levels = Levels(Showcase, GlassStyle.Front);
+        Assert.Equal(new Level(0, 0, -582, 582, -282, 294, 902, 442), levels[0]);
+        Assert.Equal(new Level(1, 0, -580, 580, -262, 280, 1356, 444), levels[1]);
+    }
+
+    [Fact]
+    public void Boards_on_a_counter_are_levels_lying_on_the_deck()
+    {
+        var counter = Showcase with { GlassHeightMm = 300, ShelfHeights = [], BoardCount = 2, BoardLengthMm = 500, BoardWidthMm = 400 };
+        var levels = Levels(counter, GlassStyle.Box);
+        Assert.Equal([0, 1, 2], levels.Select(l => l.BoardNo));
+        Assert.Equal(-531.3, levels[1].X0, 0.1);
+        Assert.Equal(-31.3, levels[1].X1, 0.1);
+        Assert.Equal((-200d, 200d, 922d, 278d), (levels[1].Z0, levels[1].Z1, levels[1].Y, levels[1].Clear));
+    }
+
+    [Fact]
+    public void Spreads_pieces_evenly_front_row_first()
+    {
+        var pieces = Arrange(Levels(Showcase, GlassStyle.Front)[1], 200, 120, 7);
+        Assert.Equal(7, pieces.Count);
+        Assert.Equal(4, pieces.Count(p => p.Z == pieces[0].Z));
+        Assert.True(pieces[0].Z > pieces[6].Z);
+        Assert.Equal([-435, -145, 145, 435], pieces.Take(4).Select(p => p.X));
+    }
+
+    [Fact]
+    public void Traces_the_CMR_rectangle_and_an_L_shape()
+    {
+        var rectangle = TracePlan([(18760, 90), (6200, 90), (18760, 90), (6200, 90)]);
+        Assert.Equal(new Point(18760, 0), rectangle[1]);
+        Assert.Equal(new Point(18760, 6200), rectangle[2]);
+        Assert.Equal(new Point(0, 0), rectangle[4]);
+
+        var corners = WallUnitCorners(rectangle[0], rectangle[1], 100, 1490, 600);
+        Assert.Equal([new(100, 0), new(1590, 0), new(1590, 600), new(100, 600)], corners);
+    }
+
+    [Fact]
+    public void The_dimension_chain_adds_up_to_the_wall()
+    {
+        var chain = DimensionChain(5000, [(100, 1490, 42), (1632, 1490, 0)]);
+        Assert.Equal(
+            [new(ChainKind.Gap, 0, 100), new(ChainKind.Unit, 100, 1590), new(ChainKind.Pillar, 1590, 1632), new(ChainKind.Unit, 1632, 3122), new(ChainKind.Gap, 3122, 5000)],
+            chain);
+    }
+}

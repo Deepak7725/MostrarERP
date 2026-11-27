@@ -1065,7 +1065,7 @@ The **Walk** view (beside 2D plan and 3D) puts you inside the shop at eye height
 
 **Snapshots**
 
-On the design page, **Take snapshot** (shown in the 3D and Walk views) saves a picture of exactly what is on screen to this revision's **Files** tab, named *Snapshot 1.png*, *Snapshot 2.png*… Turn or walk to the view you want, then tap it. The customer design sheet (coming in a later task) uses these pictures. Snapshots are removed like any other file. Accounts can look and walk but cannot take snapshots. Snapshots are taken from the design page, not the editor, so they always show the saved design.
+On the design page, **Take snapshot** (shown in the 3D and Walk views) saves a picture of exactly what is on screen to this revision's **Files** tab, named *Snapshot 1.png*, *Snapshot 2.png*… Turn or walk to the view you want, then tap it. The customer **Design sheet** (see Print below) uses these pictures. Snapshots are removed like any other file. Accounts can look and walk but cannot take snapshots. Snapshots are taken from the design page, not the editor, so they always show the saved design.
 
 **Shown to customer**
 
@@ -1096,6 +1096,24 @@ Make a **New revision**, change it (for example W5 from 72 to 60 busts) and save
 
 ![A quoted revision](images/site-designs-18-quoted.jpg)
 
+**Print**
+
+Tap **Print** on the design page and pick a sheet. It downloads as a PDF of this revision, drawn from the design as it is now. None of the sheets show a price.
+
+- **Wall elevation** (A3 landscape): one strip per wall, every wall drawn to the same scale. It shows each unit with its base, glass and shelves. Each unit's code is at its top, its base and glass heights on the left and its full height on the right. The section names are above, with neighbouring units of the same name sharing one bracket (for example *VESSELS* over W1 and W2). Under the wall is the chain of widths: units, 42 mm pillars and gaps, adding up to the wall's length. Doors and windows are dashed boxes; the Entrance is marked in gold.
+- **Prop layout** (A3 landscape): page 1 is the floor plan of the whole shop with the unit codes. Then comes one row per wall, and a row for the counters and islands. Each unit is drawn from the front, with its props as outlines at their real size, where the Props tab puts them. Under each unit is a label such as *Necklace bust x 18*. A unit whose props all stand on boards shows *NECKLACE · 2 boards x 4 props*. The **product key** at the end lists each prop type with its units, for example *Necklace C12–C14, W1–W5*.
+- **Design sheet** (A4, for the customer): the shop name, floor, design number, revision, date, salesperson and theme. Then every **snapshot** of this revision (newest first), the floor plan, and the **props table** (each prop with its colours and how many, and the total).
+
+Anyone who can open the design can print it.
+
+![The Print box](images/site-designs-19-print.jpg)
+
+![The wall elevation sheet](images/site-designs-20-wall-elevation.jpg)
+
+![The prop layout sheet](images/site-designs-21-prop-layout.jpg)
+
+![The design sheet's props table](images/site-designs-22-design-sheet.jpg)
+
 **Revisions**
 - **New revision** copies the walls and openings into the next letter (Rev B, Rev C…) under the same number (SD/0001). The older revision is marked **Superseded** and can no longer be changed; the **Revisions** card links to each one. A revision can be copied while it is a Draft, after it was shown to the customer, or after it was quoted.
 - The Site designs list shows the working revision of each design; pick **All revisions** to see the older ones too.
@@ -1106,4 +1124,4 @@ Make a **New revision**, change it (for example W5 from 72 to 60 busts) and save
 
 | Task | What you will be able to do |
 |---|---|
-| D.8 – D.9 | Sales: the PDF sheets and sharing in the Site designer |
+| D.9 | Sales: share from the shop (WhatsApp with the quotation, the design sheet and a 3D link) |

@@ -244,6 +244,8 @@ These are made by the app and replace today's AutoCAD drawings. They use the sam
 | **Prop layout** | Each unit drawn from the front with its props, its code, and a label such as "Necklace bust x 48" or "2 boards x 4 props"; the theme name; and a **product key** (category → units). A floor-plan page is included for the whole shop. | `today-prop-layout-cmr.pdf` |
 | **Design sheet** (customer copy) | Cover with the shop name, floor, revision and date; 3D snapshots; the floor plan; totals by prop. **No cost.** | (new) |
 
+Built in task D.8 (owner's answers, 27 Nov 2026): **Print** on the design page offers the three sheets as PDFs of that revision. Props are **simple outlines at their real size** (no pictures). The prop layout is a **floor-plan page, then one row of units per wall and one row of counters and islands**, with the product key at the end (consecutive codes joined, C12–C28). Wall elevation and prop layout are **A3 landscape**; the design sheet is **A4 portrait** with **every snapshot of the revision**, newest first (up to 12). All strips of a sheet share one scale. Neighbouring units with the same name share one section bracket. A label reads "Necklace bust x 18" per prop (up to three lines), or "NECKLACE · 2 boards x 4 props" when every prop is on the boards.
+
 ## 9. Who can do what
 
 | Action | Owner | Salesperson | Accounts |

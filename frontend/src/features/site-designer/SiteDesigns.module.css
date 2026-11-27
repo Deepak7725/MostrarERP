@@ -393,3 +393,31 @@
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: var(--space-2);
 }
+
+/* Print box (task D.8) */
+.sheetList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheetRow {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sheetText {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 480px) {
+  .sheetRow {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+}

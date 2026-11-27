@@ -1,0 +1,47 @@
+import { useState } from 'react'
+import { Printer } from 'lucide-react'
+import { Button, Dialog, useToast } from '../../shared/ui'
+import { downloadDesignSheet, type DesignSheet } from './siteDesignsApi'
+import styles from './SiteDesigns.module.css'
+
+const SHEETS: { sheet: DesignSheet; label: string; text: string }[] = [
+  { sheet: 'WallElevation', label: 'Wall elevation', text: 'A3. Each wall with unit widths, pillars, heights, section names and the entrance.' },
+  { sheet: 'PropLayout', label: 'Prop layout', text: 'A3. Floor plan, each unit with its props and counts, and the product key.' },
+  { sheet: 'DesignSheet', label: 'Design sheet', text: "A4, for the customer. Snapshots, floor plan and prop totals. No prices." },
+]
+
+/** The Print box of a shop design (task D.8): each sheet downloads as a PDF of this revision. */
+export function PrintSheets({ id }: { id: number }) {
+  const [busy, setBusy] = useState<DesignSheet | null>(null)
+  const toast = useToast()
+
+  const print = async (sheet: DesignSheet) => {
+    setBusy(sheet)
+    try {
+      await downloadDesignSheet(id, sheet)
+    } catch {
+      toast({ tone: 'error', title: 'Could not make the PDF. Try again.' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <Dialog
+      title="Print"
+      description="Sheets of this revision, made from the design as it is now."
+      trigger={<Button variant="secondary" icon={<Printer />}>Print</Button>}
+    >
+      <ul className={styles.sheetList}>
+        {SHEETS.map((s) => (
+          <li key={s.sheet} className={styles.sheetRow}>
+            <Button variant="secondary" loading={busy === s.sheet} disabled={busy !== null && busy !== s.sheet} onClick={() => void print(s.sheet)}>
+              {s.label}
+            </Button>
+            <span className={styles.sheetText}>{s.text}</span>
+          </li>
+        ))}
+      </ul>
+    </Dialog>
+  )
+}
