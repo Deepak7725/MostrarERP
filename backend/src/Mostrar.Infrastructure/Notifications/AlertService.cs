@@ -5,6 +5,7 @@ using Mostrar.Application.Notifications;
 using Mostrar.Application.Errors;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Crm;
+using Mostrar.Domain.Production;
 using Mostrar.Domain.Sales;
 using Mostrar.Domain.Workflow;
 using Mostrar.Infrastructure.Persistence;
@@ -20,7 +21,10 @@ internal sealed class AlertService(AppDbContext db, ICurrentUser user, IClock cl
 {
     private const int ListMax = 50;
 
-    private static readonly AlertKind[] Built = [AlertKind.FollowUpDue, AlertKind.QuoteExpiring, AlertKind.DesignWaiting];
+    private static readonly AlertKind[] Built = [AlertKind.FollowUpDue, AlertKind.QuoteExpiring, AlertKind.DesignWaiting, AlertKind.JobLate, AlertKind.DeliveryAtRisk];
+
+    /// <summary>Orders whose goods are still being made (Ready means every job is packed; hold and cancel are not chased).</summary>
+    private static readonly SalesOrderStatus[] InMaking = [SalesOrderStatus.Confirmed, SalesOrderStatus.InProduction];
 
     private sealed record Wanted(long UserId, AlertKind Kind, string RecordType, long RecordId, string Text, string Path);
 
@@ -90,6 +94,8 @@ internal sealed class AlertService(AppDbContext db, ICurrentUser user, IClock cl
             {
                 AlertKind.FollowUpDue => await FollowUpsAsync(today, cancellationToken).ConfigureAwait(false),
                 AlertKind.QuoteExpiring => await QuotesAsync(today, rule.Days ?? 0, cancellationToken).ConfigureAwait(false),
+                AlertKind.JobLate => await LateJobsAsync(cancellationToken).ConfigureAwait(false),
+                AlertKind.DeliveryAtRisk => await AtRiskOrdersAsync(today, rule.Days ?? 0, cancellationToken).ConfigureAwait(false),
                 _ => await DesignsAsync(today, rule.Days ?? 0, cancellationToken).ConfigureAwait(false),
             };
             if (raised.Count == 0)
@@ -181,6 +187,44 @@ internal sealed class AlertService(AppDbContext db, ICurrentUser user, IClock cl
             return ("design", d.Id, q.AssignedToId,
                 $"{d.QuotationNumber} Rev {d.Revision}: no answer for {Days(today.DayNumber - d.SentOn.DayNumber)}", $"/quotations/{q.Id}");
         }).ToList();
+    }
+
+    /// <summary>Jobs that show the Late badge on the board (same <see cref="JobCard.IsLate"/> rule).</summary>
+    private async Task<List<(string Type, long Id, long? Responsible, string Text, string Path)>> LateJobsAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.UtcNow;
+        var jobs = await db.JobCards.AsNoTracking()
+            .Where(j => (j.Status == JobCardStatus.Open || j.Status == JobCardStatus.InProduction || j.Status == JobCardStatus.QC || j.Status == JobCardStatus.Rework)
+                && db.SalesOrders.Any(o => o.Id == j.SalesOrderId && InMaking.Contains(o.Status)))
+            .Select(j => new { j.Id, j.AssignedToId, j.Number, j.Title, j.Status, j.TargetDate })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (jobs.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = jobs.Select(j => j.Id).ToList();
+        var stages = (await db.JobCardStages.AsNoTracking().Where(s => ids.Contains(s.JobCardId)).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .GroupBy(s => s.JobCardId).ToDictionary(g => g.Key, g => (IReadOnlyList<JobCardStage>)[.. g.OrderBy(s => s.SortOrder).ThenBy(s => s.Id)]);
+        return jobs.Where(j => stages.TryGetValue(j.Id, out var own) && JobCard.IsLate(j.Status, own, j.TargetDate, now))
+            .Select(j => ("job-card", j.Id, j.AssignedToId, $"{j.Number} {j.Title}: running late", $"/job-cards/{j.Id}")).ToList();
+    }
+
+    /// <summary>Orders whose promised date is within <paramref name="days"/> (or past) while a job card is not yet packed.</summary>
+    private async Task<List<(string Type, long Id, long? Responsible, string Text, string Path)>> AtRiskOrdersAsync(DateOnly today, int days, CancellationToken cancellationToken)
+    {
+        var last = today.AddDays(days);
+        var orders = await db.SalesOrders.AsNoTracking()
+            .Where(o => InMaking.Contains(o.Status) && o.PromisedDate <= last
+                && db.JobCards.Any(j => j.SalesOrderId == o.Id && j.Status != JobCardStatus.Packed && j.Status != JobCardStatus.Done))
+            .Select(o => new { o.Id, o.AssignedToId, o.Number, o.PromisedDate })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return orders.ConvertAll(o =>
+        {
+            var left = o.PromisedDate.DayNumber - today.DayNumber;
+            var when = left switch { 0 => "promised today", < 0 => $"promised date passed {Days(-left)} ago", _ => $"promised in {Days(left)}" };
+            return ("order", o.Id, o.AssignedToId, $"{o.Number}: {when}, work still to do", $"/orders/{o.Id}");
+        });
     }
 
     private static string Days(int n) => n == 1 ? "1 day" : $"{n} days";

@@ -401,8 +401,8 @@ The **bell** in the top bar shows what needs you. A red number is how many alert
 - Click the bell to see your alerts, newest first. Click one to open that lead or quotation; it is marked read.
 - **Mark all read** clears the number.
 - The app checks **once an hour** (and when the server starts), so a new alert can take up to an hour to appear.
-- Alerts today: **Follow-up due** (on the date, then "2 days late", "3 days late"… in the same line, which turns unread again each day), **Quote expiring** (the number of days before the end that you set in Settings → Notifications) and **Design waiting for approval** (a design sent with no answer for the set number of days).
-- An alert **goes away by itself** when the work is done: the follow-up is logged and moved on, the quotation is answered or expired, the design is approved or changes are asked.
+- Alerts today: **Follow-up due** (on the date, then "2 days late", "3 days late"… in the same line, which turns unread again each day), **Quote expiring** (the number of days before the end that you set in Settings → Notifications) and **Design waiting for approval** (a design sent with no answer for the set number of days). Production adds two more: **Job late** (a job that shows the Late badge on the production board; goes to the Owner) and **Delivery date at risk** (an order whose promised date is within the set number of days, or already passed, while a job card is not yet Packed; goes to the Owner and the order's salesperson; the line shows the days left and changes daily). Orders on hold or cancelled are not chased.
+- An alert **goes away by itself** when the work is done: the follow-up is logged and moved on, the quotation is answered or expired, the design is approved or changes are asked, the job is back on time or packed.
 - Who gets it follows **Settings → Notifications**: the person responsible, and any roles or named people ticked there. Switch an alert off there and it stops, and open ones go away.
 - On a phone the bell opens a panel across the screen, the same way.
 

@@ -2,14 +2,18 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Mostrar.Application.Auth;
 using Mostrar.Application.Crm;
+using Mostrar.Application.Notifications;
 using Mostrar.Application.Paging;
 using Mostrar.Application.Production;
 using Mostrar.Application.Sales;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Masters;
+using Mostrar.Domain.Production;
+using Mostrar.Infrastructure.Jobs;
 using Mostrar.Infrastructure.Persistence;
 using Mostrar.Infrastructure.Settings;
 using Mostrar.Tests.Integration.Auth;
@@ -181,6 +185,52 @@ public class JobCardsTests(DatabasesFixture databases)
         Assert.Equal("Packed", card.Status);
         Assert.Equal("Ready", (await OrderGetAsync(owner, order.Id)).Status);
     }
+
+    /// <summary>Task 2.5 "Done when": Job late and Delivery date at risk reach the Owner, and clear by themselves once the work is packed.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Late_jobs_and_orders_at_risk_reach_the_bell_and_clear_when_packed(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        var order = await OrderAsync(owner, s, (await CustomerAsync(owner, "Ruby Jewellers")).Id);
+        var card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, "/api/job-cards",
+            new CreateJobCardRequest(order.Id, "Counter 1", Today.AddDays(10), null, [new("Main base", "86.4 × 40.4 × 1", 1, null, null, null)]));
+
+        // Plenty of time (target in 10 days, promised in 30): nothing in the bell.
+        await RefreshAsync(api, s);
+        Assert.Empty((await BellAsync(owner)).Items);
+
+        // Target 1 day away with 3 planned days to go: Late. Promised date 2 days away: at risk (rule is 3 days before).
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.JobCards.IgnoreQueryFilters().Where(j => j.CompanyId == s.Company.CompanyId).ExecuteUpdateAsync(u => u.SetProperty(j => j.TargetDate, Today.AddDays(1)));
+            await db.SalesOrders.IgnoreQueryFilters().Where(o => o.CompanyId == s.Company.CompanyId).ExecuteUpdateAsync(u => u.SetProperty(o => o.PromisedDate, Today.AddDays(2)));
+        }
+
+        await RefreshAsync(api, s);
+        var items = (await BellAsync(owner)).Items;
+        Assert.Contains(items, a => a.Kind == "JobLate" && a.Text == $"{card.Number} Counter 1: running late" && a.Path == $"/job-cards/{card.Id}");
+        Assert.Contains(items, a => a.Kind == "DeliveryAtRisk" && a.Text == $"{order.Number}: promised in 2 days, work still to do" && a.Path == $"/orders/{order.Id}");
+
+        // Packed: the job is no longer late and no work remains, so both alerts clear.
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.JobCards.IgnoreQueryFilters().Where(j => j.CompanyId == s.Company.CompanyId).ExecuteUpdateAsync(u => u.SetProperty(j => j.Status, JobCardStatus.Packed));
+        }
+
+        await RefreshAsync(api, s);
+        Assert.Empty((await BellAsync(owner)).Items);
+    }
+
+    private static async Task RefreshAsync(WebApplicationFactory<Program> api, Setup s)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<JobCompany>().CompanyId = s.Company.CompanyId;
+        await scope.ServiceProvider.GetRequiredService<IAlertService>().RefreshAsync(CancellationToken.None);
+    }
+
+    private static Task<MyAlertsDto> BellAsync(HttpClient client) => client.GetFromJsonAsync<MyAlertsDto>(Uri("/api/alerts"))!;
 
     // ---- helpers ----
 
