@@ -131,6 +131,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Domain.Sales.Receipt> Receipts => Set<Domain.Sales.Receipt>();
 
+    public DbSet<Domain.Sales.Invoice> Invoices => Set<Domain.Sales.Invoice>();
+
+    public DbSet<Domain.Sales.InvoiceLine> InvoiceLines => Set<Domain.Sales.InvoiceLine>();
+
+    public DbSet<Domain.Sales.InvoiceAdvance> InvoiceAdvances => Set<Domain.Sales.InvoiceAdvance>();
+
     public DbSet<Domain.Sales.QuotationDesign> QuotationDesigns => Set<Domain.Sales.QuotationDesign>();
 
     public DbSet<Domain.Production.JobCard> JobCards => Set<Domain.Production.JobCard>();

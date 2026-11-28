@@ -1172,6 +1172,7 @@ The lines and totals are copied from the quotation and do not change afterwards.
 - The status follows the job cards by itself: the first job started makes the order **In production**; when every job card is **Packed** it becomes **Ready** (and back to In production if the Owner moves a job back).
 - **Cancel order** asks for a reason, which stays on the order. If money has been received on the order, it also asks what happens to it (see chapter 20). A cancelled order cannot be changed.
 - **Receive payment** and the **Receipts** tab are described in chapter 20.
+- **Make invoice** and the **Invoices** tab are described in chapter 27. An order with a raised invoice cannot be cancelled until its invoices are cancelled.
 
 ![A cancelled order](images/orders-4-cancelled.jpg)
 
@@ -1201,7 +1202,7 @@ The total received on an order **cannot go above the order total**. The box tell
 
 ### A wrong receipt
 
-A receipt is never edited. The **Owner** can **Cancel** it with a reason: it stays in the list, marked **Cancelled**, and no longer counts as received. To correct an amount, cancel the wrong receipt and save a new one. Accounts can record receipts but cannot cancel them (the Owner can change this in Settings → Roles & permissions, with the Delete right on Receipts).
+A receipt is never edited. The **Owner** can **Cancel** it with a reason: it stays in the list, marked **Cancelled**, and no longer counts as received. To correct an amount, cancel the wrong receipt and save a new one. Accounts can record receipts but cannot cancel them (the Owner can change this in Settings → Roles & permissions, with the Delete right on Receipts). A receipt whose money was taken off an invoice cannot be cancelled until that invoice is cancelled.
 
 ### Cancelling an order that has receipts
 
@@ -1540,6 +1541,67 @@ The Materials tab shows each material as a small card; the boxes fit the screen.
 - **Issue and return** need the **Edit** right on the **Materials** row of Settings → Roles & permissions. At the start only the Owner has it.
 - Anyone who can open the job card sees its Materials tab; costs only with See cost.
 - **Adjust stock** is for the **Owner** only.
+
+## 27. Invoices
+
+**Menu → Finance → Invoices.** GST tax invoices. An invoice is always made **from an order**, so its lines, rates, discounts and GST rates are the order's. You can bill an order **in parts** (for example the busts now and the counter next week).
+
+![The Invoices list](images/invoices-1-list.jpg)
+
+### Make an invoice
+
+1. Open the order and click **Make invoice**. The button shows only while something on the order is still left to bill, and not on a cancelled order or an order on hold.
+
+   ![Make invoice on the order](images/invoices-2-make.jpg)
+
+2. A **Draft** opens with every line still left to bill, at the full quantity left. A Draft has **no number yet**.
+3. Check the **Invoice date** (today; it can be earlier, never later) and the **Place of supply** (from the order). Same state as yours gives **CGST + SGST**; another state gives **IGST**.
+4. Change a line's **Qty** to bill less now. **0** leaves the line for a later invoice. You cannot bill more than is left; the line says "2 of 4 left to bill".
+5. A line without an **HSN/SAC** code on the order (usually a charge such as installation or transport) shows a box marked **Needed**. Type the code (for example 9987 for installation).
+6. Click **Save draft**. Amounts and totals are worked out again when you save.
+
+![A Draft invoice: the installation line needs its HSN/SAC code](images/invoices-3-draft.jpg)
+
+The **due date** is the invoice date plus the customer's payment terms (Customers → Payment terms).
+
+### Raise the invoice
+
+Click **Raise invoice** and confirm. Then:
+
+- it gets the **next invoice number** (INV/0001, INV/0002…). Deleted drafts never use a number, so the numbers have no gaps;
+- **advance** received on the order (chapter 20) is taken off, oldest receipt first, up to the invoice total. One advance can be shared over several invoices;
+- the status becomes **Raised**, or **Part paid** when the advance covers part of it, or **Paid** when the advance covers all of it;
+- a raised invoice **can no longer be changed**.
+
+Raise is refused while a line has no HSN/SAC code, or when another invoice of the same order was raised meanwhile and the quantity is no longer left.
+
+![A raised invoice with the advance taken off](images/invoices-4-raised.jpg)
+
+### Print (PDF)
+
+Click **PDF** and choose the copy: **Original** (for the customer), **Duplicate** (for the transporter) or **Triplicate** (for your file). The print follows our sample tax invoice: your logo, address, GSTIN and PAN; bill to and ship to; the items with HSN, discount and GST; amount in words; an **HSN summary**; the advance and the **balance due**; your printed bank account (Settings → Company) and, when that account has a **UPI ID**, a **QR code** the customer scans to pay the balance. A Draft prints with a DRAFT mark and a cancelled invoice with a CANCELLED mark.
+
+![The printed tax invoice](images/invoices-5-print.jpg)
+
+### Cancel or delete
+
+- A **Draft** made by mistake: **Delete draft**. Nothing is lost; the order's lines are free to bill again.
+- A **raised** invoice is never edited. To correct it, **Cancel invoice** with a reason. The number stays used and the invoice stays in the list as **Cancelled**; the advance taken off goes back to the order, and its lines are free to bill again on a new invoice. (Once payments are recorded against invoices, in the next task, an invoice with a payment cannot be cancelled; a credit note will be used instead.)
+- While an invoice is raised, its order and the advance receipts used on it cannot be cancelled.
+
+### Finding invoices
+
+The list searches by invoice number, customer or order, filters by status and date, and **Export** gives an Excel file. The order's **Invoices** tab lists the invoices of that order. The top-bar search also finds invoices.
+
+### On a phone
+
+The details and totals stack under each other and the lines become small cards. No page scrolls sideways.
+
+![An invoice on a phone](images/invoices-6-phone.jpg)
+
+### Who can do what
+
+At the start the **Owner** and **Accounts** make, raise, cancel and print invoices. A **Salesperson** sees only the invoices of their own orders. Change this in Settings → Roles & permissions (row **Invoices**: Create = Make invoice, Edit = change a Draft and Raise, Delete = delete a Draft or cancel an invoice, Print = PDF).
 
 ## Coming next (added here as each task is built)
 

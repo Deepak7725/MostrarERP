@@ -1,0 +1,123 @@
+import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
+import type { BadgeVariant } from '../../shared/ui'
+import type { Paged } from '../settings/settingsApi'
+
+// API types for Invoices (task 4.1). Same shapes as Application/Sales/InvoiceContracts.cs.
+
+export type InvoiceStatus = 'Draft' | 'Raised' | 'PartPaid' | 'Paid' | 'Cancelled'
+
+export interface InvoiceListItem {
+  id: number
+  /** Blank on a Draft (the number is given at Raise). */
+  number: string | null
+  invoiceDate: string
+  dueDate: string
+  customerName: string
+  orderNumber: string
+  grandTotal: number
+  balance: number
+  status: InvoiceStatus
+}
+
+export interface InvoiceLine {
+  salesOrderLineId: number
+  isCharge: boolean
+  description: string
+  details: string | null
+  unit: string | null
+  hsnCode: string | null
+  /** False: the order line has no HSN, so it can be typed on the Draft. */
+  hsnFromOrder: boolean
+  ordered: number
+  /** Ordered − billed on other raised invoices. */
+  leftToBill: number
+  /** 0 on a Draft = not billed now. */
+  quantity: number
+  rate: number
+  discountPercent: number
+  gstPercent: number
+  taxable: number
+  gst: number
+  amount: number
+}
+
+export interface InvoiceTotals {
+  isInterState: boolean
+  taxable: number
+  cgst: number
+  sgst: number
+  igst: number
+  roundOff: number
+  grandTotal: number
+  amountInWords: string
+}
+
+export interface Invoice {
+  id: number
+  number: string | null
+  invoiceDate: string
+  dueDate: string
+  customerId: number
+  customerName: string
+  customerGstin: string | null
+  orderId: number
+  orderNumber: string
+  shipTo: string | null
+  placeOfSupply: string
+  sellerStateCode: string
+  status: InvoiceStatus
+  cancelReason: string | null
+  lines: InvoiceLine[]
+  totals: InvoiceTotals
+  advances: { receiptId: number; receiptNumber: string; receiptDate: string; amount: number }[]
+  /** On a Draft: advance on the order not used by another invoice (taken off at Raise). */
+  advanceAvailable: number
+  advanceAdjusted: number
+  balance: number
+  canEdit: boolean
+  canRaise: boolean
+  canCancel: boolean
+  canDelete: boolean
+  version: number
+}
+
+export interface InvoiceInput {
+  invoiceDate: string
+  placeOfSupply: string
+  lines: { salesOrderLineId: number; quantity: number; hsnCode: string | null }[]
+  version: number
+}
+
+export interface InvoiceListQuery {
+  sort: string
+  search: string
+  status: string
+  from: string
+  to: string
+  orderId?: string
+}
+
+export interface StatusOption { key: string; name: string }
+
+export type InvoiceCopy = 'original' | 'duplicate' | 'triplicate'
+
+export const INVOICES_KEY = ['invoices'] as const
+export const INVOICE_STATUSES_KEY = ['invoices', 'statuses'] as const
+export const invoiceKey = (id: number) => ['invoices', 'one', id] as const
+
+export const getInvoices = (q: InvoiceListQuery & { page: number; pageSize: number }, signal?: AbortSignal) =>
+  apiFetch<Paged<InvoiceListItem>>(`/api/invoices?${queryString({ ...q })}`, { signal })
+export const exportInvoices = (q: InvoiceListQuery, columns: string[]) =>
+  downloadFile(`/api/invoices/export?${queryString({ ...q, columns: columns.join(',') })}`)
+export const getInvoiceStatuses = (signal?: AbortSignal) => apiFetch<StatusOption[]>('/api/invoices/statuses', { signal })
+export const getInvoice = (id: number, signal?: AbortSignal) => apiFetch<Invoice>(`/api/invoices/${id}`, { signal })
+export const createInvoice = (orderId: number) => apiFetch<Invoice>('/api/invoices', { body: { orderId } })
+export const updateInvoice = (id: number, input: InvoiceInput) => apiFetch<Invoice>(`/api/invoices/${id}`, { method: 'PUT', body: input })
+export const raiseInvoice = (id: number, version: number) => apiFetch<Invoice>(`/api/invoices/${id}/raise`, { body: { version } })
+export const cancelInvoice = (id: number, reason: string, version: number) => apiFetch<Invoice>(`/api/invoices/${id}/cancel`, { body: { reason, version } })
+export const deleteInvoice = (id: number) => apiFetch<void>(`/api/invoices/${id}`, { method: 'DELETE' })
+export const downloadInvoicePdf = (id: number, copy: InvoiceCopy) => downloadFile(`/api/invoices/${id}/pdf?copy=${copy}`)
+
+export const INVOICE_BADGE: Record<InvoiceStatus, BadgeVariant> = { Draft: 'neutral', Raised: 'accent', PartPaid: 'warn', Paid: 'ok', Cancelled: 'bad' }
+
+export const invoiceStatusName = (statuses: StatusOption[] | undefined, key: string) => statuses?.find((s) => s.key === key)?.name ?? key

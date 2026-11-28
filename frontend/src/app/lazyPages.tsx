@@ -378,3 +378,10 @@ export const GoodsReceiptsRoute = () => wrap(<GoodsReceipts />)
 export const GoodsReceiptRoute = () => wrap(<GoodsReceiptPage />)
 export const GoodsReceiptFormRoute = () => wrap(<GoodsReceiptForm />)
 export const PurchaseOrderFormRoute = () => wrap(<PurchaseOrderForm />)
+
+/** Invoices (task 4.1): list and one invoice (made from an order), each loaded when opened. */
+const Invoices = lazy(() => import('../features/invoices/InvoicesPage').then((m) => ({ default: m.InvoicesPage })))
+const InvoicePage = lazy(() => import('../features/invoices/InvoicePage').then((m) => ({ default: m.InvoicePage })))
+
+export const InvoicesRoute = () => wrap(<Invoices />)
+export const InvoiceRoute = () => wrap(<InvoicePage />)

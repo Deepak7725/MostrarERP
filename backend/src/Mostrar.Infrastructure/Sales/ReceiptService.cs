@@ -242,6 +242,16 @@ internal sealed class ReceiptService(
             throw new BusinessRuleException("The order is cancelled: its money was already settled as a refund or customer credit.");
         }
 
+        var adjustedOn = await (
+                from a in db.InvoiceAdvances
+                join i in db.Invoices on a.InvoiceId equals i.Id
+                where a.ReceiptId == id
+                select i.Number).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (adjustedOn is not null)
+        {
+            throw new BusinessRuleException($"This receipt is adjusted on invoice {adjustedOn}. Cancel that invoice first.");
+        }
+
         var reason = request.Reason!.Trim();
         DomainRules.Apply(() => receipt.Cancel(reason));
         activity.Add(SalesOrder.RecordKey, receipt.SalesOrderId, ActivityKind.Note, $"Receipt {receipt.Number} of ₹{Money(receipt.Amount)} cancelled ({reason}).");

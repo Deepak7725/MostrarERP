@@ -135,7 +135,7 @@ Goal: GST invoicing, collections and the owner's dashboard.
 
 | ✓ | ID | Task | Spec | Needs | Size | Done when |
 |---|---|---|---|---|---|---|
-| [ ] | 4.1 | **Invoices**: from the order (partial allowed), place of supply, advance adjustment, GST print with HSN summary and UPI QR, cancel rules | Spec §10 | Phase 2, 1.7 | L | A Kerala customer's invoice shows IGST and a Tamil Nadu one shows CGST + SGST; the print matches [samples/invoice.pdf](samples/invoice.pdf); a raised invoice cannot be edited |
+| [x] | 4.1 | **Invoices**: from the order (partial allowed), place of supply, advance adjustment, GST print with HSN summary and UPI QR, cancel rules. *Built 28 Nov 2026: Draft edited in place (quantity and missing HSN only), number at Raise, advance adjusted oldest first, Original/Duplicate/Triplicate print with UPI QR, cancel gives the advance back.* | Spec §10 | Phase 2, 1.7 | L | A Kerala customer's invoice shows IGST and a Tamil Nadu one shows CGST + SGST; the print matches [samples/invoice.pdf](samples/invoice.pdf); a raised invoice cannot be edited |
 | [ ] | 4.2 | **Collections**: allocate receipts to invoices, customer credit, credit notes, outstanding with ageing, WhatsApp payment reminder | Spec §10 | 4.1 | M | Ageing buckets are correct in tests; over-allocation is blocked; a credit note reduces the balance |
 | [ ] | 4.3 | **Payables & expenses**: supplier bills (from GRN), supplier payments, payables ageing, expenses | Spec §10 | 3.3 | M | Bills link to GRNs; payables ageing is correct |
 | [ ] | 4.4 | **Dashboards**: Owner, Salesperson and Accounts | Spec §11 | 4.2 | M | Each role sees its own dashboard; the numbers match the underlying lists |

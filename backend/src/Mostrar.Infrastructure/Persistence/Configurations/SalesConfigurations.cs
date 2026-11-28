@@ -117,6 +117,57 @@ internal sealed class ReceiptConfiguration : IEntityTypeConfiguration<Receipt>
     }
 }
 
+// Invoices (task 4.1). Number is blank while Draft; the unique index skips blanks on both databases.
+internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
+{
+    public void Configure(EntityTypeBuilder<Invoice> builder)
+    {
+        builder.Property(x => x.Number).HasMaxLength(Invoice.NumberMaxLength);
+        builder.Property(x => x.PlaceOfSupply).HasMaxLength(2).IsRequired();
+        builder.Property(x => x.SellerStateCode).HasMaxLength(2).IsRequired();
+        builder.Property(x => x.CancelReason).HasMaxLength(Invoice.ReasonMaxLength);
+        builder.Ignore(x => x.Balance);
+
+        builder.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CustomerShowroom>().WithMany().HasForeignKey(x => x.ShowroomId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.AssignedToId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+        builder.HasIndex(x => x.SalesOrderId);
+        builder.HasIndex(x => x.CustomerId);
+        builder.HasIndex(x => x.InvoiceDate);
+    }
+}
+
+internal sealed class InvoiceLineConfiguration : IEntityTypeConfiguration<InvoiceLine>
+{
+    public void Configure(EntityTypeBuilder<InvoiceLine> builder)
+    {
+        builder.Property(x => x.HsnCode).HasMaxLength(InvoiceLine.HsnMaxLength);
+        builder.Property(x => x.Quantity).HasPrecision(18, 3);
+        builder.Property(x => x.GstPercent).HasPrecision(9, 4);
+
+        builder.HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SalesOrderLine>().WithMany().HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.InvoiceId);
+        builder.HasIndex(x => x.SalesOrderLineId);
+    }
+}
+
+internal sealed class InvoiceAdvanceConfiguration : IEntityTypeConfiguration<InvoiceAdvance>
+{
+    public void Configure(EntityTypeBuilder<InvoiceAdvance> builder)
+    {
+        builder.Property(x => x.Amount).HasPrecision(18, 2);
+        builder.HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Receipt>().WithMany().HasForeignKey(x => x.ReceiptId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.InvoiceId);
+        builder.HasIndex(x => x.ReceiptId);
+    }
+}
+
 internal sealed class QuotationDesignConfiguration:IEntityTypeConfiguration<QuotationDesign>
 {
     public void Configure(EntityTypeBuilder<QuotationDesign> builder)

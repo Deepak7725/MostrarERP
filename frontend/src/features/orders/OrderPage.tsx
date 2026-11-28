@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ClipboardList, IndianRupee, Pause, Pencil, Play, X } from 'lucide-react'
+import { ClipboardList, FileText, IndianRupee, Pause, Pencil, Play, X } from 'lucide-react'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, DetailLayout, Dialog, Field, Input, KeyValueList, Notice, PageHeader, Select,
   StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
@@ -12,6 +12,8 @@ import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPa
 import { recordKey } from '../../shared/records/recordsApi'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
+import { createInvoice, INVOICES_KEY } from '../invoices/invoicesApi'
+import { InvoicesPanel } from '../invoices/InvoicesPage'
 import { JobCardsPanel } from '../job-cards/JobCardsPanel'
 import { ReceiveDialog } from '../receipts/ReceiptDialogs'
 import { ReceiptsPanel } from '../receipts/ReceiptsPanel'
@@ -40,6 +42,8 @@ export function OrderPage() {
   const canReceive = usePermission(SCREENS.receipts, 'create')
   const canSeeJobCards = usePermission(SCREENS.jobCards, 'view')
   const canMakeJobCard = usePermission(SCREENS.jobCards, 'create')
+  const canSeeInvoices = usePermission(SCREENS.invoices, 'view')
+  const [invoicing, setInvoicing] = useState(false)
   const navigate = useNavigate()
   const { data: o, isError } = useQuery({ queryKey: orderKey(id), queryFn: ({ signal }) => getOrder(id, signal) })
   const { data: options } = useQuery({ queryKey: ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getOrderOptions(signal) })
@@ -71,6 +75,19 @@ export function OrderPage() {
       toast({ tone: 'error', title: saveProblem(err, 'order').message ?? 'Could not do that. Try again.' })
     } finally {
       setBusy(null)
+    }
+  }
+
+  const makeInvoice = async () => {
+    setInvoicing(true)
+    try {
+      const draft = await createInvoice(o.id)
+      await queryClient.invalidateQueries({ queryKey: INVOICES_KEY })
+      void navigate(`/invoices/${draft.id}`)
+    } catch (err) {
+      toast({ tone: 'error', title: saveProblem(err, 'order').message ?? 'Could not make the invoice. Try again.' })
+    } finally {
+      setInvoicing(false)
     }
   }
 
@@ -109,6 +126,7 @@ export function OrderPage() {
         description={o.customerName}
         actions={
           <>
+            {o.canInvoice && <Button variant="secondary" icon={<FileText />} loading={invoicing} onClick={() => void makeInvoice()}>Make invoice</Button>}
             {canTakePayment && <Button variant="secondary" icon={<IndianRupee />} onClick={() => setDialog('receive')}>Receive payment</Button>}
             {canMakeCard && <Button variant="secondary" icon={<ClipboardList />} onClick={() => void navigate(`/job-cards/new?orderId=${o.id}`)}>Make job card</Button>}
             {o.canHold && <Button variant="secondary" icon={<Pause />} loading={busy === 'hold'} onClick={() => void act('hold', 'Order put on hold')}>Hold</Button>}
@@ -132,6 +150,7 @@ export function OrderPage() {
                     <TabsTrigger value="design">Design</TabsTrigger>
                     {canSeeJobCards && <TabsTrigger value="job-cards">Job cards</TabsTrigger>}
                     {canSeeReceipts && <TabsTrigger value="receipts">Receipts</TabsTrigger>}
+                    {canSeeInvoices && <TabsTrigger value="invoices">Invoices</TabsTrigger>}
                     <TabsTrigger value="activity">Activity</TabsTrigger>
                     <TabsTrigger value="files">Attachments</TabsTrigger>
                   </TabsList>
@@ -159,6 +178,11 @@ export function OrderPage() {
                   {canSeeReceipts && (
                     <TabsContent value="receipts">
                       <ReceiptsPanel orderId={o.id} />
+                    </TabsContent>
+                  )}
+                  {canSeeInvoices && (
+                    <TabsContent value="invoices">
+                      <InvoicesPanel orderId={o.id} />
                     </TabsContent>
                   )}
                   <TabsContent value="activity">

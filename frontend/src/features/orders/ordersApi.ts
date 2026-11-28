@@ -92,6 +92,8 @@ export interface Order {
   version: number
   /** Task 3.4: net material issued to the order's job cards; missing without See cost. */
   materialCost?: number
+  /** Invoices: the person may make one and something is still left to bill (task 4.1). */
+  canInvoice: boolean
 }
 
 export interface OrderOptions {

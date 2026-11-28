@@ -235,6 +235,11 @@ internal sealed class SalesOrderService(
             ? throw new InputValidationException("reason", "Say why the order is cancelled.")
             : request.Reason.Trim();
 
+        if (await db.Invoices.AnyAsync(i => i.SalesOrderId == id && (i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid || i.Status == InvoiceStatus.Paid), cancellationToken).ConfigureAwait(false))
+        {
+            throw new BusinessRuleException("This order has raised invoices. Cancel them first.");
+        }
+
         // Task 2.1: money received on the order must be settled as a refund or as customer credit (a note until Billing).
         var receipts = await db.Receipts.Where(r => r.SalesOrderId == id && r.Status == ReceiptStatus.Received).ToListAsync(cancellationToken).ConfigureAwait(false);
         var detail = reason;
@@ -268,6 +273,12 @@ internal sealed class SalesOrderService(
             $"{names[from.ToString()]} → {names[order.Status.ToString()]}" + (detail is null ? string.Empty : $" ({detail})"));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<bool> LeftToBillAsync(List<SalesOrderLine> lines, CancellationToken cancellationToken)
+    {
+        var billed = await InvoiceBalances.BilledAsync(db, [.. lines.Select(l => l.Id)], null, cancellationToken).ConfigureAwait(false);
+        return lines.Any(l => l.Quantity > billed.GetValueOrDefault(l.Id));
     }
 
     private async Task<SalesOrder> FindAsync(EffectivePermissions me, long id, int? version, CancellationToken cancellationToken)
@@ -390,7 +401,9 @@ internal sealed class SalesOrderService(
             canAct && o.Status == SalesOrderStatus.OnHold,
             canEdit,
             o.Version,
-            materialCost);
+            materialCost,
+            CanInvoice: me.Can(Permissions.Invoices, PermissionActions.Create) && o.Status is not (SalesOrderStatus.Cancelled or SalesOrderStatus.OnHold)
+                && await LeftToBillAsync(stored, cancellationToken).ConfigureAwait(false));
     }
 }
 

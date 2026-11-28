@@ -453,6 +453,8 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 | Balance (read only), Status | Draft, Raised, Part paid, Paid, Cancelled |
 | E-invoice fields | IRN, Ack no., QR code: placeholders for later **[Confirm]** |
 
+*Built in task 4.1 (decided 28 Nov 2026): made from an order that is not Cancelled or On hold; only the quantity (and a missing HSN) changes on the Draft, never rate, discount or GST; nothing billed beyond what is left on the order; place of supply from the order, changeable on the Draft; number given at Raise (deleted drafts leave no gaps); the order's advance receipts are adjusted at Raise, oldest first, one receipt can be split over invoices; Raise needs an HSN on every line; date today or earlier, due date = date + customer payment terms; cancel with a reason gives the advance back to the order; print as Original / Duplicate / Triplicate, UPI QR for the balance from the printed bank account's UPI ID, Reverse charge always "No"; no Challan row until dispatch (5.1); e-invoice fields not stored.*
+
 **Receipt**: receipt no.\*, date\*, customer\*, mode\* (Cash, UPI, Bank transfer, Cheque), reference (UTR or cheque no.), bank account, amount\*, allocations (to invoices, or as an advance against an order).
 
 *Built in task 2.1 (decided 28 Nov 2026): advance receipts against an order only (allocation to invoices comes with Billing). Total received on an order cannot exceed its total; bank account required unless the mode is Cash; a wrong receipt is cancelled with a reason by a person with the Delete right (Owner), never edited; cancelling an order asks Refund or Customer credit for the money received; A5 landscape print.*

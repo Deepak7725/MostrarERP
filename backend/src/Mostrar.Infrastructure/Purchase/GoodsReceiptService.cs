@@ -59,7 +59,8 @@ internal sealed class GoodsReceiptService(
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(filter);
-        var query = Visible(me).AsNoTracking();
+        // IgnoreQueryFilters on the name look-ups below switches the soft-delete filter off for the whole query, so it is repeated here.
+        var query = Visible(me).AsNoTracking().Where(g => !g.IsDeleted);
         if (!string.IsNullOrWhiteSpace(filter.Status))
         {
             var wanted = Enum.TryParse<GoodsReceiptStatus>(filter.Status, ignoreCase: true, out var s) && Enum.IsDefined(s)
@@ -451,7 +452,7 @@ internal sealed class GoodsReceiptSearchProvider(AppDbContext db, ICurrentPermis
         }
 
         var suppliers = db.Suppliers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
-        var rows = await search.Apply(db.GoodsReceipts.WithinScope(me, Permissions.GoodsReceipts).AsNoTracking(), term, g => g.Number, g => g.SupplierInvoiceNo,
+        var rows = await search.Apply(db.GoodsReceipts.WithinScope(me, Permissions.GoodsReceipts).AsNoTracking().Where(g => !g.IsDeleted), term, g => g.Number, g => g.SupplierInvoiceNo,
                 g => suppliers.Where(s => s.Id == g.SupplierId).Select(s => s.Name).FirstOrDefault())
             .OrderByDescending(g => g.Id).Take(take)
             .Select(g => new { g.Id, g.Number, Supplier = suppliers.Where(s => s.Id == g.SupplierId).Select(s => s.Name).FirstOrDefault() })

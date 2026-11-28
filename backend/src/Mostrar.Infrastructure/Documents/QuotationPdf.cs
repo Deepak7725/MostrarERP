@@ -234,7 +234,7 @@ internal static class QuotationPdf
         });
     }
 
-    private static void Block(IContainer container, string label, PrintBlock block)
+    internal static void Block(IContainer container, string label, PrintBlock block)
     {
         container.Column(col =>
         {
@@ -247,7 +247,7 @@ internal static class QuotationPdf
         });
     }
 
-    private static IContainer Label(IContainer container) =>
+    internal static IContainer Label(IContainer container) =>
         container.PaddingBottom(1.2f, Unit.Millimetre).DefaultTextStyle(s => s.FontFamily(Pdf.Mono).FontSize(6.5f).LetterSpacing(0.1f).FontColor(Pdf.Ink3));
 
     private static void Items(IContainer container, QuotationPrint m)
@@ -300,14 +300,14 @@ internal static class QuotationPdf
             table.Cell().BorderBottom(0.5f).BorderColor(Pdf.Line).PaddingVertical(2.2f, Unit.Millimetre).PaddingHorizontal(2, Unit.Millimetre);
     }
 
-    private static void TotalRow(IContainer container, PrintTotal total) =>
+    internal static void TotalRow(IContainer container, PrintTotal total) =>
         container.Row(r =>
         {
             r.RelativeItem().Text(total.Label).FontSize(9).FontColor(Pdf.Ink2);
             r.AutoItem().Text(total.Amount).FontSize(9);
         });
 
-    private static void SignLine(IContainer container, byte[]? signature, string text)
+    internal static void SignLine(IContainer container, byte[]? signature, string text)
     {
         container.Width(60, Unit.Millimetre).Column(col =>
         {

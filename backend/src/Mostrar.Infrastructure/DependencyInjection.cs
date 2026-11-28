@@ -146,6 +146,10 @@ public static class DependencyInjection
         // Receipts (task 2.1): advance receipts against orders.
         services.AddScoped<Application.Sales.IReceiptService, Sales.ReceiptService>();
         services.AddScoped<IGlobalSearchProvider, Sales.ReceiptSearchProvider>();
+        // Invoices (task 4.1): GST tax invoices from orders.
+        services.AddScoped<Application.Sales.IInvoiceService, Sales.InvoiceService>();
+        services.AddScoped<Application.Records.IRecordType, Sales.InvoiceRecordType>();
+        services.AddScoped<IGlobalSearchProvider, Sales.InvoiceSearchProvider>();
 
         // Job cards (task 2.3).
         services.AddScoped<Application.Production.IJobCardService, Production.JobCardService>();
