@@ -284,6 +284,13 @@ public class Quotation : BranchEntity, IAssignable
         Status = QuotationStatus.Approved;
     }
 
+    /// <summary>Approved → Converted, when a sales order is made from it (task 2.2).</summary>
+    public void MarkConverted()
+    {
+        EnsureStatus("be converted to an order", QuotationStatus.Approved);
+        Status = QuotationStatus.Converted;
+    }
+
     public void CustomerRejected(string reason)
     {
         EnsureStatus("mark rejected", QuotationStatus.Sent);

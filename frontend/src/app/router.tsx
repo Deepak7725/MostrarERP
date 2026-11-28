@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import type { RouteHandle } from './shell/TopBar'
 import { ALL_NAV_ITEMS } from './nav'
-import { ChangePasswordRoute, ConvertLeadRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, QuotationFormRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SystemRoute, UiKitRoute } from './lazyPages'
+import { ChangePasswordRoute, ConvertLeadRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, OrderRoute, OrdersRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, QuotationFormRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SystemRoute, UiKitRoute } from './lazyPages'
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
 import { ComingSoonPage } from '../features/coming-soon/ComingSoonPage'
@@ -74,6 +74,17 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
         { path: 'new', element: gate(<QuotationFormRoute />), handle: { crumbs: [item.group, item.label, 'New'] } satisfies RouteHandle },
         { path: ':id', element: gate(<QuotationRoute />), handle },
         { path: ':id/edit', element: gate(<QuotationFormRoute />), handle: { crumbs: [item.group, item.label, 'Edit'] } satisfies RouteHandle },
+      ],
+    }
+  }
+  // Orders (task 2.2): list and one order (orders are made from a quotation, so there is no "new" page).
+  if (item.path === '/orders') {
+    const gate = (child: ReactNode) => <ScreenGate item={item}>{child}</ScreenGate>
+    return {
+      path: 'orders',
+      children: [
+        { index: true, element: gate(<OrdersRoute />), handle },
+        { path: ':id', element: gate(<OrderRoute />), handle },
       ],
     }
   }

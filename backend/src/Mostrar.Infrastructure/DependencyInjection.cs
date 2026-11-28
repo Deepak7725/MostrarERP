@@ -116,6 +116,10 @@ public static class DependencyInjection
         services.AddScoped<Application.Sales.IQuotationService, Sales.QuotationService>();
         services.AddScoped<Application.Sales.IQuotationDocuments, Sales.QuotationDocuments>();
         services.AddScoped<Application.Records.IRecordType, Sales.QuotationRecordType>();
+        // Sales orders (task 2.2): service, attachments/activity and top-bar search.
+        services.AddScoped<Application.Sales.ISalesOrderService, Sales.SalesOrderService>();
+        services.AddScoped<Application.Records.IRecordType, Sales.SalesOrderRecordType>();
+        services.AddScoped<IGlobalSearchProvider, Sales.SalesOrderSearchProvider>();
         services.AddScoped<Application.Sales.IQuotationDesignService, Sales.QuotationDesignService>(); // design revisions (task 1.10)
         services.AddScoped<Application.Records.IRecordType, Sales.QuotationDesignRecordType>();
         services.AddScoped<IGlobalSearchProvider, Sales.QuotationSearchProvider>();

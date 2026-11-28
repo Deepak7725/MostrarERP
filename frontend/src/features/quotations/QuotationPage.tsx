@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Check, CopyPlus, FileDown, Image, Mail, MessageCircle, Pencil, RefreshCw, Send, ShieldCheck, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
+import { Check, CopyPlus, FileDown, Image, Mail, MessageCircle, Pencil, RefreshCw, Send, ShieldCheck, ShoppingCart, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
+import { SCREENS, usePermission } from '../auth/permissions'
+import { ConvertToOrderDialog } from '../orders/ConvertToOrderDialog'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, KeyValueList, Notice, PageHeader, StatusSteps, State,
   Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
@@ -34,6 +36,8 @@ export function QuotationPage() {
   const toast = useToast()
   const [asking, setAsking] = useState<'turn-down' | 'customer-rejected' | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [converting, setConverting] = useState(false)
+  const canMakeOrder = usePermission(SCREENS.orders, 'create')
   const [busy, setBusy] = useState<QuotationAction | 'pdf' | null>(null)
   const [sending, setSending] = useState<SendChannel | null>(null)
   const { data: q, isError } = useQuery({ queryKey: quotationKey(id), queryFn: ({ signal }) => getQuotation(id, signal) })
@@ -146,6 +150,9 @@ export function QuotationPage() {
                 </Button>
                 <Button variant="secondary" icon={<ThumbsDown />} onClick={() => setAsking('customer-rejected')}>Customer rejected</Button>
               </>
+            )}
+            {q.status === 'Approved' && canMakeOrder && (
+              <Button variant="primary" icon={<ShoppingCart />} onClick={() => setConverting(true)}>Convert to order</Button>
             )}
             {q.canRevise && (
               <Button variant="secondary" icon={<CopyPlus />} loading={busy === 'revise'} onClick={() => void act('revise', (s) => `Version ${s.versionNumber} made`)}>
@@ -272,6 +279,7 @@ export function QuotationPage() {
           }}
         />
       )}
+      {converting && <ConvertToOrderDialog quotationId={q.id} quotationVersion={q.version} onClose={() => setConverting(false)} />}
       {sending && (
         <SendDialog
           q={q}

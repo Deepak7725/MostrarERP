@@ -49,7 +49,52 @@ internal sealed class QuotationConfiguration : IEntityTypeConfiguration<Quotatio
     }
 }
 
-internal sealed class QuotationDesignConfiguration : IEntityTypeConfiguration<QuotationDesign>
+internal sealed class SalesOrderConfiguration : IEntityTypeConfiguration<SalesOrder>
+{
+    public void Configure(EntityTypeBuilder<SalesOrder> builder)
+    {
+        builder.Property(x => x.Number).HasMaxLength(SalesOrder.NumberMaxLength).IsRequired();
+        builder.Property(x => x.PlaceOfSupply).HasMaxLength(2).IsRequired();
+        builder.Property(x => x.SellerStateCode).HasMaxLength(2).IsRequired();
+        builder.Property(x => x.Notes).HasMaxLength(SalesOrder.NotesMaxLength);
+        builder.Property(x => x.CancelReason).HasMaxLength(SalesOrder.ReasonMaxLength);
+
+        builder.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CustomerShowroom>().WithMany().HasForeignKey(x => x.ShowroomId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Quotation>().WithMany().HasForeignKey(x => x.QuotationId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.AssignedToId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+        builder.HasIndex(x => new { x.CompanyId, x.Status, x.PromisedDate });
+        builder.HasIndex(x => x.CustomerId);
+        builder.HasIndex(x => x.QuotationId);
+        builder.HasIndex(x => x.AssignedToId);
+    }
+}
+
+internal sealed class SalesOrderLineConfiguration : IEntityTypeConfiguration<SalesOrderLine>
+{
+    public void Configure(EntityTypeBuilder<SalesOrderLine> builder)
+    {
+        builder.Property(x => x.Description).HasMaxLength(QuotationLine.DescriptionMaxLength).IsRequired();
+        builder.Property(x => x.HsnCode).HasMaxLength(QuotationLine.HsnMaxLength);
+        builder.Property(x => x.Quantity).HasPrecision(18, 3);
+        builder.Property(x => x.DiscountPercent).HasPrecision(9, 4);
+        builder.Property(x => x.GstPercent).HasPrecision(9, 4);
+
+        builder.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ProductVariant>().WithMany().HasForeignKey(x => x.ProductVariantId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MasterItem>().WithMany().HasForeignKey(x => x.FinishId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MasterItem>().WithMany().HasForeignKey(x => x.ColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MasterItem>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<TaxRate>().WithMany().HasForeignKey(x => x.TaxRateId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.SalesOrderId);
+        builder.HasIndex(x => x.ProductVariantId);
+    }
+}
+
+internal sealed class QuotationDesignConfiguration: IEntityTypeConfiguration<QuotationDesign>
 {
     public void Configure(EntityTypeBuilder<QuotationDesign> builder)
     {

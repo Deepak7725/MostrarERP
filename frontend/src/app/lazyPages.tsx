@@ -218,6 +218,26 @@ export function QuotationFormRoute() {
   )
 }
 
+/** Orders (task 2.2): list and one order, each loaded when opened. */
+const Orders = lazy(() => import('../features/orders/OrdersPage').then((m) => ({ default: m.OrdersPage })))
+const Order = lazy(() => import('../features/orders/OrderPage').then((m) => ({ default: m.OrderPage })))
+
+export function OrdersRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Orders />
+    </Suspense>
+  )
+}
+
+export function OrderRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Order />
+    </Suspense>
+  )
+}
+
 /** Site designs (task D.2): list, one shop design and the walls editor, each loaded when opened. */
 const SiteDesigns = lazy(() => import('../features/site-designer/SiteDesignsPage').then((m) => ({ default: m.SiteDesignsPage })))
 const SiteDesign = lazy(() => import('../features/site-designer/SiteDesignPage').then((m) => ({ default: m.SiteDesignPage })))

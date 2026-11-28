@@ -1,0 +1,196 @@
+using FluentValidation;
+using Mostrar.Application.Crm;
+using Mostrar.Application.Exporting;
+using Mostrar.Application.Paging;
+using Mostrar.Domain.Sales;
+
+namespace Mostrar.Application.Sales;
+
+// Sales orders (task 2.2, spec §6). Decided 28 Nov 2026 with the owner: see Domain/Sales/SalesOrder.
+// Status values travel as their keys ("Confirmed", "InProduction"…), the same keys Settings → Workflow renames.
+
+/// <summary>One row of the Orders list. <see cref="IsLate"/>: the promised date has passed and the goods have not gone out.</summary>
+public sealed record SalesOrderListItemDto(
+    long Id,
+    string Number,
+    DateOnly OrderDate,
+    DateOnly PromisedDate,
+    string CustomerName,
+    string? AssignedTo,
+    string QuotationNumber,
+    decimal GrandTotal,
+    decimal AdvanceRequired,
+    bool IsLate,
+    string Status);
+
+/// <summary>
+/// Filters of the Orders list. <see cref="Status"/>: a status key or "all" (default). <see cref="Due"/>: "week" (promised in
+/// the next 7 days, still open) or "late".
+/// </summary>
+public sealed record SalesOrderListFilter(string? Status, long? AssignedToId, long? CustomerId, string? Due);
+
+public static class SalesOrderListFilters
+{
+    public const string All = "all";
+    public const string Week = "week";
+    public const string Late = "late";
+}
+
+public static class SalesOrderExport
+{
+    public static IReadOnlyList<ExportColumn<SalesOrderListItemDto>> Columns(Func<string, string> statusName) =>
+    [
+        new("number", "Order no.", o => o.Number),
+        new("orderDate", "Date", o => o.OrderDate, ExportFormat.Date),
+        new("customerName", "Customer", o => o.CustomerName),
+        new("assignedTo", "Salesperson", o => o.AssignedTo),
+        new("quotationNumber", "Quotation", o => o.QuotationNumber),
+        new("promisedDate", "Promised delivery", o => o.PromisedDate, ExportFormat.Date),
+        new("grandTotal", "Total", o => o.GrandTotal, ExportFormat.Money),
+        new("advanceRequired", "Advance required", o => o.AdvanceRequired, ExportFormat.Money),
+        new("status", "Status", o => statusName(o.Status)),
+    ];
+}
+
+/// <summary>A line or charge copied from the quotation, with names. <see cref="Amount"/> = taxable + GST.</summary>
+public sealed record SalesOrderLineDto(
+    bool IsCharge,
+    string? ProductCode,
+    string? VariantLabel,
+    string Description,
+    string? Finish,
+    string? Colour,
+    string? Unit,
+    string? HsnCode,
+    decimal Quantity,
+    decimal Rate,
+    decimal DiscountPercent,
+    decimal GstPercent,
+    decimal Taxable,
+    decimal Gst,
+    decimal Amount);
+
+public sealed record SalesOrderTotalsDto(
+    bool IsInterState,
+    decimal Gross,
+    decimal Discount,
+    decimal Taxable,
+    decimal Cgst,
+    decimal Sgst,
+    decimal Igst,
+    decimal RoundOff,
+    decimal GrandTotal,
+    string AmountInWords);
+
+/// <summary>The approved design revision of the quotation, for the Design tab (null when none is approved).</summary>
+public sealed record SalesOrderDesignDto(string Revision, DateOnly? ApprovedOn, string? ApprovedBy);
+
+/// <summary>
+/// An order as its page shows it, with what the person may do next. <see cref="AdvanceReceived"/> is the sum of receipts
+/// (task 2.1); <see cref="AdvanceRequired"/> comes from the Settings advance rule on the day the order was made.
+/// </summary>
+public sealed record SalesOrderDto(
+    long Id,
+    string Number,
+    DateOnly OrderDate,
+    DateOnly PromisedDate,
+    bool IsLate,
+    bool InstallationRequired,
+    long CustomerId,
+    string CustomerName,
+    string? CustomerCode,
+    string? ContactName,
+    string? Mobile,
+    string? Gstin,
+    long? ShowroomId,
+    string? Showroom,
+    long QuotationId,
+    string QuotationNumber,
+    int QuotationVersion,
+    string PlaceOfSupply,
+    string SellerStateCode,
+    long AssignedToId,
+    string? AssignedTo,
+    string? Notes,
+    string Status,
+    string? CancelReason,
+    IReadOnlyList<SalesOrderLineDto> Lines,
+    IReadOnlyList<SalesOrderLineDto> Charges,
+    SalesOrderTotalsDto Totals,
+    decimal AdvanceRequired,
+    decimal AdvanceReceived,
+    SalesOrderDesignDto? ApprovedDesign,
+    DateTime CreatedAtUtc,
+    string? CreatedBy,
+    bool CanEdit,
+    bool CanHold,
+    bool CanResume,
+    bool CanCancel,
+    int Version);
+
+/// <summary>
+/// Convert to order. <see cref="Version"/> is the quotation's, so a quotation changed meanwhile is not converted blind.
+/// </summary>
+public sealed record ConvertToOrderRequest(DateOnly PromisedDate, bool InstallationRequired, string? Notes, int? Version);
+
+/// <summary>The header of an open order (Confirmed or On hold). <see cref="AssignedToId"/> is read only for people who see only their own orders.</summary>
+public sealed record SaveSalesOrderRequest(DateOnly PromisedDate, bool InstallationRequired, long? AssignedToId, string? Notes, int? Version);
+
+/// <summary>Hold, resume, cancel. <see cref="Reason"/> is needed to cancel.</summary>
+public sealed record SalesOrderActionRequest(string? Reason, int? Version);
+
+public sealed record SalesOrderOptionsDto(IReadOnlyList<OptionDto> People, IReadOnlyList<StatusOptionDto> Statuses, bool CanAssign);
+
+public interface ISalesOrderService
+{
+    Task<PagedResult<SalesOrderListItemDto>> ListAsync(PageRequest request, SalesOrderListFilter filter, CancellationToken cancellationToken);
+
+    Task<ExportFile> ExportAsync(PageRequest request, SalesOrderListFilter filter, string? columns, CancellationToken cancellationToken);
+
+    Task<SalesOrderOptionsDto> OptionsAsync(CancellationToken cancellationToken);
+
+    Task<SalesOrderDto> GetAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Makes an order from an Approved quotation (a lead's quotation needs the lead to be a customer by now): copies the lines,
+    /// gives the number, works out the advance and marks the quotation Converted, all in one transaction.
+    /// </summary>
+    Task<SalesOrderDto> ConvertAsync(long quotationId, ConvertToOrderRequest request, CancellationToken cancellationToken);
+
+    Task<SalesOrderDto> UpdateAsync(long id, SaveSalesOrderRequest request, CancellationToken cancellationToken);
+
+    Task<SalesOrderDto> HoldAsync(long id, SalesOrderActionRequest request, CancellationToken cancellationToken);
+
+    Task<SalesOrderDto> ResumeAsync(long id, SalesOrderActionRequest request, CancellationToken cancellationToken);
+
+    Task<SalesOrderDto> CancelAsync(long id, SalesOrderActionRequest request, CancellationToken cancellationToken);
+}
+
+public sealed class ConvertToOrderRequestValidator : AbstractValidator<ConvertToOrderRequest>
+{
+    public ConvertToOrderRequestValidator()
+    {
+        RuleFor(x => x.PromisedDate).NotEqual(default(DateOnly)).WithMessage("Enter the promised delivery date.");
+        RuleFor(x => x.Notes).MaximumLength(SalesOrder.NotesMaxLength).WithMessage($"Keep it under {SalesOrder.NotesMaxLength} characters.");
+        RuleFor(x => x.Version).NotNull().WithMessage("The version of the quotation you viewed is missing. Reload and try again.");
+    }
+}
+
+public sealed class SaveSalesOrderRequestValidator : AbstractValidator<SaveSalesOrderRequest>
+{
+    public SaveSalesOrderRequestValidator()
+    {
+        RuleFor(x => x.PromisedDate).NotEqual(default(DateOnly)).WithMessage("Enter the promised delivery date.");
+        RuleFor(x => x.Notes).MaximumLength(SalesOrder.NotesMaxLength).WithMessage($"Keep it under {SalesOrder.NotesMaxLength} characters.");
+        RuleFor(x => x.Version).NotNull().WithMessage("The version of the record you edited is missing. Reload and try again.");
+    }
+}
+
+public sealed class SalesOrderActionRequestValidator : AbstractValidator<SalesOrderActionRequest>
+{
+    public SalesOrderActionRequestValidator()
+    {
+        RuleFor(x => x.Reason).MaximumLength(SalesOrder.ReasonMaxLength).WithMessage($"Keep it under {SalesOrder.ReasonMaxLength} characters.");
+        RuleFor(x => x.Version).NotNull().WithMessage("The version of the record you edited is missing. Reload and try again.");
+    }
+}

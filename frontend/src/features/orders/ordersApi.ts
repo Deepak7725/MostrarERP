@@ -1,0 +1,145 @@
+import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
+import type { BadgeVariant } from '../../shared/ui'
+import type { Option } from '../crm/leadsApi'
+import type { Paged } from '../settings/settingsApi'
+
+// API types for Sales orders (task 2.2). Same shapes as Application/Sales/SalesOrderContracts.cs.
+
+export type OrderStatus = 'Confirmed' | 'InProduction' | 'Ready' | 'Dispatched' | 'Installed' | 'Closed' | 'OnHold' | 'Cancelled'
+
+export interface OrderListItem {
+  id: number
+  number: string
+  orderDate: string
+  promisedDate: string
+  customerName: string
+  assignedTo: string | null
+  quotationNumber: string
+  grandTotal: number
+  advanceRequired: number
+  isLate: boolean
+  status: OrderStatus
+}
+
+export interface OrderLine {
+  isCharge: boolean
+  productCode: string | null
+  variantLabel: string | null
+  description: string
+  finish: string | null
+  colour: string | null
+  unit: string | null
+  hsnCode: string | null
+  quantity: number
+  rate: number
+  discountPercent: number
+  gstPercent: number
+  taxable: number
+  gst: number
+  amount: number
+}
+
+export interface OrderTotals {
+  isInterState: boolean
+  gross: number
+  discount: number
+  taxable: number
+  cgst: number
+  sgst: number
+  igst: number
+  roundOff: number
+  grandTotal: number
+  amountInWords: string
+}
+
+export interface Order {
+  id: number
+  number: string
+  orderDate: string
+  promisedDate: string
+  isLate: boolean
+  installationRequired: boolean
+  customerId: number
+  customerName: string
+  customerCode: string | null
+  contactName: string | null
+  mobile: string | null
+  gstin: string | null
+  showroomId: number | null
+  showroom: string | null
+  quotationId: number
+  quotationNumber: string
+  quotationVersion: number
+  placeOfSupply: string
+  sellerStateCode: string
+  assignedToId: number
+  assignedTo: string | null
+  notes: string | null
+  status: OrderStatus
+  cancelReason: string | null
+  lines: OrderLine[]
+  charges: OrderLine[]
+  totals: OrderTotals
+  advanceRequired: number
+  advanceReceived: number
+  approvedDesign: { revision: string; approvedOn: string | null; approvedBy: string | null } | null
+  createdAtUtc: string
+  createdBy: string | null
+  canEdit: boolean
+  canHold: boolean
+  canResume: boolean
+  canCancel: boolean
+  version: number
+}
+
+export interface OrderOptions {
+  people: Option[]
+  statuses: { key: OrderStatus; name: string; isOpen: boolean }[]
+  canAssign: boolean
+}
+
+export interface OrderListQuery {
+  sort: string
+  search: string
+  /** A status key or "all". */
+  status: string
+  assignedToId: string
+  /** "week", "late" or blank. */
+  due: string
+}
+
+export type OrderAction = 'hold' | 'resume' | 'cancel'
+
+export const ORDERS_KEY = ['orders'] as const
+export const ORDER_OPTIONS_KEY = ['orders', 'options'] as const
+export const orderKey = (id: number) => ['orders', 'one', id] as const
+
+export const getOrders = (q: OrderListQuery & { page: number; pageSize: number }, signal?: AbortSignal) =>
+  apiFetch<Paged<OrderListItem>>(`/api/orders?${queryString({ ...q })}`, { signal })
+export const exportOrders = (q: OrderListQuery, columns: string[]) =>
+  downloadFile(`/api/orders/export?${queryString({ ...q, columns: columns.join(',') })}`)
+export const getOrderOptions = (signal?: AbortSignal) => apiFetch<OrderOptions>('/api/orders/options', { signal })
+export const getOrder = (id: number, signal?: AbortSignal) => apiFetch<Order>(`/api/orders/${id}`, { signal })
+
+/** Convert to order: `version` is the quotation's. */
+export const convertToOrder = (quotationId: number, input: { promisedDate: string; installationRequired: boolean; notes: string | null; version: number }) =>
+  apiFetch<Order>(`/api/orders/from-quotation/${quotationId}`, { body: input })
+export const updateOrder = (id: number, input: { promisedDate: string; installationRequired: boolean; assignedToId: number | null; notes: string | null; version: number }) =>
+  apiFetch<Order>(`/api/orders/${id}`, { method: 'PUT', body: input })
+export const actOnOrder = (id: number, action: OrderAction, version: number, reason: string | null = null) =>
+  apiFetch<Order>(`/api/orders/${id}/${action}`, { body: { reason, version } })
+
+/** Status → badge colour (design §5.4). */
+export const ORDER_BADGE: Record<OrderStatus, BadgeVariant> = {
+  Confirmed: 'accent',
+  InProduction: 'accent',
+  Ready: 'ok',
+  Dispatched: 'ok',
+  Installed: 'ok',
+  Closed: 'neutral',
+  OnHold: 'warn',
+  Cancelled: 'bad',
+}
+
+/** The name Settings → Workflow gives a status (the key while the options load). */
+export const orderStatusName = (options: OrderOptions | undefined, key: string): string => options?.statuses.find((s) => s.key === key)?.name ?? key

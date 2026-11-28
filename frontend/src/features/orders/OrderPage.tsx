@@ -1,0 +1,317 @@
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useParams } from 'react-router'
+import { Pause, Pencil, Play, X } from 'lucide-react'
+import {
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, DetailLayout, Dialog, Field, Input, KeyValueList, Notice, PageHeader, Select,
+  StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
+} from '../../shared/ui'
+import { formatDate, formatINR } from '../../shared/lib/format'
+import { stateName } from '../../shared/lib/india'
+import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
+import { recordKey } from '../../shared/records/recordsApi'
+import { PageSkeleton } from '../coming-soon/PageSkeleton'
+import { saveProblem } from '../settings/saveProblem'
+import { Totals } from '../quotations/QuotationPage'
+import quotationStyles from '../quotations/Quotations.module.css'
+import {
+  actOnOrder, getOrder, getOrderOptions, ORDER_BADGE, ORDER_OPTIONS_KEY, orderKey, orderStatusName, ORDERS_KEY, updateOrder, type Order, type OrderAction,
+  type OrderLine, type OrderOptions, type OrderStatus,
+} from './ordersApi'
+
+const styles = quotationStyles
+
+/** The main steps (process map §2). On hold and Cancelled are side exits shown by the badge. */
+const STEPS: OrderStatus[] = ['Confirmed', 'InProduction', 'Ready', 'Dispatched', 'Installed', 'Closed']
+
+/** One order (/orders/:id): lines, design, advance, what can be done next, Activity and Attachments. */
+export function OrderPage() {
+  const id = Number(useParams().id)
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [dialog, setDialog] = useState<'edit' | 'cancel' | null>(null)
+  const [busy, setBusy] = useState<OrderAction | null>(null)
+  const { data: o, isError } = useQuery({ queryKey: orderKey(id), queryFn: ({ signal }) => getOrder(id, signal) })
+  const { data: options } = useQuery({ queryKey: ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getOrderOptions(signal) })
+
+  if (isError) return <State kind="error" title="Could not open this order" description="It may not exist, or you may not have access to it." />
+  if (!o || !options) return <PageSkeleton />
+
+  const name = (key: string) => orderStatusName(options, key)
+  const step = STEPS.indexOf(o.status)
+
+  const done = async (saved: Order, message: string) => {
+    queryClient.setQueryData(orderKey(saved.id), saved)
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ORDERS_KEY }),
+      queryClient.invalidateQueries({ queryKey: recordKey('sales-order', o.id) }),
+    ])
+    toast({ tone: 'success', title: message })
+  }
+
+  const act = async (action: OrderAction, message: string) => {
+    setBusy(action)
+    try {
+      await done(await actOnOrder(o.id, action, o.version), message)
+    } catch (err) {
+      toast({ tone: 'error', title: saveProblem(err, 'order').message ?? 'Could not do that. Try again.' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const rows: KeyValue[] = [
+    { label: 'Customer', value: <Link className={styles.link} to={`/customers/${o.customerId}`}>{o.customerCode} · {o.customerName}</Link> },
+    ...(o.contactName ? [{ label: 'Contact', value: o.contactName }] : []),
+    ...(o.mobile ? [{ label: 'Mobile', value: <a className={styles.link} href={`tel:+91${o.mobile}`}>{o.mobile}</a>, mono: true }] : []),
+    ...(o.gstin ? [{ label: 'GSTIN', value: o.gstin, mono: true }] : []),
+    ...(o.showroom ? [{ label: 'Delivery site', value: o.showroom }] : []),
+    { label: 'Quotation', value: <Link className={styles.link} to={`/quotations/${o.quotationId}`}>{o.quotationNumber} · v{o.quotationVersion}</Link> },
+    { label: 'Place of supply', value: `${stateName(o.placeOfSupply)} (${o.placeOfSupply})` },
+    { label: 'Order date', value: formatDate(o.orderDate) },
+    { label: 'Promised delivery', value: <>{formatDate(o.promisedDate)} {o.isLate && <Badge variant="bad">Late</Badge>}</> },
+    { label: 'Installation', value: o.installationRequired ? 'Required' : 'Not required' },
+    { label: 'Salesperson', value: o.assignedTo ?? '—' },
+    { label: 'Made on', value: `${formatDate(o.createdAtUtc)}${o.createdBy ? ` by ${o.createdBy}` : ''}` },
+  ]
+  const advanceRows: KeyValue[] = [
+    { label: 'Advance required', value: formatINR(o.advanceRequired) },
+    { label: 'Advance received', value: formatINR(o.advanceReceived) },
+    { label: 'Still to receive', value: formatINR(Math.max(o.advanceRequired - o.advanceReceived, 0)) },
+  ]
+
+  return (
+    <>
+      <Breadcrumbs items={[{ label: 'Orders', to: '/orders' }, { label: o.number }]} />
+      <PageHeader
+        title={
+          <span className={styles.titleRow}>
+            <span className={styles.docNo}>{o.number}</span>
+            <Badge variant={ORDER_BADGE[o.status]}>{name(o.status)}</Badge>
+          </span>
+        }
+        description={o.customerName}
+        actions={
+          <>
+            {o.canHold && <Button variant="secondary" icon={<Pause />} loading={busy === 'hold'} onClick={() => void act('hold', 'Order put on hold')}>Hold</Button>}
+            {o.canResume && <Button variant="primary" icon={<Play />} loading={busy === 'resume'} onClick={() => void act('resume', 'Order resumed')}>Resume</Button>}
+            {o.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => setDialog('edit')}>Edit</Button>}
+            {o.canCancel && <Button variant="ghost" icon={<X />} onClick={() => setDialog('cancel')}>Cancel order</Button>}
+          </>
+        }
+      />
+      {step >= 0 && <StatusSteps label="Order progress" steps={STEPS.map(name)} current={step} />}
+      <div className={styles.stack}>
+        {o.status === 'Cancelled' && <Notice tone="bad">Order cancelled: {o.cancelReason}</Notice>}
+        {o.status === 'OnHold' && <Notice tone="warn">This order is on hold. Resume it to carry on.</Notice>}
+        <DetailLayout
+          main={
+            <Card>
+              <CardBody>
+                <Tabs defaultValue="lines">
+                  <TabsList aria-label="Order">
+                    <TabsTrigger value="lines">Lines</TabsTrigger>
+                    <TabsTrigger value="design">Design</TabsTrigger>
+                    <TabsTrigger value="activity">Activity</TabsTrigger>
+                    <TabsTrigger value="files">Attachments</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="lines">
+                    <LinesView order={o} />
+                  </TabsContent>
+                  <TabsContent value="design">
+                    {o.approvedDesign ? (
+                      <Notice tone="ok">
+                        Design Rev {o.approvedDesign.revision} is approved{o.approvedDesign.approvedBy ? ` by ${o.approvedDesign.approvedBy}` : ''}
+                        {o.approvedDesign.approvedOn ? ` on ${formatDate(o.approvedDesign.approvedOn)}` : ''}.
+                      </Notice>
+                    ) : (
+                      <State title="No approved design" description="Design revisions are kept on the quotation." />
+                    )}
+                    <p className={styles.notes}>
+                      <Link className={styles.link} to={`/quotations/${o.quotationId}`}>Open quotation {o.quotationNumber}</Link> to see every design revision.
+                    </p>
+                  </TabsContent>
+                  <TabsContent value="activity">
+                    <RecordActivity type="sales-order" id={o.id} />
+                  </TabsContent>
+                  <TabsContent value="files">
+                    <RecordAttachments type="sales-order" id={o.id} />
+                  </TabsContent>
+                </Tabs>
+              </CardBody>
+            </Card>
+          }
+          aside={
+            <div className={styles.stack}>
+              <Card>
+                <CardHeader title="Advance" />
+                <CardBody>
+                  <KeyValueList rows={advanceRows} />
+                </CardBody>
+              </Card>
+              <Card>
+                <CardHeader title="Summary" />
+                <CardBody>
+                  <KeyValueList rows={rows} />
+                </CardBody>
+              </Card>
+              {o.notes && (
+                <Card>
+                  <CardHeader title="Notes" />
+                  <CardBody>
+                    <p className={styles.notes}>{o.notes}</p>
+                  </CardBody>
+                </Card>
+              )}
+            </div>
+          }
+        />
+      </div>
+      {dialog === 'edit' && <EditDialog order={o} options={options} onClose={() => setDialog(null)} onSaved={(saved) => done(saved, 'Order saved')} />}
+      {dialog === 'cancel' && (
+        <CancelDialog
+          onClose={() => setDialog(null)}
+          onSave={async (reason) => {
+            await done(await actOnOrder(o.id, 'cancel', o.version, reason), 'Order cancelled')
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+function LinesView({ order: o }: { order: Order }) {
+  const row = (l: OrderLine, i: number) => (
+    <tr key={`${l.isCharge}-${i}`}>
+      <td className={styles.wide}>
+        <span className={styles.itemText}>
+          <span>{l.description}</span>
+          <span className={styles.meta}>{[l.productCode, l.finish, l.colour, l.hsnCode && `HSN ${l.hsnCode}`].filter(Boolean).join(' · ')}</span>
+        </span>
+      </td>
+      <td className={styles.num}><span className={styles.cellLabel}>Qty</span>{l.quantity} {l.unit}</td>
+      <td className={styles.num}><span className={styles.cellLabel}>Rate</span>{formatINR(l.rate)}</td>
+      <td className={styles.num}><span className={styles.cellLabel}>Disc</span>{l.discountPercent ? `${l.discountPercent}%` : '—'}</td>
+      <td className={styles.num}><span className={styles.cellLabel}>GST</span>{l.gstPercent}%</td>
+      <td className={styles.num}><span className={styles.cellLabel}>Taxable</span>{formatINR(l.taxable)}</td>
+    </tr>
+  )
+  return (
+    <div className={styles.stack}>
+      <div className={styles.tableWrap}>
+        <table className={styles.lines}>
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th className={styles.num}>Qty</th>
+              <th className={styles.num}>Rate</th>
+              <th className={styles.num}>Disc</th>
+              <th className={styles.num}>GST</th>
+              <th className={styles.num}>Taxable</th>
+            </tr>
+          </thead>
+          <tbody>{[...o.lines, ...o.charges].map(row)}</tbody>
+        </table>
+      </div>
+      <div className={styles.bottom}>
+        <div />
+        <Totals totals={{ ...o.totals, highestDiscountPercent: 0 }} />
+      </div>
+    </div>
+  )
+}
+
+function EditDialog({ order, options, onClose, onSaved }: {
+  order: Order
+  options: OrderOptions
+  onClose: () => void
+  onSaved: (saved: Order) => Promise<void>
+}) {
+  const [promisedDate, setPromisedDate] = useState(order.promisedDate)
+  const [installation, setInstallation] = useState(order.installationRequired)
+  const [assignedToId, setAssignedToId] = useState(String(order.assignedToId))
+  const [notes, setNotes] = useState(order.notes ?? '')
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    setBusy(true)
+    try {
+      await onSaved(await updateOrder(order.id, {
+        promisedDate, installationRequired: installation, assignedToId: options.canAssign ? Number(assignedToId) : null, notes: notes.trim() || null, version: order.version,
+      }))
+      onClose()
+    } catch (err) {
+      const problem = saveProblem(err, 'order')
+      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title="Edit order"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={() => void save()}>Save</Button>
+        </>
+      }
+    >
+      <div className={styles.stack}>
+        {errors.form && <Notice tone="bad">{errors.form}</Notice>}
+        <Field label="Promised delivery date" required error={errors.promisedDate}>
+          <Input type="date" min={order.orderDate} value={promisedDate} onChange={(e) => setPromisedDate(e.target.value)} />
+        </Field>
+        <Checkbox label="Installation required" checked={installation} onChange={(e) => setInstallation(e.target.checked)} />
+        {options.canAssign && (
+          <Field label="Salesperson" error={errors.assignedToId}>
+            <Select value={assignedToId} onChange={(e) => setAssignedToId(e.target.value)}>
+              {options.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+          </Field>
+        )}
+        <Field label="Notes" error={errors.notes}>
+          <Textarea rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+      </div>
+    </Dialog>
+  )
+}
+
+function CancelDialog({ onClose, onSave }: { onClose: () => void; onSave: (reason: string) => Promise<void> }) {
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    if (!reason.trim()) return setError('Write a short reason.')
+    setBusy(true)
+    try {
+      await onSave(reason.trim())
+      onClose()
+    } catch (err) {
+      const problem = saveProblem(err, 'order')
+      setError(problem.fields.reason ?? problem.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title="Cancel this order"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Keep order</Button>
+          <Button variant="primary" loading={busy} onClick={() => void save()}>Cancel order</Button>
+        </>
+      }
+    >
+      <Field label="Why is it cancelled?" required error={error ?? undefined}>
+        <Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+    </Dialog>
+  )
+}
