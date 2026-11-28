@@ -107,6 +107,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Domain.Inventory.Material> Materials => Set<Domain.Inventory.Material>();
 
+    public DbSet<Domain.Purchase.Supplier> Suppliers => Set<Domain.Purchase.Supplier>();
+
+    public DbSet<Domain.Purchase.PurchaseOrder> PurchaseOrders => Set<Domain.Purchase.PurchaseOrder>();
+
+    public DbSet<Domain.Purchase.PurchaseOrderLine> PurchaseOrderLines => Set<Domain.Purchase.PurchaseOrderLine>();
+
     public DbSet<Domain.Inventory.StockMovement> StockMovements => Set<Domain.Inventory.StockMovement>();
 
     public DbSet<Domain.Website.WebsiteSettings> WebsiteSettings => Set<Domain.Website.WebsiteSettings>();

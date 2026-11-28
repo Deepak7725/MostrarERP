@@ -116,7 +116,7 @@ describe('menu by role (task 0.6)', () => {
     const menu = menuFor(owner)
     expect(menu).toContain('Settings')
     expect(menu).not.toContain('System')
-    expect(menu).toHaveLength(22)
+    expect(menu).toHaveLength(23)
   })
 
   it('Super Admin sees System only', () => {
@@ -124,7 +124,7 @@ describe('menu by role (task 0.6)', () => {
   })
 
   it('a module switched off by our team leaves even the Owner’s menu (task 0.12)', () => {
-    const inventory: string[] = [SCREENS.materials, SCREENS.purchaseOrders, SCREENS.goodsReceipts]
+    const inventory: string[] = [SCREENS.materials, SCREENS.suppliers, SCREENS.purchaseOrders, SCREENS.goodsReceipts]
     const menu = menuFor({
       ...owner,
       screens: Object.fromEntries(Object.entries(owner.screens).filter(([key]) => !inventory.includes(key))),

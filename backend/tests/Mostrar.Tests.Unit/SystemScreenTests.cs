@@ -35,7 +35,7 @@ public class SystemScreenTests
 
         var view = PermissionsView.From(owner);
         Assert.False(view.Screens.ContainsKey(Permissions.Materials));
-        Assert.Equal([Permissions.Materials, Permissions.PurchaseOrders, Permissions.GoodsReceipts], view.OffScreens);
+        Assert.Equal([Permissions.Materials, Permissions.PurchaseOrders, Permissions.GoodsReceipts, Permissions.Suppliers], view.OffScreens);
     }
 
     [Theory]

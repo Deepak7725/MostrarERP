@@ -32,7 +32,17 @@ internal sealed record QuotationPrint(
     IReadOnlyList<string> Terms,
     string? BankLine,
     string? FooterText,
-    string? Website);
+    string? Website,
+    PrintWords? Words = null);
+
+/// <summary>
+/// The few words that change when the same layout prints another document (the purchase order, task 3.2). Null = quotation.
+/// <see cref="Badge"/> empty = no badge under the number.
+/// </summary>
+internal sealed record PrintWords(string Title, string? Badge, string PartyLabel, string ThirdHead, string AcceptLabel)
+{
+    public static PrintWords Quotation { get; } = new("Quotation", null, "Quoted to", "DISC", "Customer acceptance (sign & seal)");
+}
 
 /// <summary>
 /// The quotation PDF (task 1.9), laid out like docs/samples/quotation.pdf until Mostrar sends their own: A4, header with
@@ -63,9 +73,11 @@ internal static class QuotationPdf
             page.Content().Element(c => Body(c, m));
             page.Footer().Element(c => Footer(c, m));
         }))
-        .WithMetadata(new DocumentMetadata { Title = $"Quotation {m.Number}", Author = m.Seller.Title, Creator = "Mostrar ERP" })
+        .WithMetadata(new DocumentMetadata { Title = $"{Of(m).Title} {m.Number}", Author = m.Seller.Title, Creator = "Mostrar ERP" })
         .GeneratePdf();
     }
+
+    private static PrintWords Of(QuotationPrint m) => m.Words ?? PrintWords.Quotation;
 
     private static void Header(IContainer container, QuotationPrint m)
     {
@@ -122,11 +134,15 @@ internal static class QuotationPdf
     {
         container.Column(col =>
         {
-            Aligned(col.Item(), alignRight).Text("Quotation").FontFamily(Pdf.Display).FontSize(22).LineHeight(1);
+            var words = Of(m);
+            Aligned(col.Item(), alignRight).Text(words.Title).FontFamily(Pdf.Display).FontSize(22).LineHeight(1);
             Aligned(col.Item().PaddingTop(2, Unit.Millimetre), alignRight).Text(m.Number).FontFamily(Pdf.Mono).FontSize(9);
-            Aligned(col.Item().PaddingTop(2, Unit.Millimetre), alignRight)
-                .Background(Pdf.GoldSoft).PaddingHorizontal(2, Unit.Millimetre).PaddingVertical(0.6f, Unit.Millimetre)
-                .Text($"Valid till {m.ValidTill}").FontSize(7).Medium().FontColor(Pdf.Gold);
+            if (words.Badge != string.Empty)
+            {
+                Aligned(col.Item().PaddingTop(2, Unit.Millimetre), alignRight)
+                    .Background(Pdf.GoldSoft).PaddingHorizontal(2, Unit.Millimetre).PaddingVertical(0.6f, Unit.Millimetre)
+                    .Text(words.Badge ?? $"Valid till {m.ValidTill}").FontSize(7).Medium().FontColor(Pdf.Gold);
+            }
         });
     }
 
@@ -139,7 +155,7 @@ internal static class QuotationPdf
             col.Item().PaddingTop(6, Unit.Millimetre).PaddingBottom(5, Unit.Millimetre).Row(row =>
             {
                 row.Spacing(6, Unit.Millimetre);
-                row.RelativeItem(1.2f).Element(c => Block(c, "Quoted to", m.Party));
+                row.RelativeItem(1.2f).Element(c => Block(c, Of(m).PartyLabel, m.Party));
                 if (m.Showroom is not null)
                 {
                     row.RelativeItem().Element(c => Block(c, "Showroom", m.Showroom));
@@ -212,7 +228,7 @@ internal static class QuotationPdf
 
             col.Item().PaddingTop(14, Unit.Millimetre).ShowEntire().Row(row =>
             {
-                row.RelativeItem().AlignBottom().Element(c => SignLine(c, null, "Customer acceptance (sign & seal)"));
+                row.RelativeItem().AlignBottom().Element(c => SignLine(c, null, Of(m).AcceptLabel));
                 row.RelativeItem().AlignBottom().AlignRight().Element(c => SignLine(c, m.Signature, $"For {m.Seller.Title} · Authorised signatory"));
             });
         });
@@ -251,7 +267,7 @@ internal static class QuotationPdf
 
             table.Header(h =>
             {
-                string[] heads = ["#", "ITEM", "HSN", "QTY", "RATE", "DISC", "TAXABLE"];
+                string[] heads = ["#", "ITEM", "HSN", "QTY", "RATE", Of(m).ThirdHead, "TAXABLE"];
                 for (var i = 0; i < heads.Length; i++)
                 {
                     var cell = h.Cell().Background(Pdf.Sunken).BorderTop(0.6f).BorderBottom(0.6f).BorderColor(Pdf.LineStrong)

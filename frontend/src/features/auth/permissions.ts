@@ -23,6 +23,7 @@ export const SCREENS = {
   jobCards: 'production.jobcard',
   productionBoard: 'production.board',
   materials: 'inventory.material',
+  suppliers: 'purchase.supplier',
   purchaseOrders: 'purchase.order',
   goodsReceipts: 'purchase.receipt',
   dispatch: 'dispatch.delivery',

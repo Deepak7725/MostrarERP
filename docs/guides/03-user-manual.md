@@ -1369,6 +1369,68 @@ Each material becomes a card with its stock and Low badge.
 
 At the start the **Owner** adds and edits materials; **Accounts** sees them, with costs; the **Salesperson** has no access. Change this in Settings → Roles & permissions (row **Materials**).
 
+## 24. Suppliers and purchase orders
+
+**Menu → Operations → Suppliers** and **Purchase orders.** Who you buy from, and the orders you send them. Both are part of the optional **Inventory & purchase** module (chapter 11).
+
+![The Purchase orders list](images/purchase-1-list.jpg)
+
+### Suppliers
+
+- **Add supplier**: the name and the **state** are required. The state decides the tax on an order: a supplier in your own state gives CGST + SGST, one in another state gives IGST. **GSTIN** is optional; if you type one, its first two digits must match the state. Also: contact person, mobile (used for Send on WhatsApp), email, address, **payment terms** (days) and **Materials supplied**, a plain note such as "MDF, plywood, laminates".
+- Two suppliers cannot have the same name (capitals do not matter).
+- Suppliers are **switched off**, never deleted: untick **Active** on the supplier. A switched-off supplier is hidden from new orders and from the list unless you tick **Show switched-off**.
+- The **supplier page** shows the details and every purchase order made to that supplier.
+- The list searches by name, contact, mobile or city, sorts, chooses columns and **Exports**, like the other lists.
+
+### Making a purchase order
+
+1. **Purchase orders → New purchase order.**
+2. Choose the **supplier**, and an **Expected by** date if you want one.
+3. Under **Lines**, choose the **material**, type the **quantity** and the **rate** (₹ per unit, before GST), and check the **GST rate**. Choosing a material fills its usual GST rate and, once goods have been bought, its last purchase rate. **Add line** for more.
+4. The **totals** appear as you type (taxable value, CGST + SGST or IGST, round off, total and the amount in words).
+5. **Terms** start from Settings → Templates (the Purchase order layout); change them for this order if needed. **Notes** are for your team and are not printed.
+6. **Save purchase order.** The PO number (PO/0001…) is given when you save.
+
+![Making a purchase order, with live totals](images/purchase-2-form.jpg)
+
+Rates, amounts and totals are costs, so only people with **See cost** can make an order or see its amounts.
+
+![A purchase order page](images/purchase-3-page.jpg)
+
+### Approval
+
+A **Draft** can be edited or deleted. When you are ready, choose the button at the top:
+
+- **Approve**, when the total is **within your PO approval limit** (the Owner has no limit; so does a role whose limit is left blank). The order becomes **Approved** at once.
+- **Send for approval**, when the total is **above your limit**. The order becomes **Pending approval**. On the Purchase orders list, people who can approve see "N purchase orders wait for approval" with a **Show them** button.
+
+Someone with the **Approve** right **and a limit that covers the total** (the Owner always does) opens the order and chooses **Approve**, or **Return** with a reason, which sends it back to Draft for the maker to change. The page shows who approved it and when.
+
+The limit is set per role in **Settings → Roles & permissions** (**PO approval limit**). A new role starts with a limit of ₹0, so everything it makes waits for approval.
+
+### Sending, the PDF and cancelling
+
+- **PDF** downloads the order in the same look as the quotation (your letterhead, the supplier, the lines with HSN and GST, totals, terms). A Draft or Pending order carries a DRAFT mark.
+- **Send on WhatsApp** and **Email** (on an Approved order) open a box with the supplier's mobile or email and a ready message. Check them, then WhatsApp or your own mail app opens. **WhatsApp cannot attach the PDF for you**: download the PDF first and attach it to the chat or the mail yourself. Sending marks the order **Sent**. **Mark as sent** does the same without opening anything (for an order sent in some other way).
+- **Cancel order** (until goods are received) asks for a reason and moves the order to **Cancelled**. A cancelled order stays on the list.
+![The Send on WhatsApp box](images/purchase-4-send.jpg)
+
+- An **Approved** or later order cannot be edited. Cancel it and make a new one.
+- Only a **Draft** can be deleted (a mistake). The audit log keeps it and its number is not used again.
+
+Receiving the goods (which sets **Part received** and **Received**) comes with the next task, goods receipts.
+
+### On a phone
+
+Each order becomes a card with its status, total and dates. No page scrolls sideways.
+
+![Purchase orders on a phone](images/purchase-5-phone.jpg)
+
+### Who can do what
+
+At the start the **Owner** does everything. **Accounts** can see suppliers, purchase orders and materials (with costs) but not change them. The **Salesperson** has no access. Change this in Settings → Roles & permissions (rows **Suppliers** and **Purchase orders**); the **Approve** column of Purchase orders decides who can approve or return an order.
+
 ## Coming next (added here as each task is built)
 
 | Task | What you will be able to do |

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { PageSkeleton } from '../features/coming-soon/PageSkeleton'
 
 // Pages loaded on demand, so their code stays out of the main bundle.
@@ -355,3 +355,20 @@ export function MaterialFormRoute() {
     </Suspense>
   )
 }
+
+/** Suppliers and purchase orders (task 3.2): list, one record and the add/edit form, each loaded when opened. */
+const Suppliers = lazy(() => import('../features/purchase/SuppliersPage').then((m) => ({ default: m.SuppliersPage })))
+const SupplierPage = lazy(() => import('../features/purchase/SupplierPage').then((m) => ({ default: m.SupplierPage })))
+const SupplierForm = lazy(() => import('../features/purchase/SupplierFormPage').then((m) => ({ default: m.SupplierFormPage })))
+const PurchaseOrders = lazy(() => import('../features/purchase/PurchaseOrdersPage').then((m) => ({ default: m.PurchaseOrdersPage })))
+const PurchaseOrderPage = lazy(() => import('../features/purchase/PurchaseOrderPage').then((m) => ({ default: m.PurchaseOrderPage })))
+const PurchaseOrderForm = lazy(() => import('../features/purchase/PurchaseOrderFormPage').then((m) => ({ default: m.PurchaseOrderFormPage })))
+
+const wrap = (page: ReactNode) => <Suspense fallback={<PageSkeleton />}>{page}</Suspense>
+
+export const SuppliersRoute = () => wrap(<Suppliers />)
+export const SupplierRoute = () => wrap(<SupplierPage />)
+export const SupplierFormRoute = () => wrap(<SupplierForm />)
+export const PurchaseOrdersRoute = () => wrap(<PurchaseOrders />)
+export const PurchaseOrderRoute = () => wrap(<PurchaseOrderPage />)
+export const PurchaseOrderFormRoute = () => wrap(<PurchaseOrderForm />)

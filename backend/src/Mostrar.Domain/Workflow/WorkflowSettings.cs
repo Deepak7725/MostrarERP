@@ -146,6 +146,7 @@ public static class Statuses
         new(StatusRecord.JobCard, "Rework", "Rework"),
         new(StatusRecord.JobCard, "OnHold", "On hold"),
         new(StatusRecord.PurchaseOrder, "Draft", "Draft"),
+        new(StatusRecord.PurchaseOrder, "PendingApproval", "Pending approval"), // task 3.2
         new(StatusRecord.PurchaseOrder, "Approved", "Approved"),
         new(StatusRecord.PurchaseOrder, "Sent", "Sent"),
         new(StatusRecord.PurchaseOrder, "PartReceived", "Part received"),

@@ -18,7 +18,7 @@ public static class Modules
     public static IReadOnlyList<ModuleDefinition> All { get; } =
     [
         new(SiteDesigner, "Site designer", "Measure the shop, design it in 3D and quote from the design.", [Permissions.SiteDesigns, Permissions.SiteDesignBackdrops, Permissions.SiteDesignLibraries]),
-        new(Inventory, "Inventory & purchase", "Materials and stock, purchase orders and goods receipts.", [Permissions.Materials, Permissions.PurchaseOrders, Permissions.GoodsReceipts]),
+        new(Inventory, "Inventory & purchase", "Materials and stock, purchase orders and goods receipts.", [Permissions.Materials, Permissions.Suppliers, Permissions.PurchaseOrders, Permissions.GoodsReceipts]),
         new(Dispatch, "Dispatch", "Packing, delivery challans and installation visits.", [Permissions.Dispatch]),
         new(SupplierBillsExpenses, "Supplier bills & expenses", "Bills from suppliers and day-to-day expenses.", [Permissions.SupplierBills, Permissions.Expenses]),
         new(Reports, "Reports", "Sales, pipeline, production, stock and outstanding reports.", [Permissions.Reports]),

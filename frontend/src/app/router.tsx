@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import type { RouteHandle } from './shell/TopBar'
 import { ALL_NAV_ITEMS } from './nav'
-import { BoardRoute, ChangePasswordRoute, ConvertLeadRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, JobCardFormRoute, JobCardRoute, JobCardsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, MaterialFormRoute, MaterialRoute, MaterialsRoute, OrderRoute, OrdersRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, QuotationFormRoute, ReceiptsRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SystemRoute, UiKitRoute } from './lazyPages'
+import { BoardRoute, ChangePasswordRoute, ConvertLeadRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, JobCardFormRoute, JobCardRoute, JobCardsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, MaterialFormRoute, MaterialRoute, MaterialsRoute, OrderRoute, OrdersRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, PurchaseOrderFormRoute, PurchaseOrderRoute, PurchaseOrdersRoute, QuotationFormRoute, ReceiptsRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SupplierFormRoute, SupplierRoute, SuppliersRoute, SystemRoute, UiKitRoute } from './lazyPages'
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
 import { ComingSoonPage } from '../features/coming-soon/ComingSoonPage'
@@ -62,6 +62,20 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
         { path: 'new', element: gate(<MaterialFormRoute />), handle: { crumbs: [item.group, item.label, 'Add'] } satisfies RouteHandle },
         { path: ':id', element: gate(<MaterialRoute />), handle },
         { path: ':id/edit', element: gate(<MaterialFormRoute />), handle: { crumbs: [item.group, item.label, 'Edit'] } satisfies RouteHandle },
+      ],
+    }
+  }
+  // Suppliers and purchase orders (task 3.2): list, add, one record, edit.
+  if (item.path === '/suppliers' || item.path === '/purchase-orders') {
+    const gate = (child: ReactNode) => <ScreenGate item={item}>{child}</ScreenGate>
+    const orders = item.path === '/purchase-orders'
+    return {
+      path: orders ? 'purchase-orders' : 'suppliers',
+      children: [
+        { index: true, element: gate(orders ? <PurchaseOrdersRoute /> : <SuppliersRoute />), handle },
+        { path: 'new', element: gate(orders ? <PurchaseOrderFormRoute /> : <SupplierFormRoute />), handle: { crumbs: [item.group, item.label, 'Add'] } satisfies RouteHandle },
+        { path: ':id', element: gate(orders ? <PurchaseOrderRoute /> : <SupplierRoute />), handle },
+        { path: ':id/edit', element: gate(orders ? <PurchaseOrderFormRoute /> : <SupplierFormRoute />), handle: { crumbs: [item.group, item.label, 'Edit'] } satisfies RouteHandle },
       ],
     }
   }

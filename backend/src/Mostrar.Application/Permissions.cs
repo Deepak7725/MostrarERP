@@ -25,6 +25,7 @@ public static class Permissions
     public const string JobCards = "production.jobcard";
     public const string ProductionBoard = "production.board";
     public const string Materials = "inventory.material";
+    public const string Suppliers = "purchase.supplier";
     public const string PurchaseOrders = "purchase.order";
     public const string GoodsReceipts = "purchase.receipt";
     public const string Dispatch = "dispatch.delivery";
@@ -60,6 +61,7 @@ public static class Permissions
         new(JobCards, "Operations", "Job cards", Crud | Export | Print, Scoped: true),
         new(ProductionBoard, "Operations", "Production board", View | Edit, Scoped: true),
         new(Materials, "Operations", "Materials", Crud | Export, Scoped: false),
+        new(Suppliers, "Operations", "Suppliers", Crud | Export, Scoped: false),
         new(PurchaseOrders, "Operations", "Purchase orders", Crud | Approve | Export | Print, Scoped: true),
         new(GoodsReceipts, "Operations", "Goods receipts", Crud | Print, Scoped: true),
         new(Dispatch, "Operations", "Dispatch", Crud | Print, Scoped: true),
@@ -135,6 +137,7 @@ public static class Permissions
                 new(Quotations, View, DataScope.All),
                 new(Orders, View, DataScope.All),
                 new(Materials, View, DataScope.All),
+                new(Suppliers, View, DataScope.All),
                 new(PurchaseOrders, View, DataScope.All),
                 new(GoodsReceipts, View, DataScope.All),
                 new(Dispatch, View, DataScope.All),

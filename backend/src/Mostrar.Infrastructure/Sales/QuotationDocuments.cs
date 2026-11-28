@@ -249,7 +249,7 @@ internal sealed class QuotationDocuments(
 
     private static string? Item(Dictionary<long, string> items, long? id) => id is { } i ? items.GetValueOrDefault(i) : null;
 
-    private static void AddTax(List<PrintTotal> totals, string label, decimal amount)
+    internal static void AddTax(List<PrintTotal> totals, string label, decimal amount)
     {
         if (amount != 0)
         {
@@ -257,15 +257,15 @@ internal sealed class QuotationDocuments(
         }
     }
 
-    private static string StateLabel(string code) => $"{IndianStates.ByCode.GetValueOrDefault(code, code)} ({code})";
+    internal static string StateLabel(string code) => $"{IndianStates.ByCode.GetValueOrDefault(code, code)} ({code})";
 
-    private static string CityLine(string? city, string? pin, string? stateCode) =>
+    internal static string CityLine(string? city, string? pin, string? stateCode) =>
         Join(", ", Join(" ", city, pin), stateCode is null ? null : IndianStates.ByCode.GetValueOrDefault(stateCode));
 
-    private static string Join(string separator, params string?[] parts) =>
+    internal static string Join(string separator, params string?[] parts) =>
         string.Join(separator, parts.Where(p => !string.IsNullOrWhiteSpace(p)));
 
-    private static void AddIfAny(List<string> lines, string? line)
+    internal static void AddIfAny(List<string> lines, string? line)
     {
         if (!string.IsNullOrWhiteSpace(line))
         {

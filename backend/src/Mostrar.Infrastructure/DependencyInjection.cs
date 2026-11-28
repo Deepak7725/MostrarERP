@@ -110,6 +110,17 @@ public static class DependencyInjection
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>>(sp => sp.GetRequiredService<Inventory.MaterialsUseListItems>());
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.HsnCode>>(sp => sp.GetRequiredService<Inventory.MaterialsUseListItems>());
 
+        // Suppliers and purchase orders (task 3.2).
+        services.AddScoped<Application.Purchase.ISupplierService, Purchase.SupplierService>();
+        services.AddScoped<IGlobalSearchProvider, Purchase.SupplierSearchProvider>();
+        services.AddScoped<Application.Purchase.IPurchaseOrderService, Purchase.PurchaseOrderService>();
+        services.AddScoped<Application.Purchase.IPurchaseOrderDocuments, Purchase.PurchaseOrderDocuments>();
+        services.AddScoped<Application.Records.IRecordType, Purchase.PurchaseOrderRecordType>();
+        services.AddScoped<IGlobalSearchProvider, Purchase.PurchaseOrderSearchProvider>();
+        services.AddScoped<Purchase.PurchaseOrdersUseListItems>();
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>>(sp => sp.GetRequiredService<Purchase.PurchaseOrdersUseListItems>());
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>>(sp => sp.GetRequiredService<Purchase.PurchaseOrdersUseListItems>());
+
         // Customers (task 1.4): service, attachments/activity and top-bar search.
         services.AddScoped<Application.Crm.ICustomerService, Crm.CustomerService>();
         services.AddScoped<Application.Records.IRecordType, Crm.CustomerRecordType>();
