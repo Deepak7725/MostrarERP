@@ -6,6 +6,7 @@ import { addDays } from '../quotations/quotationSchema'
 import { todayIst } from '../crm/leadsApi'
 import { saveProblem } from '../settings/saveProblem'
 import { QUOTATIONS_KEY, quotationKey } from '../quotations/quotationsApi'
+import styles from '../quotations/Quotations.module.css'
 import { convertToOrder, ORDERS_KEY } from './ordersApi'
 
 /**
@@ -54,7 +55,7 @@ export function ConvertToOrderDialog({ quotationId, quotationVersion, onClose }:
         </>
       }
     >
-      <div>
+      <div className={styles.stack}>
         {errors.form && <Notice tone="bad">{errors.form}</Notice>}
         <Field label="Promised delivery date" required error={errors.promisedDate}>
           <Input type="date" min={todayIst()} value={promisedDate} onChange={(e) => setPromisedDate(e.target.value)} />

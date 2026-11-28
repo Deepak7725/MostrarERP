@@ -1146,6 +1146,8 @@ An order is a confirmed sale. It is made from an **Approved** quotation, so ther
 2. Choose **Convert to order**.
 3. Enter the **promised delivery date**, tick **Installation required** if it applies, and add a note if you like. Choose **Make order**.
 
+![Convert to order](images/orders-2-convert.jpg)
+
 The lines and totals are copied from the quotation and do not change afterwards. The order gets the next number (SO/0001…), the quotation becomes **Converted**, and you land on the order's page. A quotation made for a lead can be converted only after the lead has been turned into a customer.
 
 ### The orders list
@@ -1154,13 +1156,19 @@ The lines and totals are copied from the quotation and do not change afterwards.
 - Filter by **status**, **salesperson** (people who see everyone's orders), and **Due this week** or **Late**. Search by customer, order number or quotation number. Choose columns and **Export** as on the other lists.
 - A salesperson sees only their own orders.
 
+![The orders list](images/orders-1-list.jpg)
+
 ### An order's page
+
+![An order](images/orders-3-page.jpg)
 
 - At the top: the number, the status and the buttons for what can be done: **Hold**, **Resume**, **Edit** and **Cancel order**. The progress bar shows Confirmed → In production → Ready → Dispatched → Installed → Closed. The later steps are set by themselves as job cards, dispatch and invoices are built.
 - **Advance** (right) shows the **advance required** and the **advance received**. The required amount is the advance % in **Settings → Workflow** applied to the order total on the day the order was made (nothing is required when the % is 0). It cannot be changed on one order. The received amount shows 0 until receipts are added.
 - **Lines** tab: the items, charges and totals copied from the quotation. **Design** tab: the approved design revision, if any (designs are kept on the quotation). **Activity** records every step by itself; **Attachments** keeps photos or PDFs.
 - **Edit** changes the promised delivery date, installation, notes and (for people who see everyone's orders) the salesperson. **Hold** pauses an order; **Resume** puts it back to Confirmed.
 - **Cancel order** asks for a reason, which stays on the order. A cancelled order cannot be changed.
+
+![A cancelled order](images/orders-4-cancelled.jpg)
 
 ## Coming next (added here as each task is built)
 
