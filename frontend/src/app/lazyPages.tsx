@@ -362,6 +362,9 @@ const SupplierPage = lazy(() => import('../features/purchase/SupplierPage').then
 const SupplierForm = lazy(() => import('../features/purchase/SupplierFormPage').then((m) => ({ default: m.SupplierFormPage })))
 const PurchaseOrders = lazy(() => import('../features/purchase/PurchaseOrdersPage').then((m) => ({ default: m.PurchaseOrdersPage })))
 const PurchaseOrderPage = lazy(() => import('../features/purchase/PurchaseOrderPage').then((m) => ({ default: m.PurchaseOrderPage })))
+const GoodsReceipts = lazy(() => import('../features/purchase/GoodsReceiptsPage').then((m) => ({ default: m.GoodsReceiptsPage })))
+const GoodsReceiptPage = lazy(() => import('../features/purchase/GoodsReceiptPage').then((m) => ({ default: m.GoodsReceiptPage })))
+const GoodsReceiptForm = lazy(() => import('../features/purchase/GoodsReceiptFormPage').then((m) => ({ default: m.GoodsReceiptFormPage })))
 const PurchaseOrderForm = lazy(() => import('../features/purchase/PurchaseOrderFormPage').then((m) => ({ default: m.PurchaseOrderFormPage })))
 
 const wrap = (page: ReactNode) => <Suspense fallback={<PageSkeleton />}>{page}</Suspense>
@@ -371,4 +374,7 @@ export const SupplierRoute = () => wrap(<SupplierPage />)
 export const SupplierFormRoute = () => wrap(<SupplierForm />)
 export const PurchaseOrdersRoute = () => wrap(<PurchaseOrders />)
 export const PurchaseOrderRoute = () => wrap(<PurchaseOrderPage />)
+export const GoodsReceiptsRoute = () => wrap(<GoodsReceipts />)
+export const GoodsReceiptRoute = () => wrap(<GoodsReceiptPage />)
+export const GoodsReceiptFormRoute = () => wrap(<GoodsReceiptForm />)
 export const PurchaseOrderFormRoute = () => wrap(<PurchaseOrderForm />)

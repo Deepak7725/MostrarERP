@@ -6,7 +6,7 @@ using Mostrar.Domain.Purchase;
 
 namespace Mostrar.Infrastructure.Persistence.Configurations;
 
-// Purchase: suppliers and purchase orders (task 3.2).
+// Purchase: suppliers, purchase orders (task 3.2) and goods receipts (task 3.3).
 
 internal sealed class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
 {
@@ -69,5 +69,37 @@ internal sealed class PurchaseOrderLineConfiguration : IEntityTypeConfiguration<
         builder.HasOne<TaxRate>().WithMany().HasForeignKey(x => x.TaxRateId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.PurchaseOrderId);
         builder.HasIndex(x => x.MaterialId);
+    }
+}
+
+internal sealed class GoodsReceiptConfiguration : IEntityTypeConfiguration<GoodsReceipt>
+{
+    public void Configure(EntityTypeBuilder<GoodsReceipt> builder)
+    {
+        builder.Property(x => x.Number).HasMaxLength(GoodsReceipt.NumberMaxLength).IsRequired();
+        builder.Property(x => x.SupplierInvoiceNo).HasMaxLength(GoodsReceipt.InvoiceNoMaxLength);
+        builder.Property(x => x.Notes).HasMaxLength(GoodsReceipt.NotesMaxLength);
+        builder.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+        builder.HasIndex(x => x.SupplierId);
+        builder.HasIndex(x => x.PurchaseOrderId);
+    }
+}
+
+internal sealed class GoodsReceiptLineConfiguration : IEntityTypeConfiguration<GoodsReceiptLine>
+{
+    public void Configure(EntityTypeBuilder<GoodsReceiptLine> builder)
+    {
+        builder.Property(x => x.ReceivedQuantity).HasPrecision(18, 3);
+        builder.Property(x => x.AcceptedQuantity).HasPrecision(18, 3);
+        builder.Property(x => x.Rate).HasPrecision(18, 2);
+        builder.Property(x => x.Note).HasMaxLength(GoodsReceiptLine.NoteMaxLength);
+        builder.Ignore(x => x.RejectedQuantity);
+        builder.HasOne<GoodsReceipt>().WithMany().HasForeignKey(x => x.GoodsReceiptId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Material>().WithMany().HasForeignKey(x => x.MaterialId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PurchaseOrderLine>().WithMany().HasForeignKey(x => x.PurchaseOrderLineId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.GoodsReceiptId);
+        builder.HasIndex(x => x.PurchaseOrderLineId);
     }
 }

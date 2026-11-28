@@ -136,6 +136,8 @@ export interface PurchaseOrder {
   canSend: boolean
   canCancel: boolean
   canDelete: boolean
+  canReceive: boolean
+  canClose: boolean
   version: number
 }
 
@@ -190,7 +192,7 @@ export interface PurchaseOrderShare {
   emailBody: string
 }
 
-export type PurchaseOrderAction = 'submit' | 'approve' | 'return' | 'sent' | 'cancel'
+export type PurchaseOrderAction = 'submit' | 'approve' | 'return' | 'sent' | 'cancel' | 'close'
 
 export interface PurchaseOrderListQuery {
   sort: string
@@ -234,3 +236,116 @@ export const PO_STATUS_BADGE: Record<PurchaseOrderStatus, BadgeVariant> = {
 
 /** The name Settings → Workflow gives a status (the key while the options load). */
 export const poStatusName = (options: PurchaseOrderOptions | undefined, key: string) => options?.statuses.find((s) => s.key === key)?.name ?? key
+
+// ---- Goods receipts (task 3.3) ----
+
+export type GoodsReceiptStatus = 'Draft' | 'Posted'
+
+export interface GoodsReceiptListItem {
+  id: number
+  number: string
+  grnDate: string
+  supplier: string
+  purchaseOrderNumber: string | null
+  supplierInvoiceNo: string | null
+  status: GoodsReceiptStatus
+}
+
+export interface GoodsReceiptLine {
+  materialId: number
+  materialCode: string
+  materialName: string
+  unit: string
+  purchaseOrderLineId: number | null
+  ordered: number | null
+  acceptedBefore: number | null
+  receivedQuantity: number
+  acceptedQuantity: number
+  rejectedQuantity: number
+  rate?: number
+  note: string | null
+}
+
+export interface GoodsReceipt {
+  id: number
+  number: string
+  grnDate: string
+  supplierId: number
+  supplier: string
+  purchaseOrderId: number | null
+  purchaseOrderNumber: string | null
+  supplierInvoiceNo: string | null
+  supplierInvoiceDate: string | null
+  notes: string | null
+  status: GoodsReceiptStatus
+  lines: GoodsReceiptLine[]
+  canEdit: boolean
+  canPost: boolean
+  canDelete: boolean
+  version: number
+}
+
+export interface GoodsReceiptLineInput {
+  materialId: number
+  purchaseOrderLineId: number | null
+  receivedQuantity: number
+  acceptedQuantity: number
+  rate: number
+  note: string | null
+}
+
+export interface GoodsReceiptInput {
+  grnDate: string | null
+  supplierId: number
+  purchaseOrderId: number | null
+  supplierInvoiceNo: string | null
+  supplierInvoiceDate: string | null
+  notes: string | null
+  lines: GoodsReceiptLineInput[]
+  version: number | null
+}
+
+export interface GrOpenOrder { id: number; number: string; supplierId: number; supplier: string }
+export interface GrMaterialOption { id: number; code: string; name: string; unit: string; lastPurchaseRate?: number | null; isActive: boolean }
+
+export interface GoodsReceiptOptions {
+  suppliers: { id: number; name: string; isActive: boolean }[]
+  materials: GrMaterialOption[]
+  openOrders: GrOpenOrder[]
+  canSeeCost: boolean
+}
+
+export interface GrOrderLine {
+  purchaseOrderLineId: number
+  materialId: number
+  materialCode: string
+  materialName: string
+  unit: string
+  ordered: number
+  acceptedBefore: number
+  balance: number
+  rate?: number
+}
+
+export interface GoodsReceiptOrder { purchaseOrderId: number; number: string; supplierId: number; supplier: string; lines: GrOrderLine[] }
+
+export interface GoodsReceiptListQuery { sort: string; search: string; status: string; supplierId: string }
+
+export const GOODS_RECEIPTS_KEY = ['goods-receipts'] as const
+export const GOODS_RECEIPT_OPTIONS_KEY = ['goods-receipts', 'options'] as const
+export const goodsReceiptKey = (id: number) => ['goods-receipts', 'one', id] as const
+export const goodsReceiptOrderKey = (id: number) => ['goods-receipts', 'order', id] as const
+
+export const getGoodsReceipts = (q: GoodsReceiptListQuery & { page: number; pageSize: number }, signal?: AbortSignal) =>
+  apiFetch<Paged<GoodsReceiptListItem>>(`/api/goods-receipts?${queryString({ ...q })}`, { signal })
+export const exportGoodsReceipts = (q: GoodsReceiptListQuery, columns: string[]) =>
+  downloadFile(`/api/goods-receipts/export?${queryString({ ...q, columns: columns.join(',') })}`)
+export const getGoodsReceiptOptions = (signal?: AbortSignal) => apiFetch<GoodsReceiptOptions>('/api/goods-receipts/options', { signal })
+export const getGoodsReceiptOrder = (id: number, signal?: AbortSignal) => apiFetch<GoodsReceiptOrder>(`/api/goods-receipts/order/${id}`, { signal })
+export const getGoodsReceipt = (id: number, signal?: AbortSignal) => apiFetch<GoodsReceipt>(`/api/goods-receipts/${id}`, { signal })
+export const createGoodsReceipt = (input: GoodsReceiptInput) => apiFetch<GoodsReceipt>('/api/goods-receipts', { body: input })
+export const updateGoodsReceipt = (id: number, input: GoodsReceiptInput) => apiFetch<GoodsReceipt>(`/api/goods-receipts/${id}`, { method: 'PUT', body: input })
+export const postGoodsReceipt = (id: number, version: number) => apiFetch<GoodsReceipt>(`/api/goods-receipts/${id}/post`, { body: { version } })
+export const deleteGoodsReceipt = (id: number) => apiFetch<void>(`/api/goods-receipts/${id}`, { method: 'DELETE' })
+
+export const GRN_STATUS_BADGE: Record<GoodsReceiptStatus, BadgeVariant> = { Draft: 'neutral', Posted: 'ok' }

@@ -92,6 +92,8 @@ public class Material : CompanyEntity
         return movement;
     }
 
+    public void NotePurchaseRate(decimal rate) => LastPurchaseRate = rate;
+
     /// <summary>The opening line is changed while it is the only line of the ledger, so stock and cost are simply its own.</summary>
     public void ResetToOpening(StockMovement? opening)
     {

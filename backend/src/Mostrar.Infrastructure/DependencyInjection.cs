@@ -117,6 +117,10 @@ public static class DependencyInjection
         services.AddScoped<Application.Purchase.IPurchaseOrderDocuments, Purchase.PurchaseOrderDocuments>();
         services.AddScoped<Application.Records.IRecordType, Purchase.PurchaseOrderRecordType>();
         services.AddScoped<IGlobalSearchProvider, Purchase.PurchaseOrderSearchProvider>();
+        // Goods receipts (task 3.3).
+        services.AddScoped<Application.Purchase.IGoodsReceiptService, Purchase.GoodsReceiptService>();
+        services.AddScoped<Application.Records.IRecordType, Purchase.GoodsReceiptRecordType>();
+        services.AddScoped<IGlobalSearchProvider, Purchase.GoodsReceiptSearchProvider>();
         services.AddScoped<Purchase.PurchaseOrdersUseListItems>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>>(sp => sp.GetRequiredService<Purchase.PurchaseOrdersUseListItems>());
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>>(sp => sp.GetRequiredService<Purchase.PurchaseOrdersUseListItems>());

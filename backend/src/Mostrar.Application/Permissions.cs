@@ -63,7 +63,7 @@ public static class Permissions
         new(Materials, "Operations", "Materials", Crud | Export, Scoped: false),
         new(Suppliers, "Operations", "Suppliers", Crud | Export, Scoped: false),
         new(PurchaseOrders, "Operations", "Purchase orders", Crud | Approve | Export | Print, Scoped: true),
-        new(GoodsReceipts, "Operations", "Goods receipts", Crud | Print, Scoped: true),
+        new(GoodsReceipts, "Operations", "Goods receipts", Crud | Export | Print, Scoped: true),
         new(Dispatch, "Operations", "Dispatch", Crud | Print, Scoped: true),
 
         new(Invoices, "Finance", "Invoices", Crud | Export | Print, Scoped: true),

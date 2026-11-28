@@ -102,6 +102,12 @@ public sealed class PurchaseOrdersController(IPurchaseOrderService orders) : Con
     public Task<PurchaseOrderDto> Cancel(long id, PurchaseOrderActionRequest request, [FromServices] IValidator<PurchaseOrderActionRequest> validator, CancellationToken cancellationToken) =>
         Act(request, validator, () => orders.CancelAsync(id, request, cancellationToken), cancellationToken);
 
+    /// <summary>Part received / Received → Closed.</summary>
+    [HttpPost("{id:long}/close")]
+    [HasPermission(Permissions.PurchaseOrders, PermissionActions.Approve)]
+    public Task<PurchaseOrderDto> Close(long id, PurchaseOrderActionRequest request, [FromServices] IValidator<PurchaseOrderActionRequest> validator, CancellationToken cancellationToken) =>
+        Act(request, validator, () => orders.CloseAsync(id, request, cancellationToken), cancellationToken);
+
     [HttpDelete("{id:long}")]
     [HasPermission(Permissions.PurchaseOrders, PermissionActions.Delete)]
     public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)

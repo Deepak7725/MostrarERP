@@ -1343,7 +1343,7 @@ The job card's **Stages** tab shows the same steps as a timeline: done stages in
 
 ![A material with its stock ledger](images/materials-3-page.jpg)
 
-- **Stock ledger**: every stock movement, newest first: the date, the kind (Opening stock now; goods receipts, issues to job cards, returns and adjustments as those screens arrive), the quantity **In** or **Out**, the **Balance** after the line and, with See cost, the **rate**. Stock on hand is always the sum of these lines.
+- **Stock ledger**: every stock movement, newest first: the date, the kind (Opening stock and Goods receipt now; issues to job cards, returns and adjustments as those screens arrive), the quantity **In** or **Out**, the **Balance** after the line and, with See cost, the **rate**. Stock on hand is always the sum of these lines.
 - **Activity** and **Files**, as on other records.
 - The **Summary** shows stock on hand, minimum and reorder quantity, and with See cost the average cost, stock value and last purchase rate.
 
@@ -1419,7 +1419,8 @@ The limit is set per role in **Settings → Roles & permissions** (**PO approval
 - An **Approved** or later order cannot be edited. Cancel it and make a new one.
 - Only a **Draft** can be deleted (a mistake). The audit log keeps it and its number is not used again.
 
-Receiving the goods (which sets **Part received** and **Received**) comes with the next task, goods receipts.
+- **Receive goods** (on an Approved, Sent or Part received order) opens a new goods receipt with the order's open lines (chapter 25). The order becomes **Part received**, then **Received**, by itself.
+- **Close order** (people with the Approve right) ends a Part received or Received order, for example when the supplier will not send the rejected goods again. A Received order closes by hand too; it is not automatic.
 
 ### On a phone
 
@@ -1430,6 +1431,54 @@ Each order becomes a card with its status, total and dates. No page scrolls side
 ### Who can do what
 
 At the start the **Owner** does everything. **Accounts** can see suppliers, purchase orders and materials (with costs) but not change them. The **Salesperson** has no access. Change this in Settings → Roles & permissions (rows **Suppliers** and **Purchase orders**); the **Approve** column of Purchase orders decides who can approve or return an order.
+
+## 25. Goods receipts
+
+**Menu → Operations → Goods receipts.** Record the material that arrives from a supplier. This is how stock goes up after the opening stock. Part of the optional **Inventory & purchase** module (chapter 11).
+
+![The Goods receipts list](images/goodsreceipts-1-list.jpg)
+
+### Make a receipt
+
+1. Click **New goods receipt**, or click **Receive goods** on a purchase order (the receipt then starts with that order).
+2. **Purchase order**: choose the order the delivery is against, or leave **No order (direct receipt)**. With an order, the supplier comes from it and the lines are the order's **open** quantities (ordered minus what earlier receipts accepted). Without an order, choose the supplier and add the materials yourself.
+3. Fill **Received on** (not a future date) and, if you want, the supplier's **invoice number and date**.
+4. For each line type the **Received** quantity and the **Accepted** quantity. The **Rejected** figure is received minus accepted. Accepted follows Received until you type your own accepted figure. A short note per line can say why goods were rejected.
+5. The **Rate** starts from the order (or the material's last purchase rate). Change it if the supplier charged differently.
+6. Click **Save receipt**. It is a **Draft**: nothing has reached stock.
+
+![A new receipt made from a purchase order](images/goodsreceipts-2-form.jpg)
+
+You need the **See cost** right to make a receipt, because it holds rates.
+
+### Post to stock
+
+Open the Draft, check it and click **Post to stock**. Then:
+
+- stock goes up by the **accepted** quantity only; rejected goods never reach stock;
+- each material's **last purchase rate** is set and its **average cost** is worked out again (old stock and new stock averaged);
+- the purchase order becomes **Part received** while any line is still short, and **Received** when every line is fully accepted. The Activity tab of the order says which receipt did it.
+
+A **posted receipt cannot be changed or deleted.** If a quantity was wrong, correct stock with a stock adjustment (coming in the next stock task). Only a **Draft** can be edited or deleted; the audit log keeps a deleted one and its number is not used again.
+
+![A posted goods receipt](images/goodsreceipts-3-page.jpg)
+
+### Rules to know
+
+- Against an order you cannot accept **more than is still open**. The screen tells you how much is left. Rejected goods stay open on the order; **Close order** ends it if the supplier will not replace them.
+- A **direct receipt** (no order) is for goods bought without an order.
+- Attach the supplier's invoice photo on the **Files** tab. A receipt prints no PDF yet.
+- The list searches by GRN number, supplier or invoice number, filters by status and supplier, and **Export** gives an Excel file.
+
+### On a phone
+
+Each line becomes a small card with Received, Accepted, Rejected and Rate. No page scrolls sideways.
+
+![A receipt on a phone](images/goodsreceipts-4-phone.jpg)
+
+### Who can do what
+
+At the start the **Owner** does everything. **Accounts** can see goods receipts and materials but not make them. Change this in Settings → Roles & permissions (row **Goods receipts**).
 
 ## Coming next (added here as each task is built)
 

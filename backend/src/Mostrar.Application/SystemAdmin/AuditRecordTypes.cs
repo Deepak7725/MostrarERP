@@ -58,6 +58,8 @@ public static class AuditRecordTypes
         ("Supplier", "Supplier", "Suppliers"),
         ("PurchaseOrder", "Purchase order", "Purchase orders"),
         ("PurchaseOrderLine", "Purchase order line", "Purchase orders"),
+        ("GoodsReceipt", "Goods receipt", "Goods receipts"),
+        ("GoodsReceiptLine", "Goods receipt line", "Goods receipts"),
         ("PaletteColour","Palette colour", "Design library"),
         ("DesignTheme", "Theme", "Design library"),
         ("UnitType", "Unit type", "Design library"),

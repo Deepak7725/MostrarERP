@@ -94,6 +94,8 @@ public sealed record PurchaseOrderDto(
     bool CanSend,
     bool CanCancel,
     bool CanDelete,
+    bool CanReceive,
+    bool CanClose,
     int Version);
 
 public sealed record SavePurchaseOrderLineRequest(long MaterialId, decimal Quantity, decimal Rate, long? TaxRateId);
@@ -173,6 +175,9 @@ public interface IPurchaseOrderService
     Task<PurchaseOrderDto> MarkSentAsync(long id, PurchaseOrderActionRequest request, CancellationToken cancellationToken);
 
     Task<PurchaseOrderDto> CancelAsync(long id, PurchaseOrderActionRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Part received / Received → Closed (rejected goods are not chased).</summary>
+    Task<PurchaseOrderDto> CloseAsync(long id, PurchaseOrderActionRequest request, CancellationToken cancellationToken);
 
     /// <summary>Only a Draft (soft delete; the number is not given again).</summary>
     Task DeleteAsync(long id, CancellationToken cancellationToken);

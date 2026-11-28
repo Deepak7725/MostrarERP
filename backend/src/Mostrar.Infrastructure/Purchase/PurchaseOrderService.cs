@@ -247,6 +247,15 @@ internal sealed class PurchaseOrderService(
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<PurchaseOrderDto> CloseAsync(long id, PurchaseOrderActionRequest request, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var po = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        await ChangeAsync(po, p => p.Close(), null, cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task DeleteAsync(long id, CancellationToken cancellationToken)
     {
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
@@ -405,6 +414,8 @@ internal sealed class PurchaseOrderService(
             CanSend: edit && po.Status == PurchaseOrderStatus.Approved,
             CanCancel: edit && PurchaseOrder.CanCancel(po.Status),
             CanDelete: me.Can(Permissions.PurchaseOrders, PermissionActions.Delete) && po.Status == PurchaseOrderStatus.Draft,
+            CanReceive: me.Can(Permissions.GoodsReceipts, PermissionActions.Create) && PurchaseOrder.CanReceive(po.Status),
+            CanClose: approve && po.Status is PurchaseOrderStatus.PartReceived or PurchaseOrderStatus.Received,
             po.Version);
     }
 

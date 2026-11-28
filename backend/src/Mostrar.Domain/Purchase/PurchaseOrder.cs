@@ -186,6 +186,31 @@ public class PurchaseOrder : BranchEntity
         Status = PurchaseOrderStatus.Cancelled;
     }
 
+    public static bool CanReceive(PurchaseOrderStatus status) =>
+        status is PurchaseOrderStatus.Approved or PurchaseOrderStatus.Sent or PurchaseOrderStatus.PartReceived;
+
+    /// <summary>A posted goods receipt: Part received, or Received when every line is fully accepted.</summary>
+    public void Receive(bool complete)
+    {
+        if (!CanReceive(Status))
+        {
+            throw new ArgumentException("Goods cannot be received against this purchase order (it must be Approved, Sent or Part received).", nameof(complete));
+        }
+
+        Status = complete ? PurchaseOrderStatus.Received : PurchaseOrderStatus.PartReceived;
+    }
+
+    /// <summary>Part received / Received → Closed (the Owner ends it; rejected goods are not chased).</summary>
+    public void Close()
+    {
+        if (Status is not (PurchaseOrderStatus.PartReceived or PurchaseOrderStatus.Received))
+        {
+            throw new ArgumentException("Only an order with goods received can be closed.", nameof(Status));
+        }
+
+        Status = PurchaseOrderStatus.Closed;
+    }
+
     private void MarkApproved(long userId, DateTime utcNow)
     {
         Status = PurchaseOrderStatus.Approved;

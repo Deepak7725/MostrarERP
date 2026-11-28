@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Ban, Check, FileDown, Mail, MessageCircle, Pencil, Send, Trash2, Undo2 } from 'lucide-react'
+import { Ban, Check, FileDown, PackageCheck, Lock, Mail, MessageCircle, Pencil, Send, Trash2, Undo2 } from 'lucide-react'
 import { SCREENS, usePermission } from '../auth/permissions'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, KeyValueList, Notice, PageHeader, StatusSteps, State,
@@ -102,6 +102,8 @@ export function PurchaseOrderPage() {
                 <Button variant="secondary" icon={<Mail />} onClick={() => setSending('email')}>Email</Button>
               </>
             )}
+            {po.canReceive && <Button variant="primary" icon={<PackageCheck />} onClick={() => void navigate(`/goods-receipts/new?po=${po.id}`)}>Receive goods</Button>}
+            {po.canClose && <Button variant="secondary" icon={<Lock />} loading={busy === 'close'} onClick={() => void act('close', () => 'Purchase order closed')}>Close order</Button>}
             {po.canSubmit && (
               <Button variant="primary" icon={po.willWaitForApproval ? <Send /> : <Check />} loading={busy === 'submit'}
                 onClick={() => void act('submit', (s) => (s.status === 'PendingApproval' ? 'Sent to the Owner for approval' : 'Purchase order approved'))}>
