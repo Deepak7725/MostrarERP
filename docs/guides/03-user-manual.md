@@ -1163,12 +1163,68 @@ The lines and totals are copied from the quotation and do not change afterwards.
 ![An order](images/orders-3-page.jpg)
 
 - At the top: the number, the status and the buttons for what can be done: **Hold**, **Resume**, **Edit** and **Cancel order**. The progress bar shows Confirmed → In production → Ready → Dispatched → Installed → Closed. The later steps are set by themselves as job cards, dispatch and invoices are built.
-- **Advance** (right) shows the **advance required** and the **advance received**. The required amount is the advance % in **Settings → Workflow** applied to the order total on the day the order was made (nothing is required when the % is 0). It cannot be changed on one order. The received amount shows 0 until receipts are added.
+- **Advance** (right) shows the **advance required** and the **advance received**. The required amount is the advance % in **Settings → Workflow** applied to the order total on the day the order was made (nothing is required when the % is 0). It cannot be changed on one order. The received amount is the total of the order's receipts (see chapter 20).
 - **Lines** tab: the items, charges and totals copied from the quotation. **Design** tab: the approved design revision, if any (designs are kept on the quotation). **Activity** records every step by itself; **Attachments** keeps photos or PDFs.
 - **Edit** changes the promised delivery date, installation, notes and (for people who see everyone's orders) the salesperson. **Hold** pauses an order; **Resume** puts it back to Confirmed.
-- **Cancel order** asks for a reason, which stays on the order. A cancelled order cannot be changed.
+- **Cancel order** asks for a reason, which stays on the order. If money has been received on the order, it also asks what happens to it (see chapter 20). A cancelled order cannot be changed.
+- **Receive payment** and the **Receipts** tab are described in chapter 20.
 
 ![A cancelled order](images/orders-4-cancelled.jpg)
+
+## 20. Receipts (advances)
+
+A receipt records money received from a customer against an order, usually the advance. In this version a receipt is always for an **order**; payments against invoices come with Billing.
+
+### Receive a payment
+
+1. Open the order and choose **Receive payment**. (Only people with the Create right on **Receipts** see the button. By default that is the Owner and Accounts.)
+2. Enter the **amount**, the **date** (today or earlier), **Paid by** (Cash, UPI, Bank transfer, Cheque or Card, from Settings → Lists), and the **reference** (UTR or cheque number).
+3. For every mode except Cash, choose the **bank account** the money went to. The bank accounts come from Settings → Company.
+4. Choose **Save receipt**. It gets the next number (RC/0001…).
+
+![Receive payment](images/receipts-3-receive.jpg)
+
+The total received on an order **cannot go above the order total**. The box tells you how much more can be received, and the order stops showing **Receive payment** once the order is fully paid, cancelled or closed.
+
+### On the order
+
+![The order's Receipts tab](images/receipts-2-order-tab.jpg)
+
+- The **Receipts** tab lists the order's receipts with the amount, how it was paid, the reference and the bank account. **Print** opens the receipt as a PDF.
+- **Advance received** (right) is the total of the receipts that are still valid. **Balance on order** is the order total less what has been received.
+- Every receipt also adds a line to the order's **Activity**.
+- The customer's page has the same **Receipts** tab, listing all their receipts.
+
+### A wrong receipt
+
+A receipt is never edited. The **Owner** can **Cancel** it with a reason: it stays in the list, marked **Cancelled**, and no longer counts as received. To correct an amount, cancel the wrong receipt and save a new one. Accounts can record receipts but cannot cancel them (the Owner can change this in Settings → Roles & permissions, with the Delete right on Receipts).
+
+### Cancelling an order that has receipts
+
+**Cancel order** asks what happens to the money already received:
+
+- **Refund to the customer**, or
+- **Keep as customer credit**.
+
+![Cancel an order that has receipts](images/receipts-5-cancel-order.jpg)
+
+The choice is written on each receipt of that order (the Receipts tab shows "To be refunded" or "Kept as customer credit") and in the order's Activity. For now it is a note for your records: no money is moved by the system, and customer credit can be used on invoices once Billing is built. The receipts of a cancelled order can no longer be cancelled.
+
+### The Receipts list
+
+**Menu → Finance → Receipts** lists every receipt, newest first, with the customer and the order number (a link to the order).
+
+![The Receipts list](images/receipts-4-list.jpg)
+
+- Search by receipt number, customer, order number or reference. Filter by **status**, **Paid by**, and a **From / To** date. Choose columns and **Export**, as on the other lists.
+- A salesperson sees only receipts of their own orders (view only by default).
+- There is no "New receipt" button here: receipts are always recorded from an order.
+
+### The printed receipt
+
+**Print** makes an **A5 landscape** PDF (half of an A4 sheet): your logo and address, the receipt number and date, who it was received from, the order, how it was paid, the amount in figures and in words, and a signature line (with your signature picture if Settings → Templates shows it). A cancelled receipt prints with a CANCELLED mark.
+
+![The printed receipt](images/receipts-6-print.jpg)
 
 ## Coming next (added here as each task is built)
 

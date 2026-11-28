@@ -120,7 +120,10 @@ public static class DependencyInjection
         services.AddScoped<Application.Sales.ISalesOrderService, Sales.SalesOrderService>();
         services.AddScoped<Application.Records.IRecordType, Sales.SalesOrderRecordType>();
         services.AddScoped<IGlobalSearchProvider, Sales.SalesOrderSearchProvider>();
-        services.AddScoped<Application.Sales.IQuotationDesignService, Sales.QuotationDesignService>(); // design revisions (task 1.10)
+        // Receipts (task 2.1): advance receipts against orders.
+        services.AddScoped<Application.Sales.IReceiptService, Sales.ReceiptService>();
+        services.AddScoped<IGlobalSearchProvider, Sales.ReceiptSearchProvider>();
+        services.AddScoped<Application.Sales.IQuotationDesignService,Sales.QuotationDesignService>(); // design revisions (task 1.10)
         services.AddScoped<Application.Records.IRecordType, Sales.QuotationDesignRecordType>();
         services.AddScoped<IGlobalSearchProvider, Sales.QuotationSearchProvider>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Catalogue.ProductVariant>, Sales.QuotationsUseVariants>();

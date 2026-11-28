@@ -94,7 +94,30 @@ internal sealed class SalesOrderLineConfiguration : IEntityTypeConfiguration<Sal
     }
 }
 
-internal sealed class QuotationDesignConfiguration: IEntityTypeConfiguration<QuotationDesign>
+internal sealed class ReceiptConfiguration : IEntityTypeConfiguration<Receipt>
+{
+    public void Configure(EntityTypeBuilder<Receipt> builder)
+    {
+        builder.Property(x => x.Number).HasMaxLength(Receipt.NumberMaxLength).IsRequired();
+        builder.Property(x => x.Reference).HasMaxLength(Receipt.ReferenceMaxLength);
+        builder.Property(x => x.CancelReason).HasMaxLength(Receipt.ReasonMaxLength);
+        builder.Property(x => x.Amount).HasPrecision(18, 2);
+
+        builder.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MasterItem>().WithMany().HasForeignKey(x => x.PaymentModeId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<BankAccount>().WithMany().HasForeignKey(x => x.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.AssignedToId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+        builder.HasIndex(x => x.SalesOrderId);
+        builder.HasIndex(x => x.CustomerId);
+        builder.HasIndex(x => x.ReceiptDate);
+    }
+}
+
+internal sealed class QuotationDesignConfiguration:IEntityTypeConfiguration<QuotationDesign>
 {
     public void Configure(EntityTypeBuilder<QuotationDesign> builder)
     {

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
-import { Pause, Pencil, Play, X } from 'lucide-react'
+import { IndianRupee, Pause, Pencil, Play, X } from 'lucide-react'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, DetailLayout, Dialog, Field, Input, KeyValueList, Notice, PageHeader, Select,
   StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
@@ -10,7 +10,11 @@ import { formatDate, formatINR } from '../../shared/lib/format'
 import { stateName } from '../../shared/lib/india'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
 import { recordKey } from '../../shared/records/recordsApi'
+import { SCREENS, usePermission } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
+import { ReceiveDialog } from '../receipts/ReceiptDialogs'
+import { ReceiptsPanel } from '../receipts/ReceiptsPanel'
+import { RECEIPTS_KEY } from '../receipts/receiptsApi'
 import { saveProblem } from '../settings/saveProblem'
 import { Totals } from '../quotations/QuotationPage'
 import quotationStyles from '../quotations/Quotations.module.css'
@@ -29,8 +33,10 @@ export function OrderPage() {
   const id = Number(useParams().id)
   const queryClient = useQueryClient()
   const toast = useToast()
-  const [dialog, setDialog] = useState<'edit' | 'cancel' | null>(null)
+  const [dialog, setDialog] = useState<'edit' | 'cancel' | 'receive' | null>(null)
   const [busy, setBusy] = useState<OrderAction | null>(null)
+  const canSeeReceipts = usePermission(SCREENS.receipts, 'view')
+  const canReceive = usePermission(SCREENS.receipts, 'create')
   const { data: o, isError } = useQuery({ queryKey: orderKey(id), queryFn: ({ signal }) => getOrder(id, signal) })
   const { data: options } = useQuery({ queryKey: ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getOrderOptions(signal) })
 
@@ -39,12 +45,15 @@ export function OrderPage() {
 
   const name = (key: string) => orderStatusName(options, key)
   const step = STEPS.indexOf(o.status)
+  const balance = Math.max(o.totals.grandTotal - o.advanceReceived, 0)
+  const canTakePayment = canReceive && o.status !== 'Cancelled' && o.status !== 'Closed' && balance > 0
 
   const done = async (saved: Order, message: string) => {
     queryClient.setQueryData(orderKey(saved.id), saved)
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ORDERS_KEY }),
       queryClient.invalidateQueries({ queryKey: recordKey('sales-order', o.id) }),
+      queryClient.invalidateQueries({ queryKey: RECEIPTS_KEY }),
     ])
     toast({ tone: 'success', title: message })
   }
@@ -78,6 +87,7 @@ export function OrderPage() {
     { label: 'Advance required', value: formatINR(o.advanceRequired) },
     { label: 'Advance received', value: formatINR(o.advanceReceived) },
     { label: 'Still to receive', value: formatINR(Math.max(o.advanceRequired - o.advanceReceived, 0)) },
+    { label: 'Balance on order', value: formatINR(balance) },
   ]
 
   return (
@@ -93,6 +103,7 @@ export function OrderPage() {
         description={o.customerName}
         actions={
           <>
+            {canTakePayment && <Button variant="secondary" icon={<IndianRupee />} onClick={() => setDialog('receive')}>Receive payment</Button>}
             {o.canHold && <Button variant="secondary" icon={<Pause />} loading={busy === 'hold'} onClick={() => void act('hold', 'Order put on hold')}>Hold</Button>}
             {o.canResume && <Button variant="primary" icon={<Play />} loading={busy === 'resume'} onClick={() => void act('resume', 'Order resumed')}>Resume</Button>}
             {o.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => setDialog('edit')}>Edit</Button>}
@@ -112,6 +123,7 @@ export function OrderPage() {
                   <TabsList aria-label="Order">
                     <TabsTrigger value="lines">Lines</TabsTrigger>
                     <TabsTrigger value="design">Design</TabsTrigger>
+                    {canSeeReceipts && <TabsTrigger value="receipts">Receipts</TabsTrigger>}
                     <TabsTrigger value="activity">Activity</TabsTrigger>
                     <TabsTrigger value="files">Attachments</TabsTrigger>
                   </TabsList>
@@ -131,6 +143,11 @@ export function OrderPage() {
                       <Link className={styles.link} to={`/quotations/${o.quotationId}`}>Open quotation {o.quotationNumber}</Link> to see every design revision.
                     </p>
                   </TabsContent>
+                  {canSeeReceipts && (
+                    <TabsContent value="receipts">
+                      <ReceiptsPanel orderId={o.id} />
+                    </TabsContent>
+                  )}
                   <TabsContent value="activity">
                     <RecordActivity type="sales-order" id={o.id} />
                   </TabsContent>
@@ -168,11 +185,13 @@ export function OrderPage() {
         />
       </div>
       {dialog === 'edit' && <EditDialog order={o} options={options} onClose={() => setDialog(null)} onSaved={(saved) => done(saved, 'Order saved')} />}
+      {dialog === 'receive' && <ReceiveDialog orderId={o.id} orderNumber={o.number} maxAmount={balance} onClose={() => setDialog(null)} />}
       {dialog === 'cancel' && (
         <CancelDialog
+          received={o.advanceReceived}
           onClose={() => setDialog(null)}
-          onSave={async (reason) => {
-            await done(await actOnOrder(o.id, 'cancel', o.version, reason), 'Order cancelled')
+          onSave={async (reason, outcome) => {
+            await done(await actOnOrder(o.id, 'cancel', o.version, reason, outcome), 'Order cancelled')
           }}
         />
       )}
@@ -280,19 +299,26 @@ function EditDialog({ order, options, onClose, onSaved }: {
   )
 }
 
-function CancelDialog({ onClose, onSave }: { onClose: () => void; onSave: (reason: string) => Promise<void> }) {
+/** Cancelling asks what happens to money already received (task 2.1): refund it or keep it as customer credit. */
+function CancelDialog({ received, onClose, onSave }: { received: number; onClose: () => void; onSave: (reason: string, outcome: string | null) => Promise<void> }) {
   const [reason, setReason] = useState('')
+  const [outcome, setOutcome] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [outcomeError, setOutcomeError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const save = async () => {
+    setError(null)
+    setOutcomeError(null)
     if (!reason.trim()) return setError('Write a short reason.')
+    if (received > 0 && !outcome) return setOutcomeError('Choose what happens to the money received.')
     setBusy(true)
     try {
-      await onSave(reason.trim())
+      await onSave(reason.trim(), received > 0 ? outcome : null)
       onClose()
     } catch (err) {
       const problem = saveProblem(err, 'order')
       setError(problem.fields.reason ?? problem.message)
+      setOutcomeError(problem.fields.receiptsOutcome ?? null)
     } finally {
       setBusy(false)
     }
@@ -309,9 +335,20 @@ function CancelDialog({ onClose, onSave }: { onClose: () => void; onSave: (reaso
         </>
       }
     >
-      <Field label="Why is it cancelled?" required error={error ?? undefined}>
-        <Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
-      </Field>
+      <div className={styles.stack}>
+        <Field label="Why is it cancelled?" required error={error ?? undefined}>
+          <Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+        {received > 0 && (
+          <Field label={`What happens to the ${formatINR(received)} received?`} required error={outcomeError ?? undefined}>
+            <Select value={outcome} onChange={(e) => setOutcome(e.target.value)}>
+              <option value="">Choose…</option>
+              <option value="Refund">Refund to the customer</option>
+              <option value="Credit">Keep as customer credit</option>
+            </Select>
+          </Field>
+        )}
+      </div>
     </Dialog>
   )
 }

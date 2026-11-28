@@ -115,6 +115,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Domain.Sales.SalesOrderLine> SalesOrderLines => Set<Domain.Sales.SalesOrderLine>();
 
+    public DbSet<Domain.Sales.Receipt> Receipts => Set<Domain.Sales.Receipt>();
+
     public DbSet<Domain.Sales.QuotationDesign> QuotationDesigns => Set<Domain.Sales.QuotationDesign>();
 
     public DbSet<Domain.Design.PaletteColour> PaletteColours => Set<Domain.Design.PaletteColour>();

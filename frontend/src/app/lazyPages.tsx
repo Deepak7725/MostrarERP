@@ -238,6 +238,17 @@ export function OrderRoute() {
   )
 }
 
+/** Receipts (task 2.1): the list, loaded when opened. */
+const Receipts = lazy(() => import('../features/receipts/ReceiptsPage').then((m) => ({ default: m.ReceiptsPage })))
+
+export function ReceiptsRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Receipts />
+    </Suspense>
+  )
+}
+
 /** Site designs (task D.2): list, one shop design and the walls editor, each loaded when opened. */
 const SiteDesigns = lazy(() => import('../features/site-designer/SiteDesignsPage').then((m) => ({ default: m.SiteDesignsPage })))
 const SiteDesign = lazy(() => import('../features/site-designer/SiteDesignPage').then((m) => ({ default: m.SiteDesignPage })))

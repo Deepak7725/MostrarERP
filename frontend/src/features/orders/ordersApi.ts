@@ -126,8 +126,9 @@ export const convertToOrder = (quotationId: number, input: { promisedDate: strin
   apiFetch<Order>(`/api/orders/from-quotation/${quotationId}`, { body: input })
 export const updateOrder = (id: number, input: { promisedDate: string; installationRequired: boolean; assignedToId: number | null; notes: string | null; version: number }) =>
   apiFetch<Order>(`/api/orders/${id}`, { method: 'PUT', body: input })
-export const actOnOrder = (id: number, action: OrderAction, version: number, reason: string | null = null) =>
-  apiFetch<Order>(`/api/orders/${id}/${action}`, { body: { reason, version } })
+/** `receiptsOutcome` ("Refund" or "Credit") is needed to cancel an order that has receipts. */
+export const actOnOrder = (id: number, action: OrderAction, version: number, reason: string | null = null, receiptsOutcome: string | null = null) =>
+  apiFetch<Order>(`/api/orders/${id}/${action}`, { body: { reason, version, receiptsOutcome } })
 
 /** Status → badge colour (design §5.4). */
 export const ORDER_BADGE: Record<OrderStatus, BadgeVariant> = {

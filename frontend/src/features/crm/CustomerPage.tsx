@@ -14,6 +14,7 @@ import { ContactsPanel, ShowroomsPanel } from './CustomerPanels'
 import { customerKey, getCustomer, getCustomerLeads, type CustomerLead } from './customersApi'
 import { STATUS_BADGE } from './leadsApi'
 import { PartyQuotations } from '../quotations/QuotationsPage'
+import { ReceiptsPanel } from '../receipts/ReceiptsPanel'
 import { PartySiteDesigns } from '../site-designer/SiteDesignsPage'
 import styles from './Leads.module.css'
 
@@ -26,6 +27,7 @@ export function CustomerPage() {
   const navigate = useNavigate()
   const canSeeLeads = usePermission(SCREENS.leads, 'view')
   const canSeeQuotations = usePermission(SCREENS.quotations, 'view')
+  const canSeeReceipts = usePermission(SCREENS.receipts, 'view')
   const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
   const { data: customer, isError } = useQuery({ queryKey: customerKey(id), queryFn: ({ signal }) => getCustomer(id, signal) })
 
@@ -67,6 +69,7 @@ export function CustomerPage() {
                   {canSeeLeads && <TabsTrigger value="leads">Leads</TabsTrigger>}
                   {canSeeDesigns && <TabsTrigger value="designs">Shop designs</TabsTrigger>}
                   {canSeeQuotations && <TabsTrigger value="quotations">Quotations</TabsTrigger>}
+                  {canSeeReceipts && <TabsTrigger value="receipts">Receipts</TabsTrigger>}
                   <TabsTrigger value="activity">Activity</TabsTrigger>
                   <TabsTrigger value="files">Attachments</TabsTrigger>
                 </TabsList>
@@ -89,6 +92,11 @@ export function CustomerPage() {
                 {canSeeQuotations && (
                   <TabsContent value="quotations">
                     <PartyQuotations customerId={customer.id} />
+                  </TabsContent>
+                )}
+                {canSeeReceipts && (
+                  <TabsContent value="receipts">
+                    <ReceiptsPanel customerId={customer.id} />
                   </TabsContent>
                 )}
                 <TabsContent value="activity">

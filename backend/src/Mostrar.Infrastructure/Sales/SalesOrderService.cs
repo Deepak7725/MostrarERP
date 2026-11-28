@@ -228,13 +228,31 @@ internal sealed class SalesOrderService(
     public Task<SalesOrderDto> ResumeAsync(long id, SalesOrderActionRequest request, CancellationToken cancellationToken) =>
         ChangeAsync(id, request, o => o.Resume(), null, cancellationToken);
 
-    public Task<SalesOrderDto> CancelAsync(long id, SalesOrderActionRequest request, CancellationToken cancellationToken)
+    public async Task<SalesOrderDto> CancelAsync(long id, SalesOrderActionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var reason = string.IsNullOrWhiteSpace(request.Reason)
             ? throw new InputValidationException("reason", "Say why the order is cancelled.")
             : request.Reason.Trim();
-        return ChangeAsync(id, request, o => o.Cancel(reason), reason, cancellationToken);
+
+        // Task 2.1: money received on the order must be settled as a refund or as customer credit (a note until Billing).
+        var receipts = await db.Receipts.Where(r => r.SalesOrderId == id && r.Status == ReceiptStatus.Received).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var detail = reason;
+        if (receipts.Count > 0)
+        {
+            var total = receipts.Sum(r => r.Amount);
+            var outcome = Enum.TryParse<ReceiptOutcome>(request.ReceiptsOutcome, ignoreCase: true, out var o) && Enum.IsDefined(o)
+                ? o
+                : throw new InputValidationException("receiptsOutcome", $"Choose what happens to the ₹{total.ToString("N2", CultureInfo.InvariantCulture)} received: refund or customer credit.");
+            foreach (var receipt in receipts)
+            {
+                receipt.SetOrderCancelled(outcome);
+            }
+
+            detail += $"; ₹{total.ToString("N2", CultureInfo.InvariantCulture)} received: {(outcome == ReceiptOutcome.Refund ? "to be refunded" : "kept as customer credit")}";
+        }
+
+        return await ChangeAsync(id, request, order => order.Cancel(reason), detail, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The one place a status changes here: applies the domain step and adds the Activity line ("Confirmed → On hold").</summary>
@@ -358,7 +376,7 @@ internal sealed class SalesOrderService(
             new SalesOrderTotalsDto(o.PlaceOfSupply != o.SellerStateCode, o.Gross, o.Discount, o.Taxable, o.Cgst, o.Sgst, o.Igst, o.RoundOff, o.GrandTotal,
                 AmountInWords.Rupees(o.GrandTotal)),
             o.AdvanceRequired,
-            0m, // task 2.1 sums the receipts marked against this order
+            await db.Receipts.Where(r => r.SalesOrderId == o.Id && r.Status == ReceiptStatus.Received).SumAsync(r => (decimal?)r.Amount, cancellationToken).ConfigureAwait(false) ?? 0m,
             design,
             o.CreatedAtUtc,
             o.CreatedById is { } by ? people.GetValueOrDefault(by) : null,

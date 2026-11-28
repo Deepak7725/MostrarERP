@@ -1,0 +1,18 @@
+/* Date filters of the Receipts list: a small caption over each box, as on the Audit log. */
+.filter {
+  display: flex;
+  flex: 0 1 170px;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.filterLabel {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 640px) {
+  .filter {
+    flex: 1 1 100%;
+  }
+}

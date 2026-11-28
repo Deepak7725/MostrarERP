@@ -139,7 +139,7 @@ public static class Permissions
                 new(GoodsReceipts, View, DataScope.All),
                 new(Dispatch, View, DataScope.All),
                 new(Invoices, Crud | Export | Print, DataScope.All),
-                new(Receipts, Crud | Export | Print, DataScope.All),
+                new(Receipts, Create | View | Export | Print, DataScope.All), // cancelling a receipt (Delete) is the Owner's
                 new(Outstanding, View | Export | Print, DataScope.All),
                 new(SupplierBills, Crud | Export, DataScope.All),
                 new(Expenses, Crud | Export, DataScope.All),

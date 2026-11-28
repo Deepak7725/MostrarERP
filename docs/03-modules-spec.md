@@ -442,6 +442,8 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 
 **Receipt**: receipt no.\*, date\*, customer\*, mode\* (Cash, UPI, Bank transfer, Cheque), reference (UTR or cheque no.), bank account, amount\*, allocations (to invoices, or as an advance against an order).
 
+*Built in task 2.1 (decided 28 Nov 2026): advance receipts against an order only (allocation to invoices comes with Billing). Total received on an order cannot exceed its total; bank account required unless the mode is Cash; a wrong receipt is cancelled with a reason by a person with the Delete right (Owner), never edited; cancelling an order asks Refund or Customer credit for the money received; A5 landscape print.*
+
 **Credit note**: no.\*, date\*, invoice\*, reason\*, lines or amount, GST reversed in the same split as the invoice.
 
 **Supplier bill**: supplier\*, supplier's bill no.\* and date\*, GRN link, lines with GST, total, due date, status.

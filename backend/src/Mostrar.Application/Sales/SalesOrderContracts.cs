@@ -136,8 +136,11 @@ public sealed record ConvertToOrderRequest(DateOnly PromisedDate, bool Installat
 /// <summary>The header of an open order (Confirmed or On hold). <see cref="AssignedToId"/> is read only for people who see only their own orders.</summary>
 public sealed record SaveSalesOrderRequest(DateOnly PromisedDate, bool InstallationRequired, long? AssignedToId, string? Notes, int? Version);
 
-/// <summary>Hold, resume, cancel. <see cref="Reason"/> is needed to cancel.</summary>
-public sealed record SalesOrderActionRequest(string? Reason, int? Version);
+/// <summary>
+/// Hold, resume, cancel. <see cref="Reason"/> is needed to cancel; so is <see cref="ReceiptsOutcome"/> ("Refund" or "Credit")
+/// when the order has receipts that still count (task 2.1).
+/// </summary>
+public sealed record SalesOrderActionRequest(string? Reason, int? Version, string? ReceiptsOutcome = null);
 
 public sealed record SalesOrderOptionsDto(IReadOnlyList<OptionDto> People, IReadOnlyList<StatusOptionDto> Statuses, bool CanAssign);
 

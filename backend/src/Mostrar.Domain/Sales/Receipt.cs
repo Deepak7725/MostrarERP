@@ -1,0 +1,110 @@
+using Mostrar.Domain.Common;
+
+namespace Mostrar.Domain.Sales;
+
+public enum ReceiptStatus
+{
+    Received = 1,
+    Cancelled = 2,
+}
+
+/// <summary>What happens to a receipt's money when its order is cancelled. Only a note until Billing (task 4.x) can use customer credit.</summary>
+public enum ReceiptOutcome
+{
+    Refund = 1,
+    Credit = 2,
+}
+
+/// <summary>
+/// An advance receipt against a sales order (task 2.1, spec §10). Decided 28 Nov 2026 with the owner: advance only (no invoice
+/// allocation until Billing); the total received on an order cannot go above the order total; a wrong receipt is cancelled with a
+/// reason (never edited); cancelling an order asks Refund or Customer credit for the money received.
+/// </summary>
+public class Receipt : BranchEntity, IAssignable
+{
+    public const int NumberMaxLength = 30;
+    public const int ReferenceMaxLength = 100;
+    public const int ReasonMaxLength = 500;
+
+    public string Number { get; private set; } = string.Empty;
+
+    public DateOnly ReceiptDate { get; private set; }
+
+    public long CustomerId { get; private set; }
+
+    public long SalesOrderId { get; private set; }
+
+    /// <summary>The order's salesperson, so the Own data scope works.</summary>
+    public long? AssignedToId { get; private set; }
+
+    public long PaymentModeId { get; private set; }
+
+    /// <summary>UTR or cheque number.</summary>
+    public string? Reference { get; private set; }
+
+    public long? BankAccountId { get; private set; }
+
+    public decimal Amount { get; private set; }
+
+    public ReceiptStatus Status { get; private set; } = ReceiptStatus.Received;
+
+    public string? CancelReason { get; private set; }
+
+    public ReceiptOutcome? OrderCancelOutcome { get; private set; }
+
+    private Receipt()
+    {
+    }
+
+    public Receipt(SalesOrder order, DateOnly receiptDate, long paymentModeId, string? reference, long? bankAccountId, decimal amount)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(paymentModeId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+        if (decimal.Round(amount, 2) != amount)
+        {
+            throw new ArgumentException("The amount can have at most 2 decimal places.", nameof(amount));
+        }
+
+        BranchId = order.BranchId;
+        CustomerId = order.CustomerId;
+        SalesOrderId = order.Id;
+        AssignedToId = order.AssignedToId;
+        ReceiptDate = receiptDate;
+        PaymentModeId = paymentModeId;
+        Reference = TextRules.Optional(reference, ReferenceMaxLength);
+        BankAccountId = bankAccountId;
+        Amount = amount;
+    }
+
+    public void SetNumber(string number)
+    {
+        if (Number.Length > 0)
+        {
+            throw new InvalidOperationException("The receipt already has a number.");
+        }
+
+        Number = TextRules.Required(number, NumberMaxLength, nameof(number));
+    }
+
+    public void Cancel(string reason)
+    {
+        if (Status != ReceiptStatus.Received)
+        {
+            throw new ArgumentException("This receipt is already cancelled.", nameof(reason));
+        }
+
+        CancelReason = TextRules.Required(reason, ReasonMaxLength, nameof(reason));
+        Status = ReceiptStatus.Cancelled;
+    }
+
+    public void SetOrderCancelled(ReceiptOutcome outcome)
+    {
+        if (Status != ReceiptStatus.Received)
+        {
+            throw new ArgumentException("Only a receipt that is still valid can be marked.", nameof(outcome));
+        }
+
+        OrderCancelOutcome = outcome;
+    }
+}

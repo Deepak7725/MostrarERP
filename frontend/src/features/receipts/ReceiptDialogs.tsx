@@ -1,0 +1,139 @@
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button, Dialog, Field, Input, Notice, Select, Textarea, useToast } from '../../shared/ui'
+import { formatINR } from '../../shared/lib/format'
+import { todayIst } from '../crm/leadsApi'
+import { ORDERS_KEY } from '../orders/ordersApi'
+import { saveProblem } from '../settings/saveProblem'
+import styles from '../quotations/Quotations.module.css'
+import { cancelReceipt, createReceipt, getReceiptOptions, RECEIPT_OPTIONS_KEY, RECEIPTS_KEY, type Receipt } from './receiptsApi'
+
+async function refresh(queryClient: ReturnType<typeof useQueryClient>) {
+  await Promise.all([queryClient.invalidateQueries({ queryKey: RECEIPTS_KEY }), queryClient.invalidateQueries({ queryKey: ORDERS_KEY })])
+}
+
+/** Receive payment (task 2.1): an advance against one order. The server stops a total above the order total. */
+export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { orderId: number; orderNumber: string; maxAmount: number; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const { data: options } = useQuery({ queryKey: RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getReceiptOptions(signal) })
+  const [date, setDate] = useState(todayIst())
+  const [amount, setAmount] = useState('')
+  const [modeId, setModeId] = useState('')
+  const [bankId, setBankId] = useState('')
+  const [reference, setReference] = useState('')
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+
+  const needsBank = modeId !== '' && !options?.cashModeIds.includes(Number(modeId))
+
+  const save = async () => {
+    const next: Record<string, string> = {}
+    const value = Number(amount)
+    if (!(value > 0)) next.amount = 'Enter the amount.'
+    if (!modeId) next.paymentModeId = 'Choose how it was paid.'
+    if (needsBank && !bankId) next.bankAccountId = 'Choose the bank account the money went to.'
+    setErrors(next)
+    if (Object.keys(next).length > 0) return
+    setBusy(true)
+    try {
+      const receipt = await createReceipt({
+        orderId, receiptDate: date, paymentModeId: Number(modeId), reference: reference.trim() || null, bankAccountId: needsBank ? Number(bankId) : null, amount: value,
+      })
+      await refresh(queryClient)
+      toast({ tone: 'success', title: `Receipt ${receipt.number} saved` })
+      onClose()
+    } catch (err) {
+      const problem = saveProblem(err, 'receipt')
+      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title="Receive payment"
+      description={`Against order ${orderNumber}. You can receive up to ${formatINR(maxAmount)} more.`}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={() => void save()}>Save receipt</Button>
+        </>
+      }
+    >
+      <div className={styles.stack}>
+        {errors.form && <Notice tone="bad">{errors.form}</Notice>}
+        <Field label="Amount (₹)" required error={errors.amount}>
+          <Input type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </Field>
+        <Field label="Date" required error={errors.receiptDate}>
+          <Input type="date" max={todayIst()} value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+        <Field label="Paid by" required error={errors.paymentModeId}>
+          <Select value={modeId} onChange={(e) => setModeId(e.target.value)}>
+            <option value="">Choose…</option>
+            {options?.modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </Select>
+        </Field>
+        {needsBank && (
+          <Field label="Bank account" required error={errors.bankAccountId}>
+            <Select value={bankId} onChange={(e) => setBankId(e.target.value)}>
+              <option value="">Choose…</option>
+              {options?.bankAccounts.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </Select>
+          </Field>
+        )}
+        <Field label="Reference" hint="UTR or cheque number" error={errors.reference}>
+          <Input maxLength={100} value={reference} onChange={(e) => setReference(e.target.value)} />
+        </Field>
+      </div>
+    </Dialog>
+  )
+}
+
+/** Cancel a wrong receipt: it stays in the list as Cancelled and stops counting. */
+export function CancelReceiptDialog({ receipt, onClose }: { receipt: Receipt; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const save = async () => {
+    if (!reason.trim()) return setError('Write a short reason.')
+    setBusy(true)
+    try {
+      await cancelReceipt(receipt.id, reason.trim(), receipt.version)
+      await refresh(queryClient)
+      toast({ tone: 'success', title: `Receipt ${receipt.number} cancelled` })
+      onClose()
+    } catch (err) {
+      const problem = saveProblem(err, 'receipt')
+      setError(problem.fields.reason ?? problem.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={`Cancel receipt ${receipt.number}`}
+      description={`${formatINR(receipt.amount)} will stop counting as received. To correct the amount, save a new receipt.`}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Keep receipt</Button>
+          <Button variant="primary" loading={busy} onClick={() => void save()}>Cancel receipt</Button>
+        </>
+      }
+    >
+      <Field label="Why is it cancelled?" required error={error ?? undefined}>
+        <Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+    </Dialog>
+  )
+}
