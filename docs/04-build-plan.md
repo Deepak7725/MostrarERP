@@ -126,7 +126,7 @@ Goal: materials, purchases and stock are under control.
 | [x] | 3.3 | **Goods receipt (GRN)**: against a PO or direct, partial receipts, accepted and rejected quantities, stock in. *Built 28 Nov 2026: Draft then Post; order's open balance limits accepted; Close order by hand; no PDF.* | Spec §8 | 3.2 | M | A partial GRN sets the PO to Part received; stock goes up by the accepted quantity only |
 | [x] | 3.4 | **Issue / return to job card, adjustment, low-stock alert**; optional materials-per-unit on products. *Built 28 Nov 2026: Issue/Return boxes on the job card's Materials tab (no issue document), return at the job's own rate and never more than on the job, Owner-only adjustment with a reason, Material cost on the job card and order, Low stock bell alert. Materials per unit skipped.* | Spec §8, §4 | 3.3, 2.3 | M | Issues reduce stock and add cost to the order; negative stock is blocked; the low-stock alert fires |
 
-**Phase 3 exit check:** buy → receive → issue to a job → the stock figure matches a physical count.
+**Phase 3 exit check:** buy → receive → issue to a job → the stock figure matches a physical count. *Passed 28 Nov 2026 (throwaway test run on SQL Server and PostgreSQL): opening 10 @ ₹100 → PO/0001 50 @ ₹120 Approved → receipt 30 (28 accepted, 2 rejected): PO Part received, stock 38, average ₹114.7368 → receipt of the open 22: PO Received, stock 60, average ₹116.6666 → 25 issued to a job, 5 returned: stock 40, job and order Material cost the same → count found 39, Owner adjusted −1 with a reason: stock 39, ledger balance 39, ledger lines add up to 39. An adjustment of more than the stock was refused.*
 
 ---
 

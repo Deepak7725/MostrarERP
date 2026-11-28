@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Last updated | 28 Nov 2026, end of task 3.4 |
-| Next task | **Phase 3 exit check** (docs/04-build-plan.md: buy → receive → issue to a job → the stock figure matches a physical count), then **4.1 Invoices**. 3.4 is done. |
+| Last updated | 28 Nov 2026, Phase 3 exit check passed |
+| Next task | **4.1 Invoices** (Opus 5.5, money/tax). The Phase 3 exit check passed on 28 Nov 2026 (see docs/04-build-plan.md). |
 | Start a new chat with | Open Claude Code in `E:\ClaudeWorkspace\MostrarERP`, then say: *"Read HANDOFF.md and CLAUDE.md, then start the next task in docs/04-build-plan.md. Explain it first and ask me your doubts."* |
 
 ---
