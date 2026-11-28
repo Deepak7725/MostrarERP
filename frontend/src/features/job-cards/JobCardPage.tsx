@@ -8,7 +8,7 @@ import {
 } from '../../shared/ui'
 import { formatDate, formatDateTime } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { isSwitchedOff, SCREENS, usePermission, usePermissions } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import quotationStyles from '../quotations/Quotations.module.css'
 import { saveProblem } from '../settings/saveProblem'
@@ -17,6 +17,7 @@ import {
   type JobCard,
 } from './jobCardsApi'
 import { JobBadges } from './BoardPage'
+import { JobMaterials } from './JobMaterials'
 import { JobMoves, type MoveTarget } from './JobMoves'
 import moveStyles from './JobMoves.module.css'
 
@@ -29,6 +30,7 @@ export function JobCardPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const canPrint = usePermission(SCREENS.jobCards, 'print')
+  const stock = !isSwitchedOff(usePermissions().data, [SCREENS.materials]) // Inventory & purchase module (task 3.4 Materials tab)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const { data: j, isError } = useQuery({ queryKey: jobCardKey(id), queryFn: ({ signal }) => getJobCard(id, signal) })
@@ -98,6 +100,7 @@ export function JobCardPage() {
                   <TabsList aria-label="Job card">
                     <TabsTrigger value="components">Components</TabsTrigger>
                     <TabsTrigger value="stages">Stages</TabsTrigger>
+                    {stock && <TabsTrigger value="materials">Materials</TabsTrigger>}
                     <TabsTrigger value="activity">Activity</TabsTrigger>
                     <TabsTrigger value="files">Attachments</TabsTrigger>
                   </TabsList>
@@ -107,6 +110,11 @@ export function JobCardPage() {
                   <TabsContent value="stages">
                     <Stages card={j} />
                   </TabsContent>
+                  {stock && (
+                    <TabsContent value="materials">
+                      <JobMaterials jobCardId={j.id} jobNumber={j.number} />
+                    </TabsContent>
+                  )}
                   <TabsContent value="activity">
                     <RecordActivity type="job-card" id={j.id} />
                   </TabsContent>

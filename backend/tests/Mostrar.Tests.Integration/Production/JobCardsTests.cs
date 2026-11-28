@@ -5,12 +5,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Mostrar.Application.Auth;
 using Mostrar.Application.Crm;
+using Mostrar.Application.Inventory;
 using Mostrar.Application.Notifications;
 using Mostrar.Application.Paging;
 using Mostrar.Application.Production;
 using Mostrar.Application.Sales;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Identity;
+using Mostrar.Domain.Inventory;
 using Mostrar.Domain.Masters;
 using Mostrar.Domain.Production;
 using Mostrar.Infrastructure.Jobs;
@@ -221,6 +223,75 @@ public class JobCardsTests(DatabasesFixture databases)
 
         await RefreshAsync(api, s);
         Assert.Empty((await BellAsync(owner)).Items);
+    }
+
+    /// <summary>
+    /// Task 3.4 "Done when": issues reduce stock and add cost to the order; negative stock is blocked; the low-stock alert fires.
+    /// Plus: a return goes back at the job's own rate and never exceeds what is on the job; adjustment needs a reason.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Material_is_issued_returned_and_adjusted_and_low_stock_reaches_the_bell(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        long board;
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            board = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == s.Company.CompanyId && m.List == MasterList.MaterialCategory && m.Name == "Board")
+                .Select(m => m.Id).SingleAsync();
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var accounts = await SignInAsync(api, s.Company.Accounts);
+        var mdf = await SendAsync<MaterialDto>(owner, HttpMethod.Post, "/api/materials",
+            new SaveMaterialRequest("MDF", "MDF board", board, s.Nos, 3m, null, null, null, true, 10m, 100m, Today, null));
+        var foam = await SendAsync<MaterialDto>(owner, HttpMethod.Post, "/api/materials",
+            new SaveMaterialRequest("FOAM", "Foam", board, s.Nos, null, null, null, null, true, 5m, 40m, Today, null));
+        var order = await OrderAsync(owner, s, (await CustomerAsync(owner, "Emerald Jewellers")).Id);
+        var card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, "/api/job-cards",
+            new CreateJobCardRequest(order.Id, "Counter 1", Today.AddDays(10), null, [new("Main base", null, 1, null, null, null)]));
+        var path = $"/api/job-cards/{card.Id}/materials";
+
+        // Nothing issued yet; Accounts cannot move stock; more than the stock is refused (negative stock is off).
+        Assert.Empty((await owner.GetFromJsonAsync<JobMaterialsDto>(Uri(path)))!.Lines);
+        Assert.Equal(HttpStatusCode.Forbidden, (await accounts.PostAsJsonAsync(Uri($"{path}/issue"), new JobStockMoveRequest([new(mdf.Id, 1m)], null))).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"{path}/issue"), new JobStockMoveRequest([new(mdf.Id, 12m)], null))).StatusCode);
+
+        // Issue 6 MDF at 100 and 2 foam at 40: stock goes down, the job costs 680.
+        var job = await SendAsync<JobMaterialsDto>(owner, HttpMethod.Post, $"{path}/issue", new JobStockMoveRequest([new(mdf.Id, 6m), new(foam.Id, 2m)], "Cutting"));
+        Assert.Equal(680m, job.TotalCost);
+        Assert.Equal(4m, (await owner.GetFromJsonAsync<MaterialDto>(Uri($"/api/materials/{mdf.Id}")))!.StockOnHand);
+
+        // Adjustment: a reason is needed; +4 at 130 makes the average 115; then 2 more MDF go to the job at 115.
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync(Uri($"/api/materials/{mdf.Id}/adjust"), new StockAdjustmentRequest(4m, 130m, " "))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await accounts.PostAsJsonAsync(Uri($"/api/materials/{mdf.Id}/adjust"), new StockAdjustmentRequest(4m, 130m, "Count"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.PostAsJsonAsync(Uri($"/api/materials/{mdf.Id}/adjust"), new StockAdjustmentRequest(4m, 130m, "Found in the store"))).StatusCode);
+        Assert.Equal(115m, (await owner.GetFromJsonAsync<MaterialDto>(Uri($"/api/materials/{mdf.Id}")))!.AverageCost);
+        job = await SendAsync<JobMaterialsDto>(owner, HttpMethod.Post, $"{path}/issue", new JobStockMoveRequest([new(mdf.Id, 2m)], null));
+        Assert.Equal((8m, 830m), (job.Lines.Single(l => l.Code == "MDF").Net, job.Lines.Single(l => l.Code == "MDF").Cost));
+
+        // Return: never more than is on the job; all 8 back at the job's rate (103.75) leaves no MDF cost on the job.
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"{path}/return"), new JobStockMoveRequest([new(mdf.Id, 9m)], null))).StatusCode);
+        job = await SendAsync<JobMaterialsDto>(owner, HttpMethod.Post, $"{path}/return", new JobStockMoveRequest([new(mdf.Id, 8m)], "Left over"));
+        var line = job.Lines.Single(l => l.Code == "MDF");
+        Assert.Equal((8m, 8m, 0m, 0m, 80m), (line.Issued, line.Returned, line.Net, line.Cost, job.TotalCost));
+        var after = (await owner.GetFromJsonAsync<MaterialDto>(Uri($"/api/materials/{mdf.Id}")))!;
+        Assert.Equal((14m, 108.5714m), (after.StockOnHand, after.AverageCost)); // (6 × 115 + 8 × 103.75) ÷ 14
+        var ledger = (await owner.GetFromJsonAsync<PagedResult<StockLedgerLineDto>>(Uri($"/api/materials/{mdf.Id}/ledger")))!;
+        Assert.Equal(card.Number, ledger.Items.First(i => i.Type == StockMovementType.IssueToJob).Reference);
+
+        // The order carries the material cost (only foam is left on the job); a card with material on it cannot be deleted.
+        Assert.Equal(80m, (await OrderGetAsync(owner, order.Id)).MaterialCost);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.DeleteAsync(Uri($"/api/job-cards/{card.Id}?version={card.Version}"))).StatusCode);
+
+        // Low stock: down to 2 (minimum 3) puts it in the bell; back above clears it.
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.PostAsJsonAsync(Uri($"/api/materials/{mdf.Id}/adjust"), new StockAdjustmentRequest(-12m, null, "Damaged"))).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/materials/{mdf.Id}/adjust"), new StockAdjustmentRequest(-3m, null, "Too many"))).StatusCode);
+        await RefreshAsync(api, s);
+        Assert.Contains((await BellAsync(owner)).Items, a => a.Kind == "LowStock" && a.Path == $"/materials/{mdf.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.PostAsJsonAsync(Uri($"/api/materials/{mdf.Id}/adjust"), new StockAdjustmentRequest(5m, null, "Count"))).StatusCode);
+        await RefreshAsync(api, s);
+        Assert.DoesNotContain((await BellAsync(owner)).Items, a => a.Kind == "LowStock");
     }
 
     private static async Task RefreshAsync(WebApplicationFactory<Program> api, Setup s)

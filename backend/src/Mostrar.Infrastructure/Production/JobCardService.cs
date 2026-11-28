@@ -203,6 +203,11 @@ internal sealed class JobCardService(
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
         var card = await FindAsync(me, id, version, cancellationToken).ConfigureAwait(false);
         DomainRules.Apply(() => card.EnsureEditable("be deleted"));
+        if ((await Inventory.StockCost.PerMaterialAsync(db, [id], cancellationToken).ConfigureAwait(false)).Values.Any(m => m.Quantity != 0m))
+        {
+            throw new BusinessRuleException("Material is issued to this job card. Return it first, then delete the card.");
+        }
+
         db.JobCardComponents.RemoveRange(await db.JobCardComponents.Where(c => c.JobCardId == id).ToListAsync(cancellationToken).ConfigureAwait(false));
         db.JobCardStages.RemoveRange(await db.JobCardStages.Where(s => s.JobCardId == id).ToListAsync(cancellationToken).ConfigureAwait(false));
         db.JobCards.Remove(card);

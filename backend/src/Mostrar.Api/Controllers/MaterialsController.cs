@@ -70,4 +70,19 @@ public sealed class MaterialsController(IMaterialService materials) : Controller
         await validator.ValidateOrThrowAsync(request, cancellationToken);
         return await materials.UpdateAsync(id, request, cancellationToken);
     }
+
+    /// <summary>Stock adjustment (task 3.4): Owner only, a reason is required. Quantity above 0 adds, below 0 removes.</summary>
+    [HttpPost("{id:long}/adjust")]
+    [HasPermission(Permissions.Materials, PermissionActions.Edit)]
+    public async Task<NoContentResult> Adjust(
+        long id,
+        StockAdjustmentRequest request,
+        [FromServices] IStockMoveService moves,
+        [FromServices] IValidator<StockAdjustmentRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        await moves.AdjustAsync(id, request, cancellationToken);
+        return NoContent();
+    }
 }

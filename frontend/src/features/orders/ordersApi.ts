@@ -90,6 +90,8 @@ export interface Order {
   canResume: boolean
   canCancel: boolean
   version: number
+  /** Task 3.4: net material issued to the order's job cards; missing without See cost. */
+  materialCost?: number
 }
 
 export interface OrderOptions {

@@ -42,6 +42,7 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         builder.Property(x => x.Note).HasMaxLength(StockMovement.NoteMaxLength);
 
         builder.HasOne<Material>().WithMany().HasForeignKey(x => x.MaterialId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Mostrar.Domain.Production.JobCard>().WithMany().HasForeignKey(x => x.JobCardId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.MaterialId, x.Date });
     }
 }

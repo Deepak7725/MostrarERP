@@ -49,4 +49,17 @@ public class MaterialStockTests
         Assert.Throws<ArgumentException>(() => m.StockIn(StockMovementType.Opening, Day, 0m, 1m, null, null));
         Assert.Throws<ArgumentException>(() => m.StockIn(StockMovementType.Opening, Day, 1.0001m, 1m, null, null));
     }
+
+    [Fact]
+    public void Stock_out_uses_the_average_cost_and_blocks_negative_stock()
+    {
+        var m = NewMaterial();
+        m.StockIn(StockMovementType.Opening, Day, 5m, 20m, null, null);
+        var issue = m.StockOut(StockMovementType.IssueToJob, Day, 3m, allowNegative: false, "JC/0001", null, 7);
+        Assert.Equal((0m, 3m, 20m, 7L), (issue.QuantityIn, issue.QuantityOut, issue.Rate, issue.JobCardId!.Value));
+        Assert.Equal((2m, 20m), (m.StockOnHand, m.AverageCost));
+        Assert.Throws<ArgumentException>(() => m.StockOut(StockMovementType.IssueToJob, Day, 3m, allowNegative: false, null, null));
+        m.StockOut(StockMovementType.Adjustment, Day, 3m, allowNegative: true, null, "Count");
+        Assert.Equal(-1m, m.StockOnHand);
+    }
 }

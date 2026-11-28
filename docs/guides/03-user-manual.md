@@ -348,7 +348,7 @@ Who is told when something needs attention. By default only the Owner sees this 
 - **Days before / Days after** (only for alerts that have a timing). 0 = on the day itself.
 - **Goes to**: the **Person responsible** (the person the lead, quotation, order or invoice is assigned to), any roles, and any named people. An alert that is on needs at least one.
 - **Also send a copy by**: Email and/or WhatsApp (a ready-to-send WhatsApp link). The app copy is always sent.
-- The alerts for **follow-ups, expiring quotations and designs waiting** work now and appear in the **bell** (see "The bell" in chapter 4). The others (late jobs, delivery at risk, low stock, overdue payments) start with their own modules.
+- The alerts for **follow-ups, expiring quotations and designs waiting** work now and appear in the **bell** (see "The bell" in chapter 4). Late jobs, delivery at risk and low stock work too; overdue payments start with Billing.
 - **Email and WhatsApp copies are saved but not sent yet**: the app has no mail server, so only the bell is used for now.
 
 On a phone, each alert shows as a card:
@@ -401,8 +401,8 @@ The **bell** in the top bar shows what needs you. A red number is how many alert
 - Click the bell to see your alerts, newest first. Click one to open that lead or quotation; it is marked read.
 - **Mark all read** clears the number.
 - The app checks **once an hour** (and when the server starts), so a new alert can take up to an hour to appear.
-- Alerts today: **Follow-up due** (on the date, then "2 days late", "3 days late"… in the same line, which turns unread again each day), **Quote expiring** (the number of days before the end that you set in Settings → Notifications) and **Design waiting for approval** (a design sent with no answer for the set number of days). Production adds two more: **Job late** (a job that shows the Late badge on the production board; goes to the Owner) and **Delivery date at risk** (an order whose promised date is within the set number of days, or already passed, while a job card is not yet Packed; goes to the Owner and the order's salesperson; the line shows the days left and changes daily). Orders on hold or cancelled are not chased.
-- An alert **goes away by itself** when the work is done: the follow-up is logged and moved on, the quotation is answered or expired, the design is approved or changes are asked, the job is back on time or packed.
+- Alerts today: **Follow-up due** (on the date, then "2 days late", "3 days late"… in the same line, which turns unread again each day), **Quote expiring** (the number of days before the end that you set in Settings → Notifications) and **Design waiting for approval** (a design sent with no answer for the set number of days). Stock adds **Low stock** (an active material at or below its minimum stock; goes to the Owner and opens the material). Production adds two more: **Job late** (a job that shows the Late badge on the production board; goes to the Owner) and **Delivery date at risk** (an order whose promised date is within the set number of days, or already passed, while a job card is not yet Packed; goes to the Owner and the order's salesperson; the line shows the days left and changes daily). Orders on hold or cancelled are not chased.
+- An alert **goes away by itself** when the work is done: the follow-up is logged and moved on, the quotation is answered or expired, the design is approved or changes are asked, the job is back on time or packed, the material is above its minimum again.
 - Who gets it follows **Settings → Notifications**: the person responsible, and any roles or named people ticked there. Switch an alert off there and it stops, and open ones go away.
 - On a phone the bell opens a panel across the screen, the same way.
 
@@ -1459,7 +1459,7 @@ Open the Draft, check it and click **Post to stock**. Then:
 - each material's **last purchase rate** is set and its **average cost** is worked out again (old stock and new stock averaged);
 - the purchase order becomes **Part received** while any line is still short, and **Received** when every line is fully accepted. The Activity tab of the order says which receipt did it.
 
-A **posted receipt cannot be changed or deleted.** If a quantity was wrong, correct stock with a stock adjustment (coming in the next stock task). Only a **Draft** can be edited or deleted; the audit log keeps a deleted one and its number is not used again.
+A **posted receipt cannot be changed or deleted.** If a quantity was wrong, correct stock with a **stock adjustment** (chapter 26). Only a **Draft** can be edited or deleted; the audit log keeps a deleted one and its number is not used again.
 
 ![A posted goods receipt](images/goodsreceipts-3-page.jpg)
 
@@ -1479,6 +1479,67 @@ Each line becomes a small card with Received, Accepted, Rejected and Rate. No pa
 ### Who can do what
 
 At the start the **Owner** does everything. **Accounts** can see goods receipts and materials but not make them. Change this in Settings → Roles & permissions (row **Goods receipts**).
+
+## 26. Issue, return and adjust stock
+
+Material leaves the store **for a job card** and comes back when some is left over. The Owner corrects a wrong stock figure with an **adjustment**. Every move goes straight into the material's **stock ledger** (chapter 23). Part of the optional **Inventory & purchase** module (chapter 11).
+
+### Issue material to a job
+
+1. Open the job card and click the **Materials** tab.
+2. Click **Issue material**.
+3. Choose the **material** and type the **quantity** in its unit. The box shows how much is in stock. **Add material** adds another line; each material once.
+4. Add a **note** if you want (it shows in the stock ledger), then click **Issue**.
+
+![The Materials tab of a job card](images/stockmoves-1-jobmaterials.jpg)
+
+- Stock goes down at once. The cost of each line is the quantity × the material's **average cost at that moment**.
+- You cannot issue **more than is in stock**: the box says how much there is. (Settings → Workflow → **Allow negative stock** lets stock go below zero, for when material is used before its receipt is posted.)
+- Material can be issued while the job is not **Packed** or **Done**.
+
+![Issuing more than the stock is refused](images/stockmoves-2-issue.jpg)
+
+### Return left-over material
+
+Click **Return** on the same tab, choose the material and the quantity. You cannot return more than is **still on the job** (issued minus returned). It goes back into stock at the **job's own rate**, so the job's cost drops by exactly what came back. Returns are allowed until the job is **Done** (also after packing).
+
+### Material cost
+
+- The Materials tab shows, for each material, **Issued**, **Returned**, **On the job** and its **Cost**, with the **Material cost** of the job below.
+- The order page shows the **Material cost** of all its job cards in the Summary.
+- Costs show only to people with the **See cost** right.
+- A job card with material still on it cannot be deleted: return the material first.
+
+### Adjust stock (Owner only)
+
+When the store count does not match the screen (damage, a wrong receipt, a count):
+
+1. Open the material and click **Adjust stock**.
+2. Choose **Remove stock** or **Add stock** and type the quantity.
+3. For added stock you may type a **rate**; leave it empty to use the average cost.
+4. Type the **reason** (required) and click **Save adjustment**.
+
+![Adjusting stock](images/stockmoves-3-adjust.jpg)
+
+Removing more than is in stock is refused (unless negative stock is allowed). The adjustment and its reason show in the stock ledger.
+
+![The stock ledger after an issue and two adjustments](images/stockmoves-4-ledger.jpg)
+
+### Low stock alert
+
+When a material falls **to or below its minimum stock**, the Owner gets a **Low stock** alert in the bell (chapter 4). Click it to open the material. It goes away by itself once the stock is above the minimum again (after a goods receipt or a return).
+
+### On a phone
+
+The Materials tab shows each material as a small card; the boxes fit the screen.
+
+![The Materials tab on a phone](images/stockmoves-5-phone.jpg)
+
+### Who can do what
+
+- **Issue and return** need the **Edit** right on the **Materials** row of Settings → Roles & permissions. At the start only the Owner has it.
+- Anyone who can open the job card sees its Materials tab; costs only with See cost.
+- **Adjust stock** is for the **Owner** only.
 
 ## Coming next (added here as each task is built)
 

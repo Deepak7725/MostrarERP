@@ -87,6 +87,7 @@ export function OrderPage() {
     { label: 'Installation', value: o.installationRequired ? 'Required' : 'Not required' },
     { label: 'Salesperson', value: o.assignedTo ?? '—' },
     { label: 'Made on', value: `${formatDate(o.createdAtUtc)}${o.createdBy ? ` by ${o.createdBy}` : ''}` },
+    ...(o.materialCost !== undefined ? [{ label: 'Material cost', value: formatINR(o.materialCost) }] : []),
   ]
   const advanceRows: KeyValue[] = [
     { label: 'Advance required', value: formatINR(o.advanceRequired) },

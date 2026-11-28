@@ -117,3 +117,46 @@ export const createMaterial = (input: MaterialInput) => apiFetch<Material>('/api
 export const updateMaterial = (id: number, input: MaterialInput) => apiFetch<Material>(`/api/materials/${id}`, { method: 'PUT', body: input })
 export const getLedger = (id: number, page: number, pageSize: number, signal?: AbortSignal) =>
   apiFetch<Paged<LedgerLine>>(`/api/materials/${id}/ledger?${queryString({ page, pageSize })}`, { signal })
+
+// Task 3.4: issue / return to a job card and stock adjustment (Application/Inventory/StockMoveContracts.cs).
+
+export interface JobMaterialLine {
+  materialId: number
+  code: string
+  name: string
+  unit: string
+  issued: number
+  returned: number
+  net: number
+  cost?: number
+}
+
+export interface IssueChoice {
+  id: number
+  code: string
+  name: string
+  unit: string
+  stockOnHand: number
+}
+
+export interface JobMaterials {
+  lines: JobMaterialLine[]
+  totalCost?: number
+  canIssue: boolean
+  canReturn: boolean
+  choices: IssueChoice[]
+}
+
+export interface StockMoveLine {
+  materialId: number
+  quantity: number
+}
+
+export const jobMaterialsKey = (jobCardId: number) => ['materials', 'job', jobCardId] as const
+
+export const getJobMaterials = (jobCardId: number, signal?: AbortSignal) =>
+  apiFetch<JobMaterials>(`/api/job-cards/${jobCardId}/materials`, { signal })
+export const moveJobMaterials = (jobCardId: number, kind: 'issue' | 'return', lines: StockMoveLine[], note: string | null) =>
+  apiFetch<JobMaterials>(`/api/job-cards/${jobCardId}/materials/${kind}`, { body: { lines, note } })
+export const adjustStock = (materialId: number, quantity: number, rate: number | null, reason: string) =>
+  apiFetch<void>(`/api/materials/${materialId}/adjust`, { body: { quantity, rate, reason } })

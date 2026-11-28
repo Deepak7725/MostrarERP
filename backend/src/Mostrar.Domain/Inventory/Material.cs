@@ -81,14 +81,30 @@ public class Material : CompanyEntity
     /// Stock comes in at a rate: the average cost becomes (old stock × old cost + qty × rate) ÷ new stock. When there was no
     /// stock (or less than none), the new rate is the cost.
     /// </summary>
-    public StockMovement StockIn(StockMovementType type, DateOnly date, decimal quantity, decimal rate, string? reference, string? note)
+    public StockMovement StockIn(StockMovementType type, DateOnly date, decimal quantity, decimal rate, string? reference, string? note, long? jobCardId = null)
     {
-        var movement = new StockMovement(Id, type, date, quantity, 0m, rate, reference, note);
+        var movement = new StockMovement(Id, type, date, quantity, 0m, rate, reference, note, jobCardId);
         var newStock = StockOnHand + quantity;
         AverageCost = StockOnHand <= 0m
             ? rate
             : decimal.Round(((StockOnHand * AverageCost) + (quantity * rate)) / newStock, 4, MidpointRounding.AwayFromZero);
         StockOnHand = newStock;
+        return movement;
+    }
+
+    /// <summary>
+    /// Stock goes out at the average cost of the moment (task 3.4); the average itself does not change. Going below zero is
+    /// refused unless Settings → Workflow allows negative stock.
+    /// </summary>
+    public StockMovement StockOut(StockMovementType type, DateOnly date, decimal quantity, bool allowNegative, string? reference, string? note, long? jobCardId = null)
+    {
+        if (!allowNegative && quantity > StockOnHand)
+        {
+            throw new ArgumentException($"Only {StockOnHand.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} in stock for {Code}; stock cannot go below zero.", nameof(quantity));
+        }
+
+        var movement = new StockMovement(Id, type, date, 0m, quantity, AverageCost, reference, note, jobCardId);
+        StockOnHand -= quantity;
         return movement;
     }
 
@@ -144,13 +160,17 @@ public class StockMovement : CompanyEntity
 
     public string? Note { get; private set; }
 
+    /// <summary>The job card of an issue or return (task 3.4); the order's material cost is worked out from these lines.</summary>
+    public long? JobCardId { get; private set; }
+
     private StockMovement()
     {
     }
 
-    internal StockMovement(long materialId, StockMovementType type, DateOnly date, decimal quantityIn, decimal quantityOut, decimal rate, string? reference, string? note)
+    internal StockMovement(long materialId, StockMovementType type, DateOnly date, decimal quantityIn, decimal quantityOut, decimal rate, string? reference, string? note, long? jobCardId)
     {
         MaterialId = materialId;
+        JobCardId = jobCardId;
         Type = type;
         Change(date, quantityIn, quantityOut, rate);
         Reference = TextRules.Optional(reference, ReferenceMaxLength);

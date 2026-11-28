@@ -2027,6 +2027,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<long?>("JobCardId")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("MaterialId")
                         .HasColumnType("bigint");
 
@@ -2066,6 +2069,8 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId");
+
+                    b.HasIndex("JobCardId");
 
                     b.HasIndex("MaterialId", "Date");
 
@@ -5606,6 +5611,11 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Mostrar.Domain.Production.JobCard", null)
+                        .WithMany()
+                        .HasForeignKey("JobCardId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Mostrar.Domain.Inventory.Material", null)
                         .WithMany()

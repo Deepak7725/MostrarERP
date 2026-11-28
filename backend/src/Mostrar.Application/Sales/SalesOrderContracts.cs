@@ -126,7 +126,8 @@ public sealed record SalesOrderDto(
     bool CanHold,
     bool CanResume,
     bool CanCancel,
-    int Version);
+    int Version,
+    [property: Mostrar.Application.Authorization.CostField] decimal MaterialCost = 0m);
 
 /// <summary>
 /// Convert to order. <see cref="Version"/> is the quotation's, so a quotation changed meanwhile is not converted blind.

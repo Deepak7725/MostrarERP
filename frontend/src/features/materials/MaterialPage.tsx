@@ -8,7 +8,9 @@ import {
 } from '../../shared/ui'
 import { formatDate, formatINR, formatNumber } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
+import { usePermissions } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
+import { AdjustStock } from './AdjustStock'
 import { getLedger, getMaterial, materialKey, MOVEMENT_TEXT, type LedgerLine, type Material } from './materialsApi'
 import styles from '../quotations/Quotations.module.css'
 
@@ -16,6 +18,7 @@ import styles from '../quotations/Quotations.module.css'
 export function MaterialPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
+  const isOwner = usePermissions().data?.isFullAccess ?? false // stock adjustment is Owner only (spec §8)
   const { data: m, isError } = useQuery({ queryKey: materialKey(id), queryFn: ({ signal }) => getMaterial(id, signal) })
 
   if (isError) return <State kind="error" title="Could not open this material" description="It may not exist, or you may not have access to it." />
@@ -50,7 +53,12 @@ export function MaterialPage() {
           </span>
         }
         description={m.name}
-        actions={m.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/materials/${m.id}/edit`)}>Edit</Button>}
+        actions={
+          <>
+            {isOwner && m.isActive && <AdjustStock material={m} />}
+            {m.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/materials/${m.id}/edit`)}>Edit</Button>}
+          </>
+        }
       />
       <DetailLayout
         main={

@@ -347,6 +347,10 @@ internal sealed class SalesOrderService(
 
         var canAct = me.Can(Permissions.Orders, PermissionActions.Edit);
         var canEdit = o.IsOpen && canAct;
+        var jobIds = await db.JobCards.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(j => j.SalesOrderId == o.Id)
+            .Select(j => j.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var materialCost = (await Inventory.StockCost.PerMaterialAsync(db, jobIds, cancellationToken).ConfigureAwait(false)).Values
+            .Sum(m => Inventory.StockCost.Money(m.Quantity, m.Cost));
         return new SalesOrderDto(
             o.Id,
             o.Number,
@@ -385,7 +389,8 @@ internal sealed class SalesOrderService(
             canAct && o.Status is SalesOrderStatus.Confirmed or SalesOrderStatus.InProduction or SalesOrderStatus.Ready,
             canAct && o.Status == SalesOrderStatus.OnHold,
             canEdit,
-            o.Version);
+            o.Version,
+            materialCost);
     }
 }
 

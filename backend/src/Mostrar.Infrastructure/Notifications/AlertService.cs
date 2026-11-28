@@ -5,6 +5,7 @@ using Mostrar.Application.Notifications;
 using Mostrar.Application.Errors;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Crm;
+using Mostrar.Domain.Inventory;
 using Mostrar.Domain.Production;
 using Mostrar.Domain.Sales;
 using Mostrar.Domain.Workflow;
@@ -21,7 +22,7 @@ internal sealed class AlertService(AppDbContext db, ICurrentUser user, IClock cl
 {
     private const int ListMax = 50;
 
-    private static readonly AlertKind[] Built = [AlertKind.FollowUpDue, AlertKind.QuoteExpiring, AlertKind.DesignWaiting, AlertKind.JobLate, AlertKind.DeliveryAtRisk];
+    private static readonly AlertKind[] Built = [AlertKind.FollowUpDue, AlertKind.QuoteExpiring, AlertKind.DesignWaiting, AlertKind.JobLate, AlertKind.DeliveryAtRisk, AlertKind.LowStock];
 
     /// <summary>Orders whose goods are still being made (Ready means every job is packed; hold and cancel are not chased).</summary>
     private static readonly SalesOrderStatus[] InMaking = [SalesOrderStatus.Confirmed, SalesOrderStatus.InProduction];
@@ -96,6 +97,7 @@ internal sealed class AlertService(AppDbContext db, ICurrentUser user, IClock cl
                 AlertKind.QuoteExpiring => await QuotesAsync(today, rule.Days ?? 0, cancellationToken).ConfigureAwait(false),
                 AlertKind.JobLate => await LateJobsAsync(cancellationToken).ConfigureAwait(false),
                 AlertKind.DeliveryAtRisk => await AtRiskOrdersAsync(today, rule.Days ?? 0, cancellationToken).ConfigureAwait(false),
+                AlertKind.LowStock => await LowStockAsync(cancellationToken).ConfigureAwait(false),
                 _ => await DesignsAsync(today, rule.Days ?? 0, cancellationToken).ConfigureAwait(false),
             };
             if (raised.Count == 0)
@@ -225,6 +227,14 @@ internal sealed class AlertService(AppDbContext db, ICurrentUser user, IClock cl
             var when = left switch { 0 => "promised today", < 0 => $"promised date passed {Days(-left)} ago", _ => $"promised in {Days(left)}" };
             return ("order", o.Id, o.AssignedToId, $"{o.Number}: {when}, work still to do", $"/orders/{o.Id}");
         });
+    }
+
+    /// <summary>Task 3.4: an active material at or below its minimum (same rule as the Low badge); clears once it is above.</summary>
+    private async Task<List<(string Type, long Id, long? Responsible, string Text, string Path)>> LowStockAsync(CancellationToken cancellationToken)
+    {
+        var rows = await db.Materials.AsNoTracking().Where(m => m.IsActive && m.MinimumStock != null && m.StockOnHand <= m.MinimumStock)
+            .Select(m => new { m.Id, m.Code, m.Name }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.ConvertAll(m => (Material.RecordKey, m.Id, (long?)null, $"{m.Code} {m.Name}: stock at or below the minimum", $"/materials/{m.Id}"));
     }
 
     private static string Days(int n) => n == 1 ? "1 day" : $"{n} days";
