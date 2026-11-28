@@ -102,6 +102,13 @@ public static class DependencyInjection
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>, Catalogue.ProductsUseListItems>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>, Catalogue.ProductsUseTaxRates>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.HsnCode>, Catalogue.ProductsUseHsnCodes>();
+        services.AddScoped<Application.Inventory.IMaterialService, Inventory.MaterialService>();
+        services.AddScoped<Application.Records.IRecordType, Inventory.MaterialRecordType>();
+        services.AddScoped<IGlobalSearchProvider, Inventory.MaterialSearchProvider>();
+        services.AddScoped<Inventory.MaterialsUseListItems>();
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>>(sp => sp.GetRequiredService<Inventory.MaterialsUseListItems>());
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>>(sp => sp.GetRequiredService<Inventory.MaterialsUseListItems>());
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.HsnCode>>(sp => sp.GetRequiredService<Inventory.MaterialsUseListItems>());
 
         // Customers (task 1.4): service, attachments/activity and top-bar search.
         services.AddScoped<Application.Crm.ICustomerService, Crm.CustomerService>();

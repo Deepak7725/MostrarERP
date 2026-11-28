@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import type { RouteHandle } from './shell/TopBar'
 import { ALL_NAV_ITEMS } from './nav'
-import { BoardRoute, ChangePasswordRoute, ConvertLeadRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, JobCardFormRoute, JobCardRoute, JobCardsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, OrderRoute, OrdersRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, QuotationFormRoute, ReceiptsRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SystemRoute, UiKitRoute } from './lazyPages'
+import { BoardRoute, ChangePasswordRoute, ConvertLeadRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, JobCardFormRoute, JobCardRoute, JobCardsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, MaterialFormRoute, MaterialRoute, MaterialsRoute, OrderRoute, OrdersRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, QuotationFormRoute, ReceiptsRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SystemRoute, UiKitRoute } from './lazyPages'
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
 import { ComingSoonPage } from '../features/coming-soon/ComingSoonPage'
@@ -49,6 +49,19 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
         { path: 'new', element: gate(<CustomerFormRoute />), handle: { crumbs: [item.group, item.label, 'Add'] } satisfies RouteHandle },
         { path: ':id', element: gate(<CustomerRoute />), handle },
         { path: ':id/edit', element: gate(<CustomerFormRoute />), handle: { crumbs: [item.group, item.label, 'Edit'] } satisfies RouteHandle },
+      ],
+    }
+  }
+  // Materials (task 3.1): list, add, one material with its ledger, edit.
+  if (item.path === '/materials') {
+    const gate = (child: ReactNode) => <ScreenGate item={item}>{child}</ScreenGate>
+    return {
+      path: 'materials',
+      children: [
+        { index: true, element: gate(<MaterialsRoute />), handle },
+        { path: 'new', element: gate(<MaterialFormRoute />), handle: { crumbs: [item.group, item.label, 'Add'] } satisfies RouteHandle },
+        { path: ':id', element: gate(<MaterialRoute />), handle },
+        { path: ':id/edit', element: gate(<MaterialFormRoute />), handle: { crumbs: [item.group, item.label, 'Edit'] } satisfies RouteHandle },
       ],
     }
   }

@@ -53,6 +53,8 @@ public static class AuditRecordTypes
         ("JobCard", "Job card", "Job cards"),
         ("JobCardComponent", "Job card component", "Job cards"),
         ("JobCardStage", "Job card stage", "Job cards"),
+        ("Material", "Material", "Materials"),
+        ("StockMovement", "Stock ledger line", "Materials"),
         ("PaletteColour","Palette colour", "Design library"),
         ("DesignTheme", "Theme", "Design library"),
         ("UnitType", "Unit type", "Design library"),

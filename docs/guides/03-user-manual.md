@@ -1318,6 +1318,57 @@ The job card's **Stages** tab shows the same steps as a timeline: done stages in
 - People with **Edit** on the **Production board** row (Settings → Roles & permissions) move jobs. At the start only the Owner has it; the Salesperson sees the jobs of their own orders, view only.
 - **Move back** is for the Owner only.
 
+## 23. Materials and stock
+
+**Menu → Operations → Materials.** The raw materials kept in the store (board, fabric, foam, foil, adhesive…) with how much is in stock. It is part of the optional **Inventory & purchase** module (chapter 11). The finished display items (busts, stands, trays) are made to order, so they are products (chapter 15), not materials.
+
+![The Materials list](images/materials-1-list.jpg)
+
+- Each row shows the material and its code, the category, **stock on hand** in its unit, the **minimum stock**, and for people who may see cost, the **average cost** and the **stock value** (stock × average cost).
+- A **Low** badge shows when stock on hand is **at or below the minimum stock**. Tick **Low stock only** to see just those. A material with no minimum is never low.
+- Search by name, code or category, filter by category, sort by name or stock, choose columns and **Export**, as on the other lists. Switched-off materials are hidden unless you tick **Show switched-off**.
+
+### Add a material
+
+1. Choose **Add material**.
+2. Type a **code** (short and unique, like `MDF-18`; it is kept in capitals) and a **name**.
+3. Choose the **category** and the **unit**. A material has **one unit**: it is bought, stocked and issued in it. The categories start as Board, Fabric, Foam, Metal, Foil, Adhesive, Hardware and Packing material; change them in **Settings → Lists → Material categories**.
+4. **Minimum stock** (when it should show Low) and **Reorder qty** (how much to buy then) are optional, as are **HSN code** and **GST rate** (picking an HSN code fills its usual GST rate).
+5. **Opening stock**: type the **quantity** in the store today, its **rate** (₹ per unit) and the **As on** date (today or earlier). Leave the quantity empty if there is none. The rate starts the material's average cost, so it is required with a quantity. Only people who may see cost see these boxes.
+6. Choose **Add material**.
+
+![Adding a material with its opening stock](images/materials-2-form.jpg)
+
+### The material page
+
+![A material with its stock ledger](images/materials-3-page.jpg)
+
+- **Stock ledger**: every stock movement, newest first: the date, the kind (Opening stock now; goods receipts, issues to job cards, returns and adjustments as those screens arrive), the quantity **In** or **Out**, the **Balance** after the line and, with See cost, the **rate**. Stock on hand is always the sum of these lines.
+- **Activity** and **Files**, as on other records.
+- The **Summary** shows stock on hand, minimum and reorder quantity, and with See cost the average cost, stock value and last purchase rate.
+
+### Changing a material
+
+**Edit** changes everything except the history:
+
+- The **opening stock** can be corrected while it is the **only line** in the ledger; stock and average cost follow it. Once other lines exist it is fixed; correct stock with an adjustment.
+- The **unit** is fixed once any stock is recorded.
+- Untick **Active** to switch off a material you no longer use. Materials are never deleted.
+
+### Average cost
+
+When stock comes in at a new rate, the average cost is worked out by quantity: 10 sheets at ₹100 plus 10 sheets at ₹120 gives an average of ₹110. Stock going out is valued at the average at that moment.
+
+### On a phone
+
+Each material becomes a card with its stock and Low badge.
+
+![Materials on a phone](images/materials-4-phone.jpg)
+
+### Who can do what
+
+At the start the **Owner** adds and edits materials; **Accounts** sees them, with costs; the **Salesperson** has no access. Change this in Settings → Roles & permissions (row **Materials**).
+
 ## Coming next (added here as each task is built)
 
 | Task | What you will be able to do |

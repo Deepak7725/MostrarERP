@@ -407,7 +407,9 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 - An accepted GRN increases stock; an issue decreases it; negative stock is blocked unless allowed in Settings.
 - A PO above the role's approval limit needs Owner approval (the Owner has no limit).
 - Material cost per order = the issued quantity × average cost at the time of issue (for the order profitability report).
-- Ready-made finished stock (for example standard busts kept in stock) **[Confirm]**. Not in v1 unless Mostrar needs it.
+- Ready-made finished stock (for example standard busts kept in stock): **No** (decided 28 Nov 2026, after Mostrar's item list: busts, stands, trays, pads and hooks are made to order, so they are products, not stock).
+
+*Built in task 3.1 (decided 28 Nov 2026): material code typed (capitals, unique); **one unit** per material (no purchase-unit conversion); the 8 categories above start in the Material categories list; opening stock (quantity, rate, date) is entered on the material form, the rate is required with a quantity, and it can be changed while it is the only ledger line (then it is fixed; correct with an adjustment); the unit is fixed once stock is recorded; **low stock = on hand at or below the minimum** (no minimum = never low); the stock ledger is a tab on the material page, newest first with the balance after each line; cost figures (average cost, stock value, rates) only for people with See cost; materials are switched off, never deleted.*
 
 ---
 

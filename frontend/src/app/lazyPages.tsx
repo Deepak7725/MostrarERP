@@ -326,3 +326,32 @@ export function SharedDesignRoute() {
     </Suspense>
   )
 }
+
+/** Materials (task 3.1): list, one material with its stock ledger, and the add/edit form, each loaded when opened. */
+const Materials = lazy(() => import('../features/materials/MaterialsPage').then((m) => ({ default: m.MaterialsPage })))
+const MaterialPage = lazy(() => import('../features/materials/MaterialPage').then((m) => ({ default: m.MaterialPage })))
+const MaterialForm = lazy(() => import('../features/materials/MaterialFormPage').then((m) => ({ default: m.MaterialFormPage })))
+
+export function MaterialsRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Materials />
+    </Suspense>
+  )
+}
+
+export function MaterialRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <MaterialPage />
+    </Suspense>
+  )
+}
+
+export function MaterialFormRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <MaterialForm />
+    </Suspense>
+  )
+}
