@@ -112,7 +112,7 @@ Goal: every confirmed order is tracked through the workshop.
 | [x] | 2.4 | **Production stages & board**: stages from Settings, phone-first board, move to the next stage, QC pass or rework, late flag, order status updated automatically, advance rule (no override, decided 19 Nov and kept 28 Nov 2026) | Spec §6 rules, §7 | 2.3 | L | On a phone the Owner moves a job through every stage; a late job shows the badge; production cannot start without the advance (no override) |
 | [x] | 2.5 | **Production alerts**: job late, delivery date at risk. *Built 28 Nov 2026: Job late = the board's Late badge (Owner); Delivery at risk = promised date within the rule's days and a job card not Packed (Owner + order's salesperson); orders on hold or cancelled not chased.* | Process map §8 | 2.4, 1.11 | S | Both alerts fire in a test with shortened stage days |
 
-**Phase 2 exit check:** a real order goes from quotation to Packed on the board, and the order status follows on its own.
+**Phase 2 exit check:** a real order goes from quotation to Packed on the board, and the order status follows on its own. *Passed 28 Nov 2026 (throwaway install, 50% advance): QT/0001 Draft → Sent → Approved → SO/0001 Confirmed (advance ₹26,550 required) → Start refused at ₹0 received → RC/0001 ₹26,550 cash → Start: order In production → 7 stages incl. QC Pass → JC/0001 Packed: order Ready.*
 
 ---
 

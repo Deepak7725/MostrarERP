@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Last updated | 28 Nov 2026, end of task 3.1 |
-| Next task | **3.2 Suppliers & purchase orders** (docs/04-build-plan.md). 3.1 is done. The Phase 2 exit check (a real order from quotation to Packed) is still to do with the owner. Ask the owner which model fits the next task. |
+| Next task | **3.2 Suppliers & purchase orders** (docs/04-build-plan.md). 3.1 is done. The Phase 2 exit check passed on 28 Nov 2026 (throwaway install; see the build plan). Ask the owner which model fits the next task. |
 | Start a new chat with | Open Claude Code in `E:\ClaudeWorkspace\MostrarERP`, then say: *"Read HANDOFF.md and CLAUDE.md, then start the next task in docs/04-build-plan.md. Explain it first and ask me your doubts."* |
 
 ---
