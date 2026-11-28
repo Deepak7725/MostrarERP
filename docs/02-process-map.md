@@ -93,7 +93,7 @@ flowchart LR
 | QC | 0.5 | Owner |
 | Packing | 1 | Workshop |
 
-A job is flagged **late** when the days spent on a stage exceed its standard days, or when the promised delivery date is close and stages remain.
+A job is flagged **late** when the days spent on a stage exceed its standard days, or when the time left until the job card's target date is less than the standard days of the stages still to do (calendar days, task 2.4). The QC stage is the one ticked **QC check** in Settings → Workflow; it gets Pass / Rework on the board.
 
 ## 4. Purchase and stock flow
 

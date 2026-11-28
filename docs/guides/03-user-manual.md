@@ -294,8 +294,11 @@ How the work flows: a few rules, the production stages, and your own names for s
 - A new install starts with Material issue (½ day), Cutting / CNC / laser (2 days), Assembly (2), Wrapping (4), Finishing (2), QC (½) and Packing (1).
 - **Add stage**: a name and the standard days, in half-day steps (0.5, 1, 1.5 …). New stages go to the end.
 - The up and down arrows move a stage one place. Job cards follow this order.
-- Click a stage name to rename it, change its days, or switch it off. Switched-off stages are skipped on new job cards. At least one stage must stay on.
-- A job is **late** when a stage takes longer than its standard days.
+- Click a stage name to rename it, change its days, tick **QC check**, or switch it off. Switched-off stages are skipped on new job cards. At least one stage must stay on.
+- **QC check**: on the Production board a stage with this tick gets **Pass / Rework** instead of **Done**. A new install ticks the QC stage. Renaming the stage keeps the tick.
+- A job is **late** when a stage takes longer than its standard days, or when the target date is too close for the stages still to do (see chapter 22).
+
+![The QC check tick on a stage](images/production-6-qc-setting.jpg)
 - The bin icon deletes a stage that no job card uses. Once job cards use a stage, switch it off instead.
 
 **Status names**
@@ -1165,7 +1168,8 @@ The lines and totals are copied from the quotation and do not change afterwards.
 - At the top: the number, the status and the buttons for what can be done: **Hold**, **Resume**, **Edit** and **Cancel order**. The progress bar shows Confirmed → In production → Ready → Dispatched → Installed → Closed. The later steps are set by themselves as job cards, dispatch and invoices are built.
 - **Advance** (right) shows the **advance required** and the **advance received**. The required amount is the advance % in **Settings → Workflow** applied to the order total on the day the order was made (nothing is required when the % is 0). It cannot be changed on one order. The received amount is the total of the order's receipts (see chapter 20).
 - **Lines** tab: the items, charges and totals copied from the quotation. **Design** tab: the approved design revision, if any (designs are kept on the quotation). **Activity** records every step by itself; **Attachments** keeps photos or PDFs.
-- **Edit** changes the promised delivery date, installation, notes and (for people who see everyone's orders) the salesperson. **Hold** pauses an order; **Resume** puts it back to Confirmed.
+- **Edit** changes the promised delivery date, installation, notes and (for people who see everyone's orders) the salesperson. **Hold** pauses an order (Confirmed, In production or Ready); while it is on hold its jobs cannot move on the Production board. **Resume** puts it back in the status it was held from. An order whose production has started can no longer be edited or cancelled.
+- The status follows the job cards by itself: the first job started makes the order **In production**; when every job card is **Packed** it becomes **Ready** (and back to In production if the Owner moves a job back).
 - **Cancel order** asks for a reason, which stays on the order. If money has been received on the order, it also asks what happens to it (see chapter 20). A cancelled order cannot be changed.
 - **Receive payment** and the **Receipts** tab are described in chapter 20.
 
@@ -1252,7 +1256,7 @@ The order has a **Job cards** tab listing its cards, and each card also writes a
 
 ![The job card page](images/job-cards-3-page.jpg)
 
-- **Components** and **Stages** (planned days; the board that moves a job through the stages comes next), plus **Activity** and **Attachments** (reference pictures, drawings).
+- **Components** and **Stages**, plus **Activity** and **Attachments** (reference pictures, drawings). The **Stages** tab shows each stage with its planned days, when it started and finished, and any QC or rework note, with the same move buttons as the Production board (chapter 22). Every move writes a line in **Activity**.
 - **Print** makes the A4 workshop copy. **Edit** and **Delete** show only while the card is **Open**; once production starts a card can no longer be changed. A deleted card disappears from the lists and its number is not used again.
 - Only people with the right on **Job cards** see these screens. A salesperson sees only the cards of their own orders (view only by default).
 
@@ -1267,6 +1271,52 @@ The order has a **Job cards** tab listing its cards, and each card also writes a
 **Print** makes an **A4** PDF headed **WORKSHOP COPY · NO PRICES**: your logo, the job card number and title, the target date, the customer and delivery site, the order, quotation and approved design revision, the newest 3D **snapshot** of the shop design (the box stays empty when the order has no design snapshot), the components table with a **Done** box on every row, the production stages with empty Started / Done / By / Note columns to fill by hand, a fixed **QC checklist**, the notes, and three signature lines (QC passed by, Packed by, Owner approval). The footer shows when it was printed.
 
 ![The printed job card](images/job-cards-5-print.jpg)
+
+## 22. Production board
+
+**Menu → Operations → Production board.** Every job card from **Not started** to **Packed**, in one column per production stage (the stages from Settings → Workflow). Built for the Owner's phone on the workshop floor.
+
+![The Production board](images/production-1-board.jpg)
+
+- Each card shows the title, the job card number, the customer, the order and the target date. Tap the title to open the job card, or the order number to open the order.
+- **On a phone** the stage names sit on top as chips with the number of jobs in each; tap one to see that stage. On a wide screen all columns sit side by side (scroll sideways for the later stages).
+- The board refreshes by itself every minute.
+
+![The board on a phone](images/production-2-phone.jpg)
+
+### Moving a job
+
+Each card has one button for the next step, and every step asks you to confirm:
+
+1. **Start** (Not started): the first stage starts now and the order turns **In production**.
+2. **Done → next stage**: the stage is finished and the next one starts. After the last stage the job is **Packed** and waits for dispatch. When every job of the order is packed, the order turns **Ready**.
+3. **QC check** (at the stage ticked *QC check* in Settings): choose **Pass** (with an optional note; the next stage starts) or **Rework**: pick the earlier stage it goes back to, say what must be reworked, and add photos if you like (they go to the job card's Attachments). The job shows a **Rework** badge until it reaches QC again.
+4. **Move back** (Owner only): sends a started or packed job back to an earlier stage, with a note saying why.
+
+Stages are always done in order; a job only goes back through QC rework or the Owner's Move back.
+
+**The advance comes first.** When Settings → Workflow has an advance %, a job cannot start until the money received on the order reaches the advance required. **Start** then says how much is received and how much is needed. Receive the payment on the order (chapter 20) and start again. Nobody can skip this, not even the Owner.
+
+![Start refused until the advance is received](images/production-3-advance.jpg)
+
+![QC check with Rework](images/production-4-qc.jpg)
+
+### Badges
+
+- **Late** (red): the stage in progress has taken longer than its planned days, or the time left until the end of the target date is less than the planned days of the stages still to do. Days are calendar days (Sundays and holidays count).
+- **Rework**: the job failed QC and is back in an earlier stage.
+- **Order on hold**: the order is on hold. The job cannot move until the order is resumed.
+
+### On the job card
+
+The job card's **Stages** tab shows the same steps as a timeline: done stages in green with their start and finish times, the stage in progress, and the waiting ones, plus QC, rework and move-back notes.
+
+![Stages on the job card](images/production-5-stages.jpg)
+
+### Who can do what
+
+- People with **Edit** on the **Production board** row (Settings → Roles & permissions) move jobs. At the start only the Owner has it; the Salesperson sees the jobs of their own orders, view only.
+- **Move back** is for the Owner only.
 
 ## Coming next (added here as each task is built)
 

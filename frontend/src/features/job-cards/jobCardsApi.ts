@@ -41,12 +41,75 @@ export interface JobCard {
   status: JobCardStatus
   assignedTo: string | null
   components: JobCardComponent[]
-  stages: { name: string; plannedDays: number }[]
+  stages: JobCardStage[]
   createdAtUtc: string
   createdBy: string | null
   canEdit: boolean
   canDelete: boolean
   version: number
+  late: boolean
+  /** The order is on hold: the job cannot move. */
+  onHold: boolean
+  /** Start / Done / QC (Production board Edit right). */
+  canMove: boolean
+  /** Owner only. */
+  canMoveBack: boolean
+}
+
+export type JobCardStageStatus = 'Waiting' | 'InProgress' | 'Done'
+
+export interface JobCardStage {
+  name: string
+  plannedDays: number
+  isQc: boolean
+  status: JobCardStageStatus
+  startedAtUtc: string | null
+  doneAtUtc: string | null
+  note: string | null
+}
+
+/** Production board (task 2.4). Column keys: "open", "s:<stage name>", "packed". */
+export interface BoardColumn {
+  key: string
+  name: string
+  isQc: boolean
+}
+
+export interface BoardCard {
+  id: number
+  number: string
+  title: string
+  orderId: number
+  orderNumber: string
+  customerName: string
+  targetDate: string
+  status: JobCardStatus
+  column: string
+  /** The card's own stage names. */
+  stages: string[]
+  /** −1 while Open, stages.length once Packed. */
+  currentStage: number
+  atQc: boolean
+  /** null when the next step is Packed. */
+  nextStage: string | null
+  late: boolean
+  onHold: boolean
+  version: number
+}
+
+export interface ProductionBoard {
+  columns: BoardColumn[]
+  cards: BoardCard[]
+  canMove: boolean
+  canMoveBack: boolean
+}
+
+export type JobMove = 'start' | 'finish-stage' | 'qc-pass' | 'rework' | 'move-back'
+
+export interface JobMoveInput {
+  version: number
+  note?: string | null
+  toStage?: number | null
 }
 
 export interface JobCardOptions {
@@ -83,6 +146,9 @@ export const createJobCard = (orderId: number, input: JobCardInput) => apiFetch<
 export const updateJobCard = (id: number, input: JobCardInput, version: number) =>
   apiFetch<JobCard>(`/api/job-cards/${id}`, { method: 'PUT', body: { ...input, version } })
 export const deleteJobCard = (id: number, version: number) => apiFetch<void>(`/api/job-cards/${id}?version=${version}`, { method: 'DELETE' })
+export const BOARD_KEY = ['job-cards', 'board'] as const
+export const getBoard = (signal?: AbortSignal) => apiFetch<ProductionBoard>('/api/production/board', { signal })
+export const moveJob = (id: number, move: JobMove, input: JobMoveInput) => apiFetch<JobCard>(`/api/job-cards/${id}/${move}`, { body: input })
 export const downloadJobCardPdf = (id: number) => downloadFile(`/api/job-cards/${id}/pdf`)
 
 /** Status → badge colour (design §5.4). */

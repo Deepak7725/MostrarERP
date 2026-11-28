@@ -3,7 +3,7 @@ using Mostrar.Domain.Sales;
 
 namespace Mostrar.Domain.Production;
 
-/// <summary>Job card statuses (spec §7). Names match the keys in <c>Workflow.Statuses</c>. Task 2.3 only makes cards Open; 2.4 moves them.</summary>
+/// <summary>Job card statuses (spec §7). Names match the keys in <c>Workflow.Statuses</c>. Done comes with dispatch; On hold is not used (a job follows its order's hold, decided 28 Nov 2026).</summary>
 public enum JobCardStatus
 {
     Open = 1,
@@ -82,6 +82,167 @@ public class JobCard : BranchEntity, IAssignable
         }
     }
 
+    /// <summary>On the board: Open, in a stage, at QC, back in rework, or Packed (waiting for dispatch).</summary>
+    public bool IsOnBoard => Status is JobCardStatus.Open or JobCardStatus.InProduction or JobCardStatus.QC or JobCardStatus.Rework or JobCardStatus.Packed;
+
+    /// <summary>Open → In production: the first stage starts. The service checks the advance first.</summary>
+    public void Start(IReadOnlyList<JobCardStage> stages, DateTime nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(stages);
+        Expect("be started", JobCardStatus.Open);
+        if (stages.Count == 0)
+        {
+            throw new ArgumentException("This job card has no production stages.", nameof(stages));
+        }
+
+        Status = JobCardStatus.InProduction;
+        Enter(stages, 0, nowUtc);
+    }
+
+    /// <summary>The current stage is done and the next one starts; after the last stage the job is Packed. A QC stage is passed with <see cref="PassQc"/>.</summary>
+    public void FinishStage(IReadOnlyList<JobCardStage> stages, DateTime nowUtc)
+    {
+        Expect("move to the next stage", JobCardStatus.InProduction, JobCardStatus.Rework);
+        var current = CurrentIndex(stages);
+        stages[current].Finish(nowUtc, null);
+        Next(stages, current, nowUtc);
+    }
+
+    public void PassQc(IReadOnlyList<JobCardStage> stages, DateTime nowUtc, string? note)
+    {
+        Expect("pass QC", JobCardStatus.QC);
+        var current = CurrentIndex(stages);
+        stages[current].Finish(nowUtc, note);
+        Status = JobCardStatus.InProduction;
+        Next(stages, current, nowUtc);
+    }
+
+    /// <summary>QC failed: back to an earlier stage with a note; the job shows Rework until it reaches QC again.</summary>
+    public void SendToRework(IReadOnlyList<JobCardStage> stages, int toIndex, DateTime nowUtc, string note)
+    {
+        Expect("be sent to rework", JobCardStatus.QC);
+        var current = CurrentIndex(stages);
+        if (toIndex < 0 || toIndex >= current)
+        {
+            throw new ArgumentException("Choose an earlier stage to send the job back to.", nameof(toIndex));
+        }
+
+        var text = TextRules.Required(note, JobCardStage.NoteMaxLength, nameof(note));
+        Status = JobCardStatus.Rework;
+        Back(stages, toIndex, nowUtc);
+        stages[current].SetNote("Rework: " + text);
+    }
+
+    /// <summary>The Owner moves a started job back to an earlier stage (spec §7), with a note.</summary>
+    public void MoveBack(IReadOnlyList<JobCardStage> stages, int toIndex, DateTime nowUtc, string note)
+    {
+        Expect("be moved back", JobCardStatus.InProduction, JobCardStatus.QC, JobCardStatus.Rework, JobCardStatus.Packed);
+        ArgumentNullException.ThrowIfNull(stages);
+        var current = Status == JobCardStatus.Packed ? stages.Count : CurrentIndex(stages);
+        if (toIndex < 0 || toIndex >= current)
+        {
+            throw new ArgumentException("Choose an earlier stage to move the job back to.", nameof(toIndex));
+        }
+
+        var text = TextRules.Required(note, JobCardStage.NoteMaxLength, nameof(note));
+        if (Status is JobCardStatus.Packed or JobCardStatus.QC)
+        {
+            Status = JobCardStatus.InProduction;
+        }
+
+        Back(stages, toIndex, nowUtc);
+        stages[toIndex].SetNote("Moved back: " + text);
+    }
+
+    /// <summary>
+    /// Late (spec §7, calendar days, decided 28 Nov 2026): the stage in progress has run longer than its planned days, or the
+    /// time left until the end of the target day (IST) is less than the planned days still to go. Packed and Done jobs are never late.
+    /// </summary>
+    public static bool IsLate(JobCardStatus status, IReadOnlyList<JobCardStage> stages, DateOnly targetDate, DateTime nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(stages);
+        if (status is JobCardStatus.Packed or JobCardStatus.Done)
+        {
+            return false;
+        }
+
+        var left = 0m;
+        foreach (var stage in stages)
+        {
+            if (stage.Status == JobCardStageStatus.Waiting)
+            {
+                left += stage.PlannedDays;
+            }
+            else if (stage.Status == JobCardStageStatus.InProgress && stage.StartedAtUtc is { } started)
+            {
+                var spent = (decimal)(nowUtc - started).TotalDays;
+                if (spent > stage.PlannedDays)
+                {
+                    return true;
+                }
+
+                left += stage.PlannedDays - spent;
+            }
+        }
+
+        var endOfTarget = targetDate.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) - IndiaTime.Offset;
+        return (decimal)(endOfTarget - nowUtc).TotalDays < left;
+    }
+
+    /// <summary>Index of the stage in progress.</summary>
+    public static int CurrentIndex(IReadOnlyList<JobCardStage> stages)
+    {
+        ArgumentNullException.ThrowIfNull(stages);
+        for (var i = 0; i < stages.Count; i++)
+        {
+            if (stages[i].Status == JobCardStageStatus.InProgress)
+            {
+                return i;
+            }
+        }
+
+        throw new InvalidOperationException("No stage is in progress.");
+    }
+
+    private void Next(IReadOnlyList<JobCardStage> stages, int current, DateTime nowUtc)
+    {
+        if (current + 1 >= stages.Count)
+        {
+            Status = JobCardStatus.Packed;
+            return;
+        }
+
+        Enter(stages, current + 1, nowUtc);
+    }
+
+    /// <summary>The stages from <paramref name="toIndex"/> on go back to Waiting, then that stage starts again.</summary>
+    private void Back(IReadOnlyList<JobCardStage> stages, int toIndex, DateTime nowUtc)
+    {
+        for (var i = toIndex; i < stages.Count; i++)
+        {
+            stages[i].Reset();
+        }
+
+        Enter(stages, toIndex, nowUtc);
+    }
+
+    private void Enter(IReadOnlyList<JobCardStage> stages, int index, DateTime nowUtc)
+    {
+        stages[index].Begin(nowUtc);
+        if (stages[index].IsQc)
+        {
+            Status = JobCardStatus.QC;
+        }
+    }
+
+    private void Expect(string action, params JobCardStatus[] allowed)
+    {
+        if (!allowed.Contains(Status))
+        {
+            throw new ArgumentException($"This job card cannot {action} now (it is {Status}).", nameof(action));
+        }
+    }
+
     private void Set(DateOnly orderDate, string title, DateOnly targetDate, string? notes)
     {
         if (targetDate < orderDate)
@@ -151,9 +312,19 @@ public class JobCardComponent : CompanyEntity
     }
 }
 
-/// <summary>A production stage copied from Settings when the card was made, so later Settings changes do not alter old cards. Task 2.4 adds start/done.</summary>
+/// <summary>Where a job card's stage is (task 2.4).</summary>
+public enum JobCardStageStatus
+{
+    Waiting = 1,
+    InProgress = 2,
+    Done = 3,
+}
+
+/// <summary>A production stage copied from Settings when the card was made, so later Settings changes do not alter old cards. Moved only by <see cref="JobCard"/>.</summary>
 public class JobCardStage : CompanyEntity
 {
+    public const int NoteMaxLength = 500;
+
     public long JobCardId { get; private set; }
 
     public int SortOrder { get; private set; }
@@ -162,16 +333,55 @@ public class JobCardStage : CompanyEntity
 
     public decimal PlannedDays { get; private set; }
 
+    /// <summary>Copied from the Settings stage's QC check tick.</summary>
+    public bool IsQc { get; private set; }
+
+    public JobCardStageStatus Status { get; private set; } = JobCardStageStatus.Waiting;
+
+    public DateTime? StartedAtUtc { get; private set; }
+
+    public DateTime? DoneAtUtc { get; private set; }
+
+    /// <summary>QC note, rework reason or the Owner's reason for moving back.</summary>
+    public string? Note { get; private set; }
+
     private JobCardStage()
     {
     }
 
-    public JobCardStage(long jobCardId, int sortOrder, string name, decimal plannedDays)
+    public JobCardStage(long jobCardId, int sortOrder, string name, decimal plannedDays, bool isQc = false)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(jobCardId);
         JobCardId = jobCardId;
         SortOrder = sortOrder;
         Name = TextRules.Required(name, Masters.ProductionStage.NameMaxLength, nameof(name));
         PlannedDays = plannedDays;
+        IsQc = isQc;
     }
+
+    internal void Begin(DateTime nowUtc)
+    {
+        Status = JobCardStageStatus.InProgress;
+        StartedAtUtc = nowUtc;
+        DoneAtUtc = null;
+    }
+
+    internal void Finish(DateTime nowUtc, string? note)
+    {
+        Status = JobCardStageStatus.Done;
+        DoneAtUtc = nowUtc;
+        if (TextRules.Optional(note, NoteMaxLength) is { } text)
+        {
+            Note = text;
+        }
+    }
+
+    internal void Reset()
+    {
+        Status = JobCardStageStatus.Waiting;
+        StartedAtUtc = null;
+        DoneAtUtc = null;
+    }
+
+    internal void SetNote(string note) => Note = note.Length > NoteMaxLength ? note[..NoteMaxLength] : note;
 }

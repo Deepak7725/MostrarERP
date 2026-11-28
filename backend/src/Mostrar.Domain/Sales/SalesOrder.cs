@@ -116,8 +116,11 @@ public class SalesOrder : BranchEntity, IAssignable
         AdvanceRequired = decimal.Round(quotation.GrandTotal * advancePercent / 100m, 2, MidpointRounding.AwayFromZero);
     }
 
-    /// <summary>Confirmed or On hold: the header can change and the order can be held, resumed or cancelled.</summary>
-    public bool IsOpen => Status is SalesOrderStatus.Confirmed or SalesOrderStatus.OnHold;
+    /// <summary>The status the order was in when it was put on hold; Resume goes back to it.</summary>
+    public SalesOrderStatus? HeldFrom { get; private set; }
+
+    /// <summary>Confirmed, or On hold from Confirmed: the header can change and the order can be cancelled.</summary>
+    public bool IsOpen => Status is SalesOrderStatus.Confirmed || (Status == SalesOrderStatus.OnHold && HeldFrom is null or SalesOrderStatus.Confirmed);
 
     public void SetNumber(string number)
     {
@@ -146,15 +149,40 @@ public class SalesOrder : BranchEntity, IAssignable
 
     public void Hold()
     {
-        EnsureStatus("be put on hold", SalesOrderStatus.Confirmed);
+        if (Status is not (SalesOrderStatus.Confirmed or SalesOrderStatus.InProduction or SalesOrderStatus.Ready))
+        {
+            throw new ArgumentException($"This order can no longer be put on hold (it is {Status}).", nameof(Status));
+        }
+
+        HeldFrom = Status;
         Status = SalesOrderStatus.OnHold;
     }
 
-    // shortcut: resume always goes back to Confirmed; once job cards exist (2.3/2.4) it must return to the status held from.
+    /// <summary>Back to the status it was held from (task 2.4).</summary>
     public void Resume()
     {
         EnsureStatus("be resumed", SalesOrderStatus.OnHold);
-        Status = SalesOrderStatus.Confirmed;
+        Status = HeldFrom ?? SalesOrderStatus.Confirmed;
+        HeldFrom = null;
+    }
+
+    /// <summary>
+    /// Follows the job cards (spec §6, task 2.4): a started job makes a Confirmed order In production; when every job is Packed it is
+    /// Ready, and back to In production if one is moved back. Returns true when the status changed. Other statuses are left alone.
+    /// </summary>
+    public bool FollowJobs(bool anyStarted, bool allPacked)
+    {
+        var to = Status switch
+        {
+            SalesOrderStatus.Confirmed when allPacked => SalesOrderStatus.Ready,
+            SalesOrderStatus.Confirmed when anyStarted => SalesOrderStatus.InProduction,
+            SalesOrderStatus.InProduction when allPacked => SalesOrderStatus.Ready,
+            SalesOrderStatus.Ready when !allPacked => SalesOrderStatus.InProduction,
+            _ => Status,
+        };
+        var changed = to != Status;
+        Status = to;
+        return changed;
     }
 
     public void Cancel(string reason)

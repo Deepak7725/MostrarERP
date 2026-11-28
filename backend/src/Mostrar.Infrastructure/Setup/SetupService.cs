@@ -128,7 +128,12 @@ public sealed partial class SetupService(
             ("Material issue", 0.5m), ("Cutting / CNC / laser", 2m), ("Assembly", 2m), ("Wrapping", 4m),
             ("Finishing", 2m), ("QC", 0.5m), ("Packing", 1m),
         ];
-        db.ProductionStages.AddRange(stages.Select((s, i) => new ProductionStage(company.Id, s.Name, i + 1, s.Days)));
+        db.ProductionStages.AddRange(stages.Select((s, i) =>
+        {
+            var stage = new ProductionStage(company.Id, s.Name, i + 1, s.Days);
+            stage.SetQc(s.Name == "QC");
+            return stage;
+        }));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         // Document numbering: the 12 starting formats (QT/{SEQ:4}…), one series for all branches (task 0.9).

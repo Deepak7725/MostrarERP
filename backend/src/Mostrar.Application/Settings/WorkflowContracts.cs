@@ -13,10 +13,11 @@ public sealed record WorkflowRulesDto(int QuoteValidityDays, decimal AdvancePerc
 public sealed record SaveWorkflowRulesRequest(int QuoteValidityDays, decimal AdvancePercent, bool AllowNegativeStock, bool FollowUpRequired, int MaxAttachmentMb, int? Version);
 
 /// <param name="InUse">Used somewhere, so it can only be switched off, not deleted.</param>
-public sealed record ProductionStageDto(long Id, string Name, int SortOrder, decimal StandardDays, bool IsActive, bool InUse, int Version);
+public sealed record ProductionStageDto(long Id, string Name, int SortOrder, decimal StandardDays, bool IsActive, bool InUse, int Version, bool IsQc);
 
 /// <param name="Version">Required when editing; leave out when adding.</param>
-public sealed record SaveProductionStageRequest(string Name, decimal StandardDays, bool IsActive, int? Version);
+/// <param name="IsQc">The QC check stage (Pass / Rework on the board).</param>
+public sealed record SaveProductionStageRequest(string Name, decimal StandardDays, bool IsActive, int? Version, bool IsQc = false);
 
 /// <param name="Direction">"up" or "down".</param>
 public sealed record MoveProductionStageRequest(string Direction);

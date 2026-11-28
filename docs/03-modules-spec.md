@@ -326,7 +326,7 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 | Installation required | Yes/No |
 | Lines | Copied from the quotation (editable by the Owner until a job card exists) |
 | Totals | As on the quotation |
-| Advance required | Calculated from the advance rule. **[Confirm]** whether the Owner may change it per order (19 Nov 2026: the rule itself has no Owner override) |
+| Advance required | Calculated from the advance rule on the conversion day; no per-order change (decided 28 Nov 2026, task 2.2) and no Owner override of the rule (19 Nov 2026) |
 | Advance received | Sum of receipts marked against this order (read only) |
 | Status\* | Confirmed, In production, Ready, Dispatched, Installed, Closed, On hold, Cancelled |
 | Cancel reason | Required when cancelled |
@@ -337,7 +337,8 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 
 ### Rules
 - Status moves automatically from the linked records: first job card started → In production; all job cards packed → Ready; challan dispatched → Dispatched; installation signed → Installed; fully invoiced and paid → Closed.
-- Production cannot start until advance received ≥ advance required. Nobody can override it, not even the Owner (decided 19 Nov 2026); with the default 0% there is no rule.
+- Production cannot start until advance received ≥ advance required. Nobody can override it, not even the Owner (decided 19 Nov 2026, confirmed 28 Nov 2026 for task 2.4); with the default 0% there is no rule.
+- On hold works from Confirmed, In production or Ready, and Resume returns to the status it was held from (task 2.4).
 - Cancelling an order with receipts asks what to do with the money (refund or keep as customer credit).
 
 ---
@@ -370,6 +371,8 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 - Job card Packed → recalculates the order status.
 
 *Built in task 2.3 (decided 28 Nov 2026): a job card is made from an order that is Confirmed or In production (one or more per order); components are typed or copied from the order lines (name, size typed in cm the way the workshop writes it, pieces, material, finish with colour, short note; the product/variant link is not kept); the production stages are copied from Settings with their standard days when the card is made; target date starts at the promised date minus the last stage's days; the print is A4 with no prices, shows the newest 3D snapshot of the order's shop design, a fixed six-line QC checklist and three signature lines; a card changes or is deleted only while Open (stage moves, QC, photos, late flag and the other statuses come with 2.4).*
+
+*Built in task 2.4 (decided 28 Nov 2026): the board has a Not started column, one column per Settings stage and a Packed column; on a phone stage chips with counts show one column at a time; each card has one button with a confirm (Start, Done → next stage, QC check, and Move back for the Owner only); the QC stage is the one ticked **QC check** in Settings → Workflow; QC Pass moves on, Rework sends the job to a chosen earlier stage with a required note and optional photos, and the job shows Rework until it reaches QC again; Late uses calendar days; there is no separate job hold (a job follows its order's hold and cannot move then); Packed stays on the board until dispatch, which will set Done; the advance rule has no override (19 Nov decision kept).*
 
 ---
 

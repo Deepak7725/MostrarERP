@@ -6,7 +6,7 @@ import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, KeyValueList, PageHeader, State, Tabs, TabsContent, TabsList,
   TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
-import { formatDate } from '../../shared/lib/format'
+import { formatDate, formatDateTime } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
@@ -16,6 +16,9 @@ import {
   deleteJobCard, downloadJobCardPdf, getJobCard, getJobCardOptions, JOB_CARD_BADGE, JOB_CARD_OPTIONS_KEY, jobCardKey, jobCardStatusName, JOB_CARDS_KEY,
   type JobCard,
 } from './jobCardsApi'
+import { JobBadges } from './BoardPage'
+import { JobMoves, type MoveTarget } from './JobMoves'
+import moveStyles from './JobMoves.module.css'
 
 const styles = quotationStyles
 
@@ -74,6 +77,7 @@ export function JobCardPage() {
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{j.number}</span>
             <Badge variant={JOB_CARD_BADGE[j.status]}>{jobCardStatusName(options, j.status)}</Badge>
+            <JobBadges late={j.late} rework={false} onHold={j.onHold} />
           </span>
         }
         description={j.title}
@@ -90,7 +94,7 @@ export function JobCardPage() {
           main={
             <Card>
               <CardBody>
-                <Tabs defaultValue="components">
+                <Tabs defaultValue={j.status === 'Open' ? 'components' : 'stages'}>
                   <TabsList aria-label="Job card">
                     <TabsTrigger value="components">Components</TabsTrigger>
                     <TabsTrigger value="stages">Stages</TabsTrigger>
@@ -186,26 +190,46 @@ function Components({ card }: { card: JobCard }) {
   )
 }
 
+/** The job card as the move buttons see it (same shape as a board card). */
+function pageTarget(card: JobCard): MoveTarget {
+  const inProgress = card.stages.findIndex((s) => s.status === 'InProgress')
+  const currentStage = card.status === 'Open' ? -1 : card.status === 'Packed' || card.status === 'Done' ? card.stages.length : inProgress
+  return {
+    id: card.id,
+    number: card.number,
+    version: card.version,
+    status: card.status,
+    stages: card.stages.map((s) => s.name),
+    currentStage,
+    atQc: card.status === 'QC',
+    nextStage: card.stages[currentStage + 1]?.name ?? null,
+    onHold: card.onHold,
+  }
+}
+
+/** Task 2.4: the stages as a timeline (planned days, started, done, notes) with the move buttons below. */
 function Stages({ card }: { card: JobCard }) {
   if (card.stages.length === 0) return <State title="No stages" description="Add production stages in Settings → Workflow; new job cards copy them." />
+  const status = (s: JobCard['stages'][number]) => s.status === 'Done' ? 'Done' : s.status === 'InProgress' ? 'In progress' : 'Waiting'
   return (
-    <div className={styles.tableWrap}>
-      <table className={styles.lines}>
-        <thead>
-          <tr>
-            <th>Stage</th>
-            <th className={styles.num}>Planned days</th>
-          </tr>
-        </thead>
-        <tbody>
-          {card.stages.map((s, i) => (
-            <tr key={i}>
-              <td className={styles.wide}>{s.name}</td>
-              <td className={styles.num}><span className={styles.cellLabel}>Planned days</span>{s.plannedDays}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <ol className={moveStyles.timeline}>
+        {card.stages.map((s, i) => (
+          <li key={i} className={moveStyles.step}>
+            <span className={moveStyles.dot} data-status={s.status} aria-hidden="true" />
+            <span className={moveStyles.stepName}>{s.name}</span>
+            <p className={moveStyles.stepMeta}>
+              {status(s)}{s.isQc ? ' · QC check' : ''} · planned {s.plannedDays} {s.plannedDays === 1 ? 'day' : 'days'}
+              {s.startedAtUtc && ` · started ${formatDateTime(s.startedAtUtc)}`}
+              {s.doneAtUtc && ` · done ${formatDateTime(s.doneAtUtc)}`}
+            </p>
+            {s.note && <p className={moveStyles.stepMeta}>{s.note}</p>}
+          </li>
+        ))}
+      </ol>
+      <div className={moveStyles.pageMoves}>
+        <JobMoves job={pageTarget(card)} canMove={card.canMove} canMoveBack={card.canMoveBack} size="md" />
+      </div>
+    </>
   )
 }

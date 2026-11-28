@@ -43,7 +43,8 @@ public static class JobCardExport
 
 public sealed record JobCardComponentDto(string Name, string? Size, int Quantity, string? Material, string? Finish, string? Notes);
 
-public sealed record JobCardStageDto(string Name, decimal PlannedDays);
+/// <param name="Status">Waiting, InProgress or Done.</param>
+public sealed record JobCardStageDto(string Name, decimal PlannedDays, bool IsQc = false, string Status = "Waiting", DateTime? StartedAtUtc = null, DateTime? DoneAtUtc = null, string? Note = null);
 
 /// <summary>A job card as its page shows it, with what the person may do next.</summary>
 public sealed record JobCardDto(
@@ -66,7 +67,50 @@ public sealed record JobCardDto(
     string? CreatedBy,
     bool CanEdit,
     bool CanDelete,
+    int Version,
+    bool Late = false,
+    bool OnHold = false,
+    bool CanMove = false,
+    bool CanMoveBack = false);
+
+/// <summary>A column of the Production board: "open" (Not started), "s:&lt;stage name&gt;" or "packed".</summary>
+public sealed record BoardColumnDto(string Key, string Name, bool IsQc);
+
+/// <summary>
+/// A job on the Production board. <see cref="Stages"/> are the card's own stage names; <see cref="CurrentStage"/> is −1 while Open
+/// and the stage count once Packed. <see cref="NextStage"/> is null when the next step is Packed.
+/// </summary>
+public sealed record BoardCardDto(
+    long Id,
+    string Number,
+    string Title,
+    long OrderId,
+    string OrderNumber,
+    string CustomerName,
+    DateOnly TargetDate,
+    string Status,
+    string Column,
+    IReadOnlyList<string> Stages,
+    int CurrentStage,
+    bool AtQc,
+    string? NextStage,
+    bool Late,
+    bool OnHold,
     int Version);
+
+public sealed record ProductionBoardDto(IReadOnlyList<BoardColumnDto> Columns, IReadOnlyList<BoardCardDto> Cards, bool CanMove, bool CanMoveBack);
+
+/// <summary>Start, Done, QC pass, Rework and Move back. <see cref="ToStage"/> (the card's stage index) is needed for Rework and Move back.</summary>
+public sealed record JobCardMoveRequest(int? Version, string? Note, int? ToStage);
+
+public sealed class JobCardMoveRequestValidator : AbstractValidator<JobCardMoveRequest>
+{
+    public JobCardMoveRequestValidator()
+    {
+        RuleFor(x => x.Version).NotNull().WithMessage("The version of the record you edited is missing. Reload and try again.");
+        RuleFor(x => x.Note).MaximumLength(JobCardStage.NoteMaxLength).WithMessage($"Keep it under {JobCardStage.NoteMaxLength} characters.");
+    }
+}
 
 /// <summary>What a new card starts with: the target date is the order's promised date minus the last stage's days (never before today).</summary>
 public sealed record JobCardDefaultsDto(DateOnly TargetDate);
@@ -107,6 +151,21 @@ public interface IJobCardService
 
     /// <summary>The A4 workshop copy (no prices).</summary>
     Task<JobCardFile> PdfAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>Jobs from Open to Packed of live orders, by stage (task 2.4, at most 500, earliest target first).</summary>
+    Task<ProductionBoardDto> BoardAsync(CancellationToken cancellationToken);
+
+    /// <summary>Open → first stage; refused while the advance received is below the advance required (no override).</summary>
+    Task<JobCardDto> StartAsync(long id, JobCardMoveRequest request, CancellationToken cancellationToken);
+
+    Task<JobCardDto> FinishStageAsync(long id, JobCardMoveRequest request, CancellationToken cancellationToken);
+
+    Task<JobCardDto> PassQcAsync(long id, JobCardMoveRequest request, CancellationToken cancellationToken);
+
+    Task<JobCardDto> ReworkAsync(long id, JobCardMoveRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Owner only (a full-access role), with a note.</summary>
+    Task<JobCardDto> MoveBackAsync(long id, JobCardMoveRequest request, CancellationToken cancellationToken);
 }
 
 public sealed class JobCardComponentRequestValidator : AbstractValidator<JobCardComponentRequest>

@@ -49,8 +49,8 @@ describe('workflow forms (task 0.11)', () => {
     expect(workflowRulesSchema.safeParse({ ...ok, advancePercent: '100.5' }).success).toBe(false)
     expect(workflowRulesSchema.safeParse({ ...ok, maxAttachmentMb: '0' }).success).toBe(false)
     expect(workflowRulesSchema.safeParse({ ...ok, maxAttachmentMb: '51' }).success).toBe(false)
-    expect(stageSchema.safeParse({ name: 'QC', standardDays: '0.5', isActive: true }).success).toBe(true)
-    expect(stageSchema.safeParse({ name: 'QC', standardDays: '0.3', isActive: true }).success).toBe(false)
+    expect(stageSchema.safeParse({ name: 'QC', standardDays: '0.5', isActive: true, isQc: true }).success).toBe(true)
+    expect(stageSchema.safeParse({ name: 'QC', standardDays: '0.3', isActive: true, isQc: false }).success).toBe(false)
   })
 
   it('refuses unknown blanks in message texts', () => {

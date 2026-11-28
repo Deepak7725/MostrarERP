@@ -169,6 +169,7 @@ export const stageSchema = z.object({
   name: z.string().trim().min(1, 'Enter a name.').max(100, 'Keep the name to 100 characters or fewer.'),
   standardDays: z.string().refine((v) => parseHalfDays(v) !== null, 'Enter days in half-day steps, from 0.5 to 365.'),
   isActive: z.boolean(),
+  isQc: z.boolean(),
 })
 
 export type StageValues = z.infer<typeof stageSchema>

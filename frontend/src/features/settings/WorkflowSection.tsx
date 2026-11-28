@@ -144,6 +144,7 @@ function StagesCard() {
         canEdit ? <button type="button" className={styles.linkButton} onClick={() => setEditing(s)}>{s.name}</button> : s.name,
     },
     { id: 'days', header: 'Standard time', align: 'end', value: (s) => formatDays(s.standardDays) },
+    { id: 'qc', header: 'QC check', value: (s) => (s.isQc ? 'Yes' : '') },
     { id: 'status', header: 'Status', cell: (s) => <Badge variant={s.isActive ? 'ok' : 'neutral'}>{s.isActive ? 'On' : 'Off'}</Badge> },
     ...(canEdit
       ? [
@@ -214,7 +215,7 @@ function StageDialog({ stage, lastOn, onClose }: { stage: ProductionStage | null
   const [problem, setProblem] = useState<string | null>(null)
   const form = useForm<StageValues>({
     resolver: zodResolver(stageSchema),
-    defaultValues: { name: stage?.name ?? '', standardDays: stage ? String(stage.standardDays) : '1', isActive: stage?.isActive ?? true },
+    defaultValues: { name: stage?.name ?? '', standardDays: stage ? String(stage.standardDays) : '1', isActive: stage?.isActive ?? true, isQc: stage?.isQc ?? false },
   })
   const e = form.formState.errors
 
@@ -225,6 +226,7 @@ function StageDialog({ stage, lastOn, onClose }: { stage: ProductionStage | null
         name: v.name.trim(),
         standardDays: parseHalfDays(v.standardDays)!,
         isActive: v.isActive,
+        isQc: v.isQc,
         version: stage?.version ?? null,
       })
       await queryClient.invalidateQueries({ queryKey: STAGES_KEY })
@@ -258,6 +260,7 @@ function StageDialog({ stage, lastOn, onClose }: { stage: ProductionStage | null
         <Field label="Standard days" required hint="Half days allowed, for example 0.5 or 1.5." error={e.standardDays?.message}>
           <NumberInput maxLength={5} {...form.register('standardDays')} />
         </Field>
+        <Checkbox label="QC check" hint="On the Production board this stage gets Pass / Rework instead of Done." {...form.register('isQc')} />
         {lastOn ? (
           <Notice tone="info">This is the only stage that is on, so it stays on.</Notice>
         ) : (

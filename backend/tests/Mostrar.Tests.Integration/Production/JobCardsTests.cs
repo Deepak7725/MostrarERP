@@ -97,9 +97,96 @@ public class JobCardsTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri("/api/job-cards"), new CreateJobCardRequest(order.Id, "Counter 4", defaults.TargetDate, null, parts))).StatusCode);
     }
 
+    /// <summary>
+    /// Task 2.4 "Done when": the Owner moves a job through every stage on the board; a late job shows the badge; production cannot
+    /// start without the advance (no override). Plus QC rework, the Owner's move back, the order status following its jobs, and hold.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task A_job_moves_through_the_board_and_the_order_follows(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider, withQc: true, advancePercent: 50m);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+
+        var customer = await CustomerAsync(owner, "Ruby Jewellers");
+        var order = await OrderAsync(owner, s, customer.Id);
+        Assert.Equal(5900m, order.AdvanceRequired); // 50% of ₹11,800
+
+        // A target date only 1 day after today while 3.5 planned days remain: late before it even starts.
+        var card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, "/api/job-cards",
+            new CreateJobCardRequest(order.Id, "Counter 1", Today.AddDays(1), null, [new("Main base", "86.4 × 40.4 × 1", 1, null, null, null)]));
+        Assert.Equal(["Cutting", "QC", "Packing"], card.Stages.Select(x => x.Name));
+        Assert.True(card.Stages[1].IsQc);
+        Assert.True(card.Late);
+
+        var board = (await owner.GetFromJsonAsync<ProductionBoardDto>(Uri("/api/production/board")))!;
+        Assert.Equal(["open", "s:Cutting", "s:QC", "s:Packing", "packed"], board.Columns.Select(c => c.Key));
+        var onBoard = Assert.Single(board.Cards);
+        Assert.Equal(("open", -1, true), (onBoard.Column, onBoard.CurrentStage, onBoard.Late));
+        Assert.True(board.CanMove && board.CanMoveBack);
+
+        // No advance yet: production cannot start (and nobody can override it). The Salesperson only views the board.
+        using (var refused = await owner.PostAsJsonAsync(Uri($"/api/job-cards/{card.Id}/start"), new JobCardMoveRequest(card.Version, null, null)))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+            Assert.Contains("advance", await refused.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await sales.PostAsJsonAsync(Uri($"/api/job-cards/{card.Id}/start"), new JobCardMoveRequest(card.Version, null, null))).StatusCode);
+        await SendAsync<ReceiptDto>(owner, HttpMethod.Post, "/api/receipts", new CreateReceiptRequest(order.Id, Today, s.Cash, null, null, 5900m));
+
+        // Start → Cutting; the order goes In production on its own.
+        card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{card.Id}/start", new JobCardMoveRequest(card.Version, null, null));
+        Assert.Equal(("InProduction", "InProgress"), (card.Status, card.Stages[0].Status));
+        Assert.False(card.Stages[0].StartedAtUtc is null);
+        Assert.Equal("InProduction", (await OrderGetAsync(owner, order.Id)).Status);
+        Assert.False(card.CanEdit); // started: no longer edited
+
+        // Done → QC; at QC "Done" is refused (Pass / Rework instead); Rework needs an earlier stage and a note.
+        card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{card.Id}/finish-stage", new JobCardMoveRequest(card.Version, null, null));
+        Assert.Equal(("QC", "Done", "InProgress"), (card.Status, card.Stages[0].Status, card.Stages[1].Status));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/job-cards/{card.Id}/finish-stage"), new JobCardMoveRequest(card.Version, null, null))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync(Uri($"/api/job-cards/{card.Id}/rework"), new JobCardMoveRequest(card.Version, null, 0))).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/job-cards/{card.Id}/rework"), new JobCardMoveRequest(card.Version, "Velvet lifting", 1))).StatusCode);
+
+        card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{card.Id}/rework", new JobCardMoveRequest(card.Version, "Velvet lifting at the corner", 0));
+        Assert.Equal(("Rework", "InProgress", "Waiting"), (card.Status, card.Stages[0].Status, card.Stages[1].Status));
+        Assert.Equal("Rework: Velvet lifting at the corner", card.Stages[1].Note);
+
+        // Back at QC the Rework badge goes; Pass → Packing → Packed; the order is Ready.
+        card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{card.Id}/finish-stage", new JobCardMoveRequest(card.Version, null, null));
+        Assert.Equal("QC", card.Status);
+        card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{card.Id}/qc-pass", new JobCardMoveRequest(card.Version, "All good", null));
+        Assert.Equal(("InProduction", "InProgress"), (card.Status, card.Stages[2].Status));
+        card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{card.Id}/finish-stage", new JobCardMoveRequest(card.Version, null, null));
+        Assert.Equal("Packed", card.Status);
+        Assert.False(card.Late);
+        Assert.Equal("Ready", (await OrderGetAsync(owner, order.Id)).Status);
+        Assert.Equal("packed", Assert.Single((await owner.GetFromJsonAsync<ProductionBoardDto>(Uri("/api/production/board")))!.Cards).Column);
+
+        // The Owner moves it back to Packing with a note; the order is In production again.
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync(Uri($"/api/job-cards/{card.Id}/move-back"), new JobCardMoveRequest(card.Version, " ", 2))).StatusCode);
+        card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{card.Id}/move-back", new JobCardMoveRequest(card.Version, "Carton torn", 2));
+        Assert.Equal(("InProduction", "Moved back: Carton torn"), (card.Status, card.Stages[2].Note));
+        var inProduction = await OrderGetAsync(owner, order.Id);
+        Assert.Equal("InProduction", inProduction.Status);
+
+        // On hold, jobs cannot move; Resume returns the order to In production (the status it was held from).
+        var held = await SendAsync<SalesOrderDto>(owner, HttpMethod.Post, $"/api/orders/{order.Id}/hold", new SalesOrderActionRequest(null, inProduction.Version));
+        Assert.True((await owner.GetFromJsonAsync<ProductionBoardDto>(Uri("/api/production/board")))!.Cards[0].OnHold);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/job-cards/{card.Id}/finish-stage"), new JobCardMoveRequest(card.Version, null, null))).StatusCode);
+        Assert.Equal("InProduction", (await SendAsync<SalesOrderDto>(owner, HttpMethod.Post, $"/api/orders/{order.Id}/resume", new SalesOrderActionRequest(null, held.Version))).Status);
+        card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{card.Id}/finish-stage", new JobCardMoveRequest(card.Version, null, null));
+        Assert.Equal("Packed", card.Status);
+        Assert.Equal("Ready", (await OrderGetAsync(owner, order.Id)).Status);
+    }
+
     // ---- helpers ----
 
-    private sealed record Setup(TestCompany Company, long Nos, long Gst);
+    private static async Task<SalesOrderDto> OrderGetAsync(HttpClient client, long id) => (await client.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{id}")))!;
+
+    private sealed record Setup(TestCompany Company, long Nos, long Gst, long Cash);
 
     private static async Task<SalesOrderDto> OrderAsync(HttpClient client, Setup s, long customerId)
     {
@@ -126,17 +213,34 @@ public class JobCardsTests(DatabasesFixture databases)
         return (await response.Content.ReadFromJsonAsync<T>())!;
     }
 
-    private async Task<Setup> SetUpAsync(DatabaseProvider provider)
+    private async Task<Setup> SetUpAsync(DatabaseProvider provider, bool withQc = false, decimal advancePercent = 0m)
     {
         var company = await TestCompany.CreateAsync(databases, provider);
         await using var db = await databases.CreateContextAsync(provider);
         MasterSeeder.AddStartingItems(db, company.CompanyId);
         var rate = new TaxRate(company.CompanyId, 18m, 1, true);
         db.TaxRates.Add(rate);
-        db.ProductionStages.AddRange(new ProductionStage(company.CompanyId, "Cutting", 1, 2m), new ProductionStage(company.CompanyId, "Packing", 2, 1m));
+        db.ProductionStages.Add(new ProductionStage(company.CompanyId, "Cutting", 1, 2m));
+        if (withQc)
+        {
+            var qc = new ProductionStage(company.CompanyId, "QC", 2, 0.5m);
+            qc.SetQc(true);
+            db.ProductionStages.Add(qc);
+        }
+
+        db.ProductionStages.Add(new ProductionStage(company.CompanyId, "Packing", 3, 1m));
+        if (advancePercent > 0)
+        {
+            var workflow = new Domain.Workflow.WorkflowSettings(company.CompanyId);
+            workflow.Update(30, advancePercent, false, true, 10);
+            db.WorkflowSettings.Add(workflow);
+        }
+
         await db.SaveChangesAsync();
-        var nos = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == company.CompanyId && m.List == MasterList.Unit && m.Name == "Nos").Select(m => m.Id).SingleAsync();
-        return new Setup(company, nos, rate.Id);
+        var items = db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == company.CompanyId);
+        var nos = await items.Where(m => m.List == MasterList.Unit && m.Name == "Nos").Select(m => m.Id).SingleAsync();
+        var cash = await items.Where(m => m.List == MasterList.PaymentMode && m.Name == "Cash").Select(m => m.Id).SingleAsync();
+        return new Setup(company, nos, rate.Id, cash);
     }
 
     private async Task<WebApplicationFactory<Program>> StartApiAsync(DatabaseProvider provider)

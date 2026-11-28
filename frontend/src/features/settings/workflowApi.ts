@@ -22,6 +22,8 @@ export interface ProductionStage {
   isActive: boolean
   inUse: boolean
   version: number
+  /** QC check stage: Pass / Rework on the Production board (task 2.4). */
+  isQc: boolean
 }
 
 export interface StatusName {
@@ -109,6 +111,7 @@ export interface StageInput {
   standardDays: number
   isActive: boolean
   version: number | null
+  isQc: boolean
 }
 
 export const saveStage = (id: number | null, input: StageInput) =>

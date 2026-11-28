@@ -67,6 +67,43 @@ public sealed class JobCardsController(IJobCardService cards) : ControllerBase
         return await cards.UpdateAsync(id, request, cancellationToken);
     }
 
+    /// <summary>Production board (task 2.4): jobs from Open to Packed by stage.</summary>
+    [HttpGet("/api/production/board")]
+    [HasPermission(Permissions.ProductionBoard, PermissionActions.View)]
+    public Task<ProductionBoardDto> Board(CancellationToken cancellationToken) => cards.BoardAsync(cancellationToken);
+
+    [HttpPost("{id:long}/start")]
+    [HasPermission(Permissions.ProductionBoard, PermissionActions.Edit)]
+    public Task<JobCardDto> Start(long id, JobCardMoveRequest request, [FromServices] IValidator<JobCardMoveRequest> validator, CancellationToken cancellationToken) =>
+        Move(request, validator, () => cards.StartAsync(id, request, cancellationToken), cancellationToken);
+
+    [HttpPost("{id:long}/finish-stage")]
+    [HasPermission(Permissions.ProductionBoard, PermissionActions.Edit)]
+    public Task<JobCardDto> FinishStage(long id, JobCardMoveRequest request, [FromServices] IValidator<JobCardMoveRequest> validator, CancellationToken cancellationToken) =>
+        Move(request, validator, () => cards.FinishStageAsync(id, request, cancellationToken), cancellationToken);
+
+    [HttpPost("{id:long}/qc-pass")]
+    [HasPermission(Permissions.ProductionBoard, PermissionActions.Edit)]
+    public Task<JobCardDto> QcPass(long id, JobCardMoveRequest request, [FromServices] IValidator<JobCardMoveRequest> validator, CancellationToken cancellationToken) =>
+        Move(request, validator, () => cards.PassQcAsync(id, request, cancellationToken), cancellationToken);
+
+    [HttpPost("{id:long}/rework")]
+    [HasPermission(Permissions.ProductionBoard, PermissionActions.Edit)]
+    public Task<JobCardDto> Rework(long id, JobCardMoveRequest request, [FromServices] IValidator<JobCardMoveRequest> validator, CancellationToken cancellationToken) =>
+        Move(request, validator, () => cards.ReworkAsync(id, request, cancellationToken), cancellationToken);
+
+    /// <summary>Owner only (checked by the service), with a note.</summary>
+    [HttpPost("{id:long}/move-back")]
+    [HasPermission(Permissions.ProductionBoard, PermissionActions.Edit)]
+    public Task<JobCardDto> MoveBack(long id, JobCardMoveRequest request, [FromServices] IValidator<JobCardMoveRequest> validator, CancellationToken cancellationToken) =>
+        Move(request, validator, () => cards.MoveBackAsync(id, request, cancellationToken), cancellationToken);
+
+    private static async Task<JobCardDto> Move(JobCardMoveRequest request, IValidator<JobCardMoveRequest> validator, Func<Task<JobCardDto>> move, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await move();
+    }
+
     [HttpDelete("{id:long}")]
     [HasPermission(Permissions.JobCards, PermissionActions.Delete)]
     public async Task<NoContentResult> Delete(long id, [FromQuery] int? version, CancellationToken cancellationToken)

@@ -49,6 +49,7 @@ internal sealed class JobCardStageConfiguration : IEntityTypeConfiguration<JobCa
     {
         builder.Property(x => x.Name).HasMaxLength(Domain.Masters.ProductionStage.NameMaxLength).IsRequired();
         builder.Property(x => x.PlannedDays).HasPrecision(9, 2);
+        builder.Property(x => x.Note).HasMaxLength(JobCardStage.NoteMaxLength);
 
         builder.HasOne<JobCard>().WithMany().HasForeignKey(x => x.JobCardId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.JobCardId);

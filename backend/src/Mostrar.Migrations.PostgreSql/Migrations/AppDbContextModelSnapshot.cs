@@ -2053,6 +2053,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsQc")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -2939,7 +2942,13 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<long?>("DeletedById")
                         .HasColumnType("bigint");
 
+                    b.Property<DateTime?>("DoneAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsQc")
                         .HasColumnType("boolean");
 
                     b.Property<long>("JobCardId")
@@ -2950,11 +2959,21 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<decimal>("PlannedDays")
                         .HasPrecision(9, 2)
                         .HasColumnType("numeric(9,2)");
 
                     b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("StartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("UpdatedAtUtc")
@@ -3643,6 +3662,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<decimal>("Gross")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<int?>("HeldFrom")
+                        .HasColumnType("integer");
 
                     b.Property<decimal>("Igst")
                         .HasPrecision(18, 2)

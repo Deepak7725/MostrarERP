@@ -1,0 +1,205 @@
+/* Production board (task 2.4): move buttons, dialogs, the board itself. Phone first: one stage at a time below 1024 px. */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.form p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.chips {
+  margin-bottom: var(--space-5);
+}
+
+.board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(16rem, 1fr);
+  gap: var(--space-4);
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+}
+
+.column {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+}
+
+.columnTitle {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.count {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.empty {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.number {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  text-decoration: none;
+}
+
+.title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a.title:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+a.title:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.line {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* Phones and tablets: chips pick the stage, one column shows. */
+@media (max-width: 1023px) {
+  .board {
+    display: block;
+    overflow: visible;
+  }
+
+  .column {
+    display: none;
+    background: none;
+    padding: 0;
+  }
+
+  .column[data-picked='true'] {
+    display: grid;
+  }
+
+  .columnTitle {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .chips {
+    display: none;
+  }
+}
+
+/* Job card page: stage timeline. */
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.step {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+}
+
+.dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  background: var(--surface);
+}
+
+.dot[data-status='InProgress'] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.dot[data-status='Done'] {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+
+.stepName {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.stepMeta {
+  grid-column: 2;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.pageMoves {
+  margin-top: var(--space-5);
+}

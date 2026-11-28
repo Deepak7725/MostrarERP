@@ -150,7 +150,7 @@ internal sealed class JobCardService(
 
         var card = DomainRules.Apply(() => new JobCard(order, request.Title!, request.TargetDate, request.Notes));
         var stages = await db.ProductionStages.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.SortOrder).ThenBy(s => s.Id)
-            .Select(s => new { s.Name, s.StandardDays }).ToListAsync(cancellationToken).ConfigureAwait(false);
+            .Select(s => new { s.Name, s.StandardDays, s.IsQc }).ToListAsync(cancellationToken).ConfigureAwait(false);
 
         await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -158,7 +158,7 @@ internal sealed class JobCardService(
             card.SetNumber(await numbering.NextAsync(DocumentType.JobCard, order.BranchId, cancellationToken).ConfigureAwait(false));
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             AddComponents(card, request.Components!);
-            db.JobCardStages.AddRange(stages.Select((s, i) => new JobCardStage(card.Id, i, s.Name, s.StandardDays)));
+            db.JobCardStages.AddRange(stages.Select((s, i) => new JobCardStage(card.Id, i, s.Name, s.StandardDays, s.IsQc)));
             activity.Add(JobCard.RecordKey, card.Id, ActivityKind.Note, $"Made on order {order.Number}.");
             activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Job card {card.Number} made: {card.Title}.");
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -207,8 +207,203 @@ internal sealed class JobCardService(
         db.JobCardStages.RemoveRange(await db.JobCardStages.Where(s => s.JobCardId == id).ToListAsync(cancellationToken).ConfigureAwait(false));
         db.JobCards.Remove(card);
         activity.Add(SalesOrder.RecordKey, card.SalesOrderId, ActivityKind.Note, $"Job card {card.Number} deleted.");
+        var order = await db.SalesOrders.FirstAsync(o => o.Id == card.SalesOrderId, cancellationToken).ConfigureAwait(false);
+        await FollowJobsAsync(order, card, removed: true, cancellationToken).ConfigureAwait(false); // the others may all be packed now
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    public async Task<ProductionBoardDto> BoardAsync(CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var now = clock.UtcNow;
+        SalesOrderStatus[] live = [SalesOrderStatus.Confirmed, SalesOrderStatus.InProduction, SalesOrderStatus.Ready, SalesOrderStatus.OnHold];
+        JobCardStatus[] onBoard = [JobCardStatus.Open, JobCardStatus.InProduction, JobCardStatus.QC, JobCardStatus.Rework, JobCardStatus.Packed];
+        var cards = await (
+                from j in OnBoard(me).AsNoTracking()
+                join o in db.SalesOrders on j.SalesOrderId equals o.Id
+                join c in db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]) on o.CustomerId equals c.Id
+                where onBoard.Contains(j.Status) && live.Contains(o.Status)
+                orderby j.TargetDate, j.Id
+                select new { Card = j, OrderNumber = o.Number, OrderStatus = o.Status, Customer = c.BusinessName })
+            .Take(500).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var ids = cards.Select(c => c.Card.Id).ToList();
+        var stages = (await db.JobCardStages.AsNoTracking().Where(s => ids.Contains(s.JobCardId)).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .GroupBy(s => s.JobCardId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<JobCardStage>)[.. g.OrderBy(s => s.SortOrder).ThenBy(s => s.Id)]);
+        var names = await StatusNamesAsync(cancellationToken).ConfigureAwait(false);
+
+        // Columns follow Settings; a stage name only old cards still have (renamed or removed since) gets its own column at the end.
+        var settings = await db.ProductionStages.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.SortOrder).ThenBy(s => s.Id)
+            .Select(s => new { s.Name, s.IsQc }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        List<BoardColumnDto> columns = [new("open", "Not started", false), .. settings.Select(s => new BoardColumnDto(StageKey(s.Name), s.Name, s.IsQc))];
+        foreach (var stage in stages.Values.SelectMany(s => s).Where(s => s.Status == JobCardStageStatus.InProgress))
+        {
+            if (!columns.Any(c => c.Key == StageKey(stage.Name)))
+            {
+                columns.Add(new(StageKey(stage.Name), stage.Name, stage.IsQc));
+            }
+        }
+
+        columns.Add(new("packed", names[nameof(JobCardStatus.Packed)], false));
+
+        var result = cards.Select(row =>
+        {
+            var j = row.Card;
+            var own = stages.GetValueOrDefault(j.Id, []);
+            var current = j.Status switch
+            {
+                JobCardStatus.Open => -1,
+                JobCardStatus.Packed => own.Count,
+                _ => JobCard.CurrentIndex(own),
+            };
+            var column = current < 0 ? "open" : current >= own.Count ? "packed" : StageKey(own[current].Name);
+            var next = current + 1 < own.Count ? own[current + 1].Name : null;
+            return new BoardCardDto(j.Id, j.Number, j.Title, j.SalesOrderId, row.OrderNumber, row.Customer, j.TargetDate, j.Status.ToString(), column,
+                [.. own.Select(s => s.Name)], current, j.Status == JobCardStatus.QC, next, JobCard.IsLate(j.Status, own, j.TargetDate, now),
+                row.OrderStatus == SalesOrderStatus.OnHold, j.Version);
+        });
+        return new ProductionBoardDto(columns, [.. result], me.Can(Permissions.ProductionBoard, PermissionActions.Edit), CanMoveBack(me));
+    }
+
+    public Task<JobCardDto> StartAsync(long id, JobCardMoveRequest request, CancellationToken cancellationToken) =>
+        MoveAsync(id, request, checkAdvance: true, (card, stages, now) =>
+        {
+            card.Start(stages, now);
+            return $"Production started: {stages[0].Name}.";
+        }, cancellationToken);
+
+    public Task<JobCardDto> FinishStageAsync(long id, JobCardMoveRequest request, CancellationToken cancellationToken) =>
+        MoveAsync(id, request, checkAdvance: false, (card, stages, now) =>
+        {
+            var done = stages[JobCard.CurrentIndex(stages)].Name;
+            card.FinishStage(stages, now);
+            return $"{done} done → {After(card, stages)}.";
+        }, cancellationToken);
+
+    public Task<JobCardDto> PassQcAsync(long id, JobCardMoveRequest request, CancellationToken cancellationToken) =>
+        MoveAsync(id, request, checkAdvance: false, (card, stages, now) =>
+        {
+            card.PassQc(stages, now, request.Note);
+            return $"QC passed → {After(card, stages)}." + NoteText(request.Note);
+        }, cancellationToken);
+
+    public Task<JobCardDto> ReworkAsync(long id, JobCardMoveRequest request, CancellationToken cancellationToken) =>
+        MoveAsync(id, request, checkAdvance: false, (card, stages, now) =>
+        {
+            card.SendToRework(stages, ToStage(request), now, RequiredNote(request, "Say what must be reworked."));
+            return $"QC rework → back to {stages[ToStage(request)].Name}." + NoteText(request.Note);
+        }, cancellationToken);
+
+    public async Task<JobCardDto> MoveBackAsync(long id, JobCardMoveRequest request, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        if (!CanMoveBack(me))
+        {
+            throw new ForbiddenException("Only the Owner can move a job back.");
+        }
+
+        return await MoveAsync(id, request, checkAdvance: false, (card, stages, now) =>
+        {
+            card.MoveBack(stages, ToStage(request), now, RequiredNote(request, "Say why the job is moved back."));
+            return $"Moved back to {stages[ToStage(request)].Name}." + NoteText(request.Note);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The one place a job moves: checks the order, applies the step, writes Activity and lets the order follow its jobs.</summary>
+    private async Task<JobCardDto> MoveAsync(long id, JobCardMoveRequest request, bool checkAdvance, Func<JobCard, List<JobCardStage>, DateTime, string> step, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var card = await OnBoard(me).SingleOrDefaultAsync(j => j.Id == id, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That job card was not found.");
+        Concurrency.Expect(db, card, request.Version);
+        var order = await db.SalesOrders.FirstAsync(o => o.Id == card.SalesOrderId, cancellationToken).ConfigureAwait(false);
+        if (order.Status == SalesOrderStatus.OnHold)
+        {
+            throw new BusinessRuleException($"Order {order.Number} is on hold. Resume the order first.");
+        }
+
+        if (order.Status is not (SalesOrderStatus.Confirmed or SalesOrderStatus.InProduction or SalesOrderStatus.Ready))
+        {
+            throw new BusinessRuleException($"Jobs of order {order.Number} can no longer move (it is {order.Status}).");
+        }
+
+        if (checkAdvance)
+        {
+            var received = await db.Receipts.Where(r => r.SalesOrderId == order.Id && r.Status == ReceiptStatus.Received)
+                .SumAsync(r => (decimal?)r.Amount, cancellationToken).ConfigureAwait(false) ?? 0m;
+            if (received < order.AdvanceRequired)
+            {
+                throw new BusinessRuleException(
+                    $"Production cannot start: the advance received is {Money(received)} of the {Money(order.AdvanceRequired)} required. Receive the payment on order {order.Number} first.");
+            }
+        }
+
+        var stages = await db.JobCardStages.Where(s => s.JobCardId == id).OrderBy(s => s.SortOrder).ThenBy(s => s.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var text = DomainRules.Apply(() => step(card, stages, clock.UtcNow));
+        activity.Add(JobCard.RecordKey, card.Id, ActivityKind.StatusChange, text);
+        await FollowJobsAsync(order, card, removed: false, cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Order status from its live jobs (<paramref name="changed"/> counts with its new status, or not at all when <paramref name="removed"/>).</summary>
+    private async Task FollowJobsAsync(SalesOrder order, JobCard changed, bool removed, CancellationToken cancellationToken)
+    {
+        var statuses = await db.JobCards.Where(j => j.SalesOrderId == order.Id && j.Id != changed.Id && !j.IsDeleted).Select(j => j.Status)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (!removed)
+        {
+            statuses.Add(changed.Status);
+        }
+
+        if (statuses.Count == 0)
+        {
+            return;
+        }
+
+        var from = order.Status;
+        var allPacked = statuses.All(s => s is JobCardStatus.Packed or JobCardStatus.Done);
+        if (order.FollowJobs(statuses.Any(s => s != JobCardStatus.Open), allPacked))
+        {
+            var names = await OrderStatusNamesAsync(cancellationToken).ConfigureAwait(false);
+            var why = order.Status switch
+            {
+                SalesOrderStatus.Ready => "all job cards packed",
+                _ when from == SalesOrderStatus.Ready => $"job card {changed.Number} moved back",
+                _ => $"job card {changed.Number} started",
+            };
+            activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.StatusChange, $"{names[from.ToString()]} → {names[order.Status.ToString()]} ({why})");
+        }
+    }
+
+    private async Task<Dictionary<string, string>> OrderStatusNamesAsync(CancellationToken cancellationToken)
+    {
+        var labels = await db.StatusLabels.AsNoTracking().Where(l => l.Record == StatusRecord.SalesOrder)
+            .ToDictionaryAsync(l => l.StatusKey, l => l.DisplayName, cancellationToken).ConfigureAwait(false);
+        return Statuses.Of(StatusRecord.SalesOrder).ToDictionary(s => s.Key, s => labels.GetValueOrDefault(s.Key, s.DefaultName));
+    }
+
+    private static string StageKey(string name) => "s:" + name;
+
+    private static string After(JobCard card, List<JobCardStage> stages) =>
+        card.Status == JobCardStatus.Packed ? "Packed" : stages[JobCard.CurrentIndex(stages)].Name;
+
+    private static int ToStage(JobCardMoveRequest request) =>
+        request.ToStage ?? throw new InputValidationException("toStage", "Choose the stage to go back to.");
+
+    private static string RequiredNote(JobCardMoveRequest request, string message) =>
+        string.IsNullOrWhiteSpace(request.Note) ? throw new InputValidationException("note", message) : request.Note;
+
+    private static string NoteText(string? note) => string.IsNullOrWhiteSpace(note) ? string.Empty : $" Note: {note.Trim()}";
+
+    private static string Money(decimal amount) => "₹" + amount.ToString("N2", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>"The Owner" = a full-access role (roles are data; the Owner role is the full-access one).</summary>
+    private static bool CanMoveBack(EffectivePermissions me) => me.IsFullAccess;
+
+    // Moves use the Production board row's scope; the explicit IsDeleted test is for the same reason as Visible.
+    private IQueryable<JobCard> OnBoard(EffectivePermissions me) => db.JobCards.WithinScope(me, Permissions.ProductionBoard).Where(j => !j.IsDeleted);
 
     public async Task<JobCardFile> PdfAsync(long id, CancellationToken cancellationToken)
     {
@@ -323,7 +518,7 @@ internal sealed class JobCardService(
         var components = await db.JobCardComponents.AsNoTracking().Where(c => c.JobCardId == j.Id).OrderBy(c => c.SortOrder).ThenBy(c => c.Id)
             .Select(c => new JobCardComponentDto(c.Name, c.Size, c.Quantity, c.Material, c.Finish, c.Notes)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var stages = await db.JobCardStages.AsNoTracking().Where(s => s.JobCardId == j.Id).OrderBy(s => s.SortOrder).ThenBy(s => s.Id)
-            .Select(s => new JobCardStageDto(s.Name, s.PlannedDays)).ToListAsync(cancellationToken).ConfigureAwait(false);
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
         var order = await db.SalesOrders.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(o => o.Id == j.SalesOrderId)
             .Select(o => new { o.Number, o.Status, o.CustomerId, o.ShowroomId }).FirstAsync(cancellationToken).ConfigureAwait(false);
         var customer = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(c => c.Id == order.CustomerId)
@@ -350,12 +545,17 @@ internal sealed class JobCardService(
             j.Status.ToString(),
             j.AssignedToId is { } a ? people.GetValueOrDefault(a) : null,
             components,
-            stages,
+            [.. stages.Select(s => new JobCardStageDto(s.Name, s.PlannedDays, s.IsQc, s.Status.ToString(), s.StartedAtUtc, s.DoneAtUtc, s.Note))],
             j.CreatedAtUtc,
             j.CreatedById is { } by ? people.GetValueOrDefault(by) : null,
             j.IsEditable && me.Can(Permissions.JobCards, PermissionActions.Edit),
             j.IsEditable && me.Can(Permissions.JobCards, PermissionActions.Delete),
-            j.Version);
+            j.Version,
+            JobCard.IsLate(j.Status, stages, j.TargetDate, clock.UtcNow),
+            order.Status == SalesOrderStatus.OnHold,
+            j.Status is not (JobCardStatus.Packed or JobCardStatus.Done) && j.IsOnBoard && order.Status is SalesOrderStatus.Confirmed or SalesOrderStatus.InProduction or SalesOrderStatus.Ready
+                && me.Can(Permissions.ProductionBoard, PermissionActions.Edit),
+            j.Status is not (JobCardStatus.Open or JobCardStatus.Done) && j.IsOnBoard && order.Status is SalesOrderStatus.InProduction or SalesOrderStatus.Ready && CanMoveBack(me));
     }
 }
 

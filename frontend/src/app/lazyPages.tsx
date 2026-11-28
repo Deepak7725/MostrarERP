@@ -267,6 +267,17 @@ export function JobCardFormRoute() {
   )
 }
 
+/** Production board (task 2.4), loaded when opened. */
+const Board = lazy(() => import('../features/job-cards/BoardPage').then((m) => ({ default: m.BoardPage })))
+
+export function BoardRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Board />
+    </Suspense>
+  )
+}
+
 /** Receipts (task 2.1): the list, loaded when opened. */
 const Receipts = lazy(() => import('../features/receipts/ReceiptsPage').then((m) => ({ default: m.ReceiptsPage })))
 

@@ -172,6 +172,9 @@ public class ProductionStage : CompanyEntity
 
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>The QC check stage: the board shows Pass / Rework instead of Done (task 2.4). Survives renaming.</summary>
+    public bool IsQc { get; private set; }
+
     private ProductionStage()
     {
     }
@@ -203,6 +206,8 @@ public class ProductionStage : CompanyEntity
     }
 
     public void SetActive(bool isActive) => IsActive = isActive;
+
+    public void SetQc(bool isQc) => IsQc = isQc;
 
     public void SetSortOrder(int sortOrder) => SortOrder = sortOrder;
 }

@@ -345,7 +345,8 @@ internal sealed class SalesOrderService(
             .Where(u => u.Id == o.AssignedToId || u.Id == o.CreatedById)
             .ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken).ConfigureAwait(false);
 
-        var canEdit = o.IsOpen && me.Can(Permissions.Orders, PermissionActions.Edit);
+        var canAct = me.Can(Permissions.Orders, PermissionActions.Edit);
+        var canEdit = o.IsOpen && canAct;
         return new SalesOrderDto(
             o.Id,
             o.Number,
@@ -381,8 +382,8 @@ internal sealed class SalesOrderService(
             o.CreatedAtUtc,
             o.CreatedById is { } by ? people.GetValueOrDefault(by) : null,
             canEdit,
-            canEdit && o.Status == SalesOrderStatus.Confirmed,
-            canEdit && o.Status == SalesOrderStatus.OnHold,
+            canAct && o.Status is SalesOrderStatus.Confirmed or SalesOrderStatus.InProduction or SalesOrderStatus.Ready,
+            canAct && o.Status == SalesOrderStatus.OnHold,
             canEdit,
             o.Version);
     }

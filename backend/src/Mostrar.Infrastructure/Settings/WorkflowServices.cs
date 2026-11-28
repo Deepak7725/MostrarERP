@@ -49,6 +49,7 @@ internal sealed class WorkflowSettingsService(AppDbContext db, UsageChecker usag
         {
             var s = new ProductionStage(0, request.Name, existing.Count == 0 ? 1 : existing.Max(x => x.SortOrder) + 1, request.StandardDays);
             s.SetActive(request.IsActive);
+            s.SetQc(request.IsQc);
             return s;
         });
         EnsureUnique(existing, stage.Name, null);
@@ -71,6 +72,7 @@ internal sealed class WorkflowSettingsService(AppDbContext db, UsageChecker usag
         }
 
         stage.SetActive(request.IsActive);
+        stage.SetQc(request.IsQc);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ToDto(stage, await usage.IsUsedAsync<ProductionStage>(id, cancellationToken).ConfigureAwait(false));
     }
@@ -203,7 +205,7 @@ internal sealed class WorkflowSettingsService(AppDbContext db, UsageChecker usag
     }
 
     private static ProductionStageDto ToDto(ProductionStage s, bool inUse) =>
-        new(s.Id, s.Name, s.SortOrder, s.StandardDays, s.IsActive, inUse, s.Version);
+        new(s.Id, s.Name, s.SortOrder, s.StandardDays, s.IsActive, inUse, s.Version, s.IsQc);
 
     private static WorkflowRulesDto ToDto(WorkflowSettings s) =>
         new(s.QuoteValidityDays, s.AdvancePercent, s.AllowNegativeStock, s.FollowUpRequired, s.MaxAttachmentMb, s.Version);
