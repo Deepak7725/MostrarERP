@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import type { RouteHandle } from './shell/TopBar'
 import { ALL_NAV_ITEMS } from './nav'
-import { ChangePasswordRoute, ConvertLeadRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, OrderRoute, OrdersRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, QuotationFormRoute, ReceiptsRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SystemRoute, UiKitRoute } from './lazyPages'
+import { ChangePasswordRoute, ConvertLeadRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, JobCardFormRoute, JobCardRoute, JobCardsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, OrderRoute, OrdersRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, QuotationFormRoute, ReceiptsRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SystemRoute, UiKitRoute } from './lazyPages'
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
 import { ComingSoonPage } from '../features/coming-soon/ComingSoonPage'
@@ -86,6 +86,19 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
       children: [
         { index: true, element: gate(<OrdersRoute />), handle },
         { path: ':id', element: gate(<OrderRoute />), handle },
+      ],
+    }
+  }
+  // Job cards (task 2.3): list, new (from an order: ?orderId=), one card, edit an Open card.
+  if (item.path === '/job-cards') {
+    const gate = (child: ReactNode) => <ScreenGate item={item}>{child}</ScreenGate>
+    return {
+      path: 'job-cards',
+      children: [
+        { index: true, element: gate(<JobCardsRoute />), handle },
+        { path: 'new', element: gate(<JobCardFormRoute />), handle: { crumbs: [item.group, item.label, 'New'] } satisfies RouteHandle },
+        { path: ':id', element: gate(<JobCardRoute />), handle },
+        { path: ':id/edit', element: gate(<JobCardFormRoute />), handle: { crumbs: [item.group, item.label, 'Edit'] } satisfies RouteHandle },
       ],
     }
   }

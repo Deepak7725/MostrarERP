@@ -238,6 +238,35 @@ export function OrderRoute() {
   )
 }
 
+/** Job cards (task 2.3): list, one card and the editor, each loaded when opened. */
+const JobCards = lazy(() => import('../features/job-cards/JobCardsPage').then((m) => ({ default: m.JobCardsPage })))
+const JobCard = lazy(() => import('../features/job-cards/JobCardPage').then((m) => ({ default: m.JobCardPage })))
+const JobCardForm = lazy(() => import('../features/job-cards/JobCardFormPage').then((m) => ({ default: m.JobCardFormPage })))
+
+export function JobCardsRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <JobCards />
+    </Suspense>
+  )
+}
+
+export function JobCardRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <JobCard />
+    </Suspense>
+  )
+}
+
+export function JobCardFormRoute() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <JobCardForm />
+    </Suspense>
+  )
+}
+
 /** Receipts (task 2.1): the list, loaded when opened. */
 const Receipts = lazy(() => import('../features/receipts/ReceiptsPage').then((m) => ({ default: m.ReceiptsPage })))
 

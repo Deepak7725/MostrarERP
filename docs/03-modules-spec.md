@@ -369,6 +369,8 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 - **Late:** a stage that is in progress for longer than its planned days, or a target date less than the remaining planned days away.
 - Job card Packed → recalculates the order status.
 
+*Built in task 2.3 (decided 28 Nov 2026): a job card is made from an order that is Confirmed or In production (one or more per order); components are typed or copied from the order lines (name, size typed in cm the way the workshop writes it, pieces, material, finish with colour, short note; the product/variant link is not kept); the production stages are copied from Settings with their standard days when the card is made; target date starts at the promised date minus the last stage's days; the print is A4 with no prices, shows the newest 3D snapshot of the order's shop design, a fixed six-line QC checklist and three signature lines; a card changes or is deleted only while Open (stage moves, QC, photos, late flag and the other statuses come with 2.4).*
+
 ---
 
 ## 8. Inventory & Purchase

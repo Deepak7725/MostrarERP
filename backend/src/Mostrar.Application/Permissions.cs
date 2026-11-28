@@ -57,7 +57,7 @@ public static class Permissions
         new(Quotations, "Sales", "Quotations", Crud | Approve | Export | Print, Scoped: true),
         new(Orders, "Sales", "Orders", Crud | Export | Print, Scoped: true),
 
-        new(JobCards, "Operations", "Job cards", Crud | Print, Scoped: true),
+        new(JobCards, "Operations", "Job cards", Crud | Export | Print, Scoped: true),
         new(ProductionBoard, "Operations", "Production board", View | Edit, Scoped: true),
         new(Materials, "Operations", "Materials", Crud | Export, Scoped: false),
         new(PurchaseOrders, "Operations", "Purchase orders", Crud | Approve | Export | Print, Scoped: true),

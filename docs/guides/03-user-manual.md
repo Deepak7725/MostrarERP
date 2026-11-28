@@ -1226,6 +1226,48 @@ The choice is written on each receipt of that order (the Receipts tab shows "To 
 
 ![The printed receipt](images/receipts-6-print.jpg)
 
+## 21. Job cards
+
+A job card is the workshop's copy of one piece of an order, for example "Counter 1, main showcase". It lists every part to make with its size, quantity, material and finish, and it prints on A4 **without prices**. One order can have several job cards (one per counter, for instance).
+
+### Make a job card
+
+1. Open the **order** and choose **Make job card**. (The button shows for people with the Create right on **Job cards**, and only while the order is **Confirmed** or **In production**. An order that is on hold, cancelled or closed takes no new card.)
+2. Type a **title**. The **target date** is filled in for you: the order's promised delivery date minus the days of the last production stage (packing). Change it if you like.
+3. Add the **components**: name, **size in cm** (typed the way the workshop writes it: `86.4 × 40.4 × 1`, `24 high`, `13.4 × 6 × 4/2`), **pieces**, **material** (`MDF 18 mm`) and **finish** with colour (`Navy velvet`). Each row can also have a short note.
+4. **Copy order lines** adds one component for every product on the order (name, quantity, finish and colour). You then type the sizes and parts. Delete the rows you do not need.
+5. Choose **Make job card**. It gets the next number (JC/0001…) and copies the **production stages** from Settings → Workflow with their planned days. Later changes in Settings do not change cards already made.
+
+![The job card form](images/job-cards-2-form.jpg)
+
+On a phone every row turns into a small card, as on the quotation editor.
+
+### On the order
+
+The order has a **Job cards** tab listing its cards, and each card also writes a line in the order's **Activity**.
+
+![The order's Job cards tab](images/job-cards-1-order-tab.jpg)
+
+### The job card page
+
+![The job card page](images/job-cards-3-page.jpg)
+
+- **Components** and **Stages** (planned days; the board that moves a job through the stages comes next), plus **Activity** and **Attachments** (reference pictures, drawings).
+- **Print** makes the A4 workshop copy. **Edit** and **Delete** show only while the card is **Open**; once production starts a card can no longer be changed. A deleted card disappears from the lists and its number is not used again.
+- Only people with the right on **Job cards** see these screens. A salesperson sees only the cards of their own orders (view only by default).
+
+### The Job cards list
+
+**Menu → Operations → Job cards.** Search by title, job card number, order number or customer. Filter by **status**, choose columns and **Export**, as on the other lists. There is no "New" button: a card is always made from an order.
+
+![The Job cards list](images/job-cards-4-list.jpg)
+
+### The printed job card
+
+**Print** makes an **A4** PDF headed **WORKSHOP COPY · NO PRICES**: your logo, the job card number and title, the target date, the customer and delivery site, the order, quotation and approved design revision, the newest 3D **snapshot** of the shop design (the box stays empty when the order has no design snapshot), the components table with a **Done** box on every row, the production stages with empty Started / Done / By / Note columns to fill by hand, a fixed **QC checklist**, the notes, and three signature lines (QC passed by, Packed by, Owner approval). The footer shows when it was printed.
+
+![The printed job card](images/job-cards-5-print.jpg)
+
 ## Coming next (added here as each task is built)
 
 | Task | What you will be able to do |

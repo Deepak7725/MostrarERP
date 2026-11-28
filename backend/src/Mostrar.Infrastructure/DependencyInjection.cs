@@ -123,6 +123,11 @@ public static class DependencyInjection
         // Receipts (task 2.1): advance receipts against orders.
         services.AddScoped<Application.Sales.IReceiptService, Sales.ReceiptService>();
         services.AddScoped<IGlobalSearchProvider, Sales.ReceiptSearchProvider>();
+
+        // Job cards (task 2.3).
+        services.AddScoped<Application.Production.IJobCardService, Production.JobCardService>();
+        services.AddScoped<Application.Records.IRecordType, Production.JobCardRecordType>();
+        services.AddScoped<IGlobalSearchProvider, Production.JobCardSearchProvider>();
         services.AddScoped<Application.Sales.IQuotationDesignService,Sales.QuotationDesignService>(); // design revisions (task 1.10)
         services.AddScoped<Application.Records.IRecordType, Sales.QuotationDesignRecordType>();
         services.AddScoped<IGlobalSearchProvider, Sales.QuotationSearchProvider>();

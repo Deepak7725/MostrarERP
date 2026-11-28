@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router'
-import { IndianRupee, Pause, Pencil, Play, X } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { ClipboardList, IndianRupee, Pause, Pencil, Play, X } from 'lucide-react'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, DetailLayout, Dialog, Field, Input, KeyValueList, Notice, PageHeader, Select,
   StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
@@ -12,6 +12,7 @@ import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPa
 import { recordKey } from '../../shared/records/recordsApi'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
+import { JobCardsPanel } from '../job-cards/JobCardsPanel'
 import { ReceiveDialog } from '../receipts/ReceiptDialogs'
 import { ReceiptsPanel } from '../receipts/ReceiptsPanel'
 import { RECEIPTS_KEY } from '../receipts/receiptsApi'
@@ -37,6 +38,9 @@ export function OrderPage() {
   const [busy, setBusy] = useState<OrderAction | null>(null)
   const canSeeReceipts = usePermission(SCREENS.receipts, 'view')
   const canReceive = usePermission(SCREENS.receipts, 'create')
+  const canSeeJobCards = usePermission(SCREENS.jobCards, 'view')
+  const canMakeJobCard = usePermission(SCREENS.jobCards, 'create')
+  const navigate = useNavigate()
   const { data: o, isError } = useQuery({ queryKey: orderKey(id), queryFn: ({ signal }) => getOrder(id, signal) })
   const { data: options } = useQuery({ queryKey: ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getOrderOptions(signal) })
 
@@ -47,6 +51,7 @@ export function OrderPage() {
   const step = STEPS.indexOf(o.status)
   const balance = Math.max(o.totals.grandTotal - o.advanceReceived, 0)
   const canTakePayment = canReceive && o.status !== 'Cancelled' && o.status !== 'Closed' && balance > 0
+  const canMakeCard = canMakeJobCard && (o.status === 'Confirmed' || o.status === 'InProduction')
 
   const done = async (saved: Order, message: string) => {
     queryClient.setQueryData(orderKey(saved.id), saved)
@@ -104,6 +109,7 @@ export function OrderPage() {
         actions={
           <>
             {canTakePayment && <Button variant="secondary" icon={<IndianRupee />} onClick={() => setDialog('receive')}>Receive payment</Button>}
+            {canMakeCard && <Button variant="secondary" icon={<ClipboardList />} onClick={() => void navigate(`/job-cards/new?orderId=${o.id}`)}>Make job card</Button>}
             {o.canHold && <Button variant="secondary" icon={<Pause />} loading={busy === 'hold'} onClick={() => void act('hold', 'Order put on hold')}>Hold</Button>}
             {o.canResume && <Button variant="primary" icon={<Play />} loading={busy === 'resume'} onClick={() => void act('resume', 'Order resumed')}>Resume</Button>}
             {o.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => setDialog('edit')}>Edit</Button>}
@@ -123,6 +129,7 @@ export function OrderPage() {
                   <TabsList aria-label="Order">
                     <TabsTrigger value="lines">Lines</TabsTrigger>
                     <TabsTrigger value="design">Design</TabsTrigger>
+                    {canSeeJobCards && <TabsTrigger value="job-cards">Job cards</TabsTrigger>}
                     {canSeeReceipts && <TabsTrigger value="receipts">Receipts</TabsTrigger>}
                     <TabsTrigger value="activity">Activity</TabsTrigger>
                     <TabsTrigger value="files">Attachments</TabsTrigger>
@@ -143,6 +150,11 @@ export function OrderPage() {
                       <Link className={styles.link} to={`/quotations/${o.quotationId}`}>Open quotation {o.quotationNumber}</Link> to see every design revision.
                     </p>
                   </TabsContent>
+                  {canSeeJobCards && (
+                    <TabsContent value="job-cards">
+                      <JobCardsPanel orderId={o.id} />
+                    </TabsContent>
+                  )}
                   {canSeeReceipts && (
                     <TabsContent value="receipts">
                       <ReceiptsPanel orderId={o.id} />

@@ -119,6 +119,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Domain.Sales.QuotationDesign> QuotationDesigns => Set<Domain.Sales.QuotationDesign>();
 
+    public DbSet<Domain.Production.JobCard> JobCards => Set<Domain.Production.JobCard>();
+
+    public DbSet<Domain.Production.JobCardComponent> JobCardComponents => Set<Domain.Production.JobCardComponent>();
+
+    public DbSet<Domain.Production.JobCardStage> JobCardStages => Set<Domain.Production.JobCardStage>();
+
     public DbSet<Domain.Design.PaletteColour> PaletteColours => Set<Domain.Design.PaletteColour>();
 
     public DbSet<Domain.Design.DesignTheme> DesignThemes => Set<Domain.Design.DesignTheme>();
