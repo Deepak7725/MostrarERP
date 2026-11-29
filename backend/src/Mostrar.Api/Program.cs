@@ -127,7 +127,10 @@ var spaFiles = new StaticFileOptions
     OnPrepareResponse = file => file.Context.Response.Headers.CacheControl =
         file.Context.Request.Path.StartsWithSegments("/assets") ? "public,max-age=31536000,immutable" : "no-cache",
 };
+app.UseDefaultFiles(); // "/" itself serves index.html; the fallback route below never matches an empty path
 app.UseStaticFiles(spaFiles);
+// Routing after static files: otherwise the index.html fallback is chosen first and /assets files are never served.
+app.UseRouting();
 app.UseCors(); // before the rate limit, so a browser's pre-check (OPTIONS) doesn't use up an enquiry
 app.UseRateLimiter();
 

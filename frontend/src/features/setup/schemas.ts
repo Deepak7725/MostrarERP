@@ -27,6 +27,7 @@ export const databaseSchema = z
     username: z.string().trim(),
     password: z.string(),
     trustServerCertificate: z.boolean(),
+    requireSsl: z.boolean(),
   })
   .superRefine((v, ctx) => {
     const windows = v.provider === 'SqlServer' && v.windowsAuthentication

@@ -85,6 +85,7 @@ public static class DatabaseServerProbe
             Username = input.Username,
             Password = input.Password,
             Timeout = TimeoutSeconds,
-            SslMode = SslMode.Prefer,
+            // Prefer suits local servers without SSL; cloud servers (Neon) refuse it and need Require.
+            SslMode = input.RequireSsl ? SslMode.Require : SslMode.Prefer,
         }.ConnectionString;
 }

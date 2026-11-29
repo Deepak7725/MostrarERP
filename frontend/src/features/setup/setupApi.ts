@@ -12,6 +12,7 @@ export interface DatabaseConnectionInput {
   username: string | null
   password: string | null
   trustServerCertificate: boolean
+  requireSsl: boolean
 }
 
 export interface TestConnectionResult {
@@ -64,5 +65,6 @@ export function toConnectionInput(v: DatabaseValues): DatabaseConnectionInput {
     username: windows ? null : v.username.trim(),
     password: windows ? null : v.password,
     trustServerCertificate: v.provider === 'SqlServer' && v.trustServerCertificate,
+    requireSsl: v.provider === 'PostgreSql' && v.requireSsl,
   }
 }

@@ -42,6 +42,7 @@ const EMPTY: Answers = {
     username: '',
     password: '',
     trustServerCertificate: true,
+    requireSsl: false,
   },
   superAdmin: { fullName: '', email: '', password: '', confirm: '' },
   company: { name: 'Mostrar Pack', stateCode: '33', gstin: '' },

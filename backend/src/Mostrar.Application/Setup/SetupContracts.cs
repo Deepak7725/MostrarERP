@@ -6,7 +6,7 @@ namespace Mostrar.Application.Setup;
 
 // First-time setup (task 0.4, brief §7.4, spec §1). Used only until setup is finished; then the setup API disappears.
 
-/// <summary>Where the database is. Provider is "SqlServer" or "PostgreSql".</summary>
+/// <summary>Where the database is. Provider is "SqlServer" or "PostgreSql". RequireSsl: PostgreSQL only, for cloud servers such as Neon.</summary>
 public sealed record DatabaseConnectionInput(
     string Provider,
     string Server,
@@ -15,7 +15,8 @@ public sealed record DatabaseConnectionInput(
     bool WindowsAuthentication,
     string? Username,
     string? Password,
-    bool TrustServerCertificate);
+    bool TrustServerCertificate,
+    bool RequireSsl = false);
 
 public sealed record TestConnectionRequest(string SetupKey, DatabaseConnectionInput Database);
 

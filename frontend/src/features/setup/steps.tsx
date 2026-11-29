@@ -174,6 +174,13 @@ export function DatabaseStep({
         </label>
       )}
 
+      {!isSqlServer && (
+        <label className={styles.check}>
+          <input type="checkbox" {...form.register('requireSsl')} />
+          Encrypted connection (needed for cloud databases such as Neon)
+        </label>
+      )}
+
       <div>
         <Button icon={<PlugZap />} loading={testing} onClick={runTest}>
           Test connection

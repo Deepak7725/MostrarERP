@@ -99,7 +99,7 @@ A wrong key is refused:
 1. Choose **SQL Server** or **PostgreSQL**.
 2. Enter the **server**, and the **port** only if it isn't the usual one.
 3. Enter the **database name**, for example `mostrar_erp`.
-4. For SQL Server on the same office PC, tick **Use the server's Windows login**; otherwise enter the user name and password.
+4. For SQL Server on the same office PC, tick **Use the server's Windows login**; otherwise enter the user name and password. For a cloud PostgreSQL (for example Neon), tick **Encrypted connection**; leave it off for a PostgreSQL on the office PC or server.
 5. Click **Test connection**.
 6. When it says **Ready**, click **Continue**.
 
@@ -318,7 +318,7 @@ Render forgets the wizard's saved file, so the wizard runs on the developer PC, 
    ```
 
 2. In a second window in `frontend`: `npm run dev`. Open `http://localhost:5173/setup`.
-3. Follow Steps 0–6 above (the setup key is in the first window). In Step 2 choose **PostgreSQL**, server = the Neon host, database `mostrar_erp`, user and password from Neon. Use a sample company, not Mostrar's real details.
+3. Follow Steps 0–6 above (the setup key is in the first window). In Step 2 choose **PostgreSQL**, server = the Neon host, database `mostrar_erp`, user and password from Neon (choose **Parameters only** in Neon's Connect window to see the password alone), and tick **Encrypted connection**. Use a sample company, not Mostrar's real details.
 4. When setup is finished, stop both windows (Ctrl+C) and delete the folder `%TEMP%\mostrar-neon-setup`.
 
 ### 3. Make the sign-in key
@@ -331,7 +331,7 @@ $b = New-Object byte[] 32; [Security.Cryptography.RNGCryptoServiceProvider]::new
 
 ### 4. The web service at Render
 
-1. Open **render.com** and sign up **with GitHub**. When asked, give Render access to the **MostrarERP** repository only.
+1. Open **render.com** and sign up **with GitHub**. When asked, give Render access to the **MostrarERP** repository. If Render was already connected for another repository and MostrarERP is not listed, open **github.com/settings/installations** → **Render** → **Configure** → add **MostrarERP** → **Save**.
 2. **New → Web Service**, pick **MostrarERP**. Render finds the `Dockerfile` at the top of the project.
 3. Name `mostrar-erp-test`, region **Singapore**, branch `main`, instance type **Free**.
 4. Under **Environment variables** add (names exactly, with two underscores):
@@ -340,11 +340,13 @@ $b = New-Object byte[] 32; [Security.Cryptography.RNGCryptoServiceProvider]::new
    |---|---|
    | `Database__Provider` | `PostgreSql` |
    | `Database__ConnectionString` | `Host=<Neon host>;Database=mostrar_erp;Username=<Neon user>;Password=<Neon password>;SSL Mode=Require` |
-   | `Auth__SigningKey` | the line from step 3 |
+   | `Auth__SigningKey` | the line from step 3 (not Render's *Generate* button) |
+
+   Optional: under **Advanced**, set **Health Check Path** to `/health`.
 
 5. Click **Deploy web service**. The first build takes about 10 minutes. When the log shows `Now listening on: http://[::]:10000`, open the address at the top (`https://mostrar-erp-test.onrender.com` or similar) and sign in as the Owner.
 
-**Updates:** every push to `main` on GitHub rebuilds the site by itself (about 10 minutes); new database changes are applied when it starts.
+**Updates and build minutes:** the free plan has 500 build minutes a month for the whole Render workspace (one build takes about 4 minutes). So that not every push rebuilds the site, set **Settings → Build & Deploy → Auto-Deploy → Off**, collect a few fixes, then click **Manual Deploy → Deploy latest commit**. New database changes are applied when the site starts.
 
 **Starting again from empty:** in Neon, delete and re-create the `mostrar_erp` database (Branches → main → Databases), then repeat step 2.
 
