@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { CameraControls, Environment, Lightformer } from '@react-three/drei'
-import { BackSide, BoxGeometry, CanvasTexture, Color, FrontSide, Group, Material, MeshStandardMaterial, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader } from 'three'
+import { BackSide, BoxGeometry, CanvasTexture, Color, ExtrudeGeometry, FrontSide, Group, Material, MeshStandardMaterial, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader } from 'three'
 import { House, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
 import { lookOf } from '../../design-library/propLook'
 import { tracePlan } from '../plan/plan'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import {
-  cornerReach, holesOf, M, placeFreeUnit, placeWallPiece, placeWallUnit, unitParts, wallPieces, type Placed, type UnitPart,
+  ARCH_TRIM, archOf, cornerReach, GLASS, holesOf, M, PANEL, placeFreeUnit, placeWallPiece, placeWallUnit, unitParts, wallPieces, type Arch, type Placed, type UnitPart,
 } from './geometry'
 import { makeLook, type Library, type Look, type Paint, type SceneBackdrop, type SceneFiles, type SceneShop, type SceneUnit } from './look'
 import { markReference } from './watermark'
@@ -242,6 +242,8 @@ function Unit({ unit, at, look, material, unitTypes }: {
 }) {
   const glass = unitTypes.find((t) => t.id === unit.unitTypeId)?.glass ?? 'Front'
   const parts = useMemo(() => unitParts(unit, glass), [unit, glass])
+  const arch = useMemo(() => archOf(unit, glass), [unit, glass])
+  const archMeshes = useArch(arch)
   const backdrop = look.backdrop(unit.backdropId)
   const panel = parts.find((p) => p.part === 'back')
   const picture = useBackdrop(backdrop, look.files, panel ? panel.size[0] / M : 0, panel ? panel.size[1] / M : 0)
@@ -260,8 +262,43 @@ function Unit({ unit, at, look, material, unitTypes }: {
       {parts.map((p, k) => (
         <mesh key={k} geometry={CUBE} position={p.position} scale={p.size} material={p.part === 'back' && picture ? picture : material(paints[p.part])} renderOrder={p.part === 'glass' ? 1 : 0} />
       ))}
+      {archMeshes && (
+        <>
+          <mesh geometry={archMeshes.corners} position={[0, 0, (unit.depthMm / 2 - GLASS - TRIM_DEPTH - PANEL) * M]} scale={M} material={material(paints.cabinet)} />
+          <mesh geometry={archMeshes.trim} position={[0, 0, (unit.depthMm / 2 - GLASS - TRIM_DEPTH) * M]} scale={M} material={material(paints.pillar)} />
+        </>
+      )}
     </group>
   )
+}
+
+/** How far the arch trim stands out in front of the filled corners (mm). */
+const TRIM_DEPTH = 8
+
+/**
+ * Task D.10: the arched top as two extruded shapes in mm (the mesh scales them to metres): the corners above the curve,
+ * one panel thick just behind the glass, and the edge trim along the curve in front of them.
+ */
+function useArch(arch: Arch | null) {
+  const meshes = useMemo(() => {
+    if (!arch) return null
+    const half = arch.span / 2
+    const cy = arch.spring + arch.rise - arch.radius
+    const t0 = Math.atan2(arch.spring - cy, half)
+    const corners = new Shape()
+    corners.moveTo(-half, arch.spring)
+    corners.lineTo(-half, arch.top)
+    corners.lineTo(half, arch.top)
+    corners.lineTo(half, arch.spring)
+    corners.absarc(0, cy, arch.radius, t0, Math.PI - t0, false)
+    const trim = new Shape()
+    trim.absarc(0, cy, arch.radius, t0, Math.PI - t0, false)
+    trim.absarc(0, cy, arch.radius - ARCH_TRIM, Math.PI - t0, t0, true)
+    const options = { bevelEnabled: false, curveSegments: 48 }
+    return { corners: new ExtrudeGeometry(corners, { ...options, depth: PANEL }), trim: new ExtrudeGeometry(trim, { ...options, depth: TRIM_DEPTH }) }
+  }, [arch])
+  useEffect(() => () => { meshes?.corners.dispose(); meshes?.trim.dispose() }, [meshes])
+  return meshes
 }
 
 /** A backdrop picture as the back panel's material: stretched to the panel, or repeated every W × H mm. Null until loaded or if it fails. */

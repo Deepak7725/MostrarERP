@@ -7,6 +7,7 @@ import {
 } from '../props/props'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { dimensionChain } from './elevation'
+import { archOf, archPaths } from './geometry'
 import type { Library, SceneUnit, SceneWall } from './look'
 import styles from './ElevationView.module.css'
 
@@ -51,6 +52,19 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
   const y = (up: number) => H - up // SVG y runs down; the drawing's height runs up from the floor
   const chain = dimensionChain(L, wall.units)
   const editable = !!onPlacements
+  const glassOf = (u: SceneUnit) => unitTypes.find((t) => t.id === u.unitTypeId)?.glass ?? 'Front'
+  // Task D.10: an arched top's filled corners and its trim.
+  const archLines = (u: SceneUnit) => {
+    const arch = archOf(u, glassOf(u))
+    if (!arch) return null
+    const paths = archPaths(arch, u.fromLeftMm, y)
+    return (
+      <>
+        <path className={styles.archCorners} d={paths.corners} />
+        <path className={styles.archTrim} d={paths.curve} />
+      </>
+    )
+  }
   const levelsOfUnit = (u: SceneUnit) => levelsOf(u, unitTypes.find((t) => t.id === u.unitTypeId)?.glass ?? 'Front')
   const propOf = (id: number) => library.props.find((x) => x.id === id)
 
@@ -193,6 +207,7 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
               {u.shelfHeights.map((h) => (
                 <line key={h} className={styles.shelf} x1={u.fromLeftMm} x2={end} y1={y(u.baseHeightMm + h)} y2={y(u.baseHeightMm + h)} />
               ))}
+              {archLines(u)}
               <text className={styles.label} x={u.fromLeftMm + u.widthMm / 2} y={y(u.heightMm) - fs * 0.5} textAnchor="middle" textLength={label.length * fs * 0.55 > u.widthMm ? u.widthMm * 0.95 : undefined} lengthAdjust="spacingAndGlyphs">
                 {label}
               </text>

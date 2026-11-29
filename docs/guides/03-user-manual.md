@@ -988,6 +988,26 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 - Removing a wall that has units asks first, and removes its units too.
 - **New revision** copies the units as well, with their backdrop and colours.
 
+**Arched showcases.** A wall showcase can have an arched top. Open the unit with the pencil and pick a **Top shape**:
+
+- **Flat**: the normal straight top.
+- **Round arch**: a half circle across the unit.
+- **Shallow arch**: a gentle curve.
+
+The space above the curve is filled in the cabinet colour, and the curve gets a thin trim in the **pillar colour**. Pick a gold pillar colour (or a gold theme) for a gold trim. Counters and islands always stay flat, so they don't show the Top shape box.
+
+The arch always stays above the top shelf and the glass. On a tall unit with a high top shelf there isn't much room, so a Round arch comes out lower than a half circle. For a full half circle, lower or remove the top shelf. Arches don't change the price: cabinets are never on the quotation.
+
+![Top shape in the unit box](images/site-designs-25-top-shape.jpg)
+
+![Arched showcases in 3D, with a gold trim on W1](images/site-designs-26-arch-3d.jpg)
+
+![Arched showcases on the Elevation view](images/site-designs-27-arch-elevation.jpg)
+
+The printed **Wall elevation** draws the arches too:
+
+![Arches on the printed wall elevation](images/site-designs-28-arch-pdf.jpg)
+
 The design page lists all units with their sizes, pillars and boards:
 
 ![Units on the design page](images/site-designs-6-units-list.jpg)
@@ -1019,7 +1039,7 @@ Beside the editor, and on the design page, one card switches between **2D plan**
 - **Turn**: drag with one finger (or the mouse). **Zoom**: pinch with two fingers, or the mouse wheel. **Move sideways**: drag with two fingers (or the right mouse button). The buttons in the corner do the same: turn left, turn right, zoom in, zoom out, and the house button goes back to the starting view.
 - Glass follows the unit type (Design library → Unit types → **Glass in 3D**): wall showcases and niches have glass in front, counters and islands a glass box on top, towers glass all round. Glass is drawn only where the unit's glass height is above 0.
 - Boards stand against the back of wall showcases and lie flat on top of counters.
-- **Elevation** draws one wall flat from the front, to scale, like the AutoCAD wall sheet: pick the wall from the list. It shows the units with their code and name above, the base line, the glass part, shelves, the pillars, openings dashed, each width in mm underneath, the wall's length and its height.
+- **Elevation** draws one wall flat from the front, to scale, like the AutoCAD wall sheet: pick the wall from the list. It shows the units with their code and name above, the base line, the glass part, shelves, arched tops with their trim, the pillars, openings dashed, each width in mm underneath, the wall's length and its height.
 
 ![Wall elevation](images/site-designs-8-elevation.jpg)
 

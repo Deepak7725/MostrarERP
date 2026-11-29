@@ -5,8 +5,9 @@ import { Button, Dialog, Field, Input, NumberInput, Select } from '../../shared/
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { mm, tracePlan } from './plan/plan'
 import { codeLetter, fillWall, freeStretches, leftovers, nextCode, shiftAfter, snap, turn, TURN_STEP } from './plan/units'
-import type { UnitTypeOption } from './siteDesignsApi'
+import { TOP_SHAPE_NAMES, TOP_SHAPES, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
+import { isWallType } from './scene/geometry'
 import type { Library } from './scene/look'
 import { newUnit, numeric, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
 import styles from './SiteDesigns.module.css'
@@ -345,6 +346,13 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
         <Field label="Shelf heights" hint="For example 400, 800" error={errors?.shelfHeights?.message}>
           <Input inputMode="numeric" {...form.register(`${p}.shelfHeights`)} />
         </Field>
+        {isWallType(unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front') && (
+          <Field label="Top shape" hint="Arches get a trim in the pillar colour" error={errors?.topShape?.message}>
+            <Select {...form.register(`${p}.topShape`)}>
+              {TOP_SHAPES.map((s) => <option key={s} value={s}>{TOP_SHAPE_NAMES[s]}</option>)}
+            </Select>
+          </Field>
+        )}
         {!free && (
           <>
             <Field label="From left" hint="mm from the wall's left end" error={errors?.fromLeftMm?.message}>

@@ -126,6 +126,40 @@ public static class DesignLayout
 
     public static bool IsWallType(GlassStyle glass) => glass is GlassStyle.Front or GlassStyle.None;
 
+    /// <summary>Gap kept between the arch's crown and the top of the opening, and the edge trim's width (task D.10).</summary>
+    public const int ArchCrown = 40;
+    public const int ArchTrim = 20;
+
+    /// <summary>An arched top in mm from the floor: across the inner width, rising from <see cref="Spring"/> by <see cref="Rise"/>.</summary>
+    public sealed record ArchShape(double Span, double Spring, double Rise, double Top, double Radius);
+
+    /// <summary>
+    /// The arch of a wall-type unit (geometry.ts archOf): a half circle (Round) or a rise of 1/6 of the span (Shallow), lowered so it
+    /// stays 50 mm above the top shelf and <see cref="ArchCrown"/> below the opening's top. Null = flat (or too little room for a curve).
+    /// </summary>
+    public static ArchShape? Arch(UnitShape u, GlassStyle glass, UnitTopShape topShape)
+    {
+        ArgumentNullException.ThrowIfNull(u);
+        if (topShape == UnitTopShape.Flat || !IsWallType(glass))
+        {
+            return null;
+        }
+
+        var (h, b) = (u.HeightMm, Math.Min(u.BaseHeightMm, u.HeightMm));
+        var g = Math.Max(0, Math.Min(u.GlassHeightMm, h - b));
+        double top = g > 0 && h - (b + g) > Panel ? b + g : h - Panel;
+        double span = u.WidthMm - (2 * Panel);
+        var shelves = u.ShelfHeights.Where(s => s > 0 && b + s < h).ToList();
+        double lowest = b + (shelves.Count > 0 ? shelves.Max() + Shelf : 0) + 50;
+        var rise = Math.Min(topShape == UnitTopShape.RoundArch ? span / 2 : span / 6, top - ArchCrown - lowest);
+        if (span <= 0 || rise < 30)
+        {
+            return null;
+        }
+
+        return new(span, top - ArchCrown - rise, rise, top, ((span * span / 4) + (rise * rise)) / (2 * rise));
+    }
+
     public static int InnerWidth(UnitShape u, GlassStyle glass) => u.WidthMm - (2 * (IsWallType(glass) ? Panel : Glass));
 
     /// <summary>Board centres across the width from the unit's centre, spread evenly (geometry.ts boardCentres).</summary>

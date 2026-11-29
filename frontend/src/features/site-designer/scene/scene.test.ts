@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cornerReach, holesOf, placeFreeUnit, placeWallUnit, unitParts, wallPieces } from './geometry'
+import { archOf, archPaths, cornerReach, holesOf, placeFreeUnit, placeWallUnit, unitParts, wallPieces } from './geometry'
 import { dimensionChain } from './elevation'
 import { fromValues, makeLook, type Library } from './look'
 import { toValues } from '../siteDesignSchema'
@@ -117,5 +117,25 @@ describe('look', () => {
     const v = toValues(null, null, 7)
     expect([v.themeId, v.wallThicknessMm]).toEqual(['7', 230])
     expect(fromValues(v).themeId).toBe(7)
+  })
+})
+
+describe('arched tops (task D.10)', () => {
+  const open = { widthMm: 1200, heightMm: 2100, depthMm: 600, baseHeightMm: 900, glassHeightMm: 900, shelfHeights: [] as number[], boardCount: 0, boardLengthMm: null, boardWidthMm: null }
+
+  it('matches the server: a half circle, a 1/6 rise, lowered above the top shelf', () => {
+    expect(archOf({ ...open, topShape: 'RoundArch' }, 'Front')).toEqual({ span: 1164, spring: 1178, rise: 582, top: 1800, radius: 582 })
+    expect(Math.round(archOf({ ...open, topShape: 'ShallowArch' }, 'Front')!.radius)).toBe(970)
+    expect(archOf({ ...open, shelfHeights: [450], topShape: 'RoundArch' }, 'Front')!.rise).toBe(348)
+  })
+
+  it('flat units and counters have none', () => {
+    expect(archOf(open, 'Front')).toBeNull()
+    expect(archOf({ ...open, topShape: 'RoundArch' }, 'Box')).toBeNull()
+  })
+
+  it('draws the curve over the top in the elevation', () => {
+    const arch = archOf({ ...open, topShape: 'RoundArch' }, 'Front')!
+    expect(archPaths(arch, 0, (h) => 2100 - h).curve).toBe('M18,922 A582,582 0 0 1 1182,922')
   })
 })

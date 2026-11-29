@@ -17,6 +17,14 @@ public enum ShopDesignStatus
     Quoted = 4,
 }
 
+/// <summary>The top of a unit's display (task D.10): flat, or an arch across its width. Stored as a number; travels as its name.</summary>
+public enum UnitTopShape
+{
+    Flat = 0,
+    RoundArch = 1,
+    ShallowArch = 2,
+}
+
 /// <summary>What an opening on a wall is (docs/06 §4). Stored as a number; travels as its name.</summary>
 public enum OpeningType
 {
@@ -426,6 +434,9 @@ public class ShopUnit : CompanyEntity
 
     public long? BoardColourId { get; private set; }
 
+    /// <summary>Task D.10: arched tops for wall units only (counters stay flat; the service checks the unit type).</summary>
+    public UnitTopShape TopShape { get; private set; }
+
     public UnitFinishes Finishes => new(BackdropId, CabinetColourId, ShelfColourId, PillarColourId, GlassColourId, BoardColourId);
 
     private ShopUnit()
@@ -506,11 +517,15 @@ public class ShopUnit : CompanyEntity
         (BackdropId, CabinetColourId, ShelfColourId, PillarColourId, GlassColourId, BoardColourId) =
             (finishes.BackdropId, finishes.CabinetColourId, finishes.ShelfColourId, finishes.PillarColourId, finishes.GlassColourId, finishes.BoardColourId);
 
+    public void SetTopShape(UnitTopShape shape) =>
+        TopShape = Enum.IsDefined(shape) ? shape : throw new ArgumentException("Choose Flat, Round arch or Shallow arch.", nameof(shape));
+
     public ShopUnit CopyTo(long shopDesignId, long? shopWallId)
     {
         var copy = new ShopUnit(shopDesignId);
         copy.Set(SortOrder, UnitTypeId, Name, Code, WidthMm, HeightMm, DepthMm, BaseHeightMm, GlassHeightMm, Shelves, PillarAfterMm, BoardCount, BoardLengthMm, BoardWidthMm);
         copy.SetFinishes(Finishes);
+        copy.SetTopShape(TopShape);
         if (shopWallId is { } wallId)
         {
             copy.PlaceOnWall(wallId, FromLeftMm);

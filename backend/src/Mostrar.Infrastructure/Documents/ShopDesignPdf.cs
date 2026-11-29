@@ -435,6 +435,14 @@ internal static partial class ShopDesignPdf
             }
 
             var shape = Shape(u);
+            if (Arch(shape, glass, Enum.Parse<UnitTopShape>(u.TopShape)) is { } arch)
+            {
+                // Corners above the curve filled, gold trim along it (task D.10).
+                var (x0, x1, ys, r) = (left + Panel, left + w - Panel, y(arch.Spring), arch.Radius);
+                svg.Path($"M{SvgWriter.N(x0)},{SvgWriter.N(y(arch.Top))} L{SvgWriter.N(x0)},{SvgWriter.N(ys)} A{SvgWriter.N(r)},{SvgWriter.N(r)} 0 0 1 {SvgWriter.N(x1)},{SvgWriter.N(ys)} L{SvgWriter.N(x1)},{SvgWriter.N(y(arch.Top))} Z", Pdf.Line, "none", 0);
+                svg.Path($"M{SvgWriter.N(x0)},{SvgWriter.N(ys)} A{SvgWriter.N(r)},{SvgWriter.N(r)} 0 0 1 {SvgWriter.N(x1)},{SvgWriter.N(ys)}", "none", Pdf.GoldLine, ArchTrim);
+            }
+
             var (bl, bw) = (u.BoardLengthMm ?? 0, u.BoardWidthMm ?? 0);
             foreach (var c in BoardCentres(shape, glass))
             {
@@ -733,6 +741,9 @@ internal static partial class ShopDesignPdf
         public void Line(double x1, double y1, double x2, double y2, string stroke, double width, bool dashed = false) =>
             sb.Append(CultureInfo.InvariantCulture, $"<line x1='{N(x1)}' y1='{N(y1)}' x2='{N(x2)}' y2='{N(y2)}' stroke='{stroke}' stroke-width='{N(width)}'{Dash(dashed)}/>");
 
+        public void Path(string d, string fill, string stroke, double width) =>
+            sb.Append(CultureInfo.InvariantCulture, $"<path d='{d}' fill='{fill}' stroke='{stroke}' stroke-width='{N(width)}'/>");
+
         public void Polygon(IEnumerable<Point> points, string fill, string? stroke = null, double width = 0, double opacity = 1) =>
             sb.Append(CultureInfo.InvariantCulture,
                 $"<polygon points='{string.Join(' ', points.Select(p => $"{N(p.X)},{N(p.Y)}"))}' fill='{fill}' fill-opacity='{N(opacity)}' stroke='{stroke ?? "none"}' stroke-width='{N(width)}'/>");
@@ -749,6 +760,6 @@ internal static partial class ShopDesignPdf
 
         private string Dash(bool dashed) => dashed ? $" stroke-dasharray='{N(dash)} {N(dash * 0.7)}'" : string.Empty;
 
-        private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+        public static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
     }
 }

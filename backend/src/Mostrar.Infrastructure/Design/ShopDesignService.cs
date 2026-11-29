@@ -374,6 +374,7 @@ internal sealed class ShopDesignService(
     {
         var existing = await db.ShopUnits.Where(u => u.ShopDesignId == designId).ToListAsync(cancellationToken).ConfigureAwait(false);
         var activeTypes = await db.UnitTypes.Where(t => t.IsActive).Select(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var counterTypes = await db.UnitTypes.Where(t => t.Glass == GlassStyle.Box || t.Glass == GlassStyle.AllRound).Select(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var existingIds = existing.Select(u => u.Id).ToList();
         var placements = await db.ShopPlacements.Where(p => existingIds.Contains(p.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var activeProps = await db.DesignProps.Where(p => p.IsActive).Select(p => p.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -406,6 +407,8 @@ internal sealed class ShopDesignService(
                     unit.PlaceFree(r.XMm, r.YMm, r.RotationDegrees);
                 }
             });
+            var shape = r.TopShape is null ? UnitTopShape.Flat : Enum.Parse<UnitTopShape>(r.TopShape);
+            unit.SetTopShape(counterTypes.Contains(r.UnitTypeId) ? UnitTopShape.Flat : shape); // counters stay flat
             var had = unit.Finishes;
             unit.SetFinishes(new UnitFinishes(
                 look.Backdrop(r.BackdropId, had.BackdropId, $"{field}.backdropId"),
@@ -487,7 +490,8 @@ internal sealed class ShopDesignService(
         u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
         u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId,
         [.. placements[u.Id].OrderBy(p => p.SortOrder).Select(p => new ShopPlacementDto(
-            p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.PositionList?.Select(x => new PiecePositionDto(x.X, x.Z)).ToList(), p.BodyColourId, p.MetalColourId))]);
+            p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.PositionList?.Select(x => new PiecePositionDto(x.X, x.Z)).ToList(), p.BodyColourId, p.MetalColourId))],
+        u.TopShape.ToString());
 
     /// <summary>Theme, shop surfaces and wall thickness from the request (a blank thickness keeps the current one).</summary>
     private static void ApplyLook(ShopDesign design, SaveShopDesignRequest r, LookRules look) =>

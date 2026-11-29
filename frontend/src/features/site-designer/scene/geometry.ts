@@ -4,6 +4,7 @@
 // Plan axes (plan.ts): x to the right, y down the screen = into the room. Scene axes: x the same, z = plan y, y up.
 
 import type { GlassStyle } from '../../design-library/designLibraryApi'
+import type { TopShape } from '../siteDesignsApi'
 import { along, outward, type Point } from '../plan/plan'
 
 export const M = 0.001
@@ -135,6 +136,8 @@ export interface SceneUnitShape {
   boardCount: number
   boardLengthMm: number | null
   boardWidthMm: number | null
+  /** Task D.10; missing = Flat. */
+  topShape?: TopShape
 }
 
 /** Panel thickness (sides, back, top) and glass thickness, in mm. */
@@ -191,6 +194,44 @@ export function unitParts(u: SceneUnitShape, glass: GlassStyle): PartBox[] {
     else box('board', x, B + 2 + BOARD / 2, 0, L, BOARD, Math.min(BW, D - 2 * GLASS))
   }
   return out
+}
+
+/** Gap between the arch's crown and the opening's top, and the edge trim's width, in mm (task D.10). */
+export const ARCH_CROWN = 40
+export const ARCH_TRIM = 20
+
+/** An arched top in mm in the unit's frame: across the inner width (centred), from y = spring up by rise; top = the opening's top. */
+export interface Arch {
+  span: number
+  spring: number
+  rise: number
+  top: number
+  radius: number
+}
+
+/**
+ * The arch of a wall-type unit (task D.10; DesignLayout.Arch on the server): a half circle (Round) or a rise of 1/6 of the
+ * span (Shallow), lowered so it stays 50 mm above the top shelf and ARCH_CROWN below the opening's top (the top panel, or
+ * the canopy above shorter glass). Null = flat, a counter, or too little room for a curve.
+ */
+export function archOf(u: SceneUnitShape, glass: GlassStyle): Arch | null {
+  if (!u.topShape || u.topShape === 'Flat' || !isWallType(glass)) return null
+  const [H, B] = [u.heightMm, Math.min(u.baseHeightMm, u.heightMm)]
+  const G = Math.max(0, Math.min(u.glassHeightMm, H - B))
+  const top = G > 0 && H - (B + G) > PANEL ? B + G : H - PANEL
+  const span = u.widthMm - 2 * PANEL
+  const shelves = u.shelfHeights.filter((h) => h > 0 && B + h < H)
+  const lowest = B + (shelves.length > 0 ? Math.max(...shelves) + SHELF : 0) + 50
+  const rise = Math.min(u.topShape === 'RoundArch' ? span / 2 : span / 6, top - ARCH_CROWN - lowest)
+  if (!(span > 0) || rise < 30) return null
+  return { span, spring: top - ARCH_CROWN - rise, rise, top, radius: (span * span / 4 + rise * rise) / (2 * rise) }
+}
+
+/** SVG path parts for an arch drawn front-on (y flipped by yOf): the filled corners above the curve, and the curve alone. */
+export function archPaths(a: Arch, left: number, yOf: (mm: number) => number) {
+  const [x0, x1, ys, r] = [left + PANEL, left + PANEL + a.span, yOf(a.spring), a.radius]
+  const curve = `M${x0},${ys} A${r},${r} 0 0 1 ${x1},${ys}`
+  return { corners: `M${x0},${yOf(a.top)} L${x0},${ys} A${r},${r} 0 0 1 ${x1},${ys} L${x1},${yOf(a.top)} Z`, curve }
 }
 
 /** Wall-type units (glass Front or None) have a back panel and side panels; the others are open or glass boxes. */

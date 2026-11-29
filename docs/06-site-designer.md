@@ -222,6 +222,7 @@ One shared palette that **every surface in the design picks from**: props, backd
 | Touch | One finger turns the view, two fingers zoom and pan, and walk mode has an on-screen joystick. Every action also has a button. |
 | Speed target | At least 30 frames per second on an iPad from 2021 or later and a mid-range Android tablet, for a shop of 40 units and 1,000 props. Textures are at most 2048 px. Shadows are soft and fixed (no live ray tracing). |
 | Snapshots | "Take snapshot" saves a PNG to the design revision. The design sheet uses these snapshots. |
+| Arched tops | Task D.10 (29 Nov 2026): each wall-type unit has a **Top shape**: Flat, **Round arch** (half circle across the inside width) or **Shallow arch** (rise = 1/6 of the width). The corners above the curve are filled in the cabinet colour, and a 20 mm **edge trim in the pillar colour** runs along the curve. The arch is lowered when needed so it stays 50 mm above the top shelf and 40 mm below the top of the opening (the top panel, or the canopy above shorter glass). Shown in 3D, Walk, Elevation and every printed front view. The 2D plan stays a rectangle. Counters and islands stay flat. No spotlights. Never priced. |
 | Shared 3D link | Opens a view-only page (orbit and walk, no editing, no prices) for the link's validity period |
 | Not in v1 | Jewellery on props, AR (camera), AutoCAD/DXF export, offline use |
 
@@ -242,7 +243,7 @@ These are made by the app and replace today's AutoCAD drawings. They use the sam
 
 | Sheet | Contents | Replaces |
 |---|---|---|
-| **Wall elevation** | One strip per wall: the units drawn to scale with mm dimensions (unit widths, pillars, heights, base and glass), section names above, openings marked, and "Entrance" arrows | `today-wall-elevation-cmr.pdf` |
+| **Wall elevation** | One strip per wall: the units drawn to scale with mm dimensions (unit widths, pillars, heights, base and glass, arched tops with their trim), section names above, openings marked, and "Entrance" arrows | `today-wall-elevation-cmr.pdf` |
 | **Prop layout** | Each unit drawn from the front with its props, its code, and a label such as "Necklace bust x 48" or "2 boards x 4 props"; the theme name; and a **product key** (category → units). A floor-plan page is included for the whole shop. | `today-prop-layout-cmr.pdf` |
 | **Design sheet** (customer copy) | Cover with the shop name, floor, revision and date; 3D snapshots; the floor plan; totals by prop. **No cost.** | (new) |
 

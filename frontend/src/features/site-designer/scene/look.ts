@@ -168,6 +168,7 @@ export function unitFromValues(u: UnitValues): SceneUnit {
     glassColourId: id(u.glassColourId),
     boardColourId: id(u.boardColourId),
     placements: (u.placements ?? []).map((p) => ({ ...p, quantity: n(p.quantity) })),
+    topShape: u.topShape ?? 'Flat',
   }
 }
 

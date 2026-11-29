@@ -212,9 +212,9 @@ public class ShopDesignsTests(DatabasesFixture databases)
 
         // Fill wall (done by the screen): 12 × 1490 with a 42 mm pillar between them, none after the last.
         var wallUnits = Enumerable.Range(0, 12)
-            .Select(i => Unit(showcase, $"W{i + 1}", 1490, i < 11 ? 42 : 0) with { FromLeftMm = i * 1532, Name = i < 2 ? "Vessels" : "Wall showcase" })
+            .Select(i => Unit(showcase, $"W{i + 1}", 1490, i < 11 ? 42 : 0) with { FromLeftMm = i * 1532, Name = i < 2 ? "Vessels" : "Wall showcase", TopShape = i == 0 ? "RoundArch" : null })
             .ToArray();
-        var c12 = Unit(counter, "C12", 1200, 0) with { XMm = 4200, YMm = 3000, RotationDegrees = 30, BoardCount = 2, BoardLengthMm = 572, BoardWidthMm = 559 };
+        var c12 = Unit(counter, "C12", 1200, 0) with { XMm = 4200, YMm = 3000, RotationDegrees = 30, BoardCount = 2, BoardLengthMm = 572, BoardWidthMm = 559, TopShape = "ShallowArch" };
         var created = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null,
         [
             Wall(null, "A", 18760) with { Units = wallUnits },
@@ -229,6 +229,11 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var free = Assert.Single(created.FreeUnits);
         Assert.Equal(("C12", 4200, 3000, 30, 2, (int?)572, (int?)559), (free.Code, free.XMm, free.YMm, free.RotationDegrees, free.BoardCount, free.BoardLengthMm, free.BoardWidthMm));
         Assert.Equal(0, free.FromLeftMm);
+
+        // Task D.10: an arch on a wall showcase is kept; a counter stays flat; an unknown shape is a field error.
+        Assert.Equal(("RoundArch", "Flat", "Flat"), (a.Units[0].TopShape, a.Units[1].TopShape, free.TopShape));
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { FreeUnits = [c12 with { TopShape = "Gothic" }] }),
+            "freeUnits[0].topShape");
 
         // Field errors beside the unit: boards without a size, shelves out of order.
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { FreeUnits = [c12 with { BoardLengthMm = null }] }),
@@ -254,6 +259,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         Assert.Equal(edited.Walls[0].Units.Select(u => (u.Code, u.FromLeftMm, u.WidthMm)), revB.Walls[0].Units.Select(u => (u.Code, u.FromLeftMm, u.WidthMm)));
         Assert.DoesNotContain(revB.Walls[0].Units[0].Id, edited.Walls[0].Units.Select(u => u.Id));
         Assert.Equal(("C12", 345, 2), (revB.FreeUnits[0].Code, revB.FreeUnits[0].RotationDegrees, revB.FreeUnits[0].BoardCount));
+        Assert.Equal("RoundArch", revB.Walls[0].Units[0].TopShape);
 
         // Removing wall A removes its units; the counter stays.
         var noA = Save(revB) with { Walls = [.. Save(revB).Walls.Skip(1)] };
@@ -836,7 +842,8 @@ public class ShopDesignsTests(DatabasesFixture databases)
         new(u.Id, u.UnitTypeId, u.Name, u.Code, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.ShelfHeights, u.PillarAfterMm,
             u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
             u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId,
-            [.. u.Placements.Select(p => new SaveShopPlacementRequest(p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions, p.BodyColourId, p.MetalColourId))]);
+            [.. u.Placements.Select(p => new SaveShopPlacementRequest(p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions, p.BodyColourId, p.MetalColourId))],
+            u.TopShape);
 
     private static SaveShopWallRequest Wall(long? id, string name, int length, params SaveShopOpeningRequest[] openings) =>
         new(id, name, length, 3000, 90, openings);

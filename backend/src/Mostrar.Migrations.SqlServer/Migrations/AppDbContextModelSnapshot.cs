@@ -1401,6 +1401,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
+                    b.Property<int>("TopShape")
+                        .HasColumnType("int");
+
                     b.Property<long>("UnitTypeId")
                         .HasColumnType("bigint");
 

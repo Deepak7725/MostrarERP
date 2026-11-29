@@ -1401,6 +1401,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
 
+                    b.Property<int>("TopShape")
+                        .HasColumnType("integer");
+
                     b.Property<long>("UnitTypeId")
                         .HasColumnType("bigint");
 

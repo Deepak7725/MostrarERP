@@ -60,4 +60,19 @@ public class DesignLayoutTests
             [new(ChainKind.Gap, 0, 100), new(ChainKind.Unit, 100, 1590), new(ChainKind.Pillar, 1590, 1632), new(ChainKind.Unit, 1632, 3122), new(ChainKind.Gap, 3122, 5000)],
             chain);
     }
+
+    [Fact]
+    public void Arches_fit_above_the_top_shelf()
+    {
+        var open = Showcase with { ShelfHeights = [] };
+        var round = Arch(open, GlassStyle.Front, UnitTopShape.RoundArch)!;
+        Assert.Equal((1164, 582, 1800, 1178, 582), (round.Span, round.Rise, round.Top, round.Spring, round.Radius));
+        var shallow = Arch(open, GlassStyle.Front, UnitTopShape.ShallowArch)!;
+        Assert.Equal((194, 970), (shallow.Rise, Math.Round(shallow.Radius)));
+
+        // A shelf at 450 leaves 1800 - 40 - (900 + 450 + 12 + 50) = 348 mm for the curve.
+        Assert.Equal(348, Arch(Showcase, GlassStyle.Front, UnitTopShape.RoundArch)!.Rise);
+        Assert.Null(Arch(Showcase, GlassStyle.Front, UnitTopShape.Flat));
+        Assert.Null(Arch(open, GlassStyle.Box, UnitTopShape.RoundArch));
+    }
 }

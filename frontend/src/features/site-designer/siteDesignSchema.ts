@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { OPENING_TYPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
+import { OPENING_TYPES, TOP_SHAPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
 
 // The shop design editor (task D.2). Sizes are whole mm; the server checks again (and checks that openings fit their
 // wall and do not overlap, shown beside the opening).
@@ -64,6 +64,7 @@ const unitSchema = z
     glassColourId: z.number().nullable(),
     boardColourId: z.number().nullable(),
     placements: z.array(placementSchema).max(40, { error: 'A unit holds at most 40 groups of props.' }),
+    topShape: z.enum(TOP_SHAPES),
   })
   .superRefine((u, ctx) => {
     if (u.baseHeightMm >= u.heightMm) ctx.addIssue({ code: 'custom', path: ['baseHeightMm'], message: 'The base must be lower than the unit.' })
@@ -136,6 +137,7 @@ export const newUnit = (type: UnitTypeOption, code: string, place: Partial<Pick<
   boardWidthMm: null,
   ...NO_FINISHES,
   placements: [],
+  topShape: 'Flat',
   ...place,
 })
 

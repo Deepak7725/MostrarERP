@@ -48,7 +48,7 @@ public sealed record ShopUnitDto(
     IReadOnlyList<int> ShelfHeights, int PillarAfterMm, int FromLeftMm, int XMm, int YMm, int RotationDegrees,
     int BoardCount, int? BoardLengthMm, int? BoardWidthMm,
     long? BackdropId, long? CabinetColourId, long? ShelfColourId, long? PillarColourId, long? GlassColourId, long? BoardColourId,
-    IReadOnlyList<ShopPlacementDto> Placements);
+    IReadOnlyList<ShopPlacementDto> Placements, string TopShape);
 
 /// <summary>A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front.</summary>
 public sealed record PiecePositionDto(int X, int Z);
@@ -115,7 +115,7 @@ public sealed record SaveShopUnitRequest(
     IReadOnlyList<int>? ShelfHeights, int PillarAfterMm, int FromLeftMm, int XMm, int YMm, int RotationDegrees,
     int BoardCount, int? BoardLengthMm, int? BoardWidthMm,
     long? BackdropId = null, long? CabinetColourId = null, long? ShelfColourId = null, long? PillarColourId = null, long? GlassColourId = null, long? BoardColourId = null,
-    IReadOnlyList<SaveShopPlacementRequest>? Placements = null);
+    IReadOnlyList<SaveShopPlacementRequest>? Placements = null, string? TopShape = null);
 
 /// <summary><see cref="Id"/> null = a new wall. Walls are saved in the order sent. Removing a wall removes its units.</summary>
 public sealed record SaveShopWallRequest(
@@ -248,6 +248,8 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
         RuleFor(x => x.ShelfHeights).Must((x, s) => s is null || IsShelfList(s, x.HeightMm - x.BaseHeightMm))
             .WithMessage("Shelf heights go from low to high, above the base and below the top.");
         RuleFor(x => x.PillarAfterMm).InclusiveBetween(0, ShopUnit.MaxPillarMm).WithMessage("Enter the pillar in mm (0 for none).");
+        RuleFor(x => x.TopShape).Must(t => t is null || (Enum.TryParse<UnitTopShape>(t, ignoreCase: false, out var v) && Enum.IsDefined(v)))
+            .WithMessage("Choose Flat, Round arch or Shallow arch.");
         RuleFor(x => x.FromLeftMm).InclusiveBetween(0, 100_000).WithMessage("Enter the mm from the wall's left end.");
         RuleFor(x => x.XMm).InclusiveBetween(-100_000, 100_000).WithMessage("Enter the position in mm.");
         RuleFor(x => x.YMm).InclusiveBetween(-100_000, 100_000).WithMessage("Enter the position in mm.");

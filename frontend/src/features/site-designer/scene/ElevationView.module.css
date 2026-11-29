@@ -65,6 +65,16 @@
   stroke-width: 0.06em;
 }
 
+.archCorners {
+  fill: var(--line);
+}
+
+.archTrim {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 20;
+}
+
 .pillar {
   fill: var(--line);
   stroke: var(--ink-2);

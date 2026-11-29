@@ -12,6 +12,11 @@ export type ShopDesignStatus = 'Draft' | 'Superseded' | 'ShownToCustomer' | 'Quo
 export const OPENING_TYPES = ['Door', 'Entrance', 'Window', 'Pillar', 'Gap', 'Other'] as const
 export type OpeningType = (typeof OPENING_TYPES)[number]
 
+/** A unit's top (task D.10): arches are for wall showcases only. */
+export const TOP_SHAPES = ['Flat', 'RoundArch', 'ShallowArch'] as const
+export type TopShape = (typeof TOP_SHAPES)[number]
+export const TOP_SHAPE_NAMES: Record<TopShape, string> = { Flat: 'Flat', RoundArch: 'Round arch', ShallowArch: 'Shallow arch' }
+
 export interface ShopDesignListItem {
   id: number
   number: string
@@ -64,6 +69,7 @@ export interface ShopUnit {
   boardColourId: number | null
   /** Props on its levels (task D.5). */
   placements: Placement[]
+  topShape: TopShape
 }
 
 export type ShopUnitInput = Omit<ShopUnit, 'id'> & { id: number | null }
