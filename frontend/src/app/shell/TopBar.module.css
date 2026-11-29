@@ -61,6 +61,18 @@
   color: var(--ink-3) !important;
 }
 
+/* The user's branch, shown as a label (no switching: owner, 29 Nov 2026). */
+.branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
 .health {
   display: inline-flex;
   align-items: center;

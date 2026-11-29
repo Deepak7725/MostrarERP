@@ -348,6 +348,8 @@ $b = New-Object byte[] 32; [Security.Cryptography.RNGCryptoServiceProvider]::new
 
 **Updates and build minutes:** the free plan has 500 build minutes a month for the whole Render workspace (one build takes about 4 minutes). So that not every push rebuilds the site, set **Settings → Build & Deploy → Auto-Deploy → Off**, collect a few fixes, then click **Manual Deploy → Deploy latest commit**. New database changes are applied when the site starts.
 
+**Sample data:** sign in as the Owner, open **Data import** (Admin menu) and upload the made-up files in `docs/samples/import` in order: `1-customers`, `2-products`, `3-materials`, `4-opening-stock` (click **Check**, then **Import**). To change them, edit and run `make_sample_import.py` in the same folder.
+
 **Starting again from empty:** in Neon, delete and re-create the `mostrar_erp` database (Branches → main → Databases), then repeat step 2.
 
 ---

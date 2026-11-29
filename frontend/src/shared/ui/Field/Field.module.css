@@ -47,6 +47,28 @@
     box-shadow var(--motion-fast) var(--ease);
 }
 
+/* File picker: the browser's own button, styled like a small secondary button. */
+.control[type='file'] {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-1);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.control[type='file']::file-selector-button {
+  height: calc(var(--control-md) - 10px);
+  margin-right: var(--space-3);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
 .control::placeholder {
   color: var(--ink-3);
 }

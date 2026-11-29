@@ -5,6 +5,11 @@
   padding: 0 var(--space-5) var(--space-5);
 }
 
+.help {
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
+
 .buttons {
   display: flex;
   flex-wrap: wrap;

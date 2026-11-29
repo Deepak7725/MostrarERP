@@ -95,7 +95,9 @@
 }
 
 .statValue {
-  font-family: var(--font-display);
+  /* Plex Sans, not Marcellus: Marcellus's round zero reads as "O" (owner, 29 Nov 2026). */
+  font-family: var(--font-body);
+  font-weight: 500;
   font-size: var(--text-2xl);
   line-height: 1.15;
   font-variant-numeric: tabular-nums;

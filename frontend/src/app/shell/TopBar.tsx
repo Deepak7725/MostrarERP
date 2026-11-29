@@ -3,7 +3,7 @@ import { Link, useMatches, useNavigate } from 'react-router'
 import { DropdownMenu } from 'radix-ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { Building, ChevronRight, KeyRound, LogOut, Menu, PanelLeft, PanelLeftClose } from 'lucide-react'
-import { Button, ThemeToggle, useToast } from '../../shared/ui'
+import { Button, ThemeToggle } from '../../shared/ui'
 import { cx } from '../../shared/lib/cx'
 import { useApiHealth } from '../../shared/hooks/useApiHealth'
 import { initials, roleLabel, SESSION_KEY, signOut } from '../../features/auth/authApi'
@@ -32,7 +32,6 @@ export function TopBar({
   collapsed: boolean
   onToggleSidebar: () => void
 }) {
-  const toast = useToast()
   const health = useApiHealth()
   const user = useSession()
   const navigate = useNavigate()
@@ -41,8 +40,6 @@ export function TopBar({
   const matches = useMatches()
   const handle = matches[matches.length - 1]?.handle as RouteHandle | undefined
   const crumbs = handle?.crumbs ?? []
-
-  const soon = (what: string, task: string) => () => toast({ tone: 'info', title: `${what} arrives in task ${task}` })
 
   const leave = async () => {
     try {
@@ -87,9 +84,10 @@ export function TopBar({
 
       <div className={styles.right}>
         <GlobalSearch />
-        <Button variant="ghost" size="sm" icon={<Building />} className={styles.branch} onClick={soon('Branch switching', '0.7')}>
+        <span className={styles.branch} title="Your branch">
+          <Building size={16} aria-hidden="true" />
           {place}
-        </Button>
+        </span>
         <Bell />
         <span className={cx(styles.health, styles[health])} role="status" title={`API: ${HEALTH_TEXT[health]}`}>
           <span className={styles.dot} aria-hidden="true" />

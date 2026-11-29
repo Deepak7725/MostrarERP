@@ -54,7 +54,7 @@ export function ImportPage() {
               </Button>
             }
           >
-            <Field label="What to import" hint={IMPORT_KINDS.find((k) => k.kind === kind)?.help}>
+            <Field label="What to import">
               <Select
                 value={kind}
                 onChange={(e) => {
@@ -77,6 +77,7 @@ export function ImportPage() {
             </Field>
         </Toolbar>
         <div className={styles.body}>
+          <p className={styles.help}>{IMPORT_KINDS.find((k) => k.kind === kind)?.help}</p>
           <div className={styles.buttons}>
             <Button icon={<FileCheck />} disabled={!file || run.isPending} onClick={() => run.mutate(false)}>
               Check the file
