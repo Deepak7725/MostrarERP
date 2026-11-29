@@ -4,7 +4,7 @@
 |---|---|
 | Who this is for | Anyone who needs to run, change or test the app on a Windows PC |
 | Repository | https://github.com/Deepak7725/MostrarERP (private) |
-| Last updated | 19 Nov 2026 (task 1.1) |
+| Last updated | 29 Nov 2026 (task 5.4) |
 
 Every command below goes in **PowerShell** or **Git Bash**. Each one is shown on its own line so you can copy it.
 
@@ -159,6 +159,7 @@ The defaults are the decided values. Change them in the `Auth` config section on
 | The list | `backend/src/Mostrar.Application/Permissions.cs`: one row per screen (key such as `crm.lead`, its columns, whether it has a data scope) and the Salesperson / Accounts starting rights. The front end uses the same keys in `frontend/src/features/auth/permissions.ts` (`SCREENS`) and `app/nav.ts`. Keep them in step. |
 | Protect an endpoint | `[HasPermission(Permissions.Leads, PermissionActions.Create)]`. Not signed in = 401, not allowed = 403. Our team's pages: `[Authorize(Policy = AuthPolicies.SuperAdmin)]`. |
 | Data scope in a list | `query.WithinScope(await currentPermissions.GetAsync(ct), Permissions.Leads)`. Own = created by or assigned to the user (`IAssignable`), Branch = default plus allowed branches, All = no filter. |
+| Every endpoint is checked | `EndpointProtectionTests` (integration project, no database needed) fails when an action has no `[HasPermission]` or Super Admin / website-key policy. Signed-in-only or `[AllowAnonymous]` endpoints must be added to its reviewed lists, with a reason. |
 | Cost fields | Put `[CostField]` on DTO properties such as cost price; they are left out of the JSON for roles without See cost. |
 | Screens | `usePermission(SCREENS.leads, 'create')` to hide a button. Each page is wrapped in `ScreenGate`; the menu is filtered with `canOpen`. |
 | Rules decided | Two roles: most generous wins. Owner role = full access, fixed. Super Admin: System pages only. A role change applies at the user's next request (permissions are read per request, not stored in the token). |
@@ -234,3 +235,12 @@ Mostrar sends props as FBX files made in Blender; the app takes one `.glb` per s
 5. Upload each `.glb` on its prop (Design library → Props → Upload .glb) once the product size exists, and check it with **View 3D**.
 
 The `.glb` files stay in `inputs/` and are not in git (like the FBX files).
+
+## 14. Release build and the server (task 5.4)
+
+| What | How |
+|---|---|
+| Make a release | From the project folder in PowerShell: `.\deploy\publish.ps1 -Output C:\Temp\MostrarRelease`. It builds the React app, publishes the API, copies `frontend/dist` into `wwwroot` and puts `backup.ps1` / `restore.ps1` in `deploy\`. Run it in a normal PowerShell window (Windows PowerShell 5.1 turns npm's progress text into errors when the output is redirected). |
+| What the API serves | `/api/*` and `/health*`; files in `wwwroot` (`/assets/*` cached for a year, everything else re-checked); every other path gets `index.html`. Safety headers on every answer: `nosniff`, `SAMEORIGIN` frames, `same-origin` referrer, and HSTS outside Development. |
+| Database updates | `Database:MigrateOnStartup` is on in Development and in Production (`appsettings.Production.json`), so a new release applies its migrations when it starts. Back up first. |
+| Install, backups, restore, updates | Installation guide (01), Part A and the *Backups* / *Restoring* / *Updating* sections. The scripts were tried on both databases (backup → change → restore → check). |

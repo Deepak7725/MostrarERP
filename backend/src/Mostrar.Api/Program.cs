@@ -87,7 +87,8 @@ if (!app.Services.GetRequiredService<SetupConfigStore>().IsLocked)
     SetupLog.SetupRequired(app.Logger, app.Services.GetRequiredService<SetupKey>().Value);
 }
 
-// Development convenience only: bring the configured database up to the latest migration on start.
+// Bring the configured database up to the latest migration on start: on in Development, and in Production
+// (appsettings.Production.json) so an app update brings its database changes with it (task 5.4). Back up first.
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup") && app.Services.GetRequiredService<IDatabaseConfig>().Current is not null)
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -103,6 +104,30 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
     SuppressDiagnosticsCallback = context => context.ExceptionHandledBy == Microsoft.AspNetCore.Diagnostics.ExceptionHandledType.ExceptionHandlerService,
 });
 app.UseStatusCodePages();
+
+// Browser safety headers on every response (task 5.4). HSTS only outside Development, and only over HTTPS.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
+app.Use((context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers.XContentTypeOptions = "nosniff";
+    headers.XFrameOptions = "SAMEORIGIN";
+    headers["Referrer-Policy"] = "same-origin";
+    return next(context);
+});
+
+// Production (CLAUDE.md "Deployment shape"): the built React app sits in wwwroot. Vite gives /assets files
+// hashed names, so they are cached for a year; index.html is always re-checked so an update shows at once.
+var spaFiles = new StaticFileOptions
+{
+    OnPrepareResponse = file => file.Context.Response.Headers.CacheControl =
+        file.Context.Request.Path.StartsWithSegments("/assets") ? "public,max-age=31536000,immutable" : "no-cache",
+};
+app.UseStaticFiles(spaFiles);
 app.UseCors(); // before the rate limit, so a browser's pre-check (OPTIONS) doesn't use up an enquiry
 app.UseRateLimiter();
 
@@ -121,6 +146,9 @@ app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }
 
 // Readiness: also checks the database. "Degraded" means no database is configured yet.
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
+
+// Every other path is a React page, except unknown /api and /health addresses, which stay 404.
+app.MapFallbackToFile("{*path:regex(^(?!api/|health).*$)}", "index.html", spaFiles).AllowAnonymous();
 
 await app.RunAsync();
 

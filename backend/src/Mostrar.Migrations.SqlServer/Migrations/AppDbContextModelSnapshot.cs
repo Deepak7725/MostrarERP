@@ -616,6 +616,8 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.HasIndex("CompanyId", "Mobile");
 
+                    b.HasIndex("CompanyId", "NextFollowUpDate");
+
                     b.HasIndex("CompanyId", "Number")
                         .IsUnique();
 

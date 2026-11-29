@@ -1,15 +1,56 @@
-# Mostrar ERP: Installation guide (first-time setup)
+# Mostrar ERP: Installation guide (server, setup, backups)
 
 | | |
 |---|---|
 | Who this is for | Whoever sets up the app on Mostrar's server for the first time (the Super Admin from our team) |
 | You need | The server running the app, its console or log, and the database details |
-| Takes | About 10 minutes |
-| Last updated | 19 Nov 2026 (task 1.1) |
+| Takes | About 2 hours the first time (server), then 10 minutes (setup) |
+| Last updated | 29 Nov 2026 (task 5.4: server, backups, restore, updates) |
 
-You do this **once per installation**. When it is finished, the setup screen disappears for good.
+You do Part A and the setup **once per installation**. When setup is finished, the setup screen disappears for good. *Backups*, *Restoring a backup* and *Updating the app* are near the end.
 
 ---
+
+## Part A: Put the app on the server (once)
+
+The app runs on one Windows computer (Windows Server, or Windows 11 Pro) with **IIS**, Microsoft's web server. The same computer runs the database. *(Linux with Nginx also works; ask our team. It is not covered here.)*
+
+**On our developer PC: make the release folder**
+
+1. Open PowerShell in the project folder and run:
+   ```powershell
+   .\deploy\publish.ps1 -Output C:\Temp\MostrarRelease
+   ```
+2. Copy the folder `C:\Temp\MostrarRelease` to the server, for example on a USB drive.
+
+**On the server**
+
+1. **Database.** Install **SQL Server** (Express is free) **or** **PostgreSQL 18**, with the installer's default options. Write down the PostgreSQL password you choose.
+2. **IIS.** Start → *Turn Windows features on or off* (on Windows Server: Server Manager → *Add roles and features*) → tick **Internet Information Services**, then OK.
+3. **.NET 10 Hosting Bundle.** Download it from dotnet.microsoft.com (*.NET 10 → Hosting Bundle*), install it, then restart the server.
+4. **The app folder.** Make `C:\Mostrar\app` and copy everything from the release folder into it.
+5. **The site.** Open **IIS Manager**:
+   - *Application Pools* → *Add Application Pool*: name `Mostrar`, .NET CLR version **No Managed Code**. Then *Advanced Settings* → **Load User Profile = True** (needed for the encryption keys).
+   - *Sites* → *Add Website*: name `Mostrar`, application pool `Mostrar`, physical path `C:\Mostrar\app`, binding **https**, port 443, host name (for example `erp.mostrarpack.com`) and the site's SSL certificate.
+6. **Let the app write its own folders** (open PowerShell **as administrator**):
+   ```powershell
+   New-Item -ItemType Directory -Force C:\Mostrar\app\App_Data, C:\Mostrar\app\logs
+   ```
+   ```powershell
+   icacls C:\Mostrar\app\App_Data C:\Mostrar\app\logs /grant "IIS AppPool\Mostrar:(OI)(CI)M"
+   ```
+7. **SQL Server only: let the app sign in with Windows login** (as administrator):
+   ```powershell
+   sqlcmd -S localhost -E -C -Q "CREATE LOGIN [IIS AppPool\Mostrar] FROM WINDOWS; ALTER SERVER ROLE dbcreator ADD MEMBER [IIS AppPool\Mostrar];"
+   ```
+   In the setup wizard, choose **Windows login**. (PostgreSQL uses the user `postgres` and its password.)
+8. Open `https://<your address>/setup` in a browser and follow **Step 0** below. The setup key is in `C:\Mostrar\app\App_Data\setup-key.txt`.
+9. Set up the **nightly backup** (see *Backups* below) the same day.
+
+**Behind another proxy?** IIS passes the visitor's address and `https` to the app by itself. If you put another proxy in front (for example a tunnel or Nginx), add the environment variable `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` for the site, or quotation and 3D links will point to the inner address.
+
+---
+
 
 ## Before you start, have these ready
 
@@ -129,12 +170,71 @@ All of these can be changed later in **Settings** (built in later tasks).
 
 ## Important after setup
 
-- **Back up the `App_Data` folder with the database.** It holds the saved connection, which is encrypted, and the keys that unlock it. Without the same `keys` folder, the app cannot read its saved connection. It also holds the sign-in key (`auth-signing-key.txt`); losing that only signs everyone out.
+- **Back up the `App_Data` folder with the database** (the nightly backup below does both). It holds the saved connection, which is encrypted, and the keys that unlock it. Without the same `keys` folder, the app cannot read its saved connection. It also holds the sign-in key (`auth-signing-key.txt`); losing that only signs everyone out.
 - **`App_Data/files` holds every attached photo and PDF.** Back it up at the same time as the database: the database lists the files, the folder holds them. To keep files on another disk, set `Files__Path` (for example `D:\MostrarFiles`) before the first upload.
 - **Use HTTPS on the live server.** Sign-in cookies are only protected in transit over HTTPS.
-- **Quotation links use the address people open the app with.** The PDF link sent on WhatsApp or by email is built from the app's own address (for example `https://erp.mostrarpack.com/api/public/quotations/…`). If the server sits behind a proxy or load balancer, the proxy must pass the original host name and `https` on to the app (forwarded headers), or the links will point to the inner address. Anyone with a link can open that quotation's PDF until its Valid till date, so links are long random codes and the address answers at most 60 times an hour per visitor.
+- **Quotation links use the address people open the app with.** The PDF link sent on WhatsApp or by email is built from the app's own address (for example `https://erp.mostrarpack.com/api/public/quotations/…`). IIS (Part A) passes it on by itself; behind another proxy, turn on forwarded headers (end of Part A), or the links will point to the inner address. Anyone with a link can open that quotation's PDF until its Valid till date, so links are long random codes and the address answers at most 60 times an hour per visitor.
 - **PDF licence.** Quotation PDFs are made with QuestPDF under its free **Community** licence, which covers companies with yearly revenue under US$1 million (Mostrar confirmed this on 25 Nov 2026). If Mostrar grows past that, buy a QuestPDF Professional licence and change the one line in `Infrastructure/Documents/Pdf.cs`. The fonts used in the PDF (Marcellus, IBM Plex) are free under the SIL Open Font Licence and are built into the app; nothing needs installing on the server.
 - **Setup is locked.** It cannot be run again from the browser. Changing the database type later is a server task for our team (back up, set up again, move the data).
+
+## Backups
+
+A backup is **one folder per night**, for example `D:\MostrarBackups\2026-11-29_0200`, holding:
+
+| Inside | What |
+|---|---|
+| `database.bak` (SQL Server) or `database.dump` (PostgreSQL) | All the data |
+| `App_Data\` | The saved setup, the encryption keys and every attached photo and PDF |
+
+Both halves are needed: without `App_Data` the database cannot be used, and without the database the files mean nothing. Backups are kept for **30 days** and copied to a **second place**.
+
+**Set it up (once, on the server):**
+
+1. Pick the backup folder on a **different disk** from the app if you can (for example `D:\MostrarBackups`), and a second place for the copy: a USB or network drive, or a OneDrive folder (for example `E:\MostrarBackups`).
+2. **PostgreSQL only:** save the database password for the backup. Make the file `%APPDATA%\postgresql\pgpass.conf` (in the Windows account that runs the backup) with this one line, using the real password:
+   ```
+   localhost:5432:*:postgres:<password>
+   ```
+3. Try it once by hand in PowerShell **as administrator** (change `SqlServer` to `PostgreSql` and the database name if needed):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File C:\Mostrar\app\deploy\backup.ps1 -Provider SqlServer -Database mostrar_erp -AppData C:\Mostrar\app\App_Data -BackupRoot D:\MostrarBackups -CopyTo E:\MostrarBackups
+   ```
+   It ends with **Backup finished OK**. A new dated folder appears in both places.
+4. Run it every night: open **Task Scheduler** → *Create Task*:
+   - *General*: name `Mostrar backup`, **Run whether user is logged on or not**, **Run with highest privileges**.
+   - *Triggers*: New → **Daily**, 2:00 AM.
+   - *Actions*: New → Program `powershell`, arguments: the same text as in step 3 after `powershell`.
+   - OK, and type the Windows password when asked.
+
+**Check it (once a week):** open `D:\MostrarBackups\backup.log`. Every night should end with *Backup finished OK*. A line with **BACKUP FAILED** says why. Take the USB drive copy off site now and then (fire, theft).
+
+**Before every app update**, run the backup by hand (step 3).
+
+## Restoring a backup
+
+Use this when the server's disk failed, or data must go back to an earlier day. **Everything entered after that backup is lost.**
+
+1. In **IIS Manager**, stop the `Mostrar` application pool.
+2. In PowerShell **as administrator**, with the backup folder of the day you want:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File C:\Mostrar\app\deploy\restore.ps1 -Provider SqlServer -Database mostrar_erp -AppData C:\Mostrar\app\App_Data -From D:\MostrarBackups\2026-11-29_0200
+   ```
+   Type **YES** when asked. It ends with *Restore finished*.
+3. Start the application pool again, sign in, and open a few recent records to check.
+
+On a **new server**: do Part A steps 1–7 first (skip the setup wizard), then restore. The restore brings back the saved setup, so the app starts straight at the sign-in page.
+
+*Tested on 29 Nov 2026 on SQL Server and PostgreSQL: backup, change, restore, then the change was gone, the files were as at backup time and sign-in worked.*
+
+## Updating the app
+
+1. Run the backup by hand (see *Backups*, step 3).
+2. Make a new release folder on the developer PC (Part A).
+3. Stop the `Mostrar` application pool.
+4. Copy the new release folder's contents over `C:\Mostrar\app`. **Keep `App_Data` and `logs`** (the release has neither, so a plain copy leaves them alone).
+5. Start the application pool. The app updates its database by itself when it starts. Sign in to check.
+
+If the app does not start after an update, look at the newest file in `C:\Mostrar\app\logs`. To go back: copy the old release back and restore last night's backup.
 
 ## Connecting the website's Enquiry form
 
@@ -198,5 +298,9 @@ What the ERP does with each post, and the limits:
 | "This database already has users" | Choose a new database name, or an empty database |
 | "Too many attempts" | Wait one minute; setup allows 20 tries a minute |
 | The app shows the dashboard instead of setup | Setup is already done on this server |
+| The site shows *HTTP Error 500.19* or *500.31* | The .NET 10 Hosting Bundle is missing: install it and restart the server (Part A step 3) |
+| The app starts, but setup says it cannot save, or sign-in fails after a restart | The app pool cannot write `App_Data`, or *Load User Profile* is off (Part A steps 5–6) |
+| SQL Server: "Login failed for user 'IIS APPPOOL\Mostrar'" | Part A step 7 was skipped. After a restore, the restore script gives the database back to this login by itself |
+| `backup.log` says **BACKUP FAILED** | Read the reason on that line. "Cannot open backup device" (SQL Server): run the backup once by hand as administrator. PostgreSQL "password authentication failed": check `pgpass.conf` |
 | A customer says the quotation link "is not valid" or "has expired" | The quotation was not sent yet, was revised (send the new version's link), or is past its Valid till date (revise it to quote again). Links to the inner server address mean the proxy's forwarded headers are missing (see above) |
 | Website enquiries don't arrive as leads | Check the key in the website matches **Settings → Website** (a new key stops the old one), that the address is right and reachable over HTTPS, and the browser console on the website for a 401/429 answer |

@@ -33,6 +33,7 @@ internal sealed class LeadConfiguration : IEntityTypeConfiguration<Lead>
         builder.HasIndex(x => x.CustomerId);
         builder.HasIndex(x => new { x.CompanyId, x.Mobile });
         builder.HasIndex(x => new { x.CompanyId, x.Status });
+        builder.HasIndex(x => new { x.CompanyId, x.NextFollowUpDate }); // My follow-ups (task 5.4)
         builder.HasIndex(x => x.AssignedToId);
     }
 }

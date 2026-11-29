@@ -45,3 +45,6 @@ backend/src/Mostrar.Api/logs/
 
 # graphify tool output (local knowledge graph, not part of the app)
 graphify-out/
+
+# Release build output (deploy/publish.ps1)
+release/
