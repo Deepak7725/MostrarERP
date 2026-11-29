@@ -1,0 +1,64 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using Mostrar.Application;
+using Mostrar.Application.Authorization;
+using Mostrar.Application.Sales;
+using Mostrar.Domain.Masters;
+using Mostrar.Domain.Sales;
+using Mostrar.Infrastructure.Persistence;
+
+namespace Mostrar.Infrastructure.Sales;
+
+/// <summary>Export for Tally (task 4.5). Rows are limited by each screen's own data scope; nothing is saved or marked.</summary>
+internal sealed class TallyExportService(AppDbContext db, ICurrentPermissions permissions) : ITallyExportService
+{
+    // shortcut: "cash" is decided by the payment mode being named Cash, like Receipts; use a list flag when it exists.
+    private static bool IsCash(string modeName) => string.Equals(modeName, "Cash", StringComparison.OrdinalIgnoreCase);
+
+    public async Task<TallyFile> ExportAsync(TallyExportRequest request, CancellationToken cancellationToken)
+    {
+        TallyXml.Check(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var (from, to) = (request.From, request.To);
+
+        var invoices = await db.Invoices.WithinScope(me, Permissions.Invoices).AsNoTracking().Where(i => !i.IsDeleted)
+            .Where(i => i.Status != InvoiceStatus.Draft && i.Status != InvoiceStatus.Cancelled && i.InvoiceDate >= from && i.InvoiceDate <= to)
+            .OrderBy(i => i.InvoiceDate).ThenBy(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var notes = await db.CreditNotes.WithinScope(me, Permissions.CreditNotes).AsNoTracking().Where(n => !n.IsDeleted)
+            .Where(n => n.Status == CreditNoteStatus.Issued && n.NoteDate >= from && n.NoteDate <= to)
+            .OrderBy(n => n.NoteDate).ThenBy(n => n.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var receipts = await db.Receipts.WithinScope(me, Permissions.Receipts).AsNoTracking().Where(r => !r.IsDeleted)
+            .Where(r => r.Status == ReceiptStatus.Received && r.ReceiptDate >= from && r.ReceiptDate <= to)
+            .OrderBy(r => r.ReceiptDate).ThenBy(r => r.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var customerIds = invoices.Select(i => i.CustomerId).Concat(notes.Select(n => n.CustomerId)).Concat(receipts.Select(r => r.CustomerId)).Distinct().ToList();
+        var customers = await db.Customers.AsNoTracking().Where(c => customerIds.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, c => c.BusinessName, cancellationToken).ConfigureAwait(false);
+        var invoiceNumbers = await db.Invoices.AsNoTracking().Where(i => notes.Select(n => n.InvoiceId).Contains(i.Id))
+            .ToDictionaryAsync(i => i.Id, i => i.Number, cancellationToken).ConfigureAwait(false);
+        var modeIds = receipts.Select(r => r.PaymentModeId).Distinct().ToList();
+        var modes = await db.MasterItems.AsNoTracking().Where(m => m.List == MasterList.PaymentMode && modeIds.Contains(m.Id))
+            .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken).ConfigureAwait(false);
+        var bankIds = receipts.Where(r => r.BankAccountId != null).Select(r => r.BankAccountId!.Value).Distinct().ToList();
+        var banks = await db.BankAccounts.AsNoTracking().Where(b => bankIds.Contains(b.Id))
+            .ToDictionaryAsync(b => b.Id, b => b.BankName, cancellationToken).ConfigureAwait(false);
+
+        var vouchers = new List<TallyVoucher>();
+        vouchers.AddRange(invoices.Select(i => TallyXml.Sale("Sales", i.InvoiceDate, i.Number!, customers[i.CustomerId], $"Invoice {i.Number}",
+            i.Taxable, i.Cgst, i.Sgst, i.Igst, i.RoundOff, i.GrandTotal, request)));
+        vouchers.AddRange(notes.Select(n => TallyXml.Sale("Credit Note", n.NoteDate, n.Number, customers[n.CustomerId],
+            $"Credit note {n.Number} against invoice {invoiceNumbers.GetValueOrDefault(n.InvoiceId)}: {n.Reason}",
+            n.Taxable, n.Cgst, n.Sgst, n.Igst, n.RoundOff, n.GrandTotal, request)));
+        vouchers.AddRange(receipts.Select(r =>
+        {
+            var mode = modes.GetValueOrDefault(r.PaymentModeId, string.Empty);
+            var bank = IsCash(mode) ? request.CashLedger.Trim()
+                : r.BankAccountId is { } id && banks.TryGetValue(id, out var name) ? name : request.CashLedger.Trim();
+            var narration = r.Reference is { Length: > 0 } ? $"Receipt {r.Number} ({mode}, {r.Reference})" : $"Receipt {r.Number} ({mode})";
+            return TallyXml.Receipt(r.ReceiptDate, r.Number, customers[r.CustomerId], narration, bank, r.Amount);
+        }));
+
+        var content = TallyXml.Build(vouchers, [.. customers.Values]);
+        return new TallyFile(string.Create(CultureInfo.InvariantCulture, $"tally-{from:yyyyMMdd}-{to:yyyyMMdd}.xml"), content);
+    }
+}

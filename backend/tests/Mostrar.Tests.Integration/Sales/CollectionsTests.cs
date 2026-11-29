@@ -127,6 +127,16 @@ public class CollectionsTests(DatabasesFixture databases)
         Assert.Equal(2, (await accounts.GetFromJsonAsync<PagedResult<CreditNoteListItemDto>>(Uri($"/api/credit-notes?customerId={customer.Id}")))!.Total);
         Assert.Equal(HttpStatusCode.OK, (await accounts.GetAsync(Uri("/api/credit-notes/export"))).StatusCode);
 
+        // Task 4.5: the Tally file has the two invoices, the issued credit note (not the cancelled one) and the valid receipts, all balanced.
+        var tallyUrl = $"/api/tally/export?from={Today.AddDays(-1):yyyy-MM-dd}&to={Today:yyyy-MM-dd}&salesLedger=Sales&cgstLedger=CGST&sgstLedger=SGST&igstLedger=IGST&roundOffLedger=Round%20Off&cashLedger=Cash";
+        var tally = System.Xml.Linq.XDocument.Parse(await accounts.GetStringAsync(Uri(tallyUrl)));
+        var types = tally.Descendants("VOUCHER").Select(v => (string)v.Attribute("VCHTYPE")!).ToList();
+        Assert.Equal(2, types.Count(t => t == "Sales"));
+        Assert.Equal(1, types.Count(t => t == "Credit Note"));
+        Assert.Contains("Receipt", types);
+        Assert.All(tally.Descendants("VOUCHER"), v => Assert.Equal(0m, v.Elements("ALLLEDGERENTRIES.LIST").Sum(e => decimal.Parse(e.Element("AMOUNT")!.Value, System.Globalization.CultureInfo.InvariantCulture))));
+        Assert.Equal(HttpStatusCode.Forbidden, (await sales.GetAsync(Uri(tallyUrl))).StatusCode);
+
         // Ageing: invoice 1 is made 45 days overdue → 31-60; invoice 2 is not due yet.
         await using (var db = await databases.CreateContextAsync(provider))
         {

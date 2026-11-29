@@ -482,7 +482,7 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 - GST is calculated per line; the invoice total is rounded to the nearest rupee and the difference is shown as round off.
 - A Raised invoice cannot be edited. Corrections are made by cancelling it (any time, as long as no payment is recorded against it; decided 18 Nov 2026) or with a credit note.
 - Payments cannot be allocated beyond an invoice's balance; any excess stays as customer credit.
-- **Export for Tally** (invoices, receipts, credit notes) as Excel or XML **[Confirm]** the format.
+- **Export for Tally** (invoices, receipts, credit notes) as **Tally XML** (vouchers import). *Built in task 4.5 (29 Nov 2026, owner's answers all recommended): button on the Invoices list; a date range (up to a year, default this month); Sales vouchers for Raised / Part paid / Paid invoices, Receipt vouchers for valid receipts, Credit Note vouchers for issued credit notes; ledger-only (no stock items); ledger names (Sales, CGST, SGST, IGST, Round off, Cash) typed on the dialog and remembered in the browser, bank ledger = the receipt's bank name; customers added as Sundry Debtors ledgers; nothing is marked as exported, so a period imported twice doubles in Tally. **[Confirm]** the accountant's test import into Tally (ledger names, voucher types) before go-live.*
 - TDS/TCS is out of scope for v1.
 
 ---

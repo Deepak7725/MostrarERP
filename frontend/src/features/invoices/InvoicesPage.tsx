@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import {
@@ -9,6 +10,7 @@ import { SCREENS, usePermission } from '../auth/permissions'
 import {
   exportInvoices, getInvoices, getInvoiceStatuses, INVOICE_BADGE, INVOICE_STATUSES_KEY, invoiceStatusName, INVOICES_KEY, type InvoiceListItem, type StatusOption,
 } from './invoicesApi'
+import { TallyExportDialog } from './TallyExportDialog'
 import styles from '../quotations/Quotations.module.css'
 
 const FILTERS = { status: '', from: '', to: '' }
@@ -49,6 +51,7 @@ const invoiceColumns = (statuses: StatusOption[] | undefined): Column<InvoiceLis
 /** Invoices (task 4.1, spec §10). Invoices are made from an order ("Make invoice"), so there is no "New" button here. */
 export function InvoicesPage() {
   const canExport = usePermission(SCREENS.invoices, 'export')
+  const [tallyOpen, setTallyOpen] = useState(false)
   const list = useListState('billing.invoices', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
@@ -71,6 +74,7 @@ export function InvoicesPage() {
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
+                {canExport && <Button variant="secondary" size="sm" onClick={() => setTallyOpen(true)}>Export for Tally</Button>}
                 {canExport && <ExportButton onExport={() => exportInvoices(query, exportColumns)} />}
               </>
             }
@@ -111,6 +115,7 @@ export function InvoicesPage() {
           )}
         </CardBody>
       </Card>
+      {tallyOpen && <TallyExportDialog onClose={() => setTallyOpen(false)} />}
     </>
   )
 }

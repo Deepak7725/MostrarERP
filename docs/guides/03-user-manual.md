@@ -1822,6 +1822,43 @@ The cards stack one under another, and the chart and lists follow below them. No
 
 The dashboard has its own row in Settings → Roles & permissions (**Dashboard**, View). Every starting role has it. Which cards a person sees depends on their other rows: take away **Payables**, for example, and the *Payables due this week* card goes too. The Super Admin's switches in System → Feature switches work the same way: switch off *Supplier bills & expenses*, and the Payables and Expenses cards go for everyone.
 
+## 31. Export for Tally
+
+If Mostrar keeps its books in Tally, you do not need to type the sales again. The ERP makes one file with the invoices, receipts and credit notes of a period, and your accountant imports it into Tally.
+
+**Who can use it:** anyone with **Export** on the Invoices row (the Owner and Accounts at the start).
+
+### Making the file
+
+1. Open **Invoices** and click **Export for Tally**.
+2. Choose **From** and **To** (it starts with this month). One year at most.
+3. Check the six **ledger names**. They must be spelled exactly as in your Tally: *Sales*, *Output CGST*, *Output SGST*, *Output IGST*, *Round Off* and *Cash* are the usual ones. Your accountant corrects them once; the screen remembers them on this computer.
+
+![Export for Tally on a phone](images/tally-1-dialog.jpg)
+
+4. Click **Download Tally file**. You get a file like `tally-20261101-20261130.xml`.
+
+### What is in the file
+
+| In the ERP | In Tally |
+|---|---|
+| Raised, Part paid and Paid invoices | **Sales** vouchers: the customer owes the total; Sales, CGST, SGST or IGST and Round off are credited |
+| Receipts that are still valid (advances and payments) | **Receipt** vouchers: the bank or Cash is debited, the customer is credited |
+| Credit notes that are issued | **Credit Note** vouchers: the Sales voucher turned round |
+
+- Drafts, cancelled invoices, cancelled receipts and cancelled credit notes are **left out**.
+- A receipt paid in **Cash** uses your Cash ledger. A bank receipt uses the **bank name** of the account chosen on the receipt, so the ledger in Tally should have that same name.
+- Each customer is added to Tally as a ledger under **Sundry Debtors** (Tally says "already exists" for the ones it has, and carries on).
+- You see only the records your own data scope allows, as on the lists.
+
+### Importing in Tally
+
+In Tally, open the company, then **Import → Data → Vouchers** (or **Gateway of Tally → Import Data**) and choose the file. Tally shows how many vouchers were created and lists any it refused, usually because a ledger name does not match.
+
+> Importing the same dates twice creates the vouchers twice. The ERP does not remember what it exported, so import each period once.
+
+**Not included:** supplier bills, supplier payments and expenses, stock items, TDS/TCS.
+
 ## Coming next (added here as each task is built)
 
 | Task | What you will be able to do |

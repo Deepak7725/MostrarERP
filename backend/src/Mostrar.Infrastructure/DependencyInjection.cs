@@ -159,6 +159,7 @@ public static class DependencyInjection
         services.AddScoped<IGlobalSearchProvider, Sales.ReceiptSearchProvider>();
         // Invoices (task 4.1): GST tax invoices from orders.
         services.AddScoped<Application.Sales.IInvoiceService, Sales.InvoiceService>();
+        services.AddScoped<Application.Sales.ITallyExportService, Sales.TallyExportService>();
         services.AddScoped<Application.Records.IRecordType, Sales.InvoiceRecordType>();
         services.AddScoped<IGlobalSearchProvider, Sales.InvoiceSearchProvider>();
         // Collections (task 4.2): credit notes, outstanding with ageing, payment reminders.
