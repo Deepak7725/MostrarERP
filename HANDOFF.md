@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Last updated | 29 Nov 2026, task 5.5 go-live pack written |
-| Next task | **None left to build.** 5.5 stays open until Mostrar signs off: run the checklist in `docs/guides/04-go-live.md` with them (real data, training, switch-over on the 1st of a month). Waiting on Mostrar: hosting/server choice (then Part A of the installation guide), real customer and price lists, open orders and opening outstanding sheets (their import is still to build once the sheets arrive), the prop list, the accountant's Tally test import. Model for fixes found during sign-off: Sonnet 5.5 (Opus 5.5 for money, tax, stock, 3D or security). |
+| Next task | **D.10 Arched showcases** (docs/04-build-plan.md, decided 29 Nov 2026; model Opus 5.5, 3D). After it: 5.5 stays open until Mostrar signs off (docs/guides/04-go-live.md). Test site https://mostrar-erp-test.onrender.com holds the CMR demo SD/0002 Rev B + QT/0002; uploaded .glb models and backdrops vanish when Render sleeps (re-upload before a demo; Auto-Deploy is off). Waiting on Mostrar: hosting choice, real customer and price lists, open orders and outstanding sheets, prop list, Tally test import. |
 | Start a new chat with | Open Claude Code in `E:\ClaudeWorkspace\MostrarERP`, then say: *"Read HANDOFF.md and CLAUDE.md, then start the next task in docs/04-build-plan.md. Explain it first and ask me your doubts."* |
 
 ---
