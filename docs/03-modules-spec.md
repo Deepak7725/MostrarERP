@@ -515,6 +515,8 @@ Built in task 4.4 (decided 29 Nov 2026, all the recommended answers): there is *
 
 The Salesperson sees reports filtered to their own data. Owner-only reports need "See cost".
 
+Built in task 5.2 (decided 29 Nov 2026, all the recommended answers): one **Reports** page with a report drop-down grouped by area, From/To dates (default this month) where the report has dates, Excel (Export right) and Print (browser print, Save as PDF; Print right). A report is listed only for a person who can View the screens it reads, and its numbers use those screens' data scope; **cost reports** (Purchase register, Supplier-wise purchases, Order profitability, Customer-wise sales and margin) also need "See cost". Sales are before GST; credit notes are taken off only in the GST reports (Sales register shows them as minus rows; B2B = customer has a GSTIN; HSN summary nets them). Purchase reports come from purchase orders (Draft, Pending approval, Cancelled left out). Follow-up compliance counts open leads against Next follow-up plus calls, visits and WhatsApps logged in Activity. Profitability = order value before GST against material issued to its job cards net of returns. Outstanding and Payables ageing reuse the screens' services.
+
 ---
 
 ## 12. Website Showcase: DROPPED

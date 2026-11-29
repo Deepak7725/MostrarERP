@@ -175,6 +175,7 @@ public static class DependencyInjection
 
         // Dashboard (task 4.4).
         services.AddScoped<Application.Dashboard.IDashboardService, Dashboard.DashboardService>();
+        services.AddScoped<Application.Reports.IReportService, Reports.ReportService>();
 
         // Job cards (task 2.3).
         services.AddScoped<Application.Production.IJobCardService, Production.JobCardService>();

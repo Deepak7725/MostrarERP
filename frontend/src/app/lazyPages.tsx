@@ -406,6 +406,10 @@ export const CreditNotesRoute = () => wrap(<CreditNotes />)
 export const CreditNoteRoute = () => wrap(<CreditNotePage />)
 export const OutstandingRoute = () => wrap(<Outstanding />)
 
+/** Reports (task 5.2). */
+const Reports = lazy(() => import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
+export const ReportsRoute = () => wrap(<Reports />)
+
 /** Payables and expenses (task 4.3): each page loaded when opened. */
 const SupplierBills = lazy(() => import('../features/payables/SupplierBillsPage').then((m) => ({ default: m.SupplierBillsPage })))
 const SupplierBillPage = lazy(() => import('../features/payables/SupplierBillPage').then((m) => ({ default: m.SupplierBillPage })))

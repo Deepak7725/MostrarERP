@@ -1907,6 +1907,66 @@ The invoice print also shows the numbers of the order's dispatched challans.
 
 An order is **Closed** by itself when everything on it is invoiced, all its invoices are **Paid**, and it is dispatched (and installed, if installation is required). The order opens again (back to Dispatched or Installed) if that stops being true, for example when the Owner cancels a receipt.
 
+## 33. Reports
+
+Reports turn what is already in the ERP into tables you can read, download as Excel or print. Open **Reports** in the menu.
+
+**Who can use it:** anyone with **View** on the Reports row. A report is listed only if you can open the screens it reads, and its numbers cover only the records your data scope allows. A Salesperson sees reports about their own leads, quotations, orders and invoices; the cost reports are shown only to people who can **see cost** (the Owner).
+
+### Reading a report
+
+1. Click the **Report** box and choose one. They are grouped by area: **CRM, Sales, Production, Stock & purchase, Finance** and **Owner only**.
+2. Reports that work on dates show **From** and **To** (they start with this month). Reports that describe "today" (Pending orders, Stock summary, Outstanding and ageing and similar) have no dates. **Stock ledger** also has a **Material** box.
+3. The table shows the rows and, where it makes sense, a **Total** row in bold. On screen the first 500 rows are drawn; the Excel file always has all of them.
+
+![Choosing a report](images/reports-1-choose.png)
+
+4. **Excel** downloads the same table (needs **Export** on Reports). **Print** opens the browser's print box: choose a printer, or **Save as PDF** (needs **Print** on Reports).
+
+![The sales register](images/reports-2-sales-register.png)
+
+### The reports
+
+| Area | Report | What it shows |
+|---|---|---|
+| CRM | Leads by source | Leads made in the dates by source: won, lost, still open |
+| | Lead conversion | Leads per month and the conversion % |
+| | Lost reasons | Leads marked Lost, by reason |
+| | Follow-up compliance | Per salesperson: open leads, overdue, due today, calls/visits/WhatsApps logged in the dates |
+| | Salesperson performance | Per salesperson: leads, quotations, orders, sales, money collected |
+| Sales | Quotation register | Quotations made in the dates (revised older versions left out) |
+| | Order register | Orders made in the dates (cancelled left out) |
+| | Pending orders | Orders still going, days late, billed and left to bill |
+| | Delivery performance | Promised date against the day the last challan left |
+| Production | Job cards by stage | Open job cards by the stage they are in, with how many are late |
+| | Delay report | Job cards past their target date, not yet packed |
+| | Average days per stage | Days taken against days planned, per stage |
+| Stock & purchase | Stock summary | Every active material, on hand today (cost and value need See cost) |
+| | Stock ledger | Every movement in the dates, for one material or all |
+| | Low stock | Materials at or below their minimum |
+| | Material consumption per order | Material issued to each order's job cards, net of returns |
+| | Purchase register | Purchase orders placed in the dates (needs See cost) |
+| | Supplier-wise purchases | The same, added up per supplier (needs See cost) |
+| Finance | Sales register | Raised invoices and credit notes (in minus) with B2B/B2C, GSTIN and the GST split, for GSTR-1 |
+| | GST summary: B2B and B2C | The register added up by type |
+| | GST summary: HSN | Sales by HSN/SAC and GST rate, credit notes taken off |
+| | Outstanding and ageing | Same figures as the Outstanding screen |
+| | Collections | Payments received in the dates |
+| | Payables | Same figures as the Payables screen |
+| | Expenses | Expenses in the dates |
+| Owner only | Order profitability | Per order: value before GST, material cost, margin and margin % |
+| | Customer-wise sales and margin | The same added up per customer |
+
+### Good to know
+
+- **Money:** sales are shown **before GST** unless a column says otherwise. Credit notes are *not* taken off the order or sales figures, only in the GST reports.
+- **Profitability:** cost is the material issued to the order's job cards minus what was returned, at the stock's average cost. Labour and overheads are not included.
+- **Purchase reports** are made from purchase orders (Draft, Pending approval and Cancelled left out). Supplier bills are in the **Payables** report.
+- **Follow-up compliance:** Mostrar has no separate follow-up records, so this counts open leads against their Next follow-up date, plus the calls, visits and WhatsApps written in Activity.
+- A report with more than 10,000 rows (only the Stock ledger can get there) asks you to choose a shorter period or one material.
+
+![A report on a phone](images/reports-4-phone.png)
+
 ## Coming next (added here as each task is built)
 
 | Task | What you will be able to do |
