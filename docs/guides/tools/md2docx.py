@@ -24,11 +24,13 @@ DOCS = [
     ("01-installation-guide.md", "Installation guide"),
     ("02-developer-setup.md", "Developer setup"),
     ("03-user-manual.md", "User manual"),
+    ("04-go-live.md", "Go-live pack"),
 ]
 LINK_NAMES = {
     "01-installation-guide.md": "“Installation guide”",
     "02-developer-setup.md": "the guide “Developer setup”",
     "03-user-manual.md": "the “User manual”",
+    "04-go-live.md": "the “Go-live pack”",
 }
 
 NAVY = RGBColor(0x1C, 0x26, 0x38)

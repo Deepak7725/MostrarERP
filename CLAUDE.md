@@ -8,7 +8,7 @@ One web app (CRM + ERP) for Mostrar Pack, a jewellery-display and packaging make
 | Doc | Use it for |
 |---|---|
 | [HANDOFF.md](HANDOFF.md) | **Start here in every new chat:** where the build is, decisions already made, how the owner wants to work, known pitfalls |
-| [docs/guides/](docs/guides/) | 01 Installation guide (first-time setup on the server), 02 Developer setup, 03 User manual, with screenshots. **Update them in every task.** |
+| [docs/guides/](docs/guides/) | 01 Installation guide (first-time setup on the server), 02 Developer setup, 03 User manual, with screenshots, 04 Go-live pack (sign-off checklist, training sheets, switch-over plan). **Update them in every task.** |
 | [docs/01-project-brief.md](docs/01-project-brief.md) | Goals, users, scope, tech decisions, phases |
 | [docs/02-process-map.md](docs/02-process-map.md) | The flow, every status, alerts, who does what |
 | [docs/03-modules-spec.md](docs/03-modules-spec.md) | Screens, fields and rules per module. **This is the build reference.** |

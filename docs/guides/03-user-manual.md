@@ -4,9 +4,9 @@
 |---|---|
 | Who this is for | Mostrar's staff: Owner, Salesperson, Accounts |
 | Version | Grows with every build task. Each finished task adds its screens here. |
-| Last updated | 20 Nov 2026 (after task 1.2) |
+| Last updated | 29 Nov 2026 (after task 5.5) |
 
-> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles, document numbering, tax (GST rates, HSN/SAC codes, rounding) and the drop-down lists, workflow, templates and alert rules, our team's System pages (audit log, errors, feature switches, info), the top-bar search, lists with column choice and Excel export, **Leads** (chapter 12), **My follow-ups** (chapter 13), **Customers** (chapter 14), **Products** (chapter 15), **Quotations** (chapter 16), **Data import** (chapter 34), and the app's layout, menu, light and dark mode and phone view. The other business modules (orders, job cards, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
+> **What works today:** every module in this manual, chapters 1 to 34. For the move from the Excel sheets (sign-off checklist, training sheets per role, switch-over day) see the [Go-live pack](04-go-live.md).
 
 ---
 
