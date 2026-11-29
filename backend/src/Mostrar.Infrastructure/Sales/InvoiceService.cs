@@ -254,6 +254,7 @@ internal sealed class InvoiceService(
             activity.Add(Invoice.RecordKey, id, ActivityKind.StatusChange, $"{names["Draft"]} → {names[invoice.Status.ToString()]}"
                 + (invoice.AdvanceAdjusted > 0 ? $" (advance ₹{Money(invoice.AdvanceAdjusted)} adjusted)" : string.Empty));
             activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Invoice {number} of ₹{Money(invoice.GrandTotal)} raised.");
+            await OrderProgress.FollowAsync(db, activity, order.Id, "money", cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -286,6 +287,7 @@ internal sealed class InvoiceService(
         activity.Add(Invoice.RecordKey, id, ActivityKind.StatusChange, $"{names[from.ToString()]} → {names[invoice.Status.ToString()]} ({reason})"
             + (released > 0 ? $"; advance ₹{Money(released)} back on the order" : string.Empty));
         activity.Add(SalesOrder.RecordKey, invoice.SalesOrderId, ActivityKind.Note, $"Invoice {invoice.Number} cancelled ({reason}).");
+        await OrderProgress.FollowAsync(db, activity, invoice.SalesOrderId, "money", cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
@@ -328,6 +330,7 @@ internal sealed class InvoiceService(
             DomainRules.Apply(() => invoice.AddPaid(request.Amount));
             activity.Add(Invoice.RecordKey, id, ActivityKind.Note, $"Customer credit ₹{Money(request.Amount)} used."
                 + (from != invoice.Status ? $" {names[from.ToString()]} → {names[invoice.Status.ToString()]}." : string.Empty));
+            await OrderProgress.FollowAsync(db, activity, invoice.SalesOrderId, "money", cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         }

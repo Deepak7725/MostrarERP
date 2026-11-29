@@ -133,6 +133,13 @@ public class JobCard : BranchEntity, IAssignable
         stages[current].SetNote("Rework: " + text);
     }
 
+    /// <summary>Packed → Done: its delivery challan is dispatched (task 5.1).</summary>
+    public void MarkDispatched()
+    {
+        Expect("be dispatched", JobCardStatus.Packed);
+        Status = JobCardStatus.Done;
+    }
+
     /// <summary>The Owner moves a started job back to an earlier stage (spec §7), with a note.</summary>
     public void MoveBack(IReadOnlyList<JobCardStage> stages, int toIndex, DateTime nowUtc, string note)
     {

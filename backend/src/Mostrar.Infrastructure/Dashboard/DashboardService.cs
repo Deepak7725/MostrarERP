@@ -40,7 +40,7 @@ internal sealed class DashboardService(
     private static readonly QuotationStatus[] InPlay = [QuotationStatus.Draft, QuotationStatus.PendingApproval, QuotationStatus.Sent, QuotationStatus.Approved];
 
     private static readonly SalesOrderStatus[] Going =
-        [SalesOrderStatus.Confirmed, SalesOrderStatus.InProduction, SalesOrderStatus.Ready, SalesOrderStatus.Dispatched, SalesOrderStatus.OnHold];
+        [SalesOrderStatus.Confirmed, SalesOrderStatus.InProduction, SalesOrderStatus.Ready, SalesOrderStatus.Dispatched, SalesOrderStatus.Installed, SalesOrderStatus.OnHold];
 
     private static readonly InvoiceStatus[] Raised = [InvoiceStatus.Raised, InvoiceStatus.PartPaid, InvoiceStatus.Paid];
 
@@ -131,7 +131,7 @@ internal sealed class DashboardService(
             var lines = await (
                     from l in db.SalesOrderLines.AsNoTracking()
                     join o in scoped on l.SalesOrderId equals o.Id
-                    where o.Status == SalesOrderStatus.Ready || o.Status == SalesOrderStatus.Dispatched
+                    where o.Status == SalesOrderStatus.Ready || o.Status == SalesOrderStatus.Dispatched || o.Status == SalesOrderStatus.Installed
                     select new { l.Id, l.SalesOrderId, l.Quantity })
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
             var billed = await InvoiceBalances.BilledAsync(db, [.. lines.Select(l => l.Id)], null, cancellationToken).ConfigureAwait(false);

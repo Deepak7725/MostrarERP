@@ -13,6 +13,7 @@ import { recordKey } from '../../shared/records/recordsApi'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { createInvoice, INVOICES_KEY } from '../invoices/invoicesApi'
+import { DispatchPanel } from '../dispatch/DispatchPanel'
 import { InvoicesPanel } from '../invoices/InvoicesPage'
 import { JobCardsPanel } from '../job-cards/JobCardsPanel'
 import { ReceiveDialog } from '../receipts/ReceiptDialogs'
@@ -43,6 +44,7 @@ export function OrderPage() {
   const canSeeJobCards = usePermission(SCREENS.jobCards, 'view')
   const canMakeJobCard = usePermission(SCREENS.jobCards, 'create')
   const canSeeInvoices = usePermission(SCREENS.invoices, 'view')
+  const canSeeDispatch = usePermission(SCREENS.dispatch, 'view')
   const [invoicing, setInvoicing] = useState(false)
   const navigate = useNavigate()
   const { data: o, isError } = useQuery({ queryKey: orderKey(id), queryFn: ({ signal }) => getOrder(id, signal) })
@@ -151,6 +153,7 @@ export function OrderPage() {
                     {canSeeJobCards && <TabsTrigger value="job-cards">Job cards</TabsTrigger>}
                     {canSeeReceipts && <TabsTrigger value="receipts">Receipts</TabsTrigger>}
                     {canSeeInvoices && <TabsTrigger value="invoices">Invoices</TabsTrigger>}
+                    {canSeeDispatch && <TabsTrigger value="dispatch">Dispatch</TabsTrigger>}
                     <TabsTrigger value="activity">Activity</TabsTrigger>
                     <TabsTrigger value="files">Attachments</TabsTrigger>
                   </TabsList>
@@ -183,6 +186,11 @@ export function OrderPage() {
                   {canSeeInvoices && (
                     <TabsContent value="invoices">
                       <InvoicesPanel orderId={o.id} />
+                    </TabsContent>
+                  )}
+                  {canSeeDispatch && (
+                    <TabsContent value="dispatch">
+                      <DispatchPanel orderId={o.id} />
                     </TabsContent>
                   )}
                   <TabsContent value="activity">

@@ -188,6 +188,7 @@ internal sealed class CreditNoteService(
             activity.Add(CreditNote.RecordKey, note.Id, ActivityKind.Note, $"Issued against invoice {invoice.Number} ({note.Reason}).");
             activity.Add(Invoice.RecordKey, invoice.Id, ActivityKind.Note, $"Credit note {number} of ₹{Money(note.GrandTotal)} ({note.Reason})."
                 + (credit > 0 ? $" ₹{Money(credit)} kept as customer credit." : string.Empty));
+            await OrderProgress.FollowAsync(db, activity, invoice.SalesOrderId, "money", cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -224,6 +225,7 @@ internal sealed class CreditNoteService(
         DomainRules.Apply(() => note.Cancel(reason, invoices[note.InvoiceId]));
         activity.Add(CreditNote.RecordKey, id, ActivityKind.StatusChange, $"Issued → Cancelled ({reason})");
         activity.Add(Invoice.RecordKey, note.InvoiceId, ActivityKind.Note, $"Credit note {note.Number} cancelled ({reason}).");
+        await OrderProgress.FollowAsync(db, activity, invoices.Values.Select(i => i.SalesOrderId), "money", cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }

@@ -379,6 +379,17 @@ export const GoodsReceiptRoute = () => wrap(<GoodsReceiptPage />)
 export const GoodsReceiptFormRoute = () => wrap(<GoodsReceiptForm />)
 export const PurchaseOrderFormRoute = () => wrap(<PurchaseOrderForm />)
 
+/** Dispatch (task 5.1): challans and installations, each loaded when opened. */
+const Dispatch = lazy(() => import('../features/dispatch/DispatchPage').then((m) => ({ default: m.DispatchPage })))
+const ChallanPage = lazy(() => import('../features/dispatch/ChallanPage').then((m) => ({ default: m.ChallanPage })))
+const ChallanFormPage = lazy(() => import('../features/dispatch/ChallanFormPage').then((m) => ({ default: m.ChallanFormPage })))
+const InstallationPage = lazy(() => import('../features/dispatch/InstallationPage').then((m) => ({ default: m.InstallationPage })))
+
+export const DispatchRoute = () => wrap(<Dispatch />)
+export const ChallanRoute = () => wrap(<ChallanPage />)
+export const ChallanFormRoute = () => wrap(<ChallanFormPage />)
+export const InstallationRoute = () => wrap(<InstallationPage />)
+
 /** Invoices (task 4.1): list and one invoice (made from an order), each loaded when opened. */
 const Invoices = lazy(() => import('../features/invoices/InvoicesPage').then((m) => ({ default: m.InvoicesPage })))
 const InvoicePage = lazy(() => import('../features/invoices/InvoicePage').then((m) => ({ default: m.InvoicePage })))

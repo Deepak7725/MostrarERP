@@ -87,6 +87,8 @@ public enum StatusRecord
     PurchaseOrder = 6,
     Invoice = 7,
     ShopDesign = 8,
+    Challan = 9,
+    Installation = 10,
 }
 
 /// <summary>
@@ -107,6 +109,8 @@ public static class Statuses
         (StatusRecord.PurchaseOrder, "Purchase order"),
         (StatusRecord.Invoice, "Invoice"),
         (StatusRecord.ShopDesign, "Shop design"),
+        (StatusRecord.Challan, "Delivery challan"),
+        (StatusRecord.Installation, "Installation"),
     ];
 
     public static IReadOnlyList<Status> All { get; } =
@@ -162,6 +166,11 @@ public static class Statuses
         new(StatusRecord.ShopDesign, "Superseded", "Superseded"),
         new(StatusRecord.ShopDesign, "ShownToCustomer", "Shown to customer"), // task D.6
         new(StatusRecord.ShopDesign, "Quoted", "Quoted"), // task D.7
+        new(StatusRecord.Challan, "Ready", "Ready"), // task 5.1
+        new(StatusRecord.Challan, "Dispatched", "Dispatched"),
+        new(StatusRecord.Challan, "Delivered", "Delivered"),
+        new(StatusRecord.Installation, "Planned", "Planned"),
+        new(StatusRecord.Installation, "Done", "Done"),
     ];
 
     public static IEnumerable<Status> Of(StatusRecord record) => All.Where(s => s.Record == record);

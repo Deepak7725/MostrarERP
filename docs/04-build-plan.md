@@ -141,7 +141,7 @@ Goal: GST invoicing, collections and the owner's dashboard.
 | [x] | 4.4 | **Dashboards**: Owner, Salesperson and Accounts. *Built 29 Nov 2026: one page whose cards follow each person's rights and data scope; sales = raised invoices before GST; chart of the last 6 months; this week = today + 6 days; every card opens its list already filtered.* | Spec §11 | 4.2 | M | Each role sees its own dashboard; the numbers match the underlying lists |
 | [x] | 4.5 | **Tally export** **[Confirm format]**. *Built 29 Nov 2026 as Tally XML (Sales, Receipt and Credit Note vouchers for a date range, ledger names typed on the dialog); the accountant's test import into Tally is still to be done.* | Spec §10 | 4.2 | S | Mostrar's accountant imports a test file into Tally successfully |
 
-**Phase 4 exit check:** a full cycle from order → invoice → payment, with correct outstanding and dashboard figures.
+**Phase 4 exit check:** a full cycle from order → invoice → payment, with correct outstanding and dashboard figures. *Passed 29 Nov 2026 (task 5.1): `Sales/DispatchTests` runs order → job cards → challans → installation → invoice → payment → Closed on both databases.*
 
 ---
 
@@ -149,7 +149,7 @@ Goal: GST invoicing, collections and the owner's dashboard.
 
 | ✓ | ID | Task | Spec | Needs | Size | Done when |
 |---|---|---|---|---|---|---|
-| [ ] | 5.1 | **Dispatch & installation**: challan with packages and transport, print; installation with photos and sign-off; order status updates | Spec §9 | Phase 2 | M | Dispatch → Delivered → Installed moves the order status; the challan prints |
+| [x] | 5.1 | **Dispatch & installation**: challan with packages and transport, print; installation with photos and sign-off; order status updates | Spec §9 | Phase 2 | M | Dispatch → Delivered → Installed moves the order status; the challan prints |
 | [ ] | 5.2 | **Reports**: all reports in spec §11, with filters and Excel/PDF; owner-only profitability | Spec §11 | Phases 1–4 | L | Each report matches a hand-checked sample; a Salesperson sees only their own data |
 | [ ] | 5.3 | **Data import**: Excel templates and import screens for customers, products, materials, opening stock, open orders and opening outstanding; a validation report before saving | Brief §11 | Phases 1–4 | M | Mostrar's real customer list and price list import with zero errors |
 | [ ] | 5.4 | **Hardening**: security review (permissions on every endpoint, file access, rate limits), database indexes for slow lists, backup and restore scripts for **both** databases, deployment guide | CLAUDE.md | All | M | No endpoint is missing a permission check; restore from backup is tested on both databases; the guide is followed on a clean server |

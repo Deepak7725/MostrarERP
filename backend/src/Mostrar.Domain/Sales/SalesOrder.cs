@@ -185,6 +185,38 @@ public class SalesOrder : BranchEntity, IAssignable
         return changed;
     }
 
+    /// <summary>
+    /// Follows dispatch, installation and money (spec §6, task 5.1): a Ready order whose job cards are all dispatched becomes
+    /// Dispatched (Installed when its installation is already done); a Dispatched order with Installation required becomes Installed
+    /// when the installation is done; the last of these becomes Closed once everything is invoiced and paid, and goes back if that
+    /// stops being true (for example a receipt is cancelled). Returns true when the status changed.
+    /// </summary>
+    public bool FollowDelivery(bool allJobsDispatched, bool installed, bool settled)
+    {
+        var from = Status;
+        var last = InstallationRequired ? SalesOrderStatus.Installed : SalesOrderStatus.Dispatched;
+        if (Status == SalesOrderStatus.Ready && allJobsDispatched)
+        {
+            Status = SalesOrderStatus.Dispatched;
+        }
+
+        if (Status == SalesOrderStatus.Dispatched && InstallationRequired && installed)
+        {
+            Status = SalesOrderStatus.Installed;
+        }
+
+        if (Status == last && settled)
+        {
+            Status = SalesOrderStatus.Closed;
+        }
+        else if (Status == SalesOrderStatus.Closed && !settled)
+        {
+            Status = last;
+        }
+
+        return from != Status;
+    }
+
     public void Cancel(string reason)
     {
         EnsureOpen("be cancelled");

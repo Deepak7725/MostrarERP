@@ -23,8 +23,8 @@ public sealed record DashboardQuotesDto(int WaitingApproval, IReadOnlyList<Dashb
 
 /// <summary>
 /// Orders screen: <see cref="Late"/> and <see cref="DueThisWeek"/> are the Orders list's "late" and "week" filters;
-/// <see cref="ByStatus"/> counts the orders that are still going (Confirmed to Dispatched, and On hold).
-/// <see cref="NotInvoiced"/> (also needs the Invoices screen): Ready or Dispatched orders with quantity still to bill.
+/// <see cref="ByStatus"/> counts the orders that are still going (Confirmed to Installed, and On hold).
+/// <see cref="NotInvoiced"/> (also needs the Invoices screen): Ready, Dispatched or Installed orders with quantity still to bill.
 /// </summary>
 public sealed record DashboardOrdersDto(int InProduction, int Late, int DueThisWeek, IReadOnlyList<DashboardSliceDto> ByStatus, int? NotInvoiced);
 

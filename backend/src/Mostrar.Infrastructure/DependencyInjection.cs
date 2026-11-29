@@ -167,6 +167,12 @@ public static class DependencyInjection
         services.AddScoped<Application.Records.IRecordType, Sales.CreditNoteRecordType>();
         services.AddScoped<Application.Sales.IOutstandingService, Sales.OutstandingService>();
 
+        // Dispatch & installation (task 5.1).
+        services.AddScoped<Application.Dispatch.IChallanService, Dispatch.ChallanService>();
+        services.AddScoped<Application.Dispatch.IInstallationService, Dispatch.InstallationService>();
+        services.AddScoped<Application.Records.IRecordType, Dispatch.ChallanRecordType>();
+        services.AddScoped<Application.Records.IRecordType, Dispatch.InstallationRecordType>();
+
         // Dashboard (task 4.4).
         services.AddScoped<Application.Dashboard.IDashboardService, Dashboard.DashboardService>();
 

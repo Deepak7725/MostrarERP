@@ -24,6 +24,9 @@ internal static class InvoiceDocuments
                 .Select(s => new { s.Name, s.AddressLine1, s.AddressLine2, s.City, s.PinCode, s.StateCode }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             : null;
 
+        // Task 5.1: the order's dispatched challans.
+        var challans = await db.DeliveryChallans.AsNoTracking().Where(c => c.SalesOrderId == inv.SalesOrderId && c.Status != Domain.Dispatch.ChallanStatus.Ready)
+            .OrderBy(c => c.Id).Select(c => c.Number).ToListAsync(cancellationToken).ConfigureAwait(false);
         var inter = dto.Totals.IsInterState;
         var (totals, hsn) = TaxBlocks(inter, dto.Lines.Select(l => (l.HsnCode, l.GstPercent, l.Taxable, l.Gst)).ToList(), dto.Totals.RoundOff);
 
@@ -49,6 +52,7 @@ internal static class InvoiceDocuments
             [
                 ("Invoice date", Pdf.Date(dto.InvoiceDate)),
                 ("Sales order", dto.OrderNumber),
+                .. challans.Count == 0 ? Array.Empty<(string, string)>() : [("Challan", string.Join(", ", challans))],
                 ("Place of supply", StateLabel(dto.PlaceOfSupply)),
                 ("Reverse charge", "No"),
             ],
@@ -128,7 +132,7 @@ internal static class InvoiceDocuments
     }
 
     /// <summary>Seller block (branch GSTIN wins), bill-to block and the company images.</summary>
-    private static async Task<(Company Company, PrintBlock Seller, PrintBlock BillTo, Dictionary<CompanyImageKind, byte[]> Images)> PartiesAsync(
+    internal static async Task<(Company Company, PrintBlock Seller, PrintBlock BillTo, Dictionary<CompanyImageKind, byte[]> Images)> PartiesAsync(
         AppDbContext db, long companyId, long? branchId, long customerId, CancellationToken cancellationToken)
     {
         var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == companyId, cancellationToken).ConfigureAwait(false);

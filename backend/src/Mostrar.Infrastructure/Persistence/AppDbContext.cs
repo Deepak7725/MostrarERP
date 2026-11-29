@@ -161,6 +161,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Domain.Production.JobCardStage> JobCardStages => Set<Domain.Production.JobCardStage>();
 
+    public DbSet<Domain.Dispatch.DeliveryChallan> DeliveryChallans => Set<Domain.Dispatch.DeliveryChallan>();
+
+    public DbSet<Domain.Dispatch.DeliveryChallanJob> DeliveryChallanJobs => Set<Domain.Dispatch.DeliveryChallanJob>();
+
+    public DbSet<Domain.Dispatch.DeliveryChallanPackage> DeliveryChallanPackages => Set<Domain.Dispatch.DeliveryChallanPackage>();
+
+    public DbSet<Domain.Dispatch.Installation> Installations => Set<Domain.Dispatch.Installation>();
+
     public DbSet<Domain.Design.PaletteColour> PaletteColours => Set<Domain.Design.PaletteColour>();
 
     public DbSet<Domain.Design.DesignTheme> DesignThemes => Set<Domain.Design.DesignTheme>();

@@ -304,6 +304,7 @@ internal sealed class ReceiptService(
             var credit = request.Amount - allocated;
             activity.Add(Customer.RecordKey, customer.Id, ActivityKind.Note, $"Receipt {receipt.Number}: ₹{Money(receipt.Amount)} received by {mode}."
                 + (credit > 0 ? $" ₹{Money(credit)} kept as customer credit." : string.Empty));
+            await OrderProgress.FollowAsync(db, activity, wanted.Select(w => invoices[w.a.InvoiceId].SalesOrderId), "money", cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -382,6 +383,7 @@ internal sealed class ReceiptService(
             activity.Add(Customer.RecordKey, receipt.CustomerId, ActivityKind.Note, note);
         }
 
+        await OrderProgress.FollowAsync(db, activity, invoices.Select(i => i.SalesOrderId), "money", cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }

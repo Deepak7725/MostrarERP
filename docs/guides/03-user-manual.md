@@ -1170,6 +1170,7 @@ The lines and totals are copied from the quotation and do not change afterwards.
 - **Lines** tab: the items, charges and totals copied from the quotation. **Design** tab: the approved design revision, if any (designs are kept on the quotation). **Activity** records every step by itself; **Attachments** keeps photos or PDFs.
 - **Edit** changes the promised delivery date, installation, notes and (for people who see everyone's orders) the salesperson. **Hold** pauses an order (Confirmed, In production or Ready); while it is on hold its jobs cannot move on the Production board. **Resume** puts it back in the status it was held from. An order whose production has started can no longer be edited or cancelled.
 - The status follows the job cards by itself: the first job started makes the order **In production**; when every job card is **Packed** it becomes **Ready** (and back to In production if the Owner moves a job back).
+- After that, dispatch, installation and money move it on: **Dispatched** when every job card has gone on a dispatched challan, **Installed** when the installation visit is done, and **Closed** when it is fully invoiced and paid. The **Dispatch** tab is described in chapter 32.
 - **Cancel order** asks for a reason, which stays on the order. If money has been received on the order, it also asks what happens to it (see chapter 20). A cancelled order cannot be changed.
 - **Receive payment** and the **Receipts** tab are described in chapter 20.
 - **Make invoice** and the **Invoices** tab are described in chapter 27. An order with a raised invoice cannot be cancelled until its invoices are cancelled.
@@ -1788,9 +1789,9 @@ The cards come in three rows:
 |---|---|
 | **Sales** | Follow-ups today (and how many are overdue), Open leads (and how many are new this month), Quotes waiting for approval (and the value of all open quotes), Sales this month (and last month) |
 | **Production** | Orders in production, Late orders (promised date passed, not yet sent), Deliveries due this week, Late jobs (on the production board) |
-| **Money** | Outstanding (and how much is overdue), Overdue invoices, Collections this month, Not yet invoiced (Ready or Dispatched orders with something still to bill), Payables due this week, Expenses this month, Low stock |
+| **Money** | Outstanding (and how much is overdue), Overdue invoices, Collections this month, Not yet invoiced (Ready, Dispatched or Installed orders with something still to bill), Payables due this week, Expenses this month, Low stock |
 
-**Click any card** to open the list behind it, already filtered the same way. For example *Late orders* opens Orders with the "Late" filter, and *Overdue invoices* opens Outstanding with **Overdue only** ticked. The number on the card and the list always agree. (One exception: *Not yet invoiced* opens Orders filtered to **Ready**, because the list has one status filter. Dispatched orders still to bill are counted on the card, so check them under the Dispatched filter.)
+**Click any card** to open the list behind it, already filtered the same way. For example *Late orders* opens Orders with the "Late" filter, and *Overdue invoices* opens Outstanding with **Overdue only** ticked. The number on the card and the list always agree. (One exception: *Not yet invoiced* opens Orders filtered to **Ready**, because the list has one status filter. Dispatched and Installed orders still to bill are counted on the card, so check them under those filters.)
 
 How the numbers are counted:
 
@@ -1858,6 +1859,53 @@ In Tally, open the company, then **Import → Data → Vouchers** (or **Gateway 
 > Importing the same dates twice creates the vouchers twice. The ERP does not remember what it exported, so import each period once.
 
 **Not included:** supplier bills, supplier payments and expenses, stock items, TDS/TCS.
+
+## 32. Dispatch and installation
+
+When job cards are **Packed**, you make a **delivery challan** that goes with the goods. Orders that need fitting at the shop then get an **installation visit** with photos and the customer's sign-off. These steps move the order on by themselves: **Dispatched**, then **Installed**, then **Closed** once it is fully invoiced and paid.
+
+**Who can use it:** the **Dispatch** row in Settings → Roles & permissions. At the start the Owner does everything, Accounts sees all challans and visits, and a salesperson sees only their own orders' ones.
+
+### Make a challan
+
+1. Open the order and go to its **Dispatch** tab. **New challan** shows when at least one job card is packed and not on another challan.
+2. Check the **date** (today, never later) and **Deliver to**: one of the customer's showrooms, or their own address.
+3. Tick the **job cards** going in this load. All packed ones are ticked at first. Untick any that go later: part deliveries are fine, and each job card goes on one challan only.
+4. List the **boxes**. Each job card starts as one box; change the text, add or remove boxes. Box numbers (1, 2, 3…) are given in order.
+5. Fill in the **transport** details: transporter, vehicle no., LR no. and the driver's phone. All are optional.
+6. Choose **Make challan**. It gets the next number (DC/0001…) and the status **Ready**.
+
+![The order's Dispatch tab](images/dispatch-1-order-tab.jpg)
+
+### Print, dispatch and deliver
+
+- **Print** gives the challan PDF: customer, delivery address, the job cards, the boxes, the transport details, and lines to sign. It shows **no prices**.
+- **Dispatch** (when the truck leaves) asks you to confirm. Its job cards become **Done**. When every job card of the order has been dispatched, the order becomes **Dispatched**.
+- A **Ready** challan can be changed or **deleted** (its job cards are free again). A dispatched challan cannot be deleted, but **Edit** still changes the transport details (for example a new vehicle number) until it is delivered.
+- **WhatsApp** opens WhatsApp with the **Dispatch** message from Settings → Templates. The message carries the order number, the challan number and the transport details.
+- **Mark delivered** asks for the date and the name of the person who received the goods. After that the challan cannot be changed.
+
+![A dispatched challan](images/dispatch-2-challan.jpg)
+
+The invoice print also shows the numbers of the order's dispatched challans.
+
+### Installation visits
+
+1. On the order's **Dispatch** tab, **Plan installation** shows once something has been dispatched, if the order has **Installation required** ticked. Enter the planned date, the fitter if known, and notes.
+2. The visit page is made for a phone: the site, the person to meet (tap to call), and **Photos**. Add photos before and after the work, and a photo of the signed sheet.
+3. **Mark done** asks for the date, the fitter and the name of the person who signed off. At least one photo is needed. This cannot be undone. The order becomes **Installed**.
+
+![An installation visit on a phone](images/dispatch-3-installation.jpg)
+
+### The Dispatch screen
+
+**Menu → Operations → Dispatch** has two tabs. **Challans** lists every challan, with a status filter, search, columns and **Export**. **Installations** starts with the planned visits, soonest first.
+
+![The Dispatch screen](images/dispatch-4-list.jpg)
+
+### When an order closes
+
+An order is **Closed** by itself when everything on it is invoiced, all its invoices are **Paid**, and it is dispatched (and installed, if installation is required). The order opens again (back to Dispatched or Installed) if that stops being true, for example when the Owner cancels a receipt.
 
 ## Coming next (added here as each task is built)
 
