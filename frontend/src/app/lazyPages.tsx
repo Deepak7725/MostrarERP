@@ -406,6 +406,10 @@ export const CreditNotesRoute = () => wrap(<CreditNotes />)
 export const CreditNoteRoute = () => wrap(<CreditNotePage />)
 export const OutstandingRoute = () => wrap(<Outstanding />)
 
+/** Data import (task 5.3). */
+const DataImport = lazy(() => import('../features/dataImport/ImportPage').then((m) => ({ default: m.ImportPage })))
+export const DataImportRoute = () => wrap(<DataImport />)
+
 /** Reports (task 5.2). */
 const Reports = lazy(() => import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
 export const ReportsRoute = () => wrap(<Reports />)

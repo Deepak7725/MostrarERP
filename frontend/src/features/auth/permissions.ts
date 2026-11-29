@@ -42,6 +42,7 @@ export const SCREENS = {
   settingsNumbering: 'settings.numbering',
   settingsMasters: 'settings.masters',
   settingsWorkflow: 'settings.workflow',
+  dataImport: 'settings.import',
 } as const
 
 export type ScreenKey = (typeof SCREENS)[keyof typeof SCREENS]

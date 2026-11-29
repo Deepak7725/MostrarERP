@@ -6,7 +6,7 @@
 | Version | Grows with every build task. Each finished task adds its screens here. |
 | Last updated | 20 Nov 2026 (after task 1.2) |
 
-> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles, document numbering, tax (GST rates, HSN/SAC codes, rounding) and the drop-down lists, workflow, templates and alert rules, our team's System pages (audit log, errors, feature switches, info), the top-bar search, lists with column choice and Excel export, **Leads** (chapter 12), **My follow-ups** (chapter 13), **Customers** (chapter 14), **Products** (chapter 15), **Quotations** (chapter 16), and the app's layout, menu, light and dark mode and phone view. The other business modules (orders, job cards, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
+> **What works today:** signing in and out (with email or mobile number), choosing your own password, the lock after 5 wrong passwords, a menu that shows only the pages your role allows, Settings for the company, branches, users, roles, document numbering, tax (GST rates, HSN/SAC codes, rounding) and the drop-down lists, workflow, templates and alert rules, our team's System pages (audit log, errors, feature switches, info), the top-bar search, lists with column choice and Excel export, **Leads** (chapter 12), **My follow-ups** (chapter 13), **Customers** (chapter 14), **Products** (chapter 15), **Quotations** (chapter 16), **Data import** (chapter 34), and the app's layout, menu, light and dark mode and phone view. The other business modules (orders, job cards, invoices…) arrive in the next tasks; their menu items show a "coming soon" page that names the task.
 
 ---
 
@@ -1966,6 +1966,49 @@ Reports turn what is already in the ERP into tables you can read, download as Ex
 - A report with more than 10,000 rows (only the Stock ledger can get there) asks you to choose a shorter period or one material.
 
 ![A report on a phone](images/reports-4-phone.png)
+
+## 34. Data import
+
+On go-live you do not need to retype Mostrar's old Excel lists. **Data import** reads an Excel file, checks every row, and adds the rows only when the whole file is correct. Open **Admin → Data import**.
+
+**Who can use it:** the Owner. Others need the **Data import** row in Settings → Roles & permissions: **View** opens the page, **Create** checks and imports.
+
+### What can be imported
+
+| Import | One row is | Also needed |
+|---|---|---|
+| Customers | One customer, with the main contact | Salesperson names must match a user |
+| Products and prices | One size of a product (rows with the same **Product code** make one product with several sizes) | Units and GST rates must already exist in Settings |
+| Materials | One material | Units and GST rates must already exist |
+| Opening stock | One material's stock in hand on one date | The material must be imported first and have no stock lines yet |
+
+Open orders and opening outstanding (money customers owed before the ERP) are **not** imported yet. Ask us for them once you have the final sheets.
+
+### How to import
+
+![The Data import page](images/import-1-page.jpg)
+
+1. Choose **What to import**, then **Download template**. The Excel file has a **Data** sheet (the column names, row 1) and a **Notes** sheet that says what to write in each column. A star after a column name means it must be filled.
+2. Fill the **Data** sheet from row 2. Keep the column names in row 1. You can paste from your old sheet; the order of the columns does not matter. Up to **2,000 rows** per file.
+3. Back in the ERP choose the file and click **Check the file**. Nothing is saved by a check.
+4. If it says **No errors found**, click **Import**. The rows are added.
+
+### If the file has problems
+
+![Problems found](images/import-2-problems.jpg)
+
+The page lists each problem with its **row number** (the same number you see in Excel), the **column** and **what to fix**. **One mistake stops the whole file**, so nothing is half imported. Fix the Excel file and check it again.
+
+### Good to know
+
+- **The import only adds.** A customer name, GSTIN, product code or material code that already exists is an error: it never changes or overwrites what is in the ERP. To change prices later use **Products → Update prices**.
+- **Customers** get the next customer number (CU/0001…). GSTIN is checked; the state is read from it. With no GSTIN, write the state name or its 2-digit code. A blank **Salesperson** means you.
+- **Products:** sizes are typed in **cm** (30.5 = 305 mm). A new **Category**, **Model** or **HSN code** in the file is added to your lists automatically, and the page tells you which. HSN codes added this way have the description "Added by data import": ask your accountant to fix them in Settings → Tax. **Cost price** is kept only if you have the See cost right.
+- **Opening stock** needs the See cost right (it has rates). It is dated the stock-taking day (not in the future). It counts as the material's **Opening** line in the stock ledger.
+- Dates can be written like **31-Oct-2026** or **31/10/2026**. Keep PIN codes, HSN codes and mobile numbers as text so Excel does not drop the zeros.
+- Import in this order: **Customers**, **Products**, **Materials**, then **Opening stock**.
+
+![The import on a phone](images/import-3-phone.jpg)
 
 ## Coming next (added here as each task is built)
 

@@ -116,7 +116,7 @@ describe('menu by role (task 0.6)', () => {
     const menu = menuFor(owner)
     expect(menu).toContain('Settings')
     expect(menu).not.toContain('System')
-    expect(menu).toHaveLength(26) // Supplier payments and Payables joined in task 4.3
+    expect(menu).toHaveLength(27) // Data import joined in task 5.3
   })
 
   it('Super Admin sees System only', () => {

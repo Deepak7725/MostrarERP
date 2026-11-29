@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import type { RouteHandle } from './shell/TopBar'
 import { ALL_NAV_ITEMS } from './nav'
-import { BoardRoute, ChallanFormRoute, ChallanRoute, DispatchRoute, InstallationRoute, DashboardRoute, ExpenseFormRoute, ExpenseRoute, ExpensesRoute, PayablesRoute, SupplierBillFormRoute, SupplierBillRoute, SupplierBillsRoute, SupplierPaymentRoute, SupplierPaymentsRoute, ChangePasswordRoute, ConvertLeadRoute, CreditNoteRoute, CreditNotesRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, JobCardFormRoute, JobCardRoute, JobCardsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, GoodsReceiptFormRoute, GoodsReceiptRoute, GoodsReceiptsRoute, InvoiceRoute, InvoicesRoute, MaterialFormRoute, MaterialRoute, MaterialsRoute, OrderRoute, OrdersRoute, OutstandingRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, PurchaseOrderFormRoute, PurchaseOrderRoute, PurchaseOrdersRoute, QuotationFormRoute, ReceiptsRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, ReportsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SupplierFormRoute, SupplierRoute, SuppliersRoute, SystemRoute, UiKitRoute } from './lazyPages'
+import { DataImportRoute, BoardRoute, ChallanFormRoute, ChallanRoute, DispatchRoute, InstallationRoute, DashboardRoute, ExpenseFormRoute, ExpenseRoute, ExpensesRoute, PayablesRoute, SupplierBillFormRoute, SupplierBillRoute, SupplierBillsRoute, SupplierPaymentRoute, SupplierPaymentsRoute, ChangePasswordRoute, ConvertLeadRoute, CreditNoteRoute, CreditNotesRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, JobCardFormRoute, JobCardRoute, JobCardsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, GoodsReceiptFormRoute, GoodsReceiptRoute, GoodsReceiptsRoute, InvoiceRoute, InvoicesRoute, MaterialFormRoute, MaterialRoute, MaterialsRoute, OrderRoute, OrdersRoute, OutstandingRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, PurchaseOrderFormRoute, PurchaseOrderRoute, PurchaseOrdersRoute, QuotationFormRoute, ReceiptsRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, ReportsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SupplierFormRoute, SupplierRoute, SuppliersRoute, SystemRoute, UiKitRoute } from './lazyPages'
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
 import { ComingSoonPage } from '../features/coming-soon/ComingSoonPage'
@@ -26,6 +26,7 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
     : item.path === '/production' ? <BoardRoute />
     : item.path === '/payables' ? <PayablesRoute />
     : item.path === '/reports' ? <ReportsRoute />
+    : item.path === '/import' ? <DataImportRoute />
     : <ComingSoonPage item={item} />
   const element = <ScreenGate item={item}>{page}</ScreenGate>
   if (item.path === '/') return { index: true, element, handle }

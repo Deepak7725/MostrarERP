@@ -103,6 +103,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>, Catalogue.ProductsUseTaxRates>();
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.HsnCode>, Catalogue.ProductsUseHsnCodes>();
         services.AddScoped<Application.Inventory.IMaterialService, Inventory.MaterialService>();
+        services.AddScoped<Application.Import.IDataImportService, Import.DataImportService>();
         services.AddScoped<Application.Inventory.IStockMoveService, Inventory.StockMoveService>();
         services.AddScoped<Application.Records.IRecordType, Inventory.MaterialRecordType>();
         services.AddScoped<IGlobalSearchProvider, Inventory.MaterialSearchProvider>();
