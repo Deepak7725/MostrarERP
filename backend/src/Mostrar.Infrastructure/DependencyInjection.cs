@@ -126,6 +126,17 @@ public static class DependencyInjection
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.TaxRate>>(sp => sp.GetRequiredService<Purchase.PurchaseOrdersUseListItems>());
         services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>>(sp => sp.GetRequiredService<Purchase.PurchaseOrdersUseListItems>());
 
+        // Supplier bills, supplier payments, payables and expenses (task 4.3).
+        services.AddScoped<Application.Purchase.ISupplierBillService, Purchase.SupplierBillService>();
+        services.AddScoped<Application.Records.IRecordType, Purchase.SupplierBillRecordType>();
+        services.AddScoped<IGlobalSearchProvider, Purchase.SupplierBillSearchProvider>();
+        services.AddScoped<Application.Purchase.ISupplierPaymentService, Purchase.SupplierPaymentService>();
+        services.AddScoped<Application.Records.IRecordType, Purchase.SupplierPaymentRecordType>();
+        services.AddScoped<Application.Purchase.IPayablesService, Purchase.PayablesService>();
+        services.AddScoped<Application.Purchase.IExpenseService, Purchase.ExpenseService>();
+        services.AddScoped<Application.Records.IRecordType, Purchase.ExpenseRecordType>();
+        services.AddScoped<Application.Settings.IUsageCheck<Domain.Masters.MasterItem>, Purchase.ExpensesUseListItems>();
+
         // Customers (task 1.4): service, attachments/activity and top-bar search.
         services.AddScoped<Application.Crm.ICustomerService, Crm.CustomerService>();
         services.AddScoped<Application.Records.IRecordType, Crm.CustomerRecordType>();

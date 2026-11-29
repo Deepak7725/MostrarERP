@@ -1471,6 +1471,10 @@ A **posted receipt cannot be changed or deleted.** If a quantity was wrong, corr
 - Attach the supplier's invoice photo on the **Files** tab. A receipt prints no PDF yet.
 - The list searches by GRN number, supplier or invoice number, filters by status and supplier, and **Export** gives an Excel file.
 
+### Bill it
+
+On a **posted** receipt, **Make supplier bill** starts the supplier's bill from what was accepted (chapter 29).
+
 ### On a phone
 
 Each line becomes a small card with Received, Accepted, Rejected and Rate. No page scrolls sideways.
@@ -1696,6 +1700,75 @@ At the start:
 - **Salesperson**: sees only their own customers' credit notes and outstanding.
 
 Receiving a payment and using credit need **Create** on the **Receipts** row. Credit notes have their own row, **Credit notes** (an existing install gives it only to the Owner; tick it for Accounts in Settings → Roles & permissions). Outstanding uses the **Outstanding** row.
+
+## 29. Supplier bills, payments, payables and expenses
+
+This is the money going out: what Mostrar owes its suppliers, what has been paid, and the day-to-day expenses. It is the mirror of chapters 27 and 28. **Menu → Finance** has four screens: **Supplier bills**, **Supplier payments**, **Payables** and **Expenses**. (The Super Admin can switch the group off in System → Feature switches.)
+
+### Enter a supplier bill
+
+When a supplier's bill arrives, go to **Supplier bills → Add bill**.
+
+1. Choose the **Supplier**, type the **Bill number** printed on their bill and its **Bill date**. The bill number must be new for that supplier (the same number twice is refused, so a bill is not entered twice).
+2. The **Due date** is filled from the supplier's **payment terms** (bill date + days). Type a date to change it.
+3. If the goods came on a **goods receipt**, choose it under **Goods receipt**. Only posted receipts of that supplier that have no bill yet are listed. One receipt has one live bill.
+4. Add the **lines**: what was bought, HSN (optional), quantity, rate and the **GST %**. The box shows each line and the total; the system works out CGST + SGST or IGST from the supplier's state (the same way as a purchase order) and rounds the total to the rupee.
+5. Click **Save**. There is no Draft and no number of our own: the supplier's bill number identifies it.
+
+### Bill from a goods receipt
+
+On a **posted goods receipt**, click **Make supplier bill**. The supplier, the bill number and date (when the receipt had them) and the lines are filled in from what was **accepted** (rejected goods are not billed), at the receipt's rates. The GST % comes from the material (type it if the material has none). Check the lines against the supplier's bill and save.
+
+![A supplier bill made from a goods receipt](images/payables-1-bill.jpg)
+
+A bill can be **edited** only while **nothing is paid** on it. A bill with no payment can be **cancelled** with a reason (the goods receipt can then be billed again). To change a bill that has a payment, cancel the payment first (below). Put a photo of the supplier's bill in the **Files** tab.
+
+### Pay a supplier
+
+Click **Pay supplier** on a bill, on a **Payables** row, or on the **Supplier payments** list.
+
+1. Type the **Amount**, the **Date**, **Paid by** and, except for Cash, the **Bank account**. The **Reference** is the UTR or cheque number.
+2. The supplier's **open bills** are listed, **oldest due first** (from a bill's page, that bill first). The amount fills them oldest first. Change any **Pay now** amount if you are paying a particular bill.
+3. A bill never takes more than its balance, and the whole amount must be set against bills: the box shows **Left to set against bills** and **Save payment** refuses to save until it is 0 (the Amount box shows "Set the whole amount against bills"). (There is no supplier advance or credit in this version.)
+4. Click **Save payment**. It gets the next number (SP/…). Each bill becomes **Part paid** or **Paid**.
+
+![Pay supplier: the amount fills the oldest bill first](images/payables-2-pay.jpg)
+
+**Supplier payments** lists every payment (search, status and date filters, Export). Only the **Owner** can **cancel** a wrong payment, with a reason; the number stays used, and the bills it paid go back to **Open** or **Part paid**.
+
+### Payables
+
+**Menu → Finance → Payables.** One row per supplier Mostrar owes, with the amount in **age groups** counted from each bill's **due date** (the same groups as Outstanding: Not due, 1–30, 31–60, 61–90, Over 90). The three cards at the top add up **all** matching suppliers: total owed, overdue, and over 60 days late. Search by supplier, tick **Overdue only**, sort by any column, **Export** or **Print**. Click a supplier's name to see their unpaid bills; the **Pay** button on its row opens the payment box.
+
+![Payables by supplier with age groups](images/payables-3-payables.jpg)
+
+### Expenses
+
+**Menu → Finance → Expenses** is for costs that have no supplier bill: electricity, courier, tea, repairs.
+
+1. Click **Add expense**. Pick the **Head** (the list is in **Settings → Lists → Expense heads**; it starts empty, so add your heads there first).
+2. Type the **Amount** (the total paid, GST included), and the **GST included** if you know it (for the accountant). Choose how it was paid, who it was **paid to** and a note.
+3. Click **Save**. Put a photo of the bill in the **Files** tab of the expense.
+
+The list has filters for head and **Export**; the expense page has **Edit** and **Delete** (hidden, never erased). An expense head used on an expense cannot be deleted from Settings → Lists.
+
+![An expense with its attachments](images/payables-4-expense.jpg)
+
+### On a phone
+
+The lists become cards, the bill lines stack, and the Pay supplier box lists the bills one under the other. No page scrolls sideways.
+
+![Payables on a phone, dark mode](images/payables-5-phone.jpg)
+
+### Who can do what
+
+At the start:
+
+- **Owner**: everything, and the only one who cancels a supplier payment.
+- **Accounts**: enter, edit and cancel supplier bills, pay suppliers, see Payables, and enter expenses.
+- **Salesperson**: none of these screens.
+
+The screens have their own rows in Settings → Roles & permissions: **Supplier bills**, **Supplier payments**, **Payables** and **Expenses**. (An existing install gives the two new rows, Supplier payments and Payables, only to the Owner: tick them for Accounts.)
 
 ## Coming next (added here as each task is built)
 

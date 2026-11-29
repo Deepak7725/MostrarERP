@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { PackageCheck, Pencil, Trash2 } from 'lucide-react'
+import { PackageCheck, Pencil, Receipt, Trash2 } from 'lucide-react'
 import { SCREENS, usePermission } from '../auth/permissions'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, KeyValueList, Notice, PageHeader, State,
@@ -26,6 +26,7 @@ export function GoodsReceiptPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const canSeeLines = usePermission(SCREENS.goodsReceipts, 'view')
+  const canBill = usePermission(SCREENS.supplierBills, 'create')
   const [posting, setPosting] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const { data: grn, isError } = useQuery({ queryKey: goodsReceiptKey(id), queryFn: ({ signal }) => getGoodsReceipt(id, signal) })
@@ -55,6 +56,7 @@ export function GoodsReceiptPage() {
         actions={
           <>
             {grn.canPost && <Button variant="primary" icon={<PackageCheck />} onClick={() => setPosting(true)}>Post to stock</Button>}
+            {grn.status === 'Posted' && canBill && <Button variant="secondary" icon={<Receipt />} onClick={() => void navigate(`/supplier-bills/new?grn=${grn.id}`)}>Make supplier bill</Button>}
             {grn.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/goods-receipts/${grn.id}/edit`)}>Edit</Button>}
             {grn.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>}
           </>

@@ -32,6 +32,8 @@ export const SCREENS = {
   outstanding: 'billing.outstanding',
   creditNotes: 'billing.creditnote',
   supplierBills: 'billing.supplierbill',
+  supplierPayments: 'billing.supplierpayment',
+  payables: 'billing.payable',
   expenses: 'billing.expense',
   products: 'catalogue.product',
   reports: 'reports',

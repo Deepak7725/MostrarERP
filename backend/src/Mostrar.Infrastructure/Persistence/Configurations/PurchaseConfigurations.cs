@@ -103,3 +103,91 @@ internal sealed class GoodsReceiptLineConfiguration : IEntityTypeConfiguration<G
         builder.HasIndex(x => x.PurchaseOrderLineId);
     }
 }
+
+// Payables and expenses (task 4.3).
+internal sealed class SupplierBillConfiguration : IEntityTypeConfiguration<SupplierBill>
+{
+    public void Configure(EntityTypeBuilder<SupplierBill> builder)
+    {
+        builder.Property(x => x.BillNo).HasMaxLength(SupplierBill.BillNoMaxLength).IsRequired();
+        builder.Property(x => x.SupplierStateCode).HasMaxLength(2).IsRequired();
+        builder.Property(x => x.OurStateCode).HasMaxLength(2).IsRequired();
+        builder.Property(x => x.Notes).HasMaxLength(SupplierBill.NotesMaxLength);
+        builder.Property(x => x.CancelReason).HasMaxLength(SupplierBill.ReasonMaxLength);
+        builder.Property(x => x.Taxable).HasPrecision(18, 2);
+        builder.Property(x => x.Cgst).HasPrecision(18, 2);
+        builder.Property(x => x.Sgst).HasPrecision(18, 2);
+        builder.Property(x => x.Igst).HasPrecision(18, 2);
+        builder.Property(x => x.RoundOff).HasPrecision(18, 2);
+        builder.Property(x => x.GrandTotal).HasPrecision(18, 2);
+        builder.Property(x => x.AmountPaid).HasPrecision(18, 2);
+        builder.Ignore(x => x.Balance);
+        builder.Ignore(x => x.IsLive);
+        builder.Ignore(x => x.IsEditable);
+        builder.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<GoodsReceipt>().WithMany().HasForeignKey(x => x.GoodsReceiptId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.SupplierId);
+        builder.HasIndex(x => x.GoodsReceiptId);
+        builder.HasIndex(x => x.DueDate);
+    }
+}
+
+internal sealed class SupplierBillLineConfiguration : IEntityTypeConfiguration<SupplierBillLine>
+{
+    public void Configure(EntityTypeBuilder<SupplierBillLine> builder)
+    {
+        builder.Property(x => x.Description).HasMaxLength(SupplierBillLine.DescriptionMaxLength).IsRequired();
+        builder.Property(x => x.HsnCode).HasMaxLength(SupplierBillLine.HsnMaxLength);
+        builder.Property(x => x.Quantity).HasPrecision(18, 3);
+        builder.Property(x => x.Rate).HasPrecision(18, 2);
+        builder.Property(x => x.GstPercent).HasPrecision(9, 4);
+        builder.Property(x => x.Taxable).HasPrecision(18, 2);
+        builder.Property(x => x.Cgst).HasPrecision(18, 2);
+        builder.Property(x => x.Sgst).HasPrecision(18, 2);
+        builder.Property(x => x.Igst).HasPrecision(18, 2);
+        builder.HasOne<SupplierBill>().WithMany().HasForeignKey(x => x.SupplierBillId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.SupplierBillId);
+    }
+}
+
+internal sealed class SupplierPaymentConfiguration : IEntityTypeConfiguration<SupplierPayment>
+{
+    public void Configure(EntityTypeBuilder<SupplierPayment> builder)
+    {
+        builder.Property(x => x.Number).HasMaxLength(SupplierPayment.NumberMaxLength).IsRequired();
+        builder.Property(x => x.Reference).HasMaxLength(SupplierPayment.ReferenceMaxLength);
+        builder.Property(x => x.CancelReason).HasMaxLength(SupplierPayment.ReasonMaxLength);
+        builder.Property(x => x.Amount).HasPrecision(18, 2);
+        builder.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MasterItem>().WithMany().HasForeignKey(x => x.PaymentModeId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+        builder.HasIndex(x => x.SupplierId);
+    }
+}
+
+internal sealed class SupplierPaymentAllocationConfiguration : IEntityTypeConfiguration<SupplierPaymentAllocation>
+{
+    public void Configure(EntityTypeBuilder<SupplierPaymentAllocation> builder)
+    {
+        builder.Property(x => x.Amount).HasPrecision(18, 2);
+        builder.HasOne<SupplierPayment>().WithMany().HasForeignKey(x => x.SupplierPaymentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SupplierBill>().WithMany().HasForeignKey(x => x.SupplierBillId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.SupplierPaymentId);
+        builder.HasIndex(x => x.SupplierBillId);
+    }
+}
+
+internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
+{
+    public void Configure(EntityTypeBuilder<Expense> builder)
+    {
+        builder.Property(x => x.Amount).HasPrecision(18, 2);
+        builder.Property(x => x.GstAmount).HasPrecision(18, 2);
+        builder.Property(x => x.PaidTo).HasMaxLength(Expense.PaidToMaxLength);
+        builder.Property(x => x.Note).HasMaxLength(Expense.NoteMaxLength);
+        builder.HasOne<MasterItem>().WithMany().HasForeignKey(x => x.ExpenseHeadId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MasterItem>().WithMany().HasForeignKey(x => x.PaymentModeId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.ExpenseDate);
+        builder.HasIndex(x => x.ExpenseHeadId);
+    }
+}

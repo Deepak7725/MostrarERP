@@ -117,6 +117,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Domain.Purchase.GoodsReceiptLine> GoodsReceiptLines => Set<Domain.Purchase.GoodsReceiptLine>();
 
+    public DbSet<Domain.Purchase.SupplierBill> SupplierBills => Set<Domain.Purchase.SupplierBill>();
+
+    public DbSet<Domain.Purchase.SupplierBillLine> SupplierBillLines => Set<Domain.Purchase.SupplierBillLine>();
+
+    public DbSet<Domain.Purchase.SupplierPayment> SupplierPayments => Set<Domain.Purchase.SupplierPayment>();
+
+    public DbSet<Domain.Purchase.SupplierPaymentAllocation> SupplierPaymentAllocations => Set<Domain.Purchase.SupplierPaymentAllocation>();
+
+    public DbSet<Domain.Purchase.Expense> Expenses => Set<Domain.Purchase.Expense>();
+
     public DbSet<Domain.Inventory.StockMovement> StockMovements => Set<Domain.Inventory.StockMovement>();
 
     public DbSet<Domain.Website.WebsiteSettings> WebsiteSettings => Set<Domain.Website.WebsiteSettings>();

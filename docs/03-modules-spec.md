@@ -469,6 +469,8 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 
 **Expense**: date\*, head\*, amount\*, GST (optional), mode, paid to, note, attachment.
 
+*Built in task 4.3 (decided 29 Nov 2026 with the owner, all the recommended answers): a supplier bill has no number of its own (the supplier's bill number identifies it, one per supplier, no Draft); it can be made from a posted goods receipt (lines from the accepted quantities; one live bill per receipt) or typed; GST per line like a purchase order; due date = bill date + the supplier's payment terms (changeable); edited only while nothing is paid on it, cancelled with a reason. A supplier payment is split over the supplier's open bills, oldest due first (changeable), never above a bill's balance and always the whole amount: there is no supplier advance or credit in version 1; only the Owner cancels a payment (reason needed) and its bills go back to Open / Part paid. Payables show ageing from the due date (Not due, 1–30, 31–60, 61–90, Over 90) with export and print. Expense heads come from Settings → Lists; the amount is the total paid and the GST part is optional; photos go to Attachments. New permission rows Supplier payments and Payables; amounts on bills are not cost fields (the screens are for Accounts and the Owner).*
+
 ### Screens
 1. **Invoices** list; **Invoice editor**; **Invoice print** (GST tax invoice with an HSN-wise tax summary, bank details and UPI QR).
 2. **Receipts**, with a quick "Receive payment" button on customer and invoice screens.

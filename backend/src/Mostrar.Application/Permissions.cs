@@ -35,6 +35,8 @@ public static class Permissions
     public const string CreditNotes = "billing.creditnote";
     public const string SupplierBills = "billing.supplierbill";
     public const string Expenses = "billing.expense";
+    public const string SupplierPayments = "billing.supplierpayment";
+    public const string Payables = "billing.payable";
     public const string Products = "catalogue.product";
     public const string Reports = "reports";
     public const string SettingsCompany = "settings.company";
@@ -72,6 +74,8 @@ public static class Permissions
         new(CreditNotes, "Finance", "Credit notes", Crud | Export | Print, Scoped: true),
         new(Outstanding, "Finance", "Outstanding", View | Export | Print, Scoped: true),
         new(SupplierBills, "Finance", "Supplier bills", Crud | Export, Scoped: true),
+        new(SupplierPayments, "Finance", "Supplier payments", Crud | Export | Print, Scoped: true),
+        new(Payables, "Finance", "Payables", View | Export | Print, Scoped: true),
         new(Expenses, "Finance", "Expenses", Crud | Export, Scoped: true),
 
         new(Products, "Catalogue", "Products", Crud | Export, Scoped: false),
@@ -149,6 +153,8 @@ public static class Permissions
                 new(CreditNotes, Create | View | Export | Print, DataScope.All), // cancelling a credit note (Delete) is the Owner's
                 new(Outstanding, View | Export | Print, DataScope.All),
                 new(SupplierBills, Crud | Export, DataScope.All),
+                new(SupplierPayments, Create | View | Export | Print, DataScope.All), // cancelling a payment (Delete) is the Owner's
+                new(Payables, View | Export | Print, DataScope.All),
                 new(Expenses, Crud | Export, DataScope.All),
                 new(Products, View, DataScope.All),
                 new(Reports, View, DataScope.All),

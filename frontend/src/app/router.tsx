@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import type { RouteHandle } from './shell/TopBar'
 import { ALL_NAV_ITEMS } from './nav'
-import { BoardRoute, ChangePasswordRoute, ConvertLeadRoute, CreditNoteRoute, CreditNotesRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, JobCardFormRoute, JobCardRoute, JobCardsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, GoodsReceiptFormRoute, GoodsReceiptRoute, GoodsReceiptsRoute, InvoiceRoute, InvoicesRoute, MaterialFormRoute, MaterialRoute, MaterialsRoute, OrderRoute, OrdersRoute, OutstandingRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, PurchaseOrderFormRoute, PurchaseOrderRoute, PurchaseOrdersRoute, QuotationFormRoute, ReceiptsRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SupplierFormRoute, SupplierRoute, SuppliersRoute, SystemRoute, UiKitRoute } from './lazyPages'
+import { BoardRoute, ExpenseFormRoute, ExpenseRoute, ExpensesRoute, PayablesRoute, SupplierBillFormRoute, SupplierBillRoute, SupplierBillsRoute, SupplierPaymentRoute, SupplierPaymentsRoute, ChangePasswordRoute, ConvertLeadRoute, CreditNoteRoute, CreditNotesRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, JobCardFormRoute, JobCardRoute, JobCardsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, GoodsReceiptFormRoute, GoodsReceiptRoute, GoodsReceiptsRoute, InvoiceRoute, InvoicesRoute, MaterialFormRoute, MaterialRoute, MaterialsRoute, OrderRoute, OrdersRoute, OutstandingRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, PurchaseOrderFormRoute, PurchaseOrderRoute, PurchaseOrdersRoute, QuotationFormRoute, ReceiptsRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SupplierFormRoute, SupplierRoute, SuppliersRoute, SystemRoute, UiKitRoute } from './lazyPages'
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
 import { ComingSoonPage } from '../features/coming-soon/ComingSoonPage'
@@ -23,6 +23,7 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
     : item.path === '/receipts' ? <ReceiptsRoute />
     : item.path === '/outstanding' ? <OutstandingRoute />
     : item.path === '/production' ? <BoardRoute />
+    : item.path === '/payables' ? <PayablesRoute />
     : <ComingSoonPage item={item} />
   const element = <ScreenGate item={item}>{page}</ScreenGate>
   if (item.path === '/') return { index: true, element, handle }
@@ -150,6 +151,43 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
       children: [
         { index: true, element: gate(<CreditNotesRoute />), handle },
         { path: ':id', element: gate(<CreditNoteRoute />), handle },
+      ],
+    }
+  }
+  // Supplier bills (task 4.3): list, new (optionally from a goods receipt: ?grn=), one bill, edit.
+  if (item.path === '/supplier-bills') {
+    const gate = (child: ReactNode) => <ScreenGate item={item}>{child}</ScreenGate>
+    return {
+      path: 'supplier-bills',
+      children: [
+        { index: true, element: gate(<SupplierBillsRoute />), handle },
+        { path: 'new', element: gate(<SupplierBillFormRoute />), handle: { crumbs: [item.group, item.label, 'New'] } satisfies RouteHandle },
+        { path: ':id', element: gate(<SupplierBillRoute />), handle },
+        { path: ':id/edit', element: gate(<SupplierBillFormRoute />), handle: { crumbs: [item.group, item.label, 'Edit'] } satisfies RouteHandle },
+      ],
+    }
+  }
+  // Supplier payments (task 4.3): list and one payment (made with "Pay supplier", so there is no "new" page).
+  if (item.path === '/supplier-payments') {
+    const gate = (child: ReactNode) => <ScreenGate item={item}>{child}</ScreenGate>
+    return {
+      path: 'supplier-payments',
+      children: [
+        { index: true, element: gate(<SupplierPaymentsRoute />), handle },
+        { path: ':id', element: gate(<SupplierPaymentRoute />), handle },
+      ],
+    }
+  }
+  // Expenses (task 4.3): list, add, one expense, edit.
+  if (item.path === '/expenses') {
+    const gate = (child: ReactNode) => <ScreenGate item={item}>{child}</ScreenGate>
+    return {
+      path: 'expenses',
+      children: [
+        { index: true, element: gate(<ExpensesRoute />), handle },
+        { path: 'new', element: gate(<ExpenseFormRoute />), handle: { crumbs: [item.group, item.label, 'Add'] } satisfies RouteHandle },
+        { path: ':id', element: gate(<ExpenseRoute />), handle },
+        { path: ':id/edit', element: gate(<ExpenseFormRoute />), handle: { crumbs: [item.group, item.label, 'Edit'] } satisfies RouteHandle },
       ],
     }
   }

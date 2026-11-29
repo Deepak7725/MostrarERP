@@ -162,7 +162,7 @@ public class SystemScreensTests(DatabasesFixture databases)
         var info = (await support.GetFromJsonAsync<SystemInfoDto>(Uri("/api/system/info")))!;
         Assert.Equal(provider == DatabaseProvider.SqlServer ? "SQL Server" : "PostgreSQL", info.DatabaseType);
         Assert.False(string.IsNullOrEmpty(info.DatabaseVersion));
-        Assert.EndsWith("_AddCollections", info.LastMigration, StringComparison.Ordinal); // the newest migration (update with each new one)
+        Assert.EndsWith("_AddPayables", info.LastMigration, StringComparison.Ordinal); // the newest migration (update with each new one)
         Assert.Empty(info.PendingMigrations);
         Assert.True(info.Companies >= 1);
         Assert.InRange(info.ServerTimeUtc, DateTime.UtcNow.AddMinutes(-5), DateTime.UtcNow.AddMinutes(5));
