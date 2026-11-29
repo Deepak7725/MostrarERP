@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/node_modules/
+frontend/dist/
+backend/src/Mostrar.Api/App_Data/
+backend/src/Mostrar.Api/logs/
+backend/tests/
+inputs/
+docs/
+graphify-out/
+release/
+.git/

@@ -5,9 +5,9 @@
 | Who this is for | Whoever sets up the app on Mostrar's server for the first time (the Super Admin from our team) |
 | You need | The server running the app, its console or log, and the database details |
 | Takes | About 2 hours the first time (server), then 10 minutes (setup) |
-| Last updated | 29 Nov 2026 (task 5.4: server, backups, restore, updates) |
+| Last updated | 29 Nov 2026 (free test site on Render + Neon) |
 
-You do Part A and the setup **once per installation**. When setup is finished, the setup screen disappears for good. *Backups*, *Restoring a backup* and *Updating the app* are near the end.
+You do Part A and the setup **once per installation**. When setup is finished, the setup screen disappears for good. *Backups*, *Restoring a backup*, *Updating the app* and the *Free test site (Render + Neon)* are near the end.
 
 ---
 
@@ -286,6 +286,67 @@ What the ERP does with each post, and the limits:
 | Limit | 10 enquiries an hour from one internet address (setting `Website__EnquiriesPerHour`); more get **429**. Behind a proxy or load balancer, make sure the server sees the visitor's own address. |
 | Answer | **204** when saved (also for spam-trap posts, which are dropped); **400** with field errors when the name or mobile is missing or wrong. |
 | Which sites | Any website may post to this one address (the key decides the company). No cookies are used; nothing else in the ERP is open to other sites. |
+
+---
+
+## Free test site (Render + Neon)
+
+A free online copy for Mostrar's staff to try during the sign-off (Go-live pack), **with sample data only**. It is not the real server: no backups are promised, and it has these limits:
+
+| Limit | What you see |
+|---|---|
+| Sleeps after 15 minutes with no visitors | The next first open takes about a minute; after that it is normal speed |
+| The server's disk is wiped when it sleeps, restarts or updates | **Uploaded photos, attachments, 3D props and backdrops disappear.** Everything typed (leads, quotations, orders…) stays, because it is in the database |
+| 750 free hours a month (Render) and 1 GB of database (Neon) | Enough for a few weeks of testing |
+
+Logins survive the sleep, because the sign-in key is a fixed setting (step 4).
+
+### 1. Database at Neon
+
+1. Open **neon.com** and sign up (with GitHub is easiest).
+2. **Create project**: name `mostrar-test`, PostgreSQL version 18, region **AWS Asia Pacific (Singapore)**, database name `mostrar_erp`.
+3. Click **Connect**. Switch **Connection pooling** off. Note the **host** (ends in `.neon.tech`), the **user** (for example `neondb_owner`) and the **password** (click the eye). Keep them for steps 2 and 4.
+
+### 2. Run the setup wizard once, from the developer PC
+
+Render forgets the wizard's saved file, so the wizard runs on the developer PC, pointed at Neon. It creates the Super Admin, the company and the Owner in the Neon database.
+
+1. In a PowerShell window in `backend`:
+
+   ```powershell
+   $env:Setup__DataPath = "$env:TEMP\mostrar-neon-setup"; dotnet run --project src/Mostrar.Api --launch-profile http
+   ```
+
+2. In a second window in `frontend`: `npm run dev`. Open `http://localhost:5173/setup`.
+3. Follow Steps 0–6 above (the setup key is in the first window). In Step 2 choose **PostgreSQL**, server = the Neon host, database `mostrar_erp`, user and password from Neon. Use a sample company, not Mostrar's real details.
+4. When setup is finished, stop both windows (Ctrl+C) and delete the folder `%TEMP%\mostrar-neon-setup`.
+
+### 3. Make the sign-in key
+
+In PowerShell, copy the line it prints (keep it private, like a password):
+
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RNGCryptoServiceProvider]::new().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+### 4. The web service at Render
+
+1. Open **render.com** and sign up **with GitHub**. When asked, give Render access to the **MostrarERP** repository only.
+2. **New → Web Service**, pick **MostrarERP**. Render finds the `Dockerfile` at the top of the project.
+3. Name `mostrar-erp-test`, region **Singapore**, branch `main`, instance type **Free**.
+4. Under **Environment variables** add (names exactly, with two underscores):
+
+   | Name | Value |
+   |---|---|
+   | `Database__Provider` | `PostgreSql` |
+   | `Database__ConnectionString` | `Host=<Neon host>;Database=mostrar_erp;Username=<Neon user>;Password=<Neon password>;SSL Mode=Require` |
+   | `Auth__SigningKey` | the line from step 3 |
+
+5. Click **Deploy web service**. The first build takes about 10 minutes. When the log shows `Now listening on: http://[::]:10000`, open the address at the top (`https://mostrar-erp-test.onrender.com` or similar) and sign in as the Owner.
+
+**Updates:** every push to `main` on GitHub rebuilds the site by itself (about 10 minutes); new database changes are applied when it starts.
+
+**Starting again from empty:** in Neon, delete and re-create the `mostrar_erp` database (Branches → main → Databases), then repeat step 2.
 
 ---
 
