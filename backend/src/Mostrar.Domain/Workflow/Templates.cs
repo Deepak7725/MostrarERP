@@ -194,7 +194,7 @@ public static partial class MessageTexts
             "Order {DocNo} dispatched",
             "Dear {CustomerName},\n\nYour order {DocNo} has been dispatched. The delivery details are at the link below.\n\n{Link}\n\nRegards,\n{CompanyName}"),
         MessageKind.PaymentReminder => new(
-            "Dear {CustomerName}, a gentle reminder that {Amount} against invoice {DocNo} was due on {DueDate}. Details: {Link}\nPlease ignore this if already paid.\n- {CompanyName}",
+            "Dear {CustomerName}, a gentle reminder that {Amount} against invoice {DocNo} was due on {DueDate}.\nPlease ignore this if already paid.\n- {CompanyName}",
             "Payment reminder: invoice {DocNo}",
             "Dear {CustomerName},\n\nThis is a gentle reminder that {Amount} against invoice {DocNo} was due on {DueDate}. The invoice is at the link below.\n\n{Link}\n\nPlease ignore this email if you have already paid.\n\nRegards,\n{CompanyName}"),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),

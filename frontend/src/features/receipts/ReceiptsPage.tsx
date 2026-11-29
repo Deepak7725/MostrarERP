@@ -14,9 +14,9 @@ const FILTERS = { status: 'all', modeId: '', from: '', to: '' }
 
 /** Screen column → the server's export column keys (Application/Sales ReceiptExport). */
 const EXPORT_KEYS: Record<string, string[]> = {
-  number: ['number', 'customerName', 'orderNumber'],
+  number: ['number', 'customerName', 'orderNumber', 'invoices'],
   receiptDate: ['receiptDate'],
-  amount: ['amount'],
+  amount: ['amount', 'credit'],
   mode: ['mode', 'reference', 'bankAccount'],
   status: ['status'],
 }

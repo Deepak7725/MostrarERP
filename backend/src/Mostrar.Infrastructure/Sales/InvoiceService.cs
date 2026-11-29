@@ -99,7 +99,7 @@ internal sealed class InvoiceService(
         return query.Select(i => new InvoiceListItemDto(i.Id, i.Number, i.InvoiceDate, i.DueDate,
             customers.Where(c => c.Id == i.CustomerId).Select(c => c.BusinessName).FirstOrDefault() ?? string.Empty,
             orders.Where(o => o.Id == i.SalesOrderId).Select(o => o.Number).FirstOrDefault() ?? string.Empty,
-            i.GrandTotal, i.Status == InvoiceStatus.Cancelled ? 0m : i.GrandTotal - i.AdvanceAdjusted, i.Status.ToString()));
+            i.GrandTotal, i.Status == InvoiceStatus.Cancelled ? 0m : i.GrandTotal - i.AdvanceAdjusted - i.AmountPaid - i.Credited, i.Status.ToString()));
     }
 
     public async Task<InvoiceDto> GetAsync(long id, CancellationToken cancellationToken)
@@ -271,8 +271,12 @@ internal sealed class InvoiceService(
             throw new BusinessRuleException(invoice.IsDraft ? "A Draft is deleted, not cancelled." : "This invoice is already cancelled.");
         }
 
-        // Spec §10: cancel only while no payment is recorded against the invoice. Until Collections (task 4.2) the only money on an
-        // invoice is the order's advance, which goes back to the order here.
+        // Spec §10: cancel only while no payment (or credit note) is recorded against the invoice; the order's advance goes back to the order.
+        if (invoice.AmountPaid != 0 || invoice.Credited != 0)
+        {
+            throw new BusinessRuleException("A payment or credit note is recorded against this invoice, so it cannot be cancelled. Make a credit note instead.");
+        }
+
         var reason = request.Reason!.Trim();
         var names = await StatusNamesAsync(db, cancellationToken).ConfigureAwait(false);
         var from = invoice.Status;
@@ -283,6 +287,51 @@ internal sealed class InvoiceService(
             + (released > 0 ? $"; advance ₹{Money(released)} back on the order" : string.Empty));
         activity.Add(SalesOrder.RecordKey, invoice.SalesOrderId, ActivityKind.Note, $"Invoice {invoice.Number} cancelled ({reason}).");
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<InvoiceDto> UseCreditAsync(long id, UseCreditRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var invoice = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        if (!invoice.IsLive || invoice.Balance <= 0)
+        {
+            throw new BusinessRuleException("Nothing is owed on this invoice.");
+        }
+
+        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+        {
+            // shortcut: credit used on two invoices of one customer in the same second could both count the same free money; add a lock if that is ever seen.
+            var sources = (await CustomerCredit.SourcesAsync(db, [invoice.CustomerId], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(invoice.CustomerId) ?? [];
+            var most = Math.Min(sources.Sum(x => x.Free), invoice.Balance);
+            if (request.Amount > most)
+            {
+                throw new InputValidationException("amount", most <= 0 ? "This customer has no credit." : $"You can use up to ₹{Money(most)}.");
+            }
+
+            var left = request.Amount;
+            foreach (var source in sources)
+            {
+                if (left <= 0)
+                {
+                    break;
+                }
+
+                var take = Math.Min(source.Free, left);
+                db.InvoicePayments.Add(new InvoicePayment(invoice.Id, source.ReceiptId, source.CreditNoteId, take));
+                left -= take;
+            }
+
+            var names = await StatusNamesAsync(db, cancellationToken).ConfigureAwait(false);
+            var from = invoice.Status;
+            DomainRules.Apply(() => invoice.AddPaid(request.Amount));
+            activity.Add(Invoice.RecordKey, id, ActivityKind.Note, $"Customer credit ₹{Money(request.Amount)} used."
+                + (from != invoice.Status ? $" {names[from.ToString()]} → {names[invoice.Status.ToString()]}." : string.Empty));
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 
@@ -347,6 +396,13 @@ internal sealed class InvoiceService(
         var ids = receipts.Select(r => r.Id).ToList();
         var used = await db.InvoiceAdvances.AsNoTracking().Where(a => ids.Contains(a.ReceiptId)).GroupBy(a => a.ReceiptId)
             .Select(g => new { g.Key, Amount = g.Sum(a => a.Amount) }).ToDictionaryAsync(g => g.Key, g => g.Amount, cancellationToken).ConfigureAwait(false);
+        var paid = await db.InvoicePayments.AsNoTracking().Where(p => p.ReceiptId != null && ids.Contains(p.ReceiptId.Value)).GroupBy(p => p.ReceiptId!.Value)
+            .Select(g => new { g.Key, Amount = g.Sum(p => p.Amount) }).ToDictionaryAsync(g => g.Key, g => g.Amount, cancellationToken).ConfigureAwait(false);
+        foreach (var (key, amount) in paid)
+        {
+            used[key] = used.GetValueOrDefault(key) + amount;
+        }
+
         return [.. receipts.Select(r => (r.Id, r.Amount - used.GetValueOrDefault(r.Id))).Where(r => r.Item2 > 0)];
     }
 
@@ -391,17 +447,38 @@ internal sealed class InvoiceService(
                 select new InvoiceAdvanceDto(r.Id, r.Number, r.ReceiptDate, a.Amount))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var available = inv.IsDraft ? (await FreeAdvancesAsync(inv.SalesOrderId, cancellationToken).ConfigureAwait(false)).Sum(a => a.Free) : 0m;
+        var payments = await (
+                from p in db.InvoicePayments.AsNoTracking()
+                join r in db.Receipts.AsNoTracking() on p.ReceiptId equals (long?)r.Id
+                where p.InvoiceId == inv.Id
+                select new InvoiceMoneyDto("Payment", r.Id, r.Number, r.ReceiptDate, p.Amount))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        payments.AddRange(await (
+                from p in db.InvoicePayments.AsNoTracking()
+                join n in db.CreditNotes.AsNoTracking() on p.CreditNoteId equals (long?)n.Id
+                where p.InvoiceId == inv.Id
+                select new InvoiceMoneyDto("Credit", n.Id, n.Number, n.NoteDate, p.Amount))
+            .ToListAsync(cancellationToken).ConfigureAwait(false));
+        payments.AddRange(await db.CreditNotes.AsNoTracking().Where(n => n.InvoiceId == inv.Id && n.Status == CreditNoteStatus.Issued)
+            .Select(n => new InvoiceMoneyDto("CreditNote", n.Id, n.Number, n.NoteDate, n.Applied)).ToListAsync(cancellationToken).ConfigureAwait(false));
+        var owed = inv.IsLive ? inv.Balance : 0m;
+        var credit = owed > 0 ? await CustomerCredit.TotalAsync(db, inv.CustomerId, cancellationToken).ConfigureAwait(false) : 0m;
+        var receive = me.Can(Permissions.Receipts, PermissionActions.Create) && owed > 0;
 
         var edit = me.Can(Permissions.Invoices, PermissionActions.Edit) && inv.IsDraft;
         var delete = me.Can(Permissions.Invoices, PermissionActions.Delete);
         return new InvoiceDto(inv.Id, inv.Number, inv.InvoiceDate, inv.DueDate, inv.CustomerId, c.BusinessName, c.Gstin, inv.SalesOrderId, orderNumber, shipTo,
             inv.PlaceOfSupply, inv.SellerStateCode, inv.Status.ToString(), inv.CancelReason, lines,
             new InvoiceTotalsDto(inv.PlaceOfSupply != inv.SellerStateCode, inv.Taxable, inv.Cgst, inv.Sgst, inv.Igst, inv.RoundOff, inv.GrandTotal, AmountInWords.Rupees(inv.GrandTotal)),
-            advances, available, inv.AdvanceAdjusted, inv.Status == InvoiceStatus.Cancelled ? 0m : inv.Balance,
+            advances, available, inv.AdvanceAdjusted, inv.AmountPaid, inv.Credited, [.. payments.OrderBy(p => p.Date)],
+            inv.Status == InvoiceStatus.Cancelled ? 0m : inv.Balance, credit,
             CanEdit: edit,
             CanRaise: edit && rows.Count > 0,
-            CanCancel: delete && inv.IsLive,
+            CanCancel: delete && inv.IsLive && inv.AmountPaid == 0 && inv.Credited == 0,
             CanDelete: delete && inv.IsDraft,
+            CanReceivePayment: receive,
+            CanUseCredit: receive && credit > 0,
+            CanCreditNote: me.Can(Permissions.CreditNotes, PermissionActions.Create) && inv.IsLive,
             inv.Version);
     }
 

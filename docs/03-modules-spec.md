@@ -461,6 +461,8 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 
 **Credit note**: no.\*, date\*, invoice\*, reason\*, lines or amount, GST reversed in the same split as the invoice.
 
+*Built in task 4.2 (decided 29 Nov 2026 with the owner, all the recommended answers): a payment is received on the invoice, the customer page or Outstanding and split over the customer's open invoices, oldest due first (the invoice it was opened from first), changeable, never above an invoice's balance; what is not set against an invoice is **customer credit** (so are advances kept as credit when an order was cancelled); credit is used only with **Use credit** on an invoice, oldest credit first. A credit note credits back **invoice lines by quantity** at the line's rate, GST in the invoice's split; no Draft, the CN number is given on save; the part that fits the invoice's balance lowers it, the rest is customer credit. Only the Owner cancels a receipt or credit note (reason needed); what it paid or credited is taken back and the invoices return to Raised / Part paid. An invoice with a payment or credit note cannot be cancelled (advance alone still can). New permission row **Credit notes** (`billing.creditnote`).*
+
 **Supplier bill**: supplier\*, supplier's bill no.\* and date\*, GRN link, lines with GST, total, due date, status.
 
 **Supplier payment**: no., date, supplier, mode, reference, amount, allocations to bills.
@@ -470,7 +472,7 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 ### Screens
 1. **Invoices** list; **Invoice editor**; **Invoice print** (GST tax invoice with an HSN-wise tax summary, bank details and UPI QR).
 2. **Receipts**, with a quick "Receive payment" button on customer and invoice screens.
-3. **Outstanding**: customer-wise with ageing (0–30, 31–60, 61–90, 90+) and a WhatsApp reminder button.
+3. **Outstanding**: customer-wise with ageing (0–30, 31–60, 61–90, 90+) and a WhatsApp reminder button. *Built in task 4.2: ages are days past each invoice's **due date**, shown as Not due, 1–30, 31–60, 61–90 and Over 90; four totals cards; Overdue only filter; export and print. The reminder is one per customer (overdue invoices, or all open ones when none is overdue), sent to the primary contact, noted in Activity. The starting Payment reminder WhatsApp text no longer has "Details: {Link}" (invoices have no public link yet; {Link} is filled with nothing). A Payment overdue bell alert is built (Accounts + the invoice's salesperson, 1 day after due at the start).*
 4. **Supplier bills**, **Supplier payments**, **Payables** with ageing.
 5. **Expenses**.
 

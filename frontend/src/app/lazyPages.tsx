@@ -385,3 +385,12 @@ const InvoicePage = lazy(() => import('../features/invoices/InvoicePage').then((
 
 export const InvoicesRoute = () => wrap(<Invoices />)
 export const InvoiceRoute = () => wrap(<InvoicePage />)
+
+/** Collections (task 4.2): credit notes and outstanding, each loaded when opened. */
+const CreditNotes = lazy(() => import('../features/collections/CreditNotesPage').then((m) => ({ default: m.CreditNotesPage })))
+const CreditNotePage = lazy(() => import('../features/collections/CreditNotePage').then((m) => ({ default: m.CreditNotePage })))
+const Outstanding = lazy(() => import('../features/collections/OutstandingPage').then((m) => ({ default: m.OutstandingPage })))
+
+export const CreditNotesRoute = () => wrap(<CreditNotes />)
+export const CreditNoteRoute = () => wrap(<CreditNotePage />)
+export const OutstandingRoute = () => wrap(<Outstanding />)

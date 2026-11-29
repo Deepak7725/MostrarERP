@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { FileDown, Send, Trash2, X } from 'lucide-react'
+import { FileDown, FileMinus, IndianRupee, Send, Trash2, Wallet, X } from 'lucide-react'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, LeaveGuard, Notice, PageHeader, SaveBar, Select,
   State, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
@@ -20,6 +20,7 @@ import { todayIst } from '../crm/leadsApi'
 import { ORDERS_KEY } from '../orders/ordersApi'
 import { formField } from '../quotations/quotationSchema'
 import { RECEIPTS_KEY } from '../receipts/receiptsApi'
+import { CreditNoteDialog, ReceivePaymentDialog, UseCreditDialog } from '../collections/CollectionDialogs'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import {
@@ -61,7 +62,7 @@ function InvoiceView({ inv, statusName }: { inv: Invoice; statusName: (key: stri
   const queryClient = useQueryClient()
   const toast = useToast()
   const canPrint = usePermission(SCREENS.invoices, 'print')
-  const [dialog, setDialog] = useState<'raise' | 'cancel' | 'delete' | 'print' | null>(null)
+  const [dialog, setDialog] = useState<'raise' | 'cancel' | 'delete' | 'print' | 'pay' | 'credit' | 'creditNote' | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const form = useForm<InvoiceValues>({ resolver: zodResolver(invoiceSchema), defaultValues: toValues(inv) })
   const dirty = form.formState.isDirty
@@ -127,6 +128,9 @@ function InvoiceView({ inv, statusName }: { inv: Invoice; statusName: (key: stri
         actions={
           <>
             {inv.canRaise && <Button variant="primary" icon={<Send />} disabled={dirty} onClick={() => setDialog('raise')}>Raise invoice</Button>}
+            {inv.canReceivePayment && <Button variant="primary" icon={<IndianRupee />} onClick={() => setDialog('pay')}>Receive payment</Button>}
+            {inv.canUseCredit && <Button variant="secondary" icon={<Wallet />} onClick={() => setDialog('credit')}>Use credit</Button>}
+            {inv.canCreditNote && <Button variant="ghost" icon={<FileMinus />} onClick={() => setDialog('creditNote')}>Make credit note</Button>}
             {canPrint && <Button variant="secondary" icon={<FileDown />} onClick={() => setDialog('print')}>PDF</Button>}
             {inv.canCancel && <Button variant="ghost" icon={<X />} onClick={() => setDialog('cancel')}>Cancel invoice</Button>}
             {inv.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDialog('delete')}>Delete draft</Button>}
@@ -145,6 +149,7 @@ function InvoiceView({ inv, statusName }: { inv: Invoice; statusName: (key: stri
             </Notice>
           )}
           {inv.status === 'Cancelled' && <Notice tone="bad">Cancelled: {inv.cancelReason}</Notice>}
+          {inv.canUseCredit && <Notice tone="info">{inv.customerName} has {formatINR(inv.creditAvailable)} credit. Use credit sets it against this invoice.</Notice>}
           <DetailLayout
             main={
               <Card>
@@ -224,6 +229,9 @@ function InvoiceView({ inv, statusName }: { inv: Invoice; statusName: (key: stri
         />
       )}
       {dialog === 'print' && <PrintDialog inv={inv} onClose={() => setDialog(null)} />}
+      {dialog === 'pay' && <ReceivePaymentDialog customerId={inv.customerId} invoiceId={inv.id} onClose={() => setDialog(null)} />}
+      {dialog === 'credit' && <UseCreditDialog inv={inv} onClose={() => setDialog(null)} />}
+      {dialog === 'creditNote' && <CreditNoteDialog inv={inv} onClose={() => setDialog(null)} onDone={(note) => void navigate(`/credit-notes/${note.id}`)} />}
     </>
   )
 }
@@ -326,6 +334,16 @@ function Totals({ inv }: { inv: Invoice }) {
         <Fragment key={a.receiptId}>
           <dt>Advance {a.receiptNumber}</dt>
           <dd>− {formatINR(a.amount)}</dd>
+        </Fragment>
+      ))}
+      {inv.payments.filter((p) => p.amount > 0).map((p) => (
+        <Fragment key={`${p.kind}-${p.sourceId}`}>
+          <dt>
+            {p.kind === 'CreditNote'
+              ? <>Credit note <Link className={styles.link} to={`/credit-notes/${p.sourceId}`}>{p.number}</Link></>
+              : `${p.kind === 'Payment' ? 'Paid' : 'Credit used'} ${p.number}`}
+          </dt>
+          <dd>− {formatINR(p.amount)}</dd>
         </Fragment>
       ))}
       {inv.status !== 'Draft' && inv.status !== 'Cancelled' && <><dt>Balance due</dt><dd>{formatINR(inv.balance)}</dd></>}

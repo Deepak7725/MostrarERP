@@ -3,7 +3,7 @@ import type { BadgeVariant } from '../../shared/ui'
 import type { Option } from '../crm/leadsApi'
 import type { Paged } from '../settings/settingsApi'
 
-// API types for Receipts (task 2.1). Same shapes as Application/Sales/ReceiptContracts.cs.
+// API types for Receipts (task 2.1; payments against invoices task 4.2). Same shapes as Application/Sales/ReceiptContracts.cs.
 
 export type ReceiptStatus = 'Received' | 'Cancelled'
 
@@ -11,8 +11,9 @@ export interface Receipt {
   id: number
   number: string
   receiptDate: string
-  orderId: number
-  orderNumber: string
+  /** Blank for a payment against invoices (task 4.2). */
+  orderId: number | null
+  orderNumber: string | null
   customerId: number
   customerName: string
   mode: string
@@ -24,6 +25,10 @@ export interface Receipt {
   /** "Refund" or "Credit": what was decided for this money when its order was cancelled. */
   orderCancelOutcome: 'Refund' | 'Credit' | null
   receivedBy: string | null
+  /** The invoice numbers it is set against. */
+  invoices: string | null
+  /** Its money left as customer credit. */
+  credit: number
   canCancel: boolean
   version: number
 }

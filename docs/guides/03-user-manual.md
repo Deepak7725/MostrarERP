@@ -1178,7 +1178,7 @@ The lines and totals are copied from the quotation and do not change afterwards.
 
 ## 20. Receipts (advances)
 
-A receipt records money received from a customer against an order, usually the advance. In this version a receipt is always for an **order**; payments against invoices come with Billing.
+A receipt records money received from a customer. This chapter covers the **advance** against an order. Payments against raised invoices, and customer credit, are in chapter 28.
 
 ### Receive a payment
 
@@ -1202,7 +1202,7 @@ The total received on an order **cannot go above the order total**. The box tell
 
 ### A wrong receipt
 
-A receipt is never edited. The **Owner** can **Cancel** it with a reason: it stays in the list, marked **Cancelled**, and no longer counts as received. To correct an amount, cancel the wrong receipt and save a new one. Accounts can record receipts but cannot cancel them (the Owner can change this in Settings → Roles & permissions, with the Delete right on Receipts). A receipt whose money was taken off an invoice cannot be cancelled until that invoice is cancelled.
+A receipt is never edited. The **Owner** can **Cancel** it with a reason: it stays in the list, marked **Cancelled**, and no longer counts as received. To correct an amount, cancel the wrong receipt and save a new one. Accounts can record receipts but cannot cancel them (the Owner can change this in Settings → Roles & permissions, with the Delete right on Receipts). If its money was taken off an invoice, the invoice owes that money again (chapter 28).
 
 ### Cancelling an order that has receipts
 
@@ -1586,8 +1586,8 @@ Click **PDF** and choose the copy: **Original** (for the customer), **Duplicate*
 ### Cancel or delete
 
 - A **Draft** made by mistake: **Delete draft**. Nothing is lost; the order's lines are free to bill again.
-- A **raised** invoice is never edited. To correct it, **Cancel invoice** with a reason. The number stays used and the invoice stays in the list as **Cancelled**; the advance taken off goes back to the order, and its lines are free to bill again on a new invoice. (Once payments are recorded against invoices, in the next task, an invoice with a payment cannot be cancelled; a credit note will be used instead.)
-- While an invoice is raised, its order and the advance receipts used on it cannot be cancelled.
+- A **raised** invoice is never edited. To correct it, **Cancel invoice** with a reason. The number stays used and the invoice stays in the list as **Cancelled**; the advance taken off goes back to the order, and its lines are free to bill again on a new invoice. An invoice with a **payment or credit note** on it cannot be cancelled: make a **credit note** instead (chapter 28).
+- While an invoice is raised, its order cannot be cancelled. A receipt used on it can be cancelled by the Owner (chapter 28): the invoice then owes that money again.
 
 ### Finding invoices
 
@@ -1602,6 +1602,100 @@ The details and totals stack under each other and the lines become small cards. 
 ### Who can do what
 
 At the start the **Owner** and **Accounts** make, raise, cancel and print invoices. A **Salesperson** sees only the invoices of their own orders. Change this in Settings → Roles & permissions (row **Invoices**: Create = Make invoice, Edit = change a Draft and Raise, Delete = delete a Draft or cancel an invoice, Print = PDF).
+
+## 28. Payments, credit notes and outstanding
+
+After an invoice is raised, this is where you record the customer's payments, correct an invoice with a credit note, and see who owes what.
+
+### Receive payment
+
+Click **Receive payment** on the invoice, on the customer page (**Money** card), or on a row of **Outstanding**.
+
+1. Type the **Amount**, the **Date**, **Paid by** and (except for Cash) the **Bank account**. The **Reference** is the UTR or cheque number.
+2. Below, the customer's **open invoices** are listed, oldest due first. The amount fills them **oldest first** (from the invoice page, that invoice first). Change any **Pay now** amount if the customer says which invoice they are paying.
+3. An invoice never takes more than its balance. Money that is not set against an invoice is kept as **customer credit**; the box tells you how much.
+4. Click **Save receipt**. It gets the next receipt number (RC/…). Each invoice becomes **Part paid** or **Paid**.
+
+![Receive payment: the amount fills the oldest invoice first](images/collections-2-receive.jpg)
+
+The **Receipts** list (chapter 20) shows these payments too: instead of an order they show the invoices they paid, and how much **credit is left** on them.
+
+### Customer credit
+
+A customer has credit when:
+
+- they paid more than they owed (the rest of a payment),
+- an order was cancelled and its advance was kept as **customer credit** (chapter 20), or
+- a credit note was made on an invoice that was already paid (see below).
+
+Credit is never used by itself. When the customer owes on an invoice, its page shows a note and a **Use credit** button: type how much to use (up to the credit and the balance) and click **Use credit**. The oldest credit is used first.
+
+### The invoice page
+
+The **Totals** card lists everything taken off the invoice: the advance, each payment (**Paid RC/…**), credit used, and each **credit note**, then the **Balance due**. The printed invoice shows the same lines.
+
+![An invoice with a payment, credit used and a credit note](images/collections-3-invoice.jpg)
+
+### Credit notes
+
+Use a credit note to give money back on a raised invoice: goods returned, a rate reduced, a charge not used.
+
+1. On the invoice, click **Make credit note**.
+2. Check the **Date** and type the **Reason**.
+3. On each line, type the **quantity to credit back** (for example 1 of 4 counter sets). The box shows how much of each line can still be credited.
+4. Click **Make credit note**. It is issued at once with the next number (CN/…); there is no Draft.
+
+GST is reversed **the same way as the invoice** (CGST + SGST, or IGST) at the line's rate. The credit note lowers the invoice's balance. If the invoice was already (nearly) paid, the part that does not fit becomes **customer credit**.
+
+![A credit note](images/collections-4-creditnote.jpg)
+
+**Menu → Finance → Credit notes** lists them (search, status and date filters, Export). Each credit note has a **PDF** laid out like the tax invoice, with the HSN summary.
+
+### Cancel a receipt or a credit note
+
+Only the **Owner** cancels, always with a reason; the number stays used.
+
+- **Cancel a receipt** (Receipts list or tab): everything it paid on invoices, and any of its credit used, is taken back. Those invoices go back to **Raised** or **Part paid**.
+- **Cancel a credit note** (its page): the invoice owes that amount again, and any of its credit used on other invoices is taken back.
+
+### Outstanding
+
+**Menu → Finance → Outstanding.** One row per customer who owes money, with the amount in **age groups** counted from each invoice's **due date**:
+
+| Group | Means |
+|---|---|
+| Not due | The due date has not passed |
+| 1–30 days | 1 to 30 days past the due date |
+| 31–60, 61–90 days | … |
+| Over 90 | More than 90 days past the due date |
+
+The four cards at the top add up **all** matching customers: total owed, overdue, over 60 days late, and customer credit. Search by customer, tick **Overdue only**, sort by any column, **Export** to Excel or **Print** the page. Click a customer to open their page, where the **Money** card lists their open invoices.
+
+![Outstanding by customer with age groups](images/collections-1-outstanding.jpg)
+
+### Payment reminder on WhatsApp
+
+On an Outstanding row, the **WhatsApp** button opens WhatsApp with the **Payment reminder** text from Settings → Templates, filled in with the customer's name, the **overdue** invoice numbers (all open ones when none is overdue yet), their total and the oldest due date. It is sent to the customer's primary contact. You press Send in WhatsApp yourself. The reminder is noted in the customer's **Activity**.
+
+### Payment overdue alert
+
+The bell shows **Payment overdue** for an invoice that still owes money a set number of days after its due date (1 day at the start). It goes to **Accounts** and the invoice's salesperson, and clears once the invoice is paid. Change the days and who gets it in Settings → Notifications.
+
+### On a phone
+
+The cards stack and each customer becomes a small card with its age groups. The Receive payment box lists the invoices one under the other. No page scrolls sideways.
+
+![Outstanding on a phone, dark mode](images/collections-5-phone.jpg)
+
+### Who can do what
+
+At the start:
+
+- **Owner**: everything, and the only one who cancels a receipt or a credit note.
+- **Accounts**: receive payments, use credit, make and print credit notes, see Outstanding and send reminders.
+- **Salesperson**: sees only their own customers' credit notes and outstanding.
+
+Receiving a payment and using credit need **Create** on the **Receipts** row. Credit notes have their own row, **Credit notes** (an existing install gives it only to the Owner; tick it for Accounts in Settings → Roles & permissions). Outstanding uses the **Outstanding** row.
 
 ## Coming next (added here as each task is built)
 

@@ -150,6 +150,10 @@ public static class DependencyInjection
         services.AddScoped<Application.Sales.IInvoiceService, Sales.InvoiceService>();
         services.AddScoped<Application.Records.IRecordType, Sales.InvoiceRecordType>();
         services.AddScoped<IGlobalSearchProvider, Sales.InvoiceSearchProvider>();
+        // Collections (task 4.2): credit notes, outstanding with ageing, payment reminders.
+        services.AddScoped<Application.Sales.ICreditNoteService, Sales.CreditNoteService>();
+        services.AddScoped<Application.Records.IRecordType, Sales.CreditNoteRecordType>();
+        services.AddScoped<Application.Sales.IOutstandingService, Sales.OutstandingService>();
 
         // Job cards (task 2.3).
         services.AddScoped<Application.Production.IJobCardService, Production.JobCardService>();

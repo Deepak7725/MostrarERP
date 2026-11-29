@@ -22,7 +22,7 @@ internal sealed class AlertService(AppDbContext db, ICurrentUser user, IClock cl
 {
     private const int ListMax = 50;
 
-    private static readonly AlertKind[] Built = [AlertKind.FollowUpDue, AlertKind.QuoteExpiring, AlertKind.DesignWaiting, AlertKind.JobLate, AlertKind.DeliveryAtRisk, AlertKind.LowStock];
+    private static readonly AlertKind[] Built = [AlertKind.FollowUpDue, AlertKind.QuoteExpiring, AlertKind.DesignWaiting, AlertKind.JobLate, AlertKind.DeliveryAtRisk, AlertKind.LowStock, AlertKind.PaymentOverdue];
 
     /// <summary>Orders whose goods are still being made (Ready means every job is packed; hold and cancel are not chased).</summary>
     private static readonly SalesOrderStatus[] InMaking = [SalesOrderStatus.Confirmed, SalesOrderStatus.InProduction];
@@ -98,6 +98,7 @@ internal sealed class AlertService(AppDbContext db, ICurrentUser user, IClock cl
                 AlertKind.JobLate => await LateJobsAsync(cancellationToken).ConfigureAwait(false),
                 AlertKind.DeliveryAtRisk => await AtRiskOrdersAsync(today, rule.Days ?? 0, cancellationToken).ConfigureAwait(false),
                 AlertKind.LowStock => await LowStockAsync(cancellationToken).ConfigureAwait(false),
+                AlertKind.PaymentOverdue => await OverdueInvoicesAsync(today, rule.Days ?? 0, cancellationToken).ConfigureAwait(false),
                 _ => await DesignsAsync(today, rule.Days ?? 0, cancellationToken).ConfigureAwait(false),
             };
             if (raised.Count == 0)
@@ -235,6 +236,27 @@ internal sealed class AlertService(AppDbContext db, ICurrentUser user, IClock cl
         var rows = await db.Materials.AsNoTracking().Where(m => m.IsActive && m.MinimumStock != null && m.StockOnHand <= m.MinimumStock)
             .Select(m => new { m.Id, m.Code, m.Name }).ToListAsync(cancellationToken).ConfigureAwait(false);
         return rows.ConvertAll(m => (Material.RecordKey, m.Id, (long?)null, $"{m.Code} {m.Name}: stock at or below the minimum", $"/materials/{m.Id}"));
+    }
+
+    /// <summary>Task 4.2: a raised invoice with money still owed, <paramref name="days"/> or more past its due date; clears once paid.</summary>
+    private async Task<List<(string Type, long Id, long? Responsible, string Text, string Path)>> OverdueInvoicesAsync(DateOnly today, int days, CancellationToken cancellationToken)
+    {
+        var last = today.AddDays(-days);
+        var rows = await db.Invoices.AsNoTracking()
+            .Where(i => (i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid) && i.DueDate <= last
+                && i.GrandTotal - i.AdvanceAdjusted - i.AmountPaid - i.Credited > 0)
+            .Select(i => new
+            {
+                i.Id,
+                i.AssignedToId,
+                i.Number,
+                i.DueDate,
+                Balance = i.GrandTotal - i.AdvanceAdjusted - i.AmountPaid - i.Credited,
+                Customer = db.Customers.Where(c => c.Id == i.CustomerId).Select(c => c.BusinessName).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.ConvertAll(i => (Invoice.RecordKey, i.Id, i.AssignedToId,
+            $"{i.Number} {i.Customer}: ₹{i.Balance.ToString("N2", CultureInfo.InvariantCulture)} overdue by {Days(today.DayNumber - i.DueDate.DayNumber)}", $"/invoices/{i.Id}"));
     }
 
     private static string Days(int n) => n == 1 ? "1 day" : $"{n} days";

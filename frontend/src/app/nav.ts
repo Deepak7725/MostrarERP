@@ -7,6 +7,7 @@ import {
   CalendarClock,
   ChartColumn,
   ClipboardList,
+  FileMinus,
   FileText,
   HandCoins,
   IndianRupee,
@@ -86,6 +87,7 @@ export const NAV: NavGroup[] = [
     items: [
       { path: '/invoices', screens: [SCREENS.invoices], label: 'Invoices', icon: ReceiptIndianRupee, task: '4.1', description: 'GST tax invoices with HSN summary and UPI QR.' },
       { path: '/receipts', screens: [SCREENS.receipts], label: 'Receipts', icon: IndianRupee, task: '2.1', description: 'Advances and payments received from customers.' },
+      { path: '/credit-notes', screens: [SCREENS.creditNotes], label: 'Credit notes', icon: FileMinus, task: '4.2', description: 'Amounts credited back on raised invoices.' },
       { path: '/outstanding', screens: [SCREENS.outstanding], label: 'Outstanding', icon: Wallet, task: '4.2', description: 'Money due by customer, with ageing and reminders.' },
       { path: '/supplier-bills', screens: [SCREENS.supplierBills], label: 'Supplier bills', icon: Receipt, task: '4.3', description: 'Bills from suppliers and what we owe.' },
       { path: '/expenses', screens: [SCREENS.expenses], label: 'Expenses', icon: HandCoins, task: '4.3', description: 'Day-to-day business expenses.' },

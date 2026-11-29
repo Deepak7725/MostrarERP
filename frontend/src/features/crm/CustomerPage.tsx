@@ -15,6 +15,7 @@ import { customerKey, getCustomer, getCustomerLeads, type CustomerLead } from '.
 import { STATUS_BADGE } from './leadsApi'
 import { PartyQuotations } from '../quotations/QuotationsPage'
 import { ReceiptsPanel } from '../receipts/ReceiptsPanel'
+import { AccountCard } from '../collections/AccountCard'
 import { PartySiteDesigns } from '../site-designer/SiteDesignsPage'
 import styles from './Leads.module.css'
 
@@ -29,6 +30,7 @@ export function CustomerPage() {
   const canSeeQuotations = usePermission(SCREENS.quotations, 'view')
   const canSeeReceipts = usePermission(SCREENS.receipts, 'view')
   const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
+  const canSeeMoney = usePermission(SCREENS.outstanding, 'view')
   const { data: customer, isError } = useQuery({ queryKey: customerKey(id), queryFn: ({ signal }) => getCustomer(id, signal) })
 
   if (isError) return <State kind="error" title="Could not open this customer" description="It may not exist, or you may not have access to it." />
@@ -117,6 +119,7 @@ export function CustomerPage() {
                 <KeyValueList rows={rows} />
               </CardBody>
             </Card>
+            {canSeeMoney && <AccountCard customerId={customer.id} />}
             {customer.notes && (
               <Card>
                 <CardHeader title="Notes" />

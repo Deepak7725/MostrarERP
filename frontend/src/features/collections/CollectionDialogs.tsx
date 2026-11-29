@@ -1,0 +1,327 @@
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button, Dialog, Field, Input, Notice, Select, State, Textarea, useToast } from '../../shared/ui'
+import { formatDate, formatINR } from '../../shared/lib/format'
+import { todayIst } from '../crm/leadsApi'
+import { applyCredit, invoiceKey, type Invoice } from '../invoices/invoicesApi'
+import { getReceiptOptions, RECEIPT_OPTIONS_KEY } from '../receipts/receiptsApi'
+import { saveProblem } from '../settings/saveProblem'
+import styles from '../quotations/Quotations.module.css'
+import {
+  accountKey, cancelCreditNote, createCreditNote, CREDIT_NOTES_KEY, getAccount, getCreditable, receivePayment, refreshMoney, splitOldestFirst, type CreditNote,
+} from './collectionsApi'
+
+const money = (text: string) => Math.round(Number(text) * 100) / 100
+
+/**
+ * Receive payment (task 4.2): one receipt from a customer, split over their open invoices. The split fills oldest first
+ * (the invoice it was opened from first) and can be changed; what is not set against an invoice is customer credit.
+ */
+export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { customerId: number; invoiceId?: number; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const { data: options } = useQuery({ queryKey: RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getReceiptOptions(signal) })
+  const { data: account, isError } = useQuery({ queryKey: accountKey(customerId), queryFn: ({ signal }) => getAccount(customerId, signal) })
+  const [date, setDate] = useState(todayIst())
+  const [amount, setAmount] = useState('')
+  const [modeId, setModeId] = useState('')
+  const [bankId, setBankId] = useState('')
+  const [reference, setReference] = useState('')
+  const [split, setSplit] = useState<Record<number, string>>({})
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+
+  const invoices = account?.openInvoices ?? []
+  const needsBank = modeId !== '' && !options?.cashModeIds.includes(Number(modeId))
+  const allocated = invoices.reduce((sum, i) => sum + money(split[i.id] ?? '0'), 0)
+  const credit = Math.round((money(amount || '0') - allocated) * 100) / 100
+
+  const changeAmount = (text: string) => {
+    setAmount(text)
+    const filled = splitOldestFirst(Number(text) || 0, invoices, invoiceId)
+    setSplit(Object.fromEntries(Object.entries(filled).map(([k, v]) => [k, v > 0 ? String(v) : ''])))
+  }
+
+  const save = async () => {
+    const next: Record<string, string> = {}
+    const value = money(amount)
+    if (!(value > 0)) next.amount = 'Enter the amount.'
+    if (!modeId) next.paymentModeId = 'Choose how it was paid.'
+    if (needsBank && !bankId) next.bankAccountId = 'Choose the bank account the money went to.'
+    invoices.forEach((inv, i) => {
+      const part = money(split[inv.id] || '0')
+      if (!(part >= 0)) next[`allocations[${i}].amount`] = 'Enter 0 or more.'
+      else if (part > inv.balance) next[`allocations[${i}].amount`] = `Only ${formatINR(inv.balance)} is owed.`
+    })
+    if (allocated > value) next.amount = `The amount must cover what is set against the invoices (${formatINR(allocated)}).`
+    setErrors(next)
+    if (Object.keys(next).length > 0) return
+    setBusy(true)
+    try {
+      const receipt = await receivePayment({
+        customerId, receiptDate: date, paymentModeId: Number(modeId), reference: reference.trim() || null, bankAccountId: needsBank ? Number(bankId) : null, amount: value,
+        allocations: invoices.map((inv) => ({ invoiceId: inv.id, amount: money(split[inv.id] || '0') })).filter((a) => a.amount > 0),
+      })
+      await refreshMoney(queryClient)
+      toast({ tone: 'success', title: `Receipt ${receipt.number} saved`, description: receipt.credit > 0 ? `${formatINR(receipt.credit)} kept as customer credit.` : undefined })
+      onClose()
+    } catch (err) {
+      const problem = saveProblem(err, 'receipt')
+      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      wide
+      onOpenChange={(open) => !open && onClose()}
+      title="Receive payment"
+      description={account ? `${account.customerName} owes ${formatINR(account.owed)}${account.credit > 0 ? ` and has ${formatINR(account.credit)} credit` : ''}.` : undefined}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" loading={busy} disabled={!account} onClick={() => void save()}>Save receipt</Button>
+        </>
+      }
+    >
+      {isError ? (
+        <State kind="error" title="Could not load the customer's invoices" />
+      ) : (
+        <div className={styles.stack}>
+          {errors.form && <Notice tone="bad">{errors.form}</Notice>}
+          {errors.allocations && <Notice tone="bad">{errors.allocations}</Notice>}
+          <div className={styles.formGrid}>
+            <Field label="Amount (₹)" required error={errors.amount}>
+              <Input type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => changeAmount(e.target.value)} />
+            </Field>
+            <Field label="Date" required error={errors.receiptDate}>
+              <Input type="date" max={todayIst()} value={date} onChange={(e) => setDate(e.target.value)} />
+            </Field>
+            <Field label="Paid by" required error={errors.paymentModeId}>
+              <Select value={modeId} onChange={(e) => setModeId(e.target.value)}>
+                <option value="">Choose…</option>
+                {options?.modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </Select>
+            </Field>
+            {needsBank && (
+              <Field label="Bank account" required error={errors.bankAccountId}>
+                <Select value={bankId} onChange={(e) => setBankId(e.target.value)}>
+                  <option value="">Choose…</option>
+                  {options?.bankAccounts.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </Select>
+              </Field>
+            )}
+            <Field label="Reference" hint="UTR or cheque number" error={errors.reference}>
+              <Input maxLength={100} value={reference} onChange={(e) => setReference(e.target.value)} />
+            </Field>
+          </div>
+          {invoices.length === 0 ? (
+            <Notice tone="info">No invoice is open. The whole amount is kept as customer credit.</Notice>
+          ) : (
+            <div className={styles.tableWrap}>
+              <table className={styles.lines}>
+                <caption className="sr-only">Set against invoices</caption>
+                <thead>
+                  <tr>
+                    <th>Invoice</th>
+                    <th>Due</th>
+                    <th className={styles.num}>Balance</th>
+                    <th>Pay now (₹)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoices.map((inv, i) => (
+                    <tr key={inv.id}>
+                      <td className={styles.wide}>{inv.number}</td>
+                      <td>
+                        <span className={styles.cellLabel} aria-hidden="true">Due</span>
+                        <span className={styles.nowrap}>{formatDate(inv.dueDate)}</span>
+                        {inv.daysOverdue > 0 && <span className={styles.meta}> · {inv.daysOverdue} days late</span>}
+                      </td>
+                      <td className={styles.num}><span className={styles.cellLabel} aria-hidden="true">Balance</span>{formatINR(inv.balance)}</td>
+                      <td>
+                        <span className={styles.cellLabel} aria-hidden="true">Pay now</span>
+                        <Field label={`Pay now on ${inv.number}`} hideLabel error={errors[`allocations[${i}].amount`]}>
+                          <Input type="number" inputMode="decimal" min="0" step="0.01" value={split[inv.id] ?? ''}
+                            onChange={(e) => setSplit({ ...split, [inv.id]: e.target.value })} />
+                        </Field>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {credit > 0 && <Notice tone="info">{formatINR(credit)} is not set against an invoice and is kept as customer credit.</Notice>}
+        </div>
+      )}
+    </Dialog>
+  )
+}
+
+/** Use credit (task 4.2): sets the customer's credit against this invoice, up to its balance. */
+export function UseCreditDialog({ inv, onClose }: { inv: Invoice; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const most = Math.min(inv.creditAvailable, inv.balance)
+  const [amount, setAmount] = useState(String(most))
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    const value = money(amount)
+    if (!(value > 0)) return setError('Enter the amount.')
+    if (value > most) return setError(`You can use up to ${formatINR(most)}.`)
+    setBusy(true)
+    try {
+      const saved = await applyCredit(inv.id, value, inv.version)
+      queryClient.setQueryData(invoiceKey(inv.id), saved)
+      await refreshMoney(queryClient)
+      toast({ tone: 'success', title: `${formatINR(value)} credit used` })
+      onClose()
+    } catch (err) {
+      const problem = saveProblem(err, 'invoice')
+      setError(problem.fields.amount ?? problem.message ?? 'Could not use the credit. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()} title="Use customer credit"
+      description={`${inv.customerName} has ${formatINR(inv.creditAvailable)} credit. ${formatINR(inv.balance)} is owed on ${inv.number}.`}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={() => void save()}>Use credit</Button></>}>
+      <Field label="Amount (₹)" required error={error ?? undefined}>
+        <Input type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      </Field>
+    </Dialog>
+  )
+}
+
+/** Make credit note (task 4.2): credit back invoice lines by quantity; GST is worked out like the invoice. Issued at once. */
+export function CreditNoteDialog({ inv, onClose, onDone }: { inv: Invoice; onClose: () => void; onDone: (note: CreditNote) => void }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const { data: lines, isError } = useQuery({ queryKey: [...CREDIT_NOTES_KEY, 'creditable', inv.id], queryFn: ({ signal }) => getCreditable(inv.id, signal) })
+  const [date, setDate] = useState(todayIst())
+  const [reason, setReason] = useState('')
+  const [qty, setQty] = useState<Record<number, string>>({})
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+
+  const save = async () => {
+    const next: Record<string, string> = {}
+    if (!reason.trim()) next.reason = 'Say why the amount is credited back.'
+    const chosen = (lines ?? []).map((l, i) => ({ l, i, q: Number(qty[l.invoiceLineId] || 0) }))
+    chosen.forEach(({ l, i, q }) => {
+      if (!(q >= 0) || Math.round(q * 1000) !== q * 1000) next[`lines[${i}].quantity`] = 'Enter 0 or more (up to 3 decimals).'
+      else if (q > l.left) next[`lines[${i}].quantity`] = `Only ${l.left} is left to credit back.`
+    })
+    if (!chosen.some((c) => c.q > 0)) next.form = 'Credit back at least one line (quantity above 0).'
+    setErrors(next)
+    if (Object.keys(next).length > 0) return
+    setBusy(true)
+    try {
+      const note = await createCreditNote({
+        invoiceId: inv.id, noteDate: date, reason: reason.trim(), lines: chosen.filter((c) => c.q > 0).map((c) => ({ invoiceLineId: c.l.invoiceLineId, quantity: c.q })),
+      })
+      await refreshMoney(queryClient)
+      toast({ tone: 'success', title: `Credit note ${note.number} made`, description: note.applied < note.totals.grandTotal ? `${formatINR(note.totals.grandTotal - note.applied)} kept as customer credit.` : undefined })
+      onDone(note)
+    } catch (err) {
+      const problem = saveProblem(err, 'credit note')
+      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog open wide onOpenChange={(open) => !open && onClose()} title={`Credit note against ${inv.number}`}
+      description="Type the quantity to credit back on each line. GST is reversed the same way as the invoice. It gets its number when you save."
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!lines} onClick={() => void save()}>Make credit note</Button></>}>
+      {isError ? (
+        <State kind="error" title="Could not load the invoice lines" />
+      ) : (
+        <div className={styles.stack}>
+          {errors.form && <Notice tone="bad">{errors.form}</Notice>}
+          {errors.lines && <Notice tone="bad">{errors.lines}</Notice>}
+          <div className={styles.formGrid}>
+            <Field label="Date" required error={errors.noteDate}>
+              <Input type="date" min={inv.invoiceDate} max={todayIst()} value={date} onChange={(e) => setDate(e.target.value)} />
+            </Field>
+            <Field label="Reason" required error={errors.reason}>
+              <Textarea rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </Field>
+          </div>
+          <div className={styles.tableWrap}>
+            <table className={styles.lines}>
+              <caption className="sr-only">Lines to credit back</caption>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th className={styles.num}>Rate</th>
+                  <th>Credit back</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(lines ?? []).map((l, i) => (
+                  <tr key={l.invoiceLineId}>
+                    <td className={styles.wide}>
+                      <span className={styles.itemText}>
+                        <span>{l.description}</span>
+                        <span className={styles.meta}>{l.left} of {l.billed} {l.unit ?? ''} can be credited · GST {l.gstPercent}%</span>
+                      </span>
+                    </td>
+                    <td className={styles.num}><span className={styles.cellLabel} aria-hidden="true">Rate</span>{formatINR(l.rate)}</td>
+                    <td>
+                      <span className={styles.cellLabel} aria-hidden="true">Credit back</span>
+                      <Field label={`Credit back on ${l.description}`} hideLabel error={errors[`lines[${i}].quantity`]}>
+                        <Input className={styles.narrow} inputMode="decimal" disabled={l.left <= 0} placeholder="0" value={qty[l.invoiceLineId] ?? ''}
+                          onChange={(e) => setQty({ ...qty, [l.invoiceLineId]: e.target.value })} />
+                      </Field>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </Dialog>
+  )
+}
+
+/** Cancel a credit note (Owner): the invoice's balance goes back up and its credit stops counting. */
+export function CancelCreditNoteDialog({ note, onClose }: { note: CreditNote; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    if (!reason.trim()) return setError('Write a short reason.')
+    setBusy(true)
+    try {
+      await cancelCreditNote(note.id, reason.trim(), note.version)
+      await refreshMoney(queryClient)
+      toast({ tone: 'success', title: `Credit note ${note.number} cancelled` })
+      onClose()
+    } catch (err) {
+      const problem = saveProblem(err, 'credit note')
+      setError(problem.fields.reason ?? problem.message ?? 'Could not cancel. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()} title={`Cancel credit note ${note.number}?`}
+      description={`The number stays used. ${formatINR(note.totals.grandTotal)} stops counting: invoice ${note.invoiceNumber} owes that part again, and any of its credit used elsewhere is taken back.`}
+      footer={<><Button variant="ghost" onClick={onClose}>Keep credit note</Button><Button variant="primary" loading={busy} onClick={() => void save()}>Cancel credit note</Button></>}>
+      <Field label="Why is it cancelled?" required error={error ?? undefined}>
+        <Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+    </Dialog>
+  )
+}

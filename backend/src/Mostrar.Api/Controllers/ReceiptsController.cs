@@ -9,7 +9,7 @@ using Mostrar.Domain.Identity;
 
 namespace Mostrar.Api.Controllers;
 
-/// <summary>Advance receipts (task 2.1, spec §10). Data scope and the rules are applied by the service.</summary>
+/// <summary>Advance receipts (task 2.1) and payments (task 4.2), spec §10. Data scope and the rules are applied by the service.</summary>
 [ApiController]
 [Route("api/receipts")]
 public sealed class ReceiptsController(IReceiptService receipts) : ControllerBase
@@ -68,6 +68,15 @@ public sealed class ReceiptsController(IReceiptService receipts) : ControllerBas
     {
         await validator.ValidateOrThrowAsync(request, cancellationToken);
         return await receipts.CreateAsync(request, cancellationToken);
+    }
+
+    /// <summary>Task 4.2: a payment from a customer, split over their open invoices; the rest is customer credit.</summary>
+    [HttpPost("payments")]
+    [HasPermission(Permissions.Receipts, PermissionActions.Create)]
+    public async Task<ReceiptDto> ReceivePayment(ReceivePaymentRequest request, [FromServices] IValidator<ReceivePaymentRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await receipts.ReceivePaymentAsync(request, cancellationToken);
     }
 
     /// <summary>Cancels a wrong receipt (the Delete right on the Receipts row).</summary>

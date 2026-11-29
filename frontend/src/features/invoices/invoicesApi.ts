@@ -73,12 +73,32 @@ export interface Invoice {
   /** On a Draft: advance on the order not used by another invoice (taken off at Raise). */
   advanceAvailable: number
   advanceAdjusted: number
+  /** Task 4.2: receipts and customer credit set against it after Raise. */
+  amountPaid: number
+  /** Task 4.2: credit notes against it (the part that fitted its balance). */
+  credited: number
+  payments: InvoiceMoney[]
   balance: number
+  /** The customer's credit that Use credit can set against this invoice. */
+  creditAvailable: number
   canEdit: boolean
   canRaise: boolean
   canCancel: boolean
   canDelete: boolean
+  canReceivePayment: boolean
+  canUseCredit: boolean
+  canCreditNote: boolean
   version: number
+}
+
+/** Money set against an invoice after Raise: a receipt ("Payment"), credit from a credit note ("Credit") or a credit note itself. */
+export interface InvoiceMoney {
+  kind: 'Payment' | 'Credit' | 'CreditNote'
+  /** The receipt or the credit note. */
+  sourceId: number
+  number: string
+  date: string
+  amount: number
 }
 
 export interface InvoiceInput {
@@ -95,6 +115,7 @@ export interface InvoiceListQuery {
   from: string
   to: string
   orderId?: string
+  customerId?: string
 }
 
 export interface StatusOption { key: string; name: string }
@@ -115,6 +136,7 @@ export const createInvoice = (orderId: number) => apiFetch<Invoice>('/api/invoic
 export const updateInvoice = (id: number, input: InvoiceInput) => apiFetch<Invoice>(`/api/invoices/${id}`, { method: 'PUT', body: input })
 export const raiseInvoice = (id: number, version: number) => apiFetch<Invoice>(`/api/invoices/${id}/raise`, { body: { version } })
 export const cancelInvoice = (id: number, reason: string, version: number) => apiFetch<Invoice>(`/api/invoices/${id}/cancel`, { body: { reason, version } })
+export const applyCredit = (id: number, amount: number, version: number) => apiFetch<Invoice>(`/api/invoices/${id}/use-credit`, { body: { amount, version } })
 export const deleteInvoice = (id: number) => apiFetch<void>(`/api/invoices/${id}`, { method: 'DELETE' })
 export const downloadInvoicePdf = (id: number, copy: InvoiceCopy) => downloadFile(`/api/invoices/${id}/pdf?copy=${copy}`)
 

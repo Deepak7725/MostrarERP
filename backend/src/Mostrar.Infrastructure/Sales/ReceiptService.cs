@@ -13,6 +13,7 @@ using Mostrar.Application.Records;
 using Mostrar.Application.Sales;
 using Mostrar.Application.Search;
 using Mostrar.Domain.Common;
+using Mostrar.Domain.Crm;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Masters;
 using Mostrar.Domain.Numbering;
@@ -27,13 +28,17 @@ using Mostrar.Infrastructure.Settings;
 
 namespace Mostrar.Infrastructure.Sales;
 
-/// <summary>Advance receipts against orders (task 2.1, spec §10). Rules decided 28 Nov 2026: see <see cref="Receipt"/>.</summary>
+/// <summary>
+/// Advance receipts against orders (task 2.1) and payments against invoices (task 4.2), spec §10. Rules decided 28 Nov 2026:
+/// see <see cref="Receipt"/> and CollectionContracts.
+/// </summary>
 internal sealed class ReceiptService(
     AppDbContext db,
     ICurrentPermissions permissions,
     INumberingService numbering,
     IActivityRecorder activity,
     IClock clock,
+    ICurrentUser user,
     ITextSearch search,
     IExcelExporter exporter) : IReceiptService
 {
@@ -48,13 +53,13 @@ internal sealed class ReceiptService(
     private const string DefaultSort = "-number";
 
     private sealed record Row(
-        Receipt R, string OrderNumber, SalesOrderStatus OrderStatus, string CustomerName, string Mode, string? BankName, string? BankAccountNumber, string? ReceivedBy);
+        Receipt R, string? OrderNumber, SalesOrderStatus? OrderStatus, string CustomerName, string Mode, string? BankName, string? BankAccountNumber, string? ReceivedBy);
 
     public async Task<PagedResult<ReceiptDto>> ListAsync(PageRequest request, ReceiptListFilter filter, CancellationToken cancellationToken)
     {
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
         var page = await Rows(me, request, filter).ToPagedResultAsync(request, cancellationToken).ConfigureAwait(false);
-        return new PagedResult<ReceiptDto>([.. page.Items.Select(r => ToDto(me, r))], page.Total, page.Page, page.PageSize);
+        return new PagedResult<ReceiptDto>(await ToDtosAsync(me, page.Items, cancellationToken).ConfigureAwait(false), page.Total, page.Page, page.PageSize);
     }
 
     public async Task<ExportFile> ExportAsync(PageRequest request, ReceiptListFilter filter, string? columns, CancellationToken cancellationToken)
@@ -62,7 +67,7 @@ internal sealed class ReceiptService(
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
         var picked = ExportRules.Pick(ReceiptExport.Columns, columns);
         var rows = await Rows(me, request, filter).ToExportRowsAsync(cancellationToken).ConfigureAwait(false);
-        return exporter.Build("Receipts", picked, [.. rows.Select(r => ToDto(me, r))]);
+        return exporter.Build("Receipts", picked, await ToDtosAsync(me, rows, cancellationToken).ConfigureAwait(false));
     }
 
     private IQueryable<Row> Rows(EffectivePermissions me, PageRequest request, ReceiptListFilter filter, long? id = null)
@@ -121,8 +126,8 @@ internal sealed class ReceiptService(
 
         return query.Select(r => new Row(
             r,
-            orders.Where(o => o.Id == r.SalesOrderId).Select(o => o.Number).FirstOrDefault() ?? string.Empty,
-            orders.Where(o => o.Id == r.SalesOrderId).Select(o => o.Status).FirstOrDefault(),
+            orders.Where(o => o.Id == r.SalesOrderId).Select(o => o.Number).FirstOrDefault(),
+            orders.Where(o => o.Id == r.SalesOrderId).Select(o => (SalesOrderStatus?)o.Status).FirstOrDefault(),
             customers.Where(c => c.Id == r.CustomerId).Select(c => c.BusinessName).FirstOrDefault() ?? string.Empty,
             modes.Where(m => m.Id == r.PaymentModeId).Select(m => m.Name).FirstOrDefault() ?? string.Empty,
             banks.Where(b => b.Id == r.BankAccountId).Select(b => b.BankName).FirstOrDefault(),
@@ -130,7 +135,33 @@ internal sealed class ReceiptService(
             users.Where(u => u.Id == r.CreatedById).Select(u => u.FullName).FirstOrDefault()));
     }
 
-    private static ReceiptDto ToDto(EffectivePermissions me, Row x)
+    /// <summary>Adds the invoices each receipt is set against and its money left as customer credit.</summary>
+    private async Task<List<ReceiptDto>> ToDtosAsync(EffectivePermissions me, IReadOnlyList<Row> rows, CancellationToken cancellationToken)
+    {
+        var ids = rows.Select(r => r.R.Id).ToList();
+        var advances = await (
+                from a in db.InvoiceAdvances.AsNoTracking()
+                join i in db.Invoices.AsNoTracking() on a.InvoiceId equals i.Id
+                where ids.Contains(a.ReceiptId)
+                select new { a.ReceiptId, i.Number, a.Amount })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var payments = await (
+                from p in db.InvoicePayments.AsNoTracking()
+                join i in db.Invoices.AsNoTracking() on p.InvoiceId equals i.Id
+                where p.ReceiptId != null && ids.Contains(p.ReceiptId.Value)
+                select new { ReceiptId = p.ReceiptId!.Value, i.Number, p.Amount })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var uses = advances.Concat(payments).GroupBy(u => u.ReceiptId).ToDictionary(g => g.Key, g => g.ToList());
+        return rows.Select(x =>
+        {
+            var own = uses.GetValueOrDefault(x.R.Id) ?? [];
+            var numbers = string.Join(", ", own.Select(u => u.Number).OfType<string>().Distinct());
+            var countsAsCredit = x.R.Status == ReceiptStatus.Received && (x.R.SalesOrderId is null || x.R.OrderCancelOutcome == ReceiptOutcome.Credit);
+            return ToDto(me, x, numbers.Length == 0 ? null : numbers, countsAsCredit ? x.R.Amount - own.Sum(u => u.Amount) : 0m);
+        }).ToList();
+    }
+
+    private static ReceiptDto ToDto(EffectivePermissions me, Row x, string? invoices, decimal credit)
     {
         var r = x.R;
         return new ReceiptDto(
@@ -149,6 +180,8 @@ internal sealed class ReceiptService(
             r.CancelReason,
             r.OrderCancelOutcome?.ToString(),
             x.ReceivedBy,
+            invoices,
+            credit,
             r.Status == ReceiptStatus.Received && x.OrderStatus != SalesOrderStatus.Cancelled && me.Can(Permissions.Receipts, PermissionActions.Delete),
             r.Version);
     }
@@ -177,7 +210,7 @@ internal sealed class ReceiptService(
         var row = await Rows(me, new PageRequest(), new ReceiptListFilter(null, null, null, null, null, null), id)
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That receipt was not found.");
-        return ToDto(me, row);
+        return (await ToDtosAsync(me, [row], cancellationToken).ConfigureAwait(false))[0];
     }
 
     public async Task<ReceiptDto> CreateAsync(CreateReceiptRequest request, CancellationToken cancellationToken)
@@ -191,24 +224,7 @@ internal sealed class ReceiptService(
             throw new BusinessRuleException($"A payment cannot be recorded: the order is {order.Status}.");
         }
 
-        if (request.ReceiptDate > IndiaTime.DateOf(clock.UtcNow))
-        {
-            throw new InputValidationException("receiptDate", "The date cannot be in the future.");
-        }
-
-        var mode = await db.MasterItems.AsNoTracking().Where(m => m.Id == request.PaymentModeId && m.List == MasterList.PaymentMode && m.IsActive)
-            .Select(m => m.Name).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
-            ?? throw new InputValidationException("paymentModeId", "Choose how it was paid.");
-        if (request.BankAccountId is null && !IsCash(mode))
-        {
-            throw new InputValidationException("bankAccountId", "Choose the bank account the money went to.");
-        }
-
-        if (request.BankAccountId is { } bankId && !await db.BankAccounts.AnyAsync(b => b.Id == bankId, cancellationToken).ConfigureAwait(false))
-        {
-            throw new InputValidationException("bankAccountId", "Choose a bank account from the list.");
-        }
-
+        var mode = await CheckPaymentAsync(request.ReceiptDate, request.PaymentModeId, request.BankAccountId, cancellationToken).ConfigureAwait(false);
         var received = await ReceivedAsync(order.Id, cancellationToken).ConfigureAwait(false);
         if (received + request.Amount > order.GrandTotal)
         {
@@ -229,6 +245,96 @@ internal sealed class ReceiptService(
         return await GetAsync(receipt.Id, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<ReceiptDto> ReceivePaymentAsync(ReceivePaymentRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var customer = await db.Customers.AsNoTracking().Where(c => c.Id == request.CustomerId).Select(c => new { c.Id, c.AssignedToId })
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That customer was not found.");
+        var mode = await CheckPaymentAsync(request.ReceiptDate, request.PaymentModeId, request.BankAccountId, cancellationToken).ConfigureAwait(false);
+
+        var wanted = request.Allocations.Select((a, i) => (a, i)).Where(x => x.a.Amount > 0).ToList();
+        if (wanted.Select(x => x.a.InvoiceId).Distinct().Count() != wanted.Count)
+        {
+            throw new InputValidationException("allocations", "Each invoice can be listed only once.");
+        }
+
+        var allocated = wanted.Sum(x => x.a.Amount);
+        if (allocated > request.Amount)
+        {
+            throw new InputValidationException("amount", $"The amount must cover what is set against the invoices (₹{Money(allocated)}).");
+        }
+
+        var invoiceIds = wanted.Select(x => x.a.InvoiceId).ToList();
+        var invoices = await db.Invoices.WithinScope(me, Permissions.Receipts).Where(i => invoiceIds.Contains(i.Id))
+            .ToDictionaryAsync(i => i.Id, cancellationToken).ConfigureAwait(false);
+        foreach (var (a, i) in wanted)
+        {
+            if (!invoices.TryGetValue(a.InvoiceId, out var invoice) || invoice.CustomerId != customer.Id || !invoice.IsLive)
+            {
+                throw new InputValidationException($"allocations[{i}].invoiceId", "Choose a raised invoice of this customer.");
+            }
+
+            if (a.Amount > invoice.Balance)
+            {
+                throw new InputValidationException($"allocations[{i}].amount", $"Only ₹{Money(invoice.Balance)} is owed on {invoice.Number}.");
+            }
+        }
+
+        var branchId = wanted.Count > 0 ? invoices[wanted[0].a.InvoiceId].BranchId : user.BranchId;
+        var receipt = DomainRules.Apply(() => new Receipt(branchId, customer.Id, customer.AssignedToId, request.ReceiptDate, request.PaymentModeId, request.Reference,
+            request.BankAccountId, request.Amount));
+        var names = await InvoiceService.StatusNamesAsync(db, cancellationToken).ConfigureAwait(false);
+        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+        {
+            db.Receipts.Add(receipt);
+            receipt.SetNumber(await numbering.NextAsync(DocumentType.Receipt, branchId, cancellationToken).ConfigureAwait(false));
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var (a, _) in wanted)
+            {
+                var invoice = invoices[a.InvoiceId];
+                var from = invoice.Status;
+                db.InvoicePayments.Add(new InvoicePayment(invoice.Id, receipt.Id, null, a.Amount));
+                DomainRules.Apply(() => invoice.AddPaid(a.Amount));
+                activity.Add(Invoice.RecordKey, invoice.Id, ActivityKind.Note, $"Receipt {receipt.Number}: ₹{Money(a.Amount)} received by {mode}."
+                    + (from != invoice.Status ? $" {names[from.ToString()]} → {names[invoice.Status.ToString()]}." : string.Empty));
+            }
+
+            var credit = request.Amount - allocated;
+            activity.Add(Customer.RecordKey, customer.Id, ActivityKind.Note, $"Receipt {receipt.Number}: ₹{Money(receipt.Amount)} received by {mode}."
+                + (credit > 0 ? $" ₹{Money(credit)} kept as customer credit." : string.Empty));
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await GetAsync(receipt.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Date not in the future, an active payment mode, and a bank account unless the mode is Cash. Returns the mode's name.</summary>
+    private async Task<string> CheckPaymentAsync(DateOnly date, long modeId, long? bankAccountId, CancellationToken cancellationToken)
+    {
+        if (date > IndiaTime.DateOf(clock.UtcNow))
+        {
+            throw new InputValidationException("receiptDate", "The date cannot be in the future.");
+        }
+
+        var mode = await db.MasterItems.AsNoTracking().Where(m => m.Id == modeId && m.List == MasterList.PaymentMode && m.IsActive)
+            .Select(m => m.Name).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new InputValidationException("paymentModeId", "Choose how it was paid.");
+        if (bankAccountId is null && !IsCash(mode))
+        {
+            throw new InputValidationException("bankAccountId", "Choose the bank account the money went to.");
+        }
+
+        if (bankAccountId is { } bankId && !await db.BankAccounts.AnyAsync(b => b.Id == bankId, cancellationToken).ConfigureAwait(false))
+        {
+            throw new InputValidationException("bankAccountId", "Choose a bank account from the list.");
+        }
+
+        return mode;
+    }
+
     public async Task<ReceiptDto> CancelAsync(long id, CancelReceiptRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -236,25 +342,46 @@ internal sealed class ReceiptService(
         var receipt = await Visible(me).SingleOrDefaultAsync(r => r.Id == id, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That receipt was not found.");
         Concurrency.Expect(db, receipt, request.Version);
-        var orderStatus = await db.SalesOrders.Where(o => o.Id == receipt.SalesOrderId).Select(o => o.Status).FirstAsync(cancellationToken).ConfigureAwait(false);
-        if (orderStatus == SalesOrderStatus.Cancelled)
+        if (receipt.SalesOrderId is { } orderId
+            && await db.SalesOrders.Where(o => o.Id == orderId).Select(o => o.Status).FirstAsync(cancellationToken).ConfigureAwait(false) == SalesOrderStatus.Cancelled)
         {
             throw new BusinessRuleException("The order is cancelled: its money was already settled as a refund or customer credit.");
         }
 
-        var adjustedOn = await (
-                from a in db.InvoiceAdvances
-                join i in db.Invoices on a.InvoiceId equals i.Id
-                where a.ReceiptId == id
-                select i.Number).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        if (adjustedOn is not null)
-        {
-            throw new BusinessRuleException($"This receipt is adjusted on invoice {adjustedOn}. Cancel that invoice first.");
-        }
-
+        // Task 4.2 (decided 28 Nov 2026): what the receipt paid on invoices is taken back; they go back to Raised or Part paid.
         var reason = request.Reason!.Trim();
         DomainRules.Apply(() => receipt.Cancel(reason));
-        activity.Add(SalesOrder.RecordKey, receipt.SalesOrderId, ActivityKind.Note, $"Receipt {receipt.Number} of ₹{Money(receipt.Amount)} cancelled ({reason}).");
+        var advances = await db.InvoiceAdvances.Where(a => a.ReceiptId == id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var payments = await db.InvoicePayments.Where(p => p.ReceiptId == id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var invoiceIds = advances.Select(a => a.InvoiceId).Concat(payments.Select(p => p.InvoiceId)).Distinct().ToList();
+        var invoices = await db.Invoices.Where(i => invoiceIds.Contains(i.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var names = await InvoiceService.StatusNamesAsync(db, cancellationToken).ConfigureAwait(false);
+        foreach (var invoice in invoices)
+        {
+            var from = invoice.Status;
+            var advance = advances.Where(a => a.InvoiceId == invoice.Id).Sum(a => a.Amount);
+            var paid = payments.Where(p => p.InvoiceId == invoice.Id).Sum(p => p.Amount);
+            DomainRules.Apply(() =>
+            {
+                invoice.ReleaseAdvance(advance);
+                invoice.AddPaid(-paid);
+            });
+            activity.Add(Invoice.RecordKey, invoice.Id, ActivityKind.Note, $"Receipt {receipt.Number} cancelled ({reason}): ₹{Money(advance + paid)} no longer paid."
+                + (from != invoice.Status ? $" {names[from.ToString()]} → {names[invoice.Status.ToString()]}." : string.Empty));
+        }
+
+        db.InvoiceAdvances.RemoveRange(advances);
+        db.InvoicePayments.RemoveRange(payments);
+        var note = $"Receipt {receipt.Number} of ₹{Money(receipt.Amount)} cancelled ({reason}).";
+        if (receipt.SalesOrderId is { } order)
+        {
+            activity.Add(SalesOrder.RecordKey, order, ActivityKind.Note, note);
+        }
+        else
+        {
+            activity.Add(Customer.RecordKey, receipt.CustomerId, ActivityKind.Note, note);
+        }
+
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
@@ -265,7 +392,8 @@ internal sealed class ReceiptService(
         var r = await Visible(me).AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That receipt was not found.");
         var orderNumber = await db.SalesOrders.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).Where(o => o.Id == r.SalesOrderId).Select(o => o.Number)
-            .FirstAsync(cancellationToken).ConfigureAwait(false);
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var against = (await GetAsync(id, cancellationToken).ConfigureAwait(false)).Invoices;
         var customer = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(c => c.Id == r.CustomerId)
             .Select(c => new { c.BusinessName, c.AddressLine1, c.AddressLine2, c.City, c.PinCode, c.StateCode, c.Gstin })
             .FirstAsync(cancellationToken).ConfigureAwait(false);
@@ -301,9 +429,17 @@ internal sealed class ReceiptService(
         List<(string, string)> details =
         [
             ("Date", Pdf.Date(r.ReceiptDate)),
-            ("Order", orderNumber),
             ("Paid by", mode),
         ];
+        if (orderNumber is not null)
+        {
+            details.Insert(1, ("Order", orderNumber));
+        }
+
+        if (against is not null)
+        {
+            details.Add(("Against invoice", against));
+        }
         if (r.Reference is not null)
         {
             details.Add(("Reference", r.Reference));
@@ -365,8 +501,8 @@ internal sealed class ReceiptSearchProvider(AppDbContext db, ICurrentPermissions
         var query = db.Receipts.AsNoTracking().WithinScope(me, Permissions.Receipts);
         query = search.Apply(query, term, r => r.Number, r => customers.Where(c => c.Id == r.CustomerId).Select(c => c.BusinessName).FirstOrDefault());
         var rows = await query.OrderByDescending(r => r.Id).Take(take)
-            .Select(r => new { r.Id, r.Number, r.SalesOrderId, Name = customers.Where(c => c.Id == r.CustomerId).Select(c => c.BusinessName).FirstOrDefault() })
+            .Select(r => new { r.Id, r.Number, r.SalesOrderId, r.CustomerId, Name = customers.Where(c => c.Id == r.CustomerId).Select(c => c.BusinessName).FirstOrDefault() })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return [.. rows.Select(r => new SearchHitDto(r.Name ?? r.Number, r.Number, $"/orders/{r.SalesOrderId}"))];
+        return [.. rows.Select(r => new SearchHitDto(r.Name ?? r.Number, r.Number, r.SalesOrderId is { } o ? $"/orders/{o}" : $"/customers/{r.CustomerId}"))];
     }
 }

@@ -73,7 +73,14 @@ public sealed record InvoiceTotalsDto(
 
 public sealed record InvoiceAdvanceDto(long ReceiptId, string ReceiptNumber, DateOnly ReceiptDate, decimal Amount);
 
+/// <summary>
+/// Task 4.2: money set against the invoice after Raise. <see cref="Kind"/>: "Payment" (a receipt), "Credit" (customer credit used)
+/// or "CreditNote". <see cref="SourceId"/> is the receipt or the credit note.
+/// </summary>
+public sealed record InvoiceMoneyDto(string Kind, long SourceId, string Number, DateOnly Date, decimal Amount);
+
 /// <param name="AdvanceAvailable">On a Draft: advance received on the order and not yet used by another invoice (taken off at Raise).</param>
+/// <param name="CreditAvailable">The customer's credit that "Use credit" can set against this invoice (0 when nothing is owed on it).</param>
 public sealed record InvoiceDto(
     long Id,
     string? Number,
@@ -94,11 +101,18 @@ public sealed record InvoiceDto(
     IReadOnlyList<InvoiceAdvanceDto> Advances,
     decimal AdvanceAvailable,
     decimal AdvanceAdjusted,
+    decimal AmountPaid,
+    decimal Credited,
+    IReadOnlyList<InvoiceMoneyDto> Payments,
     decimal Balance,
+    decimal CreditAvailable,
     bool CanEdit,
     bool CanRaise,
     bool CanCancel,
     bool CanDelete,
+    bool CanReceivePayment,
+    bool CanUseCredit,
+    bool CanCreditNote,
     int Version);
 
 public sealed record CreateInvoiceRequest(long OrderId);
@@ -146,6 +160,9 @@ public interface IInvoiceService
 
     /// <summary>Cancels a raised invoice with a reason, when no payment is recorded against it; the advance goes back to the order.</summary>
     Task<InvoiceDto> CancelAsync(long id, CancelInvoiceRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Task 4.2: sets the customer's credit against the invoice, oldest credit first.</summary>
+    Task<InvoiceDto> UseCreditAsync(long id, UseCreditRequest request, CancellationToken cancellationToken);
 
     /// <summary>Only a Draft (soft delete).</summary>
     Task DeleteAsync(long id, CancellationToken cancellationToken);

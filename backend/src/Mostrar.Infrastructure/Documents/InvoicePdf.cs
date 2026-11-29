@@ -44,7 +44,9 @@ internal sealed record InvoicePrint(
     IReadOnlyList<string> PayTo,
     byte[]? UpiQr,
     string? FooterText,
-    string? Website);
+    string? Website,
+    string Title = "Tax invoice",
+    string DocumentWord = "invoice");
 
 /// <summary>
 /// The GST tax invoice PDF (task 4.1), laid out like docs/samples/invoice.pdf: A4, seller with GSTIN and PAN, bill to / ship
@@ -75,7 +77,7 @@ internal static class InvoicePdf
             page.Content().Element(c => Body(c, m));
             page.Footer().Element(c => Footer(c, m));
         }))
-        .WithMetadata(new DocumentMetadata { Title = $"Tax invoice {m.Number}", Author = m.Seller.Title, Creator = "Mostrar ERP" })
+        .WithMetadata(new DocumentMetadata { Title = $"{m.Title} {m.Number}", Author = m.Seller.Title, Creator = "Mostrar ERP" })
         .GeneratePdf();
     }
 
@@ -103,7 +105,7 @@ internal static class InvoicePdf
             row.ConstantItem(10, Unit.Millimetre);
             row.RelativeItem().Column(col =>
             {
-                col.Item().AlignRight().Text("Tax invoice").FontFamily(Pdf.Display).FontSize(22).LineHeight(1);
+                col.Item().AlignRight().Text(m.Title).FontFamily(Pdf.Display).FontSize(22).LineHeight(1);
                 col.Item().PaddingTop(2, Unit.Millimetre).AlignRight().Text(m.Number).FontFamily(Pdf.Mono).FontSize(9);
                 col.Item().PaddingTop(2, Unit.Millimetre).AlignRight()
                     .Background(Pdf.GoldSoft).PaddingHorizontal(2, Unit.Millimetre).PaddingVertical(0.6f, Unit.Millimetre)
@@ -206,7 +208,7 @@ internal static class InvoicePdf
                 });
             }
 
-            col.Item().PaddingTop(5, Unit.Millimetre).Text("We declare that this invoice shows the actual price of the goods and services described and that all particulars are true and correct.")
+            col.Item().PaddingTop(5, Unit.Millimetre).Text($"We declare that this {m.DocumentWord} shows the actual price of the goods and services described and that all particulars are true and correct.")
                 .FontSize(7.5f).FontColor(Pdf.Ink2);
             col.Item().PaddingTop(10, Unit.Millimetre).ShowEntire().AlignRight()
                 .Element(c => QuotationPdf.SignLine(c, m.Signature, $"For {m.Seller.Title} · Authorised signatory"));

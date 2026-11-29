@@ -30,6 +30,7 @@ export const SCREENS = {
   invoices: 'billing.invoice',
   receipts: 'billing.receipt',
   outstanding: 'billing.outstanding',
+  creditNotes: 'billing.creditnote',
   supplierBills: 'billing.supplierbill',
   expenses: 'billing.expense',
   products: 'catalogue.product',

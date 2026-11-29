@@ -8,13 +8,17 @@ namespace Mostrar.Application.Sales;
 
 // Receipts (task 2.1, spec §10): advance receipts against an order. Decided 28 Nov 2026 with the owner: see Domain/Sales/Receipt.
 
-/// <summary>One receipt, as the list, the order's Receipts tab and the customer's Receipts tab show it.</summary>
+/// <summary>
+/// One receipt, as the list, the order's Receipts tab and the customer's Receipts tab show it. An advance has an order; a
+/// payment (task 4.2) has none. <see cref="Invoices"/>: the invoice numbers it is set against; <see cref="Credit"/>: its money
+/// left as customer credit.
+/// </summary>
 public sealed record ReceiptDto(
     long Id,
     string Number,
     DateOnly ReceiptDate,
-    long OrderId,
-    string OrderNumber,
+    long? OrderId,
+    string? OrderNumber,
     long CustomerId,
     string CustomerName,
     string Mode,
@@ -25,6 +29,8 @@ public sealed record ReceiptDto(
     string? CancelReason,
     string? OrderCancelOutcome,
     string? ReceivedBy,
+    string? Invoices,
+    decimal Credit,
     bool CanCancel,
     int Version);
 
@@ -53,10 +59,12 @@ public static class ReceiptExport
         new("receiptDate", "Date", r => r.ReceiptDate, ExportFormat.Date),
         new("customerName", "Customer", r => r.CustomerName),
         new("orderNumber", "Order", r => r.OrderNumber),
+        new("invoices", "Invoices", r => r.Invoices),
         new("mode", "Mode", r => r.Mode),
         new("reference", "Reference", r => r.Reference),
         new("bankAccount", "Bank account", r => r.BankAccount),
         new("amount", "Amount", r => r.Amount, ExportFormat.Money),
+        new("credit", "Credit left", r => r.Credit, ExportFormat.Money),
         new("status", "Status", r => r.Status),
     ];
 }
@@ -77,7 +85,16 @@ public interface IReceiptService
     /// </summary>
     Task<ReceiptDto> CreateAsync(CreateReceiptRequest request, CancellationToken cancellationToken);
 
-    /// <summary>Cancels a wrong receipt (reason needed); it stays in the list and no longer counts as received.</summary>
+    /// <summary>
+    /// Task 4.2: a payment from a customer, split over their open invoices (never above an invoice's balance); the rest is
+    /// customer credit. Same mode and bank rules as an advance.
+    /// </summary>
+    Task<ReceiptDto> ReceivePaymentAsync(ReceivePaymentRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Cancels a wrong receipt (reason needed); it stays in the list and no longer counts as received. Whatever it paid on
+    /// invoices is taken back, so they go back to Raised or Part paid.
+    /// </summary>
     Task<ReceiptDto> CancelAsync(long id, CancelReceiptRequest request, CancellationToken cancellationToken);
 
     /// <summary>The A5 receipt PDF.</summary>

@@ -32,6 +32,7 @@ public static class Permissions
     public const string Invoices = "billing.invoice";
     public const string Receipts = "billing.receipt";
     public const string Outstanding = "billing.outstanding";
+    public const string CreditNotes = "billing.creditnote";
     public const string SupplierBills = "billing.supplierbill";
     public const string Expenses = "billing.expense";
     public const string Products = "catalogue.product";
@@ -68,6 +69,7 @@ public static class Permissions
 
         new(Invoices, "Finance", "Invoices", Crud | Export | Print, Scoped: true),
         new(Receipts, "Finance", "Receipts", Crud | Export | Print, Scoped: true),
+        new(CreditNotes, "Finance", "Credit notes", Crud | Export | Print, Scoped: true),
         new(Outstanding, "Finance", "Outstanding", View | Export | Print, Scoped: true),
         new(SupplierBills, "Finance", "Supplier bills", Crud | Export, Scoped: true),
         new(Expenses, "Finance", "Expenses", Crud | Export, Scoped: true),
@@ -118,6 +120,7 @@ public static class Permissions
                 new(Dispatch, View, DataScope.Own),
                 new(Invoices, View, DataScope.Own),
                 new(Receipts, View, DataScope.Own),
+                new(CreditNotes, View, DataScope.Own),
                 new(Outstanding, View, DataScope.Own),
                 new(Products, View, DataScope.All),
                 new(Reports, View, DataScope.Own),
@@ -143,6 +146,7 @@ public static class Permissions
                 new(Dispatch, View, DataScope.All),
                 new(Invoices, Crud | Export | Print, DataScope.All),
                 new(Receipts, Create | View | Export | Print, DataScope.All), // cancelling a receipt (Delete) is the Owner's
+                new(CreditNotes, Create | View | Export | Print, DataScope.All), // cancelling a credit note (Delete) is the Owner's
                 new(Outstanding, View | Export | Print, DataScope.All),
                 new(SupplierBills, Crud | Export, DataScope.All),
                 new(Expenses, Crud | Export, DataScope.All),

@@ -1,0 +1,163 @@
+using System.Globalization;
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
+using Mostrar.Application;
+using Mostrar.Application.Abstractions;
+using Mostrar.Application.Authorization;
+using Mostrar.Application.Errors;
+using Mostrar.Application.Exporting;
+using Mostrar.Application.Paging;
+using Mostrar.Application.Records;
+using Mostrar.Application.Sales;
+using Mostrar.Application.Search;
+using Mostrar.Domain.Common;
+using Mostrar.Domain.Crm;
+using Mostrar.Domain.Records;
+using Mostrar.Domain.Sales;
+using Mostrar.Domain.Workflow;
+using Mostrar.Infrastructure.Documents;
+using Mostrar.Infrastructure.Persistence;
+
+namespace Mostrar.Infrastructure.Sales;
+
+/// <summary>Outstanding by customer with ageing, the customer's account and the WhatsApp payment reminder (task 4.2, spec §10).</summary>
+internal sealed class OutstandingService(
+    AppDbContext db,
+    ICurrentPermissions permissions,
+    IActivityRecorder activity,
+    IClock clock,
+    ITextSearch search,
+    IExcelExporter exporter) : IOutstandingService
+{
+    private static readonly Dictionary<string, Expression<Func<OutstandingRowDto, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["customerName"] = r => r.CustomerName,
+        ["oldestDue"] = r => r.OldestDue,
+        ["notDue"] = r => r.NotDue,
+        ["days1To30"] = r => r.Days1To30,
+        ["days31To60"] = r => r.Days31To60,
+        ["days61To90"] = r => r.Days61To90,
+        ["over90"] = r => r.Over90,
+        ["total"] = r => r.Total,
+        ["credit"] = r => r.Credit,
+    };
+
+    private sealed record Open(long Id, string Number, long CustomerId, DateOnly InvoiceDate, DateOnly DueDate, decimal GrandTotal, decimal Balance);
+
+    public async Task<OutstandingPageDto> ListAsync(PageRequest request, OutstandingFilter filter, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var rows = await RowsAsync(request, filter, cancellationToken).ConfigureAwait(false);
+        var r = request.Normalized();
+        var totals = new OutstandingTotalsDto(rows.Sum(x => x.NotDue), rows.Sum(x => x.Days1To30), rows.Sum(x => x.Days31To60), rows.Sum(x => x.Days61To90),
+            rows.Sum(x => x.Over90), rows.Sum(x => x.Total), rows.Sum(x => x.Credit));
+        return new OutstandingPageDto([.. rows.Skip((r.Page - 1) * r.PageSize).Take(r.PageSize)], rows.Count, r.Page, r.PageSize, totals);
+    }
+
+    public async Task<ExportFile> ExportAsync(PageRequest request, OutstandingFilter filter, string? columns, CancellationToken cancellationToken)
+    {
+        var rows = await RowsAsync(request, filter, cancellationToken).ConfigureAwait(false);
+        return exporter.Build("Outstanding", ExportRules.Pick(OutstandingExport.Columns, columns), rows);
+    }
+
+    /// <summary>
+    /// Every customer who owes money, grouped and sorted in memory.
+    /// shortcut: loads all open invoices of the scope at once (a few hundred at Mostrar's size); move the grouping into SQL if it ever runs into thousands.
+    /// </summary>
+    private async Task<List<OutstandingRowDto>> RowsAsync(PageRequest request, OutstandingFilter filter, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var query = OpenQuery(me);
+        if (filter.SalespersonId is { } salesperson)
+        {
+            query = query.Where(i => i.AssignedToId == salesperson);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var matching = search.Apply(db.Customers.AsNoTracking(), request.Search, c => c.BusinessName, c => c.Code).Select(c => c.Id);
+            query = query.Where(i => matching.Contains(i.CustomerId));
+        }
+
+        var open = await Project(query).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var ids = open.Select(o => o.CustomerId).Distinct().ToList();
+        var customers = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(c => ids.Contains(c.Id))
+            .Select(c => new { c.Id, c.BusinessName, Salesperson = db.Users.Where(u => u.Id == c.AssignedToId).Select(u => u.FullName).FirstOrDefault() })
+            .ToDictionaryAsync(c => c.Id, cancellationToken).ConfigureAwait(false);
+        var credit = await CustomerCredit.SourcesAsync(db, ids, cancellationToken).ConfigureAwait(false);
+        var today = Today();
+        var rows = open.GroupBy(o => o.CustomerId).Select(g =>
+        {
+            decimal In(AgeBucket bucket) => g.Where(o => Ageing.Of(o.DueDate, today) == bucket).Sum(o => o.Balance);
+            var c = customers[g.Key];
+            return new OutstandingRowDto(g.Key, c.BusinessName, c.Salesperson, g.Count(), g.Min(o => o.DueDate),
+                In(AgeBucket.NotDue), In(AgeBucket.Days1To30), In(AgeBucket.Days31To60), In(AgeBucket.Days61To90), In(AgeBucket.Over90),
+                g.Sum(o => o.Balance), credit.GetValueOrDefault(g.Key)?.Sum(s => s.Free) ?? 0m);
+        });
+        if (filter.OverdueOnly)
+        {
+            rows = rows.Where(r => r.Total > r.NotDue);
+        }
+
+        return [.. rows.AsQueryable().ApplySort(request.Sort, Sortable, "-total")];
+    }
+
+    public async Task<CustomerAccountDto> AccountAsync(long customerId, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var name = await db.Customers.AsNoTracking().Where(c => c.Id == customerId).Select(c => c.BusinessName).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That customer was not found.");
+        var open = await Project(OpenQuery(me).Where(i => i.CustomerId == customerId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var today = Today();
+        var invoices = open.OrderBy(o => o.DueDate).ThenBy(o => o.Id)
+            .Select(o => new OpenInvoiceDto(o.Id, o.Number, o.InvoiceDate, o.DueDate, o.GrandTotal, o.Balance, Math.Max(0, today.DayNumber - o.DueDate.DayNumber)))
+            .ToList();
+        var credit = await CustomerCredit.TotalAsync(db, customerId, cancellationToken).ConfigureAwait(false);
+        return new CustomerAccountDto(customerId, name, invoices.Sum(i => i.Balance), invoices.Where(i => i.DaysOverdue > 0).Sum(i => i.Balance), credit, invoices);
+    }
+
+    public async Task<PaymentReminderDto> ReminderAsync(long customerId, CancellationToken cancellationToken)
+    {
+        var account = await AccountAsync(customerId, cancellationToken).ConfigureAwait(false);
+        if (account.OpenInvoices.Count == 0)
+        {
+            throw new BusinessRuleException("Nothing is owed by this customer.");
+        }
+
+        // The overdue invoices; when nothing is overdue yet, all open ones.
+        var chase = account.OpenInvoices.Where(i => i.DaysOverdue > 0).ToList() is { Count: > 0 } late ? late : [.. account.OpenInvoices];
+        var amount = chase.Sum(i => i.Balance);
+        var mobile = await db.CustomerContacts.AsNoTracking().Where(c => c.CustomerId == customerId)
+            .OrderByDescending(c => c.IsPrimary).ThenBy(c => c.Id).Select(c => c.Mobile).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var companyName = await db.Companies.AsNoTracking().Where(c => c.Id == db.CurrentCompanyId).Select(c => c.Name).FirstAsync(cancellationToken).ConfigureAwait(false);
+        var template = await db.MessageTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Kind == MessageKind.PaymentReminder, cancellationToken).ConfigureAwait(false);
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["{CustomerName}"] = account.CustomerName,
+            ["{DocNo}"] = string.Join(", ", chase.Select(i => i.Number)),
+            ["{Amount}"] = "₹" + Pdf.Money(amount),
+            ["{DueDate}"] = Pdf.Date(chase.Min(i => i.DueDate)),
+            ["{Link}"] = string.Empty, // invoices have no public link yet
+            ["{CompanyName}"] = companyName,
+        };
+        var text = values.Aggregate(template?.WhatsAppText ?? MessageTexts.Starting(MessageKind.PaymentReminder).WhatsApp,
+            (t, v) => t.Replace(v.Key, v.Value, StringComparison.Ordinal));
+
+        activity.Add(Customer.RecordKey, customerId, ActivityKind.WhatsApp,
+            $"Payment reminder for ₹{amount.ToString("N2", CultureInfo.InvariantCulture)} ({values["{DocNo}"]}) opened in WhatsApp.");
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new PaymentReminderDto(mobile, text);
+    }
+
+    /// <summary>Raised / Part paid invoices with a balance, within the Outstanding data scope.</summary>
+    private IQueryable<Invoice> OpenQuery(EffectivePermissions me) =>
+        db.Invoices.WithinScope(me, Permissions.Outstanding).AsNoTracking()
+            .Where(i => (i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid || i.Status == InvoiceStatus.Paid)
+                && i.GrandTotal - i.AdvanceAdjusted - i.AmountPaid - i.Credited > 0);
+
+    private static IQueryable<Open> Project(IQueryable<Invoice> query) =>
+        query.Select(i => new Open(i.Id, i.Number ?? string.Empty, i.CustomerId, i.InvoiceDate, i.DueDate, i.GrandTotal, i.GrandTotal - i.AdvanceAdjusted - i.AmountPaid - i.Credited));
+
+    private DateOnly Today() => IndiaTime.DateOf(clock.UtcNow);
+}

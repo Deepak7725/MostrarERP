@@ -77,6 +77,15 @@ public sealed class InvoicesController(IInvoiceService invoices) : ControllerBas
         return await invoices.CancelAsync(id, request, cancellationToken);
     }
 
+    /// <summary>Task 4.2: sets the customer's credit against the invoice (receiving money, so the Create right on Receipts).</summary>
+    [HttpPost("{id:long}/use-credit")]
+    [HasPermission(Permissions.Receipts, PermissionActions.Create)]
+    public async Task<InvoiceDto> UseCredit(long id, UseCreditRequest request, [FromServices] IValidator<UseCreditRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await invoices.UseCreditAsync(id, request, cancellationToken);
+    }
+
     [HttpDelete("{id:long}")]
     [HasPermission(Permissions.Invoices, PermissionActions.Delete)]
     public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)

@@ -66,7 +66,13 @@ public class Invoice : BranchEntity, IAssignable
     /// <summary>Advance receipts of the order taken off this invoice at Raise (see <see cref="InvoiceAdvance"/>).</summary>
     public decimal AdvanceAdjusted { get; private set; }
 
-    public decimal Balance => GrandTotal - AdvanceAdjusted;
+    /// <summary>Task 4.2: receipts and customer credit set against the invoice after Raise (see <see cref="InvoicePayment"/>).</summary>
+    public decimal AmountPaid { get; private set; }
+
+    /// <summary>Task 4.2: credit notes against this invoice (the part that fitted its balance).</summary>
+    public decimal Credited { get; private set; }
+
+    public decimal Balance => GrandTotal - AdvanceAdjusted - AmountPaid - Credited;
 
     public bool IsDraft => Status == InvoiceStatus.Draft;
 
@@ -128,7 +134,7 @@ public class Invoice : BranchEntity, IAssignable
         Status = advanceAdjusted == 0 ? InvoiceStatus.Raised : advanceAdjusted >= GrandTotal ? InvoiceStatus.Paid : InvoiceStatus.PartPaid;
     }
 
-    /// <summary>Raised / Part paid / Paid → Cancelled. The service first checks that no payment is recorded against it.</summary>
+    /// <summary>Raised / Part paid / Paid → Cancelled, only while no payment or credit note is recorded against it.</summary>
     public void Cancel(string reason)
     {
         if (!IsLive)
@@ -136,9 +142,45 @@ public class Invoice : BranchEntity, IAssignable
             throw new ArgumentException("Only a raised invoice can be cancelled (a Draft is deleted).", nameof(reason));
         }
 
+        if (AmountPaid != 0 || Credited != 0)
+        {
+            throw new ArgumentException("A payment or credit note is recorded against this invoice. Make a credit note instead.", nameof(reason));
+        }
+
         CancelReason = TextRules.Required(reason, ReasonMaxLength, nameof(reason));
         AdvanceAdjusted = 0;
         Status = InvoiceStatus.Cancelled;
+    }
+
+    /// <summary>Money received after Raise (positive) or taken back when its receipt or credit note is cancelled (negative).</summary>
+    public void AddPaid(decimal amount) => Settle(amount, 0m, 0m);
+
+    /// <summary>A credit note's amount (positive), or taken back when the credit note is cancelled (negative).</summary>
+    public void AddCredited(decimal amount) => Settle(0m, amount, 0m);
+
+    /// <summary>A cancelled advance receipt no longer counts on the invoice.</summary>
+    public void ReleaseAdvance(decimal amount) => Settle(0m, 0m, -amount);
+
+    private void Settle(decimal paid, decimal credited, decimal advance)
+    {
+        if (!IsLive)
+        {
+            throw new ArgumentException("Money can only be set against a raised invoice.", nameof(paid));
+        }
+
+        var newPaid = AmountPaid + paid;
+        var newCredited = Credited + credited;
+        var newAdvance = AdvanceAdjusted + advance;
+        if (newPaid < 0 || newCredited < 0 || newAdvance < 0 || newPaid + newCredited + newAdvance > GrandTotal)
+        {
+            throw new ArgumentException(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"That is more than the invoice balance ₹{Balance:N2}."), nameof(paid));
+        }
+
+        AmountPaid = newPaid;
+        Credited = newCredited;
+        AdvanceAdjusted = newAdvance;
+        var settled = newPaid + newCredited + newAdvance;
+        Status = settled == 0 ? InvoiceStatus.Raised : settled >= GrandTotal ? InvoiceStatus.Paid : InvoiceStatus.PartPaid;
     }
 
     private void RequireDraft()
@@ -230,6 +272,41 @@ public class InvoiceAdvance : CompanyEntity
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
         InvoiceId = invoiceId;
         ReceiptId = receiptId;
+        Amount = amount;
+    }
+}
+
+/// <summary>
+/// Task 4.2: money set against a raised invoice after Raise: part of a receipt ("Receive payment"), or customer credit
+/// ("Use credit") from a receipt's free money or a credit note's left-over amount. Exactly one of <see cref="ReceiptId"/> and
+/// <see cref="CreditNoteId"/> is set. Removed (soft delete) when its receipt or credit note is cancelled.
+/// </summary>
+public class InvoicePayment : CompanyEntity
+{
+    public long InvoiceId { get; private set; }
+
+    public long? ReceiptId { get; private set; }
+
+    public long? CreditNoteId { get; private set; }
+
+    public decimal Amount { get; private set; }
+
+    private InvoicePayment()
+    {
+    }
+
+    public InvoicePayment(long invoiceId, long? receiptId, long? creditNoteId, decimal amount)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(invoiceId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+        if ((receiptId is null) == (creditNoteId is null))
+        {
+            throw new ArgumentException("The money comes from either a receipt or a credit note.", nameof(receiptId));
+        }
+
+        InvoiceId = invoiceId;
+        ReceiptId = receiptId;
+        CreditNoteId = creditNoteId;
         Amount = amount;
     }
 }

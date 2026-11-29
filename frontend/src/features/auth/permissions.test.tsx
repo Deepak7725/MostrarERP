@@ -116,7 +116,7 @@ describe('menu by role (task 0.6)', () => {
     const menu = menuFor(owner)
     expect(menu).toContain('Settings')
     expect(menu).not.toContain('System')
-    expect(menu).toHaveLength(23)
+    expect(menu).toHaveLength(24) // Credit notes joined in task 4.2
   })
 
   it('Super Admin sees System only', () => {

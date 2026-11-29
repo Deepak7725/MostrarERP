@@ -168,6 +168,57 @@ internal sealed class InvoiceAdvanceConfiguration : IEntityTypeConfiguration<Inv
     }
 }
 
+// Collections (task 4.2).
+internal sealed class InvoicePaymentConfiguration : IEntityTypeConfiguration<InvoicePayment>
+{
+    public void Configure(EntityTypeBuilder<InvoicePayment> builder)
+    {
+        builder.HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Receipt>().WithMany().HasForeignKey(x => x.ReceiptId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CreditNote>().WithMany().HasForeignKey(x => x.CreditNoteId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.InvoiceId);
+        builder.HasIndex(x => x.ReceiptId);
+        builder.HasIndex(x => x.CreditNoteId);
+    }
+}
+
+internal sealed class CreditNoteConfiguration : IEntityTypeConfiguration<CreditNote>
+{
+    public void Configure(EntityTypeBuilder<CreditNote> builder)
+    {
+        builder.Property(x => x.Number).HasMaxLength(CreditNote.NumberMaxLength).IsRequired();
+        builder.Property(x => x.Reason).HasMaxLength(CreditNote.ReasonMaxLength).IsRequired();
+        builder.Property(x => x.CancelReason).HasMaxLength(CreditNote.ReasonMaxLength);
+        builder.Property(x => x.PlaceOfSupply).HasMaxLength(2).IsRequired();
+        builder.Property(x => x.SellerStateCode).HasMaxLength(2).IsRequired();
+
+        builder.HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.AssignedToId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+        builder.HasIndex(x => x.InvoiceId);
+        builder.HasIndex(x => x.CustomerId);
+        builder.HasIndex(x => x.NoteDate);
+    }
+}
+
+internal sealed class CreditNoteLineConfiguration : IEntityTypeConfiguration<CreditNoteLine>
+{
+    public void Configure(EntityTypeBuilder<CreditNoteLine> builder)
+    {
+        builder.Property(x => x.HsnCode).HasMaxLength(InvoiceLine.HsnMaxLength);
+        builder.Property(x => x.Quantity).HasPrecision(18, 3);
+        builder.Property(x => x.GstPercent).HasPrecision(9, 4);
+
+        builder.HasOne<CreditNote>().WithMany().HasForeignKey(x => x.CreditNoteId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<InvoiceLine>().WithMany().HasForeignKey(x => x.InvoiceLineId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.CreditNoteId);
+        builder.HasIndex(x => x.InvoiceLineId);
+    }
+}
+
 internal sealed class QuotationDesignConfiguration:IEntityTypeConfiguration<QuotationDesign>
 {
     public void Configure(EntityTypeBuilder<QuotationDesign> builder)

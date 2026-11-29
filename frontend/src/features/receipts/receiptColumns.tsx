@@ -22,7 +22,8 @@ export function receiptColumns(opts: { withOrder: boolean; withCustomer: boolean
           <span className={styles.meta}>
             {opts.withCustomer && r.number}
             {opts.withCustomer && opts.withOrder && ' · '}
-            {opts.withOrder && <Link className={styles.link} to={`/orders/${r.orderId}`}>{r.orderNumber}</Link>}
+            {opts.withOrder && r.orderId !== null && <Link className={styles.link} to={`/orders/${r.orderId}`}>{r.orderNumber}</Link>}
+            {opts.withOrder && r.orderId === null && (r.invoices ?? 'Customer credit')}
           </span>
         </span>
       ),
@@ -54,6 +55,7 @@ export function receiptColumns(opts: { withOrder: boolean; withCustomer: boolean
           <Badge variant={RECEIPT_BADGE[r.status]}>{r.status}</Badge>
           {r.cancelReason && <span className={styles.meta}>{r.cancelReason}</span>}
           {r.orderCancelOutcome && <span className={styles.meta}>{OUTCOME_TEXT[r.orderCancelOutcome]}</span>}
+          {r.credit > 0 && <span className={styles.meta}>{formatINR(r.credit)} credit left</span>}
         </span>
       ),
     },

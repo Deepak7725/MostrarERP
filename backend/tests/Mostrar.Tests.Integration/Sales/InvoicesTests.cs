@@ -20,7 +20,7 @@ namespace Mostrar.Tests.Integration.Sales;
 /// <summary>
 /// Task 4.1 "Done when": a Kerala customer's invoice shows IGST and a Tamil Nadu one CGST + SGST (the company is in Tamil Nadu);
 /// a raised invoice cannot be edited. Plus: part billing, HSN needed to raise, the advance adjusted oldest first and given back
-/// on cancel, number only at Raise, receipt and order cannot be cancelled under a raised invoice, the PDF prints. Both databases.
+/// on cancel, number only at Raise, an order cannot be cancelled under a raised invoice, the PDF prints. Both databases.
 /// </summary>
 [Collection(DatabasesGroup.Name)]
 public class InvoicesTests(DatabasesFixture databases)
@@ -90,9 +90,7 @@ public class InvoicesTests(DatabasesFixture databases)
         Assert.False((await GetOrderAsync(owner, order.Id)).CanInvoice);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await accounts.PostAsJsonAsync(Uri("/api/invoices"), new CreateInvoiceRequest(order.Id))).StatusCode);
 
-        // Under a raised invoice the advance receipt and the order cannot be cancelled.
-        var receipt = (await owner.GetFromJsonAsync<ReceiptDto>(Uri($"/api/receipts/{advance.Id}")))!;
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/receipts/{advance.Id}/cancel"), new CancelReceiptRequest("Wrong", receipt.Version))).StatusCode);
+        // Under a raised invoice the order cannot be cancelled (a receipt can since task 4.2: see CollectionsTests).
         var current = await GetOrderAsync(owner, order.Id);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/orders/{order.Id}/cancel"), new SalesOrderActionRequest("Gone", current.Version, "Credit"))).StatusCode);
 

@@ -32,7 +32,8 @@ public class Receipt : BranchEntity, IAssignable
 
     public long CustomerId { get; private set; }
 
-    public long SalesOrderId { get; private set; }
+    /// <summary>The order of an advance receipt; blank for a payment against invoices (task 4.2).</summary>
+    public long? SalesOrderId { get; private set; }
 
     /// <summary>The order's salesperson, so the Own data scope works.</summary>
     public long? AssignedToId { get; private set; }
@@ -56,9 +57,17 @@ public class Receipt : BranchEntity, IAssignable
     {
     }
 
+    /// <summary>An advance against an order (task 2.1).</summary>
     public Receipt(SalesOrder order, DateOnly receiptDate, long paymentModeId, string? reference, long? bankAccountId, decimal amount)
+        : this((order ?? throw new ArgumentNullException(nameof(order))).BranchId, order.CustomerId, order.AssignedToId, receiptDate, paymentModeId, reference, bankAccountId, amount)
     {
-        ArgumentNullException.ThrowIfNull(order);
+        SalesOrderId = order.Id;
+    }
+
+    /// <summary>A payment from a customer against invoices (task 4.2); what is not set against an invoice is customer credit.</summary>
+    public Receipt(long? branchId, long customerId, long? assignedToId, DateOnly receiptDate, long paymentModeId, string? reference, long? bankAccountId, decimal amount)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(customerId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(paymentModeId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
         if (decimal.Round(amount, 2) != amount)
@@ -66,10 +75,9 @@ public class Receipt : BranchEntity, IAssignable
             throw new ArgumentException("The amount can have at most 2 decimal places.", nameof(amount));
         }
 
-        BranchId = order.BranchId;
-        CustomerId = order.CustomerId;
-        SalesOrderId = order.Id;
-        AssignedToId = order.AssignedToId;
+        BranchId = branchId;
+        CustomerId = customerId;
+        AssignedToId = assignedToId;
         ReceiptDate = receiptDate;
         PaymentModeId = paymentModeId;
         Reference = TextRules.Optional(reference, ReferenceMaxLength);
