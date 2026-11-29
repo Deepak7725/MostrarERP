@@ -26,6 +26,7 @@ import {
   Select,
   Skeleton,
   StatCard,
+  BarChart,
   State,
   Tabs,
   TabsContent,
@@ -38,7 +39,7 @@ import {
   type BadgeVariant,
   type Column,
 } from '../../shared/ui'
-import { formatDate, formatINR } from '../../shared/lib/format'
+import { formatDate, formatINR, formatINRShort } from '../../shared/lib/format'
 import { PagePatternsDemo } from './PagePatternsDemo'
 import styles from './UiKitPage.module.css'
 
@@ -283,6 +284,14 @@ export function UiKitPage() {
           <StatCard icon={<TriangleExclamationPoint />} label="Late jobs" value="3" tone="bad" />
           <StatCard icon={<IndianRupee />} label="Due this week" value={formatINR(260711, { whole: true })} tone="warn" />
         </div>
+      </Section>
+
+      <Section title="Bar chart">
+        <Card>
+          <CardBody>
+            <BarChart label="Sales by month" format={formatINRShort} data={[{ label: 'Jun', value: 320000 }, { label: 'Jul', value: 410000 }, { label: 'Aug', value: 0 }, { label: 'Sep', value: 615000 }, { label: 'Oct', value: 280000 }, { label: 'Nov', value: 452000 }]} />
+          </CardBody>
+        </Card>
       </Section>
 
       <Section title="Table">

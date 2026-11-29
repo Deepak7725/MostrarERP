@@ -26,7 +26,7 @@ const PAGE_SIZES = [10, 25, 50, 100]
 const STORAGE_PREFIX = 'mostrar.list.'
 
 export function useListState<F extends Record<string, string | boolean>>(key: string, defaults: ListDefaults<F>) {
-  const [state, setState] = useState<ListState<F>>(() => restore(key, defaults))
+  const [state, setState] = useState<ListState<F>>(() => fromLink(restore(key, defaults), defaults, window.location.search))
 
   useEffect(() => {
     try {
@@ -94,4 +94,20 @@ export function restore<F extends Record<string, string | boolean>>(key: string,
     pageSize: typeof saved.pageSize === 'number' && PAGE_SIZES.includes(saved.pageSize) ? saved.pageSize : start.pageSize,
     hidden: Array.isArray(saved.hidden) ? saved.hidden.filter((h): h is string => typeof h === 'string') : start.hidden,
   }
+}
+
+/**
+ * A link with filters in its address (the dashboard's cards, task 4.4: "/orders?due=late") opens the list with just those
+ * filters and no search; filters not named go back to their defaults. Unknown names are ignored.
+ */
+export function fromLink<F extends Record<string, string | boolean>>(state: ListState<F>, defaults: ListDefaults<F>, search: string): ListState<F> {
+  const params = new URLSearchParams(search)
+  const names = (Object.keys(defaults.filters) as (keyof F & string)[]).filter((name) => params.has(name))
+  if (names.length === 0) return state
+  const filters = { ...defaults.filters }
+  for (const name of names) {
+    const value = params.get(name) ?? ''
+    filters[name] = (typeof defaults.filters[name] === 'boolean' ? value === 'true' : value) as F[keyof F & string]
+  }
+  return { ...state, search: '', filters, page: 1 }
 }

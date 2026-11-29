@@ -14,7 +14,20 @@ export function formatNumber(value: number): string {
   return number.format(value)
 }
 
+/** Short money for chart axes: ₹0, ₹850, ₹12K, ₹4.1L (lakh), ₹2.5Cr (crore). */
+export function formatINRShort(value: number): string {
+  const abs = Math.abs(value)
+  const short = (n: number, unit: string) => `₹${(value / n).toFixed(1).replace(/\.0$/, '')}${unit}`
+  return abs >= 1e7 ? short(1e7, 'Cr') : abs >= 1e5 ? short(1e5, 'L') : abs >= 1e3 ? short(1e3, 'K') : `₹${Math.round(value)}`
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** "Nov 2026" for a date-only string ("2026-11-01"), as the server sends month starts. */
+export function formatMonth(isoDate: string): string {
+  const [year, month] = isoDate.split('-')
+  return `${MONTHS[Number(month) - 1]} ${year}`
+}
 
 /** 17-Nov-2026, shown in India time (IST). Accepts a Date or an ISO string. */
 export function formatDate(value: Date | string): string {

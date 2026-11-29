@@ -1770,6 +1770,58 @@ At the start:
 
 The screens have their own rows in Settings → Roles & permissions: **Supplier bills**, **Supplier payments**, **Payables** and **Expenses**. (An existing install gives the two new rows, Supplier payments and Payables, only to the Owner: tick them for Accounts.)
 
+## 30. Dashboard
+
+The **Dashboard** is the first page after you sign in (**Menu → Overview → Dashboard**). It shows what needs doing today in one place, so you don't have to open every list.
+
+### What you see
+
+Everyone opens the same page, but each person sees only the cards for the screens they are allowed to open (Settings → Roles & permissions), and the numbers are counted over **their own** records when their rights are "Own". So with the starting roles:
+
+- The **Owner** sees everything: sales, production and money.
+- A **Salesperson** sees *their* follow-ups, open leads and quotes, *their* orders, *their* customers' outstanding and *their* sales.
+- **Accounts** sees sales, orders not yet invoiced, overdue invoices, collections, payables due and expenses.
+
+The cards come in three rows:
+
+| Row | Cards |
+|---|---|
+| **Sales** | Follow-ups today (and how many are overdue), Open leads (and how many are new this month), Quotes waiting for approval (and the value of all open quotes), Sales this month (and last month) |
+| **Production** | Orders in production, Late orders (promised date passed, not yet sent), Deliveries due this week, Late jobs (on the production board) |
+| **Money** | Outstanding (and how much is overdue), Overdue invoices, Collections this month, Not yet invoiced (Ready or Dispatched orders with something still to bill), Payables due this week, Expenses this month, Low stock |
+
+**Click any card** to open the list behind it, already filtered the same way. For example *Late orders* opens Orders with the "Late" filter, and *Overdue invoices* opens Outstanding with **Overdue only** ticked. The number on the card and the list always agree. (One exception: *Not yet invoiced* opens Orders filtered to **Ready**, because the list has one status filter. Dispatched orders still to bill are counted on the card, so check them under the Dispatched filter.)
+
+How the numbers are counted:
+
+- **Sales** is the value of **raised invoices before GST**, by invoice date. Cancelled invoices are left out.
+- **This week** means **today and the next 6 days**. Anything already past its date is counted as **overdue** or **late** instead.
+- **This month** runs from the 1st of the month to today.
+- **Open quotes** are Draft, Waiting for approval, Sent and Approved quotations, at their totals **with GST**, as on the Quotations list.
+
+![The Owner's dashboard](images/dashboard-1-owner.jpg)
+
+### Below the cards
+
+- **Sales by month**: a bar chart of sales (before GST) for this month and the 5 months before it. This month's bar is gold.
+- **Needs attention**: your open alerts from the bell, newest first. Click one to open its record.
+- **New leads by source**: leads added this month, by where they came from.
+- **Pipeline**: open quotations by status, with their count and value.
+- **Orders by status**: the orders still going.
+- **Production board**: how many jobs are in each column of the board.
+
+The page loads fresh each time you open it, or when you come back to it.
+
+### On a phone
+
+The cards stack one under another, and the chart and lists follow below them. Nothing scrolls sideways.
+
+![The dashboard on a phone, dark mode](images/dashboard-2-phone.jpg)
+
+### Who can do what
+
+The dashboard has its own row in Settings → Roles & permissions (**Dashboard**, View). Every starting role has it. Which cards a person sees depends on their other rows: take away **Payables**, for example, and the *Payables due this week* card goes too. The Super Admin's switches in System → Feature switches work the same way: switch off *Supplier bills & expenses*, and the Payables and Expenses cards go for everyone.
+
 ## Coming next (added here as each task is built)
 
 | Task | What you will be able to do |

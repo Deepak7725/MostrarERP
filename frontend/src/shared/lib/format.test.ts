@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatDateTime, formatDuration, formatINR, formatNumber } from './format'
+import { formatDate, formatDateTime, formatDuration, formatINR, formatINRShort, formatMonth, formatNumber } from './format'
 
 describe('format', () => {
   it('formats rupees with Indian grouping', () => {
@@ -24,5 +24,14 @@ describe('format', () => {
     expect(formatDuration('2026-11-19T11:48:00Z', now)).toBe('12 minutes')
     expect(formatDuration('2026-11-19T09:59:00Z', now)).toBe('2 hours 1 minute')
     expect(formatDuration('2026-11-16T08:00:00Z', now)).toBe('3 days 4 hours')
+  })
+
+  it('shortens money for chart axes and names months', () => {
+    expect(formatINRShort(0)).toBe('₹0')
+    expect(formatINRShort(850)).toBe('₹850')
+    expect(formatINRShort(12000)).toBe('₹12K')
+    expect(formatINRShort(410000)).toBe('₹4.1L')
+    expect(formatINRShort(25000000)).toBe('₹2.5Cr')
+    expect(formatMonth('2026-11-01')).toBe('Nov 2026')
   })
 })

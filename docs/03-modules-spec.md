@@ -498,6 +498,8 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 | Outstanding total and overdue, collections this month | My customers' outstanding | Payables due this week |
 | Sales this month vs last month, low stock count | My sales this month | Expenses this month |
 
+Built in task 4.4 (decided 29 Nov 2026, all the recommended answers): there is **one dashboard page**. Each card shows only when the person can open the list behind it, and its number is counted in their data scope, so the three columns above come from the roles' rights, not from role names. **Sales** = raised invoices before GST (cancelled left out), by invoice date. The **Sales by month** chart covers this month and the 5 before it. **This week** = today and the next 6 days (IST). Every card opens its list with the same filter, and the numbers match that list.
+
 ### Reports (all with filters, Excel and PDF export)
 
 | Area | Reports |

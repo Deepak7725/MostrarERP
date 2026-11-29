@@ -415,3 +415,8 @@ export const PayablesRoute = () => wrap(<Payables />)
 export const ExpensesRoute = () => wrap(<Expenses />)
 export const ExpenseRoute = () => wrap(<ExpensePage />)
 export const ExpenseFormRoute = () => wrap(<ExpenseForm />)
+
+/** The dashboard (task 4.4): its own chunk with the chart library, loaded when opened. */
+const DashboardPage = lazy(() => import('../features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })))
+
+export const DashboardRoute = () => wrap(<DashboardPage />)
