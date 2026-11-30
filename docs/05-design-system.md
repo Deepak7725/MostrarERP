@@ -135,7 +135,7 @@ Built in `frontend/src/shared/ui/`, one folder per component, styled with **CSS 
 | **Tabs** | Text tabs in `--ink-2`; the selected tab gets `--ink` text and a **2px gold underline**. Used on detail pages (for example Order → Lines, Design, Job cards, Receipts, Invoices, Dispatch, Activity). |
 | **Dialog** | Scrim `--scrim`; content on `--surface-raised`, radius 14px, `--shadow-lg`, width min(480px, 100vw − 2rem) (wide variant 720px); header with title, description and a close button; footer actions aligned end; a rise animation. Confirm dialogs for destructive actions use a danger button with a specific verb ("Cancel invoice"). |
 | **Drawer** | Mobile navigation and side panels (for example quick-view a lead). |
-| **Toast** | Bottom-right stack; raised surface, radius 8px, `--shadow-lg`; success and error icons; auto-dismiss after 5s except errors. |
+| **Toast** | Bottom-right stack; raised surface, radius 8px, `--shadow-lg`; success and error icons; at most 3 on screen (the oldest leaves first); success and info go after 3 s (counted by the app, also while the window is not focused), errors stay until closed (changed 30 Nov 2026). |
 | **State** | Empty, error and loading states with an icon, title, one-line description and an optional action; skeleton rows and cards for loading. No spinners on whole pages. |
 | **Notice** | Inline info or warning box with an icon (for example "Unpublished website changes", "Advance not received"). |
 | **Permission matrix** | The Settings → Roles grid: roles as columns, modules × actions as rows, centred checkboxes in 96px cells, a sticky first column, and a sticky header (the reference app already has this pattern). |
@@ -181,7 +181,7 @@ Stage columns become a horizontal scroll of stage chips on phones. Job cards sho
 
 ### 5.7 Login and setup wizard
 A split screen like the reference app: a left `--nav` panel with brand, gold line-art illustration (diamond / necklace bust) and a display-font tagline; a right ivory panel with the form. The setup wizard uses the same layout with numbered steps.
-Built once as `shared/ui/AuthLayout` (props: `title`, `description`, `eyebrow`, `aside`, `width` "narrow" 400px for sign-in and password change, "wide" 560px for the wizard). Below 900px the navy panel becomes a brand bar and the illustration, tagline and step list are hidden. The sign-in form: email or mobile number, password with eye button, "Keep me signed in" with a hint, "Forgot password?" text button that opens an info Notice, full-width primary **Sign in**. Refusals show a `bad` Notice ("Email or password is wrong."), or a `warn` Notice titled "Account locked".
+Built once as `shared/ui/AuthLayout` (props: `title`, `description`, `eyebrow`, `aside`, `width` "narrow" 400px for sign-in and password change, "wide" 560px for the wizard). Below 900px the navy panel becomes a brand bar and the illustration, tagline and step list are hidden. The sign-in form: email or mobile number, password with eye button, "Keep me signed in" with a hint, "Forgot password?" text button that opens an info Notice, full-width primary **Sign in**. Refusals show a `bad` Notice ("Email, mobile number or password is wrong."), or a `warn` Notice titled "Account locked".
 
 ### 5.8 Reference screens (copy these patterns)
 Taken from the signed-in Mostrar Inventory pages. Each ERP screen in brackets uses the same pattern.

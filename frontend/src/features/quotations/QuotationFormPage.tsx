@@ -35,6 +35,8 @@ interface Party {
   code: string
   stateCode: string
   showrooms: { id: number; name: string; stateCode: string }[]
+  /** The customer's or lead's salesperson: a new quotation starts with them (owner, 30 Nov 2026). */
+  assignedToId: number | null
 }
 
 /**
@@ -62,12 +64,15 @@ export function QuotationFormPage() {
     queryFn: async ({ signal }): Promise<Party> => {
       if (target!.customerId) {
         const c = await getCustomer(target!.customerId, signal)
-        return { customerId: c.id, leadId: null, name: c.businessName, code: c.code, stateCode: c.stateCode, showrooms: c.showrooms }
+        return { customerId: c.id, leadId: null, name: c.businessName, code: c.code, stateCode: c.stateCode, showrooms: c.showrooms, assignedToId: c.assignedToId }
       }
       const l = await getLead(target!.leadId!, signal)
-      return { customerId: null, leadId: l.id, name: l.businessName, code: l.number, stateCode: l.stateCode, showrooms: [] }
+      return { customerId: null, leadId: l.id, name: l.businessName, code: l.number, stateCode: l.stateCode, showrooms: [], assignedToId: l.assignedToId }
     },
     enabled: target !== null,
+    // The form takes its place of supply and showrooms from this once, so never start from an old copy: a customer
+    // edited a minute ago (state changed) must not give the old GST type (role test, 30 Nov 2026).
+    gcTime: 0,
   })
 
   if (optionsFailed || quotationFailed || partyFailed) {
@@ -184,7 +189,8 @@ function QuotationForm({ quotation, party, options, onChangeParty }: {
         placeOfSupply: party.showrooms[0]?.stateCode ?? party.stateCode,
         showroomId: party.showrooms[0]?.id ?? null,
         terms: options.defaultTerms,
-        assignedToId: null,
+        // the customer's salesperson when they are in the list (else "Me"), so their quotation and order show for them
+        assignedToId: options.people.some((p) => p.id === party.assignedToId) ? party.assignedToId : null,
       },
       options.hsnCodes,
     ),

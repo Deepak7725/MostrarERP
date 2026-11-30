@@ -26,7 +26,7 @@ On a phone the same page fits the screen:
 ![Sign in on a phone](images/login-7-phone.jpg)
 
 ### If the password is wrong
-The app says **"Email or password is wrong."** It never says which one, so a stranger cannot find out whose accounts exist. The password box is cleared so you can type it again.
+The app says **"Email, mobile number or password is wrong."** It never says which one, so a stranger cannot find out whose accounts exist. The password box is cleared so you can type it again.
 
 ![Wrong password](images/login-2-wrong-password.jpg)
 
@@ -476,6 +476,14 @@ Every module works the same way.
 - The bin button removes a file. It shows for the person who added the file and for anyone who can edit the record. Removed files are hidden, never erased, and the audit log keeps a record.
 - On the server each file is kept in a folder named after its record (for example the product code, the site design number and revision, or the order number), under the name it was uploaded with. Our support team can find it there by hand if ever needed.
 
+**Messages in the corner**
+
+Short messages such as "Company saved" show at the bottom right for **3 seconds**, at most three at a time (the oldest leaves first). Error messages stay until you close them with the ×.
+
+**Add and Edit pages need the right**
+
+An Add or Edit page opens only for people whose role may add or edit on that screen. Anyone else who opens its address (for example from a saved link) sees "You don't have access to this page".
+
 **Printed documents (PDF)**
 
 - On every printed document (quotation, purchase order, invoice, credit note, delivery challan, job card) the **signature lines sit at the bottom of the last page**, after the totals, the amount in words and the terms. When the lines fill the first page, the totals and signatures move to the next page together; the signature never starts a page on its own.
@@ -683,7 +691,7 @@ Open the lead and click **Convert to customer**.
 1. The form opens **filled in from the lead**: business name, city, state, the salesperson, the contact and mobile, and the notes. Check them.
 2. Add what the lead did not have: the **billing address** (needed on invoices), the **GSTIN** (optional) and the **payment terms**.
    - When you type a valid **GSTIN**, the **state is read from it** and the PAN is filled from it too. A wrong GSTIN (a mistyped character) is refused.
-   - **Payment terms** are the days after the invoice date that payment is due. **0** means on delivery.
+   - **Payment terms** are the days after the invoice date that payment is due. A new customer starts at **30**; type **0** for payment on delivery.
 3. The **first contact** is the person from the lead. The **first showroom** is ticked by default, with the lead's business name; leave its address blank to use the billing address, or type the shop's own.
 4. Click **Convert to customer**. The customer gets a code (CU/0001, CU/0002…), the lead becomes **Won**, and the customer opens.
 
@@ -808,7 +816,7 @@ A **Salesperson** sees only their own quotations. The **Owner** sees everyone's 
 Click **New quotation** on the list, or **New quotation** on the **Quotations** tab of a lead or a customer. For a shop designed in the app, use **Make quotation** on the shop design instead: it fills in the props and backdrops for you (see chapter 18, "Make quotation").
 
 1. **Who is it for?** Choose **Customer** or **Lead**, search and click the name. (From a lead's or customer's page this step is skipped.) Only open leads can be quoted; once a lead is converted, quote the customer.
-2. **Quote to**: for a customer, pick the **showroom** where the goods go. The **place of supply** is filled in from the showroom's state (else the customer's or lead's state); you can change it. Same state as ours = **CGST + SGST**; another state = **IGST**. **Valid till** starts at today + the days in Settings → Workflow (15); you can move it, but not before today. The Owner can also pick the **salesperson**.
+2. **Quote to**: for a customer, pick the **showroom** where the goods go. The **place of supply** is filled in from the showroom's state (else the customer's or lead's state); you can change it. Same state as ours = **CGST + SGST**; another state = **IGST**. **Valid till** starts at today + the days in Settings → Workflow (15); you can move it, but not before today. The **salesperson** starts as the customer’s (or lead’s) salesperson, so the quotation and its order show on their lists; the Owner can pick someone else.
 3. **Lines**:
    - **Add product** opens the product photos. Search or pick a category, tap a product, then choose the **size**, **finish**, **colour** and **quantity**, and click **Add line**. The **rate** comes from the price list and cannot be typed; give a lower price with the **Disc %** box. **Change** on a line opens the same box again.
    - **Add typed line** is for a custom part: type the description, quantity, unit, rate, GST and (optionally) the HSN/SAC code.
@@ -1610,7 +1618,7 @@ Raise is refused while a line has no HSN/SAC code, or when another invoice of th
 
 ### Print (PDF)
 
-Click **PDF** and choose the copy: **Original** (for the customer), **Duplicate** (for the transporter) or **Triplicate** (for your file). The print follows our sample tax invoice: your logo, address, GSTIN and PAN; bill to and ship to; the items with HSN, discount and GST; amount in words; an **HSN summary**; the advance and the **balance due**; your printed bank account (Settings → Company) and, when that account has a **UPI ID**, a **QR code** the customer scans to pay the balance. A Draft prints with a DRAFT mark and a cancelled invoice with a CANCELLED mark.
+Click **PDF** and choose the copy: **Original** (for the customer), **Duplicate** (for the transporter) or **Triplicate** (for your file). The downloads are named INV-0001.pdf, INV-0001-Duplicate.pdf and INV-0001-Triplicate.pdf. The print follows our sample tax invoice: your logo, address, GSTIN and PAN; bill to and ship to; the items with HSN, discount and GST; amount in words; an **HSN summary**; the advance and the **balance due**; your printed bank account (Settings → Company) and, when that account has a **UPI ID**, a **QR code** the customer scans to pay the balance. A Draft prints with a DRAFT mark and a cancelled invoice with a CANCELLED mark.
 
 ![The printed tax invoice](images/invoices-5-print.jpg)
 

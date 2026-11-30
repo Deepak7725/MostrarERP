@@ -81,7 +81,8 @@ internal static class InvoiceDocuments
             layout.Footer,
             company.Website?.Replace("https://", string.Empty, StringComparison.OrdinalIgnoreCase).Replace("http://", string.Empty, StringComparison.OrdinalIgnoreCase).TrimEnd('/'));
 
-        var fileName = (dto.Number ?? $"Draft-invoice-{dto.Id}").Replace('/', '-') + ".pdf";
+        // Duplicate and Triplicate get their own name, so a second download does not replace the original (role test, 30 Nov 2026).
+        var fileName = (dto.Number ?? $"Draft-invoice-{dto.Id}").Replace('/', '-') + (copy == InvoiceCopy.Original ? string.Empty : $"-{copy}") + ".pdf";
         return new InvoiceFile(InvoicePdf.Render(print), fileName);
     }
 

@@ -13,11 +13,23 @@ const ICONS = { success: CircleCheck, error: CircleExclamationPoint, info: Info 
 
 let nextId = 1
 
-/** Design system §4 Toast: bottom-right stack, auto-dismiss after 5s except errors. Wrap the app once. */
+/** How long a success or info toast stays, and how many show at once (owner's choice, 30 Nov 2026). */
+export const TOAST_MS = 3000
+export const MAX_TOASTS = 3
+
+/**
+ * Design system §4 Toast: bottom-right stack of at most three (the oldest leaves first); success and info go after 3 s,
+ * errors stay until closed. Wrap the app once. Our own timer, not Radix's: Radix pauses on window blur, so toasts shown
+ * while the window was not focused never went away.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
-  const show = useCallback<ShowToast>((t) => setItems((list) => [...list, { ...t, id: nextId++ }]), [])
-  const remove = (id: number) => setItems((list) => list.filter((t) => t.id !== id))
+  const remove = useCallback((id: number) => setItems((list) => list.filter((t) => t.id !== id)), [])
+  const show = useCallback<ShowToast>((t) => {
+    const id = nextId++
+    setItems((list) => [...list, { ...t, id }].slice(-MAX_TOASTS))
+    if (t.tone !== 'error') setTimeout(() => remove(id), TOAST_MS)
+  }, [remove])
 
   return (
     <ToastContext.Provider value={show}>
@@ -29,7 +41,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <RadixToast.Root
               key={t.id}
               className={cx(styles.toast, styles[t.tone])}
-              duration={t.tone === 'error' ? Infinity : 5000}
+              duration={Infinity}
               type={t.tone === 'error' ? 'foreground' : 'background'}
               onOpenChange={(open) => !open && remove(t.id)}
             >

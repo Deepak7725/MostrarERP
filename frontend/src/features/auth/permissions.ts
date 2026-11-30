@@ -100,3 +100,12 @@ export function usePermission(screen: string, action: PermissionAction = 'view')
   const { data } = usePermissions()
   return can(data, screen, action)
 }
+
+/**
+ * The right an Add or Edit page needs on top of View: ".../new" needs Create, ".../edit" and "Update prices" need Edit
+ * (role test, 30 Nov 2026: a Salesperson could open the Add product form). Null for every other page.
+ */
+export function formAction(pathname: string): PermissionAction | null {
+  const last = pathname.replace(/\/+$/, '').split('/').pop()
+  return last === 'new' ? 'create' : last === 'edit' || last === 'price-update' ? 'edit' : null
+}

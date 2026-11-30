@@ -10,6 +10,7 @@ import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { todayIst } from '../crm/leadsApi'
 import { formField } from '../quotations/quotationSchema'
 import { saveProblem } from '../settings/saveProblem'
+import { SCREENS, usePermission } from '../auth/permissions'
 import { createExpense, EXPENSE_OPTIONS_KEY, EXPENSES_KEY, expenseKey, getExpense, getExpenseOptions, updateExpense, type Expense, type ExpenseOptions } from './payablesApi'
 import styles from '../quotations/Quotations.module.css'
 
@@ -55,6 +56,7 @@ function ExpenseForm({ expense, options }: { expense: Expense | null; options: E
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
+  const canAddHeads = usePermission(SCREENS.settingsMasters, 'edit') // Accounts cannot open Settings (role test, 30 Nov 2026)
   const [problem, setProblem] = useState<string | null>(null)
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: toValues(expense) })
   const e = form.formState.errors
@@ -114,7 +116,7 @@ function ExpenseForm({ expense, options }: { expense: Expense | null; options: E
                   </Select>
                 </Field>
                 {heads.length === 0 && (
-                  <Notice tone="info">There are no expense heads yet. <Link className={styles.link} to="/settings/lists">Add heads in Settings → Lists</Link>.</Notice>
+                  <Notice tone="info">There are no expense heads yet. {canAddHeads ? <><Link className={styles.link} to="/settings/lists">Add heads in Settings → Lists</Link>.</> : 'Ask your Owner to add them in Settings → Lists.'}</Notice>
                 )}
                 <Field label="Amount (₹)" required hint="The total paid, GST included." error={e.amount?.message}>
                   <MoneyInput {...form.register('amount')} />

@@ -69,6 +69,7 @@ export function SiteDesignFormPage() {
       return { customerId: null, leadId: l.id, name: l.businessName, code: l.number, showrooms: [] }
     },
     enabled: target !== null,
+    gcTime: 0, // never start the form from an old copy of the customer (a showroom added a minute ago must show)
   })
 
   if (optionsFailed || designFailed || partyFailed) {

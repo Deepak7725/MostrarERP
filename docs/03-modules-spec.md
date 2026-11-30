@@ -201,7 +201,7 @@ Status changes (decided 20 Nov 2026): **mostly automatic**. By hand: Contacted, 
 | Contacts | List: name, role, mobile, email, **primary** flag. Always at least one, exactly one primary; the primary changes by marking another contact primary; removing the primary promotes the oldest other one |
 | Showrooms | List: name, address, city, PIN, state, person to meet (name + mobile, both optional). Delivery and installation sites; may be empty |
 | Assigned salesperson\* | Default: the lead's salesperson on conversion. Only people who see more than their own customers (scope Branch or All) can pick someone else |
-| Payment terms (days) | 0–365, default 0 = on delivery. Used for due dates when invoicing is built |
+| Payment terms (days) | 0–365, default **30** for a new customer (added or converted from a lead; changed from 0 on 30 Nov 2026 after the role test); 0 = on delivery. Used for due dates |
 | Notes, Active | Active off hides the customer from lists and pickers |
 
 Decided 25 Nov 2026 (task 1.4): payment terms and notes are kept; **credit limit and tags are left out** until billing needs them (add then). Contacts have **no separate WhatsApp box** (same rule as leads: WhatsApp uses the mobile). Customers are **switched off, never deleted**.

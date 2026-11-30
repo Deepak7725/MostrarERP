@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SidebarNav } from '../../app/shell/SidebarNav'
-import { PERMISSIONS_KEY, SCREENS, type DataScope, type PermissionAction, type Permissions } from './permissions'
+import { PERMISSIONS_KEY, SCREENS, type DataScope, type PermissionAction, type Permissions, formAction } from './permissions'
 import { ScreenGate } from './ScreenGate'
 
 // The starting rights from the API's Application/Permissions.cs (spec §2.4), as /api/auth/permissions sends them.
@@ -157,6 +157,19 @@ describe('ScreenGate', () => {
     expect(screen.queryByText('Materials page')).not.toBeInTheDocument()
     expect(screen.getByText("You don't have access to this page")).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Go to the dashboard' })).toHaveAttribute('href', '/')
+  })
+
+  it('needs Create for an Add page and Edit for an Edit page, not only View (role test, 30 Nov 2026)', () => {
+    expect([formAction('/materials/new'), formAction('/materials/3/edit'), formAction('/products/price-update'), formAction('/materials/3')])
+      .toEqual(['create', 'edit', 'edit', null])
+    renderWith(accounts, '/materials/new', [{ path: '/materials/new', element: <ScreenGate item={item}>Add material</ScreenGate> }])
+    expect(screen.queryByText('Add material')).not.toBeInTheDocument()
+    expect(screen.getByText("You don't have access to this page")).toBeInTheDocument()
+  })
+
+  it('opens an Add page for someone who may create there', () => {
+    renderWith(owner, '/materials/new', [{ path: '/materials/new', element: <ScreenGate item={item}>Add material</ScreenGate> }])
+    expect(screen.getByText('Add material')).toBeInTheDocument()
   })
 
   it('sends the Super Admin from the dashboard to System', () => {

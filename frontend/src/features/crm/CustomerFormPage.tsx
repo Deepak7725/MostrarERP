@@ -71,7 +71,7 @@ function CustomerForm({ customer, lead, options }: { customer: Customer | null; 
       pinCode: customer?.pinCode ?? '',
       stateCode: customer?.stateCode ?? lead?.stateCode ?? options.defaultStateCode ?? '',
       assignedToId: String(customer?.assignedToId ?? lead?.assignedToId ?? session.id),
-      paymentTermDays: String(customer?.paymentTermDays ?? 0),
+      paymentTermDays: String(customer?.paymentTermDays ?? 30), // new customers start at 30 days (owner, 30 Nov 2026)
       notes: customer?.notes ?? lead?.notes ?? '',
       isActive: customer?.isActive ?? true,
       contactName: lead?.contactName ?? '',

@@ -29,7 +29,7 @@ internal sealed class AuthService(
     IOptions<AuthOptions> options,
     ILogger<AuthService> logger) : IAuthService
 {
-    public const string WrongLoginMessage = "Email or password is wrong.";
+    public const string WrongLoginMessage = "Email, mobile number or password is wrong.";
 
     private static string? _dummyHash;
     private readonly AuthOptions _options = options.Value;

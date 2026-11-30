@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import { Link, Navigate } from 'react-router'
+import { Link, Navigate, useLocation } from 'react-router'
 import { Lock, PowerOff } from 'lucide-react'
 import { Button, Card, Skeleton, State } from '../../shared/ui'
 import { canOpen, type NavItem } from '../../app/nav'
-import { isSwitchedOff, useHomePath, usePermissions } from './permissions'
+import { can, formAction, isSwitchedOff, useHomePath, usePermissions } from './permissions'
 
 /** "You don't have access to this page" (decided 18 Nov 2026), with a way back. */
 export function NoAccessPage() {
@@ -45,12 +45,13 @@ export function ModuleOffPage() {
 }
 
 /**
- * Shows a page only to people allowed to view it (task 0.6). Others get the "no access" page, even when they open
+ * Shows a page only to people allowed to view it (task 0.6), and an Add or Edit page only to people who may add or edit. Others get the "no access" page, even when they open
  * the address from a link. The Super Admin's home is System, so the dashboard sends them there.
  * Hiding is not security: the API checks every call again.
  */
 export function ScreenGate({ item, children }: { item: Pick<NavItem, 'path' | 'screens' | 'superAdminOnly'>; children: ReactNode }) {
   const { data: permissions, isError, refetch } = usePermissions()
+  const { pathname } = useLocation()
 
   if (isError) {
     return (
@@ -76,6 +77,7 @@ export function ScreenGate({ item, children }: { item: Pick<NavItem, 'path' | 's
     )
   }
   if (permissions.isSuperAdmin && item.path === '/') return <Navigate to="/system" replace />
-  if (canOpen(item, permissions)) return children
+  const needed = formAction(pathname)
+  if (canOpen(item, permissions) && (!needed || permissions.isFullAccess || (item.screens ?? []).some((s) => can(permissions, s, needed)))) return children
   return isSwitchedOff(permissions, item.screens) ? <ModuleOffPage /> : <NoAccessPage />
 }

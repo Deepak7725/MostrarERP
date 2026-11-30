@@ -98,6 +98,10 @@ public class InvoicesTests(DatabasesFixture databases)
         Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(await accounts.GetByteArrayAsync(Uri($"/api/invoices/{raised.Id}/pdf")), 0, 4));
         Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(await accounts.GetByteArrayAsync(Uri($"/api/invoices/{raised.Id}/pdf?copy=triplicate")), 0, 4));
         Assert.Equal(HttpStatusCode.BadRequest, (await accounts.GetAsync(Uri($"/api/invoices/{raised.Id}/pdf?copy=fourth"))).StatusCode);
+        using (var triplicate = await accounts.GetAsync(Uri($"/api/invoices/{raised.Id}/pdf?copy=triplicate")))
+        {
+            Assert.Equal("INV-0001-Triplicate.pdf", triplicate.Content.Headers.ContentDisposition?.FileNameStar); // role test, 30 Nov 2026
+        }
 
         // Cancel the first invoice: reason needed; its advance and quantities are free again.
         Assert.Equal(HttpStatusCode.BadRequest, (await accounts.PostAsJsonAsync(Uri($"/api/invoices/{raised.Id}/cancel"), new CancelInvoiceRequest(" ", raised.Version))).StatusCode);
