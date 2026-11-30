@@ -256,7 +256,7 @@ internal static class QuotationPdf
         {
             table.ColumnsDefinition(c =>
             {
-                c.ConstantColumn(7, Unit.Millimetre);
+                c.ConstantColumn(10, Unit.Millimetre);
                 c.RelativeColumn();
                 c.ConstantColumn(15, Unit.Millimetre);
                 c.ConstantColumn(18, Unit.Millimetre);

@@ -221,7 +221,7 @@ internal static class InvoicePdf
         {
             table.ColumnsDefinition(c =>
             {
-                c.ConstantColumn(6, Unit.Millimetre);
+                c.ConstantColumn(10, Unit.Millimetre);
                 c.RelativeColumn();
                 c.ConstantColumn(13, Unit.Millimetre);
                 c.ConstantColumn(15, Unit.Millimetre);
