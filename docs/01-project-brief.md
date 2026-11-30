@@ -181,7 +181,7 @@ The same Web API must run on either database. The recommended approach:
 7. Changing the database type later is a Super Admin server task (backup → new setup → data move). It is not a button for client users.
 
 ### 7.5 Files and integrations
-- **Files:** 3D renders, design PDFs, product photos and installation photos are stored on server disk at first, with S3-compatible storage later if needed.
+- **Files:** 3D renders, design PDFs, product photos and installation photos are stored on server disk at first, with S3-compatible storage later if needed. *Decided 30 Nov 2026:* the live ERP runs on an office PC/server, so all uploads (product photos, .glb prop models, backdrops, snapshots, site and installation photos) stay in `App_Data/files` on its disk and are backed up nightly with the database; no cloud storage for now.
 - **WhatsApp:** version 1 uses "click to send" links that open WhatsApp with the PDF link and message pre-filled (free). The paid WhatsApp Business API is optional later.
 - **Email:** SMTP (for example their own domain or Gmail) for quotes and invoices. Decided 25 Nov 2026 (task 1.9): quotations are emailed from the salesperson's **own mail app** (the app fills in the address, subject, text and PDF link), so no SMTP settings for now; SMTP may come later for alert emails or invoices.
 - **Website (both directions):**

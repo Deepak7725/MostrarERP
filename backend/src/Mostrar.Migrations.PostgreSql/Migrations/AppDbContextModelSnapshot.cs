@@ -651,8 +651,8 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.Property<string>("ImageKey")
                         .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)");
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
 
                     b.Property<string>("ImageType")
                         .IsRequired()
@@ -750,8 +750,8 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("ModelKey")
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)");
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
 
                     b.Property<int?>("ModelLengthMm")
                         .HasColumnType("integer");
@@ -4516,8 +4516,8 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.Property<string>("StorageKey")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");

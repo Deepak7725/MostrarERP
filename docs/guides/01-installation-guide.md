@@ -171,7 +171,23 @@ All of these can be changed later in **Settings** (built in later tasks).
 ## Important after setup
 
 - **Back up the `App_Data` folder with the database** (the nightly backup below does both). It holds the saved connection, which is encrypted, and the keys that unlock it. Without the same `keys` folder, the app cannot read its saved connection. It also holds the sign-in key (`auth-signing-key.txt`); losing that only signs everyone out.
-- **`App_Data/files` holds every attached photo and PDF.** Back it up at the same time as the database: the database lists the files, the folder holds them. To keep files on another disk, set `Files__Path` (for example `D:\MostrarFiles`) before the first upload.
+- **`App_Data/files` holds every attached photo and PDF, and a copy of every document the ERP prints.** Back it up at the same time as the database: the database lists the files, the folder holds them. To keep files on another disk, set `Files__Path` (for example `D:\MostrarFiles`) before the first upload. The folders are named after what they hold, so a file can be found by hand:
+
+  | Folder in `App_Data\files` | What is in it |
+  |---|---|
+  | `products\<product code>\` | Product photos |
+  | `library\props\<product code>-<variant>\` | Prop 3D models (`.glb`) |
+  | `library\backdrops\` | Backdrop pictures |
+  | `site-designs\<SD number>\Rev-<letter>\` | Snapshots and site photos of a design revision |
+  | `installations\<order number>\` | Installation photos and sign-off |
+  | `attachments\<record type>\<number>\` | Files attached to any other record (lead, quotation, order, job card, invoice…) |
+  | `documents\quotations\<QT number>\` | A copy of each quotation version, for example `QT-0002-v2.pdf` |
+  | `documents\invoices\<financial year>\` | Invoices, for example `2026-27\INV-0001.pdf` (Duplicate and Triplicate prints have their own file) |
+  | `documents\credit-notes`, `receipts`, `purchase-orders`, `challans`, `job-cards` | One PDF per document number |
+  | `documents\site-designs\<SD number>\Rev-<letter>\` | Design sheet, wall elevation and prop layout PDFs |
+
+  A copy is saved **each time a document's PDF is made** (print, download or the customer's link) and replaces the earlier copy of the same document, so the folder always holds the latest print. Cancelled documents keep their copy; a draft invoice (no number yet) is not saved; Excel exports and reports are not saved. Never rename or move files in these folders by hand: the database points at them.
+- **After updating from a version before 30 Nov 2026**, the first start moves the older uploads (folders named by year and month, for example `files\2026\11`) into the folders above and updates the database to match. The log says how many files moved. A file listed in the database but missing on disk stays where the database expects it and is named in the log; restore it from a backup. The empty year and month folders can be deleted afterwards.
 - **Use HTTPS on the live server.** Sign-in cookies are only protected in transit over HTTPS.
 - **Quotation links use the address people open the app with.** The PDF link sent on WhatsApp or by email is built from the app's own address (for example `https://erp.mostrarpack.com/api/public/quotations/…`). IIS (Part A) passes it on by itself; behind another proxy, turn on forwarded headers (end of Part A), or the links will point to the inner address. Anyone with a link can open that quotation's PDF until its Valid till date, so links are long random codes and the address answers at most 60 times an hour per visitor.
 - **PDF licence.** Quotation PDFs are made with QuestPDF under its free **Community** licence, which covers companies with yearly revenue under US$1 million (Mostrar confirmed this on 25 Nov 2026). If Mostrar grows past that, buy a QuestPDF Professional licence and change the one line in `Infrastructure/Documents/Pdf.cs`. The fonts used in the PDF (Marcellus, IBM Plex) are free under the SIL Open Font Licence and are built into the app; nothing needs installing on the server.
@@ -184,7 +200,7 @@ A backup is **one folder per night**, for example `D:\MostrarBackups\2026-11-29_
 | Inside | What |
 |---|---|
 | `database.bak` (SQL Server) or `database.dump` (PostgreSQL) | All the data |
-| `App_Data\` | The saved setup, the encryption keys and every attached photo and PDF |
+| `App_Data\` | The saved setup, the encryption keys, every attached photo and PDF, and the saved document copies (`files\documents`) |
 
 Both halves are needed: without `App_Data` the database cannot be used, and without the database the files mean nothing. Backups are kept for **30 days** and copied to a **second place**.
 
@@ -232,7 +248,7 @@ On a **new server**: do Part A steps 1–7 first (skip the setup wizard), then r
 2. Make a new release folder on the developer PC (Part A).
 3. Stop the `Mostrar` application pool.
 4. Copy the new release folder's contents over `C:\Mostrar\app`. **Keep `App_Data` and `logs`** (the release has neither, so a plain copy leaves them alone).
-5. Start the application pool. The app updates its database by itself when it starts. Sign in to check.
+5. Start the application pool. The app updates its database by itself when it starts (and, once, moves older uploads into readable folders; see *Important after setup*). Sign in to check.
 
 If the app does not start after an update, look at the newest file in `C:\Mostrar\app\logs`. To go back: copy the old release back and restore last night's backup.
 

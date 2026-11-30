@@ -144,74 +144,75 @@ internal static class InvoicePdf
 
             col.Item().Element(c => Items(c, m));
 
-            col.Item().PaddingTop(5, Unit.Millimetre).ShowEntire().Row(row =>
+            Pdf.Closing(col, closing => closing.Column(end =>
             {
-                row.Spacing(8, Unit.Millimetre);
-                row.RelativeItem().Column(left =>
+                end.Item().PaddingTop(5, Unit.Millimetre).Row(row =>
                 {
-                    left.Item().Text(t =>
+                    row.Spacing(8, Unit.Millimetre);
+                    row.RelativeItem().Column(left =>
                     {
-                        t.Line("Amount in words").FontSize(8.5f).FontColor(Pdf.Ink2);
-                        t.Span(m.AmountInWords).FontSize(8.5f).Medium();
+                        left.Item().Text(t =>
+                        {
+                            t.Line("Amount in words").FontSize(8.5f).FontColor(Pdf.Ink2);
+                            t.Span(m.AmountInWords).FontSize(8.5f).Medium();
+                        });
+                        left.Item().PaddingTop(4, Unit.Millimetre).Element(QuotationPdf.Label).Text("HSN SUMMARY");
+                        left.Item().Element(c => HsnTable(c, m));
                     });
-                    left.Item().PaddingTop(4, Unit.Millimetre).Element(QuotationPdf.Label).Text("HSN SUMMARY");
-                    left.Item().Element(c => HsnTable(c, m));
-                });
 
-                row.ConstantItem(72, Unit.Millimetre).Column(totals =>
-                {
-                    foreach (var total in m.Totals)
+                    row.ConstantItem(72, Unit.Millimetre).Column(totals =>
                     {
-                        totals.Item().PaddingVertical(1.2f, Unit.Millimetre).Element(c => QuotationPdf.TotalRow(c, total));
-                    }
-
-                    totals.Item().PaddingTop(1.5f, Unit.Millimetre).BorderTop(0.6f).BorderBottom(0.6f).BorderColor(Pdf.Ink)
-                        .PaddingVertical(2.5f, Unit.Millimetre).Row(r =>
+                        foreach (var total in m.Totals)
                         {
-                            r.RelativeItem().Text("Invoice total").FontFamily(Pdf.Display).FontSize(13);
-                            r.AutoItem().Text(m.GrandTotal).FontFamily(Pdf.Display, Pdf.Sans).FontSize(13);
-                        });
-                    foreach (var advance in m.Advances)
-                    {
-                        totals.Item().PaddingTop(1.2f, Unit.Millimetre).Element(c => QuotationPdf.TotalRow(c, advance));
-                    }
+                            totals.Item().PaddingVertical(1.2f, Unit.Millimetre).Element(c => QuotationPdf.TotalRow(c, total));
+                        }
 
-                    if (m.BalanceDue is not null)
-                    {
-                        totals.Item().PaddingTop(1.5f, Unit.Millimetre).BorderTop(0.6f).BorderColor(Pdf.Line).PaddingTop(1.5f, Unit.Millimetre).Row(r =>
+                        totals.Item().PaddingTop(1.5f, Unit.Millimetre).BorderTop(0.6f).BorderBottom(0.6f).BorderColor(Pdf.Ink)
+                            .PaddingVertical(2.5f, Unit.Millimetre).Row(r =>
+                            {
+                                r.RelativeItem().Text("Invoice total").FontFamily(Pdf.Display).FontSize(13);
+                                r.AutoItem().Text(m.GrandTotal).FontFamily(Pdf.Display, Pdf.Sans).FontSize(13);
+                            });
+                        foreach (var advance in m.Advances)
                         {
-                            r.RelativeItem().Text("Balance due").FontSize(10).SemiBold();
-                            r.AutoItem().Text(m.BalanceDue).FontSize(10).SemiBold();
-                        });
-                    }
-                });
-            });
+                            totals.Item().PaddingTop(1.2f, Unit.Millimetre).Element(c => QuotationPdf.TotalRow(c, advance));
+                        }
 
-            if (m.PayTo.Count > 0)
-            {
-                col.Item().PaddingTop(5, Unit.Millimetre).ShowEntire().Border(0.6f).BorderColor(Pdf.Line).CornerRadius(2).Padding(3, Unit.Millimetre).Row(row =>
-                {
-                    if (m.UpiQr is not null)
-                    {
-                        row.ConstantItem(24, Unit.Millimetre).Height(24, Unit.Millimetre).Image(m.UpiQr).FitArea();
-                        row.ConstantItem(4, Unit.Millimetre);
-                    }
-
-                    row.RelativeItem().AlignMiddle().Column(pay =>
-                    {
-                        pay.Item().Element(QuotationPdf.Label).Text("PAY TO");
-                        foreach (var line in m.PayTo)
+                        if (m.BalanceDue is not null)
                         {
-                            pay.Item().Text(line).FontSize(8.5f);
+                            totals.Item().PaddingTop(1.5f, Unit.Millimetre).BorderTop(0.6f).BorderColor(Pdf.Line).PaddingTop(1.5f, Unit.Millimetre).Row(r =>
+                            {
+                                r.RelativeItem().Text("Balance due").FontSize(10).SemiBold();
+                                r.AutoItem().Text(m.BalanceDue).FontSize(10).SemiBold();
+                            });
                         }
                     });
                 });
-            }
 
-            col.Item().PaddingTop(5, Unit.Millimetre).Text($"We declare that this {m.DocumentWord} shows the actual price of the goods and services described and that all particulars are true and correct.")
-                .FontSize(7.5f).FontColor(Pdf.Ink2);
-            col.Item().PaddingTop(10, Unit.Millimetre).ShowEntire().AlignRight()
-                .Element(c => QuotationPdf.SignLine(c, m.Signature, $"For {m.Seller.Title} · Authorised signatory"));
+                if (m.PayTo.Count > 0)
+                {
+                    end.Item().PaddingTop(5, Unit.Millimetre).Border(0.6f).BorderColor(Pdf.Line).CornerRadius(2).Padding(3, Unit.Millimetre).Row(row =>
+                    {
+                        if (m.UpiQr is not null)
+                        {
+                            row.ConstantItem(24, Unit.Millimetre).Height(24, Unit.Millimetre).Image(m.UpiQr).FitArea();
+                            row.ConstantItem(4, Unit.Millimetre);
+                        }
+
+                        row.RelativeItem().AlignMiddle().Column(pay =>
+                        {
+                            pay.Item().Element(QuotationPdf.Label).Text("PAY TO");
+                            foreach (var line in m.PayTo)
+                            {
+                                pay.Item().Text(line).FontSize(8.5f);
+                            }
+                        });
+                    });
+                }
+
+                end.Item().PaddingTop(5, Unit.Millimetre).Text($"We declare that this {m.DocumentWord} shows the actual price of the goods and services described and that all particulars are true and correct.")
+                    .FontSize(7.5f).FontColor(Pdf.Ink2);
+            }), 10, sign => sign.AlignRight().Element(c => QuotationPdf.SignLine(c, m.Signature, $"For {m.Seller.Title} · Authorised signatory")));
         });
     }
 

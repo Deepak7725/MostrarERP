@@ -18,7 +18,7 @@ namespace Mostrar.Infrastructure.Purchase;
 /// WhatsApp opens with the text (no public link: the supplier is outside), the person attaches the downloaded PDF; both need
 /// See cost, as the PDF shows rates and the total.
 /// </summary>
-internal sealed class PurchaseOrderDocuments(AppDbContext db, ICurrentPermissions permissions) : IPurchaseOrderDocuments
+internal sealed class PurchaseOrderDocuments(AppDbContext db, ICurrentPermissions permissions, Files.DocumentCopies copies) : IPurchaseOrderDocuments
 {
     public async Task<PurchaseOrderFile> PdfAsync(long id, CancellationToken cancellationToken)
     {
@@ -108,7 +108,9 @@ internal sealed class PurchaseOrderDocuments(AppDbContext db, ICurrentPermission
             company.Website?.Replace("https://", string.Empty, StringComparison.OrdinalIgnoreCase).Replace("http://", string.Empty, StringComparison.OrdinalIgnoreCase).TrimEnd('/'),
             new PrintWords("Purchase order", po.ExpectedDate is { } d ? $"Expected by {Pdf.Date(d)}" : string.Empty, "Supplier", "GST", "Supplier acknowledgement (sign & seal)"));
 
-        return new PurchaseOrderFile(QuotationPdf.Render(print), po.Number.Replace('/', '-') + ".pdf");
+        var file = new PurchaseOrderFile(QuotationPdf.Render(print), po.Number.Replace('/', '-') + ".pdf");
+        await copies.KeepAsync(file.Content, file.FileName, Files.DocumentCopies.PurchaseOrders).ConfigureAwait(false);
+        return file;
     }
 
     public async Task<PurchaseOrderShareDto> ShareAsync(long id, CancellationToken cancellationToken)

@@ -474,6 +474,12 @@ Every module works the same way.
 - Drop photos or PDFs on the box, or click **Choose files**. Only **JPG, PNG, WebP and PDF**, up to the size set in Settings → Workflow (10 MB at the start).
 - Click a file name to open it in a new tab; the arrow button downloads it.
 - The bin button removes a file. It shows for the person who added the file and for anyone who can edit the record. Removed files are hidden, never erased, and the audit log keeps a record.
+- On the server each file is kept in a folder named after its record (for example the product code, the site design number and revision, or the order number), under the name it was uploaded with. Our support team can find it there by hand if ever needed.
+
+**Printed documents (PDF)**
+
+- On every printed document (quotation, purchase order, invoice, credit note, delivery challan, job card) the **signature lines sit at the bottom of the last page**, after the totals, the amount in words and the terms. When the lines fill the first page, the totals and signatures move to the next page together; the signature never starts a page on its own.
+- Each time a document's PDF is made (PDF, Print, or the customer opening the link), the app also **keeps a copy on the server** in a folder by document type and number, for example `documents/quotations/QT-0002/QT-0002-v2.pdf` or `documents/invoices/2026-27/INV-0001.pdf`. A new print replaces the earlier copy of the same document, so the latest print is always there. Each quotation version and each design revision has its own copy. Cancelled documents keep their copy; a draft invoice (no number yet) is not kept; Excel exports and reports are not kept. These copies are backed up every night with everything else.
 
 ### Long forms
 
@@ -844,7 +850,7 @@ On a phone each line becomes a card and the page stacks:
 
 ### Sending to the customer: PDF, WhatsApp and email
 
-- **PDF** downloads the quotation as a PDF, laid out like our printed quotation: logo and address, who it is for, the showroom, the lines, the totals with the amount in words, the terms, signature lines and the bank details. The logo position, signature, bank details, terms and footer come from **Settings → Templates**; the address, logo and bank account from **Settings → Company**. A **Draft** carries a light **DRAFT** mark across the page, so a copy for checking is never mistaken for the real one.
+- **PDF** downloads the quotation as a PDF, laid out like our printed quotation: logo and address, who it is for, the showroom, the lines, the totals with the amount in words, the terms, signature lines and the bank details. The signature lines always sit at the bottom of the last page, however many lines the quotation has. The logo position, signature, bank details, terms and footer come from **Settings → Templates**; the address, logo and bank account from **Settings → Company**. A **Draft** carries a light **DRAFT** mark across the page, so a copy for checking is never mistaken for the real one.
 - **Send on WhatsApp** opens a small box with the customer's mobile number (the main contact of a customer, the mobile of a lead) and the message from **Settings → Templates**, already filled in with the customer's name, the number, the amount, the valid-till date and the **link to the PDF**. Change the number or the words if needed, then click **Open WhatsApp**: WhatsApp opens (the app on a phone, WhatsApp Web on a computer) with the message ready; press send there. For a number outside India, type it with its country code.
 - **Email** opens the same box with the email address, subject and message. **Open email** opens your own mail app (Outlook, Gmail…) with everything filled in; press send there. The address may be left blank and chosen in the mail app. The app cannot see whether you really pressed send, so the quotation is marked sent when you click **Open email**.
 - Sending a **Draft** marks it **Sent**. If its discount needs the Owner's approval, the buttons are not shown; use **Ask for approval** first. A Sent or Approved quotation can be sent again (for example to another contact); nothing changes.

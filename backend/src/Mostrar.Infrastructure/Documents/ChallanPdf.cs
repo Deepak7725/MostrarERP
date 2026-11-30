@@ -138,16 +138,14 @@ internal static class ChallanPdf
                     .FontSize(8.5f).FontColor(Pdf.Ink2);
             }
 
-            if (!string.IsNullOrWhiteSpace(m.Terms))
+            Pdf.Closing(col, closing => closing.Column(c =>
             {
-                col.Item().PaddingTop(6, Unit.Millimetre).Column(c =>
+                if (!string.IsNullOrWhiteSpace(m.Terms))
                 {
-                    c.Item().Element(Label).Text("TERMS");
+                    c.Item().PaddingTop(6, Unit.Millimetre).Element(Label).Text("TERMS");
                     c.Item().Text(m.Terms).FontSize(8).FontColor(Pdf.Ink2);
-                });
-            }
-
-            col.Item().PaddingTop(16, Unit.Millimetre).ShowEntire().Row(row =>
+                }
+            }), 16, sign => sign.Row(row =>
             {
                 row.Spacing(10, Unit.Millimetre);
                 row.RelativeItem().Column(c =>
@@ -168,7 +166,7 @@ internal static class ChallanPdf
 
                     c.Item().BorderTop(0.8f).BorderColor(Pdf.Ink2).PaddingTop(1, Unit.Millimetre).AlignRight().Text($"For {m.Seller.Title}").FontSize(8).FontColor(Pdf.Ink2);
                 });
-            });
+            }));
         });
     }
 

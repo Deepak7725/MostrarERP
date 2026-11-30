@@ -1,5 +1,6 @@
 using System.Globalization;
 using QuestPDF.Drawing;
+using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
 
 namespace Mostrar.Infrastructure.Documents;
@@ -41,6 +42,17 @@ internal static class Pdf
     });
 
     public static void EnsureReady() => _ = Ready.Value;
+
+    /// <summary>
+    /// Ends a document (task 5.6): the closing block (totals, amount in words, terms…) and the signatures stay on one page,
+    /// with the signatures at the bottom of the last page, so they never start a page on their own.
+    /// </summary>
+    public static void Closing(ColumnDescriptor col, Action<IContainer> closing, float gapMm, Action<IContainer> signatures) =>
+        col.Item().ShowEntire().ExtendVertical().Column(end =>
+        {
+            end.Item().Element(closing);
+            end.Item().ExtendVertical().AlignBottom().PaddingTop(gapMm, Unit.Millimetre).Element(signatures);
+        });
 
     private static readonly NumberFormatInfo Indian = new()
     {

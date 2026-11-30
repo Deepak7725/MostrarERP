@@ -2,6 +2,8 @@
 .SYNOPSIS
   Mostrar ERP backup (task 5.4): the database plus the App_Data folder (saved setup, encryption keys, uploaded files).
   Without the App_Data keys the saved setup cannot be read, so both always travel together.
+  App_Data\files holds every upload in readable folders (products, library, site-designs, installations, attachments)
+  and the saved copy of every printed document (documents\...), task 5.6; all of it is copied with its sub-folders.
 
 .DESCRIPTION
   Makes <BackupRoot>\<yyyy-MM-dd_HHmm>\ with database.bak (SQL Server) or database.dump (PostgreSQL) and App_Data\.

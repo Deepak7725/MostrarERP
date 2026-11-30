@@ -651,8 +651,8 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.Property<string>("ImageKey")
                         .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("nvarchar(80)");
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
 
                     b.Property<string>("ImageType")
                         .IsRequired()
@@ -750,8 +750,8 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("ModelKey")
-                        .HasMaxLength(80)
-                        .HasColumnType("nvarchar(80)");
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
 
                     b.Property<int?>("ModelLengthMm")
                         .HasColumnType("int");
@@ -4517,8 +4517,8 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.Property<string>("StorageKey")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("datetime2");

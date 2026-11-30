@@ -388,7 +388,8 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         }
 
         buffer.Position = 0;
-        var key = await files.SaveAsync(buffer, ".glb", cancellationToken).ConfigureAwait(false);
+        var folder = await Files.FileFolders.ForPropAsync(db, prop, cancellationToken).ConfigureAwait(false);
+        var key = await files.SaveAsync(buffer, folder, "model", ".glb", cancellationToken).ConfigureAwait(false);
         prop.SetModel(key, buffer.Length, triangles, size);
         await SaveOrForgetAsync(key, cancellationToken).ConfigureAwait(false); // an older model file stays on disk
         return await PropDtoAsync(id, cancellationToken).ConfigureAwait(false);
@@ -501,7 +502,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         }
 
         buffer.Position = 0;
-        var key = await files.SaveAsync(buffer, AttachmentTypes.ExtensionFor(type), cancellationToken).ConfigureAwait(false);
+        var key = await files.SaveAsync(buffer, Files.FileFolders.Backdrops, backdrop.Name, AttachmentTypes.ExtensionFor(type), cancellationToken).ConfigureAwait(false);
         backdrop.SetImage(key, type);
         return key;
     }

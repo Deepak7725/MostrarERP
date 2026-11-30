@@ -19,7 +19,7 @@ public class Attachment : CompanyEntity
 {
     public const int FileNameMaxLength = 200;
     public const int ContentTypeMaxLength = 100;
-    public const int StorageKeyMaxLength = 100;
+    public const int StorageKeyMaxLength = 260; // readable folder paths (task 5.6)
 
     public string RecordType { get; private set; } = string.Empty;
 

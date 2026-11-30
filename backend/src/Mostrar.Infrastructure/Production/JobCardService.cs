@@ -36,7 +36,8 @@ internal sealed class JobCardService(
     IClock clock,
     ITextSearch search,
     IExcelExporter exporter,
-    IFileStore files) : IJobCardService
+    IFileStore files,
+    Files.DocumentCopies copies) : IJobCardService
 {
     private static readonly Dictionary<string, Expression<Func<JobCard, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -461,7 +462,9 @@ internal sealed class JobCardService(
             card.Notes,
             IndiaTimeText(clock.UtcNow),
             layout?.Footer);
-        return new JobCardFile(JobCardPdf.Render(print), card.Number.Replace('/', '-') + ".pdf");
+        var file = new JobCardFile(JobCardPdf.Render(print), card.Number.Replace('/', '-') + ".pdf");
+        await copies.KeepAsync(file.Content, file.FileName, Files.DocumentCopies.JobCards).ConfigureAwait(false);
+        return file;
     }
 
     /// <summary>The newest "Snapshot N.png" of the shop design revision; a missing or damaged file leaves the picture box empty.</summary>

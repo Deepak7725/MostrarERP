@@ -58,6 +58,13 @@ public class PagePatternsTests(DatabasesFixture databases)
         Assert.Equal(pdf.Length, uploaded.SizeBytes);
         Assert.Equal(company.Salesperson.FullName, uploaded.UploadedBy);
 
+        // Task 5.6: the file sits in a readable folder named after its record, under its own (cleaned) name.
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            var key = await db.Attachments.IgnoreQueryFilters().Where(a => a.Id == uploaded.Id).Select(a => a.StorageKey).SingleAsync();
+            Assert.Matches($@"^attachments/test-branch/test-branch-{branchId}/Shop-drawing-[0-9a-f]{{12}}\.pdf$", key);
+        }
+
         // Download gives the same bytes; "download=true" saves it under its name.
         using (var download = await accounts.GetAsync(Uri($"/api/attachments/{uploaded.Id}/content?download=true")))
         {

@@ -96,8 +96,11 @@ internal sealed class AttachmentService(
             ?? throw new InputValidationException("file", "Only photos (JPG, PNG, WebP) and PDF files can be attached.");
         content.Seek(0, SeekOrigin.Begin);
 
-        var key = await files.SaveAsync(content, AttachmentTypes.ExtensionFor(contentType), cancellationToken).ConfigureAwait(false);
-        var attachment = new Attachment(target.Type, target.Id, AttachmentTypes.CleanName(fileName), contentType, length, key);
+        var cleanName = AttachmentTypes.CleanName(fileName);
+        var folder = await Files.FileFolders.ForRecordAsync(db, target.Type, target.Id, cancellationToken).ConfigureAwait(false);
+        var key = await files.SaveAsync(content, folder, Path.GetFileNameWithoutExtension(cleanName), AttachmentTypes.ExtensionFor(contentType), cancellationToken)
+            .ConfigureAwait(false);
+        var attachment = new Attachment(target.Type, target.Id, cleanName, contentType, length, key);
         db.Attachments.Add(attachment);
         db.ActivityEntries.Add(new ActivityEntry(target.Type, target.Id, ActivityKind.FileAdded, attachment.FileName));
         try

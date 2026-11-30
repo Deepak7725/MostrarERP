@@ -80,8 +80,8 @@ public static class DependencyInjection
         services.AddSingleton<Application.Files.IFileStore>(sp => new Files.DiskFileStore(
             sp.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["Files:Path"] is { Length: > 0 } filesPath
                 ? filesPath
-                : Path.Combine(paths.DataPath, "files"),
-            sp.GetRequiredService<IClock>()));
+                : Path.Combine(paths.DataPath, "files")));
+        services.AddSingleton<Files.DocumentCopies>();
         services.AddScoped<Application.Records.IRecordAccess, Records.RecordAccess>();
         services.AddScoped<Application.Records.IAttachmentService, Records.AttachmentService>();
         services.AddScoped<Application.Records.IActivityService, Records.ActivityService>();

@@ -232,6 +232,12 @@ public class QuotationsTests(DatabasesFixture databases)
             Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(await pdf.Content.ReadAsByteArrayAsync(), 0, 4), StringComparison.Ordinal);
         }
 
+        // Task 5.6: a copy is kept in the quotation's own folder, named with its version.
+        await using (var kept = api.Services.GetRequiredService<Mostrar.Application.Files.IFileStore>().OpenRead("documents/quotations/QT-0001/QT-0001-v1.pdf"))
+        {
+            Assert.True(kept.Length > 1000);
+        }
+
         Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync(Uri($"/api/quotations/{draft.Id}/pdf"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync(Uri($"/api/quotations/{draft.Id}/share"))).StatusCode);
 

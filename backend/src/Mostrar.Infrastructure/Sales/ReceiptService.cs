@@ -40,7 +40,8 @@ internal sealed class ReceiptService(
     IClock clock,
     ICurrentUser user,
     ITextSearch search,
-    IExcelExporter exporter) : IReceiptService
+    IExcelExporter exporter,
+    Files.DocumentCopies copies) : IReceiptService
 {
     private static readonly Dictionary<string, Expression<Func<Receipt, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -465,7 +466,9 @@ internal sealed class ReceiptService(
             "₹" + Pdf.Money(r.Amount),
             AmountInWords.Rupees(r.Amount),
             layout.Footer);
-        return new ReceiptFile(ReceiptPdf.Render(print), r.Number.Replace('/', '-') + ".pdf");
+        var file = new ReceiptFile(ReceiptPdf.Render(print), r.Number.Replace('/', '-') + ".pdf");
+        await copies.KeepAsync(file.Content, file.FileName, Files.DocumentCopies.Receipts).ConfigureAwait(false);
+        return file;
     }
 
     private IQueryable<Receipt> Visible(EffectivePermissions me) => db.Receipts.WithinScope(me, Permissions.Receipts);

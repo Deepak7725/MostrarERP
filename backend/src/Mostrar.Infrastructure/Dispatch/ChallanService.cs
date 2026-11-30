@@ -34,7 +34,8 @@ internal sealed class ChallanService(
     IActivityRecorder activity,
     IClock clock,
     ITextSearch search,
-    IExcelExporter exporter) : IChallanService
+    IExcelExporter exporter,
+    Files.DocumentCopies copies) : IChallanService
 {
     /// <summary>Orders whose packed job cards can go on a challan.</summary>
     private static readonly SalesOrderStatus[] CanSend = [SalesOrderStatus.InProduction, SalesOrderStatus.Ready];
@@ -309,7 +310,9 @@ internal sealed class ChallanService(
         var challan = await Visible(me).AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That challan was not found.");
         var dto = await ToDtoAsync(me, challan, cancellationToken).ConfigureAwait(false);
-        return await ChallanDocuments.RenderAsync(db, challan, dto, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        var file = await ChallanDocuments.RenderAsync(db, challan, dto, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        await copies.KeepAsync(file.Content, file.FileName, Files.DocumentCopies.Challans).ConfigureAwait(false);
+        return file;
     }
 
     /// <summary>Date, delivery address, job cards (Packed, of this order, on no other challan) and the driver's phone.</summary>

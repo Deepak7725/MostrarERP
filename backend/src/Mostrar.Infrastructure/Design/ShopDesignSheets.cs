@@ -11,7 +11,7 @@ using Mostrar.Infrastructure.Persistence;
 namespace Mostrar.Infrastructure.Design;
 
 /// <summary>Loads a shop design revision for its printed sheets (task D.8) and draws them. Rules: see <see cref="IShopDesignSheets"/>.</summary>
-internal sealed class ShopDesignSheets(IShopDesignService designs, AppDbContext db, IFileStore files, IClock clock) : IShopDesignSheets
+internal sealed class ShopDesignSheets(IShopDesignService designs, AppDbContext db, IFileStore files, IClock clock, Files.DocumentCopies copies) : IShopDesignSheets
 {
     /// <summary>Snapshots on the customer's sheet; more stay in the revision's Files.</summary>
     private const int MaxSnapshots = 12;
@@ -64,7 +64,9 @@ internal sealed class ShopDesignSheets(IShopDesignService designs, AppDbContext 
             ShopDesignSheet.PropLayout => "prop-layout",
             _ => "design-sheet",
         };
-        return new ShopDesignSheetFile(ShopDesignPdf.Render(print, sheet), $"{design.Number.Replace('/', '-')}-{design.Revision}-{name}.pdf");
+        var file = new ShopDesignSheetFile(ShopDesignPdf.Render(print, sheet), $"{design.Number.Replace('/', '-')}-{design.Revision}-{name}.pdf");
+        await copies.KeepAsync(file.Content, file.FileName, Files.DocumentCopies.SiteDesigns, design.Number, "Rev-" + design.Revision).ConfigureAwait(false);
+        return file;
     }
 
     /// <summary>A damaged file is left out rather than failing the whole sheet.</summary>

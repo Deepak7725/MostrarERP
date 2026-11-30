@@ -434,7 +434,7 @@ public class Backdrop : CompanyEntity
 
     public void SetImage(string key, string contentType)
     {
-        ImageKey = TextRules.Required(key, 80, nameof(key));
+        ImageKey = TextRules.Required(key, Records.Attachment.StorageKeyMaxLength, nameof(key));
         ImageType = TextRules.Required(contentType, 30, nameof(contentType));
     }
 
@@ -510,7 +510,7 @@ public class DesignProp : CompanyEntity
 
     public void SetModel(string key, long bytes, int triangles, GlbSize size)
     {
-        ModelKey = TextRules.Required(key, 80, nameof(key));
+        ModelKey = TextRules.Required(key, Records.Attachment.StorageKeyMaxLength, nameof(key));
         ModelBytes = bytes;
         Triangles = triangles;
         ModelLengthMm = size.LengthMm;

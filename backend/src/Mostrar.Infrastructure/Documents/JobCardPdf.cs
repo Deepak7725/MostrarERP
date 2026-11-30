@@ -156,7 +156,7 @@ internal static class JobCardPdf
                 c.Item().Element(x => Stages(x, m));
             });
 
-            col.Item().PaddingTop(6, Unit.Millimetre).ShowEntire().Row(row =>
+            Pdf.Closing(col, closing => closing.PaddingTop(6, Unit.Millimetre).Row(row =>
             {
                 row.Spacing(5, Unit.Millimetre);
                 row.RelativeItem(1.15f).Border(0.6f).BorderColor(Pdf.Line).Padding(3, Unit.Millimetre).Column(c =>
@@ -184,16 +184,14 @@ internal static class JobCardPdf
                         c.Item().Text(m.Notes).FontSize(8.5f).FontColor(Pdf.Ink2);
                     }
                 });
-            });
-
-            col.Item().PaddingTop(14, Unit.Millimetre).ShowEntire().Row(row =>
+            }), 14, sign => sign.Row(row =>
             {
                 row.Spacing(8, Unit.Millimetre);
                 foreach (var who in Signers)
                 {
                     row.RelativeItem().BorderTop(0.8f).BorderColor(Pdf.Ink2).PaddingTop(1, Unit.Millimetre).AlignCenter().Text(who).FontSize(8).FontColor(Pdf.Ink2);
                 }
-            });
+            }));
         });
     }
 

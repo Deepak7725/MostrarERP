@@ -92,7 +92,12 @@ if (!app.Services.GetRequiredService<SetupConfigStore>().IsLocked)
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup") && app.Services.GetRequiredService<IDatabaseConfig>().Current is not null)
 {
     await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+
+    // Task 5.6: files saved before readable folders move into them once (nothing to do on later starts).
+    await Mostrar.Infrastructure.Files.FileLayoutUpgrade.RunAsync(
+        db, scope.ServiceProvider.GetRequiredService<Mostrar.Application.Files.IFileStore>(), app.Logger, CancellationToken.None);
 }
 
 // Request logging goes first, so it records the final status (403, 404…) after the error handler has run.

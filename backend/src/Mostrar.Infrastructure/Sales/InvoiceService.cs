@@ -31,7 +31,8 @@ internal sealed class InvoiceService(
     IActivityRecorder activity,
     IClock clock,
     ITextSearch search,
-    IExcelExporter exporter) : IInvoiceService
+    IExcelExporter exporter,
+    Files.DocumentCopies copies) : IInvoiceService
 {
     private static readonly Dictionary<string, Expression<Func<Invoice, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -359,7 +360,14 @@ internal sealed class InvoiceService(
         var invoice = await Visible(me).AsNoTracking().SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That invoice was not found.");
         var dto = await ToDtoAsync(me, invoice, cancellationToken).ConfigureAwait(false);
-        return await InvoiceDocuments.RenderAsync(db, invoice, dto, copy, cancellationToken).ConfigureAwait(false);
+        var file = await InvoiceDocuments.RenderAsync(db, invoice, dto, copy, cancellationToken).ConfigureAwait(false);
+        if (invoice.Number is not null) // a draft has no number yet and is not kept
+        {
+            var name = copy == InvoiceCopy.Original ? invoice.Number : $"{invoice.Number} {copy}";
+            await copies.KeepAsync(file.Content, name, Files.DocumentCopies.Invoices, Application.Files.FileKeys.FinancialYear(invoice.InvoiceDate)).ConfigureAwait(false);
+        }
+
+        return file;
     }
 
     /// <summary>Sets the header and lines of a Draft and works out the GST again (the order line's rate, discount and GST %).</summary>

@@ -177,7 +177,7 @@ internal static class QuotationPdf
 
             col.Item().Element(c => Items(c, m));
 
-            col.Item().PaddingTop(5, Unit.Millimetre).ShowEntire().Row(row =>
+            Pdf.Closing(col, closing => closing.PaddingTop(5, Unit.Millimetre).Row(row =>
             {
                 row.Spacing(8, Unit.Millimetre);
                 row.RelativeItem().Column(left =>
@@ -224,13 +224,11 @@ internal static class QuotationPdf
                         totals.Item().PaddingTop(2, Unit.Millimetre).PaddingVertical(1.2f, Unit.Millimetre).Element(c => TotalRow(c, m.Advance));
                     }
                 });
-            });
-
-            col.Item().PaddingTop(14, Unit.Millimetre).ShowEntire().Row(row =>
+            }), 14, sign => sign.Row(row =>
             {
                 row.RelativeItem().AlignBottom().Element(c => SignLine(c, null, Of(m).AcceptLabel));
                 row.RelativeItem().AlignBottom().AlignRight().Element(c => SignLine(c, m.Signature, $"For {m.Seller.Title} · Authorised signatory"));
-            });
+            }));
         });
     }
 

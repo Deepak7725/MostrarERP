@@ -5,7 +5,8 @@
 .DESCRIPTION
   Everything entered after that backup is lost. Stop the app first (IIS: stop the site's application pool),
   start it again afterwards. The database is replaced under the same name; App_Data is made an exact copy of
-  the backup's App_Data (files added after the backup are removed).
+  the backup's App_Data (files added after the backup are removed). A backup made before task 5.6 (files in
+  year\month folders) also restores: the app moves those files into readable folders on its next start.
 
 .EXAMPLE
   .\restore.ps1 -Provider SqlServer -Database MostrarErp -AppData "C:\Mostrar\App_Data" -From "D:\MostrarBackups\2026-11-29_0200"

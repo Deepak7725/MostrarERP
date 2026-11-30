@@ -22,12 +22,15 @@ internal sealed class QuotationDocuments(
     AppDbContext db,
     ICurrentPermissions permissions,
     IClock clock,
-    IServiceScopeFactory scopes) : IQuotationDocuments
+    IServiceScopeFactory scopes,
+    Files.DocumentCopies copies) : IQuotationDocuments
 {
     public async Task<QuotationFile> PdfAsync(long id, CancellationToken cancellationToken)
     {
         var quotation = await VisibleAsync(id, cancellationToken).ConfigureAwait(false);
-        return await RenderAsync(db, quotation, cancellationToken).ConfigureAwait(false);
+        var file = await RenderAsync(db, quotation, cancellationToken).ConfigureAwait(false);
+        await KeepAsync(quotation, file).ConfigureAwait(false);
+        return file;
     }
 
     public async Task<QuotationShareDto> ShareAsync(long id, string siteAddress, CancellationToken cancellationToken)
@@ -82,8 +85,17 @@ internal sealed class QuotationDocuments(
         var companyName = await companyDb.Companies.AsNoTracking().Where(c => c.Id == found.CompanyId).Select(c => c.Name)
             .FirstAsync(cancellationToken).ConfigureAwait(false);
         var file = state == QuotationLinkState.Open ? await RenderAsync(companyDb, found, cancellationToken).ConfigureAwait(false) : null;
+        if (file is not null)
+        {
+            await KeepAsync(found, file).ConfigureAwait(false);
+        }
+
         return new PublicQuotationFile(state!.Value, companyName, file);
     }
+
+    /// <summary>documents/quotations/QT-0002/QT-0002-v2.pdf (task 5.6).</summary>
+    private Task KeepAsync(Quotation q, QuotationFile file) =>
+        copies.KeepAsync(file.Content, $"{q.Number} v{q.VersionNumber}", Files.DocumentCopies.Quotations, q.Number);
 
     private async Task<Quotation> VisibleAsync(long id, CancellationToken cancellationToken)
     {
