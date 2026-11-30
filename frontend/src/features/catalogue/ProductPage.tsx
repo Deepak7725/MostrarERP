@@ -11,6 +11,8 @@ import { attachmentUrl } from '../../shared/records/recordsApi'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { ProductPhotos } from './ProductPhotos'
 import { priceRange, sizeText } from './productSchema'
+import { LengthUnitSelect } from '../../shared/length/LengthField'
+import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { getProduct, getProductOptions, PRODUCT_OPTIONS_KEY, productKey, type Variant } from './productsApi'
 import styles from './Catalogue.module.css'
 
@@ -23,6 +25,7 @@ export function ProductPage() {
   const navigate = useNavigate()
   const { data: product, isError } = useQuery({ queryKey: productKey(id), queryFn: ({ signal }) => getProduct(id, signal) })
   const { data: options } = useQuery({ queryKey: PRODUCT_OPTIONS_KEY, queryFn: ({ signal }) => getProductOptions(signal) })
+  const lengthUnit = useLengthUnit()
 
   if (isError) return <State kind="error" title="Could not open this product" description="It may not exist, or you may not have access to it." />
   if (!product) return <PageSkeleton />
@@ -33,7 +36,7 @@ export function ProductPage() {
   const active = product.variants.filter((v) => v.isActive).map((v) => v.salePrice)
   const columns: Column<Variant>[] = [
     { id: 'label', header: 'Size', primary: true, cell: (v) => v.label },
-    { id: 'size', header: 'L × W × H', value: (v) => sizeText(v) || '—' },
+    { id: 'size', header: 'L × W × H', value: (v) => sizeText(v, lengthUnit) || '—' },
     { id: 'sale', header: 'Sale price', align: 'end', cell: (v) => <span className={styles.nowrap}>{formatINR(v.salePrice)}</span> },
     ...(showCost
       ? [{ id: 'cost', header: 'Cost price', align: 'end' as const, cell: (v: Variant) => (v.costPrice == null ? '—' : <span className={styles.nowrap}>{formatINR(v.costPrice)}</span>) }]
@@ -75,6 +78,7 @@ export function ProductPage() {
                   <TabsTrigger value="activity">Activity</TabsTrigger>
                 </TabsList>
                 <TabsContent value="sizes">
+                  <LengthUnitSelect />
                   <DataTable caption="Sizes and prices" columns={columns} data={product.variants} getRowId={(v) => String(v.id)} />
                 </TabsContent>
                 <TabsContent value="photos">

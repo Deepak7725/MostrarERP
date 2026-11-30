@@ -3,7 +3,9 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react'
-import { Badge, Button, Checkbox, ChoiceChips, Field, Input, MoneyInput, NumberInput, Notice, SearchInput, Select, Skeleton, State, Toolbar, useToast } from '../../shared/ui'
+import { LengthField, LengthUnitSelect } from '../../shared/length/LengthField'
+import { formatSize, useLengthUnit } from '../../shared/length/lengthUnit'
+import { Badge, Button, Checkbox, ChoiceChips, Field, Input, MoneyInput, Notice, SearchInput, Select, Skeleton, State, Toolbar, useToast } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { shrink } from '../catalogue/shrinkPhoto'
@@ -26,6 +28,7 @@ const MAX_SIDE = 2048
  * Reference); only the Owner changes or deletes them. The app never searches Pinterest itself.
  */
 export function BackdropsTab({ library }: { library: DesignLibrary | undefined }) {
+  const unit = useLengthUnit()
   const { canEdit, canDelete } = useLibraryRights()
   const canAdd = usePermission(SCREENS.siteDesignBackdrops, 'create')
   const queryClient = useQueryClient()
@@ -77,7 +80,7 @@ export function BackdropsTab({ library }: { library: DesignLibrary | undefined }
                   {b.rate > 0 ? `: ${formatINR(b.rate)}` : ', priced on the quotation'}
                 </span>
                 <span className={styles.meta}>
-                  {b.repeatWidthMm ? `Repeats every ${b.repeatWidthMm} × ${b.repeatHeightMm} mm` : 'Stretched to the unit'}
+                  {b.repeatWidthMm ? `Repeats every ${formatSize([b.repeatWidthMm, b.repeatHeightMm ?? 0], unit)}` : 'Stretched to the unit'}
                 </span>
                 {b.tags && <span className={styles.meta}>{b.tags}</span>}
                 <span className={styles.meta}>Added by {b.addedBy}, {formatDate(b.addedAtUtc)}</span>
@@ -246,8 +249,9 @@ function BackdropDialog({ backdrop, onClose }: { backdrop: Backdrop | null; onCl
       </Field>
       {fit === 'repeat' && (
         <div className={styles.grid}>
-          <Field label="Repeat width (mm)" required error={e.repeatWidthMm?.message}><NumberInput {...form.register('repeatWidthMm')} /></Field>
-          <Field label="Repeat height (mm)" required error={e.repeatHeightMm?.message}><NumberInput {...form.register('repeatHeightMm')} /></Field>
+          <LengthUnitSelect />
+          <LengthField form={form} name="repeatWidthMm" label="Repeat width" asText error={e.repeatWidthMm?.message} />
+          <LengthField form={form} name="repeatHeightMm" label="Repeat height" asText error={e.repeatHeightMm?.message} />
         </div>
       )}
       <div className={styles.grid}>

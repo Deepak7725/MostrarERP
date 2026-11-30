@@ -9,6 +9,7 @@ import { ApiError } from '../../shared/api/http'
 import { getProduct, getProducts, productKey, PRODUCTS_KEY } from '../catalogue/productsApi'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
+import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { LibraryCard, SaveDialog } from './LibraryParts'
 import { useLibraryRights } from './libraryRights'
 import {
@@ -24,6 +25,7 @@ import styles from './DesignLibrary.module.css'
  * View 3D (task D.1b) shows the model beside the photo, scaled to the catalogue height.
  */
 export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
+  const unit = useLengthUnit()
   const { canCreate, canEdit, canDelete } = useLibraryRights()
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -120,7 +122,7 @@ export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
               <div className={styles.cardBody}>
                 <h3 className={styles.cardTitle}>{p.productName}</h3>
                 <span className={styles.meta}>{p.productCode} · {p.variantLabel}</span>
-                <span className={styles.meta}>{propSize(p) ?? 'Size missing in Products'} (H × L × D)</span>
+                <span className={styles.meta}>{propSize(p, unit) ?? 'Size missing in Products'} (H × L × D)</span>
                 <span className={styles.meta}>
                   {typeName(p.propTypeId)}
                   {p.defaultPerUnit ? ` · ${p.defaultPerUnit} per unit` : ''}
@@ -184,6 +186,7 @@ export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
 }
 
 function PropDialog({ library, prop, onClose }: { library: DesignLibrary; prop: DesignProp | null; onClose: () => void }) {
+  const unit = useLengthUnit()
   const queryClient = useQueryClient()
   const toast = useToast()
   const [problem, setProblem] = useState<string | null>(null)
@@ -239,7 +242,7 @@ function PropDialog({ library, prop, onClose }: { library: DesignLibrary; prop: 
   return (
     <SaveDialog
       title={prop ? `Edit prop ${prop.productName}` : 'Add prop'}
-      description={prop ? `${prop.productCode} · ${prop.variantLabel} · ${propSize(prop) ?? ''}` : 'Pick a product size. Its height, length and depth come from Products.'}
+      description={prop ? `${prop.productCode} · ${prop.variantLabel} · ${propSize(prop, unit) ?? ''}` : 'Pick a product size. Its height, length and depth come from Products.'}
       busy={form.formState.isSubmitting}
       problem={problem}
       onSave={() => void submit()}
@@ -260,7 +263,7 @@ function PropDialog({ library, prop, onClose }: { library: DesignLibrary; prop: 
               {products.data?.items.map((p) => <option key={p.id} value={p.id}>{`${p.name} (${p.code})`}</option>)}
             </Select>
           </Field>
-          <Field label="Size" required error={e.variantId?.message} hint={chosen ? (propSize({ heightMm: chosen.heightMm, lengthMm: chosen.lengthMm, widthMm: chosen.widthMm }) ?? 'This size has no height, length and depth yet: add them in Products first.') : undefined}>
+          <Field label="Size" required error={e.variantId?.message} hint={chosen ? (propSize({ heightMm: chosen.heightMm, lengthMm: chosen.lengthMm, widthMm: chosen.widthMm }, unit) ?? 'This size has no height, length and depth yet: add them in Products first.') : undefined}>
             <Select disabled={!productId} {...form.register('variantId')}>
               <option value="">Choose…</option>
               {sizes.map((v) => (

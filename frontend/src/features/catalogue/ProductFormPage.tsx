@@ -7,6 +7,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import {
   Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
 } from '../../shared/ui'
+import { LengthField, LengthUnitSelect } from '../../shared/length/LengthField'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { saveProblem } from '../settings/saveProblem'
 import {
@@ -152,6 +153,7 @@ function ProductForm({ product, options }: { product: Product | null; options: P
             <CardBody>
               <div className={styles.sizes}>
                 {typeof e.variants?.message === 'string' && <Notice tone="bad">{e.variants.message}</Notice>}
+                <LengthUnitSelect />
                 {variants.fields.map((row, i) => {
                   const v = e.variants?.[i]
                   return (
@@ -167,15 +169,9 @@ function ProductForm({ product, options }: { product: Product | null; options: P
                           <Input inputMode="decimal" {...form.register(`variants.${i}.costPrice`)} />
                         </Field>
                       )}
-                      <Field label="Length (cm)" error={v?.length?.message}>
-                        <Input inputMode="decimal" {...form.register(`variants.${i}.length`)} />
-                      </Field>
-                      <Field label="Width (cm)" error={v?.width?.message}>
-                        <Input inputMode="decimal" {...form.register(`variants.${i}.width`)} />
-                      </Field>
-                      <Field label="Height (cm)" error={v?.height?.message}>
-                        <Input inputMode="decimal" {...form.register(`variants.${i}.height`)} />
-                      </Field>
+                      <LengthField form={form} name={`variants.${i}.length`} label="Length" asText error={v?.length?.message} />
+                      <LengthField form={form} name={`variants.${i}.width`} label="Width" asText error={v?.width?.message} />
+                      <LengthField form={form} name={`variants.${i}.height`} label="Height" asText error={v?.height?.message} />
                       <div className={styles.sizeFoot}>
                         <Checkbox label="On" hint="Off sizes are not offered on new quotations." {...form.register(`variants.${i}.isActive`)} />
                         <Button

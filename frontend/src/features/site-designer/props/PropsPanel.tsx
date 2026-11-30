@@ -5,6 +5,7 @@ import { Button, Field, NumberInput, Select } from '../../../shared/ui'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import { ColourField } from '../LookFields'
 import { unitFromValues, type Library } from '../scene/look'
+import { formatLength, formatSize, useLengthUnit } from '../../../shared/length/lengthUnit'
 import { toNumber, type SiteDesignValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { fitWarnings, unitChoices, levelKey, levelLabel, levelsOf, maxFit, propName, suggestedCount, type Level, type UnitPath } from './props'
@@ -44,6 +45,7 @@ export function PropsPanel({ form, unitTypes, library, unit, onUnit }: {
 }
 
 function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<SiteDesignValues>; path: UnitPath; unitTypes: UnitTypeOption[]; library: Library }) {
+  const lengthUnit = useLengthUnit()
   const p = path as `freeUnits.${number}`
   const placements = useFieldArray({ control: form.control, name: `${p}.placements`, keyName: 'key' })
   const unit = useWatch({ control: form.control, name: p })
@@ -72,7 +74,7 @@ function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<Sit
             <div className={styles.unitsHead}>
               <h3 className={styles.unitsTitle}>{level.label}</h3>
               <span className={styles.meta}>
-                {Math.round(level.x1 - level.x0)} × {Math.round(level.z1 - level.z0)} mm{Number.isFinite(level.clear) ? ` · ${Math.floor(level.clear)} mm high` : ''}
+                {formatSize([level.x1 - level.x0, level.z1 - level.z0], lengthUnit)}{Number.isFinite(level.clear) ? ` · ${formatLength(Math.floor(level.clear), lengthUnit)} high` : ''}
               </span>
             </div>
             {here.length > 0
@@ -125,6 +127,7 @@ function PlacementRow({ form, path, library, levels, error, onRemove }: {
   error: string | null
   onRemove: () => void
 }) {
+  const lengthUnit = useLengthUnit()
   const pl = useWatch({ control: form.control, name: path })
   if (!pl) return null
   const prop = library.props.find((x) => x.id === pl.propId)
@@ -137,7 +140,7 @@ function PlacementRow({ form, path, library, levels, error, onRemove }: {
       <span className={styles.unitSummary}>
         <span>
           <strong>{name}</strong>
-          {prop && <span className={styles.meta}> {prop.lengthMm} × {prop.widthMm} × {prop.heightMm} mm{prop.source === 'PhotoCard' ? ' · Needs 3D model' : ''}</span>}
+          {prop && <span className={styles.meta}> {prop.lengthMm && prop.widthMm && prop.heightMm ? formatSize([prop.lengthMm, prop.widthMm, prop.heightMm], lengthUnit) : ''}{prop.source === 'PhotoCard' ? ' · Needs 3D model' : ''}</span>}
         </span>
       </span>
       {pl.positions

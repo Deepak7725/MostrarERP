@@ -72,7 +72,7 @@ const unitSchema = z
     const shelves = parseShelves(u.shelfHeights)
     const space = u.heightMm - u.baseHeightMm
     if (!shelves || shelves.length > 20 || shelves.some((h, i) => h < 1 || h >= space || (i > 0 && h <= shelves[i - 1]!))) {
-      ctx.addIssue({ code: 'custom', path: ['shelfHeights'], message: 'Low to high, in mm above the base, separated by commas.' })
+      ctx.addIssue({ code: 'custom', path: ['shelfHeights'], message: 'Low to high, above the base, separated by commas.' })
     }
     if (u.boardCount > 0 && u.boardLengthMm === null) ctx.addIssue({ code: 'custom', path: ['boardLengthMm'], message: 'Enter the board length.' })
     if (u.boardCount > 0 && u.boardWidthMm === null) ctx.addIssue({ code: 'custom', path: ['boardWidthMm'], message: 'Enter the board width.' })

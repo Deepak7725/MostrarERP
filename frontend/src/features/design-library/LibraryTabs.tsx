@@ -3,6 +3,8 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
+import { LengthField, LengthUnitSelect, ShelfField } from '../../shared/length/LengthField'
+import { mmToUnit, useLengthUnit } from '../../shared/length/lengthUnit'
 import { Button, Checkbox, ChoiceChips, DataTable, Field, Input, MoneyInput, NumberInput, Select, State, useToast, type Column } from '../../shared/ui'
 import { formatINR } from '../../shared/lib/format'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
@@ -18,6 +20,7 @@ import styles from './DesignLibrary.module.css'
 // ----- Unit types -----
 
 export function UnitTypesTab({ library }: { library: DesignLibrary | undefined }) {
+  const unit = useLengthUnit()
   const { canCreate, canEdit, canDelete } = useLibraryRights()
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -36,10 +39,10 @@ export function UnitTypesTab({ library }: { library: DesignLibrary | undefined }
         </span>
       ),
     },
-    { id: 'size', header: 'W × H × D (mm)', mono: true, value: (u) => `${u.widthMm} × ${u.heightMm} × ${u.depthMm}` },
-    { id: 'base', header: 'Base / glass (mm)', mono: true, value: (u) => `${u.baseHeightMm} / ${u.glassHeightMm}` },
+    { id: 'size', header: `W × H × D (${unit})`, mono: true, value: (u) => [u.widthMm, u.heightMm, u.depthMm].map((x) => mmToUnit(x, unit)).join(' × ') },
+    { id: 'base', header: `Base / glass (${unit})`, mono: true, value: (u) => `${mmToUnit(u.baseHeightMm, unit)} / ${mmToUnit(u.glassHeightMm, unit)}` },
     { id: 'glass', header: 'Glass', value: (u) => GLASS_LABELS[u.glass] },
-    { id: 'shelves', header: 'Shelves (mm)', mono: true, value: (u) => (u.shelfHeights.length ? u.shelfHeights.join(', ') : 'None') },
+    { id: 'shelves', header: `Shelves (${unit})`, mono: true, value: (u) => (u.shelfHeights.length ? u.shelfHeights.map((x) => mmToUnit(x, unit)).join(', ') : 'None') },
     { id: 'status', header: 'Status', cell: (u) => <StatusBadge active={u.isActive} /> },
     {
       id: 'actions',
@@ -129,11 +132,12 @@ function UnitTypeDialog({ unit, onClose }: { unit: UnitType | null; onClose: () 
         <Input autoFocus maxLength={60} placeholder="Wall showcase" {...form.register('name')} />
       </Field>
       <div className={styles.grid}>
-        <Field label="Width (mm)" required error={e.widthMm?.message}><NumberInput {...form.register('widthMm')} /></Field>
-        <Field label="Height (mm)" required error={e.heightMm?.message}><NumberInput {...form.register('heightMm')} /></Field>
-        <Field label="Depth (mm)" required error={e.depthMm?.message}><NumberInput {...form.register('depthMm')} /></Field>
-        <Field label="Base height (mm)" hint="The closed part below the display." error={e.baseHeightMm?.message}><NumberInput {...form.register('baseHeightMm')} /></Field>
-        <Field label="Glass height (mm)" hint="0 = no glass." error={e.glassHeightMm?.message}><NumberInput {...form.register('glassHeightMm')} /></Field>
+        <LengthUnitSelect />
+        <LengthField form={form} name="widthMm" label="Width" asText error={e.widthMm?.message} />
+        <LengthField form={form} name="heightMm" label="Height" asText error={e.heightMm?.message} />
+        <LengthField form={form} name="depthMm" label="Depth" asText error={e.depthMm?.message} />
+        <LengthField form={form} name="baseHeightMm" label="Base height" asText hint="The closed part below the display." error={e.baseHeightMm?.message} />
+        <LengthField form={form} name="glassHeightMm" label="Glass height" asText hint="0 = no glass." error={e.glassHeightMm?.message} />
         <Field label="Glass in 3D" hint="Shows only where the glass height is above 0." error={e.glass?.message}>
           <Select {...form.register('glass')}>
             {(Object.keys(GLASS_LABELS) as GlassStyle[]).map((g) => <option key={g} value={g}>{GLASS_LABELS[g]}</option>)}
@@ -146,9 +150,7 @@ function UnitTypeDialog({ unit, onClose }: { unit: UnitType | null; onClose: () 
           </span>
         </Field>
       </div>
-      <Field label="Shelf heights (mm)" hint="Measured from the base, low to high, for example 400, 800. Blank = no shelves." error={e.shelfHeights?.message}>
-        <Input inputMode="numeric" placeholder="400, 800" {...form.register('shelfHeights')} />
-      </Field>
+      <ShelfField form={form} name="shelfHeights" error={e.shelfHeights?.message} />
       <Checkbox label="Active" {...form.register('isActive')} />
     </SaveDialog>
   )
@@ -312,9 +314,7 @@ export function WalkTab({ library }: { library: DesignLibrary | undefined }) {
   return (
     <LibraryCard title="Walk mode" description="How high the eyes are when walking through a shop design in 3D. Most people: 1,500 to 1,700 mm.">
       <form className={styles.walkForm} onSubmit={(e) => void submit(e)}>
-        <Field label="Eye height (mm)" required hint="From the floor, 1,000 to 2,000." error={form.formState.errors.eyeHeightMm?.message}>
-          <NumberInput readOnly={!canEdit} {...form.register('eyeHeightMm')} />
-        </Field>
+        <LengthField form={form} name="eyeHeightMm" label="Eye height" asText readOnly={!canEdit} hint="From the floor, 1,000 to 2,000 mm." error={form.formState.errors.eyeHeightMm?.message} />
         {canEdit && <div><Button type="submit" variant="primary" loading={form.formState.isSubmitting} disabled={!form.formState.isDirty}>Save</Button></div>}
       </form>
     </LibraryCard>

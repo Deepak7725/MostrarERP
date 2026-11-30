@@ -16,20 +16,20 @@ internal sealed class ShopDesignSheets(IShopDesignService designs, AppDbContext 
     /// <summary>Snapshots on the customer's sheet; more stay in the revision's Files.</summary>
     private const int MaxSnapshots = 12;
 
-    public async Task<ShopDesignSheetFile> PdfAsync(long id, ShopDesignSheet sheet, CancellationToken cancellationToken)
+    public async Task<ShopDesignSheetFile> PdfAsync(long id, ShopDesignSheet sheet, LengthUnit unit, CancellationToken cancellationToken)
     {
         // GetAsync checks the data scope (404 for a design the person may not see).
         var design = await designs.GetAsync(id, cancellationToken).ConfigureAwait(false);
-        return await RenderAsync(design, sheet, cancellationToken).ConfigureAwait(false);
+        return await RenderAsync(design, sheet, unit, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<ShopDesignSheetFile> CustomerSheetAsync(long id, CancellationToken cancellationToken)
     {
         var design = await designs.GetForLinkAsync(id, cancellationToken).ConfigureAwait(false);
-        return await RenderAsync(design, ShopDesignSheet.DesignSheet, cancellationToken).ConfigureAwait(false);
+        return await RenderAsync(design, ShopDesignSheet.DesignSheet, LengthUnit.Mm, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<ShopDesignSheetFile> RenderAsync(ShopDesignDto design, ShopDesignSheet sheet, CancellationToken cancellationToken)
+    private async Task<ShopDesignSheetFile> RenderAsync(ShopDesignDto design, ShopDesignSheet sheet, LengthUnit unit, CancellationToken cancellationToken)
     {
         var id = design.Id;
         var options = await designs.OptionsAsync(cancellationToken).ConfigureAwait(false);
@@ -57,7 +57,7 @@ internal sealed class ShopDesignSheets(IShopDesignService designs, AppDbContext 
             }
         }
 
-        var print = new ShopDesignPrint(design, options, company, logo, snapshots, Pdf.Date(IndiaTime.DateOf(clock.UtcNow)));
+        var print = new ShopDesignPrint(design, options, company, logo, snapshots, Pdf.Date(IndiaTime.DateOf(clock.UtcNow)), unit);
         var name = sheet switch
         {
             ShopDesignSheet.WallElevation => "wall-elevation",

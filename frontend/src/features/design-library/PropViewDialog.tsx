@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, useState, type ReactNode } from 'react'
 import { Image } from 'lucide-react'
 import { Dialog, Notice, Spinner } from '../../shared/ui'
 import { attachmentUrl } from '../../shared/records/recordsApi'
+import { formatSize, useLengthUnit } from '../../shared/length/lengthUnit'
 import { modelUrl, propSize, type DesignLibrary, type DesignProp, type PaletteColour } from './designLibraryApi'
 import { Swatch } from './LibraryParts'
 import styles from './DesignLibrary.module.css'
@@ -18,9 +19,10 @@ export function PropViewDialog({ prop, library, onClose }: { prop: DesignProp; l
   const byId = (id: number | undefined) => colours.find((c) => c.id === id)
   const [body, setBody] = useState(() => byId(theme?.picks.PropBody) ?? colours.find((c) => c.material !== 'Metal'))
   const [metal, setMetal] = useState(() => byId(theme?.picks.PropMetal) ?? colours.find((c) => c.material === 'Metal'))
+  const unit = useLengthUnit()
   const hasModel = prop.source === 'Uploaded'
   const modelSize = prop.modelHeightMm && prop.modelLengthMm && prop.modelWidthMm
-    ? `${prop.modelHeightMm} × ${prop.modelLengthMm} × ${prop.modelWidthMm} mm`
+    ? formatSize([prop.modelHeightMm, prop.modelLengthMm, prop.modelWidthMm], unit)
     : null
 
   return (
@@ -29,7 +31,7 @@ export function PropViewDialog({ prop, library, onClose }: { prop: DesignProp; l
       wide
       onOpenChange={(open) => !open && onClose()}
       title={`${prop.productName} · ${prop.variantLabel}`}
-      description={`${prop.productCode} · ${propSize(prop) ?? 'Size missing in Products'} (H × L × D)`}
+      description={`${prop.productCode} · ${propSize(prop, unit) ?? 'Size missing in Products'} (H × L × D)`}
     >
       <div className={styles.stack}>
         {prop.sizeWarning && <Notice tone="warn">{prop.sizeWarning}</Notice>}

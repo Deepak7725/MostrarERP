@@ -13,7 +13,7 @@ namespace Mostrar.Infrastructure.Documents;
 
 /// <summary>Everything the shop design sheets show (built by <c>Design.ShopDesignSheets</c>).</summary>
 internal sealed record ShopDesignPrint(
-    ShopDesignDto Design, ShopDesignOptionsDto Options, string Company, byte[]? Logo, IReadOnlyList<byte[]> Snapshots, string Date);
+    ShopDesignDto Design, ShopDesignOptionsDto Options, string Company, byte[]? Logo, IReadOnlyList<byte[]> Snapshots, string Date, LengthUnit Unit = LengthUnit.Mm);
 
 /// <summary>
 /// The shop design sheets (task D.8, docs/06 §8): wall elevation and prop layout on A3 landscape, the customer's design
@@ -101,7 +101,7 @@ internal static partial class ShopDesignPdf
     private static void Footer(IContainer container, ShopDesignPrint m) =>
         container.PaddingTop(2, Unit.Millimetre).Row(row =>
         {
-            row.RelativeItem().Text("Sizes in mm. " + m.Company).FontSize(7).FontColor(Pdf.Ink3);
+            row.RelativeItem().Text($"Sizes in {LengthUnits.Name(m.Unit)}. " + m.Company).FontSize(7).FontColor(Pdf.Ink3);
             row.AutoItem().Text(t =>
             {
                 t.DefaultTextStyle(s => s.FontSize(7).FontColor(Pdf.Ink3));
@@ -130,7 +130,7 @@ internal static partial class ShopDesignPdf
         {
             col.Item().ShowEntire().PaddingBottom(6, Unit.Millimetre).Column(strip =>
             {
-                strip.Item().Element(Heading).Text($"{wall.Name.ToUpperInvariant()} ELEVATION · {Mm(wall.LengthMm)} mm");
+                strip.Item().Element(Heading).Text($"{wall.Name.ToUpperInvariant()} ELEVATION · {Len(wall.LengthMm, d.Print.Unit)} {LengthUnits.Name(d.Print.Unit)}");
                 strip.Item().Svg(d.Strip(wall.LengthMm, wall.HeightMm, wall.Openings, [.. wall.Units.Select(u => (u, u.FromLeftMm))], elevation: true));
             });
         }
@@ -145,7 +145,7 @@ internal static partial class ShopDesignPdf
         {
             col.Item().ShowEntire().PaddingTop(6, Unit.Millimetre).Column(strip =>
             {
-                strip.Item().Element(Heading).Text($"{wall.Name.ToUpperInvariant()} · {Mm(wall.LengthMm)} mm");
+                strip.Item().Element(Heading).Text($"{wall.Name.ToUpperInvariant()} · {Len(wall.LengthMm, d.Print.Unit)} {LengthUnits.Name(d.Print.Unit)}");
                 strip.Item().Svg(d.Strip(wall.LengthMm, wall.HeightMm, wall.Openings, [.. wall.Units.Select(u => (u, u.FromLeftMm))], elevation: false));
             });
         }
@@ -268,11 +268,11 @@ internal static partial class ShopDesignPdf
                 Cell(t).Text((i + 1).ToString(CultureInfo.InvariantCulture)).FontColor(Pdf.Ink3);
                 Cell(t).Text(prop);
                 Cell(t).Text(colours).FontColor(Pdf.Ink2);
-                Cell(t).AlignRight().Text(Mm(count));
+                Cell(t).AlignRight().Text(Pdf.Quantity(count));
             }
 
             t.Cell().ColumnSpan(3).PaddingVertical(2, Unit.Millimetre).PaddingHorizontal(2, Unit.Millimetre).Text("Total props").SemiBold();
-            t.Cell().PaddingVertical(2, Unit.Millimetre).PaddingHorizontal(2, Unit.Millimetre).AlignRight().Text(Mm(totals.Sum(r => r.Count))).SemiBold();
+            t.Cell().PaddingVertical(2, Unit.Millimetre).PaddingHorizontal(2, Unit.Millimetre).AlignRight().Text(Pdf.Quantity(totals.Sum(r => r.Count))).SemiBold();
         });
 
         static IContainer Cell(TableDescriptor table) =>
@@ -403,7 +403,7 @@ internal static partial class ShopDesignPdf
             {
                 Sections(svg, units, top);
                 Chain(svg, lengthMm, units, floor);
-                svg.Text(-fs * 1.6, top + (heightMm / 2.0), Mm(heightMm), Pdf.Ink, fs * 0.85, rotate: true, mono: true);
+                svg.Text(-fs * 1.6, top + (heightMm / 2.0), Len(heightMm, Print.Unit), Pdf.Ink, fs * 0.85, rotate: true, mono: true);
             }
 
             return svg.ToString();
@@ -467,15 +467,15 @@ internal static partial class ShopDesignPdf
                 svg.Text(centre, y(h) + (fs * 1.1), code, Pdf.Ink3, Fit(fs * 0.75, code, w), mono: true);
                 if (b > 0)
                 {
-                    svg.Text(left + (fs * 0.8), y(b / 2.0), Mm(b), Pdf.Ink2, Math.Min(fs * 0.7, b * 0.5), rotate: true, mono: true);
+                    svg.Text(left + (fs * 0.8), y(b / 2.0), Len(b, Print.Unit), Pdf.Ink2, Math.Min(fs * 0.7, b * 0.5), rotate: true, mono: true);
                 }
 
                 if (g > 0)
                 {
-                    svg.Text(left + (fs * 0.8), y(b + (g / 2.0)), Mm(g), Pdf.Ink2, fs * 0.7, rotate: true, mono: true);
+                    svg.Text(left + (fs * 0.8), y(b + (g / 2.0)), Len(g, Print.Unit), Pdf.Ink2, fs * 0.7, rotate: true, mono: true);
                 }
 
-                svg.Text(left + w - (fs * 0.8), y(h / 2.0), Mm(h), Pdf.Ink, fs * 0.7, rotate: true, mono: true);
+                svg.Text(left + w - (fs * 0.8), y(h / 2.0), Len(h, Print.Unit), Pdf.Ink, fs * 0.7, rotate: true, mono: true);
 
                 return;
             }
@@ -572,7 +572,7 @@ internal static partial class ShopDesignPdf
             foreach (var s in units.Count == 0 ? [] : chain)
             {
                 svg.Line(s.From, floor + (fs * 0.4), s.From, floor + (fs * 1.7), Pdf.Ink3, fs * 0.03);
-                var text = Mm(s.To - s.From);
+                var text = Len(s.To - s.From, Print.Unit);
                 var narrow = TextWidth(text, size) > (s.To - s.From) * 0.95;
                 low = narrow && !low;
                 var colour = s.Kind == ChainKind.Unit ? Pdf.Ink : Pdf.Ink3;
@@ -582,7 +582,7 @@ internal static partial class ShopDesignPdf
             svg.Line(lengthMm, floor + (fs * 0.4), lengthMm, floor + (fs * 4.6), Pdf.Ink3, fs * 0.03);
             svg.Line(0, floor + (fs * 0.4), 0, floor + (fs * 4.6), Pdf.Ink3, fs * 0.03);
             svg.Line(0, floor + (fs * 4.3), lengthMm, floor + (fs * 4.3), Pdf.Ink3, fs * 0.03);
-            svg.Text(lengthMm / 2.0, floor + (fs * 4.0), Mm(lengthMm), Pdf.Ink, fs * 0.8, mono: true);
+            svg.Text(lengthMm / 2.0, floor + (fs * 4.0), Len(lengthMm, Print.Unit), Pdf.Ink, fs * 0.8, mono: true);
         }
 
         /// <summary>The whole shop from above: walls, openings (gold), units in their unit type's colour with their codes.</summary>
@@ -639,7 +639,7 @@ internal static partial class ShopDesignPdf
                 var anchor = side ? (o2.X < 0 ? "end" : "start") : "middle";
                 var at = new Point(mid.X + (o2.X * gap), mid.Y + (o2.Y * gap));
                 svg.Text(at.X, at.Y - (font * 0.3), wall.Name, Pdf.Gold, font * 0.85, bold: true, anchor: anchor);
-                svg.Text(at.X, at.Y + (font * 0.75), Mm(wall.LengthMm), Pdf.Ink2, font * 0.7, mono: true, anchor: anchor);
+                svg.Text(at.X, at.Y + (font * 0.75), Len(wall.LengthMm, Print.Unit), Pdf.Ink2, font * 0.7, mono: true, anchor: anchor);
             }
 
             return svg.ToString();
@@ -707,7 +707,8 @@ internal static partial class ShopDesignPdf
     [GeneratedRegex(@"^([A-Za-z]*)(\d+)$")]
     private static partial Regex CodePattern();
 
-    private static string Mm(double value) => Pdf.Quantity(Math.Round((decimal)value));
+    /// <summary>A length (whole mm in) as text in the sheet's unit, without the unit name.</summary>
+    private static string Len(double mm, LengthUnit unit) => Pdf.Quantity(LengthUnits.Convert(mm, unit));
 
     private static string Join(string separator, params string?[] parts) => string.Join(separator, parts.Where(p => !string.IsNullOrWhiteSpace(p)));
 

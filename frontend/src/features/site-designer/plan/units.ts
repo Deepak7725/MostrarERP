@@ -5,7 +5,7 @@
 // units over an opening are warnings only. Codes: the first letter of the unit type's name + the next number for that letter.
 
 import type { FloorPlanUnit } from './FloorPlan'
-import { along, outward, tracePlan, type Point } from './plan'
+import { along, mm, outward, tracePlan, type Point } from './plan'
 
 export interface Span {
   start: number
@@ -70,7 +70,7 @@ export function wallUnitWarnings(lengthMm: number, openings: { fromLeftMm: numbe
   return units.map((u, i) => {
     const end = u.fromLeftMm + u.widthMm
     const out: string[] = []
-    if (end > lengthMm) out.push(`Runs ${(end - lengthMm).toLocaleString('en-IN')} mm past the end of the wall.`)
+    if (end > lengthMm) out.push(`Runs ${mm(end - lengthMm)} past the end of the wall.`)
     const hit = openings.find((o) => u.fromLeftMm < o.fromLeftMm + o.widthMm && o.fromLeftMm < end)
     if (hit) out.push(`Covers ${hit.name || hit.type || 'an opening'}.`)
     if (units.some((v, j) => j !== i && u.fromLeftMm < v.fromLeftMm + v.widthMm && v.fromLeftMm < end)) out.push('Overlaps another unit.')

@@ -686,6 +686,13 @@ public class ShopDesignsTests(DatabasesFixture databases)
             }
         }
 
+        foreach (var unit in new[] { "Cm", "Inch" })
+        {
+            using var inUnit = await accounts.GetAsync(Uri($"/api/site-designs/{design.Id}/sheets/WallElevation?unit={unit}"));
+            Assert.Equal(HttpStatusCode.OK, inUnit.StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await sales.GetAsync(Uri($"/api/site-designs/{design.Id}/sheets/WallElevation?unit=Feet"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await sales.GetAsync(Uri($"/api/site-designs/{design.Id}/sheets/Invoice"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync(Uri($"/api/site-designs/{design.Id + 999}/sheets/WallElevation"))).StatusCode);
     }

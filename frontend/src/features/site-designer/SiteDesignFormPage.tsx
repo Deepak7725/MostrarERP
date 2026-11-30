@@ -16,6 +16,8 @@ import { getLead, LEADS_KEY } from '../crm/leadsApi'
 import { PartyPicker } from '../quotations/QuotationFormPage'
 import { FloorPlan } from './plan/FloorPlan'
 import { ColourField, LookCard } from './LookFields'
+import { LengthField, LengthUnitSelect } from '../../shared/length/LengthField'
+import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { DesignViews } from './scene/DesignViews'
 import { fromValues, type Library } from './scene/look'
 import { planUnits } from './plan/units'
@@ -107,6 +109,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
   options: ShopDesignOptions
   onChangeParty: (() => void) | null
 }) {
+  useLengthUnit() // redraw the sizes in the plan and warnings when the unit changes
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -214,6 +217,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
                     </Select>
                   </Field>
                 )}
+                <LengthUnitSelect />
                 <Field label="Notes" className={styles.full} error={e.notes?.message}>
                   <Textarea rows={2} {...form.register('notes')} />
                 </Field>
@@ -334,12 +338,8 @@ function WallRow({ form, index: i, count, library, onMove, onRemove }: {
           <Field label="Wall name" className={styles.wallName} error={err?.name?.message}>
             <Input {...form.register(`walls.${i}.name`)} />
           </Field>
-          <Field label="Length (mm)" error={err?.lengthMm?.message}>
-            <NumberInput inputMode="numeric" {...form.register(`walls.${i}.lengthMm`, num)} />
-          </Field>
-          <Field label="Height (mm)" error={err?.heightMm?.message}>
-            <NumberInput inputMode="numeric" {...form.register(`walls.${i}.heightMm`, num)} />
-          </Field>
+          <LengthField form={form} name={`walls.${i}.lengthMm`} label="Length" error={err?.lengthMm?.message} />
+          <LengthField form={form} name={`walls.${i}.heightMm`} label="Height" error={err?.heightMm?.message} />
           <Field label="Corner (°)" error={err?.cornerDegrees?.message}>
             <NumberInput inputMode="numeric" {...form.register(`walls.${i}.cornerDegrees`, num)} />
           </Field>
@@ -368,18 +368,10 @@ function WallRow({ form, index: i, count, library, onMove, onRemove }: {
                   <Field label="Name" hint="Optional" error={oe?.name?.message}>
                     <Input placeholder="Waiting area" {...form.register(`walls.${i}.openings.${j}.name`)} />
                   </Field>
-                  <Field label="From left (mm)" error={oe?.fromLeftMm?.message}>
-                    <NumberInput inputMode="numeric" {...form.register(`walls.${i}.openings.${j}.fromLeftMm`, num)} />
-                  </Field>
-                  <Field label="Width (mm)" error={oe?.widthMm?.message}>
-                    <NumberInput inputMode="numeric" {...form.register(`walls.${i}.openings.${j}.widthMm`, num)} />
-                  </Field>
-                  <Field label="From floor (mm)" error={oe?.fromFloorMm?.message}>
-                    <NumberInput inputMode="numeric" {...form.register(`walls.${i}.openings.${j}.fromFloorMm`, num)} />
-                  </Field>
-                  <Field label="Height (mm)" hint="Blank = full" error={oe?.heightMm?.message}>
-                    <NumberInput inputMode="numeric" {...form.register(`walls.${i}.openings.${j}.heightMm`, num)} />
-                  </Field>
+                  <LengthField form={form} name={`walls.${i}.openings.${j}.fromLeftMm`} label="From left" error={oe?.fromLeftMm?.message} />
+                  <LengthField form={form} name={`walls.${i}.openings.${j}.widthMm`} label="Width" error={oe?.widthMm?.message} />
+                  <LengthField form={form} name={`walls.${i}.openings.${j}.fromFloorMm`} label="From floor" error={oe?.fromFloorMm?.message} />
+                  <LengthField form={form} name={`walls.${i}.openings.${j}.heightMm`} label="Height" hint="Blank = full" error={oe?.heightMm?.message} />
                 </div>
                 <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove opening ${j + 1} on ${name}`} onClick={() => openings.remove(j)} />
                 {oe?.message && <p className={styles.rowError} role="alert">{oe.message}</p>}

@@ -1,8 +1,9 @@
 import { Controller, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
-import { Card, CardBody, CardHeader, Field, NumberInput, Select, SwatchPicker } from '../../shared/ui'
+import { Card, CardBody, CardHeader, Field, Select, SwatchPicker } from '../../shared/ui'
 import type { Surface } from '../design-library/designLibraryApi'
 import { coloursFor, makeLook, type Library, type ScenePart } from './scene/look'
-import { toNumber, type SiteDesignValues } from './siteDesignSchema'
+import type { SiteDesignValues } from './siteDesignSchema'
+import { LengthField } from '../../shared/length/LengthField'
 import styles from './SiteDesigns.module.css'
 
 // The look of a shop design (task D.4, docs/06 §4–5): theme, shop surfaces, wall finishes and unit finishes, all picked
@@ -61,9 +62,7 @@ export function LookCard({ form, library }: { form: UseFormReturn<SiteDesignValu
               {themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </Select>
           </Field>
-          <Field label="Wall thickness (mm)" hint="For drawing only. One thickness for every wall." error={e.wallThicknessMm?.message}>
-            <NumberInput inputMode="numeric" {...form.register('wallThicknessMm', { setValueAs: toNumber })} />
-          </Field>
+          <LengthField form={form} name={'wallThicknessMm'} label="Wall thickness" hint="For drawing only. One thickness for every wall." error={e.wallThicknessMm?.message} />
           <ColourField form={form} name="floorColourId" label="Floor" surface="Floor" part="floor" library={library} />
           <ColourField form={form} name="wallColourId" label="Walls" surface="Wall" part="wall" library={library} />
           <ColourField form={form} name="ceilingColourId" label="Ceiling" surface="Ceiling" part="ceiling" library={library} />

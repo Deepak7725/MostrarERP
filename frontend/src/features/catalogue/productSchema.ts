@@ -1,15 +1,19 @@
 import { z } from 'zod'
 import { formatINR } from '../../shared/lib/format'
+import { formatSize, type LengthUnit } from '../../shared/length/lengthUnit'
 import type { Product, ProductInput, VariantInput } from './productsApi'
 
 // Same rules as the API's validators (Application/Catalogue/ProductContracts.cs). The server checks again.
 
-/** Sizes are typed in cm (one decimal = whole mm) and kept in whole mm (decided 26 Nov 2026). */
+/** Sizes are kept in whole mm; the form holds them as mm text and the boxes convert to the unit the person chose (30 Nov 2026). */
 export const cmToMm = (cm: string): number | null => (cm.trim() === '' ? null : Math.round(Number(cm) * 10))
 
 export const mmToCm = (mm: number | null): string => (mm === null ? '' : String(mm / 10))
 
-const size = z.string().trim().refine((v) => v === '' || (/^\d{1,5}(\.\d)?$/.test(v) && Number(v) > 0), 'Enter a size above 0, like 30 or 12.5.')
+const mmText = (mm: number | null): string => (mm === null ? '' : String(mm))
+const toMm = (text: string): number | null => (text.trim() === '' ? null : Number(text))
+
+const size = z.string().trim().refine((v) => v === '' || (/^\d{1,6}$/.test(v) && Number(v) > 0), 'Enter a size above 0, like 30 or 12.5.')
 const price = z.string().trim().refine((v) => /^\d{1,8}(\.\d{1,2})?$/.test(v), 'Enter a price, like 1250 or 1250.50.')
 const optionalPrice = z.string().trim().refine((v) => v === '' || /^\d{1,8}(\.\d{1,2})?$/.test(v), 'Enter a price, or leave it empty.')
 
@@ -72,9 +76,9 @@ export function toValues(p: Product | null): ProductValues {
       ? p.variants.map((v) => ({
           variantId: v.id,
           label: v.label,
-          length: mmToCm(v.lengthMm),
-          width: mmToCm(v.widthMm),
-          height: mmToCm(v.heightMm),
+          length: mmText(v.lengthMm),
+          width: mmText(v.widthMm),
+          height: mmText(v.heightMm),
           salePrice: String(v.salePrice),
           costPrice: v.costPrice == null ? '' : String(v.costPrice),
           isActive: v.isActive,
@@ -100,9 +104,9 @@ export function toInput(v: ProductValues, version: number | null): ProductInput 
       (x): VariantInput => ({
         id: x.variantId,
         label: x.label.trim(),
-        lengthMm: cmToMm(x.length),
-        widthMm: cmToMm(x.width),
-        heightMm: cmToMm(x.height),
+        lengthMm: toMm(x.length),
+        widthMm: toMm(x.width),
+        heightMm: toMm(x.height),
         salePrice: Number(x.salePrice),
         costPrice: x.costPrice.trim() === '' ? null : Number(x.costPrice),
         isActive: x.isActive,
@@ -115,10 +119,10 @@ export function toInput(v: ProductValues, version: number | null): ProductInput 
 /** Maps the server's field names ("variants[0].salePrice") onto the form's ("variants.0.salePrice"). */
 export const formField = (serverKey: string): string => serverKey.replace(/\[(\d+)\]/g, '.$1')
 
-/** "30 × 12 × 30 cm" from whole mm; blank sizes are skipped. */
-export function sizeText(v: { lengthMm: number | null; widthMm: number | null; heightMm: number | null }): string {
-  const parts = [v.lengthMm, v.widthMm, v.heightMm].filter((x): x is number => x !== null).map((x) => String(x / 10))
-  return parts.length === 0 ? '' : `${parts.join(' × ')} cm`
+/** "30 × 12 × 30 cm" from whole mm, in the chosen unit (cm unless told); blank sizes are skipped. */
+export function sizeText(v: { lengthMm: number | null; widthMm: number | null; heightMm: number | null }, unit: LengthUnit = 'cm'): string {
+  const parts = [v.lengthMm, v.widthMm, v.heightMm].filter((x): x is number => x !== null)
+  return parts.length === 0 ? '' : formatSize(parts, unit)
 }
 
 /** The bulk price update's percentage: -90 to +100, not 0, at most two decimals. */

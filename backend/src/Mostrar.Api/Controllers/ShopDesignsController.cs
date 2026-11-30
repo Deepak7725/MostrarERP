@@ -83,12 +83,12 @@ public sealed class ShopDesignsController(IShopDesignService designs) : Controll
         return await designs.MarkShownAsync(id, request, cancellationToken);
     }
 
-    /// <summary>A printed sheet of this revision (task D.8): WallElevation, PropLayout or DesignSheet. No prices on any of them.</summary>
+    /// <summary>A printed sheet of this revision (task D.8): WallElevation, PropLayout or DesignSheet. No prices on any of them. <c>?unit=Mm|Cm|Inch</c> sets the unit of the sizes on the page (default mm).</summary>
     [HttpGet("{id:long}/sheets/{sheet}")]
     [HasPermission(Permissions.SiteDesigns, PermissionActions.View)]
-    public async Task<FileContentResult> Sheet(long id, ShopDesignSheet sheet, [FromServices] IShopDesignSheets sheets, CancellationToken cancellationToken)
+    public async Task<FileContentResult> Sheet(long id, ShopDesignSheet sheet, [FromServices] IShopDesignSheets sheets, CancellationToken cancellationToken, [FromQuery] LengthUnit unit = LengthUnit.Mm)
     {
-        var file = await sheets.PdfAsync(id, sheet, cancellationToken);
+        var file = await sheets.PdfAsync(id, sheet, unit, cancellationToken);
         return File(file.Content, ShopDesignSheetFile.ContentType, file.FileName);
     }
 

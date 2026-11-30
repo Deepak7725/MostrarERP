@@ -18,6 +18,8 @@ import { DesignViews } from './scene/DesignViews'
 import { fromDesign, type Library } from './scene/look'
 import { PropCount } from './props/PropCount'
 import { PrintSheets } from './PrintSheets'
+import { LengthUnitSelect } from '../../shared/length/LengthField'
+import { formatSize, useLengthUnit } from '../../shared/length/lengthUnit'
 import { mm } from './plan/plan'
 import { planUnits } from './plan/units'
 import {
@@ -35,6 +37,7 @@ export function SiteDesignPage() {
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [showing, setShowing] = useState(false)
+  const lengthUnit = useLengthUnit()
   const { data: d, isError } = useQuery({ queryKey: siteDesignKey(id), queryFn: ({ signal }) => getSiteDesign(id, signal) })
   const { data: options } = useQuery({ queryKey: SITE_DESIGN_OPTIONS_KEY, queryFn: ({ signal }) => getSiteDesignOptions(signal) })
 
@@ -173,9 +176,9 @@ export function SiteDesignPage() {
         </span>
       ),
     },
-    { id: 'size', header: 'W × D × H', align: 'end', cell: (u) => <span className={styles.num}>{u.widthMm} × {u.depthMm} × {u.heightMm}</span> },
-    { id: 'pillar', header: 'Pillar', align: 'end', cell: (u) => <span className={styles.num}>{u.pillarAfterMm || '—'}</span> },
-    { id: 'boards', header: 'Boards', align: 'end', cell: (u) => <span className={styles.num}>{u.boardCount ? `${u.boardCount} × ${u.boardLengthMm} × ${u.boardWidthMm}` : '—'}</span> },
+    { id: 'size', header: 'W × D × H', align: 'end', cell: (u) => <span className={styles.num}>{formatSize([u.widthMm, u.depthMm, u.heightMm], lengthUnit)}</span> },
+    { id: 'pillar', header: 'Pillar', align: 'end', cell: (u) => <span className={styles.num}>{u.pillarAfterMm ? mm(u.pillarAfterMm) : '—'}</span> },
+    { id: 'boards', header: 'Boards', align: 'end', cell: (u) => <span className={styles.num}>{u.boardCount ? `${u.boardCount} × ${formatSize([u.boardLengthMm ?? 0, u.boardWidthMm ?? 0], lengthUnit)}` : '—'}</span> },
   ]
 
   return (
@@ -208,6 +211,7 @@ export function SiteDesignPage() {
         }
       />
       <div className={styles.stack}>
+        <div className={styles.unitPick}><LengthUnitSelect /></div>
         {d.status === 'ShownToCustomer' && (
           <Notice tone="info">The customer has seen this revision, so it is locked.{d.canRevise && ' Use New revision to make changes.'}</Notice>
         )}

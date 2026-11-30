@@ -174,7 +174,7 @@ Each migrations project has its own `IDesignTimeDbContextFactory` that sets its 
   - Dates use `dd-MMM-yyyy` in IST.
   - Use the shared helpers; never format inline.
 - **Site designer (3D):**
-  - Store sizes as whole **mm** (`int`) in the database and API; convert to metres only inside the 3D scene.
+  - Store sizes as whole **mm** (`int`) in the database and API; convert to metres only inside the 3D scene. The person may type and read mm, cm or inch: convert only with the helper in `shared/length/lengthUnit.ts` and its `LengthField` / `LengthInput` boxes (the choice covers the Site designer, Products and the Design library; PDFs take `?unit=`) (no inline maths); never send anything but mm to the API.
   - Generate walls, cabinets, glass and shelves from the numbers. Only props are model files.
   - Repeated props use instancing. Keep it at 30 fps or more on an iPad with 1,000 props.
   - Load the 3D code lazily (its own route chunk), so other pages stay fast.

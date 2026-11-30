@@ -4,6 +4,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
+import { LengthUnitSelect } from '../../shared/length/LengthField'
 import {
   Button, Card, Checkbox, DataTable, Field, Input, Notice, PageHeader, SearchInput, Select, State,
   Tabs, TabsContent, TabsList, TabsTrigger, Toolbar, useToast, type Column,
@@ -44,7 +45,7 @@ export function DesignLibraryPage() {
 
   return (
     <>
-      <PageHeader title="Design library" description="Colours, themes, unit types, backdrops, 3D props, extra charges and walk mode used by the Site designer." />
+      <PageHeader title="Design library" description="Colours, themes, unit types, backdrops, 3D props, extra charges and walk mode used by the Site designer." actions={<LengthUnitSelect />} />
       {library.isError ? (
         <Card>
           <State kind="error" title="Could not load the design library" action={<Button onClick={() => void library.refetch()}>Try again</Button>} />

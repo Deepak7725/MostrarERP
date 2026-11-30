@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Printer } from 'lucide-react'
 import { Button, Dialog, useToast } from '../../shared/ui'
+import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { downloadDesignSheet, type DesignSheet } from './siteDesignsApi'
 import styles from './SiteDesigns.module.css'
 
@@ -14,11 +15,12 @@ const SHEETS: { sheet: DesignSheet; label: string; text: string }[] = [
 export function PrintSheets({ id }: { id: number }) {
   const [busy, setBusy] = useState<DesignSheet | null>(null)
   const toast = useToast()
+  const unit = useLengthUnit()
 
   const print = async (sheet: DesignSheet) => {
     setBusy(sheet)
     try {
-      await downloadDesignSheet(id, sheet)
+      await downloadDesignSheet(id, sheet, unit)
     } catch {
       toast({ tone: 'error', title: 'Could not make the PDF. Try again.' })
     } finally {
@@ -29,7 +31,7 @@ export function PrintSheets({ id }: { id: number }) {
   return (
     <Dialog
       title="Print"
-      description="Sheets of this revision, made from the design as it is now."
+      description={`Sheets of this revision, made from the design as it is now. Sizes print in ${unit} (change it on the design page).`}
       trigger={<Button variant="secondary" icon={<Printer />}>Print</Button>}
     >
       <ul className={styles.sheetList}>

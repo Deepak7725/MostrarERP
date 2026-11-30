@@ -1,3 +1,4 @@
+import type { LengthUnit } from '../../shared/length/lengthUnit'
 import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
 import type { Option } from '../crm/leadsApi'
@@ -232,4 +233,6 @@ export const designNo = (d: { number: string; revision: string }) => `${d.number
 /** The printed sheets of a revision (task D.8). No prices on any of them. */
 export type DesignSheet = 'WallElevation' | 'PropLayout' | 'DesignSheet'
 
-export const downloadDesignSheet = (id: number, sheet: DesignSheet) => downloadFile(`/api/site-designs/${id}/sheets/${sheet}`)
+/** The sheet is printed in the unit the person chose (Mm, Cm or Inch). */
+export const downloadDesignSheet = (id: number, sheet: DesignSheet, unit: LengthUnit) =>
+  downloadFile(`/api/site-designs/${id}/sheets/${sheet}?unit=${unit === 'inch' ? 'Inch' : unit === 'cm' ? 'Cm' : 'Mm'}`)

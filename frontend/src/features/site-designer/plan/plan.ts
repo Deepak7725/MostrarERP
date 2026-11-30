@@ -6,6 +6,8 @@
 // Each wall's corner angle is the angle inside the room to the next wall: 90 = a normal corner (turn right 90°),
 // 270 = a corner that sticks into the room (turn left 90°), 180 = straight on.
 
+import { formatLength, getLengthUnit } from '../../../shared/length/lengthUnit'
+
 /** Gaps up to this many mm still count as "the room closes" (tape measurements are never exact). */
 export const CLOSE_TOLERANCE_MM = 50
 
@@ -68,8 +70,8 @@ export function outward(a: Point, b: Point): Point {
   return { x: (b.y - a.y) / length, y: -(b.x - a.x) / length }
 }
 
-/** "18,760 mm" (Indian grouping, whole mm). */
-export const mm = (value: number) => `${Math.round(value).toLocaleString('en-IN')} mm`
+/** A size for reading in the unit the person chose: "18,760 mm", "1,876 cm" or "738.58 inch". Screens that show it call useLengthUnit() so they redraw. */
+export const mm = (value: number) => formatLength(value, getLengthUnit())
 
 /** Removes floating-point dust (cos 90° is not exactly 0). */
 const round = (value: number) => Math.round(value * 1000) / 1000 + 0 // + 0 turns -0 into 0

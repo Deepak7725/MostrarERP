@@ -1,3 +1,4 @@
+import { formatSize, type LengthUnit } from '../../shared/length/lengthUnit'
 import { apiFetch } from '../../shared/api/http'
 import type { HsnOption, ListOption } from '../catalogue/productsApi'
 
@@ -242,6 +243,6 @@ export function fileSize(bytes: number): string {
 }
 
 /** "300 × 200 × 120 mm" (H × L × D), or null when a size is missing. */
-export function propSize(p: Pick<DesignProp, 'heightMm' | 'lengthMm' | 'widthMm'>): string | null {
-  return p.heightMm && p.lengthMm && p.widthMm ? `${p.heightMm} × ${p.lengthMm} × ${p.widthMm} mm` : null
+export function propSize(p: Pick<DesignProp, 'heightMm' | 'lengthMm' | 'widthMm'>, unit: LengthUnit = 'mm'): string | null {
+  return p.heightMm && p.lengthMm && p.widthMm ? formatSize([p.heightMm, p.lengthMm, p.widthMm], unit) : null
 }

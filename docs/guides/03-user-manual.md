@@ -763,7 +763,10 @@ Click **Add product** (Owner). The form has three parts:
 
 1. **Product**: code (short and unique, shown in capitals), name, category, model (optional), unit, **HSN code**, **GST rate** and a description that is printed on quotations. When you pick an HSN code that has a usual GST rate, the rate is filled in for you; you can change it. If the HSN list is empty, add codes first in **Settings → Tax**.
 2. **Finishes and colours**: tick every finish and colour we offer for this product. The choices come from **Settings → Lists**.
-3. **Sizes and prices**: every product has **at least one size**. A product with no sizes of its own keeps the one called **Standard**. Each size has a name (for example *H 30 cm*), a **sale price**, a **cost price** (only if you may see cost) and optional **length, width and height in cm**. **Add a size** for more; **Remove** takes one away (not a size that is on a quotation: untick **On** instead). Untick **On** to stop offering a size on new quotations.
+3. **Sizes and prices**: every product has **at least one size**. A product with no sizes of its own keeps the one called **Standard**. Each size has a name (for example *H 30 cm*), a **sale price**, a **cost price** (only if you may see cost) and optional **length, width and height**, typed in the unit chosen in **Show sizes in** (mm, cm or inch; see chapter 18). A size is stored in whole mm whichever unit you use.
+
+![Product sizes in inches](images/products-unit-inch.jpg)
+ **Add a size** for more; **Remove** takes one away (not a size that is on a quotation: untick **On** instead). Untick **On** to stop offering a size on new quotations.
 
 Click **Add product**. You land on the product page, where you can add photos. To switch a product off, open **Edit** and untick **Active**; it is hidden from the lists, never deleted.
 
@@ -897,6 +900,10 @@ A customer rarely approves the first design. The **Design revisions** card on th
 
 ## 17. Design library
 
+The **Show sizes in** box at the top right (mm, cm or inch) changes every size here: the unit type list, its form (width, height, depth, base, glass, shelves), the backdrop repeat size, the walk-mode eye height and the prop sizes.
+
+![Design library in inches](images/design-library-unit-inch.jpg)
+
 Everything the 3D **Site designer** draws from, kept in one place: **Sales → Design library**. It has seven tabs. The Owner keeps it; salespeople can look at every tab and **add backdrops**; Accounts does not see it.
 
 ### Colours
@@ -957,7 +964,7 @@ Design charge, Transport, Installation, Packing and Site visit start at ₹0 wit
 
 ## 18. Site designs: measuring the shop
 
-The first steps of the Site designer: in the customer's shop, type each wall in mm and the app draws the **floor plan to scale** while you type; then fill the walls with **units** (showcases, niches), place the **counters**, pick the **look** and show the shop **in 3D**. Props and the quotation are added in the next tasks. **Sales → Site designs.** Salespeople see and change only their own designs; the Owner sees everyone's.
+The first steps of the Site designer: in the customer's shop, type each wall (in mm, cm or inches, as you like) and the app draws the **floor plan to scale** while you type; then fill the walls with **units** (showcases, niches), place the **counters**, pick the **look** and show the shop **in 3D**. Props and the quotation are added in the next tasks. **Sales → Site designs.** Salespeople see and change only their own designs; the Owner sees everyone's.
 
 ![Site designs](images/site-designs-1-list.jpg)
 
@@ -966,9 +973,22 @@ The first steps of the Site designer: in the customer's shop, type each wall in 
 2. Type the **Floor**, for example *First floor*. For a customer you can pick the showroom.
 3. Saving the first design of a lead moves it to **Requirement taken** (if it was New or Contacted).
 
+**Pick the unit (mm, cm or inch)**
+
+Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**, **cm** and **inch**. Pick one and every size box in the Site designer, the plan, the elevation, the warnings and the design page use it: wall and opening sizes, units, shelf heights, free-standing positions. The box labels change too, for example **Length (cm)**.
+
+- You can also type in it: with **cm** chosen, type `500` for a 5-metre wall; with **inch**, type `196.85`. Decimals are fine (cm to 0.1, inch to 0.01).
+- Nothing changes in the saved design: the app keeps whole mm underneath and rounds what you type to the nearest mm. Switching the unit back and forth never changes a size.
+- The choice is remembered in this browser, for all designs, and is **one choice for the whole app**: the same **Show sizes in** box is on the **Product** form and page and on the **Design library** (unit types, backdrop repeat size, eye height, props), and they all follow it.
+- **Printed sheets (PDF)** from **Print** use the chosen unit too; the footer says "Sizes in inch.". The sheet the customer opens from their link always prints in mm. Data import files stay in cm.
+
+![Walls typed in cm](images/site-designs-29-unit-cm.jpg)
+
+![The design page with sizes in inches](images/site-designs-30-unit-inch.jpg)
+
 **Type the walls**
 - **Add wall** for each wall, **in order around the room**, and include the **shop front** as a wall too. Walls are named A, B, C… to start with; change them to anything you like.
-- For each wall: **Length** and **Height** in mm, and the **Corner** to the next wall: the angle inside the room. **90** is a normal corner (it starts at 90), **270** is a corner that sticks into the room, **135** a slanted one.
+- For each wall: **Length** and **Height** (in the unit you chose, see below), and the **Corner** to the next wall: the angle inside the room. **90** is a normal corner (it starts at 90), **270** is a corner that sticks into the room, **135** a slanted one.
 - The arrows move a wall up or down; the bin removes it.
 - **Add door, entrance, pillar…** under a wall adds an opening: Door, Entrance, Window, Pillar, Gap or Other, an optional name (*Waiting area*), mm **from the left end** of the wall (as you stand inside, facing it), the width, mm from the floor and the height (blank = full height). An opening must fit inside its wall and must not overlap another one on the same wall.
 

@@ -4,6 +4,8 @@ import { Pencil, Plus, RotateCcw, RotateCw, Rows3, Trash2 } from 'lucide-react'
 import { Button, Dialog, Field, Input, NumberInput, Select } from '../../shared/ui'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { mm, tracePlan } from './plan/plan'
+import { LengthField, LengthInput, ShelfField } from '../../shared/length/LengthField'
+import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { codeLetter, fillWall, freeStretches, leftovers, nextCode, shiftAfter, snap, turn, TURN_STEP } from './plan/units'
 import { TOP_SHAPE_NAMES, TOP_SHAPES, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
@@ -58,7 +60,7 @@ export function UnitsPanel({ form, unitTypes, library, warnings }: UnitsPanelPro
       <section className={styles.wall} aria-labelledby="free-units">
         <div className={styles.unitsHead}>
           <h3 id="free-units" className={styles.unitsTitle}>Free-standing</h3>
-          <span className={styles.meta}>Counters and islands on the floor. Drag them on the plan or type the position (mm from the start of the first wall).</span>
+          <span className={styles.meta}>Counters and islands on the floor. Drag them on the plan or type the position (from the start of the first wall).</span>
         </div>
         {free.fields.length > 0 && (
           <ul className={styles.unitList}>
@@ -70,12 +72,8 @@ export function UnitsPanel({ form, unitTypes, library, warnings }: UnitsPanelPro
                 <li key={row.key} className={styles.unitRow}>
                   <UnitSummary unit={u} unitTypes={unitTypes} />
                   <div className={styles.freeFields}>
-                    <Field label="X (mm)" error={err?.xMm?.message}>
-                      <NumberInput inputMode="numeric" {...form.register(`freeUnits.${j}.xMm`, { setValueAs: toNumber })} />
-                    </Field>
-                    <Field label="Y (mm)" error={err?.yMm?.message}>
-                      <NumberInput inputMode="numeric" {...form.register(`freeUnits.${j}.yMm`, { setValueAs: toNumber })} />
-                    </Field>
+                    <LengthField form={form} name={`freeUnits.${j}.xMm`} label="X" error={err?.xMm?.message} />
+                    <LengthField form={form} name={`freeUnits.${j}.yMm`} label="Y" error={err?.yMm?.message} />
                     <Field label="Angle (°)" error={err?.rotationDegrees?.message}>
                       <NumberInput inputMode="numeric" {...form.register(`freeUnits.${j}.rotationDegrees`, { setValueAs: toNumber })} />
                     </Field>
@@ -215,6 +213,7 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, existing, onClose
   onClose: () => void
   onFill: (type: UnitTypeOption, name: string, filled: ReturnType<typeof fillWall>) => void
 }) {
+  const lengthUnit = useLengthUnit()
   const first = unitTypes.find((t) => /wall/i.test(t.name)) ?? unitTypes[0]
   const [typeId, setTypeId] = useState(String(first?.id ?? ''))
   const type = unitTypes.find((t) => String(t.id) === typeId)
@@ -269,11 +268,11 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, existing, onClose
         <Field label="Name" hint="For example Vessels. Change single units later.">
           <Input value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Unit width (mm)">
-          <NumberInput inputMode="numeric" value={width ?? ''} onChange={(e) => setWidth(toNumber(e.target.value))} />
+        <Field label={`Unit width (${lengthUnit})`}>
+          <LengthInput unit={lengthUnit} valueMm={width} onChangeMm={setWidth} />
         </Field>
-        <Field label="Pillar between units (mm)">
-          <NumberInput inputMode="numeric" value={pillar ?? ''} onChange={(e) => setPillar(toNumber(e.target.value))} />
+        <Field label={`Pillar between units (${lengthUnit})`}>
+          <LengthInput unit={lengthUnit} valueMm={pillar} onChangeMm={setPillar} />
         </Field>
       </div>
       <p className={styles.fillResult} role="status">
@@ -304,6 +303,7 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
     ? form.formState.errors.walls?.[Number(path.split('.')[1])]?.units?.[Number(path.split('.')[3])]
     : form.formState.errors.freeUnits?.[Number(path.split('.')[1])]) as Partial<Record<keyof UnitValues, { message?: string }>> | undefined
   const num = { setValueAs: toNumber }
+  const lengthUnit = useLengthUnit()
   const typeId = Number(unit?.unitTypeId)
   const close = () => onClose(before)
 
@@ -313,7 +313,7 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
       wide
       onOpenChange={(open) => !open && close()}
       title={`Unit ${unit?.code || unit?.name || ''}`.trim()}
-      description="Sizes in mm. Shelf heights are measured from the top of the base."
+      description={`Sizes in ${lengthUnit}. Shelf heights are measured from the top of the base.`}
       footer={<Button variant="primary" onClick={close}>Done</Button>}
     >
       <div className={styles.unitGrid}>
@@ -328,24 +328,12 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
             {unitTypes.filter((t) => t.isActive || t.id === typeId).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </Select>
         </Field>
-        <Field label="Width" error={errors?.widthMm?.message}>
-          <NumberInput inputMode="numeric" {...form.register(`${p}.widthMm`, num)} />
-        </Field>
-        <Field label="Height" error={errors?.heightMm?.message}>
-          <NumberInput inputMode="numeric" {...form.register(`${p}.heightMm`, num)} />
-        </Field>
-        <Field label="Depth" error={errors?.depthMm?.message}>
-          <NumberInput inputMode="numeric" {...form.register(`${p}.depthMm`, num)} />
-        </Field>
-        <Field label="Base height" error={errors?.baseHeightMm?.message}>
-          <NumberInput inputMode="numeric" {...form.register(`${p}.baseHeightMm`, num)} />
-        </Field>
-        <Field label="Glass height" hint="0 = no glass" error={errors?.glassHeightMm?.message}>
-          <NumberInput inputMode="numeric" {...form.register(`${p}.glassHeightMm`, num)} />
-        </Field>
-        <Field label="Shelf heights" hint="For example 400, 800" error={errors?.shelfHeights?.message}>
-          <Input inputMode="numeric" {...form.register(`${p}.shelfHeights`)} />
-        </Field>
+        <LengthField form={form} name={`${p}.widthMm`} label="Width" error={errors?.widthMm?.message} />
+        <LengthField form={form} name={`${p}.heightMm`} label="Height" error={errors?.heightMm?.message} />
+        <LengthField form={form} name={`${p}.depthMm`} label="Depth" error={errors?.depthMm?.message} />
+        <LengthField form={form} name={`${p}.baseHeightMm`} label="Base height" error={errors?.baseHeightMm?.message} />
+        <LengthField form={form} name={`${p}.glassHeightMm`} label="Glass height" hint="0 = no glass" error={errors?.glassHeightMm?.message} />
+        <ShelfField form={form} name={`${p}.shelfHeights`} error={errors?.shelfHeights?.message} />
         {isWallType(unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front') && (
           <Field label="Top shape" hint="Arches get a trim in the pillar colour" error={errors?.topShape?.message}>
             <Select {...form.register(`${p}.topShape`)}>
@@ -355,12 +343,8 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
         )}
         {!free && (
           <>
-            <Field label="From left" hint="mm from the wall's left end" error={errors?.fromLeftMm?.message}>
-              <NumberInput inputMode="numeric" {...form.register(`${p}.fromLeftMm`, num)} />
-            </Field>
-            <Field label="Pillar after" hint="0 = none" error={errors?.pillarAfterMm?.message}>
-              <NumberInput inputMode="numeric" {...form.register(`${p}.pillarAfterMm`, num)} />
-            </Field>
+            <LengthField form={form} name={`${p}.fromLeftMm`} label="From left" hint="From the wall's left end" error={errors?.fromLeftMm?.message} />
+            <LengthField form={form} name={`${p}.pillarAfterMm`} label="Pillar after" hint="0 = none" error={errors?.pillarAfterMm?.message} />
           </>
         )}
         <Field label="Boards" hint="0 = none" error={errors?.boardCount?.message}>
@@ -368,12 +352,8 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
         </Field>
         {Number(unit?.boardCount) > 0 && (
           <>
-            <Field label="Board length" error={errors?.boardLengthMm?.message}>
-              <NumberInput inputMode="numeric" {...form.register(`${p}.boardLengthMm`, num)} />
-            </Field>
-            <Field label="Board width" error={errors?.boardWidthMm?.message}>
-              <NumberInput inputMode="numeric" {...form.register(`${p}.boardWidthMm`, num)} />
-            </Field>
+            <LengthField form={form} name={`${p}.boardLengthMm`} label="Board length" error={errors?.boardLengthMm?.message} />
+            <LengthField form={form} name={`${p}.boardWidthMm`} label="Board width" error={errors?.boardWidthMm?.message} />
           </>
         )}
       </div>

@@ -421,3 +421,8 @@
     gap: var(--space-1);
   }
 }
+
+/* The "Show sizes in" drop-down on the design page. */
+.unitPick {
+  max-width: 12rem;
+}

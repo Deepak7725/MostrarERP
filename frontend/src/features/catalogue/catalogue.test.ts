@@ -10,7 +10,7 @@ const valid = (): ProductValues => ({
   unitId: '2',
   hsnCodeId: '3',
   taxRateId: '4',
-  variants: [{ variantId: null, label: 'Standard', length: '', width: '', height: '30', salePrice: '1250', costPrice: '', isActive: true }],
+  variants: [{ variantId: null, label: 'Standard', length: '', width: '', height: '300', salePrice: '1250', costPrice: '', isActive: true }],
 })
 
 describe('sizes', () => {
@@ -67,7 +67,7 @@ describe('product form', () => {
       variants: [{ id: 11, label: 'H 30 cm', lengthMm: null, widthMm: null, heightMm: 300, salePrice: 1000, costPrice: 600, isActive: true }],
     } satisfies Product
     const values = toValues(product)
-    expect(values.variants[0]).toMatchObject({ variantId: 11, height: '30', costPrice: '600' })
+    expect(values.variants[0]).toMatchObject({ variantId: 11, height: '300', costPrice: '600' })
     expect(toInput(values, product.version)).toMatchObject({ modelId: 7, finishIds: [9], version: 3 })
   })
 

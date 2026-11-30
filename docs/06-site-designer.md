@@ -31,7 +31,7 @@ This is the **first step of every sale** (process map §1, step 2).
 | # | Question | Answer | What it means for the build |
 |---|---|---|---|
 | 1 | How do they measure? | Tape measure | Manual entry only. No laser-meter or camera measuring in v1. |
-| 2 | Unit | **mm** | Every size is entered and shown in mm. It is stored as whole mm (`int`). |
+| 2 | Unit | **mm, cm or inch** (decided 30 Nov 2026) | A **Show sizes in** drop-down on the design form and page; the person types and reads every size in it (inch as decimals, cm to 0.1, inch to 0.01) and it is remembered in the browser, not per design. Storage stays whole mm (`int`) in the database and API; conversion is only in the form and in the labels (`site-designer/lengthUnit.ts`). **Extended the same day (owner): one choice for the whole app**: Products (form, page) and the Design library (unit types, backdrops, eye height, props) follow it, and the **printed PDF sheets** take `?unit=Mm|Cm|Inch` (footer "Sizes in …"); only the customer's link sheet stays mm; Data import files stay cm. Helper in `shared/length/`; PDF side `LengthUnits` (Application/Design). |
 | 3 | Naming | They name the parts whatever they like | Walls, sections and units have **free-text names**; there is no fixed code system |
 | 4 | Showcase sizes | Different for every shop | No fixed size list. Settings holds **starting sizes**, and each unit is edited freely. |
 | 5 | Who builds the showcases | Mostrar does the **props (models) and the interior design**, not the cabinets | Cabinets and glass appear in 3D as context only and are **not priced**. Props and backdrops are what Mostrar sells. Backdrop ideas come from Pinterest. |
