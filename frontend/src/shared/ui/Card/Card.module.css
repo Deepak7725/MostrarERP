@@ -48,6 +48,8 @@
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-5);
+  /* The value's size follows the card's width (below), so a ₹1,48,240 fits a narrow card. */
+  container-type: inline-size;
 }
 
 .tile {
@@ -98,9 +100,12 @@
   /* Plex Sans, not Marcellus: Marcellus's round zero reads as "O" (owner, 29 Nov 2026). */
   font-family: var(--font-body);
   font-weight: 500;
-  font-size: var(--text-2xl);
+  /* Full size on a wide card; smaller on a narrow one, so nine characters (₹1,48,240) stay inside: the card minus
+     its padding, icon and gap (about 6rem), shared by about 6 character widths. Owner's report, 30 Nov 2026. */
+  font-size: clamp(var(--text-lg), calc((100cqi - 6rem) / 6), var(--text-2xl));
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .statFootnote {
