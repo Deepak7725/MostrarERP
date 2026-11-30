@@ -1,0 +1,81 @@
+# Role handbook: Owner
+
+You run the company in the app. The **Owner** role has every right, sees every record and every cost price, and cannot be changed or taken away by anyone else. Only an Owner can give the Owner role to another person.
+
+**Your job in the app:** set it up and keep the settings right, watch the dashboard, approve what needs approval, run production and purchase, and check the money.
+
+---
+
+## Your day
+
+| When | What | Where | Process guide |
+|---|---|---|---|
+| Morning | Look at the dashboard: follow-ups, quotes waiting for approval, late orders, late jobs, money due, low stock | Dashboard | — |
+| Morning | Approve discounts and purchase orders waiting for you | Dashboard → Quotes waiting for approval; bell | Process 4, 7 |
+| During the day | Move job cards on the production board, from your phone in the workshop | Production board | Process 6 |
+| When material arrives | Receive goods, post to stock | Purchase orders → Receive goods | Process 7 |
+| When an order is ready | Challan, dispatch, delivery, installation | Order → Dispatch | Process 8 |
+| Weekly | Outstanding and payables; call the overdue customers | Outstanding, Payables | Process 9, 10 |
+| Month end | Reports: sales register, GST, profitability | Reports | Process 10 |
+| Now and then | New staff, password resets, rights, lists, numbering | Settings | Process 1 |
+
+## Your dashboard
+
+![The Owner's dashboard](../images/role-owner-1-dashboard.jpg)
+
+Each tile opens the list behind it with the right filter:
+
+| Tile | Meaning | What to do |
+|---|---|---|
+| Follow-ups today | Calls due today for everyone | Check the salespeople are on them |
+| Quotes waiting for approval | Discounts above a salesperson's limit | Open and **Approve discount** or **Turn down** |
+| Orders in production / Late orders | Orders past their promised date and not sent | Talk to the workshop; change the promised date with the customer |
+| Late jobs | Job cards past their target date | Move or re-plan on the board |
+| Outstanding / Overdue invoices | Money owed, and past its due date | Ask Accounts to call; see Outstanding |
+| Not yet invoiced | Ready, dispatched or installed orders still to bill | Ask Accounts to invoice |
+| Payables due this week | Supplier bills to pay | Plan the payments |
+| Low stock | Materials at or below the minimum | Make a purchase order |
+
+Below the tiles: sales by month, open alerts, new leads by source, the quotation pipeline, orders by status and jobs on the board.
+
+## What only you do
+
+- **Settings**: company, users, roles and rights, numbering, tax, lists, workflow, templates, notifications (Process 1).
+- **Approve discounts** above a role's limit (Process 4).
+- **Approve purchase orders** above a role's limit (Process 7).
+- **Move a job back** on the board (Process 6).
+- **Cancel** a receipt, a customer payment, a credit note or a supplier payment (each needs a reason and is kept in the audit log).
+- **Adjust stock** after a physical count.
+- **Profit reports**: Order profitability, Customer-wise sales and margin.
+
+## Looking after your team
+
+- **New person**: Settings → Users → Add user, with a temporary password given in person. They choose their own at first sign-in.
+- **Forgot password / locked out** (five wrong tries locks for 15 minutes): **Reset password** on their row.
+- **Someone leaves**: Edit → untick **Active**. They are signed out everywhere at once; their history stays.
+- **A salesperson leaves**: hand their leads and customers to someone else (Edit → Salesperson on each record).
+- **Rights**: Settings → Roles & permissions. A salesperson's **Max discount %** and a role's **PO approval limit** are set there.
+
+## Good habits
+
+- Use your own login; never share it. The audit log records who did what.
+- Look at the dashboard at least once a day; it is built for you.
+- Before every app update, make sure last night's backup exists (installation guide, *Backups*).
+- Keep the lists tidy: switch off items no longer used instead of deleting.
+
+![Dark mode, for evening work](../images/role-dark-1.jpg)
+
+The theme button at the top right switches between light, dark and following your computer.
+
+## Your process guides
+
+1. [Setup and settings](../processes/01-setup-and-settings.md)
+2. [Enquiry → lead → follow-up → customer](../processes/02-enquiry-to-customer.md)
+3. [Site design](../processes/03-site-design.md)
+4. [Quotation and approval](../processes/04-quotation-and-approval.md)
+5. [Order and advance](../processes/05-order-and-advance.md)
+6. [Production](../processes/06-production.md)
+7. [Purchase and stock](../processes/07-purchase-and-stock.md)
+8. [Dispatch and installation](../processes/08-dispatch-and-installation.md)
+9. [Invoices, payments and credit notes](../processes/09-invoices-payments-credit-notes.md)
+10. [Supplier bills, expenses, reports and Tally](../processes/10-bills-expenses-reports-tally.md)

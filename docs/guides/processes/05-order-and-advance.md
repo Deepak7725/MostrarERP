@@ -1,0 +1,72 @@
+# Process 5: Order and advance
+
+**Who:** the **Salesperson** makes the order from the quotation (Process 4); **Accounts** records the advance; the **Owner** keeps an eye on both.
+**When:** as soon as the customer accepts the quotation and pays the advance.
+**Done when:** the order is **Confirmed** with the promised date, and the advance received is at least the share set in Settings → Workflow (for example 25%), so production can start.
+
+```
+Approved quotation ─► Order: Confirmed ─► Advance received (≥ 25%) ─► Job cards can start
+                         ├─► On hold (and back)
+                         └─► In production ─► Ready ─► Dispatched ─► Installed ─► Closed   (moves by itself)
+```
+
+---
+
+## 1. The order list
+
+![Orders](../images/proc05-1-orders.jpg)
+
+**Orders** lists every order with its customer, value, promised date, status and salesperson. Filter by status, search by customer or number, sort by any column. A Salesperson sees only their own orders.
+
+## 2. The order page
+
+![An order](../images/proc05-2-order.jpg)
+
+- The status line shows where the order is. It moves **by itself**: In production when the first job starts, Ready when every job is packed, Dispatched with the challan, Installed after installation.
+- **Advance**: how much is required (the % from Settings × the order value with GST) and how much has been received.
+- Tabs: **Lines**, **Design** (the approved design revision), **Job cards**, **Receipts**, **Invoices**, **Dispatch**, **Activity**, **Attachments**.
+- Buttons (depending on your rights): **Make invoice**, **Receive payment**, **Hold**, **Edit** (promised date, installation, notes), **Cancel order**.
+
+## 3. Record the advance (Accounts)
+
+1. Open the order and click **Receive payment**.
+2. Type the **Amount**, check the **Date** (today; it can be earlier, never later).
+3. Choose **Paid by**: Cash, UPI, Bank transfer, Cheque or Card. For anything except cash, choose the **Bank account** it went into.
+4. Type the **Reference** (UTR, cheque number) for anything except cash.
+5. Click **Save receipt**. It gets a number (RC/0001…).
+
+![Receive payment on an order](../images/proc05-3-receive.jpg)
+
+The receipt shows on the order's **Receipts** tab and in **Receipts**. **Print** gives an A5 receipt for the customer:
+
+![The receipt](../images/proc05-6-receipt-pdf.jpg)
+
+![Receipts](../images/proc05-5-receipts.jpg)
+
+## 4. Why production may not start yet
+
+If the advance received is less than required, **Start** on a job card is refused with the exact amounts, for example: *"Production cannot start: the advance received is ₹0.00 of the ₹41,164.25 required. Receive the payment on order SO/0001 first."* Nobody can override this, not even the Owner. Record the receipt, then start.
+
+## 5. Hold, change or cancel
+
+- **Hold**: the customer asked to wait. Production cannot move while the order is on hold. **Resume** takes it back to where it was.
+- **Edit**: change the promised date, installation or notes (lines and prices come from the quotation; revise the quotation before the order if they change).
+- **Cancel order**: only while nothing is invoiced. Cancelling keeps the order in the list as Cancelled.
+
+---
+
+## Rules to remember
+
+- An order is always made from an approved quotation, never typed from scratch.
+- The advance rule is the same for everyone and fixed on the day the order is made.
+- Receipts are not edited. A wrong receipt is **cancelled by the Owner** (with a reason) and recorded again.
+
+## Common mistakes
+
+| Mistake | Do this instead |
+|---|---|
+| Recording the advance as a general payment on the customer | Record it on the **order** (Receive payment on the order page) so production can start |
+| UPI receipt without a reference | Type the UPI reference; it is needed to match the bank statement |
+| Asking the Owner to "push" a job without the advance | Collect the advance; the rule cannot be bypassed |
+
+More detail: User manual, chapters 19 (Orders) and 20 (Receipts).

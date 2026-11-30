@@ -1,0 +1,96 @@
+# Process 3: Site design (measure the shop, design in 3D, quote from it)
+
+**Who:** the **Salesperson**, on site with the customer, usually on an iPad or laptop. The Owner looks after the **Design library** (colours, unit types, backdrops, props).
+**When:** when a shop needs a full interior: wall showcases, counters, busts and backdrops.
+**Done when:** the shop is drawn to the millimetre, the customer has walked through it in 3D, and a quotation is made from the design with one click.
+
+```
+Measure walls ─► Add units (showcases, counters) ─► Props and backdrops ─► 3D / Walk with the customer
+      ─► Snapshot ─► Print sheets ─► Make quotation ─► New revision when the customer changes something
+```
+
+---
+
+## 1. Start a design
+
+![Site designs list](../images/proc03-1-list.jpg)
+
+1. Open **Site designs** and click **New shop design**.
+2. Pick the **customer** (or a lead, if the shop is not a customer yet).
+3. Type the **Floor** name (Ground floor, First floor) and choose the **Showroom**.
+4. Choose a **Theme** (a ready colour scheme) or leave it and pick colours later.
+5. Check the **Wall thickness** (230 mm for brick walls).
+
+![New shop design](../images/proc03-2-new.jpg)
+
+## 2. Measure the walls
+
+All sizes are in **millimetres**. Go round the shop in one direction (clockwise) starting from a corner.
+
+1. On **Walls & openings**, click **Add wall** for each wall.
+2. For each wall type the **Length** and **Height**, and the **Corner** to the next wall (90° for a square corner).
+3. Add **Openings** on a wall: doors, windows, pillars or gaps, with their width, height, distance from the wall's start and sill height.
+4. The **2D plan** on the right redraws as you type. A red dashed line means the walls do not close yet: check the last wall's length.
+
+![Walls being edited](../images/proc03-3-edit-walls.jpg)
+
+## 3. Units, props and backdrops
+
+- **Units** tab: place wall showcases, counters and islands on each wall from the unit types in the Design library. Each has a size, shelves, cabinet and pillar colours, glass and a top shape (flat, round arch or shallow arch on wall units).
+- **Props** tab: fill the shelves with busts, trays and stands. **Auto-fill** puts the usual number of each prop type on every shelf; change the counts where needed.
+- **Backdrops**: the picture or fabric behind the props (from the Design library).
+
+Click **Save shop design** often.
+
+## 4. Show it to the customer
+
+![The design page](../images/proc03-4-page.jpg)
+
+On the design page:
+- **2D plan**: the floor from above with every size.
+- **3D**: turn, zoom and look from any side.
+- **Walk**: walk through the shop at eye height, the way a buyer would.
+- **Elevation**: each wall seen from the front, with heights.
+
+![3D view](../images/proc03-5-3d.jpg)
+
+Turn to the best view and tap **Take snapshot**. The picture is saved in the design's **Files** and is used on the customer's design sheet and on the job card.
+
+## 5. Print and share
+
+![Print sheets](../images/proc03-6-print.jpg)
+
+**Print** gives three PDF sheets, none with prices:
+- **Design sheet**: snapshots, the plan and the colour list, for the customer.
+- **Wall elevation**: each wall with heights, for the workshop.
+- **Prop layout**: how many of each prop go where.
+
+**Mark shown to customer** records the date the customer saw it.
+
+## 6. Make the quotation
+
+Click **Make quotation**. The app makes a Draft quotation with one line per unit and prop, with the prices from the catalogue and the extra charges from the Design library. Continue with Process 4 (Quotation and approval).
+
+When the design changes later, use **Update quotation** on the design: the Draft quotation's lines are replaced from the design.
+
+## 7. Revisions
+
+Once a design is quoted it is locked. When the customer wants a change, click **New revision**: Rev B is a copy you can change, and Rev A stays as it was. Each revision keeps its own snapshots and print sheets.
+
+---
+
+## Rules to remember
+
+- Sizes are whole millimetres. Measure twice: the workshop builds from these numbers.
+- Only the Owner (or a role with the Design library rights) adds colours, unit types and props. A Salesperson can add **backdrops** (customer pictures).
+- A salesperson sees only their own designs.
+
+## Common mistakes
+
+| Mistake | Do this instead |
+|---|---|
+| Walls do not close (red dashed line) | Check each length and corner angle; the plan must close before units fit properly |
+| Changing a quoted design | Make a **New revision**; the quoted one stays as the record |
+| No snapshot before printing | Take at least one snapshot; the design sheet and job card use it |
+
+More detail: User manual, chapters 17 (Design library) and 18 (Site designs).

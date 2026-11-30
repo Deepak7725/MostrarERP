@@ -97,6 +97,8 @@ All checks above are ticked (or written in *Notes* and agreed as "after go-live"
 
 One session per role, on the person's own login, with their real data. Each sheet lists what they do every day and the manual chapters to keep at hand.
 
+For each role there is also a full **role handbook** ([Owner](roles/owner.md), [Salesperson](roles/salesperson.md), [Accounts](roles/accounts.md)), and for each piece of work a step-by-step **process guide** with screenshots in `docs/guides/processes/` (1 Setup and settings, 2 Enquiry to customer, 3 Site design, 4 Quotation and approval, 5 Order and advance, 6 Production, 7 Purchase and stock, 8 Dispatch and installation, 9 Invoices, payments and credit notes, 10 Supplier bills, expenses, reports and Tally). Each is also a Word file.
+
 ### Owner
 
 ![The Owner's dashboard](images/dashboard-1-owner.jpg)

@@ -1,0 +1,112 @@
+# Process 4: Quotation and approval
+
+**Who:** the **Salesperson** makes and sends the quotation; the **Owner** approves a discount above the salesperson's limit.
+**When:** after the requirement is taken (Process 2), or from a shop design (Process 3).
+**Done when:** the customer has the quotation PDF on WhatsApp or email, and an accepted quotation is turned into an order.
+
+```
+Draft ─► (discount above your limit?) ─► Pending approval ─► Owner approves ─► Draft
+  └──────────────► Sent ─► Customer approved ─► Convert to order
+                      └─► Customer rejected / Revise (new version)
+```
+
+---
+
+## 1. Start a quotation
+
+![Quotations list](../images/proc04-1-list.jpg)
+
+1. Open **Quotations** and click **New quotation**. (Or **New quotation** on a customer or lead page, or **Make quotation** on a shop design.)
+2. Pick **Customer** or **Lead** and search by name, code or mobile. A lead can be quoted before it becomes a customer.
+
+![Who is it for?](../images/proc04-2-pick.jpg)
+
+3. Check the top of the form:
+   - **Showroom**: where the goods go.
+   - **Place of supply**: filled in from the showroom's state (else the customer's). Same state as yours gives **CGST + SGST**; another state gives **IGST**. Check it for every out-of-state customer.
+   - **Valid till**: today + 15 days (Settings → Workflow). Move it if needed.
+   - **Salesperson** (Owner only): starts as the customer's salesperson, so the quotation and its order show on their lists.
+
+## 2. Add the lines
+
+**A catalogue product:** click **Add product**, search or pick a category, click the product, choose the **Size**, type the **Quantity**, choose a **Finish** and **Colour** if the product has them, and click **Add line**. The rate comes from the price list.
+
+![Adding a product](../images/proc04-3-editor.jpg)
+
+**Something not in the catalogue** (a counter made to size, installation): click **Add typed line** and type the description, HSN/SAC code, quantity, unit, rate and GST.
+
+**Discount:** type a % on any line. The highest discount on the quotation decides whether it needs approval (Salesperson limit 5%).
+
+**Charges:** **Add charge** for transport or packing (name, amount, GST), or pick a usual one from **Add from list…** (from the Design library). Charges are never discounted.
+
+**Terms and notes:** the terms start from Settings → Templates; change them for this customer if needed. Notes are for you, not printed.
+
+Click **Save quotation**. It gets a number (QT/0001…) and stays a **Draft** until it is sent.
+
+![A saved quotation](../images/proc04-4-editor-lines.jpg)
+
+The totals show gross, discount, taxable value, CGST/SGST or IGST, round off and the **Total** in rupees and in words, exactly as they will print.
+
+## 3. Discount above your limit: ask the Owner
+
+If any line has more discount than your role allows, the **Send** buttons are hidden and **Ask for approval** shows instead.
+
+![Waiting for approval](../images/proc04-6-pending.jpg)
+
+1. Click **Ask for approval**. The quotation becomes **Pending approval** and the Owner sees it on the dashboard ("Quotes waiting for approval") and under the bell.
+2. The **Owner** opens it and clicks **Approve discount** (or **Turn down** with a reason).
+
+![The Owner approves](../images/proc04-7-owner-approve.jpg)
+
+3. Approved: it goes back to **Draft** with the Send buttons. Turned down: change the discount and save again.
+
+## 4. Send it to the customer
+
+![Send on WhatsApp](../images/proc04-5-whatsapp.jpg)
+
+- **PDF** downloads the quotation for printing or attaching.
+- **Send on WhatsApp** opens a box with the customer's mobile and the message from Settings → Templates, filled in with the name, number, amount, valid-till date and the **link to the PDF**. Change the words if you like, then **Open WhatsApp** and press send in WhatsApp.
+- **Email** does the same with your own mail app.
+- **Mark as sent** if you handed it over another way.
+
+Sending marks the quotation **Sent**. The PDF link works for the customer only after it is sent, and until the valid-till date.
+
+![The quotation PDF](../images/proc04-10-quote-pdf.jpg)
+
+On a phone the quotation shows as cards with the same buttons:
+
+![A quotation on a phone](../images/proc04-9-quote-phone.jpg)
+
+## 5. The customer answers
+
+- **Customer approved**: the quotation becomes **Approved** and **Convert to order** appears.
+- **Customer rejected**: pick a reason; the quotation closes.
+- **Revise**: the customer wants changes. A new version (QT/0001 v2) is made as a Draft; v1 is kept as **Revised** for the record.
+
+## 6. Convert to order
+
+![Convert to order](../images/proc04-8-convert.jpg)
+
+1. Click **Convert to order**.
+2. Type the **Promised delivery date** and tick **Installation required** if we fit it at the shop.
+3. Click **Make order**. The order (SO/0001…) is **Confirmed** with the same lines and prices. Continue with Process 5.
+
+---
+
+## Rules to remember
+
+- Only a **Draft** can be edited. After sending, use **Revise**.
+- The place of supply decides the GST type; the same rule is used on the order and the invoice.
+- A Salesperson's discount limit is set by the Owner in Settings → Roles & permissions (Max discount %).
+- A Salesperson sees only their own quotations; the Owner sees all.
+
+## Common mistakes
+
+| Mistake | Do this instead |
+|---|---|
+| Kerala customer quoted with CGST + SGST | Check **Place of supply** before saving |
+| Editing a sent quotation by making a new one | Use **Revise**, so the versions stay linked |
+| Sending the PDF before the Owner approved the discount | Not possible: wait for approval |
+| Forgetting the transport charge | Add it as a charge, with its GST |
+
+More detail: User manual, chapter 16 (Quotations).
