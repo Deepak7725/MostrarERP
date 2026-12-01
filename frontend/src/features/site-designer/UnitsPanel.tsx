@@ -182,6 +182,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes }: 
           lengthMm={length}
           openings={openings}
           unitTypes={active}
+          typeId={addType}
           existing={units.fields.length}
           onClose={() => setFilling(false)}
           onFill={(type, name, filled) => {
@@ -204,17 +205,19 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes }: 
 }
 
 /** Fill wall: unit type, name, width and pillar, with a live count and left-over; asks before replacing units. */
-function FillDialog({ wallName, lengthMm, openings, unitTypes, existing, onClose, onFill }: {
+function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, existing, onClose, onFill }: {
   wallName: string
   lengthMm: number
   openings: { fromLeftMm: number; widthMm: number }[]
   unitTypes: UnitTypeOption[]
+  /** The type picked beside the wall (Add unit); the dialog starts with it (live walk-through, 1 Dec 2026). */
+  typeId: string
   existing: number
   onClose: () => void
   onFill: (type: UnitTypeOption, name: string, filled: ReturnType<typeof fillWall>) => void
 }) {
   const lengthUnit = useLengthUnit()
-  const first = unitTypes.find((t) => /wall/i.test(t.name)) ?? unitTypes[0]
+  const first = unitTypes.find((t) => String(t.id) === picked) ?? unitTypes.find((t) => /wall/i.test(t.name)) ?? unitTypes[0]
   const [typeId, setTypeId] = useState(String(first?.id ?? ''))
   const type = unitTypes.find((t) => String(t.id) === typeId)
   const [name, setName] = useState(first?.name ?? '')

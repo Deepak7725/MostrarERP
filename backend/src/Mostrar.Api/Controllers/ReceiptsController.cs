@@ -87,4 +87,13 @@ public sealed class ReceiptsController(IReceiptService receipts) : ControllerBas
         await validator.ValidateOrThrowAsync(request, cancellationToken);
         return await receipts.CancelAsync(id, request, cancellationToken);
     }
+
+    /// <summary>Records that the money of a cancelled order was paid back (the Create right, like receiving money).</summary>
+    [HttpPost("{id:long}/refunded")]
+    [HasPermission(Permissions.Receipts, PermissionActions.Create)]
+    public async Task<ReceiptDto> MarkRefunded(long id, MarkRefundedRequest request, [FromServices] IValidator<MarkRefundedRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await receipts.MarkRefundedAsync(id, request, cancellationToken);
+    }
 }

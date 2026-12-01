@@ -222,6 +222,14 @@ internal sealed class InvoiceService(
             throw new BusinessRuleException("Every line needs an HSN/SAC code before the invoice is raised.");
         }
 
+        // The printed invoice takes the branch GSTIN, else the company's (InvoiceDocuments); a tax invoice needs one.
+        var hasGstin = await db.Branches.AnyAsync(b => b.Id == invoice.BranchId && b.Gstin != null, cancellationToken).ConfigureAwait(false)
+            || await db.Companies.AnyAsync(c => c.Id == invoice.CompanyId && c.Gstin != null, cancellationToken).ConfigureAwait(false);
+        if (!hasGstin)
+        {
+            throw new BusinessRuleException("Add the company GSTIN in Settings → Company first.");
+        }
+
         // Checked again: another invoice of the order may have been raised since this Draft was saved.
         var orderLines = await db.SalesOrderLines.AsNoTracking().Where(l => l.SalesOrderId == order.Id).ToDictionaryAsync(l => l.Id, cancellationToken).ConfigureAwait(false);
         var billed = await InvoiceBalances.BilledAsync(db, [.. orderLines.Keys], id, cancellationToken).ConfigureAwait(false);

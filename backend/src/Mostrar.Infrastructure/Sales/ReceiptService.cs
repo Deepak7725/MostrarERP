@@ -54,7 +54,7 @@ internal sealed class ReceiptService(
     private const string DefaultSort = "-number";
 
     private sealed record Row(
-        Receipt R, string? OrderNumber, SalesOrderStatus? OrderStatus, string CustomerName, string Mode, string? BankName, string? BankAccountNumber, string? ReceivedBy);
+        Receipt R, string? OrderNumber, SalesOrderStatus? OrderStatus, string CustomerName, string Mode, string? BankName, string? BankAccountNumber, string? ReceivedBy, string? RefundMode);
 
     public async Task<PagedResult<ReceiptDto>> ListAsync(PageRequest request, ReceiptListFilter filter, CancellationToken cancellationToken)
     {
@@ -133,7 +133,8 @@ internal sealed class ReceiptService(
             modes.Where(m => m.Id == r.PaymentModeId).Select(m => m.Name).FirstOrDefault() ?? string.Empty,
             banks.Where(b => b.Id == r.BankAccountId).Select(b => b.BankName).FirstOrDefault(),
             banks.Where(b => b.Id == r.BankAccountId).Select(b => b.AccountNumber).FirstOrDefault(),
-            users.Where(u => u.Id == r.CreatedById).Select(u => u.FullName).FirstOrDefault()));
+            users.Where(u => u.Id == r.CreatedById).Select(u => u.FullName).FirstOrDefault(),
+            modes.Where(m => m.Id == r.RefundModeId).Select(m => m.Name).FirstOrDefault()));
     }
 
     /// <summary>Adds the invoices each receipt is set against and its money left as customer credit.</summary>
@@ -177,14 +178,18 @@ internal sealed class ReceiptService(
             r.Reference,
             x.BankName is null ? null : BankLabel(x.BankName, x.BankAccountNumber),
             r.Amount,
-            r.Status.ToString(),
+            r.RefundedOn is null ? r.Status.ToString() : "Refunded",
             r.CancelReason,
             r.OrderCancelOutcome?.ToString(),
             x.ReceivedBy,
             invoices,
             credit,
             r.Status == ReceiptStatus.Received && x.OrderStatus != SalesOrderStatus.Cancelled && me.Can(Permissions.Receipts, PermissionActions.Delete),
-            r.Version);
+            r.Version,
+            r.RefundedOn,
+            x.RefundMode,
+            r.RefundReference,
+            r.CanMarkRefunded && me.Can(Permissions.Receipts, PermissionActions.Create));
     }
 
     private static string BankLabel(string bankName, string? accountNumber) =>
@@ -385,6 +390,39 @@ internal sealed class ReceiptService(
         }
 
         await OrderProgress.FollowAsync(db, activity, invoices.Select(i => i.SalesOrderId), "money", cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ReceiptDto> MarkRefundedAsync(long id, MarkRefundedRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var receipt = await Visible(me).SingleOrDefaultAsync(r => r.Id == id, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("That receipt was not found.");
+        Concurrency.Expect(db, receipt, request.Version);
+        if (!receipt.CanMarkRefunded)
+        {
+            throw new BusinessRuleException("Only money of a cancelled order that is still to be refunded can be marked refunded.");
+        }
+
+        if (request.RefundedOn > IndiaTime.DateOf(clock.UtcNow))
+        {
+            throw new InputValidationException("refundedOn", "The date cannot be in the future.");
+        }
+
+        if (request.RefundedOn < receipt.ReceiptDate)
+        {
+            throw new InputValidationException("refundedOn", "The refund cannot be before the receipt date.");
+        }
+
+        var mode = await db.MasterItems.AsNoTracking().Where(m => m.Id == request.PaymentModeId && m.List == MasterList.PaymentMode && m.IsActive)
+            .Select(m => m.Name).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new InputValidationException("paymentModeId", "Choose how it was paid back.");
+        DomainRules.Apply(() => receipt.MarkRefunded(request.RefundedOn, request.PaymentModeId, request.Reference));
+        activity.Add(SalesOrder.RecordKey, receipt.SalesOrderId!.Value, ActivityKind.Note,
+            $"Receipt {receipt.Number}: ₹{Money(receipt.Amount)} refunded on {request.RefundedOn:dd-MMM-yyyy} by {mode}"
+            + (string.IsNullOrWhiteSpace(receipt.RefundReference) ? "." : $" ({receipt.RefundReference})."));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }

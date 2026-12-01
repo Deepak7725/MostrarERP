@@ -279,7 +279,7 @@ export function QuotationPage() {
           }}
         />
       )}
-      {converting && <ConvertToOrderDialog quotationId={q.id} quotationVersion={q.version} onClose={() => setConverting(false)} />}
+      {converting && <ConvertToOrderDialog quotationId={q.id} quotationVersion={q.version} leadId={q.customerId === null ? q.leadId : null} onClose={() => setConverting(false)} />}
       {sending && (
         <SendDialog
           q={q}

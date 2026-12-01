@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { FileDown, X } from 'lucide-react'
+import { FileDown, Undo2, X } from 'lucide-react'
 import { Badge, Button, useToast, type Column } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import styles from '../quotations/Quotations.module.css'
@@ -8,7 +8,7 @@ import { downloadReceiptPdf, RECEIPT_BADGE, type Receipt } from './receiptsApi'
 const OUTCOME_TEXT = { Refund: 'To be refunded', Credit: 'Kept as customer credit' } as const
 
 /** Columns shared by the Receipts list, the order's tab and the customer's tab. The order column is left out on an order. */
-export function receiptColumns(opts: { withOrder: boolean; withCustomer: boolean; onCancel: (r: Receipt) => void; onPdf: (r: Receipt) => void; canPrint: boolean }): Column<Receipt>[] {
+export function receiptColumns(opts: { withOrder: boolean; withCustomer: boolean; onCancel: (r: Receipt) => void; onRefund: (r: Receipt) => void; onPdf: (r: Receipt) => void; canPrint: boolean }): Column<Receipt>[] {
   return [
     {
       id: 'number',
@@ -54,7 +54,8 @@ export function receiptColumns(opts: { withOrder: boolean; withCustomer: boolean
         <span className={styles.person}>
           <Badge variant={RECEIPT_BADGE[r.status]}>{r.status}</Badge>
           {r.cancelReason && <span className={styles.meta}>{r.cancelReason}</span>}
-          {r.orderCancelOutcome && <span className={styles.meta}>{OUTCOME_TEXT[r.orderCancelOutcome]}</span>}
+          {r.orderCancelOutcome && !r.refundedOn && <span className={styles.meta}>{OUTCOME_TEXT[r.orderCancelOutcome]}</span>}
+          {r.refundedOn && <span className={styles.meta}>{[formatDate(r.refundedOn), r.refundMode, r.refundReference].filter(Boolean).join(' · ')}</span>}
           {r.credit > 0 && <span className={styles.meta}>{formatINR(r.credit)} credit left</span>}
         </span>
       ),
@@ -67,6 +68,7 @@ export function receiptColumns(opts: { withOrder: boolean; withCustomer: boolean
       cell: (r) => (
         <span className={styles.nowrap}>
           {opts.canPrint && <Button variant="ghost" size="sm" icon={<FileDown />} aria-label={`Print receipt ${r.number}`} onClick={() => opts.onPdf(r)}>Print</Button>}
+          {r.canMarkRefunded && <Button variant="ghost" size="sm" icon={<Undo2 />} aria-label={`Mark receipt ${r.number} refunded`} onClick={() => opts.onRefund(r)}>Mark refunded</Button>}
           {r.canCancel && <Button variant="ghost" size="sm" icon={<X />} aria-label={`Cancel receipt ${r.number}`} onClick={() => opts.onCancel(r)}>Cancel</Button>}
         </span>
       ),

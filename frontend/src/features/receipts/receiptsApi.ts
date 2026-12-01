@@ -5,7 +5,8 @@ import type { Paged } from '../settings/settingsApi'
 
 // API types for Receipts (task 2.1; payments against invoices task 4.2). Same shapes as Application/Sales/ReceiptContracts.cs.
 
-export type ReceiptStatus = 'Received' | 'Cancelled'
+/** "Refunded": the money of a cancelled order was paid back. */
+export type ReceiptStatus = 'Received' | 'Cancelled' | 'Refunded'
 
 export interface Receipt {
   id: number
@@ -31,6 +32,10 @@ export interface Receipt {
   credit: number
   canCancel: boolean
   version: number
+  refundedOn: string | null
+  refundMode: string | null
+  refundReference: string | null
+  canMarkRefunded: boolean
 }
 
 export interface ReceiptOptions {
@@ -70,6 +75,8 @@ export const createReceipt = (input: {
   amount: number
 }) => apiFetch<Receipt>('/api/receipts', { body: input })
 export const cancelReceipt = (id: number, reason: string, version: number) => apiFetch<Receipt>(`/api/receipts/${id}/cancel`, { body: { reason, version } })
+export const markReceiptRefunded = (id: number, input: { refundedOn: string; paymentModeId: number; reference: string | null; version: number }) =>
+  apiFetch<Receipt>(`/api/receipts/${id}/refunded`, { body: input })
 export const downloadReceiptPdf = (id: number) => downloadFile(`/api/receipts/${id}/pdf`)
 
-export const RECEIPT_BADGE: Record<ReceiptStatus, BadgeVariant> = { Received: 'ok', Cancelled: 'bad' }
+export const RECEIPT_BADGE: Record<ReceiptStatus, BadgeVariant> = { Received: 'ok', Cancelled: 'bad', Refunded: 'neutral' }

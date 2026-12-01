@@ -51,7 +51,8 @@ If the advance received is less than required, **Start** on a job card is refuse
 
 - **Hold**: the customer asked to wait. Production cannot move while the order is on hold. **Resume** takes it back to where it was.
 - **Edit**: change the promised date, installation or notes (lines and prices come from the quotation; revise the quotation before the order if they change).
-- **Cancel order**: only while nothing is invoiced. Cancelling keeps the order in the list as Cancelled.
+- **Cancel order**: only while nothing is invoiced. Cancelling keeps the order in the list as Cancelled and asks whether the money received is refunded or kept as customer credit.
+- **Mark refunded**: when you have paid a "To be refunded" receipt back, click **Mark refunded** on it (Receipts tab) and enter the date, how it was paid back and the UTR/cheque number. It then shows **Refunded** and no longer counts in Collections.
 
 ---
 

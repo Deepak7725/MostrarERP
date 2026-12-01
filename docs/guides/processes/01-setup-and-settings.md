@@ -28,7 +28,7 @@ Open **Settings** from the bottom of the menu (Admin → Settings). The left sid
 1. Open **Settings → Company**.
 2. Check the **Company name** (it prints on every document) and type the **Legal name** if it differs (for example "Mostrar Pack Private Limited").
 3. Check the **State**. It decides CGST + SGST (same state as the customer) or IGST (another state) on every quotation and invoice. Change it only with your accountant.
-4. Type the **GSTIN** and **PAN**. A GSTIN with a wrong check digit is refused, so a typing mistake cannot reach an invoice.
+4. Type the **GSTIN** and **PAN**. A GSTIN with a wrong check digit is refused, so a typing mistake cannot reach an invoice. **Invoices cannot be raised until the company GSTIN is filled in.**
 5. Type the **phone**, **email**, **website** and the **address** (line 1, line 2, city, PIN code).
 6. Click **Save company**. A short message "Company saved" appears at the bottom right for 3 seconds.
 7. Under **Logo**, click **Choose file**, pick a PNG or JPG of up to 1 MB, then **Upload**. A wide logo on a white background prints best.

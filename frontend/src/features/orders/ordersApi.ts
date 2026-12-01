@@ -37,6 +37,10 @@ export interface OrderLine {
   taxable: number
   gst: number
   amount: number
+  /** The product size, whole mm. */
+  lengthMm: number | null
+  widthMm: number | null
+  heightMm: number | null
 }
 
 export interface OrderTotals {

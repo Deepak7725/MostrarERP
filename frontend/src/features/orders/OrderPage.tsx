@@ -111,8 +111,11 @@ export function OrderPage() {
   const advanceRows: KeyValue[] = [
     { label: 'Advance required', value: formatINR(o.advanceRequired) },
     { label: 'Advance received', value: formatINR(o.advanceReceived) },
-    { label: 'Still to receive', value: formatINR(Math.max(o.advanceRequired - o.advanceReceived, 0)) },
-    { label: 'Balance on order', value: formatINR(balance) },
+    // A cancelled order is owed nothing (live walk-through, 1 Dec 2026).
+    ...(o.status === 'Cancelled' ? [] : [
+      { label: 'Still to receive', value: formatINR(Math.max(o.advanceRequired - o.advanceReceived, 0)) },
+      { label: 'Balance on order', value: formatINR(balance) },
+    ]),
   ]
 
   return (

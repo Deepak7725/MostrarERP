@@ -27,11 +27,11 @@ describe('job card form', () => {
 
   it('copies one component per ordered product, never fewer than 1 piece', () => {
     const order = { lines: [
-      { description: 'Counter set', quantity: 0.4, finish: 'Matt', colour: 'Navy', variantLabel: 'Standard' },
-      { description: 'Ring block', quantity: 9, finish: null, colour: null, variantLabel: null },
+      { description: 'Counter set', quantity: 0.4, finish: 'Matt', colour: 'Navy', variantLabel: 'Standard', lengthMm: 300, widthMm: 120, heightMm: 300 },
+      { description: 'Ring block', quantity: 9, finish: null, colour: null, variantLabel: null, lengthMm: null, widthMm: null, heightMm: null },
     ] } as unknown as Order
-    expect(componentsFromOrder(order)).toEqual([
-      { name: 'Counter set', size: '', quantity: '1', material: '', finish: 'Matt Navy', notes: 'Standard' },
+    expect(componentsFromOrder(order, 'cm')).toEqual([
+      { name: 'Counter set', size: '30 × 12 × 30 cm', quantity: '1', material: '', finish: 'Matt Navy', notes: 'Standard' },
       { name: 'Ring block', size: '', quantity: '9', material: '', finish: '', notes: '' },
     ])
   })

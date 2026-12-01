@@ -596,7 +596,7 @@ Click **Add lead**.
 1. Type the **Showroom name** and pick the **Source** (where the enquiry came from; the list of sources is in Settings → Lists).
 2. Type the **Contact name** and **Mobile**. **Email** and **City** are optional.
 3. **State** starts as your branch's state; change it if the shop is elsewhere.
-4. **Assigned to**: a Salesperson's leads are always their own. The Owner can give the lead to any salesperson.
+4. **Assigned to**: a Salesperson's leads are always their own. The Owner can give the lead to any salesperson. The list shows only people whose role can edit leads (Owner and Salesperson at the start, not Accounts); a customer's **Assigned to** uses the same list.
 5. Pick the **Next follow-up** date: when you will call or visit next. It is needed on every open lead (Settings → Workflow can switch this rule off), and it can't be in the past.
 6. Add **Notes** if useful (what they asked for, the best time to call), then click **Add lead**. The lead gets its number (LD/0001, LD/0002…) and opens.
 
@@ -1007,7 +1007,7 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 
 ![The Units tab](images/site-designs-4-units.jpg)
 
-- **Fill wall** (one button per wall) splits the wall into equal units. Pick the **unit type**, a **name** (for example *Vessels*), the **unit width** and the **pillar** between units (starts at 42 mm). The box shows at once how many units fit and the mm **left over**. Each free stretch between openings (an entrance, a waiting area) is filled on its own. There is no pillar at the ends of a stretch.
+- **Fill wall** (one button per wall) splits the wall into equal units. Pick the **unit type** (it starts with the type chosen beside **Add unit** under that wall), a **name** (for example *Vessels*), the **unit width** and the **pillar** between units (starts at 42 mm). The box shows at once how many units fit and the mm **left over**. Each free stretch between openings (an entrance, a waiting area) is filled on its own. There is no pillar at the ends of a stretch.
 - Example: wall A of 18,760 mm with 1,490 mm units and 42 mm pillars gives **12 units and 418 mm left over**.
 - The left-over stays on screen under the wall. To use it up, open a unit and make it wider (for example the last one 1,908 mm). When you change a unit's width or pillar, the units after it in the same stretch move along with it.
 - Tapping **Fill wall** again on a wall that has units asks **"Replace the 12 units on wall A?"** first.
@@ -1205,7 +1205,7 @@ An order is a confirmed sale. It is made from an **Approved** quotation, so ther
 
 ![Convert to order](images/orders-2-convert.jpg)
 
-The lines and totals are copied from the quotation and do not change afterwards. The order gets the next number (SO/0001…), the quotation becomes **Converted**, and you land on the order's page. A quotation made for a lead can be converted only after the lead has been turned into a customer.
+The lines and totals are copied from the quotation and do not change afterwards. The order gets the next number (SO/0001…), the quotation becomes **Converted**, and you land on the order's page. A quotation made for a lead can be converted only after the lead has been turned into a customer: on such a quotation the **Convert to order** box says so and its button is **Convert lead to customer**, which opens the lead's conversion page (chapter 14). Then open the quotation again and convert it.
 
 ### The orders list
 
@@ -1251,7 +1251,7 @@ The total received on an order **cannot go above the order total**. The box tell
 ![The order's Receipts tab](images/receipts-2-order-tab.jpg)
 
 - The **Receipts** tab lists the order's receipts with the amount, how it was paid, the reference and the bank account. **Print** opens the receipt as a PDF.
-- **Advance received** (right) is the total of the receipts that are still valid. **Balance on order** is the order total less what has been received.
+- **Advance received** (right) is the total of the receipts that are still valid. **Balance on order** is the order total less what has been received. A cancelled order shows neither **Still to receive** nor **Balance on order**.
 - Every receipt also adds a line to the order's **Activity**.
 - The customer's page has the same **Receipts** tab, listing all their receipts.
 
@@ -1268,7 +1268,11 @@ A receipt is never edited. The **Owner** can **Cancel** it with a reason: it sta
 
 ![Cancel an order that has receipts](images/receipts-5-cancel-order.jpg)
 
-The choice is written on each receipt of that order (the Receipts tab shows "To be refunded" or "Kept as customer credit") and in the order's Activity. For now it is a note for your records: no money is moved by the system, and customer credit can be used on invoices once Billing is built. The receipts of a cancelled order can no longer be cancelled.
+The choice is written on each receipt of that order (the Receipts tab shows "To be refunded" or "Kept as customer credit") and in the order's Activity. Customer credit can be used on the customer's invoices (chapter 28). The receipts of a cancelled order can no longer be cancelled.
+
+### Mark a refund as paid
+
+When you have actually paid the money back, open the order's **Receipts** tab (or Finance → Receipts) and click **Mark refunded** on the receipt that says "To be refunded". Enter the **Refund date** (not before the receipt date, not in the future), **Paid back by** (Cash, Bank transfer, UPI…) and the **Reference** (UTR or cheque number), then **Mark refunded**. The receipt now shows **Refunded** with the date, mode and reference, the order's Activity gets a line, and the dashboard's **Collections this month** leaves that money out. The button is for people with the Create right on **Receipts** (Owner and Accounts at the start). It cannot be undone.
 
 ### The Receipts list
 
@@ -1294,8 +1298,8 @@ A job card is the workshop's copy of one piece of an order, for example "Counter
 
 1. Open the **order** and choose **Make job card**. (The button shows for people with the Create right on **Job cards**, and only while the order is **Confirmed** or **In production**. An order that is on hold, cancelled or closed takes no new card.)
 2. Type a **title**. The **target date** is filled in for you: the order's promised delivery date minus the days of the last production stage (packing). Change it if you like.
-3. Add the **components**: name, **size in cm** (typed the way the workshop writes it: `86.4 × 40.4 × 1`, `24 high`, `13.4 × 6 × 4/2`), **pieces**, **material** (`MDF 18 mm`) and **finish** with colour (`Navy velvet`). Each row can also have a short note.
-4. **Copy order lines** adds one component for every product on the order (name, quantity, finish and colour). You then type the sizes and parts. Delete the rows you do not need.
+3. A new card starts with **one component for every product on the order** (charges such as transport are left out): name, size (from the product's size, in the unit chosen in **Show sizes in**), pieces, finish and colour, with the product's size name as the note. Change or delete rows, and add the parts. Each component has a name, **size in cm** (typed the way the workshop writes it: `86.4 × 40.4 × 1`, `24 high`, `13.4 × 6 × 4/2`), **pieces**, **material** (`MDF 18 mm`) and **finish** with colour (`Navy velvet`). Each row can also have a short note.
+4. **Copy order lines** adds the order's products again (useful after you deleted rows).
 5. Choose **Make job card**. It gets the next number (JC/0001…) and copies the **production stages** from Settings → Workflow with their planned days. Later changes in Settings do not change cards already made.
 
 ![The job card form](images/job-cards-2-form.jpg)
@@ -1632,7 +1636,7 @@ Click **Raise invoice** and confirm. Then:
 - the status becomes **Raised**, or **Part paid** when the advance covers part of it, or **Paid** when the advance covers all of it;
 - a raised invoice **can no longer be changed**.
 
-Raise is refused while a line has no HSN/SAC code, or when another invoice of the same order was raised meanwhile and the quantity is no longer left.
+Raise is refused while **your company has no GSTIN** (message: *Add the company GSTIN in Settings → Company first*; a branch GSTIN also counts), while a line has no HSN/SAC code, or when another invoice of the same order was raised meanwhile and the quantity is no longer left.
 
 ![A raised invoice with the advance taken off](images/invoices-4-raised.jpg)
 
@@ -1841,7 +1845,7 @@ The cards come in three rows:
 
 | Row | Cards |
 |---|---|
-| **Sales** | Follow-ups today (and how many are overdue), Open leads (and how many are new this month), Quotes waiting for approval (and the value of all open quotes), Sales this month (and last month) |
+| **Sales** | Follow-ups today (and how many are overdue), Open leads (and how many are new this month), Quotes waiting for approval (and the value of all open quotes), Sales this month (and last month), before GST, less the credit notes issued that month |
 | **Production** | Orders in production, Late orders (promised date passed, not yet sent), Deliveries due this week, Late jobs (on the production board) |
 | **Money** | Outstanding (and how much is overdue), Overdue invoices, Collections this month, Not yet invoiced (Ready, Dispatched or Installed orders with something still to bill), Payables due this week, Expenses this month, Low stock |
 

@@ -42,6 +42,13 @@ public class CustomersTests(DatabasesFixture databases)
         Assert.False((await sales.GetFromJsonAsync<CustomerOptionsDto>(Uri("/api/customers/options")))!.CanAssign);
         Assert.True((await owner.GetFromJsonAsync<CustomerOptionsDto>(Uri("/api/customers/options")))!.CanAssign);
 
+        // "Assigned to" offers only people who can handle leads: Owner and Salesperson, not Accounts (live walk-through, 1 Dec 2026).
+        var people = (await owner.GetFromJsonAsync<CustomerOptionsDto>(Uri("/api/customers/options")))!.People.Select(p => p.Id).ToList();
+        Assert.Contains(company.Owner.Id, people);
+        Assert.Contains(company.Salesperson.Id, people);
+        Assert.DoesNotContain(company.Accounts.Id, people);
+        Assert.Equal(people, (await owner.GetFromJsonAsync<LeadOptionsDto>(Uri("/api/leads/options")))!.People.Select(p => p.Id));
+
         // The state comes from the GSTIN (even when the form sent another), the PAN too; the code is CU/0001.
         var mine = await CreateAsync(sales, New("Ruby Jewels", "9847012345", Gstin) with { Customer = Details("Ruby Jewels", Gstin) with { StateCode = "29", AssignedToId = company.Owner.Id } });
         Assert.Equal("CU/0001", mine.Code);

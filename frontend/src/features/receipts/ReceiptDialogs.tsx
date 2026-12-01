@@ -6,7 +6,7 @@ import { todayIst } from '../crm/leadsApi'
 import { ORDERS_KEY } from '../orders/ordersApi'
 import { saveProblem } from '../settings/saveProblem'
 import styles from '../quotations/Quotations.module.css'
-import { cancelReceipt, createReceipt, getReceiptOptions, RECEIPT_OPTIONS_KEY, RECEIPTS_KEY, type Receipt } from './receiptsApi'
+import { cancelReceipt, createReceipt, getReceiptOptions, markReceiptRefunded, RECEIPT_OPTIONS_KEY, RECEIPTS_KEY, type Receipt } from './receiptsApi'
 
 async function refresh(queryClient: ReturnType<typeof useQueryClient>) {
   await Promise.all([queryClient.invalidateQueries({ queryKey: RECEIPTS_KEY }), queryClient.invalidateQueries({ queryKey: ORDERS_KEY })])
@@ -134,6 +134,65 @@ export function CancelReceiptDialog({ receipt, onClose }: { receipt: Receipt; on
       <Field label="Why is it cancelled?" required error={error ?? undefined}>
         <Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
+    </Dialog>
+  )
+}
+
+/** Mark refunded (live walk-through, 1 Dec 2026): the money of a cancelled order was paid back to the customer. */
+export function RefundedDialog({ receipt, onClose }: { receipt: Receipt; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const { data: options } = useQuery({ queryKey: RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getReceiptOptions(signal) })
+  const [date, setDate] = useState(todayIst())
+  const [modeId, setModeId] = useState('')
+  const [reference, setReference] = useState('')
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+
+  const save = async () => {
+    if (!modeId) return setErrors({ paymentModeId: 'Choose how it was paid back.' })
+    setBusy(true)
+    try {
+      await markReceiptRefunded(receipt.id, { refundedOn: date, paymentModeId: Number(modeId), reference: reference.trim() || null, version: receipt.version })
+      await refresh(queryClient)
+      toast({ tone: 'success', title: `Receipt ${receipt.number} marked refunded` })
+      onClose()
+    } catch (err) {
+      const problem = saveProblem(err, 'receipt')
+      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={`Mark receipt ${receipt.number} refunded`}
+      description={`${formatINR(receipt.amount)} of cancelled order ${receipt.orderNumber ?? ''} paid back to ${receipt.customerName}.`}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" loading={busy} onClick={() => void save()}>Mark refunded</Button>
+        </>
+      }
+    >
+      <div className={styles.stack}>
+        {errors.form && <Notice tone="bad">{errors.form}</Notice>}
+        <Field label="Refund date" required error={errors.refundedOn}>
+          <Input type="date" min={receipt.receiptDate} max={todayIst()} value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+        <Field label="Paid back by" required error={errors.paymentModeId}>
+          <Select value={modeId} onChange={(e) => setModeId(e.target.value)}>
+            <option value="">Choose…</option>
+            {options?.modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Reference" hint="UTR or cheque number" error={errors.reference}>
+          <Input maxLength={100} value={reference} onChange={(e) => setReference(e.target.value)} />
+        </Field>
+      </div>
     </Dialog>
   )
 }

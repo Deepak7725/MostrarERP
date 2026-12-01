@@ -103,11 +103,7 @@ internal sealed class CustomerService(
     public async Task<CustomerOptionsDto> OptionsAsync(CancellationToken cancellationToken)
     {
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
-        var people = await db.Users.AsNoTracking()
-            .Where(u => u.CompanyId == db.CurrentCompanyId && !u.IsSuperAdmin && u.IsActive)
-            .OrderBy(u => u.FullName)
-            .Select(u => new OptionDto(u.Id, u.FullName))
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var people = await CrmPeople.HandlersAsync(db, cancellationToken).ConfigureAwait(false);
         return new CustomerOptionsDto(people, CanAssign(me), await CrmDefaults.StateCodeAsync(db, me, cancellationToken).ConfigureAwait(false));
     }
 

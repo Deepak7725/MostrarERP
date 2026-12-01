@@ -32,7 +32,11 @@ public sealed record ReceiptDto(
     string? Invoices,
     decimal Credit,
     bool CanCancel,
-    int Version);
+    int Version,
+    DateOnly? RefundedOn,
+    string? RefundMode,
+    string? RefundReference,
+    bool CanMarkRefunded);
 
 /// <summary>Filters of the Receipts list. <see cref="Status"/>: "Received", "Cancelled" or blank/"all".</summary>
 public sealed record ReceiptListFilter(long? OrderId, long? CustomerId, long? ModeId, DateOnly? From, DateOnly? To, string? Status);
@@ -45,6 +49,9 @@ public sealed record ReceiptOptionsDto(IReadOnlyList<OptionDto> Modes, IReadOnly
 public sealed record CreateReceiptRequest(long OrderId, DateOnly ReceiptDate, long PaymentModeId, string? Reference, long? BankAccountId, decimal Amount);
 
 public sealed record CancelReceiptRequest(string? Reason, int? Version);
+
+/// <summary>The money of a cancelled order (outcome Refund) was paid back: when, how and the UTR/cheque number.</summary>
+public sealed record MarkRefundedRequest(DateOnly RefundedOn, long PaymentModeId, string? Reference, int? Version);
 
 public sealed record ReceiptFile(byte[] Content, string FileName)
 {
@@ -97,6 +104,9 @@ public interface IReceiptService
     /// </summary>
     Task<ReceiptDto> CancelAsync(long id, CancelReceiptRequest request, CancellationToken cancellationToken);
 
+    /// <summary>Records the refund of a receipt whose order was cancelled with Refund; it then shows "Refunded".</summary>
+    Task<ReceiptDto> MarkRefundedAsync(long id, MarkRefundedRequest request, CancellationToken cancellationToken);
+
     /// <summary>The A5 receipt PDF.</summary>
     Task<ReceiptFile> PdfAsync(long id, CancellationToken cancellationToken);
 }
@@ -120,6 +130,17 @@ public sealed class CancelReceiptRequestValidator : AbstractValidator<CancelRece
     {
         RuleFor(x => x.Reason).NotEmpty().WithMessage("Say why the receipt is cancelled.")
             .MaximumLength(Receipt.ReasonMaxLength).WithMessage($"Keep it under {Receipt.ReasonMaxLength} characters.");
+        RuleFor(x => x.Version).NotNull().WithMessage("The version of the record you edited is missing. Reload and try again.");
+    }
+}
+
+public sealed class MarkRefundedRequestValidator : AbstractValidator<MarkRefundedRequest>
+{
+    public MarkRefundedRequestValidator()
+    {
+        RuleFor(x => x.RefundedOn).NotEqual(default(DateOnly)).WithMessage("Enter the date.");
+        RuleFor(x => x.PaymentModeId).GreaterThan(0).WithMessage("Choose how it was paid back.");
+        RuleFor(x => x.Reference).MaximumLength(Receipt.ReferenceMaxLength).WithMessage($"Keep it under {Receipt.ReferenceMaxLength} characters.");
         RuleFor(x => x.Version).NotNull().WithMessage("The version of the record you edited is missing. Reload and try again.");
     }
 }

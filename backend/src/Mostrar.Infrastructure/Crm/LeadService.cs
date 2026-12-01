@@ -130,11 +130,7 @@ internal sealed class LeadService(
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
         var sources = await ListItemsAsync(MasterList.LeadSource, cancellationToken).ConfigureAwait(false);
         var lostReasons = await ListItemsAsync(MasterList.LostReason, cancellationToken).ConfigureAwait(false);
-        var people = await db.Users.AsNoTracking()
-            .Where(u => u.CompanyId == db.CurrentCompanyId && !u.IsSuperAdmin && u.IsActive)
-            .OrderBy(u => u.FullName)
-            .Select(u => new OptionDto(u.Id, u.FullName))
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var people = await CrmPeople.HandlersAsync(db, cancellationToken).ConfigureAwait(false);
         var names = await StatusNamesAsync(cancellationToken).ConfigureAwait(false);
         var statuses = Enum.GetValues<LeadStatus>()
             .Select(s => new StatusOptionDto(s.ToString(), names.GetValueOrDefault(s.ToString(), s.ToString()), Lead.IsOpenStatus(s), Lead.CanSetByHand(s)))

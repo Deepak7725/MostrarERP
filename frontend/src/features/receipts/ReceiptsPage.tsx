@@ -6,7 +6,7 @@ import {
 import { useListState } from '../../shared/hooks/useListState'
 import { SCREENS, usePermission } from '../auth/permissions'
 import styles from './Receipts.module.css'
-import { CancelReceiptDialog } from './ReceiptDialogs'
+import { CancelReceiptDialog, RefundedDialog } from './ReceiptDialogs'
 import { receiptColumns, useReceiptPdf } from './receiptColumns'
 import { exportReceipts, getReceiptOptions, getReceipts, RECEIPT_OPTIONS_KEY, RECEIPTS_KEY, type Receipt } from './receiptsApi'
 
@@ -30,6 +30,7 @@ export function ReceiptsPage() {
   const canPrint = usePermission(SCREENS.receipts, 'print')
   const pdf = useReceiptPdf()
   const [cancelling, setCancelling] = useState<Receipt | null>(null)
+  const [refunding, setRefunding] = useState<Receipt | null>(null)
   const list = useListState('billing.receipts', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
@@ -40,7 +41,7 @@ export function ReceiptsPage() {
   })
   const { data: options } = useQuery({ queryKey: RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getReceiptOptions(signal) })
 
-  const columns = receiptColumns({ withOrder: true, withCustomer: true, onCancel: setCancelling, onPdf: (r) => void pdf(r), canPrint })
+  const columns = receiptColumns({ withOrder: true, withCustomer: true, onCancel: setCancelling, onRefund: setRefunding, onPdf: (r) => void pdf(r), canPrint })
   const exportColumns = columns.filter((c) => !list.hidden.includes(c.id)).flatMap((c) => EXPORT_KEYS[c.id] ?? [])
 
   return (
@@ -105,6 +106,7 @@ export function ReceiptsPage() {
         </CardBody>
       </Card>
       {cancelling && <CancelReceiptDialog receipt={cancelling} onClose={() => setCancelling(null)} />}
+      {refunding && <RefundedDialog receipt={refunding} onClose={() => setRefunding(null)} />}
     </>
   )
 }

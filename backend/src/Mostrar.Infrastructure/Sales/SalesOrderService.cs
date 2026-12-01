@@ -318,7 +318,7 @@ internal sealed class SalesOrderService(
                 from v in db.ProductVariants.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking()
                 join p in db.Products.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking() on v.ProductId equals p.Id
                 where variantIds.Contains(v.Id)
-                select new { v.Id, p.Code, v.Label })
+                select new { v.Id, p.Code, v.Label, v.LengthMm, v.WidthMm, v.HeightMm })
             .ToDictionaryAsync(v => v.Id, cancellationToken).ConfigureAwait(false);
         var itemIds = stored.SelectMany(l => new[] { l.FinishId, l.ColourId, l.UnitId }).OfType<long>().Distinct().ToList();
         var items = await db.MasterItems.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(m => itemIds.Contains(m.Id))
@@ -330,7 +330,7 @@ internal sealed class SalesOrderService(
             var v = l.ProductVariantId is { } id ? variants.GetValueOrDefault(id) : null;
             var gst = l.Cgst + l.Sgst + l.Igst;
             return new SalesOrderLineDto(l.IsCharge, v?.Code, v?.Label, l.Description, Item(l.FinishId), Item(l.ColourId), Item(l.UnitId), l.HsnCode,
-                l.Quantity, l.Rate, l.DiscountPercent, l.GstPercent, l.Taxable, gst, l.Taxable + gst);
+                l.Quantity, l.Rate, l.DiscountPercent, l.GstPercent, l.Taxable, gst, l.Taxable + gst, v?.LengthMm, v?.WidthMm, v?.HeightMm);
         }).ToList();
 
         var c = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(x => x.Id == o.CustomerId)

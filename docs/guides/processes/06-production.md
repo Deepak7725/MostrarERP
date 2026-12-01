@@ -21,7 +21,7 @@ A job card is one piece of work for the workshop: for example "Counter sets" and
 1. Open the order and click **Make job card** (or **Job cards → New** and pick the order).
 2. Type a **Title** the workshop understands.
 3. The **Target date** starts at the promised date minus the last stage's days. Change it if needed.
-4. **Components**: click **Copy order lines** to start from the order, then adjust: name, size, quantity, material, finish, notes. **Add component** for parts not on the order (glass tops, plinths).
+4. **Components**: a new card already lists every product on the order (name, size, quantity, finish and colour; charges left out). Adjust them: name, size, quantity, material, finish, notes. **Copy order lines** adds them again if you deleted too many. **Add component** for parts not on the order (glass tops, plinths).
 5. Click **Make job card**. It gets a number (JC/0001…) and appears under **Not started** on the board.
 
 ![New job card](../images/proc06-1-new-job.jpg)

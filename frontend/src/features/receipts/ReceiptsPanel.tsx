@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { DataTable, State } from '../../shared/ui'
 import { SCREENS, usePermission } from '../auth/permissions'
-import { CancelReceiptDialog } from './ReceiptDialogs'
+import { CancelReceiptDialog, RefundedDialog } from './ReceiptDialogs'
 import { receiptColumns, useReceiptPdf } from './receiptColumns'
 import { getReceipts, RECEIPTS_KEY, type Receipt } from './receiptsApi'
 
@@ -11,6 +11,7 @@ export function ReceiptsPanel({ orderId, customerId }: { orderId?: number; custo
   const canPrint = usePermission(SCREENS.receipts, 'print')
   const pdf = useReceiptPdf()
   const [cancelling, setCancelling] = useState<Receipt | null>(null)
+  const [refunding, setRefunding] = useState<Receipt | null>(null)
   const params = {
     sort: 'receiptDate', search: '', status: 'all', modeId: '', from: '', to: '', orderId: orderId ? String(orderId) : '', customerId: customerId ? String(customerId) : '', page: 1, pageSize: 100,
   }
@@ -20,13 +21,14 @@ export function ReceiptsPanel({ orderId, customerId }: { orderId?: number; custo
     <>
       <DataTable
         caption="Receipts"
-        columns={receiptColumns({ withOrder: !orderId, withCustomer: false, onCancel: setCancelling, onPdf: (r) => void pdf(r), canPrint })}
+        columns={receiptColumns({ withOrder: !orderId, withCustomer: false, onCancel: setCancelling, onRefund: setRefunding, onPdf: (r) => void pdf(r), canPrint })}
         data={data?.items ?? []}
         getRowId={(r) => String(r.id)}
         loading={isPending}
         empty={<State title="No receipts yet" description={orderId ? 'Use Receive payment to record an advance.' : undefined} />}
       />
       {cancelling && <CancelReceiptDialog receipt={cancelling} onClose={() => setCancelling(null)} />}
+      {refunding && <RefundedDialog receipt={refunding} onClose={() => setRefunding(null)} />}
     </>
   )
 }

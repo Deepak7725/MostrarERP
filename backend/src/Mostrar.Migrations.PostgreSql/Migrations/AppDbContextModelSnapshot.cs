@@ -5527,6 +5527,16 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<long?>("RefundModeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("RefundReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateOnly?>("RefundedOn")
+                        .HasColumnType("date");
+
                     b.Property<long?>("SalesOrderId")
                         .HasColumnType("bigint");
 
@@ -5558,6 +5568,8 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.HasIndex("PaymentModeId");
 
                     b.HasIndex("ReceiptDate");
+
+                    b.HasIndex("RefundModeId");
 
                     b.HasIndex("SalesOrderId");
 
@@ -7679,6 +7691,11 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasForeignKey("PaymentModeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Mostrar.Domain.Masters.MasterItem", null)
+                        .WithMany()
+                        .HasForeignKey("RefundModeId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Mostrar.Domain.Sales.SalesOrder", null)
                         .WithMany()

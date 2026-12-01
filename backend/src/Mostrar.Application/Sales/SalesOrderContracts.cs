@@ -52,7 +52,7 @@ public static class SalesOrderExport
     ];
 }
 
-/// <summary>A line or charge copied from the quotation, with names. <see cref="Amount"/> = taxable + GST.</summary>
+/// <summary>A line or charge copied from the quotation, with names. <see cref="Amount"/> = taxable + GST. Sizes: the product size's, in whole mm (a new job card copies them).</summary>
 public sealed record SalesOrderLineDto(
     bool IsCharge,
     string? ProductCode,
@@ -68,7 +68,10 @@ public sealed record SalesOrderLineDto(
     decimal GstPercent,
     decimal Taxable,
     decimal Gst,
-    decimal Amount);
+    decimal Amount,
+    int? LengthMm,
+    int? WidthMm,
+    int? HeightMm);
 
 public sealed record SalesOrderTotalsDto(
     bool IsInterState,

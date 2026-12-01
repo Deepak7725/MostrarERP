@@ -21,19 +21,21 @@ public static class DependencyInjection
     /// <paramref name="dataPath"/> is the private App_Data folder: saved setup (encrypted), setup key, Data Protection keys.
     /// The API starts even when no database is configured; setup is then required and using the database fails clearly.
     /// </summary>
-    public static IServiceCollection AddPersistence(this IServiceCollection services, string dataPath)
+    public static IServiceCollection AddPersistence(this IServiceCollection services, string dataPath, bool dpapiMachine = false)
     {
         var paths = new SetupPaths(dataPath);
         services.AddSingleton(paths);
 
         // Data Protection encrypts the saved connection string. Its keys live in App_Data/keys and,
         // on Windows, are themselves protected with DPAPI. Back up App_Data with the database.
+        // Shared hosting (Plesk) has no user profile for the site, so user-scope DPAPI fails there:
+        // DataProtection:Dpapi = Machine uses the computer's DPAPI key instead.
         var dataProtection = services.AddDataProtection()
             .SetApplicationName("Mostrar ERP")
             .PersistKeysToFileSystem(new DirectoryInfo(paths.DataProtectionKeys));
         if (OperatingSystem.IsWindows())
         {
-            dataProtection.ProtectKeysWithDpapi();
+            dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: dpapiMachine);
         }
 
         services.AddSingleton<SetupConfigStore>();

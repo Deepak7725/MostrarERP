@@ -75,7 +75,8 @@ builder.Services.AddMostrarAuth(builder.Configuration);
 var dataPath = builder.Configuration["Setup:DataPath"] is { Length: > 0 } configuredPath
     ? configuredPath
     : Path.Combine(builder.Environment.ContentRootPath, "App_Data");
-builder.Services.AddPersistence(dataPath);
+builder.Services.AddPersistence(dataPath,
+    dpapiMachine: string.Equals(builder.Configuration["DataProtection:Dpapi"], "Machine", StringComparison.OrdinalIgnoreCase));
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 

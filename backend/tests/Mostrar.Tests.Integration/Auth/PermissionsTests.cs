@@ -306,6 +306,7 @@ public sealed record TestCompany(
     {
         await using var db = await databases.CreateContextAsync(provider);
         var company = new Company($"Mostrar {Guid.NewGuid():N}"[..30], "33");
+        company.SetGstin("33ABCDE1234F1Z7"); // invoices cannot be raised without one
         db.Companies.Add(company);
         await db.SaveChangesAsync();
 

@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { sizeText } from '../catalogue/productSchema'
 import type { Order } from '../orders/ordersApi'
+import { getLengthUnit, type LengthUnit } from '../../shared/length/lengthUnit'
 import type { JobCard, JobCardInput } from './jobCardsApi'
 
 const text = (max: number) => z.string().trim().max(max, `Keep it under ${max} characters.`)
@@ -25,11 +27,14 @@ export type ComponentValues = z.infer<typeof componentSchema>
 
 export const newComponent = (): ComponentValues => ({ name: '', size: '', quantity: '1', material: '', finish: '', notes: '' })
 
-/** One component per ordered product line (charges are left out); the workshop then adds the sizes and parts. */
-export function componentsFromOrder(order: Order): ComponentValues[] {
+/**
+ * One component per ordered product line (charges are left out) with the product size in the chosen unit; a new card starts
+ * with them (live walk-through, 1 Dec 2026). The workshop then adds the parts.
+ */
+export function componentsFromOrder(order: Order, unit: LengthUnit = getLengthUnit()): ComponentValues[] {
   return order.lines.map((l) => ({
     name: l.description,
-    size: '',
+    size: sizeText(l, unit),
     quantity: String(Math.max(1, Math.round(l.quantity))),
     material: '',
     finish: [l.finish, l.colour].filter(Boolean).join(' '),
@@ -37,7 +42,7 @@ export function componentsFromOrder(order: Order): ComponentValues[] {
   }))
 }
 
-export function toValues(card: JobCard | null, fallback: { targetDate: string }): JobCardValues {
+export function toValues(card: JobCard | null, fallback: { targetDate: string; components: ComponentValues[] }): JobCardValues {
   return card
     ? {
         title: card.title,
@@ -47,7 +52,7 @@ export function toValues(card: JobCard | null, fallback: { targetDate: string })
           name: c.name, size: c.size ?? '', quantity: String(c.quantity), material: c.material ?? '', finish: c.finish ?? '', notes: c.notes ?? '',
         })),
       }
-    : { title: '', targetDate: fallback.targetDate, notes: '', components: [newComponent()] }
+    : { title: '', targetDate: fallback.targetDate, notes: '', components: fallback.components.length > 0 ? fallback.components : [newComponent()] }
 }
 
 export const toInput = (v: JobCardValues): JobCardInput => ({

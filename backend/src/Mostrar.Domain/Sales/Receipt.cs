@@ -53,6 +53,16 @@ public class Receipt : BranchEntity, IAssignable
 
     public ReceiptOutcome? OrderCancelOutcome { get; private set; }
 
+    /// <summary>When the money of a cancelled order (outcome Refund) was paid back; blank until then (live walk-through, 1 Dec 2026).</summary>
+    public DateOnly? RefundedOn { get; private set; }
+
+    public long? RefundModeId { get; private set; }
+
+    /// <summary>UTR or cheque number of the refund.</summary>
+    public string? RefundReference { get; private set; }
+
+    public bool CanMarkRefunded => Status == ReceiptStatus.Received && OrderCancelOutcome == ReceiptOutcome.Refund && RefundedOn is null;
+
     private Receipt()
     {
     }
@@ -114,5 +124,19 @@ public class Receipt : BranchEntity, IAssignable
         }
 
         OrderCancelOutcome = outcome;
+    }
+
+    /// <summary>Records that the money of a cancelled order was paid back to the customer.</summary>
+    public void MarkRefunded(DateOnly refundedOn, long paymentModeId, string? reference)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(paymentModeId);
+        if (!CanMarkRefunded)
+        {
+            throw new ArgumentException("Only money of a cancelled order that is still to be refunded can be marked refunded.", nameof(refundedOn));
+        }
+
+        RefundedOn = refundedOn;
+        RefundModeId = paymentModeId;
+        RefundReference = TextRules.Optional(reference, ReferenceMaxLength);
     }
 }

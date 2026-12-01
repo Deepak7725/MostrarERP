@@ -38,7 +38,7 @@ export function dashboardTiles(d: Dashboard): { sales: Tile[]; production: Tile[
       footnote: `${money(open)} in open quotes`, tone: d.quotes.waitingApproval > 0 ? 'warn' : 'default' })
   }
   if (d.sales) {
-    sales.push({ key: 'sales', to: `/invoices?${thisMonth}`, icon: <TrendingUp />, label: 'Sales this month', value: money(d.sales.thisMonth), footnote: `Last month ${money(d.sales.lastMonth)} · before GST` })
+    sales.push({ key: 'sales', to: `/invoices?${thisMonth}`, icon: <TrendingUp />, label: 'Sales this month', value: money(d.sales.thisMonth), footnote: `Last month ${money(d.sales.lastMonth)} · before GST, less credit notes` })
   }
   if (d.orders) {
     production.push(

@@ -67,6 +67,16 @@ public class InvoicesTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await accounts.PostAsJsonAsync(Uri($"/api/invoices/{draft.Id}/raise"), new InvoiceActionRequest(draft.Version))).StatusCode);
         draft = await SendAsync<InvoiceDto>(accounts, HttpMethod.Put, $"/api/invoices/{draft.Id}", Save(draft, (counter, 3m, null), (transport, 1m, "9965")));
 
+        // No company (or branch) GSTIN: Raise is refused until Settings → Company has one (live walk-through, 1 Dec 2026).
+        await SetCompanyGstinAsync(provider, s.Company.CompanyId, null);
+        using (var noGstin = await accounts.PostAsJsonAsync(Uri($"/api/invoices/{draft.Id}/raise"), new InvoiceActionRequest(draft.Version)))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, noGstin.StatusCode);
+            Assert.Contains("company GSTIN", await noGstin.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        await SetCompanyGstinAsync(provider, s.Company.CompanyId, "33ABCDE1234F1Z7");
+
         var raised = await SendAsync<InvoiceDto>(accounts, HttpMethod.Post, $"/api/invoices/{draft.Id}/raise", new InvoiceActionRequest(draft.Version));
         Assert.Equal("INV/0001", raised.Number);
         Assert.Equal("PartPaid", raised.Status);
@@ -185,6 +195,14 @@ public class InvoicesTests(DatabasesFixture databases)
         await db.SaveChangesAsync();
         var nos = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == company.CompanyId && m.List == MasterList.Unit && m.Name == "Nos").Select(m => m.Id).SingleAsync();
         return new Setup(company, nos, rate.Id, hsn.Id);
+    }
+
+    private async Task SetCompanyGstinAsync(DatabaseProvider provider, long companyId, string? gstin)
+    {
+        await using var db = await databases.CreateContextAsync(provider);
+        var company = await db.Companies.SingleAsync(c => c.Id == companyId);
+        company.SetGstin(gstin);
+        await db.SaveChangesAsync();
     }
 
     private async Task<WebApplicationFactory<Program>> StartApiAsync(DatabaseProvider provider)

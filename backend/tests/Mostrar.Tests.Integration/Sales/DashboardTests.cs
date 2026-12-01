@@ -42,7 +42,7 @@ public class DashboardTests(DatabasesFixture databases)
             new SaveLeadRequest(s.Source, "Lakshmi Jewellers", "Mrs Lakshmi", "98431" + Random.Shared.Next(10000, 99999), null, "Salem", "33", s.Company.Salesperson.Id, null, Today, null));
         var customer = await CustomerAsync(owner, "Coimbatore Gold House");
         var order1 = await OrderAsync(owner, s, customer.Id);
-        await OrderAsync(owner, s, customer.Id);
+        var order2 = await OrderAsync(owner, s, customer.Id);
         await SendAsync<ReceiptDto>(accounts, HttpMethod.Post, "/api/receipts", new CreateReceiptRequest(order1.Id, Today, cash, null, null, 8380m));
         var invoice = await RaiseAsync(accounts, order1.Id);
         await using (var db = await databases.CreateContextAsync(provider))
@@ -110,6 +110,33 @@ public class DashboardTests(DatabasesFixture databases)
         Assert.Equal(1, a.Payables.BillsDueThisWeek);
         Assert.Equal((await accounts.GetFromJsonAsync<PayablesPageDto>(Uri("/api/payables")))!.Totals.Total, a.Payables.Total);
         Assert.Equal(0m, a.Payables.Overdue);
+
+        // Live walk-through (1 Dec 2026): a credit note takes its sales back (1 counter set = ₹10,000 before GST).
+        var creditable = (await accounts.GetFromJsonAsync<List<CreditableLineDto>>(Uri($"/api/credit-notes/creditable/{invoice.Id}")))!;
+        await SendAsync<CreditNoteDto>(accounts, HttpMethod.Post, "/api/credit-notes",
+            new CreateCreditNoteRequest(invoice.Id, Today, "One set returned", [new CreditNoteLineRequest(creditable.Single(l => l.Description == "Counter set").InvoiceLineId, 1m)]));
+        a = await DashboardAsync(accounts);
+        Assert.Equal(31000m, a.Sales!.ThisMonth);
+        Assert.Equal(31000m, a.Sales.ByMonth[^1].Value);
+
+        // An advance on an order cancelled with Refund, then marked refunded: no longer counted as collected.
+        var advance = await SendAsync<ReceiptDto>(accounts, HttpMethod.Post, "/api/receipts", new CreateReceiptRequest(order2.Id, Today, cash, null, null, 5000m));
+        Assert.False(advance.CanMarkRefunded);
+        Assert.Equal(13380m, (await DashboardAsync(accounts)).Collections);
+        var current = await owner.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{order2.Id}"));
+        await SendAsync<SalesOrderDto>(owner, HttpMethod.Post, $"/api/orders/{order2.Id}/cancel", new SalesOrderActionRequest("Customer backed out", current!.Version, "Refund"));
+        advance = (await accounts.GetFromJsonAsync<ReceiptDto>(Uri($"/api/receipts/{advance.Id}")))!;
+        Assert.True(advance.CanMarkRefunded);
+        Assert.Equal("Received", advance.Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await sales.PostAsJsonAsync(Uri($"/api/receipts/{advance.Id}/refunded"), new MarkRefundedRequest(Today, cash, null, advance.Version))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await accounts.PostAsJsonAsync(Uri($"/api/receipts/{advance.Id}/refunded"), new MarkRefundedRequest(Today.AddDays(1), cash, null, advance.Version))).StatusCode);
+        var refunded = await SendAsync<ReceiptDto>(accounts, HttpMethod.Post, $"/api/receipts/{advance.Id}/refunded", new MarkRefundedRequest(Today, cash, "Cash handed back", advance.Version));
+        Assert.Equal("Refunded", refunded.Status);
+        Assert.Equal(Today, refunded.RefundedOn);
+        Assert.Equal("Cash", refunded.RefundMode);
+        Assert.False(refunded.CanMarkRefunded);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await accounts.PostAsJsonAsync(Uri($"/api/receipts/{advance.Id}/refunded"), new MarkRefundedRequest(Today, cash, null, refunded.Version))).StatusCode);
+        Assert.Equal(8380m, (await DashboardAsync(accounts)).Collections);
     }
 
     // ---- helpers ----

@@ -5,13 +5,82 @@
 | Who this is for | Whoever sets up the app on Mostrar's server for the first time (the Super Admin from our team) |
 | You need | The server running the app, its console or log, and the database details |
 | Takes | About 2 hours the first time (server), then 10 minutes (setup) |
-| Last updated | 29 Nov 2026 (free test site on Render + Neon) |
+| Last updated | 1 Dec 2026 (live address on the Whois.com Plesk hosting) |
 
-You do Part A and the setup **once per installation**. When setup is finished, the setup screen disappears for good. *Backups*, *Restoring a backup*, *Updating the app* and the *Free test site (Render + Neon)* are near the end.
+**Mostrar's live app runs on our Whois.com hosting (Plesk), at `https://mostrar.sabareeza.com`** (owner's decision, 1 Dec 2026). Follow *Live on the Whois.com hosting (Plesk)* just below, then the setup wizard. Part A (own Windows server with IIS) is kept for a later move to an office server. When setup is finished, the setup screen disappears for good. *Backups*, *Restoring a backup*, *Updating the app* and the *Free test site (Render + Neon)* are near the end.
 
 ---
 
-## Part A: Put the app on the server (once)
+## Live on the Whois.com hosting (Plesk)
+
+The hosting is **Windows Plesk on IIS 10**, and the domain's DNS is run by that same Plesk (its name servers are `*.webhostbox.net`, not the Whois.com DNS panel). So adding a subdomain in Plesk also creates its DNS record: no fixed IP, router ports or office PC are needed. Sign in to Plesk yourself; never paste Plesk or database passwords into chat or into files in the project. Keep them in a password manager.
+
+**1. The subdomain** (Plesk → *Websites & Domains*)
+
+The app uses the subdomain **`mostrar.sabareeza.com`**, which already existed in Plesk with its own free Let's Encrypt certificate. (A new one can be made with **Add Subdomain**, name and parent domain only. On this hosting that job can wait in Plesk's queue for a long time: *"Queued"*, then *"2 in progress"* at the bottom right. That is why the existing subdomain was used.)
+
+![Websites & Domains: the subdomains of sabareeza.com](images/plesk-1-domains.jpg)
+
+Before the app goes on it, **download the old page** that was on it (part 4, step 2).
+
+**2. Hosting Settings** (click **mostrar.sabareeza.com** → **Hosting & DNS** → **Hosting**)
+
+1. At the top, check: **Document root** `mostrar.sabareeza.com`; under *SSL/TLS support*, **Enabled** and **Redirect visitors from HTTP to HTTPS via a SEO friendly 301 redirect** both ticked, and **Certificate** = *Lets Encrypt mostrar.sabareeza.com*. Plesk renews this certificate by itself. (No certificate in the list? Open **SSL/TLS Certificates** → *Install a free basic certificate provided by Let's Encrypt*, tick the subdomain only, **Get it free**.)
+
+   ![Hosting Settings: document root and HTTPS](images/plesk-2-hosting-settings.jpg)
+
+2. Scroll down to *Web scripting* and **tick Additional write/modify permissions** (the app writes its `App_Data` and `logs` folders inside its own folder). Leave the other boxes as they are; the *Microsoft ASP.NET version* (4.8) does not matter to our app.
+3. **Leave the Password box under *System user's credentials* empty**: typing there changes the hosting login password.
+4. Click **Save**.
+
+   ![Hosting Settings: Additional write/modify permissions](images/plesk-3-write-permissions.jpg)
+
+**3. The database** (Plesk → *Databases* → *Add Database*)
+
+1. **Database server:** open the list and pick **`103.21.58.192:1433 (default for MS SQL, v16…)`**. The first choice, *MariaDB*, will **not** work with the app.
+
+   ![Database server list: MariaDB and MS SQL](images/plesk-5-database-server.jpg)
+
+2. **Database name:** Plesk starts it with the hosting user's prefix (`sabar46i_`); keep it and add `mostrar_erp`, so the name is **`sabar46i_mostrar_erp`**.
+3. **Related site:** `mostrar.sabareeza.com`.
+4. Keep **Create a database user** ticked; user name **`mostrar_app`**; **Generate** a password, show it with the eye icon and save it in the password manager straight away (setup Step 2 needs it). Leave *User has access to all databases…* unticked.
+5. **Create Database**.
+
+   ![Add Database, filled in](images/plesk-4-add-database.jpg)
+
+In setup Step 2 the **server** is `103.21.58.192` and the **port** `1433`.
+
+**4. Put the app on the hosting**
+
+1. On the developer PC, in PowerShell in the project folder, make the **Plesk release** (no `.exe`, because the hosting blocks `.exe` files; the app runs on the hosting's own .NET 10, out of process, and `deploy\web.plesk.config` becomes its `web.config`):
+   ```powershell
+   .\deploy\publish.ps1 -Output C:\Temp\MostrarRelease -Plesk
+   ```
+2. Plesk → **Files** → open the folder `mostrar.sabareeza.com`. It held an old page (`App_Data`, `css`, `img`, `test`, `index.html`, `web.config`…). The owner did not need it, so it was not kept (to keep a copy: tick all → **Archive** → *Add to Archive* → download the zip). Tick the box next to **Name** (selects all, `App_Data` too) → **Remove** → Yes. Only the green `..` is left.
+
+   ![The old files in the folder](images/plesk-6-old-files.jpg)
+
+   ![The folder after Remove](images/plesk-7-folder-empty.jpg)
+
+3. **Upload the files themselves, not a zip.** On this hosting **Extract Files** fails (whole zip and split parts alike), so: in `mostrar.sabareeza.com` click **Upload**, select **all files** of `C:\Temp\MostrarRelease` (Ctrl+A in the file box; folders are not picked up) and upload. Then make the folders with **New → Create Directory** and upload each folder's files into it: `wwwroot` (its `index.html` and `favicon.png`), then inside `wwwroot` the folders **`assets`** and **`draco`** with their files, and `deploy`. The language folders (`cs`, `de`, …) are not needed. `web.config`, `Mostrar.Api.dll` and the `wwwroot` folder must sit straight inside `mostrar.sabareeza.com`.
+4. Open `https://mostrar.sabareeza.com/setup`. The first start takes up to a minute. If it shows an error, see *Problems* (Plesk).
+
+**5. Setup wizard**
+
+1. The setup key: Plesk → **Files** → `mostrar.sabareeza.com\App_Data\setup-key.txt` (click it to view).
+2. Follow **Step 1** onwards below. In **Step 2** choose **SQL Server**, server `103.21.58.192`, port `1433`, database `sabar46i_mostrar_erp`, user `mostrar_app`, leave **Use the server's Windows login** unticked, type the password saved in part 3, and tick **Trust the server's certificate** if *Test connection* complains about the certificate. It should say the database exists; that is fine (it is empty).
+
+**6. Check, the same day**
+
+1. **Restart test** (proves the encryption keys survive a restart): use *Recycle* on the application pool (step 1.3) or, if there is none, open `web.config` in Plesk **Files**, click **Save** without changing anything. Open the address again and sign in. If it shows the setup page or an error instead, **stop and tell our team** (see *Problems*: keys on Plesk).
+2. From a phone on mobile data (not office Wi-Fi), open `https://mostrar.sabareeza.com`: padlock shown, sign-in works.
+3. Upload one product photo and print one quotation PDF, to check the app can write its files.
+4. **Copy the keys once**: Plesk **Files** → tick `App_Data` → **Add to archive** → download the zip and keep it on the **USB backup drive**. Without `App_Data\keys` a backup of the database cannot be used.
+5. Set up the **Plesk backups** (*Backups*, below) before Mostrar starts entering data.
+
+---
+
+## Part A: Own Windows server with IIS (instead of the Plesk hosting)
 
 The app runs on one Windows computer (Windows Server, or Windows 11 Pro) with **IIS**, Microsoft's web server. The same computer runs the database. *(Linux with Nginx also works; ask our team. It is not covered here.)*
 
@@ -195,6 +264,26 @@ All of these can be changed later in **Settings** (built in later tasks).
 
 ## Backups
 
+### On the Whois.com hosting (Plesk): the live app
+
+`deploy/backup.ps1` cannot run on shared hosting. Plesk's own **Backup Manager** does the nightly backup, and a weekly copy goes to the **USB drive**.
+
+**Set it up (once):** subdomain or *Websites & Domains* → **Backup & Restore** (Backup Manager) → **Schedule**:
+- **Activate this backup task**, **Daily**, at 02:00;
+- keep **30** backups (or the most the plan allows);
+- what to back up: **all configuration and content** (this takes the files, including `App_Data`, **and** the SQL Server database);
+- OK. Then click **Back Up** once by hand and check it finishes without errors.
+
+**Every week (Monday):** Backup Manager → click the newest backup → **Download**. If Plesk offers a password for the download, set one and keep it in the password manager (without it the file cannot be restored). Copy the file onto the USB drive, keep the last 8 weeks there, and keep the drive away from the office now and then (fire, theft).
+
+**Before every app update:** Backup Manager → **Back Up** by hand.
+
+**If the plan has no scheduled backups** (the *Schedule* button is missing or greyed out): ask Whois.com support to switch it on; until then, click **Back Up** by hand every evening.
+
+**Restoring (Plesk):** Backup Manager → click the backup of the day you want → **Restore** → everything (files and database). Everything entered after that backup is lost. Then open the app, sign in and check a few recent records. To restore from the USB drive, first **Upload** the file in Backup Manager.
+
+### On your own Windows server (Part A)
+
 A backup is **one folder per night**, for example `D:\MostrarBackups\2026-11-29_0200`, holding:
 
 | Inside | What |
@@ -243,6 +332,22 @@ On a **new server**: do Part A steps 1–7 first (skip the setup wizard), then r
 *Tested on 29 Nov 2026 on SQL Server and PostgreSQL: backup, change, restore, then the change was gone, the files were as at backup time and sign-in worked.*
 
 ## Updating the app
+
+**On the Whois.com hosting (Plesk):**
+
+1. Backup Manager → **Back Up** by hand, and wait for it to finish.
+2. On the developer PC, make the Plesk release (*Live on the Whois.com hosting*, part 4, step 1).
+3. Plesk **Files** → `mostrar.sabareeza.com` → **New → Create File** named `app_offline.htm` (any text, for example "Updating, back in 5 minutes"). The app stops while this file exists, so its files can be replaced.
+4. **Upload** (overwrite when asked) the changed files from `C:\Temp\MostrarRelease`:
+   - the five **`Mostrar.*.dll`** files (Api, Application, Domain, Infrastructure, Migrations.SqlServer; also Migrations.PostgreSql, harmless) — select them together in the file box;
+   - into `wwwroot`: **`index.html`**;
+   - into `wwwroot\assets`: **all files** of `C:\Temp\MostrarRelease\wwwroot\assets` (new screens get new file names; old ones can stay).
+   **Never touch `App_Data`, `logs` or `web.config`.** Upload other files only when the release notes say a package changed (then upload all root `.dll` files).
+5. Delete `app_offline.htm`. Open the app: it updates its database by itself on the first start (up to a minute). Sign in to check. Press **Ctrl+F5** once so the browser loads the new screens.
+
+If it does not start, look at the newest file in `logs`. To go back: restore the backup from step 1.
+
+**On your own Windows server (Part A):**
 
 1. Run the backup by hand (see *Backups*, step 3).
 2. Make a new release folder on the developer PC (Part A).
@@ -384,4 +489,10 @@ $b = New-Object byte[] 32; [Security.Cryptography.RNGCryptoServiceProvider]::new
 | SQL Server: "Login failed for user 'IIS APPPOOL\Mostrar'" | Part A step 7 was skipped. After a restore, the restore script gives the database back to this login by itself |
 | `backup.log` says **BACKUP FAILED** | Read the reason on that line. "Cannot open backup device" (SQL Server): run the backup once by hand as administrator. PostgreSQL "password authentication failed": check `pgpass.conf` |
 | A customer says the quotation link "is not valid" or "has expired" | The quotation was not sent yet, was revised (send the new version's link), or is past its Valid till date (revise it to quote again). Links to the inner server address mean the proxy's forwarded headers are missing (see above) |
+| Plesk: *HTTP Error 500.19*, *500.30* or *502.5* after uploading | `web.config` is not straight inside `mostrar.sabareeza.com` (it sits one folder down), the release was made without `-Plesk` (an `.exe` is blocked), or the hosting has no ASP.NET Core Module: ask Whois.com support to enable ASP.NET Core hosting for the site. The reason is in the newest file in `logs` |
+| Plesk: setup says it cannot save, or nothing appears in `App_Data` | *Additional write and modify permissions* is not ticked (part 1, step 2) |
+| Plesk: after the restart test the app shows setup again or an error about keys | **Keys on Plesk**: the hosting does not let the app keep its Windows-protected keys between restarts. Don't enter real data. Tell our team: it needs a small change in the app (keys protected another way). Ask Whois.com support whether *Load User Profile* can be turned on for the site's application pool; that also fixes it |
+| Plesk: 3D props do not show | The hosting refuses to send files named `.glb`; the app stores models as `.bin` since 1 Dec 2026. Upload the prop's model again if it was added before that |
+| Plesk: uploading a big 3D prop fails | IIS on the hosting refuses requests over about 30 MB. Compress the model (gltf-transform) or keep props smaller |
+| Plesk: the app is slow the first time each morning | Shared hosting stops idle sites; the first open starts it again (10–30 s). Normal |
 | Website enquiries don't arrive as leads | Check the key in the website matches **Settings → Website** (a new key stops the old one), that the address is right and reachable over HTTPS, and the browser console on the website for a 401/429 answer |

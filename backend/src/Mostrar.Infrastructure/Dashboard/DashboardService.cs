@@ -63,7 +63,7 @@ internal sealed class DashboardService(
             Sees(Permissions.Outstanding) ? await OutstandingAsync(me, today, cancellationToken).ConfigureAwait(false) : null,
             Sees(Permissions.Receipts)
                 ? await db.Receipts.AsNoTracking().WithinScope(me, Permissions.Receipts)
-                    .Where(r => r.Status == ReceiptStatus.Received && r.ReceiptDate >= monthStart && r.ReceiptDate <= today)
+                    .Where(r => r.Status == ReceiptStatus.Received && r.RefundedOn == null && r.ReceiptDate >= monthStart && r.ReceiptDate <= today)
                     .SumAsync(r => r.Amount, cancellationToken).ConfigureAwait(false)
                 : null,
             Sees(Permissions.Payables) ? await PayablesAsync(me, today, cancellationToken).ConfigureAwait(false) : null,
@@ -153,10 +153,16 @@ internal sealed class DashboardService(
         var from = monthStart.AddMonths(1 - DashboardRules.ChartMonths);
         var rows = await db.Invoices.AsNoTracking().WithinScope(me, Permissions.Invoices)
             .Where(i => Raised.Contains(i.Status) && i.InvoiceDate >= from)
-            .Select(i => new { i.InvoiceDate, i.Taxable })
+            .Select(i => new { Date = i.InvoiceDate, i.Taxable })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+        // Credit notes take sales back in the month they are issued (live walk-through, 1 Dec 2026); same scope as invoices.
+        var credits = await db.CreditNotes.AsNoTracking().WithinScope(me, Permissions.Invoices)
+            .Where(c => c.Status == CreditNoteStatus.Issued && c.NoteDate >= from)
+            .Select(c => new { Date = c.NoteDate, Taxable = -c.Taxable })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        rows.AddRange(credits);
         var byMonth = Enumerable.Range(0, DashboardRules.ChartMonths).Select(n => from.AddMonths(n))
-            .Select(m => new SalesMonthDto(m, rows.Where(r => r.InvoiceDate.Year == m.Year && r.InvoiceDate.Month == m.Month).Sum(r => r.Taxable)))
+            .Select(m => new SalesMonthDto(m, rows.Where(r => r.Date.Year == m.Year && r.Date.Month == m.Month).Sum(r => r.Taxable)))
             .ToList();
         return new DashboardSalesDto(byMonth[^1].Value, byMonth[^2].Value, byMonth);
     }

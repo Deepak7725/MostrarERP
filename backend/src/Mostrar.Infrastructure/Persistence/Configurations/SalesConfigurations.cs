@@ -102,10 +102,13 @@ internal sealed class ReceiptConfiguration : IEntityTypeConfiguration<Receipt>
         builder.Property(x => x.Reference).HasMaxLength(Receipt.ReferenceMaxLength);
         builder.Property(x => x.CancelReason).HasMaxLength(Receipt.ReasonMaxLength);
         builder.Property(x => x.Amount).HasPrecision(18, 2);
+        builder.Property(x => x.RefundReference).HasMaxLength(Receipt.ReferenceMaxLength);
+        builder.Ignore(x => x.CanMarkRefunded);
 
         builder.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<MasterItem>().WithMany().HasForeignKey(x => x.PaymentModeId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MasterItem>().WithMany().HasForeignKey(x => x.RefundModeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<BankAccount>().WithMany().HasForeignKey(x => x.BankAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.AssignedToId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);

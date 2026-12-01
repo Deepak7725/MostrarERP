@@ -55,7 +55,7 @@ function JobCardForm({ card, orderId, orderNumber, customerName, copyLines, targ
   const queryClient = useQueryClient()
   const toast = useToast()
   const [problem, setProblem] = useState<string | null>(null)
-  const form = useForm<JobCardValues>({ resolver: zodResolver(jobCardSchema), defaultValues: toValues(card, { targetDate }) })
+  const form = useForm<JobCardValues>({ resolver: zodResolver(jobCardSchema), defaultValues: toValues(card, { targetDate, components: card ? [] : copyLines() }) })
   const components = useFieldArray({ control: form.control, name: 'components' })
   const e = form.formState.errors
   const dirty = form.formState.isDirty
