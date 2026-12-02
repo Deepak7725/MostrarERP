@@ -408,7 +408,9 @@ internal sealed class ShopDesignService(
                 }
             });
             var shape = r.TopShape is null ? UnitTopShape.Flat : Enum.Parse<UnitTopShape>(r.TopShape);
-            unit.SetTopShape(counterTypes.Contains(r.UnitTypeId) ? UnitTopShape.Flat : shape); // counters stay flat
+            var counter = counterTypes.Contains(r.UnitTypeId);
+            unit.SetTopShape(counter ? UnitTopShape.Flat : shape); // counters stay flat and on the floor
+            DomainRules.Apply(() => unit.SetFromFloor(counter ? null : r.FromFloorMm));
             var had = unit.Finishes;
             unit.SetFinishes(new UnitFinishes(
                 look.Backdrop(r.BackdropId, had.BackdropId, $"{field}.backdropId"),
@@ -491,7 +493,7 @@ internal sealed class ShopDesignService(
         u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId,
         [.. placements[u.Id].OrderBy(p => p.SortOrder).Select(p => new ShopPlacementDto(
             p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.PositionList?.Select(x => new PiecePositionDto(x.X, x.Z)).ToList(), p.BodyColourId, p.MetalColourId))],
-        u.TopShape.ToString());
+        u.TopShape.ToString(), u.FromFloorMm);
 
     /// <summary>Theme, shop surfaces and wall thickness from the request (a blank thickness keeps the current one).</summary>
     private static void ApplyLook(ShopDesign design, SaveShopDesignRequest r, LookRules look) =>

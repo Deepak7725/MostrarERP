@@ -138,6 +138,8 @@ export interface SceneUnitShape {
   boardWidthMm: number | null
   /** Task D.10; missing = Flat. */
   topShape?: TopShape
+  /** Task D.11: hung this many mm above the floor; missing or null = on the floor. */
+  fromFloorMm?: number | null
 }
 
 /** Panel thickness (sides, back, top) and glass thickness, in mm. */
@@ -163,6 +165,15 @@ export function unitParts(u: SceneUnitShape, glass: GlassStyle): PartBox[] {
   }
   const wallType = glass === 'Front' || glass === 'None'
   const glassTop = B + G
+
+  // Task D.11: a hexagon's body, back and glass are drawn from its outline (ShopScene); here only its shelves, cut to its width.
+  if (wallType && u.topShape === 'Hexagon') {
+    for (const h of u.shelfHeights) {
+      const w = 2 * hexHalfWidthAt(u, B + h) - 4
+      if (h > 0 && B + h < H) box('shelf', 0, B + h, PANEL / 2, w, SHELF, D - PANEL - 40)
+    }
+    return out
+  }
 
   if (B > 0) box('cabinet', 0, B / 2, 0, W, B, D)
   box('deck', 0, B + 1, 0, W - 2, 2, D - 2)
@@ -215,7 +226,7 @@ export interface Arch {
  * the canopy above shorter glass). Null = flat, a counter, or too little room for a curve.
  */
 export function archOf(u: SceneUnitShape, glass: GlassStyle): Arch | null {
-  if (!u.topShape || u.topShape === 'Flat' || !isWallType(glass)) return null
+  if ((u.topShape !== 'RoundArch' && u.topShape !== 'ShallowArch') || !isWallType(glass)) return null
   const [H, B] = [u.heightMm, Math.min(u.baseHeightMm, u.heightMm)]
   const G = Math.max(0, Math.min(u.glassHeightMm, H - B))
   const top = G > 0 && H - (B + G) > PANEL ? B + G : H - PANEL
@@ -233,6 +244,62 @@ export function archPaths(a: Arch, left: number, yOf: (mm: number) => number) {
   const curve = `M${x0},${ys} A${r},${r} 0 0 1 ${x1},${ys}`
   return { corners: `M${x0},${yOf(a.top)} L${x0},${ys} A${r},${r} 0 0 1 ${x1},${ys} L${x1},${yOf(a.top)} Z`, curve }
 }
+
+/** Task D.11: shapes cut out of a front panel; arches have their own drawing and hexagons a body. */
+export const isCutOut = (s: TopShape | undefined) => s === 'RoundedRectangle' || s === 'Pill' || s === 'Circle'
+
+/** Corner radius of a rounded rectangle as a share of its shorter side (decided 2 Dec 2026). */
+export const ROUNDED_CORNER = 0.15
+
+/** The display opening of a wall-type unit in mm (x from the centre, y up from the unit's bottom); DesignLayout.Opening. */
+export function openingOf(u: SceneUnitShape, glass: GlassStyle) {
+  if (!isWallType(glass)) return null
+  const [H, B] = [u.heightMm, Math.min(u.baseHeightMm, u.heightMm)]
+  const G = Math.max(0, Math.min(u.glassHeightMm, H - B))
+  const top = G > 0 && H - (B + G) > PANEL ? B + G : H - PANEL
+  const half = u.widthMm / 2 - PANEL
+  return half > 0 && top - B > 0 ? { x0: -half, x1: half, y0: B, y1: top } : null
+}
+
+/** A rectangle centred on cx, cy with corners rounded by r, counter-clockwise, 8 steps a quarter (DesignLayout.RoundedBox). */
+export function roundedBox(cx: number, cy: number, halfW: number, halfH: number, r: number): Point[] {
+  const corners: [number, number, number][] = [[halfW - r, halfH - r, 0], [-(halfW - r), halfH - r, 90], [-(halfW - r), -(halfH - r), 180], [halfW - r, -(halfH - r), 270]]
+  return corners.flatMap(([x, y, from]) => Array.from({ length: 9 }, (_, i) => {
+    const a = ((from + (90 * i) / 8) * Math.PI) / 180
+    return { x: cx + x + r * Math.cos(a), y: cy + y + r * Math.sin(a) }
+  }))
+}
+
+/** The hole of a cut-out shape in mm in the unit's frame, centred in the opening; [] for other shapes (DesignLayout.Hole). */
+export function holeOf(u: SceneUnitShape, glass: GlassStyle): Point[] {
+  const o = isCutOut(u.topShape) ? openingOf(u, glass) : null
+  if (!o) return []
+  let [w, h] = [o.x1 - o.x0, o.y1 - o.y0]
+  const shorter = Math.min(w, h)
+  if (u.topShape === 'Circle') [w, h] = [shorter, shorter]
+  const r = u.topShape === 'RoundedRectangle' ? shorter * ROUNDED_CORNER : shorter / 2
+  return roundedBox(0, (o.y0 + o.y1) / 2, w / 2, h / 2, r)
+}
+
+/** A hexagon with flat top and bottom, counter-clockwise from the right point (DesignLayout.Hexagon). */
+export const hexPoints = (halfW: number, y0: number, y1: number): Point[] => {
+  const mid = (y0 + y1) / 2
+  return [{ x: halfW, y: mid }, { x: halfW / 2, y: y1 }, { x: -halfW / 2, y: y1 }, { x: -halfW, y: mid }, { x: -halfW / 2, y: y0 }, { x: halfW / 2, y: y0 }]
+}
+
+/** The hexagon's inside, PANEL in from the body. */
+export const hexInner = (u: SceneUnitShape) => hexPoints(u.widthMm / 2 - PANEL, PANEL, u.heightMm - PANEL)
+
+/** Half the inside width of a hexagon at height y above its bottom (0 outside it). */
+export function hexHalfWidthAt(u: SceneUnitShape, y: number): number {
+  const [hw, y0, y1] = [u.widthMm / 2 - PANEL, PANEL, u.heightMm - PANEL]
+  if (hw <= 0 || y < y0 || y > y1) return 0
+  return hw - ((hw / 2) * Math.abs(y - (y0 + y1) / 2)) / ((y1 - y0) / 2)
+}
+
+/** An SVG path of a closed outline in the unit's frame, drawn front-on: x from the unit's centre, y up through yOf. */
+export const outlinePath = (pts: Point[], centre: number, yOf: (mm: number) => number) =>
+  pts.length ? `M${pts.map((p) => `${centre + p.x},${yOf(p.y)}`).join(' L')} Z` : ''
 
 /** Wall-type units (glass Front or None) have a back panel and side panels; the others are open or glass boxes. */
 export const isWallType = (glass: GlassStyle) => glass === 'Front' || glass === 'None'

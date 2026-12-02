@@ -46,12 +46,14 @@ public sealed record SaveDesignThemeRequest(string? Name, IReadOnlyDictionary<st
 
 public sealed record UnitTypeDto(
     long Id, string Name, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
-    IReadOnlyList<int> ShelfHeights, string PlanColour, bool IsActive, int Version, string Glass);
+    IReadOnlyList<int> ShelfHeights, string PlanColour, bool IsActive, int Version, string Glass, string Shape = "Flat", int? FromFloorMm = null);
 
 /// <param name="Glass">A <see cref="GlassStyle"/> name; null = Front for a new type, unchanged otherwise.</param>
+/// <param name="Shape">Task D.11: a <see cref="UnitTopShape"/> name a new unit starts with; null = Flat for a new type, unchanged otherwise.</param>
+/// <param name="FromFloorMm">Task D.11: new units hang on the wall this high; null = they stand on the floor.</param>
 public sealed record SaveUnitTypeRequest(
     string? Name, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
-    IReadOnlyList<int>? ShelfHeights, string? PlanColour, bool IsActive, int? Version, string? Glass = null);
+    IReadOnlyList<int>? ShelfHeights, string? PlanColour, bool IsActive, int? Version, string? Glass = null, string? Shape = null, int? FromFloorMm = null);
 
 /// <param name="Source">"Own" or "Reference".</param>
 /// <param name="Pricing">"PerPiece", "PerSqFt" or "LumpSum".</param>
@@ -183,6 +185,8 @@ public sealed class SaveUnitTypeRequestValidator : AbstractValidator<SaveUnitTyp
         RuleFor(x => x.PlanColour).Matches("^#[0-9A-Fa-f]{6}$").WithMessage("Choose a colour.");
         RuleFor(x => x.Glass).Must(g => g is null || (Enum.TryParse<GlassStyle>(g, ignoreCase: false, out var v) && Enum.IsDefined(v)))
             .WithMessage("Choose where the glass goes.");
+        RuleFor(x => x.Shape).Must(ShopUnitRules.IsShape).WithMessage("Choose the shape.");
+        RuleFor(x => x.FromFloorMm).Must(ShopUnitRules.IsFromFloor).WithMessage(ShopUnitRules.FromFloorMessage);
     }
 
     private static bool IsShelfList(IReadOnlyList<int> shelves, int space) =>

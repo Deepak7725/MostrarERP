@@ -9,7 +9,7 @@
 import type { DesignProp, GlassStyle } from '../../design-library/designLibraryApi'
 import type { SiteDesignValues } from '../siteDesignSchema'
 import { tracePlan } from '../plan/plan'
-import { BOARD, boardCentres, GLASS, innerWidth, isWallType, M, PANEL, placeFreeUnit, placeWallUnit, SHELF, type SceneUnitShape } from '../scene/geometry'
+import { BOARD, boardCentres, GLASS, hexHalfWidthAt, innerWidth, isWallType, M, PANEL, placeFreeUnit, placeWallUnit, SHELF, type SceneUnitShape } from '../scene/geometry'
 import type { SceneShop, SceneUnit } from '../scene/look'
 
 export interface PiecePosition {
@@ -94,7 +94,14 @@ export function levelsOf(u: SceneUnitShape, glass: GlassStyle): Level[] {
     const y = deckY + BOARD
     return { shelf: 0, board: k + 1, label: `Board ${k + 1}`, x0: x - L / 2, x1: x + L / 2, z0: -d / 2, z1: d / 2, y, clear: ceiling(y) }
   })
-  return [deck, ...shelves, ...boards]
+  // Task D.11: a hexagon's levels are as wide as its inside at their height (its deck is its bottom panel); a hanging unit's sit higher.
+  const hexagon = wall && u.topShape === 'Hexagon'
+  return [deck, ...shelves, ...boards].map((l) => {
+    const y = hexagon ? Math.max(l.y, PANEL) : l.y
+    const half = hexagon ? hexHalfWidthAt(u, y) : Infinity
+    const x0 = Math.max(l.x0, -half)
+    return { ...l, x0, x1: Math.max(x0, Math.min(l.x1, half)), y: y + (u.fromFloorMm ?? 0) }
+  })
 }
 
 /** How many pieces go across and how many rows deep fit on a level (at least 0). */

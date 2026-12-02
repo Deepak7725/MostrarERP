@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form'
 import { Pencil, Plus, RotateCcw, RotateCw, Rows3, Trash2 } from 'lucide-react'
-import { Button, Dialog, Field, Input, NumberInput, Select } from '../../shared/ui'
+import { Button, Checkbox, Dialog, Field, Input, NumberInput, Select } from '../../shared/ui'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { mm, tracePlan } from './plan/plan'
 import { LengthField, LengthInput, ShelfField } from '../../shared/length/LengthField'
@@ -338,7 +338,7 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
         <LengthField form={form} name={`${p}.glassHeightMm`} label="Glass height" hint="0 = no glass" error={errors?.glassHeightMm?.message} />
         <ShelfField form={form} name={`${p}.shelfHeights`} error={errors?.shelfHeights?.message} />
         {isWallType(unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front') && (
-          <Field label="Top shape" hint="Arches get a trim in the pillar colour" error={errors?.topShape?.message}>
+          <Field label="Shape" hint="Shapes get a trim in the pillar colour" error={errors?.topShape?.message}>
             <Select {...form.register(`${p}.topShape`)}>
               {TOP_SHAPES.map((s) => <option key={s} value={s}>{TOP_SHAPE_NAMES[s]}</option>)}
             </Select>
@@ -348,6 +348,11 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
           <>
             <LengthField form={form} name={`${p}.fromLeftMm`} label="From left" hint="From the wall's left end" error={errors?.fromLeftMm?.message} />
             <LengthField form={form} name={`${p}.pillarAfterMm`} label="Pillar after" hint="0 = none" error={errors?.pillarAfterMm?.message} />
+            {/* Task D.11: a unit hung on the wall, nothing under it (rows of boxes, niches above a counter). */}
+            <Checkbox label="On the wall (hangs, nothing under it)" {...form.register(`${p}.onWall`)} />
+            {unit?.onWall && (
+              <LengthField form={form} name={`${p}.fromFloorMm`} label="From floor" hint="Height of the unit's bottom" error={errors?.fromFloorMm?.message} />
+            )}
           </>
         )}
         <Field label="Boards" hint="0 = none" error={errors?.boardCount?.message}>

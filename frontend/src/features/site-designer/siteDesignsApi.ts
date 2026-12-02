@@ -13,10 +13,12 @@ export type ShopDesignStatus = 'Draft' | 'Superseded' | 'ShownToCustomer' | 'Quo
 export const OPENING_TYPES = ['Door', 'Entrance', 'Window', 'Pillar', 'Gap', 'Other'] as const
 export type OpeningType = (typeof OPENING_TYPES)[number]
 
-/** A unit's top (task D.10): arches are for wall showcases only. */
-export const TOP_SHAPES = ['Flat', 'RoundArch', 'ShallowArch'] as const
+/** A unit's shape (task D.10 arches, task D.11 the rest): for wall showcases and niches only; counters stay flat. */
+export const TOP_SHAPES = ['Flat', 'RoundArch', 'ShallowArch', 'RoundedRectangle', 'Pill', 'Circle', 'Hexagon'] as const
 export type TopShape = (typeof TOP_SHAPES)[number]
-export const TOP_SHAPE_NAMES: Record<TopShape, string> = { Flat: 'Flat', RoundArch: 'Round arch', ShallowArch: 'Shallow arch' }
+export const TOP_SHAPE_NAMES: Record<TopShape, string> = {
+  Flat: 'Flat', RoundArch: 'Round arch', ShallowArch: 'Shallow arch', RoundedRectangle: 'Rounded rectangle', Pill: 'Pill', Circle: 'Circle', Hexagon: 'Hexagon',
+}
 
 export interface ShopDesignListItem {
   id: number
@@ -71,6 +73,8 @@ export interface ShopUnit {
   /** Props on its levels (task D.5). */
   placements: Placement[]
   topShape: TopShape
+  /** Task D.11: hung on the wall this many mm above the floor; null = stands on the floor. */
+  fromFloorMm: number | null
 }
 
 export type ShopUnitInput = Omit<ShopUnit, 'id'> & { id: number | null }
@@ -89,6 +93,9 @@ export interface UnitTypeOption {
   isActive: boolean
   /** Where the glass goes in 3D (task D.4). */
   glass: GlassStyle
+  /** Task D.11: the shape and hanging height a new unit starts with. */
+  shape: TopShape
+  fromFloorMm: number | null
 }
 
 

@@ -65,8 +65,12 @@ const unitSchema = z
     boardColourId: z.number().nullable(),
     placements: z.array(placementSchema).max(40, { error: 'A unit holds at most 40 groups of props.' }),
     topShape: z.enum(TOP_SHAPES),
+    /** Task D.11: hung on the wall at fromFloorMm (wall units only); off = stands on the floor. */
+    onWall: z.boolean(),
+    fromFloorMm: z.number().int({ error: 'Whole mm only.' }).min(1, { error: 'Enter the mm above the floor.' }).max(20_000, { error: 'At most 20,000.' }).nullable(),
   })
   .superRefine((u, ctx) => {
+    if (u.onWall && u.fromFloorMm === null) ctx.addIssue({ code: 'custom', path: ['fromFloorMm'], message: 'Enter the mm above the floor.' })
     if (u.baseHeightMm >= u.heightMm) ctx.addIssue({ code: 'custom', path: ['baseHeightMm'], message: 'The base must be lower than the unit.' })
     if (u.baseHeightMm + u.glassHeightMm > u.heightMm) ctx.addIssue({ code: 'custom', path: ['glassHeightMm'], message: 'Base and glass together cannot be taller than the unit.' })
     const shelves = parseShelves(u.shelfHeights)
@@ -137,14 +141,17 @@ export const newUnit = (type: UnitTypeOption, code: string, place: Partial<Pick<
   boardWidthMm: null,
   ...NO_FINISHES,
   placements: [],
-  topShape: 'Flat',
+  topShape: type.shape ?? 'Flat',
+  onWall: type.fromFloorMm != null,
+  fromFloorMm: type.fromFloorMm ?? null,
   ...place,
 })
 
-const unitValues = (u: ShopUnit): UnitValues => ({ ...u, code: u.code ?? '', shelfHeights: u.shelfHeights.join(', ') })
+const unitValues = (u: ShopUnit): UnitValues => ({ ...u, code: u.code ?? '', shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null })
 
-const unitInput = (u: UnitValues): ShopUnitInput => ({
+const unitInput = ({ onWall, ...u }: UnitValues, free = false): ShopUnitInput => ({
   ...u,
+  fromFloorMm: onWall && !free ? u.fromFloorMm : null,
   name: u.name.trim(),
   code: u.code.trim() || null,
   shelfHeights: parseShelves(u.shelfHeights) ?? [],
@@ -195,8 +202,8 @@ export function toInput(v: SiteDesignValues, party: { customerId: number | null;
     floorName: v.floorName.trim(),
     assignedToId: v.assignedToId ? Number(v.assignedToId) : null,
     notes: v.notes.trim() || null,
-    walls: v.walls.map((w) => ({ ...w, name: w.name.trim(), openings: w.openings.map((o) => ({ ...o, name: o.name.trim() || null })), units: w.units.map(unitInput) })),
-    freeUnits: v.freeUnits.map(unitInput),
+    walls: v.walls.map((w) => ({ ...w, name: w.name.trim(), openings: w.openings.map((o) => ({ ...o, name: o.name.trim() || null })), units: w.units.map((u) => unitInput(u)) })),
+    freeUnits: v.freeUnits.map((u) => unitInput(u, true)),
     version,
     themeId: v.themeId ? Number(v.themeId) : null,
     floorColourId: v.floorColourId,
@@ -221,5 +228,7 @@ export function numeric(u: UnitValues) {
     xMm: Number(u.xMm) || 0,
     yMm: Number(u.yMm) || 0,
     rotationDegrees: Number(u.rotationDegrees) || 0,
+    heightMm: Number(u.heightMm) || undefined,
+    fromFloorMm: u.onWall ? Number(u.fromFloorMm) || 0 : null,
   }
 }

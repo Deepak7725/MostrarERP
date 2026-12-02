@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { CameraControls, Environment, Lightformer } from '@react-three/drei'
-import { BackSide, BoxGeometry, CanvasTexture, Color, ExtrudeGeometry, FrontSide, Group, Material, MeshStandardMaterial, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader } from 'three'
+import { BackSide, BoxGeometry, CanvasTexture, Color, ExtrudeGeometry, FrontSide, Group, Material, MeshStandardMaterial, Path, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2 } from 'three'
+import type { GlassStyle } from '../../design-library/designLibraryApi'
 import { House, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
 import { lookOf } from '../../design-library/propLook'
 import { tracePlan } from '../plan/plan'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import {
-  ARCH_TRIM, archOf, cornerReach, GLASS, holesOf, M, PANEL, placeFreeUnit, placeWallPiece, placeWallUnit, unitParts, wallPieces, type Arch, type Placed, type UnitPart,
+  ARCH_TRIM, archOf, cornerReach, GLASS, hexInner, hexPoints, holeOf, holesOf, isWallType, M, openingOf, PANEL, placeFreeUnit, placeWallPiece, placeWallUnit, unitParts, wallPieces,
+  type Arch, type Placed, type SceneUnitShape, type UnitPart,
 } from './geometry'
 import { makeLook, type Library, type Look, type Paint, type SceneBackdrop, type SceneFiles, type SceneShop, type SceneUnit } from './look'
 import { markReference } from './watermark'
@@ -244,9 +246,10 @@ function Unit({ unit, at, look, material, unitTypes }: {
   const parts = useMemo(() => unitParts(unit, glass), [unit, glass])
   const arch = useMemo(() => archOf(unit, glass), [unit, glass])
   const archMeshes = useArch(arch)
+  const shapeMeshes = useShape(unit, glass)
   const backdrop = look.backdrop(unit.backdropId)
   const panel = parts.find((p) => p.part === 'back')
-  const picture = useBackdrop(backdrop, look.files, panel ? panel.size[0] / M : 0, panel ? panel.size[1] / M : 0)
+  const picture = useBackdrop(backdrop, look.files, panel ? panel.size[0] / M : shapeMeshes?.hexBack ? unit.widthMm : 0, panel ? panel.size[1] / M : shapeMeshes?.hexBack ? unit.heightMm : 0)
 
   const paints: Record<UnitPart, Paint> = {
     cabinet: look.paint('cabinet', unit.cabinetColourId),
@@ -258,7 +261,23 @@ function Unit({ unit, at, look, material, unitTypes }: {
     pillar: look.paint('pillar', unit.pillarColourId),
   }
   return (
-    <group position={[at.x, 0, at.z]} rotation={[0, at.rotationY, 0]}>
+    <group position={[at.x, (unit.fromFloorMm ?? 0) * M, at.z]} rotation={[0, at.rotationY, 0]}>
+      {shapeMeshes?.frame && (
+        <>
+          <mesh geometry={shapeMeshes.frame} position={[0, 0, (unit.depthMm / 2 - GLASS - TRIM_DEPTH - PANEL) * M]} scale={M} material={material(paints.cabinet)} />
+          <mesh geometry={shapeMeshes.trim} position={[0, 0, (unit.depthMm / 2 - GLASS - TRIM_DEPTH) * M]} scale={M} material={material(paints.pillar)} />
+        </>
+      )}
+      {shapeMeshes?.hexBody && (
+        <>
+          <mesh geometry={shapeMeshes.hexBody} position={[0, 0, -unit.depthMm / 2 * M]} scale={M} material={material(paints.cabinet)} />
+          <mesh geometry={shapeMeshes.hexBack!} position={[0, 0, -unit.depthMm / 2 * M]} scale={M} material={picture ?? material(paints.back)} />
+          <mesh geometry={shapeMeshes.trim} position={[0, 0, (unit.depthMm / 2 - TRIM_DEPTH) * M]} scale={M} material={material(paints.pillar)} />
+          {glass === 'Front' && unit.glassHeightMm > 0 && (
+            <mesh geometry={shapeMeshes.hexGlass!} position={[0, 0, (unit.depthMm / 2 - GLASS - TRIM_DEPTH) * M]} scale={M} material={material(paints.glass)} renderOrder={1} />
+          )}
+        </>
+      )}
       {parts.map((p, k) => (
         <mesh key={k} geometry={CUBE} position={p.position} scale={p.size} material={p.part === 'back' && picture ? picture : material(paints[p.part])} renderOrder={p.part === 'glass' ? 1 : 0} />
       ))}
@@ -299,6 +318,51 @@ function useArch(arch: Arch | null) {
   }, [arch])
   useEffect(() => () => { meshes?.corners.dispose(); meshes?.trim.dispose() }, [meshes])
   return meshes
+}
+
+/**
+ * Task D.11, extruded shapes in mm (the mesh scales them to metres). Cut-out shapes: the front frame over the opening with
+ * the shape as its hole, and a gold trim round the hole. Hexagon: the body (outline less inside, full depth), a back plate
+ * (where the backdrop goes), the glass and a trim round the front.
+ */
+function useShape(u: SceneUnitShape, glass: GlassStyle) {
+  const key = `${u.topShape}|${u.widthMm}|${u.heightMm}|${u.depthMm}|${u.baseHeightMm}|${u.glassHeightMm}|${glass}`
+  const meshes = useMemo(() => {
+    const toShape = (pts: { x: number; y: number }[], hole?: { x: number; y: number }[]) => {
+      const s = new Shape(pts.map((p) => new Vector2(p.x, p.y)))
+      if (hole) s.holes.push(new Path(hole.map((p) => new Vector2(p.x, p.y))))
+      return s
+    }
+    const inset = (pts: { x: number; y: number }[], by: number) => {
+      // shortcut: scales about the centre instead of a true offset; fine for a thin trim on convex shapes.
+      const [cx, cy] = [pts.reduce((a, p) => a + p.x, 0) / pts.length, pts.reduce((a, p) => a + p.y, 0) / pts.length]
+      const r = Math.max(1, Math.max(...pts.map((p) => Math.abs(p.x - cx))))
+      const k = Math.max(0, (r - by) / r)
+      return pts.map((p) => ({ x: cx + (p.x - cx) * k, y: cy + (p.y - cy) * k }))
+    }
+    const flat = { bevelEnabled: false, curveSegments: 1 }
+    if (isWallType(glass) && u.topShape === 'Hexagon' && u.widthMm > 2 * PANEL && u.heightMm > 2 * PANEL) {
+      const outer = hexPoints(u.widthMm / 2, 0, u.heightMm)
+      const inner = hexInner(u)
+      return {
+        hexBody: new ExtrudeGeometry(toShape(outer, [...inner].reverse()), { ...flat, depth: u.depthMm }),
+        hexBack: new ExtrudeGeometry(toShape(inner), { ...flat, depth: PANEL }),
+        hexGlass: new ExtrudeGeometry(toShape(inner), { ...flat, depth: GLASS }),
+        trim: new ExtrudeGeometry(toShape(inner, [...inset(inner, ARCH_TRIM)].reverse()), { ...flat, depth: TRIM_DEPTH }),
+      }
+    }
+    const hole = holeOf(u, glass)
+    const o = openingOf(u, glass)
+    if (hole.length === 0 || !o) return null
+    const rect = [{ x: o.x1, y: o.y0 }, { x: o.x1, y: o.y1 }, { x: o.x0, y: o.y1 }, { x: o.x0, y: o.y0 }]
+    return {
+      frame: new ExtrudeGeometry(toShape(rect, [...hole].reverse()), { ...flat, depth: PANEL }),
+      trim: new ExtrudeGeometry(toShape(inset(hole, -ARCH_TRIM), [...hole].reverse()), { ...flat, depth: TRIM_DEPTH }),
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds every size the shapes use
+  }, [key])
+  useEffect(() => () => { if (meshes) for (const g of Object.values(meshes)) g?.dispose() }, [meshes])
+  return meshes as null | Partial<Record<'frame' | 'trim' | 'hexBody' | 'hexBack' | 'hexGlass', ExtrudeGeometry>> & { trim: ExtrudeGeometry }
 }
 
 /** A backdrop picture as the back panel's material: stretched to the panel, or repeated every W × H mm. Null until loaded or if it fails. */

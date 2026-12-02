@@ -1,6 +1,7 @@
 import { formatSize, type LengthUnit } from '../../shared/length/lengthUnit'
 import { apiFetch } from '../../shared/api/http'
 import type { HsnOption, ListOption } from '../catalogue/productsApi'
+import type { TopShape } from '../site-designer/siteDesignsApi'
 
 // The Design library (task D.1, docs/06 §5). Same shapes as Application/Design/DesignLibraryContracts.cs.
 
@@ -71,6 +72,9 @@ export interface UnitType {
   isActive: boolean
   version: number
   glass: GlassStyle
+  /** Task D.11: the shape and hanging height (null = on the floor) a new unit of this type starts with. */
+  shape: TopShape
+  fromFloorMm: number | null
 }
 
 export interface Backdrop {

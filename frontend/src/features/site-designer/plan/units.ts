@@ -16,6 +16,21 @@ export interface WallUnit {
   fromLeftMm: number
   widthMm: number
   pillarAfterMm: number
+  /** Task D.11: for the height check of overlaps; missing = the unit stands on the floor and is as tall as the wall. */
+  heightMm?: number
+  fromFloorMm?: number | null
+}
+
+/** Bottom and top of a unit in mm from the floor (task D.11: a hanging unit starts at its From floor). */
+const rise = (u: { heightMm?: number; fromFloorMm?: number | null }) => {
+  const bottom = u.fromFloorMm ?? 0
+  return [bottom, bottom + (u.heightMm ?? Infinity)] as const
+}
+
+/** True when two units share some height (task D.11: boxes in rows one above the other do not overlap). */
+export function heightsOverlap(a: { heightMm?: number; fromFloorMm?: number | null }, b: { heightMm?: number; fromFloorMm?: number | null }): boolean {
+  const [[a0, a1], [b0, b1]] = [rise(a), rise(b)]
+  return a0 < b1 && b0 < a1
 }
 
 export interface FilledUnit extends WallUnit {
@@ -73,7 +88,7 @@ export function wallUnitWarnings(lengthMm: number, openings: { fromLeftMm: numbe
     if (end > lengthMm) out.push(`Runs ${mm(end - lengthMm)} past the end of the wall.`)
     const hit = openings.find((o) => u.fromLeftMm < o.fromLeftMm + o.widthMm && o.fromLeftMm < end)
     if (hit) out.push(`Covers ${hit.name || hit.type || 'an opening'}.`)
-    if (units.some((v, j) => j !== i && u.fromLeftMm < v.fromLeftMm + v.widthMm && v.fromLeftMm < end)) out.push('Overlaps another unit.')
+    if (units.some((v, j) => j !== i && u.fromLeftMm < v.fromLeftMm + v.widthMm && v.fromLeftMm < end && heightsOverlap(u, v))) out.push('Overlaps another unit.')
     return out
   })
 }
@@ -140,7 +155,7 @@ interface ShapeWall {
   units: (WallUnit & { depthMm: number })[]
 }
 
-type ShapeFree = { xMm: number; yMm: number; widthMm: number; depthMm: number; rotationDegrees: number }
+type ShapeFree = { xMm: number; yMm: number; widthMm: number; depthMm: number; rotationDegrees: number; heightMm?: number }
 
 /**
  * Plan corners and warnings for every unit: wall units (per wall, in order) and free-standing ones. Units on the same
@@ -153,14 +168,14 @@ export function unitLayout(walls: ShapeWall[], free: ShapeFree[]) {
   const wallWarnings = walls.map((w) => wallUnitWarnings(w.lengthMm, w.openings, w.units))
   const freeWarnings = free.map(() => [] as string[])
   const all = [
-    ...wall.flatMap((shapes, i) => shapes.map((shape, j) => ({ shape, wall: i, warn: wallWarnings[i]![j]! }))),
-    ...freeShapes.map((shape, j) => ({ shape, wall: -1, warn: freeWarnings[j]! })),
+    ...wall.flatMap((shapes, i) => shapes.map((shape, j) => ({ shape, wall: i, warn: wallWarnings[i]![j]!, unit: walls[i]!.units[j]! as ShapeFree | WallUnit }))),
+    ...freeShapes.map((shape, j) => ({ shape, wall: -1, warn: freeWarnings[j]!, unit: free[j]! as ShapeFree | WallUnit })),
   ]
   for (let a = 0; a < all.length; a++) {
     for (let b = a + 1; b < all.length; b++) {
       const [p, q] = [all[a]!, all[b]!]
       if (p.wall >= 0 && p.wall === q.wall) continue
-      if (shapesOverlap(p.shape, q.shape)) {
+      if (shapesOverlap(p.shape, q.shape) && heightsOverlap(p.unit, q.unit)) {
         for (const x of [p, q]) if (!x.warn.includes('Overlaps another unit.')) x.warn.push('Overlaps another unit.')
       }
     }

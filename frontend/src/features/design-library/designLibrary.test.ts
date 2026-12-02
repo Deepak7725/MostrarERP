@@ -25,8 +25,10 @@ describe('design library rules (task D.1)', () => {
   })
 
   it('checks unit sizes like the server', () => {
-    const ok = { name: 'Wall showcase', widthMm: '1490', heightMm: '2225', depthMm: '600', baseHeightMm: '750', glassHeightMm: '1200', shelfHeights: '400, 800', planColour: '#C9A227', glass: 'Front' as const, isActive: true }
+    const ok = { name: 'Wall showcase', widthMm: '1490', heightMm: '2225', depthMm: '600', baseHeightMm: '750', glassHeightMm: '1200', shelfHeights: '400, 800', planColour: '#C9A227', glass: 'Front' as const, isActive: true, shape: 'Flat' as const, onWall: false, fromFloorMm: '' }
     expect(unitTypeSchema.safeParse(ok).success).toBe(true)
+    expect(unitTypeSchema.safeParse({ ...ok, onWall: true }).success).toBe(false) // task D.11: From floor needed when hung
+    expect(unitTypeSchema.safeParse({ ...ok, onWall: true, fromFloorMm: '900' }).success).toBe(true)
     expect(unitTypeSchema.safeParse({ ...ok, glassHeightMm: '1500' }).success).toBe(false) // 750 + 1500 > 2225
     expect(unitTypeSchema.safeParse({ ...ok, shelfHeights: '400, 1500' }).success).toBe(false) // above the top
   })

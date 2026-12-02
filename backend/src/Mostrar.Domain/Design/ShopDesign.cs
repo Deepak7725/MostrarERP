@@ -17,12 +17,20 @@ public enum ShopDesignStatus
     Quoted = 4,
 }
 
-/// <summary>The top of a unit's display (task D.10): flat, or an arch across its width. Stored as a number; travels as its name.</summary>
+/// <summary>
+/// The shape of a wall unit's display opening. Task D.10: flat, or an arch across its width. Task D.11 (2 Dec 2026): a
+/// rounded rectangle, pill or circle cut out of a front panel, or a hexagon (a true six-sided box). Stored as a number;
+/// travels as its name.
+/// </summary>
 public enum UnitTopShape
 {
     Flat = 0,
     RoundArch = 1,
     ShallowArch = 2,
+    RoundedRectangle = 3,
+    Pill = 4,
+    Circle = 5,
+    Hexagon = 6,
 }
 
 /// <summary>What an opening on a wall is (docs/06 §4). Stored as a number; travels as its name.</summary>
@@ -437,6 +445,9 @@ public class ShopUnit : CompanyEntity
     /// <summary>Task D.10: arched tops for wall units only (counters stay flat; the service checks the unit type).</summary>
     public UnitTopShape TopShape { get; private set; }
 
+    /// <summary>Task D.11: a wall unit hung on the wall this many mm above the floor (nothing drawn under it); null = it stands on the floor.</summary>
+    public int? FromFloorMm { get; private set; }
+
     public UnitFinishes Finishes => new(BackdropId, CabinetColourId, ShelfColourId, PillarColourId, GlassColourId, BoardColourId);
 
     private ShopUnit()
@@ -509,7 +520,7 @@ public class ShopUnit : CompanyEntity
             throw new ArgumentException($"Keep the position within {DesignRules.MaxMm:N0} mm of the first corner.", nameof(xMm));
         }
 
-        (ShopWallId, FromLeftMm, XMm, YMm, RotationDegrees) = (null, 0, xMm, yMm, ((rotationDegrees % 360) + 360) % 360);
+        (ShopWallId, FromLeftMm, XMm, YMm, RotationDegrees, FromFloorMm) = (null, 0, xMm, yMm, ((rotationDegrees % 360) + 360) % 360, null);
     }
 
     /// <summary>The service checks each pick against the palette and the backdrop library.</summary>
@@ -518,7 +529,18 @@ public class ShopUnit : CompanyEntity
             (finishes.BackdropId, finishes.CabinetColourId, finishes.ShelfColourId, finishes.PillarColourId, finishes.GlassColourId, finishes.BoardColourId);
 
     public void SetTopShape(UnitTopShape shape) =>
-        TopShape = Enum.IsDefined(shape) ? shape : throw new ArgumentException("Choose Flat, Round arch or Shallow arch.", nameof(shape));
+        TopShape = Enum.IsDefined(shape) ? shape : throw new ArgumentException("Choose the shape.", nameof(shape));
+
+    /// <summary>Hang a wall unit on the wall (task D.11); null = it stands on the floor. Free-standing units always stand.</summary>
+    public void SetFromFloor(int? fromFloorMm)
+    {
+        if (fromFloorMm is not null && IsFree)
+        {
+            throw new ArgumentException("Only a unit on a wall can hang on it.", nameof(fromFloorMm));
+        }
+
+        FromFloorMm = DesignRules.FromFloor(fromFloorMm, nameof(fromFloorMm));
+    }
 
     public ShopUnit CopyTo(long shopDesignId, long? shopWallId)
     {
@@ -529,6 +551,7 @@ public class ShopUnit : CompanyEntity
         if (shopWallId is { } wallId)
         {
             copy.PlaceOnWall(wallId, FromLeftMm);
+            copy.SetFromFloor(FromFloorMm);
         }
         else
         {

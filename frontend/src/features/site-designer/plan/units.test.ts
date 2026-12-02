@@ -30,6 +30,21 @@ describe('Fill wall (task D.3)', () => {
     expect(w[2]).toEqual(['Runs 200 mm past the end of the wall.'])
   })
 
+  it('does not warn about boxes in rows one above the other (task D.11)', () => {
+    const w = wallUnitWarnings(3000, [], [
+      { fromLeftMm: 0, widthMm: 600, pillarAfterMm: 0, heightMm: 600, fromFloorMm: 900 },
+      { fromLeftMm: 0, widthMm: 600, pillarAfterMm: 0, heightMm: 600, fromFloorMm: 1600 },
+      { fromLeftMm: 300, widthMm: 600, pillarAfterMm: 0, heightMm: 600, fromFloorMm: 1300 },
+      { fromLeftMm: 1000, widthMm: 600, pillarAfterMm: 0, heightMm: 1000, fromFloorMm: null },
+      { fromLeftMm: 1000, widthMm: 600, pillarAfterMm: 0, heightMm: 600, fromFloorMm: 1000 },
+    ])
+    expect(w[0]).toEqual(['Overlaps another unit.'])
+    expect(w[1]).toEqual(['Overlaps another unit.'])
+    expect(w[2]).toEqual(['Overlaps another unit.'])
+    expect(w[3]).toEqual([])
+    expect(w[4]).toEqual([])
+  })
+
   it('moves the rest of the row when a unit gets wider', () => {
     const units = fillWall(18760, [], 1490, 42)
     const moved = shiftAfter(units, 0, 1490, 100, 18760)

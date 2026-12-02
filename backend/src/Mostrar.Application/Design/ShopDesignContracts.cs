@@ -48,7 +48,7 @@ public sealed record ShopUnitDto(
     IReadOnlyList<int> ShelfHeights, int PillarAfterMm, int FromLeftMm, int XMm, int YMm, int RotationDegrees,
     int BoardCount, int? BoardLengthMm, int? BoardWidthMm,
     long? BackdropId, long? CabinetColourId, long? ShelfColourId, long? PillarColourId, long? GlassColourId, long? BoardColourId,
-    IReadOnlyList<ShopPlacementDto> Placements, string TopShape);
+    IReadOnlyList<ShopPlacementDto> Placements, string TopShape, int? FromFloorMm = null);
 
 /// <summary>A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front.</summary>
 public sealed record PiecePositionDto(int X, int Z);
@@ -115,7 +115,7 @@ public sealed record SaveShopUnitRequest(
     IReadOnlyList<int>? ShelfHeights, int PillarAfterMm, int FromLeftMm, int XMm, int YMm, int RotationDegrees,
     int BoardCount, int? BoardLengthMm, int? BoardWidthMm,
     long? BackdropId = null, long? CabinetColourId = null, long? ShelfColourId = null, long? PillarColourId = null, long? GlassColourId = null, long? BoardColourId = null,
-    IReadOnlyList<SaveShopPlacementRequest>? Placements = null, string? TopShape = null);
+    IReadOnlyList<SaveShopPlacementRequest>? Placements = null, string? TopShape = null, int? FromFloorMm = null);
 
 /// <summary><see cref="Id"/> null = a new wall. Walls are saved in the order sent. Removing a wall removes its units.</summary>
 public sealed record SaveShopWallRequest(
@@ -230,6 +230,16 @@ public sealed class ShopDesignActionRequestValidator : AbstractValidator<ShopDes
         RuleFor(x => x.Version).NotNull().WithMessage("The version of the record you edited is missing. Reload and try again.");
 }
 
+/// <summary>Shape and "on the wall" checks shared by a unit and a unit type (task D.11).</summary>
+public static class ShopUnitRules
+{
+    public const string FromFloorMessage = "Enter 1 to 20,000 mm above the floor.";
+
+    public static bool IsShape(string? shape) => shape is null || (Enum.TryParse<UnitTopShape>(shape, ignoreCase: false, out var v) && Enum.IsDefined(v));
+
+    public static bool IsFromFloor(int? mm) => mm is null or (>= 1 and <= ShopWall.MaxHeightMm);
+}
+
 /// <summary>One unit (task D.3): the same size rules as a unit type, plus pillar, placement and boards.</summary>
 public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUnitRequest>
 {
@@ -248,8 +258,8 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
         RuleFor(x => x.ShelfHeights).Must((x, s) => s is null || IsShelfList(s, x.HeightMm - x.BaseHeightMm))
             .WithMessage("Shelf heights go from low to high, above the base and below the top.");
         RuleFor(x => x.PillarAfterMm).InclusiveBetween(0, ShopUnit.MaxPillarMm).WithMessage("Enter the pillar in mm (0 for none).");
-        RuleFor(x => x.TopShape).Must(t => t is null || (Enum.TryParse<UnitTopShape>(t, ignoreCase: false, out var v) && Enum.IsDefined(v)))
-            .WithMessage("Choose Flat, Round arch or Shallow arch.");
+        RuleFor(x => x.TopShape).Must(ShopUnitRules.IsShape).WithMessage("Choose the shape.");
+        RuleFor(x => x.FromFloorMm).Must(ShopUnitRules.IsFromFloor).WithMessage(ShopUnitRules.FromFloorMessage);
         RuleFor(x => x.FromLeftMm).InclusiveBetween(0, 100_000).WithMessage("Enter the mm from the wall's left end.");
         RuleFor(x => x.XMm).InclusiveBetween(-100_000, 100_000).WithMessage("Enter the position in mm.");
         RuleFor(x => x.YMm).InclusiveBetween(-100_000, 100_000).WithMessage("Enter the position in mm.");

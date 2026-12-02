@@ -1355,6 +1355,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("DepthMm")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("FromFloorMm")
+                        .HasColumnType("integer");
+
                     b.Property<int>("FromLeftMm")
                         .HasColumnType("integer");
 
@@ -1550,6 +1553,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("DepthMm")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("FromFloorMm")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Glass")
                         .HasColumnType("integer");
 
@@ -1574,6 +1580,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .IsRequired()
                         .HasMaxLength(7)
                         .HasColumnType("character varying(7)");
+
+                    b.Property<int>("Shape")
+                        .HasColumnType("integer");
 
                     b.Property<string>("ShelfHeights")
                         .IsRequired()

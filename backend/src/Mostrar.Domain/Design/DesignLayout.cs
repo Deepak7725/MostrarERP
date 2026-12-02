@@ -20,8 +20,10 @@ public static class DesignLayout
         public bool Matches(int shelf, int board) => board > 0 ? BoardNo == board : BoardNo == 0 && ShelfNo == shelf;
     }
 
+    /// <param name="FromFloorMm">Task D.11: a hanging unit's height above the floor (0 = stands on it); every level is that much higher.</param>
+    /// <param name="Shape">Task D.11: a hexagon's levels are only as wide as the hexagon at their height.</param>
     public sealed record UnitShape(int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm, IReadOnlyList<int> ShelfHeights,
-        int BoardCount, int? BoardLengthMm, int? BoardWidthMm);
+        int BoardCount, int? BoardLengthMm, int? BoardWidthMm, int FromFloorMm = 0, UnitTopShape Shape = UnitTopShape.Flat);
 
     public enum ChainKind
     {
@@ -140,7 +142,7 @@ public static class DesignLayout
     public static ArchShape? Arch(UnitShape u, GlassStyle glass, UnitTopShape topShape)
     {
         ArgumentNullException.ThrowIfNull(u);
-        if (topShape == UnitTopShape.Flat || !IsWallType(glass))
+        if (topShape is not (UnitTopShape.RoundArch or UnitTopShape.ShallowArch) || !IsWallType(glass))
         {
             return null;
         }
@@ -158,6 +160,105 @@ public static class DesignLayout
         }
 
         return new(span, top - ArchCrown - rise, rise, top, ((span * span / 4) + (rise * rise)) / (2 * rise));
+    }
+
+    /// <summary>True for the shapes cut out of a front panel (task D.11); arches have their own drawing and hexagons a body.</summary>
+    public static bool IsCutOut(UnitTopShape shape) => shape is UnitTopShape.RoundedRectangle or UnitTopShape.Pill or UnitTopShape.Circle;
+
+    /// <summary>Corner radius of a rounded rectangle as a share of its shorter side (decided 2 Dec 2026).</summary>
+    public const double RoundedCorner = 0.15;
+
+    /// <summary>
+    /// The display opening of a wall-type unit, in mm in the unit's frame (x from the centre, y up from the unit's bottom):
+    /// the inner width, from the deck to the top of the glass (or under the top panel), as <see cref="Arch"/> uses it (geometry.ts openingOf).
+    /// </summary>
+    public static (double X0, double X1, double Y0, double Y1)? Opening(UnitShape u, GlassStyle glass)
+    {
+        ArgumentNullException.ThrowIfNull(u);
+        if (!IsWallType(glass))
+        {
+            return null;
+        }
+
+        var (h, b) = (u.HeightMm, Math.Min(u.BaseHeightMm, u.HeightMm));
+        var g = Math.Max(0, Math.Min(u.GlassHeightMm, h - b));
+        double top = g > 0 && h - (b + g) > Panel ? b + g : h - Panel;
+        double half = (u.WidthMm / 2.0) - Panel;
+        return half > 0 && top - b > 0 ? (-half, half, b, top) : null;
+    }
+
+    /// <summary>
+    /// The hole of a cut-out shape (task D.11) as a polygon, counter-clockwise, in the unit's frame: a rounded rectangle (corners
+    /// <see cref="RoundedCorner"/> of the shorter side), a pill (fully round ends on the shorter side) or a circle (the shorter side
+    /// across), centred in the opening. Arcs are 8 straight steps a quarter. Empty for other shapes (geometry.ts holeOf).
+    /// </summary>
+    public static IReadOnlyList<Point> Hole(UnitShape u, GlassStyle glass)
+    {
+        ArgumentNullException.ThrowIfNull(u);
+        if (!IsCutOut(u.Shape) || Opening(u, glass) is not { } o)
+        {
+            return [];
+        }
+
+        var (w, h) = (o.X1 - o.X0, o.Y1 - o.Y0);
+        var (cx, cy) = ((o.X0 + o.X1) / 2, (o.Y0 + o.Y1) / 2);
+        var shorter = Math.Min(w, h);
+        if (u.Shape == UnitTopShape.Circle)
+        {
+            (w, h) = (shorter, shorter);
+        }
+
+        var r = u.Shape == UnitTopShape.RoundedRectangle ? shorter * RoundedCorner : shorter / 2;
+        return RoundedBox(cx, cy, w / 2, h / 2, r);
+    }
+
+    /// <summary>A rectangle centred on cx, cy with corners rounded by r, counter-clockwise from the right edge.</summary>
+    public static IReadOnlyList<Point> RoundedBox(double cx, double cy, double halfW, double halfH, double r)
+    {
+        const int Steps = 8;
+        List<Point> points = [];
+        var corners = new[] { (halfW - r, halfH - r, 0.0), (-(halfW - r), halfH - r, 90.0), (-(halfW - r), -(halfH - r), 180.0), (halfW - r, -(halfH - r), 270.0) };
+        foreach (var (x, y, from) in corners)
+        {
+            for (var i = 0; i <= Steps; i++)
+            {
+                var a = (from + (90.0 * i / Steps)) * Math.PI / 180;
+                points.Add(new(Math.Round(cx + x + (r * Math.Cos(a)), 3), Math.Round(cy + y + (r * Math.Sin(a)), 3)));
+            }
+        }
+
+        return points;
+    }
+
+    /// <summary>
+    /// A hexagon with flat top and bottom (task D.11), counter-clockwise from the right point: half-width halfW, from y0 to y1
+    /// (geometry.ts hexPoints). The unit's body is the outer one (its full width and height); the opening is <see cref="Panel"/> inside it.
+    /// </summary>
+    public static IReadOnlyList<Point> Hexagon(double halfW, double y0, double y1)
+    {
+        var mid = (y0 + y1) / 2;
+        return [new(halfW, mid), new(halfW / 2, y1), new(-halfW / 2, y1), new(-halfW, mid), new(-halfW / 2, y0), new(halfW / 2, y0)];
+    }
+
+    /// <summary>The hexagon's inside, <see cref="Panel"/> in from the body.</summary>
+    public static IReadOnlyList<Point> HexagonInner(UnitShape u)
+    {
+        ArgumentNullException.ThrowIfNull(u);
+        return Hexagon((u.WidthMm / 2.0) - Panel, Panel, u.HeightMm - Panel);
+    }
+
+    /// <summary>Half the inside width of a hexagon at height y above its bottom (0 outside it).</summary>
+    public static double HexagonHalfWidthAt(UnitShape u, double y)
+    {
+        ArgumentNullException.ThrowIfNull(u);
+        var (hw, y0, y1) = ((u.WidthMm / 2.0) - Panel, (double)Panel, u.HeightMm - (double)Panel);
+        if (hw <= 0 || y < y0 || y > y1)
+        {
+            return 0;
+        }
+
+        var halfH = (y1 - y0) / 2;
+        return hw - (hw / 2 * Math.Abs(y - ((y0 + y1) / 2)) / halfH);
     }
 
     public static int InnerWidth(UnitShape u, GlassStyle glass) => u.WidthMm - (2 * (IsWallType(glass) ? Panel : Glass));
@@ -228,7 +329,15 @@ public static class DesignLayout
             }
         }
 
-        return levels;
+        // Task D.11: a hexagon's levels are as wide as its inside at their height; a hanging unit's levels sit higher.
+        var hexagon = wall && u.Shape == UnitTopShape.Hexagon;
+        return [.. levels.Select(l =>
+        {
+            var y = hexagon ? Math.Max(l.Y, Panel) : l.Y; // a hexagon's deck is its bottom panel
+            var half = hexagon ? HexagonHalfWidthAt(u, y) : double.PositiveInfinity;
+            var x0 = Math.Max(l.X0, -half);
+            return l with { X0 = x0, X1 = Math.Max(x0, Math.Min(l.X1, half)), Y = y + u.FromFloorMm };
+        })];
     }
 
     /// <summary>An even arrangement: as few rows as needed (front row first), each spaced evenly across (props.ts arrange).</summary>

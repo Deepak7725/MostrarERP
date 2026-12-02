@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { archOf, archPaths, cornerReach, holesOf, placeFreeUnit, placeWallUnit, unitParts, wallPieces } from './geometry'
+import { archOf, archPaths, cornerReach, hexHalfWidthAt, holeOf, holesOf, placeFreeUnit, placeWallUnit, unitParts, wallPieces } from './geometry'
+import { levelsOf } from '../props/props'
 import { dimensionChain } from './elevation'
 import { fromValues, makeLook, type Library } from './look'
 import { toValues } from '../siteDesignSchema'
@@ -117,6 +118,27 @@ describe('look', () => {
     const v = toValues(null, null, 7)
     expect([v.themeId, v.wallThicknessMm]).toEqual(['7', 230])
     expect(fromValues(v).themeId).toBe(7)
+  })
+})
+
+describe('shapes on the wall (task D.11, same cases as DesignLayoutTests)', () => {
+  const box = { widthMm: 600, heightMm: 600, depthMm: 300, baseHeightMm: 0, glassHeightMm: 0, shelfHeights: [] as number[], boardCount: 0, boardLengthMm: null, boardWidthMm: null, fromFloorMm: 1200 }
+
+  it('cuts the hole in the opening', () => {
+    expect(holeOf({ ...box, topShape: 'Circle' }, 'None')[0]).toEqual({ x: 282, y: 291 })
+    const corner = holeOf({ ...box, topShape: 'RoundedRectangle' }, 'None')[0]!
+    expect([corner.x, Math.round(corner.y * 10) / 10]).toEqual([282, 497.4])
+    expect(holeOf({ ...box, topShape: 'Pill' }, 'None')).toHaveLength(36)
+    expect(holeOf({ ...box, topShape: 'Circle' }, 'Box')).toEqual([])
+    expect(holeOf({ ...box, topShape: 'Hexagon' }, 'None')).toEqual([])
+  })
+
+  it('lifts a hanging unit and cuts a hexagon to its width', () => {
+    expect(levelsOf(box, 'None')[0]!.y).toBe(1202)
+    const deck = levelsOf({ ...box, topShape: 'Hexagon' }, 'None')[0]!
+    expect([deck.x0, deck.x1, deck.y]).toEqual([-141, 141, 1218])
+    expect(hexHalfWidthAt(box, 300)).toBe(282)
+    expect(unitParts({ ...box, topShape: 'Hexagon' }, 'None')).toEqual([]) // its body is drawn from the outline
   })
 })
 

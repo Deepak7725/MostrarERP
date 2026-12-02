@@ -51,6 +51,12 @@ internal static partial class DesignRules
     public static int Mm(int value, int min, string paramName) =>
         value < min || value > MaxMm ? throw new ArgumentException($"Enter {min} to {MaxMm:N0} mm.", paramName) : value;
 
+    /// <summary>Task D.11: a hanging unit's height above the floor, up to the tallest wall; null = stands on the floor.</summary>
+    public static int? FromFloor(int? value, string paramName) =>
+        value is null or (>= 1 and <= ShopWall.MaxHeightMm)
+            ? value
+            : throw new ArgumentException($"Enter 1 to {ShopWall.MaxHeightMm:N0} mm above the floor.", paramName);
+
     /// <summary>The size rules a unit type and a unit share: base below the top, base + glass within the unit, shelves low to high.</summary>
     public static void UnitSizes(int widthMm, int heightMm, int depthMm, int baseHeightMm, int glassHeightMm, IReadOnlyList<int> shelfHeights, int maxShelves)
     {
@@ -287,6 +293,11 @@ public class UnitType : CompanyEntity
     /// <summary>Where the glass goes in 3D (task D.4).</summary>
     public GlassStyle Glass { get; private set; } = GlassStyle.Front;
 
+    /// <summary>Task D.11: the shape and the "on the wall" height a new unit of this type starts with (null = stands on the floor).</summary>
+    public UnitTopShape Shape { get; private set; }
+
+    public int? FromFloorMm { get; private set; }
+
     public bool IsActive { get; private set; } = true;
 
     private UnitType()
@@ -319,6 +330,12 @@ public class UnitType : CompanyEntity
 
     public void SetGlass(GlassStyle glass) =>
         Glass = Enum.IsDefined(glass) ? glass : throw new ArgumentException("Choose where the glass goes.", nameof(glass));
+
+    public void SetStart(UnitTopShape shape, int? fromFloorMm)
+    {
+        Shape = Enum.IsDefined(shape) ? shape : throw new ArgumentException("Choose the shape.", nameof(shape));
+        FromFloorMm = DesignRules.FromFloor(fromFloorMm, nameof(fromFloorMm));
+    }
 
     public void SetActive(bool isActive) => IsActive = isActive;
 }

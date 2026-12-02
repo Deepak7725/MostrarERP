@@ -11,6 +11,7 @@ import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import { LibraryCard, SaveDialog, StatusBadge, Swatch } from './LibraryParts'
 import { useLibraryRights } from './libraryRights'
+import { TOP_SHAPE_NAMES, TOP_SHAPES } from '../site-designer/siteDesignsApi'
 import {
   deleteCharge, deleteUnitType, GLASS_LABELS, LIBRARY_KEY, parseShelves, saveCharge, saveUnitType, saveWalk, type DesignLibrary, type ExtraCharge, type GlassStyle, type UnitType,
 } from './designLibraryApi'
@@ -94,11 +95,15 @@ function UnitTypeDialog({ unit, onClose }: { unit: UnitType | null; onClose: () 
       shelfHeights: unit?.shelfHeights.join(', ') ?? '',
       planColour: unit?.planColour ?? '#9A9A9A',
       glass: unit?.glass ?? 'Front',
+      shape: unit?.shape ?? 'Flat',
+      onWall: unit?.fromFloorMm != null,
+      fromFloorMm: unit?.fromFloorMm != null ? String(unit.fromFloorMm) : '',
       isActive: unit?.isActive ?? true,
     },
   })
   const e = form.formState.errors
   const colour = useWatch({ control: form.control, name: 'planColour' })
+  const onWall = useWatch({ control: form.control, name: 'onWall' })
 
   const submit = form.handleSubmit(async (v) => {
     setProblem(null)
@@ -113,6 +118,8 @@ function UnitTypeDialog({ unit, onClose }: { unit: UnitType | null; onClose: () 
         shelfHeights: parseShelves(v.shelfHeights) ?? [],
         planColour: v.planColour.toUpperCase(),
         glass: v.glass,
+        shape: v.shape,
+        fromFloorMm: v.onWall ? Number(v.fromFloorMm) : null,
         isActive: v.isActive,
         version: unit?.version ?? null,
       })
@@ -143,6 +150,11 @@ function UnitTypeDialog({ unit, onClose }: { unit: UnitType | null; onClose: () 
             {(Object.keys(GLASS_LABELS) as GlassStyle[]).map((g) => <option key={g} value={g}>{GLASS_LABELS[g]}</option>)}
           </Select>
         </Field>
+        <Field label="Shape" hint="Wall showcases and niches only; counters stay flat." error={e.shape?.message}>
+          <Select {...form.register('shape')}>
+            {TOP_SHAPES.map((s) => <option key={s} value={s}>{TOP_SHAPE_NAMES[s]}</option>)}
+          </Select>
+        </Field>
         <Field label="Floor plan colour" error={e.planColour?.message}>
           <span className={styles.colourField}>
             <input type="color" aria-label="Floor plan colour" value={colour.length === 7 ? colour.toLowerCase() : '#000000'} onChange={(ev) => form.setValue('planColour', ev.target.value.toUpperCase(), { shouldDirty: true })} />
@@ -151,6 +163,12 @@ function UnitTypeDialog({ unit, onClose }: { unit: UnitType | null; onClose: () 
         </Field>
       </div>
       <ShelfField form={form} name="shelfHeights" error={e.shelfHeights?.message} />
+      <Checkbox label="On the wall (new units hang on the wall, nothing under them)" {...form.register('onWall')} />
+      {onWall && (
+        <div className={styles.grid}>
+          <LengthField form={form} name="fromFloorMm" label="From floor" asText hint="Height of the unit's bottom above the floor." error={e.fromFloorMm?.message} />
+        </div>
+      )}
       <Checkbox label="Active" {...form.register('isActive')} />
     </SaveDialog>
   )

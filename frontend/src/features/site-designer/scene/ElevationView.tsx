@@ -7,7 +7,7 @@ import {
 } from '../props/props'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { dimensionChain } from './elevation'
-import { archOf, archPaths } from './geometry'
+import { archOf, archPaths, hexHalfWidthAt, hexInner, hexPoints, holeOf, isWallType, openingOf, outlinePath } from './geometry'
 import type { Library, SceneUnit, SceneWall } from './look'
 import styles from './ElevationView.module.css'
 
@@ -54,10 +54,25 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
   const editable = !!onPlacements
   const glassOf = (u: SceneUnit) => unitTypes.find((t) => t.id === u.unitTypeId)?.glass ?? 'Front'
   // Task D.10: an arched top's filled corners and its trim.
-  const archLines = (u: SceneUnit) => {
+  const archLines = (u: SceneUnit, yu: (up: number) => number) => {
     const arch = archOf(u, glassOf(u))
+    const centre = u.fromLeftMm + u.widthMm / 2
+    // Task D.11: a cut-out shape is the front frame with its hole, and the trim round the hole.
+    const hole = holeOf(u, glassOf(u))
+    const o = openingOf(u, glassOf(u))
+    if (hole.length && o) {
+      const frame = outlinePath([{ x: o.x0, y: o.y0 }, { x: o.x1, y: o.y0 }, { x: o.x1, y: o.y1 }, { x: o.x0, y: o.y1 }], centre, yu)
+      const ring = outlinePath(hole, centre, yu)
+      return (
+        <>
+          <path className={styles.archCorners} d={`${frame} ${ring}`} fillRule="evenodd" />
+          <path className={styles.archTrim} d={ring} />
+        </>
+      )
+    }
+    if (u.topShape === 'Hexagon' && isWallType(glassOf(u))) return <path className={styles.archTrim} d={outlinePath(hexInner(u), centre, yu)} />
     if (!arch) return null
-    const paths = archPaths(arch, u.fromLeftMm, y)
+    const paths = archPaths(arch, u.fromLeftMm, yu)
     return (
       <>
         <path className={styles.archCorners} d={paths.corners} />
@@ -197,21 +212,27 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
         {wall.units.map((u, k) => {
           const end = u.fromLeftMm + u.widthMm
           const label = u.code ? `${u.code} ${u.name}` : u.name
+          const yu = (up: number) => y(up + (u.fromFloorMm ?? 0)) // task D.11: a hanging unit starts at its From floor
+          const centre = u.fromLeftMm + u.widthMm / 2
+          const hexagon = u.topShape === 'Hexagon' && isWallType(glassOf(u))
+          const shelfHalf = (up: number) => (hexagon ? hexHalfWidthAt(u, up) : u.widthMm / 2)
           return (
             <g key={`u${k}`}>
-              <rect className={styles.unit} x={u.fromLeftMm} y={y(u.heightMm)} width={u.widthMm} height={u.heightMm} onPointerDown={() => setPiece(null)} />
-              {u.baseHeightMm > 0 && <line className={styles.base} x1={u.fromLeftMm} x2={end} y1={y(u.baseHeightMm)} y2={y(u.baseHeightMm)} />}
-              {u.glassHeightMm > 0 && (
-                <rect className={styles.glass} x={u.fromLeftMm + fs * 0.3} y={y(u.baseHeightMm + u.glassHeightMm)} width={Math.max(0, u.widthMm - fs * 0.6)} height={u.glassHeightMm} />
+              {hexagon
+                ? <path className={styles.unit} d={outlinePath(hexPoints(u.widthMm / 2, 0, u.heightMm), centre, yu)} onPointerDown={() => setPiece(null)} />
+                : <rect className={styles.unit} x={u.fromLeftMm} y={yu(u.heightMm)} width={u.widthMm} height={u.heightMm} onPointerDown={() => setPiece(null)} />}
+              {u.baseHeightMm > 0 && !hexagon && <line className={styles.base} x1={u.fromLeftMm} x2={end} y1={yu(u.baseHeightMm)} y2={yu(u.baseHeightMm)} />}
+              {u.glassHeightMm > 0 && !hexagon && (
+                <rect className={styles.glass} x={u.fromLeftMm + fs * 0.3} y={yu(u.baseHeightMm + u.glassHeightMm)} width={Math.max(0, u.widthMm - fs * 0.6)} height={u.glassHeightMm} />
               )}
               {u.shelfHeights.map((h) => (
-                <line key={h} className={styles.shelf} x1={u.fromLeftMm} x2={end} y1={y(u.baseHeightMm + h)} y2={y(u.baseHeightMm + h)} />
+                <line key={h} className={styles.shelf} x1={centre - shelfHalf(u.baseHeightMm + h)} x2={centre + shelfHalf(u.baseHeightMm + h)} y1={yu(u.baseHeightMm + h)} y2={yu(u.baseHeightMm + h)} />
               ))}
-              {archLines(u)}
-              <text className={styles.label} x={u.fromLeftMm + u.widthMm / 2} y={y(u.heightMm) - fs * 0.5} textAnchor="middle" textLength={label.length * fs * 0.55 > u.widthMm ? u.widthMm * 0.95 : undefined} lengthAdjust="spacingAndGlyphs">
+              {archLines(u, yu)}
+              <text className={styles.label} x={u.fromLeftMm + u.widthMm / 2} y={yu(u.heightMm) - fs * 0.5} textAnchor="middle" textLength={label.length * fs * 0.55 > u.widthMm ? u.widthMm * 0.95 : undefined} lengthAdjust="spacingAndGlyphs">
                 {label}
               </text>
-              {u.pillarAfterMm > 0 && <rect className={styles.pillar} x={end} y={y(u.heightMm)} width={u.pillarAfterMm} height={u.heightMm} />}
+              {u.pillarAfterMm > 0 && <rect className={styles.pillar} x={end} y={yu(u.heightMm)} width={u.pillarAfterMm} height={u.heightMm} />}
               {pieceRects(u, k)}
             </g>
           )

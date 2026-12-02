@@ -1355,6 +1355,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<int>("DepthMm")
                         .HasColumnType("int");
 
+                    b.Property<int?>("FromFloorMm")
+                        .HasColumnType("int");
+
                     b.Property<int>("FromLeftMm")
                         .HasColumnType("int");
 
@@ -1550,6 +1553,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<int>("DepthMm")
                         .HasColumnType("int");
 
+                    b.Property<int?>("FromFloorMm")
+                        .HasColumnType("int");
+
                     b.Property<int>("Glass")
                         .HasColumnType("int");
 
@@ -1574,6 +1580,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .IsRequired()
                         .HasMaxLength(7)
                         .HasColumnType("nvarchar(7)");
+
+                    b.Property<int>("Shape")
+                        .HasColumnType("int");
 
                     b.Property<string>("ShelfHeights")
                         .IsRequired()

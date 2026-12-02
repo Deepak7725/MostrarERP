@@ -237,6 +237,10 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
             unit.SetGlass(Enum.Parse<GlassStyle>(glass));
         }
 
+        var shape = request.Shape is { } s ? Enum.Parse<UnitTopShape>(s) : unit.Shape;
+        var typed = unit;
+        DomainRules.Apply(() => typed.SetStart(shape, request.FromFloorMm));
+
         unit.SetActive(request.IsActive);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ToDto(unit);
@@ -562,7 +566,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         t.Version);
 
     private static UnitTypeDto ToDto(UnitType u) => new(
-        u.Id, u.Name, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.PlanColour, u.IsActive, u.Version, u.Glass.ToString());
+        u.Id, u.Name, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.PlanColour, u.IsActive, u.Version, u.Glass.ToString(), u.Shape.ToString(), u.FromFloorMm);
 
     /// <summary>Palette colours picked anywhere in a shop design: shop surfaces, wall finishes and unit finishes (task D.4).</summary>
     private async Task<HashSet<long>> DesignColourIdsAsync(CancellationToken cancellationToken)

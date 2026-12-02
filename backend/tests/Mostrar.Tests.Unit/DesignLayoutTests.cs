@@ -75,4 +75,26 @@ public class DesignLayoutTests
         Assert.Null(Arch(Showcase, GlassStyle.Front, UnitTopShape.Flat));
         Assert.Null(Arch(open, GlassStyle.Box, UnitTopShape.RoundArch));
     }
+
+    // Task D.11: the same cases as the screen's scene.test.ts "shapes on the wall".
+    private static readonly UnitShape Box = new(600, 600, 300, 0, 0, [], 0, null, null, 1200);
+
+    [Fact]
+    public void Cut_out_holes_sit_in_the_opening()
+    {
+        Assert.Equal(new Point(282, 291), Hole(Box with { Shape = UnitTopShape.Circle }, GlassStyle.None)[0]);
+        Assert.Equal(new Point(282, 497.4), Hole(Box with { Shape = UnitTopShape.RoundedRectangle }, GlassStyle.None)[0]);
+        Assert.Equal(36, Hole(Box with { Shape = UnitTopShape.Pill }, GlassStyle.None).Count);
+        Assert.Empty(Hole(Box with { Shape = UnitTopShape.Circle }, GlassStyle.Box));
+        Assert.Empty(Hole(Box with { Shape = UnitTopShape.Hexagon }, GlassStyle.None));
+    }
+
+    [Fact]
+    public void Hanging_and_hexagon_levels()
+    {
+        Assert.Equal(1202, Levels(Box, GlassStyle.None)[0].Y);
+        var hexagon = Levels(Box with { Shape = UnitTopShape.Hexagon }, GlassStyle.None)[0];
+        Assert.Equal((-141d, 141d, 1218d), (hexagon.X0, hexagon.X1, hexagon.Y));
+        Assert.Equal(282, HexagonHalfWidthAt(Box, 300));
+    }
 }

@@ -169,6 +169,7 @@ export function unitFromValues(u: UnitValues): SceneUnit {
     boardColourId: id(u.boardColourId),
     placements: (u.placements ?? []).map((p) => ({ ...p, quantity: n(p.quantity) })),
     topShape: u.topShape ?? 'Flat',
+    fromFloorMm: u.onWall ? n(u.fromFloorMm) : null,
   }
 }
 
@@ -184,7 +185,7 @@ export function fromValues(v: SiteDesignValues): SceneShop {
       openings: (w.openings ?? []).map((o) => ({ type: o.type ?? 'Other', name: o.name || null, fromLeftMm: n(o.fromLeftMm), widthMm: n(o.widthMm), fromFloorMm: n(o.fromFloorMm), heightMm: o.heightMm ? n(o.heightMm) : null })),
       units: (w.units ?? []).map(unitFromValues),
     })),
-    freeUnits: (v.freeUnits ?? []).map(unitFromValues),
+    freeUnits: (v.freeUnits ?? []).map((u) => ({ ...unitFromValues(u), fromFloorMm: null })), // only wall units hang
     themeId: v.themeId ? Number(v.themeId) : null,
     floorColourId: v.floorColourId ?? null,
     ceilingColourId: v.ceilingColourId ?? null,

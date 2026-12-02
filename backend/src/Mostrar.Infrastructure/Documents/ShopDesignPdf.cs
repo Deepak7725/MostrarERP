@@ -325,7 +325,8 @@ internal static partial class ShopDesignPdf
         private string TypeName(long id) => Print.Options.PropTypes.FirstOrDefault(t => t.Id == id)?.Name ?? "Props";
 
         private static UnitShape Shape(ShopUnitDto u) =>
-            new(u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.ShelfHeights, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm);
+            new(u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.ShelfHeights, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
+                u.FromFloorMm ?? 0, Enum.Parse<UnitTopShape>(u.TopShape));
 
         public List<FreeRow> FreeRows() => FreeRowsRaw(Print.Design.FreeUnits, MaxLength);
 
@@ -409,32 +410,57 @@ internal static partial class ShopDesignPdf
             return svg.ToString();
         }
 
-        private void DrawUnit(SvgWriter svg, ShopUnitDto u, int left, Func<double, double> y, bool elevation)
+        private void DrawUnit(SvgWriter svg, ShopUnitDto u, int left, Func<double, double> floorY, bool elevation)
         {
             var fs = Fs;
             var (w, h, b) = (u.WidthMm, u.HeightMm, Math.Min(u.BaseHeightMm, u.HeightMm));
             var glass = GlassOf(u);
             var g = Math.Max(0, Math.Min(u.GlassHeightMm, h - b));
             var centre = left + (w / 2.0);
+            var shape = Shape(u);
+            var lift = shape.FromFloorMm;
+            double y(double up) => floorY(up + lift); // task D.11: a hanging unit is drawn that much higher
+            var hexagon = IsWallType(glass) && shape.Shape == UnitTopShape.Hexagon;
+            string Outline(IEnumerable<Point> points) =>
+                "M" + string.Join(" L", points.Select(p => $"{SvgWriter.N(centre + p.X)},{SvgWriter.N(y(p.Y))}")) + " Z";
 
-            svg.Rect(left, y(h), w, h, "#ffffff", Pdf.Ink, fs * 0.07);
-            if (b > 0)
+            if (hexagon)
             {
-                svg.Rect(left, y(b), w, b, Pdf.Sunken, Pdf.Ink, fs * 0.05);
+                svg.Path(Outline(Hexagon(w / 2.0, 0, h)), "#ffffff", Pdf.Ink, fs * 0.07);
             }
-
-            if (g > 0)
+            else
             {
-                var inset = IsWallType(glass) ? Panel : Glass;
-                svg.Rect(left + inset, y(b + g), w - (2 * inset), g, GlassFill, GlassLine, fs * 0.03);
+                svg.Rect(left, y(h), w, h, "#ffffff", Pdf.Ink, fs * 0.07);
+                if (b > 0)
+                {
+                    svg.Rect(left, y(b), w, b, Pdf.Sunken, Pdf.Ink, fs * 0.05);
+                }
+
+                if (g > 0)
+                {
+                    var inset = IsWallType(glass) ? Panel : Glass;
+                    svg.Rect(left + inset, y(b + g), w - (2 * inset), g, GlassFill, GlassLine, fs * 0.03);
+                }
             }
 
             foreach (var s in u.ShelfHeights.Where(s => s > 0 && b + s < h))
             {
-                svg.Line(left, y(b + s), left + w, y(b + s), Pdf.Ink2, fs * 0.04, dashed: true);
+                var half = hexagon ? HexagonHalfWidthAt(shape, b + s) : w / 2.0;
+                svg.Line(centre - half, y(b + s), centre + half, y(b + s), Pdf.Ink2, fs * 0.04, dashed: true);
             }
 
-            var shape = Shape(u);
+            if (hexagon)
+            {
+                svg.Path(Outline(HexagonInner(shape)), "none", Pdf.GoldLine, ArchTrim);
+            }
+            else if (Hole(shape, glass) is { Count: > 0 } hole && Opening(shape, glass) is { } o)
+            {
+                // Task D.11: the front panel around the hole filled, gold trim along the hole.
+                var frame = $"M{SvgWriter.N(centre + o.X0)},{SvgWriter.N(y(o.Y0))} L{SvgWriter.N(centre + o.X1)},{SvgWriter.N(y(o.Y0))} L{SvgWriter.N(centre + o.X1)},{SvgWriter.N(y(o.Y1))} L{SvgWriter.N(centre + o.X0)},{SvgWriter.N(y(o.Y1))} Z ";
+                svg.Path(frame + Outline(hole), Pdf.Line, "none", 0, evenOdd: true);
+                svg.Path(Outline(hole), "none", Pdf.GoldLine, ArchTrim);
+            }
+
             if (Arch(shape, glass, Enum.Parse<UnitTopShape>(u.TopShape)) is { } arch)
             {
                 // Corners above the curve filled, gold trim along it (task D.10).
@@ -496,14 +522,14 @@ internal static partial class ShopDesignPdf
             }).OrderBy(q => q.Z).ToList();
             foreach (var q in pieces)
             {
-                svg.Rect(centre + q.X - (q.W / 2.0), y(q.Y + q.H), q.W, q.H, "#ffffff", Pdf.Ink2, fs * 0.035);
+                svg.Rect(centre + q.X - (q.W / 2.0), floorY(q.Y + q.H), q.W, q.H, "#ffffff", Pdf.Ink2, fs * 0.035); // level heights already include the lift
             }
 
-            svg.Text(centre, y(pieces.Select(q => q.Y + q.H).Append(h).Max()) - (fs * 0.6), code, Pdf.Gold, Fit(fs * 1.05, code, w), bold: true, mono: true);
+            svg.Text(centre, floorY(pieces.Select(q => q.Y + q.H).Append(h + lift).Max()) - (fs * 0.6), code, Pdf.Gold, Fit(fs * 1.05, code, w), bold: true, mono: true);
             var lines = PropLabel(u);
             for (var i = 0; i < lines.Count; i++)
             {
-                svg.Text(centre, y(0) + (fs * (1.3 + (i * 1.1))), lines[i], i == 0 ? Pdf.Ink : Pdf.Ink2, Fit(fs * 0.8, lines[i], w + u.PillarAfterMm), bold: i == 0);
+                svg.Text(centre, floorY(0) + (fs * (1.3 + (i * 1.1))), lines[i], i == 0 ? Pdf.Ink : Pdf.Ink2, Fit(fs * 0.8, lines[i], w + u.PillarAfterMm), bold: i == 0);
             }
         }
 
@@ -742,8 +768,8 @@ internal static partial class ShopDesignPdf
         public void Line(double x1, double y1, double x2, double y2, string stroke, double width, bool dashed = false) =>
             sb.Append(CultureInfo.InvariantCulture, $"<line x1='{N(x1)}' y1='{N(y1)}' x2='{N(x2)}' y2='{N(y2)}' stroke='{stroke}' stroke-width='{N(width)}'{Dash(dashed)}/>");
 
-        public void Path(string d, string fill, string stroke, double width) =>
-            sb.Append(CultureInfo.InvariantCulture, $"<path d='{d}' fill='{fill}' stroke='{stroke}' stroke-width='{N(width)}'/>");
+        public void Path(string d, string fill, string stroke, double width, bool evenOdd = false) =>
+            sb.Append(CultureInfo.InvariantCulture, $"<path d='{d}' fill='{fill}'{(evenOdd ? " fill-rule='evenodd'" : string.Empty)} stroke='{stroke}' stroke-width='{N(width)}'/>");
 
         public void Polygon(IEnumerable<Point> points, string fill, string? stroke = null, double width = 0, double opacity = 1) =>
             sb.Append(CultureInfo.InvariantCulture,

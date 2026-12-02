@@ -235,6 +235,16 @@ public class ShopDesignsTests(DatabasesFixture databases)
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { FreeUnits = [c12 with { TopShape = "Gothic" }] }),
             "freeUnits[0].topShape");
 
+        // Task D.11: a wall unit hangs as a hexagon; a counter stays on the floor; From floor past 20,000 mm is a field error.
+        var hung = Save(created).Walls.ToList();
+        hung[0] = hung[0] with { Units = [.. hung[0].Units!.Select((u, i) => i == 2 ? u with { TopShape = "Hexagon", FromFloorMm = 1500 } : u)] };
+        var saved = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}",
+            Save(created) with { Walls = hung, FreeUnits = [Save(created).FreeUnits![0] with { FromFloorMm = 900 }] });
+        Assert.Equal(("Hexagon", (int?)1500, (int?)null), (saved.Walls[0].Units[2].TopShape, saved.Walls[0].Units[2].FromFloorMm, saved.FreeUnits[0].FromFloorMm));
+        created = saved;
+        hung[0] = hung[0] with { Units = [.. Save(created).Walls[0].Units!.Select((u, i) => i == 2 ? u with { FromFloorMm = 20_001 } : u)] };
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { Walls = hung }), "walls[0].units[2].fromFloorMm");
+
         // Field errors beside the unit: boards without a size, shelves out of order.
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { FreeUnits = [c12 with { BoardLengthMm = null }] }),
             "freeUnits[0].boardLengthMm");

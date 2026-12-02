@@ -1022,7 +1022,7 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 - Removing a wall that has units asks first, and removes its units too.
 - **New revision** copies the units as well, with their backdrop and colours.
 
-**Arched showcases.** A wall showcase can have an arched top. Open the unit with the pencil and pick a **Top shape**:
+**Arched showcases.** A wall showcase can have an arched top. Open the unit with the pencil and pick a **Shape**:
 
 - **Flat**: the normal straight top.
 - **Round arch**: a half circle across the unit.
@@ -1041,6 +1041,19 @@ The arch always stays above the top shelf and the glass. On a tall unit with a h
 The printed **Wall elevation** draws the arches too:
 
 ![Arches on the printed wall elevation](images/site-designs-28-arch-pdf.jpg)
+
+**More shapes and units hung on the wall.** The Shape box has four more choices for wall units:
+
+- **Rounded rectangle**: a front panel with a rectangular opening whose corners are rounded.
+- **Pill**: an opening with fully round ends.
+- **Circle**: a round opening.
+- **Hexagon**: a six-sided box, for a honeycomb wall.
+
+The opening gets a thin trim in the **pillar colour**, the same as arches. Props stand on the levels inside the shape. In a hexagon each shelf is only as wide as the box at that height.
+
+To hang a unit on the wall with nothing under it, tick **On the wall** in the unit box and type **From floor**: how high the bottom of the unit is above the floor. This lets you build rows of boxes one above the other, or niches above a counter. Two units on the same wall only show the "Overlaps another unit" warning when they also overlap in height. Counters and islands always stand on the floor.
+
+In **Settings → Design library → Unit types**, a unit type can carry a starting **Shape** and **On the wall / From floor**, so new units of that type start that way.
 
 The design page lists all units with their sizes, pillars and boards:
 
