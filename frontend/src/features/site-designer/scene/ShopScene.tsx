@@ -344,9 +344,13 @@ function useShape(u: SceneUnitShape, glass: GlassStyle) {
     if (isWallType(glass) && u.topShape === 'Hexagon' && u.widthMm > 2 * PANEL && u.heightMm > 2 * PANEL) {
       const outer = hexPoints(u.widthMm / 2, 0, u.heightMm)
       const inner = hexInner(u)
+      const hexBack = new ExtrudeGeometry(toShape(inner), { ...flat, depth: PANEL })
+      // Extrude UVs are in mm; spread the backdrop picture once over the unit's width and height instead.
+      const [pos, uv] = [hexBack.getAttribute('position'), hexBack.getAttribute('uv')]
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / u.widthMm + 0.5, pos.getY(i) / u.heightMm)
       return {
         hexBody: new ExtrudeGeometry(toShape(outer, [...inner].reverse()), { ...flat, depth: u.depthMm }),
-        hexBack: new ExtrudeGeometry(toShape(inner), { ...flat, depth: PANEL }),
+        hexBack,
         hexGlass: new ExtrudeGeometry(toShape(inner), { ...flat, depth: GLASS }),
         trim: new ExtrudeGeometry(toShape(inner, [...inset(inner, ARCH_TRIM)].reverse()), { ...flat, depth: TRIM_DEPTH }),
       }

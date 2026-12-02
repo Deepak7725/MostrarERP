@@ -1053,7 +1053,17 @@ The opening gets a thin trim in the **pillar colour**, the same as arches. Props
 
 To hang a unit on the wall with nothing under it, tick **On the wall** in the unit box and type **From floor**: how high the bottom of the unit is above the floor. This lets you build rows of boxes one above the other, or niches above a counter. Two units on the same wall only show the "Overlaps another unit" warning when they also overlap in height. Counters and islands always stand on the floor.
 
-In **Settings → Design library → Unit types**, a unit type can carry a starting **Shape** and **On the wall / From floor**, so new units of that type start that way.
+In **Settings → Design library → Unit types**, a unit type can carry a starting **Shape** and **On the wall / From floor**, so new units of that type start that way. The **Hexagon box** type (500 × 430 × 300 mm, hung 1,500 mm up) is ready for honeycomb walls.
+
+![Shape and On the wall in the unit box](images/site-designs-33-shape-on-wall.jpg)
+
+![Rounded, circle and pill niches and a hexagon wall in 3D (SD/0007)](images/site-designs-31-shapes-3d.jpg)
+
+![The same wall on the Elevation view](images/site-designs-32-shapes-elevation.jpg)
+
+![The printed wall elevation](images/site-designs-34-shapes-pdf.jpg)
+
+Good to know: props spread across the whole shelf, so in a circle the pieces at the ends can poke past the round edge (use fewer pieces). Boxes stacked in rows can have their labels and sizes overlap on the elevation.
 
 The design page lists all units with their sizes, pillars and boards:
 
