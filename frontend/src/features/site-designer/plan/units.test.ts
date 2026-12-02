@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { codeLetter, fillWall, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
+import { codeLetter, fillWall, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
 
 describe('Fill wall (task D.3)', () => {
   it('fills CMR wall A with 12 units of 1490 and 42 mm pillars, 418 mm left over', () => {
@@ -30,6 +30,17 @@ describe('Fill wall (task D.3)', () => {
     expect(w[2]).toEqual(['Runs 200 mm past the end of the wall.'])
   })
 
+  it('warns about an opening only when the unit is at its height', () => {
+    const door = { fromLeftMm: 1000, widthMm: 2000, fromFloorMm: 0, heightMm: 2400, name: 'Door' }
+    const window = { fromLeftMm: 1000, widthMm: 2000, fromFloorMm: 600, heightMm: null, name: 'Window' } // no height = to the ceiling
+    const w = wallUnitWarnings(4000, [door], [
+      { fromLeftMm: 1200, widthMm: 500, pillarAfterMm: 0, heightMm: 430, fromFloorMm: 2400 },
+      { fromLeftMm: 1800, widthMm: 500, pillarAfterMm: 0, heightMm: 430, fromFloorMm: 2000 },
+    ])
+    expect(w).toEqual([[], ['Covers Door.']])
+    expect(wallUnitWarnings(4000, [window], [{ fromLeftMm: 1200, widthMm: 500, pillarAfterMm: 0, heightMm: 430, fromFloorMm: 3500 }])).toEqual([['Covers Window.']])
+  })
+
   it('does not warn about boxes in rows one above the other (task D.11)', () => {
     const w = wallUnitWarnings(3000, [], [
       { fromLeftMm: 0, widthMm: 600, pillarAfterMm: 0, heightMm: 600, fromFloorMm: 900 },
@@ -43,6 +54,20 @@ describe('Fill wall (task D.3)', () => {
     expect(w[2]).toEqual(['Overlaps another unit.'])
     expect(w[3]).toEqual([])
     expect(w[4]).toEqual([])
+  })
+
+  it('moves only the same-height row, and only when a unit gets wider, not when it is moved', () => {
+    const row = [
+      { fromLeftMm: 0, widthMm: 500, pillarAfterMm: 0, heightMm: 430, fromFloorMm: 3650 },
+      { fromLeftMm: 500, widthMm: 500, pillarAfterMm: 0, heightMm: 430, fromFloorMm: 3650 },
+      { fromLeftMm: 600, widthMm: 600, pillarAfterMm: 0, heightMm: 1300, fromFloorMm: 1000 },
+    ]
+    // The first box widened from 500 to 600: the box beside it moves, the pill below does not.
+    const wider = rowAfterEdit([{ ...row[0]!, widthMm: 600 }, row[1]!, row[2]!], 0, { from: 0, end: 500, pillar: 0 }, 14000)
+    expect(wider.map((u) => u.fromLeftMm)).toEqual([0, 600, 600])
+    // A new unit added at 1,000 and moved to 5,000 pushes nothing (it used to move every unit after 1,000 by 4,000).
+    const added = [...row, { fromLeftMm: 5000, widthMm: 600, pillarAfterMm: 0, heightMm: 430, fromFloorMm: 3650 }]
+    expect(rowAfterEdit(added, 3, { from: 1000, end: 1600, pillar: 0 }, 14000)).toBe(added)
   })
 
   it('moves the rest of the row when a unit gets wider', () => {

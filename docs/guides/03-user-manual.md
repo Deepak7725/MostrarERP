@@ -1009,7 +1009,7 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 
 - **Fill wall** (one button per wall) splits the wall into equal units. Pick the **unit type** (it starts with the type chosen beside **Add unit** under that wall), a **name** (for example *Vessels*), the **unit width** and the **pillar** between units (starts at 42 mm). The box shows at once how many units fit and the mm **left over**. Each free stretch between openings (an entrance, a waiting area) is filled on its own. There is no pillar at the ends of a stretch.
 - Example: wall A of 18,760 mm with 1,490 mm units and 42 mm pillars gives **12 units and 418 mm left over**.
-- The left-over stays on screen under the wall. To use it up, open a unit and make it wider (for example the last one 1,908 mm). When you change a unit's width or pillar, the units after it in the same stretch move along with it.
+- The left-over stays on screen under the wall. To use it up, open a unit and make it wider (for example the last one 1,908 mm). When you change a unit's width or pillar, the units after it in the same stretch and at the same height move along with it. Moving a unit (changing its From left) moves only that unit.
 - Tapping **Fill wall** again on a wall that has units asks **"Replace the 12 units on wall A?"** first.
 
 ![Fill wall](images/site-designs-5-fill-wall.jpg)
@@ -1018,7 +1018,7 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 - The **pencil** opens a unit: name, code, type, width, height, depth, base height, glass height (0 = no glass), shelf heights (from the top of the base, for example *400, 800*), mm from the left end of the wall, pillar after it, and **boards** (how many and their size, for example 2 boards of 572 × 559 mm). The starting sizes come from the unit type in the Design library. The bin removes the unit.
 - **Codes** are suggested as you add units: the first letter of the unit type (W for Wall showcase, N for Niche, C for Counter…) and the next number. Change or clear them as you like.
 - **Free-standing** units (counters, islands): pick the type and tap **Add free-standing unit**. It starts in the middle of the room. **Drag it on the plan** (it moves in 10 mm steps), or type **X** and **Y** (mm from the start of the first wall: X along the first wall, Y into the room) and the **Angle**. The turn buttons turn it 15° at a time.
-- A unit that overlaps another unit, covers an opening or runs past the end of its wall gets a **red outline** on the plan and a red line under it. It is only a warning: you can still save.
+- A unit that overlaps another unit, covers an opening (at the same height: a unit hung above a door or window is fine) or runs past the end of its wall gets a **red outline** on the plan and a red line under it. It is only a warning: you can still save.
 - Removing a wall that has units asks first, and removes its units too.
 - **New revision** copies the units as well, with their backdrop and colours.
 

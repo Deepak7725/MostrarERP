@@ -21,14 +21,16 @@ export interface WallUnit {
   fromFloorMm?: number | null
 }
 
-/** Bottom and top of a unit in mm from the floor (task D.11: a hanging unit starts at its From floor). */
-const rise = (u: { heightMm?: number; fromFloorMm?: number | null }) => {
+type Rise = { heightMm?: number | null; fromFloorMm?: number | null }
+
+/** Bottom and top in mm from the floor (task D.11: a hanging unit starts at its From floor; no height = up to the ceiling). */
+const rise = (u: Rise) => {
   const bottom = u.fromFloorMm ?? 0
   return [bottom, bottom + (u.heightMm ?? Infinity)] as const
 }
 
 /** True when two units share some height (task D.11: boxes in rows one above the other do not overlap). */
-export function heightsOverlap(a: { heightMm?: number; fromFloorMm?: number | null }, b: { heightMm?: number; fromFloorMm?: number | null }): boolean {
+export function heightsOverlap(a: Rise, b: Rise): boolean {
   const [[a0, a1], [b0, b1]] = [rise(a), rise(b)]
   return a0 < b1 && b0 < a1
 }
@@ -80,13 +82,15 @@ export function leftovers(lengthMm: number, openings: { fromLeftMm: number; widt
   })
 }
 
-/** Problems with one wall unit: past the wall end, over an opening, overlapping another unit on the same wall. */
-export function wallUnitWarnings(lengthMm: number, openings: { fromLeftMm: number; widthMm: number; name?: string | null; type?: string }[], units: WallUnit[]): string[][] {
+type WallOpening = { fromLeftMm: number; widthMm: number; name?: string | null; type?: string } & Rise
+
+/** Problems with one wall unit: past the wall end, over an opening, overlapping another unit on the same wall (both by height too). */
+export function wallUnitWarnings(lengthMm: number, openings: WallOpening[], units: WallUnit[]): string[][] {
   return units.map((u, i) => {
     const end = u.fromLeftMm + u.widthMm
     const out: string[] = []
     if (end > lengthMm) out.push(`Runs ${mm(end - lengthMm)} past the end of the wall.`)
-    const hit = openings.find((o) => u.fromLeftMm < o.fromLeftMm + o.widthMm && o.fromLeftMm < end)
+    const hit = openings.find((o) => u.fromLeftMm < o.fromLeftMm + o.widthMm && o.fromLeftMm < end && heightsOverlap(u, o))
     if (hit) out.push(`Covers ${hit.name || hit.type || 'an opening'}.`)
     if (units.some((v, j) => j !== i && u.fromLeftMm < v.fromLeftMm + v.widthMm && v.fromLeftMm < end && heightsOverlap(u, v))) out.push('Overlaps another unit.')
     return out
@@ -100,6 +104,20 @@ export function wallUnitWarnings(lengthMm: number, openings: { fromLeftMm: numbe
 export function shiftAfter<T extends WallUnit>(units: T[], index: number, oldEndMm: number, deltaMm: number, stretchEndMm: number): T[] {
   if (deltaMm === 0) return units
   return units.map((u, i) => (i !== index && u.fromLeftMm >= oldEndMm && u.fromLeftMm < stretchEndMm ? { ...u, fromLeftMm: Math.max(0, u.fromLeftMm + deltaMm) } : u))
+}
+
+/** A wall unit's place when its edit box opened, in mm. */
+export type UnitBefore = { from: number; end: number; pillar: number }
+
+/**
+ * After the edit box closes: when unit `index` got wider or narrower (or its pillar changed), the units after it in its row
+ * move along. A unit that was moved (From left changed) pushes nothing, and only units at its height are its row.
+ */
+export function rowAfterEdit<T extends WallUnit>(units: T[], index: number, before: UnitBefore, stretchEndMm: number): T[] {
+  const u = units[index]!
+  if (u.fromLeftMm !== before.from) return units
+  const delta = u.widthMm + u.pillarAfterMm - (before.end - before.from + before.pillar)
+  return shiftAfter(units, index, before.end + before.pillar, delta, stretchEndMm).map((m, k) => (heightsOverlap(u, m) ? m : units[k]!))
 }
 
 /** The code letter of a unit type: the first letter of its name (Wall showcase → W, Counter → C). */
@@ -151,7 +169,7 @@ export function shapesOverlap(p: Point[], q: Point[]): boolean {
 interface ShapeWall {
   lengthMm: number
   cornerDegrees: number
-  openings: { fromLeftMm: number; widthMm: number; name?: string | null; type?: string }[]
+  openings: WallOpening[]
   units: (WallUnit & { depthMm: number })[]
 }
 

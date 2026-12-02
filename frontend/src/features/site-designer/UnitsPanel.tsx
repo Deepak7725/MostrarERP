@@ -6,7 +6,7 @@ import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { mm, tracePlan } from './plan/plan'
 import { LengthField, LengthInput, ShelfField } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
-import { codeLetter, fillWall, freeStretches, leftovers, nextCode, shiftAfter, snap, turn, TURN_STEP } from './plan/units'
+import { codeLetter, fillWall, freeStretches, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, type UnitBefore } from './plan/units'
 import { TOP_SHAPE_NAMES, TOP_SHAPES, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
 import { isWallType } from './scene/geometry'
@@ -130,14 +130,13 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes }: 
     units.append(newUnit(type, nextCode(codeLetter(type.name), usedCodes()), { fromLeftMm: from }))
   }
 
-  // Width or pillar changed in the dialog: the rest of the row in that stretch moves along.
-  const closeEditor = (before: { end: number; pillar: number } | null) => {
+  // Width or pillar changed in the dialog: the rest of the row in that stretch moves along (rowAfterEdit).
+  const closeEditor = (before: UnitBefore | null) => {
     if (editing !== null && before) {
       const all = form.getValues(`walls.${i}.units`)
       const u = numeric(all[editing]!)
-      const delta = u.fromLeftMm + u.widthMm + u.pillarAfterMm - (before.end + before.pillar)
       const stretch = freeStretches(length, openings).find((s) => u.fromLeftMm >= s.start && u.fromLeftMm < s.end)
-      const moved = shiftAfter(all.map(numeric), editing, before.end + before.pillar, delta, stretch?.end ?? length)
+      const moved = rowAfterEdit(all.map(numeric), editing, before, stretch?.end ?? length)
       moved.forEach((m, k) => {
         if (m.fromLeftMm !== Number(all[k]!.fromLeftMm)) form.setValue(`walls.${i}.units.${k}.fromLeftMm`, m.fromLeftMm, { shouldDirty: true })
       })
@@ -294,12 +293,12 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
   unitTypes: UnitTypeOption[]
   library: Library
   free?: boolean
-  onClose: (before: { end: number; pillar: number } | null) => void
+  onClose: (before: UnitBefore | null) => void
 }) {
   const p = path as `freeUnits.${number}`
   const [before] = useState(() => {
     const u = numeric(form.getValues(p))
-    return free ? null : { end: u.fromLeftMm + u.widthMm, pillar: u.pillarAfterMm }
+    return free ? null : { from: u.fromLeftMm, end: u.fromLeftMm + u.widthMm, pillar: u.pillarAfterMm }
   })
   const unit = useWatch({ control: form.control, name: p })
   const errors = (path.startsWith('walls')

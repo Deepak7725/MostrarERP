@@ -156,7 +156,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
     name: w.name ?? '',
     lengthMm: Number(w.lengthMm) || 0,
     cornerDegrees: Number(w.cornerDegrees) || 90,
-    openings: (w.openings ?? []).map((o) => ({ type: o.type ?? '', name: o.name || null, fromLeftMm: Number(o.fromLeftMm) || 0, widthMm: Number(o.widthMm) || 0 })),
+    openings: (w.openings ?? []).map((o) => ({ type: o.type ?? '', name: o.name || null, fromLeftMm: Number(o.fromLeftMm) || 0, widthMm: Number(o.widthMm) || 0, fromFloorMm: Number(o.fromFloorMm) || 0, heightMm: Number(o.heightMm) || null })),
   }))
   const wallUnits = (watched ?? []).map((w) => (w.units ?? []).map(numeric))
   const freeUnits = (watchedFree ?? []).map(numeric)
