@@ -151,6 +151,7 @@ export interface QuotationChargeInput {
   name: string
   amount: number
   taxRateId: number | null
+  hsnCodeId: number | null
 }
 
 export interface QuotationInput {
@@ -194,7 +195,7 @@ export interface QuotationOptions {
   defaultTerms: string | null
   sellerStateCode: string | null
   /** The Design library's extra charges (task D.1): a % is of the items' taxable value. */
-  extraCharges: { id: number; name: string; defaultAmount: number | null; defaultPercent: number | null; taxRateId: number }[]
+  extraCharges: { id: number; name: string; defaultAmount: number | null; defaultPercent: number | null; taxRateId: number; hsnCodeId: number | null }[]
 }
 
 export interface QuotationListQuery {

@@ -356,6 +356,12 @@ function QuotationForm({ quotation, party, options, onChangeParty }: {
                           {active(options.taxRates, values.charges?.[i]?.taxRateId ?? '').map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                         </Select>
                       </Field>
+                      <Field label="HSN/SAC">
+                        <Select {...form.register(`charges.${i}.hsnCodeId`)}>
+                          <option value="">None</option>
+                          {active(options.hsnCodes, values.charges?.[i]?.hsnCodeId ?? '').map((h) => <option key={h.id} value={h.id}>{h.code} · {h.description}</option>)}
+                        </Select>
+                      </Field>
                       <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove charge ${i + 1}`} onClick={() => charges.remove(i)} />
                     </div>
                   ))}
@@ -368,7 +374,7 @@ function QuotationForm({ quotation, party, options, onChangeParty }: {
                           const picked = options.extraCharges.find((c) => String(c.id) === ev.target.value)
                           if (!picked) return
                           const itemsTaxable = (preview.data?.lines ?? []).reduce((sum, l) => sum + l.taxable, 0)
-                          charges.append({ name: picked.name, amount: String(chargeAmount(picked, itemsTaxable)), taxRateId: String(picked.taxRateId) })
+                          charges.append({ name: picked.name, amount: String(chargeAmount(picked, itemsTaxable)), taxRateId: String(picked.taxRateId), hsnCodeId: picked.hsnCodeId ? String(picked.hsnCodeId) : '' })
                         }}
                       >
                         <option value="">Add from list…</option>

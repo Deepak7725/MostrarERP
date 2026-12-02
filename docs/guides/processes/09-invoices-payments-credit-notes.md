@@ -7,7 +7,7 @@
 ```
 Order ─► Make invoice (Draft) ─► check quantities and HSN ─► Raise (INV number, advance taken off)
       ─► Receive payment ─► Part paid ─► Paid
-      ─► Credit note (goods back, price correction)      Extra money ─► Customer credit ─► Use credit
+      ─► Credit note (goods back, price correction)      Part payment left unset ─► Customer credit ─► Use credit
 ```
 
 ---
@@ -56,7 +56,7 @@ The invoice shows the HSN summary, CGST/SGST or IGST, amount in words, the advan
 1. Open the **customer** (or the invoice) and click **Receive payment**.
 2. Type the **Amount**, **Date**, **Paid by**, **Bank account** and **Reference**.
 3. Under **Set against invoices**, type how much goes to each open invoice (oldest first is usual).
-4. Click **Save receipt**. Money not set against an invoice is kept as **customer credit** (the box says so before you save).
+4. Click **Save receipt**. An amount above what the customer owes on all their invoices is refused. Money below that which is not set against an invoice is kept as **customer credit** (the box says so before you save).
 
 ![Receive payment](../images/proc09-7-receive.jpg)
 

@@ -58,6 +58,8 @@ public class CollectionsTests(DatabasesFixture databases)
         // Over-allocation is blocked: more than an invoice's balance, or more than the amount received.
         Assert.Equal(HttpStatusCode.BadRequest, await PayStatusAsync(accounts, Pay(customer.Id, cash, 50000m, (inv1.Id, 40000.01m))));
         Assert.Equal(HttpStatusCode.BadRequest, await PayStatusAsync(accounts, Pay(customer.Id, cash, 1000m, (inv1.Id, 2000m))));
+        // No overpayment: more than the ₹88,380 owed is refused, even with nothing set against an invoice.
+        Assert.Equal(HttpStatusCode.BadRequest, await PayStatusAsync(accounts, Pay(customer.Id, cash, 88380.01m)));
         Assert.Equal(HttpStatusCode.Forbidden, await PayStatusAsync(sales, Pay(customer.Id, cash, 1000m, (inv1.Id, 1000m))));
 
         // ₹50,000: 40,000 clears invoice 1, 5,000 on invoice 2, the rest 5,000 is customer credit.

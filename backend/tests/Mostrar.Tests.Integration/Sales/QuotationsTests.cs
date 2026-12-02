@@ -47,8 +47,11 @@ public class QuotationsTests(DatabasesFixture databases)
         // A product line at 6% (rate from the catalogue, even if the request says otherwise), a typed line and a charge.
         var created = await SendAsync<QuotationDto>(sales, HttpMethod.Post, "/api/quotations", Request(s, null, lead.Id, "33",
             [ProductLine(bust.Variants[0].Id, 4, 6m) with { Rate = 1m }, TypedLine(s, "Counter set", 1, 10000m, 0m)],
-            [new SaveQuotationChargeRequest("Transport", 1000m, s.Gst)]));
+            [new SaveQuotationChargeRequest("Transport", 1000m, s.Gst, s.Hsn)]));
         Assert.Equal("QT/0001", created.Number);
+        Assert.Equal("9403", created.Charges[0].HsnCode); // a charge keeps its HSN/SAC (task 5.7)
+        Assert.Equal(HttpStatusCode.BadRequest, (await sales.PostAsJsonAsync(Uri("/api/quotations"), Request(s, null, lead.Id, "33",
+            [TypedLine(s, "Counter set", 1, 10000m, 0m)], [new SaveQuotationChargeRequest("Transport", 1000m, s.Gst, 999999)]))).StatusCode);
         Assert.Equal(1, created.VersionNumber);
         Assert.Equal("Draft", created.Status);
         Assert.Equal(Today.AddDays(15), created.ValidTill);

@@ -169,7 +169,7 @@ public sealed record SaveQuotationLineRequest(
     bool FromDesign = false);
 
 /// <summary>Transport, installation, packing…: a name, an amount and its own GST rate. Never discounted.</summary>
-public sealed record SaveQuotationChargeRequest(string? Name, decimal Amount, long? TaxRateId);
+public sealed record SaveQuotationChargeRequest(string? Name, decimal Amount, long? TaxRateId, long? HsnCodeId = null);
 
 /// <summary>
 /// Add or edit a Draft. <see cref="CustomerId"/> or <see cref="LeadId"/> is read only when adding (a quotation keeps its
@@ -217,7 +217,7 @@ public sealed record QuotationOptionsDto(
     IReadOnlyList<ExtraChargeOptionDto> ExtraCharges);
 
 /// <summary>A charge from the Design library list (task D.1): a % is of the items' taxable value, worked out by the editor.</summary>
-public sealed record ExtraChargeOptionDto(long Id, string Name, decimal? DefaultAmount, decimal? DefaultPercent, long TaxRateId);
+public sealed record ExtraChargeOptionDto(long Id, string Name, decimal? DefaultAmount, decimal? DefaultPercent, long TaxRateId, long? HsnCodeId);
 
 public sealed record TaxRateOptionDto(long Id, string Name, decimal RatePercent, bool IsActive);
 

@@ -12,7 +12,7 @@ describe('splitOldestFirst', () => {
     expect(splitOldestFirst(50000, [inv(1, 40000), inv(2, 48380)], 2)).toEqual({ 2: 48380, 1: 1620 })
   })
 
-  it('leaves the rest unset when the amount is more than owed (it becomes credit)', () => {
+  it('leaves the rest unset when the amount is more than owed', () => {
     expect(splitOldestFirst(100.55, [inv(1, 0.25), inv(2, 50.1)])).toEqual({ 1: 0.25, 2: 50.1 })
   })
 })

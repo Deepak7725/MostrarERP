@@ -42,6 +42,7 @@ export const chargeSchema = z.object({
   name: z.string().trim().min(1, 'Enter the name, like Transport.').max(500, 'Use at most 500 characters.'),
   amount: z.string().trim().refine((v) => money.test(v), 'Enter the amount.'),
   taxRateId: z.string().min(1, 'Choose the GST rate.'),
+  hsnCodeId: z.string(),
 })
 
 export const quotationSchema = z.object({
@@ -64,7 +65,7 @@ export const newTypedLine = (): LineValues => ({
   quantity: '1', unitId: '', rate: '', discount: '', taxRateId: '', hsnCodeId: '',
 })
 
-export const newCharge = (): ChargeValues => ({ name: '', amount: '', taxRateId: '' })
+export const newCharge = (): ChargeValues => ({ name: '', amount: '', taxRateId: '', hsnCodeId: '' })
 
 const id = (v: number | null | undefined) => (v == null ? '' : String(v))
 const num = (v: string) => (v.trim() === '' ? null : Number(v))
@@ -106,7 +107,7 @@ export function toValues(
       hsnCodeId: id(hsnCodes.find((h) => h.code === l.hsnCode)?.id),
       fromDesign: l.fromDesign,
     })),
-    charges: q.charges.map((c) => ({ name: c.description, amount: String(c.rate), taxRateId: id(c.taxRateId) })),
+    charges: q.charges.map((c) => ({ name: c.description, amount: String(c.rate), taxRateId: id(c.taxRateId), hsnCodeId: id(hsnCodes.find((h) => h.code === c.hsnCode)?.id) })),
   }
 }
 
@@ -127,7 +128,7 @@ export function toLineInputs(lines: LineValues[]): QuotationLineInput[] {
 }
 
 export const toChargeInputs = (charges: ChargeValues[]): QuotationChargeInput[] =>
-  charges.map((c) => ({ name: c.name.trim(), amount: Number(c.amount), taxRateId: num(c.taxRateId) }))
+  charges.map((c) => ({ name: c.name.trim(), amount: Number(c.amount), taxRateId: num(c.taxRateId), hsnCodeId: num(c.hsnCodeId) }))
 
 export function toInput(v: QuotationValues, party: { customerId: number | null; leadId: number | null }, version: number | null): QuotationInput {
   return {

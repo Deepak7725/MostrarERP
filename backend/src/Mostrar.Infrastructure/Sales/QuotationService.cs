@@ -189,7 +189,7 @@ internal sealed class QuotationService(
     {
         await Design.DesignLibraryDefaults.EnsureAsync(db, cancellationToken).ConfigureAwait(false);
         return await db.ExtraCharges.AsNoTracking().Where(c => c.IsActive).OrderBy(c => c.Name)
-            .Select(c => new ExtraChargeOptionDto(c.Id, c.Name, c.DefaultAmount, c.DefaultPercent, c.TaxRateId))
+            .Select(c => new ExtraChargeOptionDto(c.Id, c.Name, c.DefaultAmount, c.DefaultPercent, c.TaxRateId, c.HsnCodeId))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -764,7 +764,15 @@ internal sealed class QuotationService(
         for (var i = 0; i < charges.Count; i++)
         {
             var c = charges[i];
-            drafts.Add(new Draft(true, null, (c.Name ?? string.Empty).Trim(), null, null, null, null, 1, c.Amount, 0, c.TaxRateId!.Value,
+            string? chargeCode = null;
+            if (c.HsnCodeId is { } chargeHsn)
+            {
+                chargeCode = hsn.TryGetValue(chargeHsn, out var h) && (h.IsActive || keepHsn.Contains(h.Code))
+                    ? h.Code
+                    : throw new InputValidationException($"charges[{i}].hsnCodeId", "Choose an HSN/SAC code from the list.");
+            }
+
+            drafts.Add(new Draft(true, null, (c.Name ?? string.Empty).Trim(), null, null, null, chargeCode, 1, c.Amount, 0, c.TaxRateId!.Value,
                 Rate(c.TaxRateId, $"charges[{i}].taxRateId")));
         }
 

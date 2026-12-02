@@ -40,7 +40,7 @@ Watch **Outstanding**, **Overdue invoices**, **Collections this month**, **Not y
 ## Good habits
 
 - Record a payment **the day it arrives**, with the bank reference (UTR or cheque number).
-- Always set a payment **against the invoice(s)**; unassigned money becomes customer credit.
+- Always set a payment **against the invoice(s)**; a payment cannot be more than the customer owes, and money you leave unassigned becomes customer credit.
 - Check **Place of supply** and **HSN/SAC** on every draft before raising.
 - Never cancel and re-raise an invoice that has a payment: make a credit note.
 - Keep the ledger names in Export for Tally exactly as in Tally.

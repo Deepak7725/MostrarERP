@@ -272,6 +272,16 @@ internal sealed class ReceiptService(
             throw new InputValidationException("amount", $"The amount must cover what is set against the invoices (₹{Money(allocated)}).");
         }
 
+        // No overpayment (owner, 2 Dec 2026): a payment cannot be more than the customer owes on raised invoices.
+        var due = (await db.Invoices.AsNoTracking().Where(i => i.CustomerId == customer.Id).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .Where(i => i.IsLive).Sum(i => i.Balance);
+        if (request.Amount > due)
+        {
+            throw new InputValidationException("amount", due > 0
+                ? $"The customer owes ₹{Money(due)} on their invoices. Receive up to that amount."
+                : "The customer owes nothing on their invoices, so there is nothing to receive.");
+        }
+
         var invoiceIds = wanted.Select(x => x.a.InvoiceId).ToList();
         var invoices = await db.Invoices.WithinScope(me, Permissions.Receipts).Where(i => invoiceIds.Contains(i.Id))
             .ToDictionaryAsync(i => i.Id, cancellationToken).ConfigureAwait(false);

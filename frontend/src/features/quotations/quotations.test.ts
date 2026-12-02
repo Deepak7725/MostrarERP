@@ -65,7 +65,7 @@ describe('quotation editor rules', () => {
     const q = { showroomId: 8, validTill: '2026-12-02', placeOfSupply: '32', assignedToId: 3, terms: null, notes: 'x', lines: [line], charges: [{ ...line, isCharge: true, description: 'Transport', rate: 1500 }] } as unknown as Quotation
     const v = toValues(q, { validTill: '', placeOfSupply: '', terms: null, assignedToId: null }, [{ id: 21, code: '9987', description: 'Installation', defaultTaxRateId: null, isActive: true }])
     expect(v.lines[0]).toMatchObject({ hsnCodeId: '21', rate: '4000', discount: '', unitId: '1' })
-    expect(v.charges).toEqual([{ name: 'Transport', amount: '1500', taxRateId: '2' }])
+    expect(v.charges).toEqual([{ name: 'Transport', amount: '1500', taxRateId: '2', hsnCodeId: '21' }])
     expect(v.showroomId).toBe('8')
   })
 })

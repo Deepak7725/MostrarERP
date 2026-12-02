@@ -46,6 +46,7 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
     const next: Record<string, string> = {}
     const value = money(amount)
     if (!(value > 0)) next.amount = 'Enter the amount.'
+    else if (account && value > account.owed) next.amount = account.owed > 0 ? `${account.customerName} owes ${formatINR(account.owed)}. Receive up to that amount.` : 'Nothing is owed, so there is nothing to receive.'
     if (!modeId) next.paymentModeId = 'Choose how it was paid.'
     if (needsBank && !bankId) next.bankAccountId = 'Choose the bank account the money went to.'
     invoices.forEach((inv, i) => {
@@ -119,7 +120,7 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
             </Field>
           </div>
           {invoices.length === 0 ? (
-            <Notice tone="info">No invoice is open. The whole amount is kept as customer credit.</Notice>
+            <Notice tone="info">No invoice is open, so there is nothing to receive. For an advance, use Receive payment on the order.</Notice>
           ) : (
             <div className={styles.tableWrap}>
               <table className={styles.lines}>
@@ -155,7 +156,7 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
               </table>
             </div>
           )}
-          {credit > 0 && <Notice tone="info">{formatINR(credit)} is not set against an invoice and is kept as customer credit.</Notice>}
+          {credit > 0 && !errors.amount && <Notice tone="info">{formatINR(credit)} is not set against an invoice and is kept as customer credit.</Notice>}
         </div>
       )}
     </Dialog>

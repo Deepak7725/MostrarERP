@@ -824,7 +824,7 @@ Click **New quotation** on the list, or **New quotation** on the **Quotations** 
    - **Add product** opens the product photos. Search or pick a category, tap a product, then choose the **size**, **finish**, **colour** and **quantity**, and click **Add line**. The **rate** comes from the price list and cannot be typed; give a lower price with the **Disc %** box. **Change** on a line opens the same box again.
    - **Add typed line** is for a custom part: type the description, quantity, unit, rate, GST and (optionally) the HSN/SAC code.
    - The trash button removes a line.
-4. **Other charges**: **Add from list…** picks a charge kept in the Design library (Design charge, Transport, Installation, Packing, Site visit…) and fills its name, GST and amount; a charge set as a % (for example 2.5% of the items) is worked out from the items entered so far. **Add charge** types one by hand. The amount can always be changed. Charges are never discounted.
+4. **Other charges**: **Add from list…** picks a charge kept in the Design library (Design charge, Transport, Installation, Packing, Site visit…) and fills its name, GST and amount; a charge set as a % (for example 2.5% of the items) is worked out from the items entered so far. **Add charge** types one by hand. Each charge row has an **HSN/SAC** box (optional): *Add from list…* fills it from the Design library, and the code goes on to the order, the invoice and the printed quotation. The amount can always be changed. Charges are never discounted.
 
    ![Add a charge from the list](images/quotations-13-charge-list.jpg)
 5. The **totals** (gross, discount, taxable value, CGST + SGST or IGST, round off, total and the amount in words) update a moment after you stop typing.
@@ -955,7 +955,7 @@ A **prop** is a product size from **Products** that the designer places in units
 4. Upload it on the prop's card and check it with **View 3D**.
 
 ### Extra charges
-Design charge, Transport, Installation, Packing and Site visit start at ₹0 with GST 18%: set your usual amounts. A charge can be a fixed **amount** or a **% of the items**. They are offered by **Add from list…** in the quotation editor (chapter 16), where the amount can still be changed for each customer.
+Design charge, Transport, Installation, Packing and Site visit start at ₹0 with GST 18%: set your usual amounts. A charge can be a fixed **amount** or a **% of the items**. They are offered by **Add from list…** in the quotation editor (chapter 16), where the amount can still be changed for each customer. Each charge also has an **HSN/SAC** code (the accountant confirms the codes once here: for example design 998391, transport 996511, packing 998540, installation 998739); the code is copied onto the quotation, order and invoice.
 
 ### Walk mode
 **Eye height** is how high the eyes are when someone walks through a shop design in 3D (see *Walking through the shop* in chapter 18). It starts at **1,600 mm**; type 1,000 to 2,000 and tap **Save**. It is one number for every design. Only the Owner (or anyone with the libraries' Edit right) can change it.
@@ -1620,7 +1620,7 @@ The Materials tab shows each material as a small card; the boxes fit the screen.
 2. A **Draft** opens with every line still left to bill, at the full quantity left. A Draft has **no number yet**.
 3. Check the **Invoice date** (today; it can be earlier, never later) and the **Place of supply** (from the order). Same state as yours gives **CGST + SGST**; another state gives **IGST**.
 4. Change a line's **Qty** to bill less now. **0** leaves the line for a later invoice. You cannot bill more than is left; the line says "2 of 4 left to bill".
-5. A line without an **HSN/SAC** code on the order (usually a charge such as installation or transport) shows a box marked **Needed**. Type the code (for example 9987 for installation).
+5. A line without an **HSN/SAC** code on the order shows a box marked **Needed**. Charges added from the Design library list already carry their code from the quotation, so nothing is needed; only a charge typed by hand without a code asks for it (for example 998739 for installation).
 6. Click **Save draft**. Amounts and totals are worked out again when you save.
 
 ![A Draft invoice: the installation line needs its HSN/SAC code](images/invoices-3-draft.jpg)
@@ -1676,7 +1676,7 @@ Click **Receive payment** on the invoice, on the customer page (**Money** card),
 
 1. Type the **Amount**, the **Date**, **Paid by** and (except for Cash) the **Bank account**. The **Reference** is the UTR or cheque number.
 2. Below, the customer's **open invoices** are listed, oldest due first. The amount fills them **oldest first** (from the invoice page, that invoice first). Change any **Pay now** amount if the customer says which invoice they are paying.
-3. An invoice never takes more than its balance. Money that is not set against an invoice is kept as **customer credit**; the box tells you how much.
+3. An invoice never takes more than its balance. **You cannot receive more than the customer owes** on all their raised invoices: a larger amount is refused with "The customer owes ₹… on their invoices". (An advance before any invoice is taken with **Receive payment** on the order, chapter 20.) If the amount is less than what is owed, the part you do not set against an invoice stays unset and is kept as customer credit.
 4. Click **Save receipt**. It gets the next receipt number (RC/…). Each invoice becomes **Part paid** or **Paid**.
 
 ![Receive payment: the amount fills the oldest invoice first](images/collections-2-receive.jpg)
@@ -1687,7 +1687,7 @@ The **Receipts** list (chapter 20) shows these payments too: instead of an order
 
 A customer has credit when:
 
-- they paid more than they owed (the rest of a payment),
+- they paid part of a payment without setting it against an invoice (a payment can never go above what they owe),
 - an order was cancelled and its advance was kept as **customer credit** (chapter 20), or
 - a credit note was made on an invoice that was already paid (see below).
 
