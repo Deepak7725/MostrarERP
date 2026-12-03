@@ -1346,6 +1346,15 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<long?>("CreatedById")
                         .HasColumnType("bigint");
 
+                    b.Property<int>("DeckRiseMm")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DeckSteps")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DeckStyle")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("DeletedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -1552,6 +1561,15 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.Property<long?>("CreatedById")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("DeckRiseMm")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DeckSteps")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DeckStyle")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("DeletedAtUtc")
                         .HasColumnType("datetime2");

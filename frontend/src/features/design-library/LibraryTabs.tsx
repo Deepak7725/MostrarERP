@@ -13,8 +13,8 @@ import { LibraryCard, SaveDialog, StatusBadge, Swatch } from './LibraryParts'
 import { useLibraryRights } from './libraryRights'
 import { TOP_SHAPE_NAMES, TOP_SHAPES } from '../site-designer/siteDesignsApi'
 import { WithUnitPreview } from '../site-designer/scene/UnitPreviewBox'
-import { FittingFields } from '../site-designer/FittingFields'
-import { isWallType } from '../site-designer/scene/geometry'
+import { DeckFields, FittingFields } from '../site-designer/FittingFields'
+import { DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, isWallType } from '../site-designer/scene/geometry'
 import { unitFromType, type Library } from '../site-designer/scene/look'
 import {
   deleteCharge, deleteUnitType, GLASS_LABELS, LIBRARY_KEY, parseShelves, saveCharge, saveUnitType, saveWalk, type DesignLibrary, type ExtraCharge, type GlassStyle, type UnitType,
@@ -102,7 +102,7 @@ export function UnitTypesTab({ library }: { library: DesignLibrary | undefined }
 const typeValues = (u: UnitType) => ({
   ...u,
   widthMm: String(u.widthMm), heightMm: String(u.heightMm), depthMm: String(u.depthMm), baseHeightMm: String(u.baseHeightMm), glassHeightMm: String(u.glassHeightMm),
-  shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, fromFloorMm: String(u.fromFloorMm ?? ''),
+  shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, fromFloorMm: String(u.fromFloorMm ?? ''), deckRiseMm: String(u.deckRiseMm),
 })
 
 function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; library: Library; onClose: () => void }) {
@@ -128,6 +128,9 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
       mirrorBack: unit?.mirrorBack ?? false,
       litShelves: unit?.litShelves ?? false,
       drawerCount: unit?.drawerCount ?? 0,
+      deckStyle: unit?.deckStyle ?? 'Flat',
+      deckSteps: unit?.deckSteps ?? DEFAULT_DECK_STEPS,
+      deckRiseMm: String(unit?.deckRiseMm ?? DEFAULT_DECK_RISE_MM),
       isActive: unit?.isActive ?? true,
     },
   })
@@ -154,6 +157,9 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
         mirrorBack: isWallType(v.glass) && v.mirrorBack,
         litShelves: v.litShelves,
         drawerCount: v.drawerCount,
+        deckStyle: v.shape === 'Hexagon' && isWallType(v.glass) ? 'Flat' : v.deckStyle,
+        deckSteps: v.deckSteps,
+        deckRiseMm: Number(v.deckRiseMm),
         isActive: v.isActive,
         version: unit?.version ?? null,
       })
@@ -211,6 +217,16 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
             mirror={isWallType(values.glass) ? form.register('mirrorBack') : null}
             lit={form.register('litShelves')}
           />
+          {!(values.shape === 'Hexagon' && isWallType(values.glass)) && (
+            <DeckFields
+              style={form.register('deckStyle')}
+              styleError={e.deckStyle?.message}
+              steps={form.register('deckSteps', { setValueAs: Number })}
+              stepsError={e.deckSteps?.message}
+              deck={values.deckStyle}
+              rise={<LengthField form={form} name="deckRiseMm" label="Back raised by" asText hint="How much higher the back is" error={e.deckRiseMm?.message} />}
+            />
+          )}
         </div>
         <Checkbox label="Active" {...form.register('isActive')} />
       </WithUnitPreview>

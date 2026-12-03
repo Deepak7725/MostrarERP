@@ -328,7 +328,7 @@ internal static partial class ShopDesignPdf
 
         private static UnitShape Shape(ShopUnitDto u) =>
             new(u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.ShelfHeights, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
-                u.FromFloorMm ?? 0, Enum.Parse<UnitTopShape>(u.TopShape));
+                u.FromFloorMm ?? 0, Enum.Parse<UnitTopShape>(u.TopShape), Enum.Parse<DeckStyle>(u.DeckStyle), u.DeckSteps, u.DeckRiseMm);
 
         public List<FreeRow> FreeRows() => FreeRowsRaw(Print.Design.FreeUnits, MaxLength);
 
@@ -477,6 +477,17 @@ internal static partial class ShopDesignPdf
                 }
             }
 
+            if (Levels(shape, glass) is [{ Slope: { } slope }, ..])
+            {
+                // Task D.15: the deck seen from the front: a tilted tray as one band, steps as risers (tallest at the back drawn first).
+                var inner = InnerWidth(shape, glass);
+                for (var i = Math.Max(1, slope.Steps); i >= 1; i--)
+                {
+                    var rise = slope.Rise * i / Math.Max(1, slope.Steps);
+                    svg.Rect(centre - (inner / 2.0), y(b + rise), inner, rise, Pdf.GoldSoft, Pdf.GoldLine, fs * 0.04);
+                }
+            }
+
             foreach (var s in u.ShelfHeights.Where(s => s > 0 && b + s < h))
             {
                 var half = hexagon ? HexagonHalfWidthAt(shape, b + s) : w / 2.0;
@@ -562,7 +573,7 @@ internal static partial class ShopDesignPdf
                 }
 
                 var at = p.Positions?.Select(q => (q.X, q.Z)).ToList() ?? Arrange(level, prop.LengthMm, prop.WidthMm, p.Quantity);
-                return at.Select(q => (q.X, q.Z, level.Y, W: prop.LengthMm ?? 100, H: prop.HeightMm ?? 100));
+                return at.Select(q => (q.X, q.Z, Y: level.Y + RiseAt(level, q.Z), W: prop.LengthMm ?? 100, H: prop.HeightMm ?? 100));
             }).OrderBy(q => q.Z).ToList();
             foreach (var q in pieces)
             {

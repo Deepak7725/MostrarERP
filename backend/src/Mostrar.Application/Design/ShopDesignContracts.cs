@@ -48,7 +48,8 @@ public sealed record ShopUnitDto(
     IReadOnlyList<int> ShelfHeights, int PillarAfterMm, int FromLeftMm, int XMm, int YMm, int RotationDegrees,
     int BoardCount, int? BoardLengthMm, int? BoardWidthMm,
     long? BackdropId, long? CabinetColourId, long? ShelfColourId, long? PillarColourId, long? GlassColourId, long? BoardColourId,
-    IReadOnlyList<ShopPlacementDto> Placements, string TopShape, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0);
+    IReadOnlyList<ShopPlacementDto> Placements, string TopShape, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
+    string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm);
 
 /// <summary>A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front.</summary>
 public sealed record PiecePositionDto(int X, int Z);
@@ -115,7 +116,8 @@ public sealed record SaveShopUnitRequest(
     IReadOnlyList<int>? ShelfHeights, int PillarAfterMm, int FromLeftMm, int XMm, int YMm, int RotationDegrees,
     int BoardCount, int? BoardLengthMm, int? BoardWidthMm,
     long? BackdropId = null, long? CabinetColourId = null, long? ShelfColourId = null, long? PillarColourId = null, long? GlassColourId = null, long? BoardColourId = null,
-    IReadOnlyList<SaveShopPlacementRequest>? Placements = null, string? TopShape = null, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0);
+    IReadOnlyList<SaveShopPlacementRequest>? Placements = null, string? TopShape = null, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
+    string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm);
 
 /// <summary><see cref="Id"/> null = a new wall. Walls are saved in the order sent. Removing a wall removes its units.</summary>
 public sealed record SaveShopWallRequest(
@@ -245,6 +247,17 @@ public static class ShopUnitRules
 
     /// <summary>Task D.14: drawers are drawn on the base, so a unit with drawers needs a base.</summary>
     public static bool DrawersFit(int drawers, int baseHeightMm) => drawers == 0 || baseHeightMm >= ShopUnit.MinDrawerBaseMm;
+
+    public static bool IsDeckStyle(string? style) => Enum.TryParse<DeckStyle>(style, ignoreCase: false, out var v) && Enum.IsDefined(v) && !int.TryParse(style, out _);
+
+    public static readonly string DeckStepsMessage = $"Enter {ShopUnit.MinDeckSteps} to {ShopUnit.MaxDeckSteps} steps.";
+
+    public static readonly string DeckRiseMessage = $"Enter {ShopUnit.MinDeckRiseMm} to {ShopUnit.MaxDeckRiseMm} mm.";
+
+    public const string DeckTopMessage = "The deck would rise above the top of the unit.";
+
+    /// <summary>Task D.15: a tilted or stepped deck must stay below the unit's top.</summary>
+    public static bool DeckFits(string? style, int riseMm, int heightMm, int baseHeightMm) => style == nameof(DeckStyle.Flat) || riseMm < heightMm - baseHeightMm;
 }
 
 /// <summary>One unit (task D.3): the same size rules as a unit type, plus pillar, placement and boards.</summary>
@@ -269,6 +282,11 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
         RuleFor(x => x.FromFloorMm).Must(ShopUnitRules.IsFromFloor).WithMessage(ShopUnitRules.FromFloorMessage);
         RuleFor(x => x.DrawerCount).InclusiveBetween(0, ShopUnit.MaxDrawers).WithMessage(ShopUnitRules.DrawersMessage)
             .Must((x, d) => ShopUnitRules.DrawersFit(d, x.BaseHeightMm)).WithMessage(ShopUnitRules.DrawerBaseMessage);
+        RuleFor(x => x.DeckStyle).Must(ShopUnitRules.IsDeckStyle).WithMessage("Choose the deck.");
+        RuleFor(x => x.DeckSteps).InclusiveBetween(ShopUnit.MinDeckSteps, ShopUnit.MaxDeckSteps).WithMessage(ShopUnitRules.DeckStepsMessage);
+        RuleFor(x => x.DeckRiseMm).InclusiveBetween(ShopUnit.MinDeckRiseMm, ShopUnit.MaxDeckRiseMm).WithMessage(ShopUnitRules.DeckRiseMessage)
+            .Must((x, r) => ShopUnitRules.DeckFits(x.DeckStyle, r, x.HeightMm, x.BaseHeightMm)).WithMessage(ShopUnitRules.DeckTopMessage);
+        RuleFor(x => x.BoardCount).Equal(0).When(x => x.DeckStyle == nameof(DeckStyle.Stepped)).WithMessage("A stepped deck has no room for boards: set the boards to 0.");
         RuleFor(x => x.FromLeftMm).InclusiveBetween(0, 100_000).WithMessage("Enter the mm from the wall's left end.");
         RuleFor(x => x.XMm).InclusiveBetween(-100_000, 100_000).WithMessage("Enter the position in mm.");
         RuleFor(x => x.YMm).InclusiveBetween(-100_000, 100_000).WithMessage("Enter the position in mm.");

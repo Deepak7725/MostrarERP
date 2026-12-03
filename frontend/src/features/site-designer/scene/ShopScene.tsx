@@ -320,7 +320,7 @@ function Unit({ unit, at, look, material, unitTypes }: {
         </>
       )}
       {parts.map((p, k) => (
-        <mesh key={k} geometry={CUBE} position={p.position} scale={p.size} material={partMaterial(p.part)} renderOrder={p.part === 'glass' ? 1 : 0} />
+        <mesh key={k} geometry={CUBE} position={p.position} rotation={[p.tiltX ?? 0, 0, 0]} scale={p.size} material={partMaterial(p.part)} renderOrder={p.part === 'glass' ? 1 : 0} />
       ))}
       {archMeshes && (
         <>

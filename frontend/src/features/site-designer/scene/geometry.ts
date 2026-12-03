@@ -124,6 +124,8 @@ export interface PartBox {
   /** Centre in metres in the unit's own frame: x across the width, y up from the floor, z to the front. */
   position: [number, number, number]
   size: [number, number, number]
+  /** Task D.15: turned about the unit's x axis (a tilted tray; positive = back up). */
+  tiltX?: number
 }
 
 export interface SceneUnitShape {
@@ -144,6 +146,47 @@ export interface SceneUnitShape {
   mirrorBack?: boolean
   litShelves?: boolean
   drawerCount?: number
+  /** Task D.15; missing = Flat. */
+  deckStyle?: DeckStyle
+  deckSteps?: number
+  deckRiseMm?: number
+}
+
+/** Task D.15 (same as the server's ShopUnit): a flat, tilted or stepped deck; 2–4 steps; the back 20–600 mm higher. */
+export const DECK_STYLES = ['Flat', 'Tilted', 'Stepped'] as const
+export type DeckStyle = (typeof DECK_STYLES)[number]
+export const [MIN_DECK_STEPS, MAX_DECK_STEPS, DEFAULT_DECK_STEPS] = [2, 4, 3]
+export const [MIN_DECK_RISE_MM, MAX_DECK_RISE_MM, DEFAULT_DECK_RISE_MM] = [20, 600, 60]
+export const DECK_TOP_MESSAGE = 'The deck would rise above the top of the unit.'
+export const DECK_BOARDS_MESSAGE = 'A stepped deck has no room for boards: set the boards to 0.'
+export const deckFits = (style: DeckStyle, riseMm: number, heightMm: number, baseHeightMm: number) => style === 'Flat' || riseMm < heightMm - baseHeightMm
+
+/** A deck rising from z = front (height 0) to z = back (rise higher): a straight slope (steps 0) or even steps, the front one already a step up. */
+export interface DeckSlope {
+  front: number
+  back: number
+  rise: number
+  steps: number
+}
+
+/** The deck's slope (DesignLayout.SlopeOf), or null when flat (a hexagon's deck always is). */
+export function slopeOf(u: SceneUnitShape, glass: GlassStyle, front: number, back: number): DeckSlope | null {
+  if (!u.deckStyle || u.deckStyle === 'Flat' || (isWallType(glass) && u.topShape === 'Hexagon')) return null
+  return { front, back, rise: u.deckRiseMm ?? DEFAULT_DECK_RISE_MM, steps: u.deckStyle === 'Stepped' ? (u.deckSteps ?? DEFAULT_DECK_STEPS) : 0 }
+}
+
+/** How far above the deck the surface is at z (DesignLayout.RiseAt); 0 with no slope. */
+export function slopeRise(s: DeckSlope | null | undefined, z: number): number {
+  if (!s || s.front <= s.back) return 0
+  const t = Math.min(1, Math.max(0, (s.front - z) / (s.front - s.back)))
+  return s.steps > 1 ? (s.rise * Math.min(s.steps, Math.floor(t * s.steps) + 1)) / s.steps : s.rise * t
+}
+
+/** The deck's back and front (z) inside the side panels or glass, as levelsOf uses them. */
+export function deckDepthRange(u: SceneUnitShape, glass: GlassStyle): [number, number] {
+  const D = u.depthMm
+  const G = Math.max(0, Math.min(u.glassHeightMm, u.heightMm - Math.min(u.baseHeightMm, u.heightMm)))
+  return isWallType(glass) ? [-D / 2 + PANEL, D / 2 - (G > 0 && glass === 'Front' ? GLASS : 0)] : [-D / 2 + GLASS, D / 2 - GLASS]
 }
 
 /** Task D.14 (same as the server's ShopUnit): drawers in one row across a base at least this tall. */
@@ -173,8 +216,8 @@ export function unitParts(u: SceneUnitShape, glass: GlassStyle): PartBox[] {
   if (!(W > 0 && H > 0 && D > 0)) return []
   const G = Math.max(0, Math.min(u.glassHeightMm, H - B))
   const out: PartBox[] = []
-  const box = (part: UnitPart, x: number, y: number, z: number, w: number, h: number, d: number) => {
-    if (w > 0 && h > 0 && d > 0) out.push({ part, position: [x * M, y * M, z * M], size: [w * M, h * M, d * M] })
+  const box = (part: UnitPart, x: number, y: number, z: number, w: number, h: number, d: number, tiltX = 0) => {
+    if (w > 0 && h > 0 && d > 0) out.push({ part, position: [x * M, y * M, z * M], size: [w * M, h * M, d * M], ...(tiltX ? { tiltX } : {}) })
   }
   const wallType = glass === 'Front' || glass === 'None'
   const glassTop = B + G
@@ -193,6 +236,23 @@ export function unitParts(u: SceneUnitShape, glass: GlassStyle): PartBox[] {
 
   if (B > 0) box('cabinet', 0, B / 2, 0, W, B, D)
   box('deck', 0, B + 1, 0, W - 2, 2, D - 2)
+  // Task D.15: steps as solid risers (front one lowest), or a tilted tray with a riser under its back edge.
+  const [dz0, dz1] = deckDepthRange(u, glass)
+  const slope = slopeOf(u, glass, dz1, dz0)
+  const tilt = slope && slope.steps < 2 ? Math.atan2(slope.rise, dz1 - dz0) : 0
+  if (slope) {
+    const [iw, depth] = [innerWidth(u, glass) - 2, dz1 - dz0]
+    if (slope.steps > 1) {
+      const d = depth / slope.steps
+      for (let i = 0; i < slope.steps; i++) {
+        const h = (slope.rise * (i + 1)) / slope.steps
+        box('deck', 0, B + 2 + h / 2, dz1 - d * (i + 0.5), iw, h, d)
+      }
+    } else {
+      box('deck', 0, B + 2 + slope.rise / 2, (dz0 + dz1) / 2, iw, SHELF, Math.hypot(depth, slope.rise), tilt)
+      box('deck', 0, B + 2 + slope.rise / 2, dz0 + SHELF / 2, iw, slope.rise, SHELF)
+    }
+  }
 
   if (wallType) {
     box('back', 0, (B + H) / 2, -D / 2 + PANEL / 2, W, H - B, PANEL)
@@ -241,7 +301,7 @@ export function unitParts(u: SceneUnitShape, glass: GlassStyle): PartBox[] {
   const [L, BW] = [u.boardLengthMm ?? 0, u.boardWidthMm ?? 0]
   for (const x of boardCentres(u, glass)) {
     if (wallType) box('board', x, B + BW / 2, -D / 2 + PANEL + BOARD / 2, L, BW, BOARD)
-    else box('board', x, B + 2 + BOARD / 2, 0, L, BOARD, Math.min(BW, D - 2 * GLASS))
+    else box('board', x, B + 2 + slopeRise(slope, 0) + BOARD / 2, 0, L, BOARD, Math.min(BW, D - 2 * GLASS), tilt) // lies on a tilted deck too
   }
   return out
 }

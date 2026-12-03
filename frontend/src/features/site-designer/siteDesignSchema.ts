@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { DRAWER_BASE_MESSAGE, drawersFit, MAX_DRAWERS } from './scene/geometry'
+import { DECK_BOARDS_MESSAGE, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS } from './scene/geometry'
 import { OPENING_TYPES, TOP_SHAPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
 
 // The shop design editor (task D.2). Sizes are whole mm; the server checks again (and checks that openings fit their
@@ -72,10 +72,15 @@ const unitSchema = z
     mirrorBack: z.boolean(),
     litShelves: z.boolean(),
     drawerCount: whole('number of drawers (0 for none)', 0, MAX_DRAWERS),
+    deckStyle: z.enum(DECK_STYLES),
+    deckSteps: whole('number of steps', MIN_DECK_STEPS, MAX_DECK_STEPS),
+    deckRiseMm: whole('rise', MIN_DECK_RISE_MM, MAX_DECK_RISE_MM),
   })
   .superRefine((u, ctx) => {
     if (u.onWall && u.fromFloorMm === null) ctx.addIssue({ code: 'custom', path: ['fromFloorMm'], message: 'Enter the mm above the floor.' })
     if (!drawersFit(u.drawerCount, u.baseHeightMm)) ctx.addIssue({ code: 'custom', path: ['drawerCount'], message: DRAWER_BASE_MESSAGE })
+    if (!deckFits(u.deckStyle, u.deckRiseMm, u.heightMm, u.baseHeightMm)) ctx.addIssue({ code: 'custom', path: ['deckRiseMm'], message: DECK_TOP_MESSAGE })
+    if (u.deckStyle === 'Stepped' && u.boardCount > 0) ctx.addIssue({ code: 'custom', path: ['boardCount'], message: DECK_BOARDS_MESSAGE })
     if (u.baseHeightMm >= u.heightMm) ctx.addIssue({ code: 'custom', path: ['baseHeightMm'], message: 'The base must be lower than the unit.' })
     if (u.baseHeightMm + u.glassHeightMm > u.heightMm) ctx.addIssue({ code: 'custom', path: ['glassHeightMm'], message: 'Base and glass together cannot be taller than the unit.' })
     const shelves = parseShelves(u.shelfHeights)
@@ -152,6 +157,9 @@ export const newUnit = (type: UnitTypeOption, code: string, place: Partial<Pick<
   mirrorBack: type.mirrorBack ?? false,
   litShelves: type.litShelves ?? false,
   drawerCount: type.drawerCount ?? 0,
+  deckStyle: type.deckStyle ?? 'Flat',
+  deckSteps: type.deckSteps ?? DEFAULT_DECK_STEPS,
+  deckRiseMm: type.deckRiseMm ?? DEFAULT_DECK_RISE_MM,
   ...place,
 })
 

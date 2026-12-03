@@ -173,6 +173,9 @@ export function unitFromValues(u: UnitValues): SceneUnit {
     mirrorBack: !!u.mirrorBack,
     litShelves: !!u.litShelves,
     drawerCount: n(u.drawerCount),
+    deckStyle: u.deckStyle ?? 'Flat',
+    deckSteps: n(u.deckSteps),
+    deckRiseMm: n(u.deckRiseMm),
   }
 }
 
@@ -190,6 +193,9 @@ export interface UnitTypeShape {
   mirrorBack: boolean
   litShelves: boolean
   drawerCount: number
+  deckStyle: SceneUnitShape['deckStyle']
+  deckSteps: number
+  deckRiseMm: string
 }
 
 /** Task D.12: a unit type's box values as one unit for the preview: nothing picked, so the neutral colours. */
@@ -207,6 +213,9 @@ export function unitFromType(t: UnitTypeShape): SceneUnit {
     mirrorBack: t.mirrorBack,
     litShelves: t.litShelves,
     drawerCount: n(t.drawerCount),
+    deckStyle: t.deckStyle,
+    deckSteps: n(t.deckSteps),
+    deckRiseMm: n(t.deckRiseMm),
   }
 }
 

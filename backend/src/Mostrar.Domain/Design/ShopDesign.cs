@@ -33,6 +33,17 @@ public enum UnitTopShape
     Hexagon = 6,
 }
 
+/// <summary>
+/// Task D.15: the display floor of a unit: flat, tilted (rising to the back like a tray towards the customer) or stepped
+/// (risers rising to the back). Stored as a number; travels as its name.
+/// </summary>
+public enum DeckStyle
+{
+    Flat = 0,
+    Tilted = 1,
+    Stepped = 2,
+}
+
 /// <summary>What an opening on a wall is (docs/06 §4). Stored as a number; travels as its name.</summary>
 public enum OpeningType
 {
@@ -396,6 +407,19 @@ public class ShopUnit : CompanyEntity
 
     public const int MinDrawerBaseMm = 150;
 
+    /// <summary>Task D.15: a stepped deck has 2 to 4 steps; a tilted or stepped deck rises 20 to 600 mm to the back.</summary>
+    public const int MinDeckSteps = 2;
+
+    public const int MaxDeckSteps = 4;
+
+    public const int DefaultDeckSteps = 3;
+
+    public const int MinDeckRiseMm = 20;
+
+    public const int MaxDeckRiseMm = 600;
+
+    public const int DefaultDeckRiseMm = 60;
+
     public long ShopDesignId { get; private set; }
 
     /// <summary>Null = free-standing.</summary>
@@ -472,6 +496,13 @@ public class ShopUnit : CompanyEntity
 
     /// <summary>Task D.14: drawers in one row across the base (0 = none).</summary>
     public int DrawerCount { get; private set; }
+
+    /// <summary>Task D.15: flat, tilted or stepped deck; a stepped one has <see cref="DeckSteps"/> steps; the back is <see cref="DeckRiseMm"/> higher.</summary>
+    public DeckStyle DeckStyle { get; private set; }
+
+    public int DeckSteps { get; private set; } = DefaultDeckSteps;
+
+    public int DeckRiseMm { get; private set; } = DefaultDeckRiseMm;
 
     public UnitFinishes Finishes => new(BackdropId, CabinetColourId, ShelfColourId, PillarColourId, GlassColourId, BoardColourId);
 
@@ -571,6 +602,18 @@ public class ShopUnit : CompanyEntity
         FromFloorMm = DesignRules.FromFloor(fromFloorMm, nameof(fromFloorMm));
     }
 
+    /// <summary>Task D.15; call after <see cref="Set"/> (needs the height, base and boards). A stepped deck has no room for boards.</summary>
+    public void SetDeck(DeckStyle deckStyle, int steps, int riseMm)
+    {
+        DesignRules.Deck(deckStyle, steps, riseMm, HeightMm, BaseHeightMm);
+        if (deckStyle == DeckStyle.Stepped && BoardCount > 0)
+        {
+            throw new ArgumentException("A stepped deck has no room for boards: set the boards to 0.", nameof(deckStyle));
+        }
+
+        (DeckStyle, DeckSteps, DeckRiseMm) = (deckStyle, steps, riseMm);
+    }
+
     public ShopUnit CopyTo(long shopDesignId, long? shopWallId)
     {
         var copy = new ShopUnit(shopDesignId);
@@ -578,6 +621,7 @@ public class ShopUnit : CompanyEntity
         copy.SetFinishes(Finishes);
         copy.SetTopShape(TopShape);
         copy.SetFittings(MirrorBack, LitShelves, DrawerCount);
+        copy.SetDeck(DeckStyle, DeckSteps, DeckRiseMm);
         if (shopWallId is { } wallId)
         {
             copy.PlaceOnWall(wallId, FromLeftMm);

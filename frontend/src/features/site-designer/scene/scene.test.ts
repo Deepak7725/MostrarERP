@@ -178,7 +178,7 @@ describe('arched tops (task D.10)', () => {
 })
 
 describe('unit preview from a unit type box (task D.12)', () => {
-  const box = { widthMm: '900', heightMm: '2100', depthMm: '450', baseHeightMm: '900', glassHeightMm: '1000', shelfHeights: '400, 800', shape: 'RoundArch' as const, onWall: false, fromFloorMm: '', mirrorBack: false, litShelves: false, drawerCount: 0 }
+  const box = { widthMm: '900', heightMm: '2100', depthMm: '450', baseHeightMm: '900', glassHeightMm: '1000', shelfHeights: '400, 800', shape: 'RoundArch' as const, onWall: false, fromFloorMm: '', mirrorBack: false, litShelves: false, drawerCount: 0, deckStyle: 'Flat' as const, deckSteps: 3, deckRiseMm: '60' }
 
   it('draws the typed sizes, shelves and shape, with no colours picked', () => {
     const u = unitFromType(box)

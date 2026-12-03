@@ -5,6 +5,7 @@ import type { Option } from '../crm/leadsApi'
 import type { Paged } from '../settings/settingsApi'
 import type { Backdrop, DesignProp, DesignTheme, GlassStyle, PaletteColour } from '../design-library/designLibraryApi'
 import type { Placement } from './props/props'
+import type { DeckStyle } from './scene/geometry'
 
 // API types for shop designs (task D.2). Same shapes as Application/Design/ShopDesignContracts.cs.
 
@@ -79,6 +80,10 @@ export interface ShopUnit {
   mirrorBack: boolean
   litShelves: boolean
   drawerCount: number
+  /** Task D.15: flat, tilted or stepped deck; steps 2–4; the back this many mm higher. */
+  deckStyle: DeckStyle
+  deckSteps: number
+  deckRiseMm: number
 }
 
 export type ShopUnitInput = Omit<ShopUnit, 'id'> & { id: number | null }
@@ -104,6 +109,10 @@ export interface UnitTypeOption {
   mirrorBack: boolean
   litShelves: boolean
   drawerCount: number
+  /** Task D.15: flat, tilted or stepped deck; steps 2–4; the back this many mm higher. */
+  deckStyle: DeckStyle
+  deckSteps: number
+  deckRiseMm: number
 }
 
 

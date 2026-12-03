@@ -171,3 +171,10 @@
   align-self: center;
   font-size: var(--text-sm);
 }
+
+/* Task D.15: a tilted or stepped deck seen from the front. */
+.deck {
+  fill: var(--accent-soft);
+  stroke: var(--ink-2);
+  stroke-width: 0.04em;
+}

@@ -945,6 +945,8 @@ Press the **eye** button on any row to see it in 3D before you use it. Shapes (c
 
 ![Drawers, Lit shelves and Mirror back in the unit type box (phone)](images/design-14-unit-type-phone.jpg)
 
+**Deck** (Flat, Tilted or Stepped, with Steps and *Back raised by*) gives the starting deck for new units of that type (see chapter 18, *Sloped and stepped displays*). A hexagon type has no Deck box: its deck is always flat.
+
 ![View a unit type from the list](images/design-library-unit-view.jpg)
 
 ![The unit type box on a phone, dark mode: picture on top](images/design-library-unit-preview-phone.jpg)
@@ -1130,6 +1132,21 @@ The unit type (Design library → Unit types) gives the starting values; each un
 ![The unit box on a phone, dark mode](images/design-14-unit-box-phone-dark.jpg)
 
 ![Starting Drawers, Lit shelves and Mirror back in the unit type box (Design library)](images/design-14-unit-type-phone.jpg)
+
+**Sloped and stepped displays.** The **Deck** box in the unit box sets what the props stand on:
+
+- **Flat** (the usual): one level surface.
+- **Tilted**: the deck slopes up to the back, like a tray angled towards the customer. On a counter, its boards tilt with it.
+- **Stepped**: 2, 3 or 4 steps rising to the back (pick **Steps**). Auto-fill puts one row of props on each step. A stepped deck has no room for boards: set Boards to 0 first.
+- **Back raised by**: how much higher the back is than the front (20 to 600 mm; it starts at 60 mm). It must stay below the top of the unit. On a counter with low glass, keep it small so the props still fit; the free height shown for the deck is measured above the highest point.
+
+Props stand upright on the slope or on their step. Tilted and stepped decks show in 3D, Walk, Elevation (as a gold band, or one band a step), the live unit picture and the wall elevation and prop layout PDFs. Prop counts and the quotation do not change. Hexagon units have no Deck box.
+
+![Deck box in the unit box](images/design-15-unit-box.jpg)
+
+![A stepped counter and a tilted counter in 3D](images/design-15-3d.jpg)
+
+![The same units in Elevation](images/design-15-elevation.jpg)
 
 The 3D view changes as soon as you tap a swatch or type a size. **Save draft** keeps it.
 

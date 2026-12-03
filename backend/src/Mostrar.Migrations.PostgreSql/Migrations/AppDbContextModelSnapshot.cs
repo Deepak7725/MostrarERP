@@ -1346,6 +1346,15 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<long?>("CreatedById")
                         .HasColumnType("bigint");
 
+                    b.Property<int>("DeckRiseMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DeckSteps")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DeckStyle")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("DeletedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1552,6 +1561,15 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.Property<long?>("CreatedById")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("DeckRiseMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DeckSteps")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DeckStyle")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("DeletedAtUtc")
                         .HasColumnType("timestamp with time zone");

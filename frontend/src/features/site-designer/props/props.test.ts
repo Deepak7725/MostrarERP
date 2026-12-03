@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { SceneUnitShape } from '../scene/geometry'
-import { arrange, countProps, fitWarnings, levelAt, levelsOf, maxFit, movePiece, piecesOf, removePiece, suggestedCount, swapPiece, withoutPiece, type Placement } from './props'
+import { unitParts, type SceneUnitShape } from '../scene/geometry'
+import { arrange, countProps, fitWarnings, levelAt, levelsOf, maxFit, movePiece, piecesOf, removePiece, riseAt, suggestedCount, swapPiece, withoutPiece, type Placement } from './props'
 
 const showcase: SceneUnitShape = {
   widthMm: 1200, heightMm: 2100, depthMm: 600, baseHeightMm: 900, glassHeightMm: 900, shelfHeights: [450],
@@ -23,6 +23,20 @@ describe('props on units', () => {
     const levels = levelsOf(counter, 'Box')
     expect(levels.map((l) => l.label)).toEqual(['Deck', 'Board 1', 'Board 2'])
     expect(levels[1]).toMatchObject({ x0: expect.closeTo(-531.3, 1), x1: expect.closeTo(-31.3, 1), z0: -200, z1: 200, y: 922, clear: 278 })
+  })
+
+  it('puts one row on each step of a stepped deck, and props on a tilted deck rise to the back (task D.15, as DesignLayoutTests)', () => {
+    const stepped = levelsOf({ ...showcase, deckStyle: 'Stepped', deckSteps: 3, deckRiseMm: 120 }, 'Front')[0]!
+    expect(stepped.clear).toBe(442 - 120)
+    expect(arrange(stepped, bust, 6).map((p) => riseAt(stepped, p.z))).toEqual([40, 40, 80, 80, 120, 120])
+    expect(maxFit(stepped, bust)).toBe(3 * 5)
+    const tilted = levelsOf({ ...showcase, deckStyle: 'Tilted', deckRiseMm: 120 }, 'Front')[0]!
+    expect([riseAt(tilted, 294), riseAt(tilted, 6), riseAt(tilted, -282)]).toEqual([0, 60, 120])
+    // drawn as three risers, or one tilted tray with a riser under its back
+    expect(unitParts({ ...showcase, deckStyle: 'Stepped', deckSteps: 3, deckRiseMm: 120 }, 'Front').filter((p) => p.part === 'deck')).toHaveLength(4)
+    expect(unitParts({ ...showcase, deckStyle: 'Tilted', deckRiseMm: 120 }, 'Front').some((p) => p.part === 'deck' && (p.tiltX ?? 0) > 0)).toBe(true)
+    // a hexagon's deck stays flat
+    expect(levelsOf({ ...showcase, topShape: 'Hexagon', deckStyle: 'Tilted', deckRiseMm: 120 }, 'Front')[0]!.slope).toBeNull()
   })
 
   it('counts what fits and suggests the default or the most that fit', () => {

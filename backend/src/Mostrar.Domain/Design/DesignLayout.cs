@@ -15,7 +15,8 @@ public static class DesignLayout
     public readonly record struct Point(double X, double Y);
 
     /// <summary>A level of a unit: x across the width from the unit's centre, z to the front, y = mm from the floor.</summary>
-    public sealed record Level(int ShelfNo, int BoardNo, double X0, double X1, double Z0, double Z1, double Y, double Clear)
+    /// <param name="Slope">Task D.15: the deck's slope or steps (null = flat); boards on a tilted deck share it.</param>
+    public sealed record Level(int ShelfNo, int BoardNo, double X0, double X1, double Z0, double Z1, double Y, double Clear, DeckSlope? Slope = null)
     {
         public bool Matches(int shelf, int board) => board > 0 ? BoardNo == board : BoardNo == 0 && ShelfNo == shelf;
     }
@@ -23,7 +24,33 @@ public static class DesignLayout
     /// <param name="FromFloorMm">Task D.11: a hanging unit's height above the floor (0 = stands on it); every level is that much higher.</param>
     /// <param name="Shape">Task D.11: a hexagon's levels are only as wide as the hexagon at their height.</param>
     public sealed record UnitShape(int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm, IReadOnlyList<int> ShelfHeights,
-        int BoardCount, int? BoardLengthMm, int? BoardWidthMm, int FromFloorMm = 0, UnitTopShape Shape = UnitTopShape.Flat);
+        int BoardCount, int? BoardLengthMm, int? BoardWidthMm, int FromFloorMm = 0, UnitTopShape Shape = UnitTopShape.Flat,
+        DeckStyle Deck = DeckStyle.Flat, int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm);
+
+    /// <summary>
+    /// Task D.15: a deck rising from <see cref="Front"/> (z, its height 0) to <see cref="Back"/> (z, <see cref="Rise"/> mm higher):
+    /// a straight slope (<see cref="Steps"/> 0) or that many even steps, the front step already one step up.
+    /// </summary>
+    public sealed record DeckSlope(double Front, double Back, double Rise, int Steps);
+
+    /// <summary>How far above the level's own height the surface is at z (props.ts riseAt).</summary>
+    public static double RiseAt(Level level, double z)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        if (level.Slope is not { } s || s.Front <= s.Back)
+        {
+            return 0;
+        }
+
+        var t = Math.Clamp((s.Front - z) / (s.Front - s.Back), 0, 1);
+        return s.Steps > 1 ? s.Rise * Math.Min(s.Steps, Math.Floor(t * s.Steps) + 1) / s.Steps : s.Rise * t;
+    }
+
+    /// <summary>Task D.15: the deck's slope, or null when it is flat (a hexagon's deck always is).</summary>
+    public static DeckSlope? SlopeOf(UnitShape u, GlassStyle glass, double front, double back) =>
+        u is null || u.Deck == DeckStyle.Flat || (IsWallType(glass) && u.Shape == UnitTopShape.Hexagon)
+            ? null
+            : new(front, back, u.DeckRiseMm, u.Deck == DeckStyle.Stepped ? u.DeckSteps : 0);
 
     public enum ChainKind
     {
@@ -301,7 +328,8 @@ public static class DesignLayout
             wall ? (-d / 2.0) + Panel : (-d / 2.0) + Glass,
             (d / 2.0) - (wall ? (g > 0 && glass == GlassStyle.Front ? Glass : 0) : Glass),
             deckY, 0);
-        deck = deck with { Clear = Ceiling(deckY) };
+        var slope = SlopeOf(u, glass, deck.Z1, deck.Z0);
+        deck = deck with { Clear = Ceiling(deckY) - (slope?.Rise ?? 0), Slope = slope }; // the back of a sloped deck has less room
         List<Level> levels = [deck];
 
         for (var i = 0; i < shelfTops.Count; i++)
@@ -325,7 +353,7 @@ public static class DesignLayout
             {
                 var bd = Math.Min(bw, d - (2 * Glass));
                 var y = deckY + Board;
-                levels.Add(new(0, k + 1, x - (bl / 2.0), x + (bl / 2.0), -bd / 2.0, bd / 2.0, y, Ceiling(y)));
+                levels.Add(new(0, k + 1, x - (bl / 2.0), x + (bl / 2.0), -bd / 2.0, bd / 2.0, y, Ceiling(y) - (slope?.Rise ?? 0), slope));
             }
         }
 
@@ -354,7 +382,9 @@ public static class DesignLayout
         var depth = level.Z1 - level.Z0;
         var across = Math.Max(0, (int)Math.Floor(width / l));
         var deep = Math.Max(0, (int)Math.Floor(depth / dd));
-        var rows = Math.Max(1, Math.Min(Math.Max(1, deep), (int)Math.Ceiling(quantity / (double)Math.Max(1, across))));
+        var rows = level.Slope is { Steps: > 1 } s
+            ? Math.Min(s.Steps, quantity) // task D.15: one row on each step
+            : Math.Max(1, Math.Min(Math.Max(1, deep), (int)Math.Ceiling(quantity / (double)Math.Max(1, across))));
         List<(int, int)> output = [];
         for (var r = 0; r < rows; r++)
         {

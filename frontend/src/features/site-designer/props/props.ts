@@ -9,7 +9,7 @@
 import type { DesignProp, GlassStyle } from '../../design-library/designLibraryApi'
 import type { SiteDesignValues } from '../siteDesignSchema'
 import { tracePlan } from '../plan/plan'
-import { BOARD, boardCentres, GLASS, hexHalfWidthAt, innerWidth, isWallType, M, PANEL, placeFreeUnit, placeWallUnit, SHELF, type SceneUnitShape } from '../scene/geometry'
+import { BOARD, boardCentres, deckDepthRange, GLASS, hexHalfWidthAt, innerWidth, isWallType, M, PANEL, placeFreeUnit, placeWallUnit, SHELF, slopeOf, slopeRise, type DeckSlope, type SceneUnitShape } from '../scene/geometry'
 import type { SceneShop, SceneUnit } from '../scene/look'
 
 export interface PiecePosition {
@@ -42,9 +42,14 @@ export interface Level {
   z1: number
   /** mm from the floor to the surface. */
   y: number
-  /** mm free above the surface (Infinity on an open counter). */
+  /** mm free above the surface (Infinity on an open counter); on a sloped deck, above its highest point. */
   clear: number
+  /** Task D.15: the deck's slope or steps (boards on a tilted deck share it); missing = flat. */
+  slope?: DeckSlope | null
 }
+
+/** Task D.15: the surface's height above the level's own y at z (0 on a flat level). */
+export const riseAt = (l: Level, z: number) => slopeRise(l.slope, z)
 
 export interface PropSize {
   lengthMm: number | null
@@ -73,12 +78,10 @@ export function levelsOf(u: SceneUnitShape, glass: GlassStyle): Level[] {
   const ceiling = (y: number) => Math.min(top, ...shelfTops.map((s) => s - SHELF / 2).filter((s) => s > y)) - y
 
   const deckY = B + 2
-  const deck: Level = {
-    shelf: 0, board: 0, label: 'Deck', x0: -inner / 2, x1: inner / 2,
-    z0: wall ? -D / 2 + PANEL : -D / 2 + GLASS, z1: D / 2 - (wall ? (G > 0 && glass === 'Front' ? GLASS : 0) : GLASS),
-    y: deckY, clear: 0,
-  }
-  deck.clear = ceiling(deck.y)
+  const [dz0, dz1] = deckDepthRange(u, glass)
+  const slope = slopeOf(u, glass, dz1, dz0)
+  const lower = slope?.rise ?? 0 // the back of a sloped deck has less room
+  const deck: Level = { shelf: 0, board: 0, label: 'Deck', x0: -inner / 2, x1: inner / 2, z0: dz0, z1: dz1, y: deckY, clear: ceiling(deckY) - lower, slope }
 
   const shelves = shelfTops.map((s, i): Level => {
     const depth = D - (wall ? PANEL : 2 * GLASS) - 40
@@ -92,7 +95,7 @@ export function levelsOf(u: SceneUnitShape, glass: GlassStyle): Level[] {
     if (wall) return { ...deck, shelf: 0, board: k + 1, label: `Board ${k + 1}`, x0: x - L / 2, x1: x + L / 2, z0: -D / 2 + PANEL + BOARD }
     const d = Math.min(BW, D - 2 * GLASS)
     const y = deckY + BOARD
-    return { shelf: 0, board: k + 1, label: `Board ${k + 1}`, x0: x - L / 2, x1: x + L / 2, z0: -d / 2, z1: d / 2, y, clear: ceiling(y) }
+    return { shelf: 0, board: k + 1, label: `Board ${k + 1}`, x0: x - L / 2, x1: x + L / 2, z0: -d / 2, z1: d / 2, y, clear: ceiling(y) - lower, slope }
   })
   // Task D.11: a hexagon's levels are as wide as its inside at their height (its deck is its bottom panel); a hanging unit's sit higher.
   const hexagon = wall && u.topShape === 'Hexagon'
@@ -104,10 +107,12 @@ export function levelsOf(u: SceneUnitShape, glass: GlassStyle): Level[] {
   })
 }
 
-/** How many pieces go across and how many rows deep fit on a level (at least 0). */
+/** How many pieces go across and how many rows deep fit on a level (at least 0). A stepped deck takes one row a step. */
 function grid(level: Level, prop: PropSize) {
   const [L, D] = [prop.lengthMm || 1, prop.widthMm || 1]
-  return { across: Math.max(0, Math.floor((level.x1 - level.x0) / L)), deep: Math.max(0, Math.floor((level.z1 - level.z0) / D)) }
+  const steps = level.slope && level.slope.steps > 1 ? level.slope.steps : 0
+  const depth = level.z1 - level.z0
+  return { across: Math.max(0, Math.floor((level.x1 - level.x0) / L)), deep: steps ? (D <= depth / steps ? steps : 0) : Math.max(0, Math.floor(depth / D)) }
 }
 
 /** The most pieces that fit on a level side by side and in rows going back (0 when the prop is too tall). */
@@ -128,7 +133,9 @@ export const suggestedCount = (level: Level, prop: PropSize & { defaultPerUnit: 
 export function arrange(level: Level, prop: PropSize, quantity: number): PiecePosition[] {
   if (quantity <= 0) return []
   const g = grid(level, prop)
-  const rows = Math.max(1, Math.min(Math.max(1, g.deep), Math.ceil(quantity / Math.max(1, g.across))))
+  const rows = level.slope && level.slope.steps > 1
+    ? Math.min(level.slope.steps, quantity) // task D.15: one row on each step
+    : Math.max(1, Math.min(Math.max(1, g.deep), Math.ceil(quantity / Math.max(1, g.across))))
   const width = level.x1 - level.x0
   const depth = level.z1 - level.z0
   const out: PiecePosition[] = []
@@ -208,7 +215,7 @@ export function scenePieces(shop: SceneShop, unitTypes: { id: number; glass: Gla
       for (const q of piecesOf(p, levels, props.find((x) => x.id === p.propId))) {
         out.push({
           propId: p.propId, bodyColourId: p.bodyColourId, metalColourId: p.metalColourId, rotationY: at.rotationY,
-          position: [at.x + (q.x * c + q.z * s) * M, level.y * M, at.z + (-q.x * s + q.z * c) * M],
+          position: [at.x + (q.x * c + q.z * s) * M, (level.y + riseAt(level, q.z)) * M, at.z + (-q.x * s + q.z * c) * M],
         })
       }
     }

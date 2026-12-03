@@ -259,6 +259,23 @@ public class ShopDesignsTests(DatabasesFixture databases)
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
             Save(created) with { FreeUnits = [Save(created).FreeUnits![0] with { BaseHeightMm = 100 }] }), "freeUnits[0].drawerCount");
 
+        // Task D.15: a stepped wall unit and a tilted counter are kept; steps 2-4; the rise stays below the top; a stepped deck takes no boards.
+        var decked = Save(created).Walls.ToList();
+        decked[0] = decked[0] with { Units = [.. decked[0].Units!.Select((u, i) => i == 0 ? u with { DeckStyle = "Stepped", DeckSteps = 4, DeckRiseMm = 200 } : u)] };
+        saved = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}",
+            Save(created) with { Walls = decked, FreeUnits = [Save(created).FreeUnits![0] with { DeckStyle = "Tilted", DeckRiseMm = 80 }] });
+        Assert.Equal(("Stepped", 4, 200), (saved.Walls[0].Units[0].DeckStyle, saved.Walls[0].Units[0].DeckSteps, saved.Walls[0].Units[0].DeckRiseMm));
+        Assert.Equal(("Tilted", 80), (saved.FreeUnits[0].DeckStyle, saved.FreeUnits[0].DeckRiseMm));
+        Assert.Equal(("Flat", 3, 60), (saved.Walls[0].Units[1].DeckStyle, saved.Walls[0].Units[1].DeckSteps, saved.Walls[0].Units[1].DeckRiseMm));
+        created = saved;
+        var free0 = Save(created).FreeUnits![0];
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
+            Save(created) with { FreeUnits = [free0 with { DeckStyle = "Stepped", DeckSteps = 5 }] }), "freeUnits[0].deckSteps");
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
+            Save(created) with { FreeUnits = [free0 with { DeckRiseMm = free0.HeightMm - free0.BaseHeightMm }] }), "freeUnits[0].deckRiseMm");
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
+            Save(created) with { FreeUnits = [free0 with { DeckStyle = "Stepped" }] }), "freeUnits[0].boardCount");
+
         // Field errors beside the unit: boards without a size, shelves out of order.
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { FreeUnits = [c12 with { BoardLengthMm = null }] }),
             "freeUnits[0].boardLengthMm");
@@ -285,6 +302,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         Assert.Equal(("C12", 345, 2), (revB.FreeUnits[0].Code, revB.FreeUnits[0].RotationDegrees, revB.FreeUnits[0].BoardCount));
         Assert.Equal("RoundArch", revB.Walls[0].Units[0].TopShape);
         Assert.Equal((true, true, 3), (revB.Walls[0].Units[0].MirrorBack, revB.Walls[0].Units[0].LitShelves, revB.Walls[0].Units[0].DrawerCount));
+        Assert.Equal(("Stepped", 4, 200), (revB.Walls[0].Units[0].DeckStyle, revB.Walls[0].Units[0].DeckSteps, revB.Walls[0].Units[0].DeckRiseMm));
 
         // Removing wall A removes its units; the counter stays.
         var noA = Save(revB) with { Walls = [.. Save(revB).Walls.Skip(1)] };
@@ -295,8 +313,9 @@ public class ShopDesignsTests(DatabasesFixture databases)
         // Task D.14: a unit type keeps the fittings new units start with; a counter type has no back to mirror.
         var fittedType = await SendAsync<UnitTypeDto>(owner, HttpMethod.Put, $"/api/design/unit-types/{showcase.Id}", new SaveUnitTypeRequest(
             showcase.Name, showcase.WidthMm, showcase.HeightMm, showcase.DepthMm, showcase.BaseHeightMm, showcase.GlassHeightMm, showcase.ShelfHeights, showcase.PlanColour, true, showcase.Version,
-            MirrorBack: true, LitShelves: true, DrawerCount: 4));
+            MirrorBack: true, LitShelves: true, DrawerCount: 4, DeckStyle: "Tilted", DeckRiseMm: 90));
         Assert.Equal((true, true, 4), (fittedType.MirrorBack, fittedType.LitShelves, fittedType.DrawerCount));
+        Assert.Equal(("Tilted", 3, 90), (fittedType.DeckStyle, fittedType.DeckSteps, fittedType.DeckRiseMm));
         var plainCounter = await SendAsync<UnitTypeDto>(owner, HttpMethod.Put, $"/api/design/unit-types/{counter.Id}", new SaveUnitTypeRequest(
             counter.Name, counter.WidthMm, counter.HeightMm, counter.DepthMm, counter.BaseHeightMm, counter.GlassHeightMm, counter.ShelfHeights, counter.PlanColour, true, counter.Version,
             MirrorBack: true, DrawerCount: 2));
@@ -909,7 +928,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
             u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
             u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId,
             [.. u.Placements.Select(p => new SaveShopPlacementRequest(p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions, p.BodyColourId, p.MetalColourId))],
-            u.TopShape) with { MirrorBack = u.MirrorBack, LitShelves = u.LitShelves, DrawerCount = u.DrawerCount };
+            u.TopShape) with { MirrorBack = u.MirrorBack, LitShelves = u.LitShelves, DrawerCount = u.DrawerCount, DeckStyle = u.DeckStyle, DeckSteps = u.DeckSteps, DeckRiseMm = u.DeckRiseMm };
 
     private static SaveShopWallRequest Wall(long? id, string name, int length, params SaveShopOpeningRequest[] openings) =>
         new(id, name, length, 3000, 90, openings);

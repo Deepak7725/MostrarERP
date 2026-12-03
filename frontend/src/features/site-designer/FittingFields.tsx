@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react'
 import type { UseFormRegisterReturn } from 'react-hook-form'
 import { Checkbox, Field, Select } from '../../shared/ui'
-import { MAX_DRAWERS, MIN_DRAWER_BASE_MM } from './scene/geometry'
+import { DECK_STYLES, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_STEPS, MIN_DRAWER_BASE_MM, type DeckStyle } from './scene/geometry'
 
 /**
  * Task D.14: drawers under the display, lit shelves and a mirror back, in the unit type box (Design library) and the
@@ -21,6 +22,37 @@ export function FittingFields({ drawers, drawerError, lit, mirror }: {
       </Field>
       <Checkbox label="Lit shelves" {...lit} />
       {mirror && <Checkbox label="Mirror back" {...mirror} />}
+    </>
+  )
+}
+
+/**
+ * Task D.15: the deck props stand on: flat, tilted (a tray rising to the back) or stepped (2–4 risers), with the rise
+ * (`rise`, a LengthField the caller builds). Not shown for a hexagon, whose deck is always flat.
+ */
+export function DeckFields({ style, styleError, steps, stepsError, deck, rise }: {
+  style: UseFormRegisterReturn
+  styleError?: string
+  steps: UseFormRegisterReturn
+  stepsError?: string
+  deck: DeckStyle | undefined
+  rise: ReactNode
+}) {
+  return (
+    <>
+      <Field label="Deck" hint="Tilted = a tray; Stepped = risers" error={styleError}>
+        <Select {...style}>
+          {DECK_STYLES.map((s) => <option key={s} value={s}>{s}</option>)}
+        </Select>
+      </Field>
+      {deck === 'Stepped' && (
+        <Field label="Steps" error={stepsError}>
+          <Select {...steps}>
+            {Array.from({ length: MAX_DECK_STEPS - MIN_DECK_STEPS + 1 }, (_, i) => <option key={i} value={MIN_DECK_STEPS + i}>{MIN_DECK_STEPS + i}</option>)}
+          </Select>
+        </Field>
+      )}
+      {deck && deck !== 'Flat' && rise}
     </>
   )
 }

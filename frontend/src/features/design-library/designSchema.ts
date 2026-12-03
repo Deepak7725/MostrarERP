@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { TOP_SHAPES } from '../site-designer/siteDesignsApi'
 import { MATERIALS, parseShelves, SURFACES, THEME_SLOTS, type BackdropPricing, type BackdropSource, type Material, type Surface, type ThemeSlot } from './designLibraryApi'
-import { DRAWER_BASE_MESSAGE, drawersFit, MAX_DRAWERS } from '../site-designer/scene/geometry'
+import { DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS } from '../site-designer/scene/geometry'
 
 // Form rules of the Design library (task D.1). The server checks the same rules again.
 
@@ -49,6 +49,11 @@ export const unitTypeSchema = z
     mirrorBack: z.boolean(),
     litShelves: z.boolean(),
     drawerCount: z.number().int().min(0).max(MAX_DRAWERS),
+    /** Task D.15: the deck a new unit starts with. */
+    deckStyle: z.enum(DECK_STYLES),
+    deckSteps: z.number().int().min(MIN_DECK_STEPS).max(MAX_DECK_STEPS),
+    deckRiseMm: z.string().trim().regex(/^\d{1,3}$/, { error: `Enter ${MIN_DECK_RISE_MM} to ${MAX_DECK_RISE_MM} mm.` })
+      .refine((s) => Number(s) >= MIN_DECK_RISE_MM && Number(s) <= MAX_DECK_RISE_MM, { error: `Enter ${MIN_DECK_RISE_MM} to ${MAX_DECK_RISE_MM} mm.` }),
     isActive: z.boolean(),
   })
   .superRefine((v, ctx) => {
@@ -56,6 +61,7 @@ export const unitTypeSchema = z
       ctx.addIssue({ code: 'custom', path: ['fromFloorMm'], message: 'Enter 1 to 20,000 mm above the floor.' })
     const [height, base, glass] = [Number(v.heightMm), Number(v.baseHeightMm), Number(v.glassHeightMm)]
     if (!drawersFit(v.drawerCount, base)) ctx.addIssue({ code: 'custom', path: ['drawerCount'], message: DRAWER_BASE_MESSAGE })
+    if (!deckFits(v.deckStyle, Number(v.deckRiseMm), height, base)) ctx.addIssue({ code: 'custom', path: ['deckRiseMm'], message: DECK_TOP_MESSAGE })
     if (base >= height) ctx.addIssue({ code: 'custom', path: ['baseHeightMm'], message: 'The base must be lower than the unit.' })
     else if (base + glass > height) ctx.addIssue({ code: 'custom', path: ['glassHeightMm'], message: 'Base and glass together cannot be taller than the unit.' })
     const shelves = parseShelves(v.shelfHeights)

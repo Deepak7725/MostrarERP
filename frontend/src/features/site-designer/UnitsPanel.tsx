@@ -1,4 +1,4 @@
-import { FittingFields } from './FittingFields'
+import { DeckFields, FittingFields } from './FittingFields'
 import { useState } from 'react'
 import { useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form'
 import { Pencil, Plus, RotateCcw, RotateCw, Rows3, Trash2 } from 'lucide-react'
@@ -378,6 +378,16 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
             mirror={isWallType(unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front') ? form.register(`${p}.mirrorBack`) : null}
             lit={form.register(`${p}.litShelves`)}
           />
+          {!(unit?.topShape === 'Hexagon' && isWallType(unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front')) && (
+            <DeckFields
+              style={form.register(`${p}.deckStyle`)}
+              styleError={errors?.deckStyle?.message}
+              steps={form.register(`${p}.deckSteps`, num)}
+              stepsError={errors?.deckSteps?.message}
+              deck={unit?.deckStyle}
+              rise={<LengthField form={form} name={`${p}.deckRiseMm`} label="Back raised by" hint="How much higher the back is" error={errors?.deckRiseMm?.message} />}
+            />
+          )}
         </div>
         <UnitFinishFields form={form} path={path} library={library} />
       </WithUnitPreview>

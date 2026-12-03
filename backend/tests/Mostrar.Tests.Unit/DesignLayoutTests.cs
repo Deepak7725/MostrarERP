@@ -31,6 +31,20 @@ public class DesignLayoutTests
     }
 
     [Fact]
+    public void A_stepped_deck_puts_one_row_on_each_step_and_a_tilted_one_rises_to_the_back()
+    {
+        // Task D.15 (same case as props.test.ts): deck z -282 (back) to 294 (front), 120 mm rise.
+        var stepped = Levels(Showcase with { Deck = DeckStyle.Stepped, DeckSteps = 3, DeckRiseMm = 120 }, GlassStyle.Front)[0];
+        Assert.Equal(442 - 120, stepped.Clear);
+        var pieces = Arrange(stepped, 200, 120, 6);
+        Assert.Equal([40d, 40, 80, 80, 120, 120], pieces.Select(p => RiseAt(stepped, p.Z)));
+
+        var tilted = Levels(Showcase with { Deck = DeckStyle.Tilted, DeckRiseMm = 120 }, GlassStyle.Front)[0];
+        Assert.Equal((0d, 60d, 120d), (RiseAt(tilted, 294), RiseAt(tilted, 6), RiseAt(tilted, -282)));
+        Assert.Equal(0, RiseAt(Levels(Showcase, GlassStyle.Front)[0], -282)); // flat
+    }
+
+    [Fact]
     public void Spreads_pieces_evenly_front_row_first()
     {
         var pieces = Arrange(Levels(Showcase, GlassStyle.Front)[1], 200, 120, 7);

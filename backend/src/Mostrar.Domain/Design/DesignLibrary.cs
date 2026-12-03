@@ -65,6 +65,33 @@ internal static partial class DesignRules
                 ? throw new ArgumentException($"Drawers need a base of at least {ShopUnit.MinDrawerBaseMm} mm.", paramName)
                 : count;
 
+    /// <summary>
+    /// Task D.15: a tilted or stepped deck rises to the back by riseMm (below the unit's top); a stepped one has 2 to 4 steps.
+    /// Steps and rise are kept on a flat deck too (they are the starting values when it is switched).
+    /// </summary>
+    public static void Deck(DeckStyle deckStyle, int deckSteps, int deckRiseMm, int heightMm, int baseHeightMm)
+    {
+        if (!Enum.IsDefined(deckStyle))
+        {
+            throw new ArgumentException("Choose the deck.", nameof(deckStyle));
+        }
+
+        if (deckSteps is < ShopUnit.MinDeckSteps or > ShopUnit.MaxDeckSteps)
+        {
+            throw new ArgumentException($"Enter {ShopUnit.MinDeckSteps} to {ShopUnit.MaxDeckSteps} steps.", nameof(deckSteps));
+        }
+
+        if (deckRiseMm is < ShopUnit.MinDeckRiseMm or > ShopUnit.MaxDeckRiseMm)
+        {
+            throw new ArgumentException($"Enter {ShopUnit.MinDeckRiseMm} to {ShopUnit.MaxDeckRiseMm} mm.", nameof(deckRiseMm));
+        }
+
+        if (deckStyle != DeckStyle.Flat && deckRiseMm >= heightMm - baseHeightMm)
+        {
+            throw new ArgumentException("The deck would rise above the top of the unit.", nameof(deckRiseMm));
+        }
+    }
+
     /// <summary>The size rules a unit type and a unit share: base below the top, base + glass within the unit, shelves low to high.</summary>
     public static void UnitSizes(int widthMm, int heightMm, int depthMm, int baseHeightMm, int glassHeightMm, IReadOnlyList<int> shelfHeights, int maxShelves)
     {
@@ -313,6 +340,13 @@ public class UnitType : CompanyEntity
 
     public int DrawerCount { get; private set; }
 
+    /// <summary>Task D.15: the deck a new unit of this type starts with (see <see cref="ShopUnit.DeckStyle"/>).</summary>
+    public DeckStyle DeckStyle { get; private set; }
+
+    public int DeckSteps { get; private set; } = ShopUnit.DefaultDeckSteps;
+
+    public int DeckRiseMm { get; private set; } = ShopUnit.DefaultDeckRiseMm;
+
     public bool IsActive { get; private set; } = true;
 
     private UnitType()
@@ -355,6 +389,13 @@ public class UnitType : CompanyEntity
     /// <summary>Task D.14; call after <see cref="Update"/> (drawers need the base height).</summary>
     public void SetFittings(bool mirrorBack, bool litShelves, int drawerCount) =>
         (MirrorBack, LitShelves, DrawerCount) = (mirrorBack, litShelves, DesignRules.Drawers(drawerCount, BaseHeightMm, nameof(drawerCount)));
+
+    /// <summary>Task D.15; call after <see cref="Update"/> (the rise must stay below the top).</summary>
+    public void SetDeck(DeckStyle style, int steps, int riseMm)
+    {
+        DesignRules.Deck(style, steps, riseMm, HeightMm, BaseHeightMm);
+        (DeckStyle, DeckSteps, DeckRiseMm) = (style, steps, riseMm);
+    }
 
     public void SetActive(bool isActive) => IsActive = isActive;
 }

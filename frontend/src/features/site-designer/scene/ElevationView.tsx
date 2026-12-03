@@ -3,12 +3,12 @@ import { Trash2 } from 'lucide-react'
 import { Button, Field, Select } from '../../../shared/ui'
 import { mm } from '../plan/plan'
 import {
-  levelAt, levelKey, levelsOf, movePiece, piecesOf, propName, removePiece, swapPiece, type Level, type PieceRef, type Placement,
+  levelAt, levelKey, levelsOf, movePiece, riseAt, piecesOf, propName, removePiece, swapPiece, type Level, type PieceRef, type Placement,
 } from '../props/props'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { dimensionChain } from './elevation'
 import {
-  archOf, archPaths, DRAWER_GAP, drawersFit, hexHalfWidthAt, hexInner, hexPoints, holeOf, isWallType, LIGHT_BELOW, MAX_DRAWERS, openingOf, outlinePath, PANEL,
+  archOf, archPaths, DRAWER_GAP, drawersFit, hexHalfWidthAt, hexInner, hexPoints, holeOf, innerWidth, isWallType, LIGHT_BELOW, MAX_DRAWERS, openingOf, outlinePath, PANEL,
 } from './geometry'
 import type { Library, SceneUnit, SceneWall } from './look'
 import styles from './ElevationView.module.css'
@@ -86,8 +86,14 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
     const fw = u.widthMm / Math.max(1, n)
     const hw = Math.min(120, fw * 0.4)
     const hy = B - Math.min(50, B * 0.3)
+    // Task D.15: a tilted tray as one band, steps as risers (tallest at the back drawn first), as on the PDF.
+    const slope = hexagon ? null : levelsOf(u, glass)[0]?.slope
+    const inner = innerWidth(u, glass)
+    const steps = slope ? Math.max(1, slope.steps) : 0
+    const risers = slope ? Array.from({ length: steps }, (_, i) => (slope.rise * (steps - i)) / steps) : []
     return (
       <>
+        {risers.map((r, i) => <rect key={`s${i}`} className={styles.deck} x={centre - inner / 2} y={yu(B + r)} width={inner} height={r} />)}
         {lights.map((l, i) => <line key={`l${i}`} className={styles.light} x1={centre - l.half} x2={centre + l.half} y1={yu(l.y)} y2={yu(l.y)} />)}
         {Array.from({ length: n }, (_, i) => (
           <g key={`d${i}`}>
@@ -186,7 +192,7 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
         const on = piece?.unit === k && piece.ref.placement === ref.placement && piece.ref.piece === ref.piece
         const [w, h] = [prop.lengthMm ?? 100, prop.heightMm ?? 100]
         const x = on && drag ? drag.x : centre + q.x
-        const up = on && drag ? drag.y : level.y
+        const up = on && drag ? drag.y : level.y + riseAt(level, q.z)
         return (
           <rect
             key={`p${ref.placement}-${ref.piece}`}
@@ -201,13 +207,13 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
               e.stopPropagation()
               e.currentTarget.setPointerCapture(e.pointerId)
               setPiece(me)
-              setDrag({ x: centre + q.x, y: level.y, moved: false })
+              setDrag({ x: centre + q.x, y: level.y + riseAt(level, q.z), moved: false })
             } : undefined}
             onPointerMove={editable ? (e) => {
               if (!on || !drag) return
               const p = toMm(e)
               if (!p) return
-              const moved = drag.moved || Math.abs(p.x - (centre + q.x)) > 5 || Math.abs(p.up - level.y) > 30
+              const moved = drag.moved || Math.abs(p.x - (centre + q.x)) > 5 || Math.abs(p.up - level.y - riseAt(level, q.z)) > 30
               setDrag({ x: p.x, y: p.up, moved })
             } : undefined}
             onPointerUp={editable ? () => {
