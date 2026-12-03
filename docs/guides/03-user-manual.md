@@ -924,6 +924,14 @@ Wall showcase, Niche, Counter, Island, Tower and Other, each with the **starting
 
 **Glass in 3D** says where the glass goes in the 3D view: **Front** (wall showcases, niches), **Box on top** (counters, islands: front, sides, back and a glass lid), **All round** (towers) or **No glass**. Glass is drawn only where the glass height is above 0. Unit types made before this setting existed start as **Front**: set counters, islands and towers yourself.
 
+**3D picture (live):** the Add/Edit unit type box shows the unit in 3D beside the fields (above them on a phone). It redraws as you type the sizes, glass, shelves, shape or From floor. Drag to turn it, pinch or scroll to zoom. It uses plain neutral colours, because a unit type has no theme. In the list, the **eye** button (**View**) opens the same picture without opening the box.
+
+![Live 3D picture in the unit type box](images/design-library-unit-preview.jpg)
+
+![View a unit type from the list](images/design-library-unit-view.jpg)
+
+![The unit type box on a phone, dark mode: picture on top](images/design-library-unit-preview-phone.jpg)
+
 ### Backdrops
 Pictures for the back of a unit. To use an idea from **Pinterest**: save the picture to your phone or computer, then **Add backdrop**, choose the picture, mark it **Reference (Pinterest)** and paste the Pinterest page link. The app never searches Pinterest itself. Reference pictures will be marked "Design reference" on shared links and PDFs, so it is clear they are ideas and not Mostrar's own work.
 
@@ -1016,6 +1024,11 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 
 - **Add unit** (pick the type first) adds one unit after the last one on that wall.
 - The **pencil** opens a unit: name, code, type, width, height, depth, base height, glass height (0 = no glass), shelf heights (from the top of the base, for example *400, 800*), mm from the left end of the wall, pillar after it, and **boards** (how many and their size, for example 2 boards of 572 × 559 mm). The starting sizes come from the unit type in the Design library. The bin removes the unit.
+- The unit box shows a **live 3D picture** of the unit beside the fields (above them on a phone). It changes as you type sizes, shelves or the shape, or pick colours and a backdrop, and uses the design's theme. Drag to turn it.
+
+![Live 3D picture in the unit box](images/site-designs-35-unit-preview.jpg)
+
+![The unit box in dark mode](images/site-designs-36-unit-preview-dark.jpg)
 - **Codes** are suggested as you add units: the first letter of the unit type (W for Wall showcase, N for Niche, C for Counter…) and the next number. Change or clear them as you like.
 - **Free-standing** units (counters, islands): pick the type and tap **Add free-standing unit**. It starts in the middle of the room. **Drag it on the plan** (it moves in 10 mm steps), or type **X** and **Y** (mm from the start of the first wall: X along the first wall, Y into the room) and the **Angle**. The turn buttons turn it 15° at a time.
 - A unit that overlaps another unit, covers an opening (at the same height: a unit hung above a door or window is fine) or runs past the end of its wall gets a **red outline** on the plan and a red line under it. It is only a warning: you can still save.

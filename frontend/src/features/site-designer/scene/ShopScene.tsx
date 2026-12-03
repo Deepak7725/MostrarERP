@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { CameraControls, Environment, Lightformer } from '@react-three/drei'
+import { Bounds, CameraControls, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei'
 import { BackSide, BoxGeometry, CanvasTexture, Color, ExtrudeGeometry, FrontSide, Group, Material, MeshStandardMaterial, Path, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2 } from 'three'
 import type { GlassStyle } from '../../design-library/designLibraryApi'
 import { House, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
@@ -137,6 +137,37 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
         <Button size="sm" variant="secondary" iconOnly icon={<House />} aria-label="Back to the starting view" onClick={reset} />
       </div>}
     </div>
+  )
+}
+
+/**
+ * Task D.12: one unit on its own, redrawn as its box changes (unit type box, list View, Site designer unit box).
+ * Drawn by the same Unit as the shop, so every shape and glass style matches the design exactly.
+ */
+export function UnitPreview({ unit, glass, library, themeId = null }: { unit: SceneUnit; glass: GlassStyle; library: Library; themeId?: number | null }) {
+  const look = useMemo(() => makeLook(library, themeId), [library, themeId])
+  const material = useMaterials()
+  const types = useMemo(() => [{ id: unit.unitTypeId, glass }] as UnitTypeOption[], [unit.unitTypeId, glass])
+  const ok = unit.widthMm > 0 && unit.heightMm > 0 && unit.depthMm > 0
+  return (
+    <Canvas role="img" aria-label="3D picture of the unit. Drag to turn, pinch or scroll to zoom." dpr={[1, 1.75]} camera={{ fov: 35, position: [1.6, 1.4, 3.2] }}>
+      <color attach="background" args={[token('--sunken') || '#EEEEEE']} />
+      <hemisphereLight args={['#FFFFFF', '#8A8378', 1.4]} />
+      <directionalLight position={[3, 5, 4]} intensity={1.6} />
+      <directionalLight position={[-3, 3, -2]} intensity={0.5} />
+      <Environment resolution={64} frames={1}>
+        <color attach="background" args={['#C8C4BC']} />
+        <Lightformer intensity={2} position={[0, 5, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[10, 10, 1]} />
+        <Lightformer intensity={1} position={[0, 1, 5]} scale={[10, 2, 1]} />
+      </Environment>
+      {/* Refits when the size changes; a blank or 0 size draws nothing until it is typed. */}
+      <Bounds fit clip observe margin={1.15}>
+        {ok && <Unit unit={unit} at={{ x: 0, z: 0, rotationY: 0 }} look={look} material={material} unitTypes={types} />}
+      </Bounds>
+      {/* 10 cm squares, a stronger line every metre, on the floor. */}
+      <Grid infiniteGrid cellSize={0.1} sectionSize={1} cellColor={token('--line')} sectionColor={token('--line-strong')} fadeDistance={12} />
+      <OrbitControls makeDefault maxPolarAngle={Math.PI / 2 - 0.05} />
+    </Canvas>
   )
 }
 

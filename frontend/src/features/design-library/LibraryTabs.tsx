@@ -2,16 +2,18 @@ import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2 } from 'lucide-react'
+import { Eye, Plus, Trash2 } from 'lucide-react'
 import { LengthField, LengthUnitSelect, ShelfField } from '../../shared/length/LengthField'
 import { mmToUnit, useLengthUnit } from '../../shared/length/lengthUnit'
-import { Button, Checkbox, ChoiceChips, DataTable, Field, Input, MoneyInput, NumberInput, Select, State, useToast, type Column } from '../../shared/ui'
+import { Button, Checkbox, ChoiceChips, DataTable, Dialog, Field, Input, MoneyInput, NumberInput, Select, State, useToast, type Column } from '../../shared/ui'
 import { formatINR } from '../../shared/lib/format'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import { LibraryCard, SaveDialog, StatusBadge, Swatch } from './LibraryParts'
 import { useLibraryRights } from './libraryRights'
 import { TOP_SHAPE_NAMES, TOP_SHAPES } from '../site-designer/siteDesignsApi'
+import { WithUnitPreview } from '../site-designer/scene/UnitPreviewBox'
+import { unitFromType, type Library } from '../site-designer/scene/look'
 import {
   deleteCharge, deleteUnitType, GLASS_LABELS, LIBRARY_KEY, parseShelves, saveCharge, saveUnitType, saveWalk, type DesignLibrary, type ExtraCharge, type GlassStyle, type UnitType,
 } from './designLibraryApi'
@@ -27,6 +29,7 @@ export function UnitTypesTab({ library }: { library: DesignLibrary | undefined }
   const toast = useToast()
   const [editing, setEditing] = useState<UnitType | 'new' | null>(null)
   const [deleting, setDeleting] = useState<UnitType | null>(null)
+  const [viewing, setViewing] = useState<UnitType | null>(null)
 
   const columns: Column<UnitType>[] = [
     {
@@ -49,7 +52,12 @@ export function UnitTypesTab({ library }: { library: DesignLibrary | undefined }
       id: 'actions',
       header: 'Actions',
       align: 'end',
-      cell: (u) => canDelete && <Button size="sm" variant="ghost" iconOnly icon={<Trash2 />} aria-label={`Delete ${u.name}`} onClick={() => setDeleting(u)} />,
+      cell: (u) => (
+        <>
+          <Button size="sm" variant="ghost" iconOnly icon={<Eye />} aria-label={`View ${u.name}`} onClick={() => setViewing(u)} />
+          {canDelete && <Button size="sm" variant="ghost" iconOnly icon={<Trash2 />} aria-label={`Delete ${u.name}`} onClick={() => setDeleting(u)} />}
+        </>
+      ),
     },
   ]
 
@@ -60,7 +68,17 @@ export function UnitTypesTab({ library }: { library: DesignLibrary | undefined }
       action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add unit type</Button>}
     >
       <DataTable caption="Unit types" columns={columns} data={library?.unitTypes ?? []} getRowId={(u) => String(u.id)} loading={!library} empty={<State title="No unit types yet" />} />
-      {editing && <UnitTypeDialog unit={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && library && <UnitTypeDialog unit={editing === 'new' ? null : editing} library={library} onClose={() => setEditing(null)} />}
+      {viewing && library && (
+        <Dialog
+          open
+          onOpenChange={(open) => !open && setViewing(null)}
+          title={viewing.name}
+          description={`${GLASS_LABELS[viewing.glass]} glass · ${TOP_SHAPE_NAMES[viewing.shape]} · ${[viewing.widthMm, viewing.heightMm, viewing.depthMm].map((x) => mmToUnit(x, unit)).join(' × ')} ${unit} (W × H × D)`}
+        >
+          <WithUnitPreview unit={unitFromType(typeValues(viewing))} glass={viewing.glass} library={library} />
+        </Dialog>
+      )}
       {deleting && (
         <ConfirmDelete
           title={`Delete ${deleting.name}?`}
@@ -78,7 +96,14 @@ export function UnitTypesTab({ library }: { library: DesignLibrary | undefined }
   )
 }
 
-function UnitTypeDialog({ unit, onClose }: { unit: UnitType | null; onClose: () => void }) {
+/** A saved unit type as its box values (the preview reads the same shape in both). */
+const typeValues = (u: UnitType) => ({
+  ...u,
+  widthMm: String(u.widthMm), heightMm: String(u.heightMm), depthMm: String(u.depthMm), baseHeightMm: String(u.baseHeightMm), glassHeightMm: String(u.glassHeightMm),
+  shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, fromFloorMm: String(u.fromFloorMm ?? ''),
+})
+
+function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; library: Library; onClose: () => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [problem, setProblem] = useState<string | null>(null)
@@ -104,6 +129,7 @@ function UnitTypeDialog({ unit, onClose }: { unit: UnitType | null; onClose: () 
   const e = form.formState.errors
   const colour = useWatch({ control: form.control, name: 'planColour' })
   const onWall = useWatch({ control: form.control, name: 'onWall' })
+  const values = useWatch({ control: form.control }) as UnitTypeValues
 
   const submit = form.handleSubmit(async (v) => {
     setProblem(null)
@@ -135,41 +161,43 @@ function UnitTypeDialog({ unit, onClose }: { unit: UnitType | null; onClose: () 
 
   return (
     <SaveDialog title={unit ? `Edit ${unit.name}` : 'Add unit type'} busy={form.formState.isSubmitting} problem={problem} onSave={() => void submit()} onClose={onClose} wide>
-      <Field label="Name" required error={e.name?.message}>
-        <Input autoFocus maxLength={60} placeholder="Wall showcase" {...form.register('name')} />
-      </Field>
-      <div className={styles.grid}>
-        <LengthUnitSelect />
-        <LengthField form={form} name="widthMm" label="Width" asText error={e.widthMm?.message} />
-        <LengthField form={form} name="heightMm" label="Height" asText error={e.heightMm?.message} />
-        <LengthField form={form} name="depthMm" label="Depth" asText error={e.depthMm?.message} />
-        <LengthField form={form} name="baseHeightMm" label="Base height" asText hint="The closed part below the display." error={e.baseHeightMm?.message} />
-        <LengthField form={form} name="glassHeightMm" label="Glass height" asText hint="0 = no glass." error={e.glassHeightMm?.message} />
-        <Field label="Glass in 3D" hint="Shows only where the glass height is above 0." error={e.glass?.message}>
-          <Select {...form.register('glass')}>
-            {(Object.keys(GLASS_LABELS) as GlassStyle[]).map((g) => <option key={g} value={g}>{GLASS_LABELS[g]}</option>)}
-          </Select>
+      <WithUnitPreview unit={unitFromType(values)} glass={values.glass} library={library}>
+        <Field label="Name" required error={e.name?.message}>
+          <Input autoFocus maxLength={60} placeholder="Wall showcase" {...form.register('name')} />
         </Field>
-        <Field label="Shape" hint="Wall showcases and niches only; counters stay flat." error={e.shape?.message}>
-          <Select {...form.register('shape')}>
-            {TOP_SHAPES.map((s) => <option key={s} value={s}>{TOP_SHAPE_NAMES[s]}</option>)}
-          </Select>
-        </Field>
-        <Field label="Floor plan colour" error={e.planColour?.message}>
-          <span className={styles.colourField}>
-            <input type="color" aria-label="Floor plan colour" value={colour.length === 7 ? colour.toLowerCase() : '#000000'} onChange={(ev) => form.setValue('planColour', ev.target.value.toUpperCase(), { shouldDirty: true })} />
-            <Input className="mono" maxLength={7} spellCheck={false} {...form.register('planColour')} />
-          </span>
-        </Field>
-      </div>
-      <ShelfField form={form} name="shelfHeights" error={e.shelfHeights?.message} />
-      <Checkbox label="On the wall (new units hang on the wall, nothing under them)" {...form.register('onWall')} />
-      {onWall && (
         <div className={styles.grid}>
-          <LengthField form={form} name="fromFloorMm" label="From floor" asText hint="Height of the unit's bottom above the floor." error={e.fromFloorMm?.message} />
+          <LengthUnitSelect />
+          <LengthField form={form} name="widthMm" label="Width" asText error={e.widthMm?.message} />
+          <LengthField form={form} name="heightMm" label="Height" asText error={e.heightMm?.message} />
+          <LengthField form={form} name="depthMm" label="Depth" asText error={e.depthMm?.message} />
+          <LengthField form={form} name="baseHeightMm" label="Base height" asText hint="The closed part below the display." error={e.baseHeightMm?.message} />
+          <LengthField form={form} name="glassHeightMm" label="Glass height" asText hint="0 = no glass." error={e.glassHeightMm?.message} />
+          <Field label="Glass in 3D" hint="Shows only where the glass height is above 0." error={e.glass?.message}>
+            <Select {...form.register('glass')}>
+              {(Object.keys(GLASS_LABELS) as GlassStyle[]).map((g) => <option key={g} value={g}>{GLASS_LABELS[g]}</option>)}
+            </Select>
+          </Field>
+          <Field label="Shape" hint="Wall showcases and niches only; counters stay flat." error={e.shape?.message}>
+            <Select {...form.register('shape')}>
+              {TOP_SHAPES.map((s) => <option key={s} value={s}>{TOP_SHAPE_NAMES[s]}</option>)}
+            </Select>
+          </Field>
+          <Field label="Floor plan colour" error={e.planColour?.message}>
+            <span className={styles.colourField}>
+              <input type="color" aria-label="Floor plan colour" value={colour.length === 7 ? colour.toLowerCase() : '#000000'} onChange={(ev) => form.setValue('planColour', ev.target.value.toUpperCase(), { shouldDirty: true })} />
+              <Input className="mono" maxLength={7} spellCheck={false} {...form.register('planColour')} />
+            </span>
+          </Field>
         </div>
-      )}
-      <Checkbox label="Active" {...form.register('isActive')} />
+        <ShelfField form={form} name="shelfHeights" error={e.shelfHeights?.message} />
+        <Checkbox label="On the wall (new units hang on the wall, nothing under them)" {...form.register('onWall')} />
+        {onWall && (
+          <div className={styles.grid}>
+            <LengthField form={form} name="fromFloorMm" label="From floor" asText hint="Height of the unit's bottom above the floor." error={e.fromFloorMm?.message} />
+          </div>
+        )}
+        <Checkbox label="Active" {...form.register('isActive')} />
+      </WithUnitPreview>
     </SaveDialog>
   )
 }

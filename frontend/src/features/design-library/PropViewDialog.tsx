@@ -99,8 +99,8 @@ function PartPicker({ label, colours, value, onChange }: {
   )
 }
 
-/** A model that cannot be loaded or drawn shows a line instead of breaking the page. */
-class ViewProblem extends Component<{ children: ReactNode }, { failed: boolean }> {
+/** A model that cannot be loaded or drawn shows a line instead of breaking the page (also the unit preview, task D.12). */
+export class ViewProblem extends Component<{ children: ReactNode; message?: string }, { failed: boolean }> {
   state = { failed: false }
 
   static getDerivedStateFromError() {
@@ -109,7 +109,7 @@ class ViewProblem extends Component<{ children: ReactNode }, { failed: boolean }
 
   render() {
     return this.state.failed
-      ? <span className={styles.stageNote}>Could not show this model. Upload it again, or check that this device can show 3D.</span>
+      ? <span className={styles.stageNote}>{this.props.message ?? 'Could not show this model. Upload it again, or check that this device can show 3D.'}</span>
       : this.props.children
   }
 }

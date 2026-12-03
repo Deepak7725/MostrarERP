@@ -37,6 +37,9 @@ All sizes are in **millimetres**. Go round the shop in one direction (clockwise)
 ## 3. Units, props and backdrops
 
 - **Units** tab: place wall showcases, counters and islands on each wall from the unit types in the Design library. Each has a size, shelves, cabinet and pillar colours, glass and a shape (flat, round arch, shallow arch, rounded rectangle, pill, circle or hexagon on wall units). A wall unit can hang **on the wall** at a height **from the floor**, with nothing under it, for rows of boxes or niches above a counter.
+- Each unit box (and each unit type in the Design library) shows a **live 3D picture** of the unit, so the customer sees the shape before it is placed.
+
+![Live 3D picture in the unit box](../images/site-designs-35-unit-preview.jpg)
 - **Props** tab: fill the shelves with busts, trays and stands. **Auto-fill** puts the usual number of each prop type on every shelf; change the counts where needed.
 - **Backdrops**: the picture or fabric behind the props (from the Design library).
 

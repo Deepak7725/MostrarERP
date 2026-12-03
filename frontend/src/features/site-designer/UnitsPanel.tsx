@@ -10,7 +10,8 @@ import { codeLetter, fillWall, freeStretches, leftovers, nextCode, rowAfterEdit,
 import { TOP_SHAPE_NAMES, TOP_SHAPES, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
 import { isWallType } from './scene/geometry'
-import type { Library } from './scene/look'
+import { unitFromValues, type Library } from './scene/look'
+import { WithUnitPreview } from './scene/UnitPreviewBox'
 import { newUnit, numeric, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
 import styles from './SiteDesigns.module.css'
 
@@ -301,6 +302,7 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
     return free ? null : { from: u.fromLeftMm, end: u.fromLeftMm + u.widthMm, pillar: u.pillarAfterMm }
   })
   const unit = useWatch({ control: form.control, name: p })
+  const themeId = useWatch({ control: form.control, name: 'themeId' })
   const errors = (path.startsWith('walls')
     ? form.formState.errors.walls?.[Number(path.split('.')[1])]?.units?.[Number(path.split('.')[3])]
     : form.formState.errors.freeUnits?.[Number(path.split('.')[1])]) as Partial<Record<keyof UnitValues, { message?: string }>> | undefined
@@ -318,53 +320,60 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
       description={`Sizes in ${lengthUnit}. Shelf heights are measured from the top of the base.`}
       footer={<Button variant="primary" onClick={close}>Done</Button>}
     >
-      <div className={styles.unitGrid}>
-        <Field label="Name" required error={errors?.name?.message}>
-          <Input {...form.register(`${p}.name`)} />
-        </Field>
-        <Field label="Code" hint="Optional" error={errors?.code?.message}>
-          <Input {...form.register(`${p}.code`)} />
-        </Field>
-        <Field label="Unit type" error={errors?.unitTypeId?.message}>
-          <Select {...form.register(`${p}.unitTypeId`, { setValueAs: Number })}>
-            {unitTypes.filter((t) => t.isActive || t.id === typeId).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </Select>
-        </Field>
-        <LengthField form={form} name={`${p}.widthMm`} label="Width" error={errors?.widthMm?.message} />
-        <LengthField form={form} name={`${p}.heightMm`} label="Height" error={errors?.heightMm?.message} />
-        <LengthField form={form} name={`${p}.depthMm`} label="Depth" error={errors?.depthMm?.message} />
-        <LengthField form={form} name={`${p}.baseHeightMm`} label="Base height" error={errors?.baseHeightMm?.message} />
-        <LengthField form={form} name={`${p}.glassHeightMm`} label="Glass height" hint="0 = no glass" error={errors?.glassHeightMm?.message} />
-        <ShelfField form={form} name={`${p}.shelfHeights`} error={errors?.shelfHeights?.message} />
-        {isWallType(unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front') && (
-          <Field label="Shape" hint="Shapes get a trim in the pillar colour" error={errors?.topShape?.message}>
-            <Select {...form.register(`${p}.topShape`)}>
-              {TOP_SHAPES.map((s) => <option key={s} value={s}>{TOP_SHAPE_NAMES[s]}</option>)}
+      <WithUnitPreview
+        unit={free ? { ...unitFromValues(unit), fromFloorMm: null } : unitFromValues(unit)} // as fromValues: only wall units hang
+        glass={unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front'}
+        library={library}
+        themeId={themeId ? Number(themeId) : null}
+      >
+        <div className={styles.unitGrid}>
+          <Field label="Name" required error={errors?.name?.message}>
+            <Input {...form.register(`${p}.name`)} />
+          </Field>
+          <Field label="Code" hint="Optional" error={errors?.code?.message}>
+            <Input {...form.register(`${p}.code`)} />
+          </Field>
+          <Field label="Unit type" error={errors?.unitTypeId?.message}>
+            <Select {...form.register(`${p}.unitTypeId`, { setValueAs: Number })}>
+              {unitTypes.filter((t) => t.isActive || t.id === typeId).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </Select>
           </Field>
-        )}
-        {!free && (
-          <>
-            <LengthField form={form} name={`${p}.fromLeftMm`} label="From left" hint="From the wall's left end" error={errors?.fromLeftMm?.message} />
-            <LengthField form={form} name={`${p}.pillarAfterMm`} label="Pillar after" hint="0 = none" error={errors?.pillarAfterMm?.message} />
-            {/* Task D.11: a unit hung on the wall, nothing under it (rows of boxes, niches above a counter). */}
-            <Checkbox label="On the wall (hangs, nothing under it)" {...form.register(`${p}.onWall`)} />
-            {unit?.onWall && (
-              <LengthField form={form} name={`${p}.fromFloorMm`} label="From floor" hint="Height of the unit's bottom" error={errors?.fromFloorMm?.message} />
-            )}
-          </>
-        )}
-        <Field label="Boards" hint="0 = none" error={errors?.boardCount?.message}>
-          <NumberInput inputMode="numeric" {...form.register(`${p}.boardCount`, num)} />
-        </Field>
-        {Number(unit?.boardCount) > 0 && (
-          <>
-            <LengthField form={form} name={`${p}.boardLengthMm`} label="Board length" error={errors?.boardLengthMm?.message} />
-            <LengthField form={form} name={`${p}.boardWidthMm`} label="Board width" error={errors?.boardWidthMm?.message} />
-          </>
-        )}
-      </div>
-      <UnitFinishFields form={form} path={path} library={library} />
+          <LengthField form={form} name={`${p}.widthMm`} label="Width" error={errors?.widthMm?.message} />
+          <LengthField form={form} name={`${p}.heightMm`} label="Height" error={errors?.heightMm?.message} />
+          <LengthField form={form} name={`${p}.depthMm`} label="Depth" error={errors?.depthMm?.message} />
+          <LengthField form={form} name={`${p}.baseHeightMm`} label="Base height" error={errors?.baseHeightMm?.message} />
+          <LengthField form={form} name={`${p}.glassHeightMm`} label="Glass height" hint="0 = no glass" error={errors?.glassHeightMm?.message} />
+          <ShelfField form={form} name={`${p}.shelfHeights`} error={errors?.shelfHeights?.message} />
+          {isWallType(unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front') && (
+            <Field label="Shape" hint="Shapes get a trim in the pillar colour" error={errors?.topShape?.message}>
+              <Select {...form.register(`${p}.topShape`)}>
+                {TOP_SHAPES.map((s) => <option key={s} value={s}>{TOP_SHAPE_NAMES[s]}</option>)}
+              </Select>
+            </Field>
+          )}
+          {!free && (
+            <>
+              <LengthField form={form} name={`${p}.fromLeftMm`} label="From left" hint="From the wall's left end" error={errors?.fromLeftMm?.message} />
+              <LengthField form={form} name={`${p}.pillarAfterMm`} label="Pillar after" hint="0 = none" error={errors?.pillarAfterMm?.message} />
+              {/* Task D.11: a unit hung on the wall, nothing under it (rows of boxes, niches above a counter). */}
+              <Checkbox label="On the wall (hangs, nothing under it)" {...form.register(`${p}.onWall`)} />
+              {unit?.onWall && (
+                <LengthField form={form} name={`${p}.fromFloorMm`} label="From floor" hint="Height of the unit's bottom" error={errors?.fromFloorMm?.message} />
+              )}
+            </>
+          )}
+          <Field label="Boards" hint="0 = none" error={errors?.boardCount?.message}>
+            <NumberInput inputMode="numeric" {...form.register(`${p}.boardCount`, num)} />
+          </Field>
+          {Number(unit?.boardCount) > 0 && (
+            <>
+              <LengthField form={form} name={`${p}.boardLengthMm`} label="Board length" error={errors?.boardLengthMm?.message} />
+              <LengthField form={form} name={`${p}.boardWidthMm`} label="Board width" error={errors?.boardWidthMm?.message} />
+            </>
+          )}
+        </div>
+        <UnitFinishFields form={form} path={path} library={library} />
+      </WithUnitPreview>
     </Dialog>
   )
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { archOf, archPaths, cornerReach, hexHalfWidthAt, holeOf, holesOf, placeFreeUnit, placeWallUnit, unitParts, wallPieces } from './geometry'
 import { levelsOf } from '../props/props'
 import { dimensionChain } from './elevation'
-import { fromValues, makeLook, type Library } from './look'
+import { fromValues, makeLook, unitFromType, type Library } from './look'
 import { toValues } from '../siteDesignSchema'
 
 const area = (rects: { start: number; end: number; bottom: number; top: number }[]) => rects.reduce((s, r) => s + (r.end - r.start) * (r.top - r.bottom), 0)
@@ -159,5 +159,27 @@ describe('arched tops (task D.10)', () => {
   it('draws the curve over the top in the elevation', () => {
     const arch = archOf({ ...open, topShape: 'RoundArch' }, 'Front')!
     expect(archPaths(arch, 0, (h) => 2100 - h).curve).toBe('M18,922 A582,582 0 0 1 1182,922')
+  })
+})
+
+describe('unit preview from a unit type box (task D.12)', () => {
+  const box = { widthMm: '900', heightMm: '2100', depthMm: '450', baseHeightMm: '900', glassHeightMm: '1000', shelfHeights: '400, 800', shape: 'RoundArch' as const, onWall: false, fromFloorMm: '' }
+
+  it('draws the typed sizes, shelves and shape, with no colours picked', () => {
+    const u = unitFromType(box)
+    expect([u.widthMm, u.heightMm, u.depthMm, u.baseHeightMm, u.glassHeightMm]).toEqual([900, 2100, 450, 900, 1000])
+    expect(u.shelfHeights).toEqual([400, 800])
+    expect(u.topShape).toBe('RoundArch')
+    expect(u.fromFloorMm).toBeNull()
+    expect([u.cabinetColourId, u.backdropId, u.boardCount]).toEqual([null, null, 0])
+    // the same shape the design draws: an arch on a Front-glass unit
+    expect(archOf(u, 'Front')).not.toBeNull()
+  })
+
+  it('hangs on the wall only when ticked, and keeps drawing while a box is blank or half typed', () => {
+    expect(unitFromType({ ...box, onWall: true, fromFloorMm: '1200' }).fromFloorMm).toBe(1200)
+    const typing = unitFromType({ ...box, widthMm: '', shelfHeights: '400, ab' })
+    expect(typing.widthMm).toBe(0)
+    expect(typing.shelfHeights).toEqual([])
   })
 })

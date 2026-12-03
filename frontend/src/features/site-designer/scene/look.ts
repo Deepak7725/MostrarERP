@@ -173,6 +173,34 @@ export function unitFromValues(u: UnitValues): SceneUnit {
   }
 }
 
+/** What the unit type box holds (Design library, task D.12); numbers as typed text. */
+export interface UnitTypeShape {
+  widthMm: string
+  heightMm: string
+  depthMm: string
+  baseHeightMm: string
+  glassHeightMm: string
+  shelfHeights: string
+  shape: SceneUnitShape['topShape']
+  onWall: boolean
+  fromFloorMm: string
+}
+
+/** Task D.12: a unit type's box values as one unit for the preview: nothing picked, so the neutral colours. */
+export function unitFromType(t: UnitTypeShape): SceneUnit {
+  return {
+    ...unitFromValues({ placements: [] } as unknown as UnitValues),
+    widthMm: n(t.widthMm),
+    heightMm: n(t.heightMm),
+    depthMm: n(t.depthMm),
+    baseHeightMm: n(t.baseHeightMm),
+    glassHeightMm: n(t.glassHeightMm),
+    shelfHeights: parseShelves(t.shelfHeights) ?? [],
+    topShape: t.shape,
+    fromFloorMm: t.onWall ? n(t.fromFloorMm) : null,
+  }
+}
+
 /** The form's values are complete (every field has a default); number boxes may be blank while typing. */
 export function fromValues(v: SiteDesignValues): SceneShop {
   return {
