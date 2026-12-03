@@ -539,3 +539,26 @@ export function savedShape(shape: TopShape, glass: GlassStyle, freeStanding: boo
   if (isWallType(glass)) return shape === 'Oval' || shape === 'LShape' ? 'Flat' : shape
   return freeStanding && isOutline(shape) ? shape : 'Flat'
 }
+
+/**
+ * Task D.18: each plan corner moved `byMm` into the room, where the two walls' lines moved inwards meet (a mitre), so a
+ * band of even width follows the walls. An open plan's first and last corners move straight in from their one wall.
+ */
+export function insetCorners(points: Point[], closes: boolean, byMm: number): Point[] {
+  const inward = (a: Point, b: Point) => { const o = outward(a, b); return { x: -o.x, y: -o.y } }
+  const last = points.length - 1
+  return points.map((p, i) => {
+    const before = i > 0 ? inward(points[i - 1]!, p) : closes && last > 0 ? inward(points[last - 1]!, points[last]!) : null
+    const after = i < last ? inward(p, points[i + 1]!) : closes && last > 0 ? inward(points[0]!, points[1]!) : null
+    const [n1, n2] = [before ?? after!, after ?? before!]
+    if (!n1 || !n2) return p
+    const k = byMm / Math.max(0.2, 1 + n1.x * n2.x + n1.y * n2.y) // shortcut: very sharp corners are clamped instead of mitred to a point
+    return { x: p.x + (n1.x + n2.x) * k, y: p.y + (n1.y + n2.y) * k }
+  })
+}
+
+/** Task D.18 (DesignLayout.PanelGrid): flutes or panels across a stretch, as close to the chosen width as fit; panels about twice as tall as wide. */
+export function panelGrid(style: 'None' | 'Fluted' | 'Panelled', widthMm: number, heightMm: number, sizeMm: number): { columns: number; rows: number } {
+  if (style === 'None' || sizeMm <= 0 || widthMm <= 0) return { columns: 0, rows: 0 }
+  return { columns: Math.max(1, Math.round(widthMm / sizeMm)), rows: style === 'Panelled' ? Math.max(1, Math.round(heightMm / (2 * sizeMm))) : 1 }
+}

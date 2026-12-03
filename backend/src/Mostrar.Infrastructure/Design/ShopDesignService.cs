@@ -334,6 +334,7 @@ internal sealed class ShopDesignService(
                 : db.ShopWalls.Add(new ShopWall(designId)).Entity;
             DomainRules.Apply(() => wall.Set(i + 1, r.Name, r.LengthMm, r.HeightMm, r.CornerDegrees));
             wall.SetColour(look.Colour(r.ColourId, wall.ColourId, DesignSurface.Wall, $"walls[{i}].colourId"));
+            DomainRules.Apply(() => wall.SetPanel(Enum.Parse<WallPanelStyle>(r.PanelStyle), r.PanelFromLeftMm, r.PanelWidthMm, r.PanelSizeMm));
             kept.Add((wall, r));
         }
 
@@ -503,13 +504,16 @@ internal sealed class ShopDesignService(
         u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString());
 
     /// <summary>Theme, shop surfaces and wall thickness from the request (a blank thickness keeps the current one).</summary>
-    private static void ApplyLook(ShopDesign design, SaveShopDesignRequest r, LookRules look) =>
+    private static void ApplyLook(ShopDesign design, SaveShopDesignRequest r, LookRules look)
+    {
         DomainRules.Apply(() => design.SetLook(
             look.Theme(r.ThemeId, design.ThemeId),
             look.Colour(r.FloorColourId, design.FloorColourId, DesignSurface.Floor, "floorColourId"),
             look.Colour(r.CeilingColourId, design.CeilingColourId, DesignSurface.Ceiling, "ceilingColourId"),
             look.Colour(r.WallColourId, design.WallColourId, DesignSurface.Wall, "wallColourId"),
             r.WallThicknessMm ?? design.WallThicknessMm));
+        DomainRules.Apply(() => design.SetCeiling(r.CeilingDropMm, r.CeilingBandMm, r.CoveLight, r.PendantDropMm, [.. (r.Pendants ?? []).Select(p => (p.XMm, p.YMm))]));
+    }
 
     /// <summary>
     /// Checks a design's picks (task D.4): a new pick must be an active palette colour allowed on that surface, an active
@@ -620,7 +624,8 @@ internal sealed class ShopDesignService(
             [
                 .. walls.Select(w => new ShopWallDto(w.Id, w.Name, w.LengthMm, w.HeightMm, w.CornerDegrees,
                     [.. openings.Where(o => o.ShopWallId == w.Id).Select(o => new ShopOpeningDto(o.Id, o.Type.ToString(), o.Name, o.FromLeftMm, o.WidthMm, o.FromFloorMm, o.HeightMm))],
-                    [.. units.Where(u => u.ShopWallId == w.Id).Select(u => ToDto(u, placements))], w.ColourId)),
+                    [.. units.Where(u => u.ShopWallId == w.Id).Select(u => ToDto(u, placements))], w.ColourId,
+                    w.PanelStyle.ToString(), w.PanelFromLeftMm, w.PanelWidthMm, w.PanelSizeMm)),
             ],
             [.. units.Where(u => u.IsFree).Select(u => ToDto(u, placements))],
             revisions,
@@ -633,7 +638,8 @@ internal sealed class ShopDesignService(
             d.Version,
             canEdit,
             quotation,
-            quotation is null && d.Status != ShopDesignStatus.Superseded && me.Can(Permissions.Quotations, PermissionActions.Create));
+            quotation is null && d.Status != ShopDesignStatus.Superseded && me.Can(Permissions.Quotations, PermissionActions.Create),
+            d.CeilingDropMm, d.CeilingBandMm, d.CoveLight, d.PendantDropMm, [.. d.PendantPoints.Select(p => new ShopPointDto(p.X, p.Y))]);
     }
 }
 

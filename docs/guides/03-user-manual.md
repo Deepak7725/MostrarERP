@@ -1188,6 +1188,28 @@ To fit a corner of the shop, move and turn it like any counter. The L shows as o
 
 ![An Island unit type set to L-shape on a phone, dark mode](images/design-17-unit-type-phone-dark.jpg)
 
+**Ceiling and panelled walls.** The **Ceiling** card (under *Look*) adds what hangs above the shop. All of it is drawn only: no real light, and nothing is added to the quotation.
+
+- **False ceiling drop**: a lowered band all round the room, this far below the ceiling (the tallest wall). **0** = no false ceiling. When it is set, **Band width** says how far the band reaches in from the walls (starts at 600 mm), and **Cove light (glowing edge)** draws a warm glowing strip along the band's inner edge.
+- **Pendants hang**: how far each pendant light hangs below the ceiling, to the bottom of its shade (starts at 800 mm).
+- **Add pendant light** adds a light in the middle of the room. Type where it goes, in the same way as a free-standing unit (**across** from the first corner, **down the plan**). The 2D plan shows each light as a small gold ring. A design has up to 40.
+
+Each wall (Walls & openings tab) also has **Fluted or panelled**: *Plain*, *Fluted* (upright half-round ribs) or *Panelled* (raised panels). Pick one and the stretch starts over the whole wall; change **From left** and **Width** for part of it, and **Flute width** (starts at 50 mm) or **Panel width** (starts at 600 mm). The finish runs from the floor up to the false ceiling (or the top of the wall), in the wall's own finish colour. A stretch that runs past the end of the wall is refused beside its box.
+
+They show in 3D, Walk and the shared 3D link. In the 3D dollhouse view the false ceiling is hidden along the walls cut down low, so you can still see in. On the **wall elevation PDF**, each wall shows the false ceiling band (dashed, *FALSE CEILING*), the cove light as a gold line under it, and the flutes or panels as lines. The design sheet's floor plan shows the pendant rings. The design page lists them under **Ceiling**. A new revision copies all of it.
+
+![The Ceiling card with a false ceiling, cove light and four pendants](images/design-18-ceiling-card.jpg)
+
+![A fluted stretch on a wall](images/design-18-wall-finish.jpg)
+
+![The dollhouse 3D view: the band and cove light stay on the far walls, the pendants hang over the room](images/design-18-3d.jpg)
+
+![False ceiling, cove light, pendants and a fluted wall in Walk](images/design-18-walk.jpg)
+
+![The wall elevation PDF with the false ceiling and flutes](images/design-18-elevation-pdf.jpg)
+
+![The Ceiling card on a phone, dark mode](images/design-18-ceiling-phone-dark.jpg)
+
 The 3D view changes as soon as you tap a swatch or type a size. **Save draft** keeps it.
 
 **3D view and wall elevation**
@@ -1197,7 +1219,7 @@ Beside the editor, and on the design page, one card switches between **2D plan**
 ![The shop in 3D](images/site-designs-7-3d.jpg)
 
 - The 3D shop is built from your numbers: floor, walls with the doors, entrance and windows cut out, pillars, every unit with its base, back panel and backdrop, shelves, glass, the pillars between units, and the boards. Change a unit's width and the 3D changes at once.
-- It is a **dollhouse view**: there is no ceiling, and the walls between you and the room are cut down low so you can see inside.
+- It is a **dollhouse view**: there is no ceiling (a false ceiling and pendant lights still show), and the walls between you and the room are cut down low so you can see inside.
 - **Turn**: drag with one finger (or the mouse). **Zoom**: pinch with two fingers, or the mouse wheel. **Move sideways**: drag with two fingers (or the right mouse button). The buttons in the corner do the same: turn left, turn right, zoom in, zoom out, and the house button goes back to the starting view.
 - Glass follows the unit type (Design library → Unit types → **Glass in 3D**): wall showcases and niches have glass in front, counters and islands a glass box on top, towers glass all round. Glass is drawn only where the unit's glass height is above 0.
 - Boards stand against the back of wall showcases and lie flat on top of counters.

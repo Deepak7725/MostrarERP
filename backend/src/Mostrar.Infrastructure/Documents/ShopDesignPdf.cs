@@ -133,7 +133,7 @@ internal static partial class ShopDesignPdf
             col.Item().ShowEntire().PaddingBottom(6, Unit.Millimetre).Column(strip =>
             {
                 strip.Item().Element(Heading).Text($"{wall.Name.ToUpperInvariant()} ELEVATION · {Len(wall.LengthMm, d.Print.Unit)} {LengthUnits.Name(d.Print.Unit)}");
-                strip.Item().Svg(d.Strip(wall.LengthMm, wall.HeightMm, wall.Openings, [.. wall.Units.Select(u => (u, u.FromLeftMm))], elevation: true));
+                strip.Item().Svg(d.Strip(wall.LengthMm, wall.HeightMm, wall.Openings, [.. wall.Units.Select(u => (u, u.FromLeftMm))], elevation: true, finish: wall));
             });
         }
     });
@@ -362,7 +362,7 @@ internal static partial class ShopDesignPdf
         /// One wall (or a row of counters) from the front, to the common scale. The elevation adds section names, base and glass
         /// heights and the dimension chain; the prop layout adds the props as outlines and a label under each unit.
         /// </summary>
-        public string Strip(int lengthMm, int heightMm, IReadOnlyList<ShopOpeningDto> openings, IReadOnlyList<(ShopUnitDto Unit, int FromLeftMm)> units, bool elevation)
+        public string Strip(int lengthMm, int heightMm, IReadOnlyList<ShopOpeningDto> openings, IReadOnlyList<(ShopUnitDto Unit, int FromLeftMm)> units, bool elevation, ShopWallDto? finish = null)
         {
             var fs = Fs;
             var top = fs * 3.4;
@@ -374,6 +374,11 @@ internal static partial class ShopDesignPdf
             if (elevation)
             {
                 svg.Rect(0, top, lengthMm, heightMm, "none", Pdf.LineStrong, fs * 0.06);
+            }
+
+            if (finish is not null)
+            {
+                Finish(svg, finish, Y);
             }
 
             foreach (var o in openings)
@@ -411,6 +416,56 @@ internal static partial class ShopDesignPdf
             }
 
             return svg.ToString();
+        }
+
+        /// <summary>
+        /// Task D.18: the false ceiling band across the wall (from the ceiling, the tallest wall, down by the drop), its cove
+        /// light along the underside, and a fluted or panelled stretch up to the band.
+        /// </summary>
+        private void Finish(SvgWriter svg, ShopWallDto wall, Func<double, double> y)
+        {
+            var d = Print.Design;
+            var top = (double)wall.HeightMm;
+            if (d.CeilingDropMm > 0)
+            {
+                var bottom = Walls.Max(w => w.HeightMm) - d.CeilingDropMm;
+                if (bottom < wall.HeightMm)
+                {
+                    svg.Rect(0, y(wall.HeightMm), wall.LengthMm, wall.HeightMm - Math.Max(0, bottom), Pdf.Sunken, Pdf.Ink3, Fs * 0.05, dashed: true);
+                    svg.Text(wall.LengthMm / 2.0, y((wall.HeightMm + Math.Max(0, bottom)) / 2.0) + (Fs * 0.25), "FALSE CEILING", Pdf.Ink3, Fit(Fs * 0.7, "FALSE CEILING", wall.LengthMm));
+                    if (d.CoveLight)
+                    {
+                        svg.Line(0, y(bottom), wall.LengthMm, y(bottom), LightLine, Fs * 0.15);
+                    }
+
+                    top = Math.Max(0, bottom);
+                }
+            }
+
+            if (!Enum.TryParse<WallPanelStyle>(wall.PanelStyle, out var style) || style == WallPanelStyle.None)
+            {
+                return;
+            }
+
+            var (cols, rows) = PanelGrid(style, wall.PanelWidthMm, (int)top, wall.PanelSizeMm);
+            var (w, h) = (wall.PanelWidthMm / (double)cols, top / rows);
+            svg.Rect(wall.PanelFromLeftMm, y(top), wall.PanelWidthMm, top, "none", Pdf.Ink3, Fs * 0.05);
+            for (var c = 0; c < cols; c++)
+            {
+                var x = wall.PanelFromLeftMm + (c * w);
+                if (style == WallPanelStyle.Fluted)
+                {
+                    svg.Line(x + (w / 2), y(0), x + (w / 2), y(top), Pdf.Line, Fs * 0.04);
+                    svg.Line(x, y(0), x, y(top), Pdf.Ink3, Fs * 0.04);
+                    continue;
+                }
+
+                for (var r = 0; r < rows; r++)
+                {
+                    var inset = Math.Min(w, h) * 0.12;
+                    svg.Rect(x + inset, y((r + 1) * h) + inset, w - (inset * 2), h - (inset * 2), "none", Pdf.Ink3, Fs * 0.04);
+                }
+            }
         }
 
         /// <summary>Task D.14: gap round each drawer front, and how far a light strip sits under its shelf (mm).</summary>
@@ -699,6 +754,13 @@ internal static partial class ShopDesignPdf
                     : new Point(corners.Average(p => p.X), corners.Average(p => p.Y));
                 var label = u.Code ?? u.Name;
                 svg.Text(c.X, c.Y + (font * 0.2), label, Pdf.Ink, Math.Min(font * 0.55, Math.Max(u.WidthMm, u.DepthMm) / (label.Length * 0.62)), bold: true, mono: true);
+            }
+
+            // Task D.18: pendant lights as small rings.
+            foreach (var p in Print.Design.Pendants ?? [])
+            {
+                svg.Polygon(Enumerable.Range(0, 16).Select(k => new Point(p.XMm + (font * 0.35 * Math.Cos(k * Math.PI / 8)), p.YMm + (font * 0.35 * Math.Sin(k * Math.PI / 8)))),
+                    "#fff4d6", LightLine, font * 0.08);
             }
 
             for (var i = 0; i < Walls.Count; i++)

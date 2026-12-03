@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { ARM_TOO_DEEP, CORNER_SIDES, DEFAULT_ARM_MM, MAX_ARM_MM, MIN_ARM_MM, DECK_BOARDS_MESSAGE, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS, savedShape } from './scene/geometry'
-import { OPENING_TYPES, TOP_SHAPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
+import { OPENING_TYPES, PANEL_STYLES, TOP_SHAPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
 
 // The shop design editor (task D.2). Sizes are whole mm; the server checks again (and checks that openings fit their
 // wall and do not overlap, shown beside the opening).
@@ -98,6 +98,12 @@ const unitSchema = z
     if (u.boardCount > 0 && u.boardWidthMm === null) ctx.addIssue({ code: 'custom', path: ['boardWidthMm'], message: 'Enter the board width.' })
   })
 
+/** Task D.18 (same as the server's ShopWall / ShopDesign). */
+export const [MIN_PANEL_MM, MAX_PANEL_MM] = [20, 3000]
+export const PANEL_SIZE = { Fluted: 50, Panelled: 600 } as const
+export const [MIN_DROP_MM, MAX_DROP_MM, MIN_BAND_MM, MAX_BAND_MM, DEFAULT_BAND_MM] = [50, 1500, 150, 5000, 600]
+export const [MIN_PENDANT_MM, MAX_PENDANT_MM, DEFAULT_PENDANT_MM, MAX_PENDANTS] = [100, 3000, 800, 40]
+
 const wallSchema = z.object({
   id: z.number().nullable(),
   name: z.string().trim().min(1, { error: 'Enter the wall name.' }).max(60, { error: 'Keep it under 60 characters.' }),
@@ -107,6 +113,14 @@ const wallSchema = z.object({
   openings: z.array(openingSchema).max(30, { error: 'A wall has at most 30 openings.' }),
   units: z.array(unitSchema).max(100, { error: 'A wall has at most 100 units.' }),
   colourId: z.number().nullable(),
+  panelStyle: z.enum(PANEL_STYLES),
+  panelFromLeftMm: whole('mm from the left end', 0, 100_000),
+  panelWidthMm: whole('width', 0, 100_000),
+  panelSizeMm: whole('width', 0, MAX_PANEL_MM),
+}).superRefine((w, ctx) => {
+  if (w.panelStyle === 'None') return
+  if (w.panelWidthMm < 1 || w.panelFromLeftMm + w.panelWidthMm > w.lengthMm) ctx.addIssue({ code: 'custom', path: ['panelWidthMm'], message: 'The stretch must fit on the wall.' })
+  if (w.panelSizeMm < MIN_PANEL_MM || w.panelSizeMm > w.panelWidthMm) ctx.addIssue({ code: 'custom', path: ['panelSizeMm'], message: `From ${MIN_PANEL_MM} mm, no wider than the stretch.` })
 })
 
 export const siteDesignSchema = z.object({
@@ -121,6 +135,11 @@ export const siteDesignSchema = z.object({
   ceilingColourId: z.number().nullable(),
   wallColourId: z.number().nullable(),
   wallThicknessMm: whole('wall thickness', 1, 1000),
+  ceilingDropMm: whole('drop (0 for none)', 0, MAX_DROP_MM).refine((d) => d === 0 || d >= MIN_DROP_MM, { error: `0 for none, or ${MIN_DROP_MM} mm or more.` }),
+  ceilingBandMm: whole('band width', MIN_BAND_MM, MAX_BAND_MM),
+  coveLight: z.boolean(),
+  pendantDropMm: whole('hang', MIN_PENDANT_MM, MAX_PENDANT_MM),
+  pendants: z.array(z.object({ xMm: whole('position', -100_000, 100_000), yMm: whole('position', -100_000, 100_000) })).max(MAX_PENDANTS, { error: `At most ${MAX_PENDANTS} pendant lights.` }),
 })
 
 export type SiteDesignValues = z.infer<typeof siteDesignSchema>
@@ -191,7 +210,9 @@ export const wallLetter = (index: number) => (index < 26 ? String.fromCharCode(6
 
 /** A new wall: the next letter, the previous wall's height, a normal corner. Length is left for the tape. */
 export const newWall = (index: number, previous: WallValues | undefined) =>
-  ({ id: null, name: wallLetter(index), lengthMm: null, heightMm: previous?.heightMm ?? null, cornerDegrees: 90, openings: [], units: [], colourId: null }) as unknown as WallValues
+  ({ id: null, name: wallLetter(index), lengthMm: null, heightMm: previous?.heightMm ?? null, cornerDegrees: 90, openings: [], units: [], colourId: null, ...NO_PANEL }) as unknown as WallValues
+
+export const NO_PANEL = { panelStyle: 'None', panelFromLeftMm: 0, panelWidthMm: 0, panelSizeMm: 0 } as const
 
 export const newOpening = () =>
   ({ id: null, type: 'Door', name: '', fromLeftMm: null, widthMm: null, fromFloorMm: 0, heightMm: null }) as unknown as OpeningValues
@@ -212,6 +233,10 @@ export function toValues(design: ShopDesign | null, showroomId: number | null, f
       openings: w.openings.map((o) => ({ ...o, name: o.name ?? '' })),
       units: w.units.map(unitValues),
       colourId: w.colourId,
+      panelStyle: w.panelStyle ?? 'None',
+      panelFromLeftMm: w.panelFromLeftMm ?? 0,
+      panelWidthMm: w.panelWidthMm ?? 0,
+      panelSizeMm: w.panelSizeMm ?? 0,
     })),
     freeUnits: (design?.freeUnits ?? []).map(unitValues),
     themeId: String(design ? (design.themeId ?? '') : (firstThemeId ?? '')),
@@ -219,6 +244,11 @@ export function toValues(design: ShopDesign | null, showroomId: number | null, f
     ceilingColourId: design?.ceilingColourId ?? null,
     wallColourId: design?.wallColourId ?? null,
     wallThicknessMm: design?.wallThicknessMm ?? DEFAULT_WALL_THICKNESS_MM,
+    ceilingDropMm: design?.ceilingDropMm ?? 0,
+    ceilingBandMm: design?.ceilingBandMm ?? DEFAULT_BAND_MM,
+    coveLight: design?.coveLight ?? false,
+    pendantDropMm: design?.pendantDropMm ?? DEFAULT_PENDANT_MM,
+    pendants: design?.pendants ?? [],
   }
 }
 
@@ -229,7 +259,7 @@ export function toInput(v: SiteDesignValues, party: { customerId: number | null;
     floorName: v.floorName.trim(),
     assignedToId: v.assignedToId ? Number(v.assignedToId) : null,
     notes: v.notes.trim() || null,
-    walls: v.walls.map((w) => ({ ...w, name: w.name.trim(), openings: w.openings.map((o) => ({ ...o, name: o.name.trim() || null })), units: w.units.map((u) => unitInput(u)) })),
+    walls: v.walls.map((w) => ({ ...w, ...(w.panelStyle === 'None' ? NO_PANEL : {}), name: w.name.trim(), openings: w.openings.map((o) => ({ ...o, name: o.name.trim() || null })), units: w.units.map((u) => unitInput(u)) })),
     freeUnits: v.freeUnits.map((u) => unitInput(u, true)),
     version,
     themeId: v.themeId ? Number(v.themeId) : null,
@@ -237,6 +267,11 @@ export function toInput(v: SiteDesignValues, party: { customerId: number | null;
     ceilingColourId: v.ceilingColourId,
     wallColourId: v.wallColourId,
     wallThicknessMm: v.wallThicknessMm,
+    ceilingDropMm: v.ceilingDropMm,
+    ceilingBandMm: v.ceilingBandMm,
+    coveLight: v.ceilingDropMm > 0 && v.coveLight,
+    pendantDropMm: v.pendantDropMm,
+    pendants: v.pendants,
   }
 }
 

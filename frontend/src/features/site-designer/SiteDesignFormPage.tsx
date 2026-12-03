@@ -15,7 +15,7 @@ import { getCustomer } from '../crm/customersApi'
 import { getLead, LEADS_KEY } from '../crm/leadsApi'
 import { PartyPicker } from '../quotations/QuotationFormPage'
 import { FloorPlan } from './plan/FloorPlan'
-import { ColourField, LookCard } from './LookFields'
+import { CeilingCard, ColourField, LookCard } from './LookFields'
 import { LengthField, LengthUnitSelect } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { DesignViews } from './scene/DesignViews'
@@ -28,7 +28,7 @@ import {
   createSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, OPENING_TYPES, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
   updateSiteDesign, type ShopDesign, type ShopDesignOptions,
 } from './siteDesignsApi'
-import { formPath, newOpening, newWall, numeric, siteDesignSchema, toInput, toNumber, toValues, type SiteDesignValues } from './siteDesignSchema'
+import { formPath, newOpening, newWall, numeric, PANEL_SIZE, siteDesignSchema, toInput, toNumber, toValues, type SiteDesignValues } from './siteDesignSchema'
 import styles from './SiteDesigns.module.css'
 
 interface Party {
@@ -144,7 +144,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
       const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
         const path = formPath(key)
-        if (/^(floorName|showroomId|assignedToId|notes|themeId|floorColourId|ceilingColourId|wallColourId|wallThicknessMm|freeUnits\.\d+\.\w+|walls(\.\d+(\.\w+(\.\d+(\.\w+)?)?)?)?)$/.test(path)) {
+        if (/^(floorName|showroomId|assignedToId|notes|themeId|floorColourId|ceilingColourId|wallColourId|wallThicknessMm|ceilingDropMm|ceilingBandMm|coveLight|pendantDropMm|pendants(\.\d+\.\w+)?|freeUnits\.\d+\.\w+|walls(\.\d+(\.\w+(\.\d+(\.\w+)?)?)?)?)$/.test(path)) {
           form.setError(path as keyof SiteDesignValues, { message: text })
         } else other.push(text)
       }
@@ -226,6 +226,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
           </Card>
 
           <LookCard form={form} library={library} />
+          <CeilingCard form={form} />
 
           <div className={styles.planLayout}>
             <Card>
@@ -276,6 +277,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
                   <FloorPlan
                     walls={plan}
                     units={shapes}
+                    pendants={scene.pendants}
                     onMoveFree={(j, x, y) => {
                       form.setValue(`freeUnits.${j}.xMm`, x, { shouldDirty: true })
                       form.setValue(`freeUnits.${j}.yMm`, y, { shouldDirty: true })
@@ -329,6 +331,16 @@ function WallRow({ form, index: i, count, library, onMove, onRemove }: {
   const name = useWatch({ control: form.control, name: `walls.${i}.name` }) || `Wall ${i + 1}`
   const num = { setValueAs: toNumber }
   const shopWall = useWatch({ control: form.control, name: 'wallColourId' })
+  const panel = useWatch({ control: form.control, name: `walls.${i}.panelStyle` }) ?? 'None'
+  // Task D.18: a new fluted or panelled finish starts over the whole wall at the usual width for its style.
+  function startPanel(style: string) {
+    if (style !== 'Fluted' && style !== 'Panelled') return
+    form.setValue(`walls.${i}.panelSizeMm`, PANEL_SIZE[style], { shouldDirty: true })
+    if (!(Number(form.getValues(`walls.${i}.panelWidthMm`)) > 0)) {
+      form.setValue(`walls.${i}.panelFromLeftMm`, 0, { shouldDirty: true })
+      form.setValue(`walls.${i}.panelWidthMm`, Number(form.getValues(`walls.${i}.lengthMm`)) || 0, { shouldDirty: true })
+    }
+  }
 
   return (
     <li className={styles.wall}>
@@ -352,6 +364,22 @@ function WallRow({ form, index: i, count, library, onMove, onRemove }: {
       </div>
       <div className={styles.wallFinish}>
         <ColourField form={form} name={`walls.${i}.colourId`} label={`Finish of ${name}`} surface="Wall" part="wall" library={library} fallbackId={shopWall} fallbackLabel="Shop walls" />
+        <div className={styles.openingFields}>
+          <Field label="Fluted or panelled" hint="Full height, in the wall's finish" error={err?.panelStyle?.message}>
+            <Select {...form.register(`walls.${i}.panelStyle`, { onChange: (ev) => startPanel(ev.target.value) })}>
+              <option value="None">Plain</option>
+              <option value="Fluted">Fluted</option>
+              <option value="Panelled">Panelled</option>
+            </Select>
+          </Field>
+          {panel !== 'None' && (
+            <>
+              <LengthField form={form} name={`walls.${i}.panelFromLeftMm`} label="From left" error={err?.panelFromLeftMm?.message} />
+              <LengthField form={form} name={`walls.${i}.panelWidthMm`} label="Width" error={err?.panelWidthMm?.message} />
+              <LengthField form={form} name={`walls.${i}.panelSizeMm`} label={panel === 'Fluted' ? 'Flute width' : 'Panel width'} error={err?.panelSizeMm?.message} />
+            </>
+          )}
+        </div>
       </div>
       {openings.fields.length > 0 && (
         <ul className={styles.openings} aria-label={`Openings on ${name}`}>

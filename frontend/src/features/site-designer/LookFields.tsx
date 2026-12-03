@@ -1,8 +1,10 @@
-import { Controller, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
-import { Card, CardBody, CardHeader, Field, Select, SwatchPicker } from '../../shared/ui'
+import { Controller, useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
+import { Plus, Trash2 } from 'lucide-react'
+import { Button, Card, CardBody, CardHeader, Checkbox, Field, Select, SwatchPicker } from '../../shared/ui'
+import { tracePlan } from './plan/plan'
 import type { Surface } from '../design-library/designLibraryApi'
 import { coloursFor, makeLook, type Library, type ScenePart } from './scene/look'
-import type { SiteDesignValues } from './siteDesignSchema'
+import { MAX_PENDANTS, type SiteDesignValues } from './siteDesignSchema'
 import { LengthField } from '../../shared/length/LengthField'
 import styles from './SiteDesigns.module.css'
 
@@ -66,6 +68,48 @@ export function LookCard({ form, library }: { form: UseFormReturn<SiteDesignValu
           <ColourField form={form} name="floorColourId" label="Floor" surface="Floor" part="floor" library={library} />
           <ColourField form={form} name="wallColourId" label="Walls" surface="Wall" part="wall" library={library} />
           <ColourField form={form} name="ceilingColourId" label="Ceiling" surface="Ceiling" part="ceiling" library={library} />
+        </div>
+      </CardBody>
+    </Card>
+  )
+}
+
+/** Task D.18: false ceiling round the room, cove light along its edge, and pendant lights at plan points. Drawn only, not priced. */
+export function CeilingCard({ form }: { form: UseFormReturn<SiteDesignValues> }) {
+  const e = form.formState.errors
+  const drop = Number(useWatch({ control: form.control, name: 'ceilingDropMm' })) || 0
+  const pendants = useFieldArray({ control: form.control, name: 'pendants', keyName: 'key' })
+  function addPendant() {
+    // A new light starts in the middle of the room; type or change its place after.
+    const { minX, minY, maxX, maxY } = tracePlan(form.getValues('walls').map((w) => ({ lengthMm: Number(w.lengthMm) || 0, cornerDegrees: Number(w.cornerDegrees) || 90 }))).bounds
+    pendants.append({ xMm: Math.round((minX + maxX) / 2), yMm: Math.round((minY + maxY) / 2) })
+  }
+  return (
+    <Card>
+      <CardHeader title="Ceiling" description="False ceiling, cove light and pendant lights, drawn in 3D, Walk and on the PDFs. Not priced." />
+      <CardBody>
+        <div className={styles.formGrid}>
+          <LengthField form={form} name="ceilingDropMm" label="False ceiling drop" hint="A band round the room, this far below the ceiling. 0 = none." error={e.ceilingDropMm?.message} />
+          {drop > 0 && <LengthField form={form} name="ceilingBandMm" label="Band width" hint="How far in from the walls" error={e.ceilingBandMm?.message} />}
+          {drop > 0 && <Checkbox label="Cove light (glowing edge)" {...form.register('coveLight')} />}
+          <LengthField form={form} name="pendantDropMm" label="Pendants hang" hint="Below the ceiling, to the bottom of the shade" error={e.pendantDropMm?.message} />
+        </div>
+        {pendants.fields.length > 0 && (
+          <ul className={styles.openings} aria-label="Pendant lights">
+            {pendants.fields.map((row, k) => (
+              <li key={row.key} className={styles.opening}>
+                <div className={styles.openingFields}>
+                  <LengthField form={form} name={`pendants.${k}.xMm`} label={`Light ${k + 1} across`} error={e.pendants?.[k]?.xMm?.message} />
+                  <LengthField form={form} name={`pendants.${k}.yMm`} label="Down the plan" error={e.pendants?.[k]?.yMm?.message} />
+                </div>
+                <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove light ${k + 1}`} onClick={() => pendants.remove(k)} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {typeof e.pendants?.message === 'string' && <p className={styles.rowError} role="alert">{e.pendants.message}</p>}
+        <div>
+          <Button variant="ghost" size="sm" icon={<Plus />} disabled={pendants.fields.length >= MAX_PENDANTS} onClick={addPendant}>Add pendant light</Button>
         </div>
       </CardBody>
     </Card>

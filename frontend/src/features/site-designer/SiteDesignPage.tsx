@@ -128,6 +128,11 @@ export function SiteDesignPage() {
     { label: 'Salesperson', value: d.assignedTo ?? '—' },
     { label: 'Theme', value: options?.themes.find((t) => t.id === d.themeId)?.name ?? 'None' },
     { label: 'Wall thickness', value: mm(d.wallThicknessMm) },
+    {
+      label: 'Ceiling',
+      value: [d.ceilingDropMm > 0 ? `False ceiling ${mm(d.ceilingDropMm)} down${d.coveLight ? ', cove light' : ''}` : null, d.pendants.length > 0 ? `${d.pendants.length} pendant lights` : null]
+        .filter(Boolean).join(' · ') || 'Plain',
+    },
     { label: 'Made on', value: `${formatDate(d.createdAtUtc)}${d.createdBy ? ` by ${d.createdBy}` : ''}` },
     { label: 'Last saved', value: formatDateTime(d.updatedAtUtc) },
   ]
@@ -227,7 +232,7 @@ export function SiteDesignPage() {
           main={
             <div className={styles.stack}>
               <DesignViews
-                plan={<FloorPlan walls={d.walls} units={shapes} />}
+                plan={<FloorPlan walls={d.walls} units={shapes} pendants={d.pendants} />}
                 shop={fromDesign(d)}
                 library={library}
                 unitTypes={unitTypes}

@@ -70,6 +70,14 @@ public static class DesignLayout
     public readonly record struct ChainStep(ChainKind Kind, int From, int To);
 
     /// <summary>Corner points from the first corner: start of wall 1, end of wall 1, …, end of the last wall (plan.ts tracePlan).</summary>
+    /// <summary>
+    /// Task D.18 (same as geometry.ts panelGrid): a fluted or panelled stretch as columns × rows of even size, the columns
+    /// as close to the chosen width as fit; flutes are one row, panels about twice as tall as wide.
+    /// </summary>
+    public static (int Columns, int Rows) PanelGrid(WallPanelStyle style, int widthMm, int heightMm, int sizeMm) =>
+        sizeMm <= 0 || widthMm <= 0 ? (0, 0)
+            : (Math.Max(1, (int)Math.Round(widthMm / (double)sizeMm)), style == WallPanelStyle.Panelled ? Math.Max(1, (int)Math.Round(heightMm / (2.0 * sizeMm))) : 1);
+
     public static IReadOnlyList<Point> TracePlan(IEnumerable<(int LengthMm, int CornerDegrees)> walls)
     {
         ArgumentNullException.ThrowIfNull(walls);

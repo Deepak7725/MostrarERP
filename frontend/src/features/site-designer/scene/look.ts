@@ -1,6 +1,6 @@
 import { backdropImageUrl, modelUrl, type Backdrop, type DesignTheme, type Material, type PaletteColour, type Surface, type ThemeSlot } from '../../design-library/designLibraryApi'
 import { parseShelves, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
-import type { ShopDesign, ShopUnit } from '../siteDesignsApi'
+import type { ShopCeiling, ShopDesign, ShopUnit, WallPanel } from '../siteDesignsApi'
 import type { Placement } from '../props/props'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import type { SceneOpening, SceneUnitShape } from './geometry'
@@ -103,7 +103,7 @@ export interface SceneUnit extends SceneUnitShape {
   placements: Placement[]
 }
 
-export interface SceneWall {
+export interface SceneWall extends Partial<WallPanel> {
   name: string
   lengthMm: number
   heightMm: number
@@ -113,7 +113,7 @@ export interface SceneWall {
   units: SceneUnit[]
 }
 
-export interface SceneShop {
+export interface SceneShop extends Partial<ShopCeiling> {
   walls: SceneWall[]
   freeUnits: SceneUnit[]
   themeId: number | null
@@ -125,8 +125,13 @@ export interface SceneShop {
 
 const toSceneUnit = (u: ShopUnit): SceneUnit => ({ ...u })
 
-export function fromDesign(d: Pick<ShopDesign, 'walls' | 'freeUnits' | 'themeId' | 'floorColourId' | 'ceilingColourId' | 'wallColourId' | 'wallThicknessMm'>): SceneShop {
+export function fromDesign(d: Pick<ShopDesign, 'walls' | 'freeUnits' | 'themeId' | 'floorColourId' | 'ceilingColourId' | 'wallColourId' | 'wallThicknessMm'> & Partial<ShopCeiling>): SceneShop {
   return {
+    ceilingDropMm: d.ceilingDropMm,
+    ceilingBandMm: d.ceilingBandMm,
+    coveLight: d.coveLight,
+    pendantDropMm: d.pendantDropMm,
+    pendants: d.pendants,
     walls: d.walls.map((w) => ({ ...w, units: w.units.map(toSceneUnit) })),
     freeUnits: d.freeUnits.map(toSceneUnit),
     themeId: d.themeId,
@@ -239,6 +244,10 @@ export function fromValues(v: SiteDesignValues): SceneShop {
       colourId: w.colourId ?? null,
       openings: (w.openings ?? []).map((o) => ({ type: o.type ?? 'Other', name: o.name || null, fromLeftMm: n(o.fromLeftMm), widthMm: n(o.widthMm), fromFloorMm: n(o.fromFloorMm), heightMm: o.heightMm ? n(o.heightMm) : null })),
       units: (w.units ?? []).map(unitFromValues),
+      panelStyle: w.panelStyle ?? 'None',
+      panelFromLeftMm: n(w.panelFromLeftMm),
+      panelWidthMm: n(w.panelWidthMm),
+      panelSizeMm: n(w.panelSizeMm),
     })),
     freeUnits: (v.freeUnits ?? []).map((u) => ({ ...unitFromValues(u), fromFloorMm: null })), // only wall units hang
     themeId: v.themeId ? Number(v.themeId) : null,
@@ -246,5 +255,10 @@ export function fromValues(v: SiteDesignValues): SceneShop {
     ceilingColourId: v.ceilingColourId ?? null,
     wallColourId: v.wallColourId ?? null,
     wallThicknessMm: n(v.wallThicknessMm) || 230,
+    ceilingDropMm: n(v.ceilingDropMm),
+    ceilingBandMm: n(v.ceilingBandMm),
+    coveLight: !!v.coveLight,
+    pendantDropMm: n(v.pendantDropMm),
+    pendants: (v.pendants ?? []).map((p) => ({ xMm: n(p.xMm), yMm: n(p.yMm) })),
   }
 }

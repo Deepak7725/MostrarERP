@@ -135,8 +135,27 @@ export interface UnitTypeOption {
   cornerSide: CornerSide
 }
 
+/** Task D.18: a fluted or panelled stretch of a wall, full height up to any false ceiling, in the wall's finish. */
+export const PANEL_STYLES = ['None', 'Fluted', 'Panelled'] as const
+export type PanelStyle = (typeof PANEL_STYLES)[number]
+export interface WallPanel {
+  panelStyle: PanelStyle
+  panelFromLeftMm: number
+  panelWidthMm: number
+  /** The width of one flute or one panel. */
+  panelSizeMm: number
+}
 
-export interface ShopWall {
+/** Task D.18: false ceiling band (drop 0 = none) round the room, cove light along its edge, pendant lights at plan points. Drawn only. */
+export interface ShopCeiling {
+  ceilingDropMm: number
+  ceilingBandMm: number
+  coveLight: boolean
+  pendantDropMm: number
+  pendants: { xMm: number; yMm: number }[]
+}
+
+export interface ShopWall extends WallPanel {
   id: number
   name: string
   lengthMm: number
@@ -148,7 +167,7 @@ export interface ShopWall {
   colourId: number | null
 }
 
-export interface ShopDesign {
+export interface ShopDesign extends ShopCeiling {
   id: number
   number: string
   revision: string
@@ -196,7 +215,7 @@ export interface ShopOpeningInput {
   heightMm: number | null
 }
 
-export interface ShopWallInput {
+export interface ShopWallInput extends WallPanel {
   id: number | null
   name: string
   lengthMm: number
@@ -207,7 +226,7 @@ export interface ShopWallInput {
   colourId: number | null
 }
 
-export interface ShopDesignInput {
+export interface ShopDesignInput extends ShopCeiling {
   customerId: number | null
   leadId: number | null
   showroomId: number | null

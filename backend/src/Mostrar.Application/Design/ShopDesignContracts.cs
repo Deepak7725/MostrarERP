@@ -67,7 +67,12 @@ public sealed record SaveShopPlacementRequest(
     long? Id, long PropId, int Shelf, int Board, int Quantity, IReadOnlyList<PiecePositionDto>? Positions = null, long? BodyColourId = null, long? MetalColourId = null);
 
 /// <param name="ColourId">The wall's own finish; null = the shop's (task D.4).</param>
-public sealed record ShopWallDto(long Id, string Name, int LengthMm, int HeightMm, int CornerDegrees, IReadOnlyList<ShopOpeningDto> Openings, IReadOnlyList<ShopUnitDto> Units, long? ColourId);
+public sealed record ShopWallDto(
+    long Id, string Name, int LengthMm, int HeightMm, int CornerDegrees, IReadOnlyList<ShopOpeningDto> Openings, IReadOnlyList<ShopUnitDto> Units, long? ColourId,
+    string PanelStyle = "None", int PanelFromLeftMm = 0, int PanelWidthMm = 0, int PanelSizeMm = 0);
+
+/// <summary>Task D.18: a pendant light's place on the floor plan, in mm (same axes as free units).</summary>
+public sealed record ShopPointDto(int XMm, int YMm);
 
 public sealed record ShopDesignRevisionDto(long Id, string Revision, string Status, DateTime UpdatedAtUtc);
 
@@ -103,7 +108,12 @@ public sealed record ShopDesignDto(
     int Version,
     bool CanMarkShown = false,
     ShopDesignQuotationDto? Quotation = null,
-    bool CanMakeQuotation = false);
+    bool CanMakeQuotation = false,
+    int CeilingDropMm = 0,
+    int CeilingBandMm = ShopDesign.DefaultCeilingBandMm,
+    bool CoveLight = false,
+    int PendantDropMm = ShopDesign.DefaultPendantDropMm,
+    IReadOnlyList<ShopPointDto>? Pendants = null);
 
 /// <summary>The quotation made from this revision (task D.7), when the person may see it.</summary>
 public sealed record ShopDesignQuotationDto(long Id, string Number, int VersionNumber, string Status);
@@ -124,7 +134,7 @@ public sealed record SaveShopUnitRequest(
 /// <summary><see cref="Id"/> null = a new wall. Walls are saved in the order sent. Removing a wall removes its units.</summary>
 public sealed record SaveShopWallRequest(
     long? Id, string Name, int LengthMm, int HeightMm, int CornerDegrees, IReadOnlyList<SaveShopOpeningRequest> Openings, IReadOnlyList<SaveShopUnitRequest>? Units = null,
-    long? ColourId = null);
+    long? ColourId = null, string PanelStyle = "None", int PanelFromLeftMm = 0, int PanelWidthMm = 0, int PanelSizeMm = 0);
 
 /// <summary>Create: <see cref="CustomerId"/> or <see cref="LeadId"/>. Update: those two are ignored; <see cref="Version"/> is needed.</summary>
 public sealed record SaveShopDesignRequest(
@@ -141,7 +151,12 @@ public sealed record SaveShopDesignRequest(
     long? FloorColourId = null,
     long? CeilingColourId = null,
     long? WallColourId = null,
-    int? WallThicknessMm = null);
+    int? WallThicknessMm = null,
+    int CeilingDropMm = 0,
+    int CeilingBandMm = ShopDesign.DefaultCeilingBandMm,
+    bool CoveLight = false,
+    int PendantDropMm = ShopDesign.DefaultPendantDropMm,
+    IReadOnlyList<ShopPointDto>? Pendants = null);
 
 public sealed record ShopDesignActionRequest(int? Version);
 
@@ -192,6 +207,14 @@ public sealed class SaveShopDesignRequestValidator : AbstractValidator<SaveShopD
         RuleFor(x => x.Notes).MaximumLength(ShopDesign.NotesMaxLength).WithMessage($"Keep it under {ShopDesign.NotesMaxLength} characters.");
         RuleFor(x => x.WallThicknessMm).InclusiveBetween(1, ShopDesign.MaxWallThicknessMm).When(x => x.WallThicknessMm is not null)
             .WithMessage($"Enter a wall thickness from 1 to {ShopDesign.MaxWallThicknessMm:N0} mm.");
+        RuleFor(x => x.CeilingDropMm).Must(d => d == 0 || d is >= ShopDesign.MinCeilingDropMm and <= ShopDesign.MaxCeilingDropMm)
+            .WithMessage($"Enter a drop from {ShopDesign.MinCeilingDropMm} to {ShopDesign.MaxCeilingDropMm:N0} mm, or 0 for none.");
+        RuleFor(x => x.CeilingBandMm).InclusiveBetween(ShopDesign.MinCeilingBandMm, ShopDesign.MaxCeilingBandMm)
+            .WithMessage($"Enter a band width from {ShopDesign.MinCeilingBandMm} to {ShopDesign.MaxCeilingBandMm:N0} mm.");
+        RuleFor(x => x.CoveLight).Equal(false).When(x => x.CeilingDropMm == 0).WithMessage("A cove light needs a false ceiling.");
+        RuleFor(x => x.PendantDropMm).InclusiveBetween(ShopDesign.MinPendantDropMm, ShopDesign.MaxPendantDropMm)
+            .WithMessage($"Enter from {ShopDesign.MinPendantDropMm} to {ShopDesign.MaxPendantDropMm:N0} mm.");
+        RuleFor(x => x.Pendants).Must(p => p is null || p.Count <= ShopDesign.MaxPendants).WithMessage($"A design has at most {ShopDesign.MaxPendants} pendant lights.");
         RuleFor(x => x.Walls).NotNull().Must(w => w.Count <= ShopDesign.MaxWalls).WithMessage($"A design has at most {ShopDesign.MaxWalls} walls.");
         RuleForEach(x => x.Walls).ChildRules(wall =>
         {
@@ -200,6 +223,12 @@ public sealed class SaveShopDesignRequestValidator : AbstractValidator<SaveShopD
             wall.RuleFor(w => w.LengthMm).InclusiveBetween(1, ShopWall.MaxLengthMm).WithMessage("Enter the length in mm.");
             wall.RuleFor(w => w.HeightMm).InclusiveBetween(1, ShopWall.MaxHeightMm).WithMessage("Enter the height in mm.");
             wall.RuleFor(w => w.CornerDegrees).InclusiveBetween(1, 359).WithMessage("Enter a corner angle from 1 to 359.");
+            wall.RuleFor(w => w.PanelStyle).Must(t => Enum.TryParse<WallPanelStyle>(t, ignoreCase: false, out var v) && Enum.IsDefined(v) && !int.TryParse(t, out _))
+                .WithMessage("Choose the wall finish.");
+            wall.RuleFor(w => w.PanelWidthMm).Must((w, width) => w.PanelFromLeftMm >= 0 && width >= 1 && w.PanelFromLeftMm + width <= w.LengthMm)
+                .When(w => w.PanelStyle != nameof(WallPanelStyle.None)).WithMessage("The fluted or panelled stretch must fit on the wall.");
+            wall.RuleFor(w => w.PanelSizeMm).InclusiveBetween(ShopWall.MinPanelSizeMm, ShopWall.MaxPanelSizeMm).When(w => w.PanelStyle != nameof(WallPanelStyle.None))
+                .WithMessage($"Enter a width from {ShopWall.MinPanelSizeMm} to {ShopWall.MaxPanelSizeMm:N0} mm.");
             wall.RuleFor(w => w.Openings).NotNull().Must(o => o.Count <= ShopWall.MaxOpenings)
                 .WithMessage($"A wall has at most {ShopWall.MaxOpenings} openings.");
             wall.RuleForEach(w => w.Openings).ChildRules(opening =>

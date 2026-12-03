@@ -60,6 +60,14 @@ public enum DeckStyle
     Stepped = 2,
 }
 
+/// <summary>Task D.18: a finish over a stretch of wall: plain, fluted (upright ribs) or panelled (raised panels). Stored as a number; travels as its name.</summary>
+public enum WallPanelStyle
+{
+    None = 0,
+    Fluted = 1,
+    Panelled = 2,
+}
+
 /// <summary>What an opening on a wall is (docs/06 §4). Stored as a number; travels as its name.</summary>
 public enum OpeningType
 {
@@ -124,6 +132,33 @@ public class ShopDesign : BranchEntity, IAssignable
 
     /// <summary>One thickness for every wall, for drawing only (decided 27 Nov 2026: 230 mm, a 9-inch brick wall).</summary>
     public int WallThicknessMm { get; private set; } = DefaultWallThicknessMm;
+
+    /// <summary>Task D.18: a false ceiling band round the room, this far below the ceiling (the tallest wall); 0 = none.</summary>
+    public int CeilingDropMm { get; private set; }
+
+    /// <summary>How far the false ceiling band reaches in from the walls.</summary>
+    public int CeilingBandMm { get; private set; } = DefaultCeilingBandMm;
+
+    /// <summary>A glowing strip along the band's inner edge (drawn only, no real light). Only with a false ceiling.</summary>
+    public bool CoveLight { get; private set; }
+
+    /// <summary>How far each pendant light hangs below the ceiling (cord and shade).</summary>
+    public int PendantDropMm { get; private set; } = DefaultPendantDropMm;
+
+    /// <summary>Pendant lights as "x,y;x,y" in mm on the floor plan (same axes as free units).</summary>
+    public string Pendants { get; private set; } = string.Empty;
+
+    public const int MinCeilingDropMm = 50;
+    public const int MaxCeilingDropMm = 1500;
+    public const int MinCeilingBandMm = 150;
+    public const int MaxCeilingBandMm = 5000;
+    public const int DefaultCeilingBandMm = 600;
+    public const int MinPendantDropMm = 100;
+    public const int MaxPendantDropMm = 3000;
+    public const int DefaultPendantDropMm = 800;
+    public const int MaxPendants = 40;
+
+    public IReadOnlyList<(int X, int Y)> PendantPoints => ParsePoints(Pendants);
 
     private ShopDesign()
     {
@@ -212,6 +247,44 @@ public class ShopDesign : BranchEntity, IAssignable
         (ThemeId, FloorColourId, CeilingColourId, WallColourId, WallThicknessMm) = (themeId, floorColourId, ceilingColourId, wallColourId, wallThicknessMm);
     }
 
+    /// <summary>Task D.18: false ceiling, cove light and pendant lights (drawn only).</summary>
+    public void SetCeiling(int dropMm, int bandMm, bool coveLight, int pendantDropMm, IReadOnlyList<(int X, int Y)> pendants)
+    {
+        EnsureEditable();
+        ArgumentNullException.ThrowIfNull(pendants);
+        if (dropMm != 0 && dropMm is < MinCeilingDropMm or > MaxCeilingDropMm)
+        {
+            throw new ArgumentException($"Enter a false ceiling drop from {MinCeilingDropMm} to {MaxCeilingDropMm:N0} mm, or 0 for none.", nameof(dropMm));
+        }
+
+        if (bandMm is < MinCeilingBandMm or > MaxCeilingBandMm)
+        {
+            throw new ArgumentException($"Enter a band width from {MinCeilingBandMm} to {MaxCeilingBandMm:N0} mm.", nameof(bandMm));
+        }
+
+        if (coveLight && dropMm == 0)
+        {
+            throw new ArgumentException("A cove light needs a false ceiling.", nameof(coveLight));
+        }
+
+        if (pendantDropMm is < MinPendantDropMm or > MaxPendantDropMm)
+        {
+            throw new ArgumentException($"Enter how far the pendants hang, from {MinPendantDropMm} to {MaxPendantDropMm:N0} mm.", nameof(pendantDropMm));
+        }
+
+        if (pendants.Count > MaxPendants || pendants.Any(p => Math.Abs(p.X) > DesignRules.MaxMm || Math.Abs(p.Y) > DesignRules.MaxMm))
+        {
+            throw new ArgumentException($"A design has at most {MaxPendants} pendant lights, inside the plan.", nameof(pendants));
+        }
+
+        (CeilingDropMm, CeilingBandMm, CoveLight, PendantDropMm) = (dropMm, bandMm, coveLight, pendantDropMm);
+        Pendants = string.Join(';', pendants.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.X},{p.Y}")));
+    }
+
+    private static List<(int X, int Y)> ParsePoints(string text) =>
+        [.. text.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split(','))
+            .Select(p => (int.Parse(p[0], CultureInfo.InvariantCulture), int.Parse(p[1], CultureInfo.InvariantCulture)))];
+
     /// <summary>A copy of the header as the next revision (a Draft); this one becomes Superseded. Walls are copied by the caller.</summary>
     public ShopDesign NewRevision(string revision)
     {
@@ -234,6 +307,11 @@ public class ShopDesign : BranchEntity, IAssignable
             CeilingColourId = CeilingColourId,
             WallColourId = WallColourId,
             WallThicknessMm = WallThicknessMm,
+            CeilingDropMm = CeilingDropMm,
+            CeilingBandMm = CeilingBandMm,
+            CoveLight = CoveLight,
+            PendantDropMm = PendantDropMm,
+            Pendants = Pendants,
         };
         Status = ShopDesignStatus.Superseded;
         return next;
@@ -291,6 +369,19 @@ public class ShopWall : CompanyEntity
     /// <summary>This wall's finish (palette colour); blank = the shop's wall finish (task D.4).</summary>
     public long? ColourId { get; private set; }
 
+    /// <summary>Task D.18: a fluted or panelled stretch, full wall height, in the wall's finish.</summary>
+    public WallPanelStyle PanelStyle { get; private set; }
+
+    public int PanelFromLeftMm { get; private set; }
+
+    public int PanelWidthMm { get; private set; }
+
+    /// <summary>The width of one flute or one panel.</summary>
+    public int PanelSizeMm { get; private set; }
+
+    public const int MinPanelSizeMm = 20;
+    public const int MaxPanelSizeMm = 3000;
+
     private ShopWall()
     {
     }
@@ -327,9 +418,31 @@ public class ShopWall : CompanyEntity
 
     public void SetColour(long? colourId) => ColourId = colourId;
 
+    /// <summary>Task D.18: the stretch must lie on the wall and hold at least one flute or panel. Call after <see cref="Set"/>.</summary>
+    public void SetPanel(WallPanelStyle style, int fromLeftMm, int widthMm, int sizeMm)
+    {
+        if (style == WallPanelStyle.None)
+        {
+            (PanelStyle, PanelFromLeftMm, PanelWidthMm, PanelSizeMm) = (style, 0, 0, 0);
+            return;
+        }
+
+        if (fromLeftMm < 0 || widthMm < 1 || fromLeftMm + widthMm > LengthMm)
+        {
+            throw new ArgumentException("The fluted or panelled stretch must fit on the wall.", nameof(widthMm));
+        }
+
+        if (sizeMm is < MinPanelSizeMm or > MaxPanelSizeMm || sizeMm > widthMm)
+        {
+            throw new ArgumentException($"Enter a flute or panel width from {MinPanelSizeMm} to {MaxPanelSizeMm:N0} mm, no wider than the stretch.", nameof(sizeMm));
+        }
+
+        (PanelStyle, PanelFromLeftMm, PanelWidthMm, PanelSizeMm) = (style, fromLeftMm, widthMm, sizeMm);
+    }
+
     public ShopWall CopyTo(long shopDesignId)
     {
-        var copy = new ShopWall(shopDesignId) { ColourId = ColourId };
+        var copy = new ShopWall(shopDesignId) { ColourId = ColourId, PanelStyle = PanelStyle, PanelFromLeftMm = PanelFromLeftMm, PanelWidthMm = PanelWidthMm, PanelSizeMm = PanelSizeMm };
         copy.Set(SortOrder, Name, LengthMm, HeightMm, CornerDegrees);
         return copy;
     }

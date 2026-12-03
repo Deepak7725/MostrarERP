@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { archOf, archPaths, cornerReach, hexHalfWidthAt, holeOf, holesOf, outlineSlabs, placeFreeUnit, placeWallUnit, savedShape, slopeOf, unitParts, wallPieces } from './geometry'
+import { archOf, archPaths, cornerReach, hexHalfWidthAt, holeOf, holesOf, insetCorners, outlineSlabs, panelGrid, placeFreeUnit, placeWallUnit, savedShape, slopeOf, unitParts, wallPieces } from './geometry'
 import { levelsOf } from '../props/props'
 import { dimensionChain } from './elevation'
 import { fromValues, makeLook, unitFromType, type Library } from './look'
@@ -238,5 +238,18 @@ describe('L-shaped counters (task D.17)', () => {
   it('keeps the L for free-standing counters only, with a flat deck', () => {
     expect([savedShape('LShape', 'Box', true), savedShape('LShape', 'AllRound', false), savedShape('LShape', 'Front', true)]).toEqual(['LShape', 'Flat', 'Flat'])
     expect(slopeOf({ ...ell, deckStyle: 'Tilted' }, 'Box', 400, -400)).toBeNull()
+  })
+})
+
+describe('ceiling band and wall panels (task D.18)', () => {
+  it('moves the corners of a square room in by the band width', () => {
+    const square = [{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 1000 }, { x: 0, y: 1000 }, { x: 0, y: 0 }]
+    expect(insetCorners(square, true, 100)).toEqual([{ x: 100, y: 100 }, { x: 900, y: 100 }, { x: 900, y: 900 }, { x: 100, y: 900 }, { x: 100, y: 100 }])
+  })
+
+  it('splits a stretch into even flutes and panels like the PDF', () => {
+    expect(panelGrid('Fluted', 2000, 3000, 50)).toEqual({ columns: 40, rows: 1 })
+    expect(panelGrid('Panelled', 2000, 2700, 600)).toEqual({ columns: 3, rows: 2 })
+    expect(panelGrid('None', 2000, 2700, 600)).toEqual({ columns: 0, rows: 0 })
   })
 })

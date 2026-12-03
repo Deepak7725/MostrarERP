@@ -1,12 +1,12 @@
 import { apiFetch } from '../../../shared/api/http'
 import type { DesignProp, DesignTheme, PaletteColour } from '../../design-library/designLibraryApi'
 import type { SceneBackdrop, SceneFiles } from '../scene/look'
-import type { ShopUnit, ShopWall, UnitTypeOption } from '../siteDesignsApi'
+import type { ShopCeiling, ShopUnit, ShopWall, UnitTypeOption } from '../siteDesignsApi'
 
 // The customer's 3D link (task D.9). Same shapes as Application/Design/SharedDesignContracts.cs. No sign-in: the key in
 // the address is the only check, and the server sends only what this design uses, without prices.
 
-export interface SharedDesign {
+export interface SharedDesign extends ShopCeiling {
   companyName: string
   /** The company logo as a data address. */
   logo: string | null

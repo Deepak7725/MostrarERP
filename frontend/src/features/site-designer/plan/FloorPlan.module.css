@@ -39,6 +39,12 @@
   fill: var(--ink);
 }
 
+/* Task D.18: a pendant light (gold ring, like the cove light's glow). */
+.pendant {
+  fill: var(--gold-soft);
+  stroke: var(--gold);
+}
+
 .name,
 .size {
   text-anchor: middle;
