@@ -240,6 +240,8 @@ Not done yet, on purpose:
 - **Production serving:** with `MapFallbackToFile` the routing step must come **after** `UseStaticFiles()` (explicit `app.UseRouting()`), or the fallback endpoint is chosen first and the static-file step skips every request. Check a release build (`deploy/publish.ps1`, Production) for `/` and an `/assets/*.css` file, not only Vite.
 - **Npgsql 10 `SslMode.Prefer` does not get SSL with Neon** ("connection is insecure"); cloud PostgreSQL needs `Require`, which the local PostgreSQL 18 (no SSL) refuses. Hence the wizard tick box.
 - **The anonymous fallback policy also covers non-controller endpoints:** `MapFallbackToFile` needs `.AllowAnonymous()`, and an unknown `/api` address answers 401 before sign-in (not 404).
+- **Maroon in the 3D view is the theme's back panel colour, not a backdrop** (checked on SD/0006, 3 Dec 2026): theme *Heritage Gold & Ivory* has back panel *Maroon velvet* #6B1E2E; a unit shows it only while it has no backdrop picture, or until the picture loads (`useBackdrop` is null until then). None of the six live *Ruby …* backdrops is red (they are green, ivory, gold, champagne). SD/0006 v5 still has every wall's backdrop (ids 1–6, no unit colour overrides); 106 of 217 units (98 free units + Cash & billing wall) have none and show maroon.
+- **Live database outage 2–3 Dec 2026:** the host's MS SQL Server (103.21.58.192:1433) went down; `/health` stayed 200 but `/health/ready`, sign-in and refresh hung. Plesk → Databases showed "The server is unavailable"; Whois.com support restored it. Recycling the app pool does not help in that case. The audit log is Super Admin only (owner's login gets 403).
 ---
 
 ## 05. Open items with Mostrar
