@@ -416,13 +416,14 @@ function useShape(u: SceneUnitShape, glass: GlassStyle) {
 
 /**
  * Task D.16: a round, oval or hexagon counter's slabs (outlineSlabs) as shapes extruded upwards in mm: drawn flat, then
- * stood up by the mesh's turn of -90° about x (the outline's y becomes the depth).
+ * stood up by the mesh's turn of -90° about x, which sends the drawing's y to the back, so y is flipped first (the outline's
+ * y is to the front; this matters for an L, task D.17). Three.js sorts out the winding.
  */
 function useSlabs(u: SceneUnitShape, glass: GlassStyle) {
-  const key = `${u.topShape}|${u.widthMm}|${u.heightMm}|${u.depthMm}|${u.baseHeightMm}|${u.glassHeightMm}|${u.shelfHeights.join(',')}|${glass}`
+  const key = `${u.topShape}|${u.widthMm}|${u.heightMm}|${u.depthMm}|${u.baseHeightMm}|${u.glassHeightMm}|${u.shelfHeights.join(',')}|${glass}|${u.arm1DepthMm}|${u.arm2DepthMm}|${u.cornerSide}`
   const slabs = useMemo(() => outlineSlabs(u, glass).map((sl) => {
-    const shape = new Shape(sl.outline.map((p) => new Vector2(p.x, p.y)))
-    if (sl.hole) shape.holes.push(new Path([...sl.hole].reverse().map((p) => new Vector2(p.x, p.y))))
+    const shape = new Shape(sl.outline.map((p) => new Vector2(p.x, -p.y)))
+    if (sl.hole) shape.holes.push(new Path(sl.hole.map((p) => new Vector2(p.x, -p.y))))
     return { part: sl.part, bottom: sl.bottom, geometry: new ExtrudeGeometry(shape, { bevelEnabled: false, curveSegments: 1, depth: sl.height }) }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds every size the slabs use
   }), [key])

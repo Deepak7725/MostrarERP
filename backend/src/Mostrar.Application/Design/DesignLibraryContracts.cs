@@ -47,7 +47,8 @@ public sealed record SaveDesignThemeRequest(string? Name, IReadOnlyDictionary<st
 public sealed record UnitTypeDto(
     long Id, string Name, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
     IReadOnlyList<int> ShelfHeights, string PlanColour, bool IsActive, int Version, string Glass, string Shape = "Flat", int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
-    string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm);
+    string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
+    int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left");
 
 /// <param name="Glass">A <see cref="GlassStyle"/> name; null = Front for a new type, unchanged otherwise.</param>
 /// <param name="Shape">Task D.11: a <see cref="UnitTopShape"/> name a new unit starts with; null = Flat for a new type, unchanged otherwise.</param>
@@ -56,7 +57,8 @@ public sealed record UnitTypeDto(
 public sealed record SaveUnitTypeRequest(
     string? Name, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
     IReadOnlyList<int>? ShelfHeights, string? PlanColour, bool IsActive, int? Version, string? Glass = null, string? Shape = null, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
-    string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm);
+    string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
+    int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left");
 
 /// <param name="Source">"Own" or "Reference".</param>
 /// <param name="Pricing">"PerPiece", "PerSqFt" or "LumpSum".</param>
@@ -196,6 +198,11 @@ public sealed class SaveUnitTypeRequestValidator : AbstractValidator<SaveUnitTyp
         RuleFor(x => x.DeckSteps).InclusiveBetween(ShopUnit.MinDeckSteps, ShopUnit.MaxDeckSteps).WithMessage(ShopUnitRules.DeckStepsMessage);
         RuleFor(x => x.DeckRiseMm).InclusiveBetween(ShopUnit.MinDeckRiseMm, ShopUnit.MaxDeckRiseMm).WithMessage(ShopUnitRules.DeckRiseMessage)
             .Must((x, r) => ShopUnitRules.DeckFits(x.DeckStyle, r, x.HeightMm, x.BaseHeightMm)).WithMessage(ShopUnitRules.DeckTopMessage);
+        RuleFor(x => x.Arm1DepthMm).InclusiveBetween(ShopUnit.MinArmMm, ShopUnit.MaxArmMm).WithMessage(ShopUnitRules.ArmMessage)
+            .LessThan(x => x.DepthMm).When(x => x.Shape == nameof(UnitTopShape.LShape)).WithMessage(ShopUnit.ArmTooDeep);
+        RuleFor(x => x.Arm2DepthMm).InclusiveBetween(ShopUnit.MinArmMm, ShopUnit.MaxArmMm).WithMessage(ShopUnitRules.ArmMessage)
+            .LessThan(x => x.WidthMm).When(x => x.Shape == nameof(UnitTopShape.LShape)).WithMessage(ShopUnit.ArmTooDeep);
+        RuleFor(x => x.CornerSide).Must(ShopUnitRules.IsCornerSide).WithMessage("Choose the corner side.");
     }
 
     private static bool IsShelfList(IReadOnlyList<int> shelves, int space) =>

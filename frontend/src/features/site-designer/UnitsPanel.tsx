@@ -1,4 +1,4 @@
-import { DeckFields, FittingFields } from './FittingFields'
+import { ArmFields, DeckFields, FittingFields } from './FittingFields'
 import { useEffect, useState } from 'react'
 import { useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form'
 import { Pencil, Plus, RotateCcw, RotateCw, Rows3, Trash2 } from 'lucide-react'
@@ -315,6 +315,7 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
   // Task D.16: a free-standing counter picks its outline seen from above; a round one is as deep as it is wide.
   const outline = free && hasOutline(unit ?? {}, glass)
   const round = outline && unit?.topShape === 'Circle'
+  const ell = outline && unit?.topShape === 'LShape' // task D.17: width and depth are the arms' lengths
   const choices = shapeChoices(!wallType)
   useEffect(() => {
     if (unit && !choices.some(([s]) => s === unit.topShape)) form.setValue(`${p}.topShape`, 'Flat', { shouldDirty: true })
@@ -349,9 +350,9 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
               {unitTypes.filter((t) => t.isActive || t.id === typeId).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </Select>
           </Field>
-          <LengthField form={form} name={`${p}.widthMm`} label={round ? 'Diameter' : 'Width'} error={errors?.widthMm?.message} />
+          <LengthField form={form} name={`${p}.widthMm`} label={round ? 'Diameter' : ell ? 'Arm 1 length' : 'Width'} hint={ell ? 'Along the front' : undefined} error={errors?.widthMm?.message} />
           <LengthField form={form} name={`${p}.heightMm`} label="Height" error={errors?.heightMm?.message} />
-          {!round && <LengthField form={form} name={`${p}.depthMm`} label="Depth" error={errors?.depthMm?.message} />}
+          {!round && <LengthField form={form} name={`${p}.depthMm`} label={ell ? 'Arm 2 length' : 'Depth'} hint={ell ? 'Front to back' : undefined} error={errors?.depthMm?.message} />}
           <LengthField form={form} name={`${p}.baseHeightMm`} label="Base height" error={errors?.baseHeightMm?.message} />
           <LengthField form={form} name={`${p}.glassHeightMm`} label="Glass height" hint="0 = no glass" error={errors?.glassHeightMm?.message} />
           <ShelfField form={form} name={`${p}.shelfHeights`} error={errors?.shelfHeights?.message} />
@@ -361,6 +362,14 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
                 {choices.map(([s, name]) => <option key={s} value={s}>{name}</option>)}
               </Select>
             </Field>
+          )}
+          {ell && (
+            <ArmFields
+              side={form.register(`${p}.cornerSide`)}
+              sideError={errors?.cornerSide?.message}
+              arm1={<LengthField form={form} name={`${p}.arm1DepthMm`} label="Arm 1 depth" hint="Front to back" error={errors?.arm1DepthMm?.message} />}
+              arm2={<LengthField form={form} name={`${p}.arm2DepthMm`} label="Arm 2 depth" hint="Side to side" error={errors?.arm2DepthMm?.message} />}
+            />
           )}
           {!free && (
             <>

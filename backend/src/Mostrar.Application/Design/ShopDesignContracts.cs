@@ -49,7 +49,8 @@ public sealed record ShopUnitDto(
     int BoardCount, int? BoardLengthMm, int? BoardWidthMm,
     long? BackdropId, long? CabinetColourId, long? ShelfColourId, long? PillarColourId, long? GlassColourId, long? BoardColourId,
     IReadOnlyList<ShopPlacementDto> Placements, string TopShape, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
-    string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm);
+    string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
+    int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left");
 
 /// <summary>A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front.</summary>
 public sealed record PiecePositionDto(int X, int Z);
@@ -117,7 +118,8 @@ public sealed record SaveShopUnitRequest(
     int BoardCount, int? BoardLengthMm, int? BoardWidthMm,
     long? BackdropId = null, long? CabinetColourId = null, long? ShelfColourId = null, long? PillarColourId = null, long? GlassColourId = null, long? BoardColourId = null,
     IReadOnlyList<SaveShopPlacementRequest>? Placements = null, string? TopShape = null, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
-    string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm);
+    string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
+    int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left");
 
 /// <summary><see cref="Id"/> null = a new wall. Walls are saved in the order sent. Removing a wall removes its units.</summary>
 public sealed record SaveShopWallRequest(
@@ -256,6 +258,10 @@ public static class ShopUnitRules
 
     public const string DeckTopMessage = "The deck would rise above the top of the unit.";
 
+    public static readonly string ArmMessage = $"Enter {ShopUnit.MinArmMm} to {ShopUnit.MaxArmMm} mm.";
+
+    public static bool IsCornerSide(string? side) => Enum.TryParse<CornerSide>(side, ignoreCase: false, out var v) && Enum.IsDefined(v) && !int.TryParse(side, out _);
+
     /// <summary>Task D.15: a tilted or stepped deck must stay below the unit's top.</summary>
     public static bool DeckFits(string? style, int riseMm, int heightMm, int baseHeightMm) => style == nameof(DeckStyle.Flat) || riseMm < heightMm - baseHeightMm;
 }
@@ -286,6 +292,11 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
         RuleFor(x => x.DeckSteps).InclusiveBetween(ShopUnit.MinDeckSteps, ShopUnit.MaxDeckSteps).WithMessage(ShopUnitRules.DeckStepsMessage);
         RuleFor(x => x.DeckRiseMm).InclusiveBetween(ShopUnit.MinDeckRiseMm, ShopUnit.MaxDeckRiseMm).WithMessage(ShopUnitRules.DeckRiseMessage)
             .Must((x, r) => ShopUnitRules.DeckFits(x.DeckStyle, r, x.HeightMm, x.BaseHeightMm)).WithMessage(ShopUnitRules.DeckTopMessage);
+        RuleFor(x => x.Arm1DepthMm).InclusiveBetween(ShopUnit.MinArmMm, ShopUnit.MaxArmMm).WithMessage(ShopUnitRules.ArmMessage)
+            .LessThan(x => x.DepthMm).When(x => x.TopShape == nameof(UnitTopShape.LShape)).WithMessage(ShopUnit.ArmTooDeep);
+        RuleFor(x => x.Arm2DepthMm).InclusiveBetween(ShopUnit.MinArmMm, ShopUnit.MaxArmMm).WithMessage(ShopUnitRules.ArmMessage)
+            .LessThan(x => x.WidthMm).When(x => x.TopShape == nameof(UnitTopShape.LShape)).WithMessage(ShopUnit.ArmTooDeep);
+        RuleFor(x => x.CornerSide).Must(ShopUnitRules.IsCornerSide).WithMessage("Choose the corner side.");
         RuleFor(x => x.BoardCount).Equal(0).When(x => x.DeckStyle == nameof(DeckStyle.Stepped)).WithMessage("A stepped deck has no room for boards: set the boards to 0.");
         RuleFor(x => x.FromLeftMm).InclusiveBetween(0, 100_000).WithMessage("Enter the mm from the wall's left end.");
         RuleFor(x => x.XMm).InclusiveBetween(-100_000, 100_000).WithMessage("Enter the position in mm.");

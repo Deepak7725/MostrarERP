@@ -1,12 +1,16 @@
 import { z } from 'zod'
 import { TOP_SHAPES } from '../site-designer/siteDesignsApi'
 import { MATERIALS, parseShelves, SURFACES, THEME_SLOTS, type BackdropPricing, type BackdropSource, type Material, type Surface, type ThemeSlot } from './designLibraryApi'
-import { DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS } from '../site-designer/scene/geometry'
+import { ARM_TOO_DEEP, CORNER_SIDES, MAX_ARM_MM, MIN_ARM_MM, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS } from '../site-designer/scene/geometry'
 
 // Form rules of the Design library (task D.1). The server checks the same rules again.
 
 const mm = (min: number) =>
   z.string().trim().regex(/^\d{1,6}$/, 'Enter whole mm.').refine((v) => Number(v) >= min && Number(v) <= 100_000, `Enter ${min} to 1,00,000 mm.`)
+
+/** Task D.17: an L counter's arm depth, typed as text. */
+const armMm = z.string().trim().regex(/^\d{1,5}$/, `Enter ${MIN_ARM_MM} to ${MAX_ARM_MM} mm.`)
+  .refine((v) => Number(v) >= MIN_ARM_MM && Number(v) <= MAX_ARM_MM, `Enter ${MIN_ARM_MM} to ${MAX_ARM_MM} mm.`)
 
 const money = z.string().trim().regex(/^\d{1,8}(\.\d{1,2})?$/, 'Enter an amount with at most two decimals.')
 
@@ -54,9 +58,15 @@ export const unitTypeSchema = z
     deckSteps: z.number().int().min(MIN_DECK_STEPS).max(MAX_DECK_STEPS),
     deckRiseMm: z.string().trim().regex(/^\d{1,3}$/, { error: `Enter ${MIN_DECK_RISE_MM} to ${MAX_DECK_RISE_MM} mm.` })
       .refine((s) => Number(s) >= MIN_DECK_RISE_MM && Number(s) <= MAX_DECK_RISE_MM, { error: `Enter ${MIN_DECK_RISE_MM} to ${MAX_DECK_RISE_MM} mm.` }),
+    /** Task D.17: the arms a new L counter starts with. */
+    arm1DepthMm: armMm,
+    arm2DepthMm: armMm,
+    cornerSide: z.enum(CORNER_SIDES),
     isActive: z.boolean(),
   })
   .superRefine((v, ctx) => {
+    if (v.shape === 'LShape' && Number(v.arm1DepthMm) >= Number(v.depthMm)) ctx.addIssue({ code: 'custom', path: ['arm1DepthMm'], message: ARM_TOO_DEEP })
+    if (v.shape === 'LShape' && Number(v.arm2DepthMm) >= Number(v.widthMm)) ctx.addIssue({ code: 'custom', path: ['arm2DepthMm'], message: ARM_TOO_DEEP })
     if (v.onWall && !(/^\d{1,5}$/.test(v.fromFloorMm) && Number(v.fromFloorMm) >= 1 && Number(v.fromFloorMm) <= 20_000))
       ctx.addIssue({ code: 'custom', path: ['fromFloorMm'], message: 'Enter 1 to 20,000 mm above the floor.' })
     const [height, base, glass] = [Number(v.heightMm), Number(v.baseHeightMm), Number(v.glassHeightMm)]

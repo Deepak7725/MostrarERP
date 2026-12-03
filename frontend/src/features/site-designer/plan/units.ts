@@ -8,7 +8,7 @@ import type { FloorPlanUnit } from './FloorPlan'
 import { along, mm, outward, tracePlan, type Point } from './plan'
 import type { GlassStyle } from '../../design-library/designLibraryApi'
 import type { TopShape } from '../siteDesignsApi'
-import { hasOutline, outlineOf } from '../scene/geometry'
+import { hasOutline, lArms, lOutline, outlineOf, type CornerSide } from '../scene/geometry'
 
 export interface Span {
   start: number
@@ -142,15 +142,35 @@ export function wallUnitCorners(a: Point, b: Point, u: { fromLeftMm: number; wid
   return [s, e, { x: e.x + d.x, y: e.y + d.y }, { x: s.x + d.x, y: s.y + d.y }]
 }
 
-/**
- * The four corners of a free-standing unit: centred on x, y, turned clockwise on the plan. Task D.16: a counter's round,
- * oval or hexagon outline instead (its unit type's glass tells a counter from a wall showcase).
- */
-export function freeUnitCorners(u: { xMm: number; yMm: number; widthMm: number; depthMm: number; rotationDegrees: number; topShape?: TopShape; glass?: GlassStyle }): Point[] {
+type FreeShape = {
+  xMm: number; yMm: number; widthMm: number; depthMm: number; rotationDegrees: number; topShape?: TopShape; glass?: GlassStyle
+  arm1DepthMm?: number; arm2DepthMm?: number; cornerSide?: CornerSide
+}
+
+/** Points of a free-standing unit's own frame placed on the plan: centred on x, y, turned clockwise. */
+function onPlan(u: FreeShape, points: Point[]): Point[] {
   const r = (u.rotationDegrees * Math.PI) / 180
   const [cos, sin] = [Math.cos(r), Math.sin(r)]
-  const shape = u.glass && hasOutline(u, u.glass) ? u.topShape : 'Flat'
-  return outlineOf(shape, u.widthMm, u.depthMm).map(({ x, y }) => ({ x: u.xMm + x * cos - y * sin, y: u.yMm + x * sin + y * cos }))
+  return points.map(({ x, y }) => ({ x: u.xMm + x * cos - y * sin, y: u.yMm + x * sin + y * cos }))
+}
+
+const isL = (u: FreeShape) => !!u.glass && hasOutline(u, u.glass) && u.topShape === 'LShape'
+
+/**
+ * The four corners of a free-standing unit: centred on x, y, turned clockwise on the plan. Task D.16: a counter's round,
+ * oval or hexagon outline instead (its unit type's glass tells a counter from a wall showcase); task D.17: or its L.
+ */
+export function freeUnitCorners(u: FreeShape): Point[] {
+  if (isL(u)) return onPlan(u, lOutline(u, 0))
+  return onPlan(u, outlineOf(u.glass && hasOutline(u, u.glass) ? u.topShape : 'Flat', u.widthMm, u.depthMm))
+}
+
+/** Task D.17: the convex pieces the overlap check compares: an L's two arms, else the unit's own outline. */
+export function freeUnitParts(u: FreeShape): Point[][] {
+  if (!isL(u)) return [freeUnitCorners(u)]
+  const box = (a: { x0: number; x1: number; z0: number; z1: number }) => onPlan(u, [{ x: a.x0, y: a.z0 }, { x: a.x1, y: a.z0 }, { x: a.x1, y: a.z1 }, { x: a.x0, y: a.z1 }])
+  const { arm1, arm2 } = lArms(u, 0)
+  return [box(arm1), box(arm2)]
 }
 
 /** True when two convex shapes overlap by more than 1 mm (touching side by side does not count). */
@@ -176,7 +196,7 @@ interface ShapeWall {
   units: (WallUnit & { depthMm: number })[]
 }
 
-type ShapeFree = { xMm: number; yMm: number; widthMm: number; depthMm: number; rotationDegrees: number; heightMm?: number; topShape?: TopShape; glass?: GlassStyle }
+type ShapeFree = FreeShape & { heightMm?: number }
 
 /**
  * Plan corners and warnings for every unit: wall units (per wall, in order) and free-standing ones. Units on the same
@@ -189,14 +209,14 @@ export function unitLayout(walls: ShapeWall[], free: ShapeFree[]) {
   const wallWarnings = walls.map((w) => wallUnitWarnings(w.lengthMm, w.openings, w.units))
   const freeWarnings = free.map(() => [] as string[])
   const all = [
-    ...wall.flatMap((shapes, i) => shapes.map((shape, j) => ({ shape, wall: i, warn: wallWarnings[i]![j]!, unit: walls[i]!.units[j]! as ShapeFree | WallUnit }))),
-    ...freeShapes.map((shape, j) => ({ shape, wall: -1, warn: freeWarnings[j]!, unit: free[j]! as ShapeFree | WallUnit })),
+    ...wall.flatMap((shapes, i) => shapes.map((shape, j) => ({ parts: [shape], wall: i, warn: wallWarnings[i]![j]!, unit: walls[i]!.units[j]! as ShapeFree | WallUnit }))),
+    ...free.map((u, j) => ({ parts: freeUnitParts(u), wall: -1, warn: freeWarnings[j]!, unit: u as ShapeFree | WallUnit })),
   ]
   for (let a = 0; a < all.length; a++) {
     for (let b = a + 1; b < all.length; b++) {
       const [p, q] = [all[a]!, all[b]!]
       if (p.wall >= 0 && p.wall === q.wall) continue
-      if (shapesOverlap(p.shape, q.shape) && heightsOverlap(p.unit, q.unit)) {
+      if (p.parts.some((a) => q.parts.some((b) => shapesOverlap(a, b))) && heightsOverlap(p.unit, q.unit)) {
         for (const x of [p, q]) if (!x.warn.includes('Overlaps another unit.')) x.warn.push('Overlaps another unit.')
       }
     }
@@ -216,7 +236,12 @@ export function planUnits(walls: (Omit<ShapeWall, 'units'> & { units: PlanUnit[]
   })
   const shapes = [
     ...walls.flatMap((w, i) => w.units.map((u, j) => shape(u, layout.wall[i]![j]!, layout.wallWarnings[i]![j]!, `w${i}-${j}`))),
-    ...free.map((u, j) => shape(u, layout.free[j]!, layout.freeWarnings[j]!, `f${j}`, j)),
+    ...free.map((u, j) => {
+      const corners = layout.free[j]!
+      // Task D.17: an L's label goes in its corner square, between its outer and inner corners (lOutline points 5 and 2).
+      const ell = u.topShape === 'LShape' && corners.length === 6
+      return { ...shape(u, corners, layout.freeWarnings[j]!, `f${j}`, j), at: { x: Number(u.xMm), y: Number(u.yMm) }, ...(ell ? { labelAt: { x: (corners[2]!.x + corners[5]!.x) / 2, y: (corners[2]!.y + corners[5]!.y) / 2 } } : {}) }
+    }),
   ]
   return { layout, shapes }
 }

@@ -138,4 +138,27 @@ public class DesignLayoutTests
         Assert.Equal(UnitTopShape.Flat, SavedShape(UnitTopShape.Oval, GlassStyle.Front, freeStanding: true));
         Assert.Equal(UnitTopShape.Circle, SavedShape(UnitTopShape.Circle, GlassStyle.Front, freeStanding: false));
     }
+
+    [Fact]
+    public void L_counters_have_two_arms_and_fill_both()
+    {
+        // Task D.17: the same cases as the screen's (units.test.ts, props.test.ts).
+        Assert.Equal(
+            [new Point(-1200, -750), new Point(-600, -750), new Point(-600, 150), new Point(1200, 150), new Point(1200, 750), new Point(-1200, 750)],
+            FreeUnitCorners(0, 0, 2400, 1500, 0, UnitTopShape.LShape, 600, 600, CornerSide.Left));
+        Assert.Equal(new Point(600, -750), FreeUnitCorners(0, 0, 2400, 1500, 0, UnitTopShape.LShape, 600, 600, CornerSide.Right)[1]);
+
+        var ell = new UnitShape(2400, 1200, 1500, 900, 300, [], 0, null, null, Shape: UnitTopShape.LShape, Arm1DepthMm: 600, Arm2DepthMm: 600);
+        var deck = Levels(ell, GlassStyle.Box)[0];
+        Assert.Equal((-1194d, 1194d, 156d, 744d), (deck.X0, deck.X1, deck.Z0, deck.Z1));
+        Assert.Equal(new ArmArea(-1194, -606, -744, 156, -1), deck.Arm2);
+        Assert.Equal(new ArmArea(606, 1194, -744, 156, 1), Levels(ell with { Corner = CornerSide.Right }, GlassStyle.Box)[0].Arm2);
+
+        var pieces = Arrange(deck, 200, 150, 10);
+        Assert.Equal(10, pieces.Count);
+        Assert.Equal(7, pieces.Count(q => q.Z >= deck.Z0));
+        Assert.Equal([(-900, -594), (-900, -294), (-900, 6)], pieces.Skip(7));
+        Assert.Equal(UnitTopShape.Flat, SavedShape(UnitTopShape.LShape, GlassStyle.Front, freeStanding: true));
+        Assert.Equal(UnitTopShape.LShape, SavedShape(UnitTopShape.LShape, GlassStyle.Box, freeStanding: true));
+    }
 }

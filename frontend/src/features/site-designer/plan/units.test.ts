@@ -136,3 +136,22 @@ describe('round, oval and hexagon counters (task D.16)', () => {
     expect(shapesOverlap(freeUnitCorners(round(1000)), freeUnitCorners({ ...round(1000), xMm: 1900, yMm: 2900 }))).toBe(false)
   })
 })
+
+describe('L-shaped counters (task D.17)', () => {
+  const ell = { xMm: 0, yMm: 0, widthMm: 2400, depthMm: 1500, rotationDegrees: 0, topShape: 'LShape' as const, glass: 'Box' as const, arm1DepthMm: 600, arm2DepthMm: 600, cornerSide: 'Left' as const }
+  const box = (xMm: number, yMm: number) => ({ xMm, yMm, widthMm: 400, depthMm: 400, rotationDegrees: 0, glass: 'Box' as const })
+
+  it('draws one L: arm 1 along the front (plan y down), arm 2 on the corner side', () => {
+    expect(freeUnitCorners(ell)).toEqual([
+      { x: -1200, y: -750 }, { x: -600, y: -750 }, { x: -600, y: 150 }, { x: 1200, y: 150 }, { x: 1200, y: 750 }, { x: -1200, y: 750 },
+    ])
+    expect(freeUnitCorners({ ...ell, cornerSide: 'Right' })[1]).toEqual({ x: 600, y: -750 })
+    expect(freeUnitCorners({ ...ell, glass: 'Front' })).toHaveLength(4) // a wall showcase stays a rectangle
+  })
+
+  it('warns only when a unit is pushed into an arm, not when it stands in the open corner', () => {
+    expect(unitLayout([], [ell, box(300, -300)]).freeWarnings).toEqual([[], []])
+    expect(unitLayout([], [ell, box(300, 100)]).freeWarnings).toEqual([['Overlaps another unit.'], ['Overlaps another unit.']])
+    expect(unitLayout([], [ell, box(-700, -300)]).freeWarnings[0]).toEqual(['Overlaps another unit.'])
+  })
+})

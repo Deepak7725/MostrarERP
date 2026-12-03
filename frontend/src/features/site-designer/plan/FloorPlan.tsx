@@ -20,6 +20,10 @@ export interface FloorPlanUnit {
   title: string
   warn: boolean
   freeIndex?: number
+  /** Task D.17: where the label goes when the middle of the corners is outside the shape (an L). */
+  labelAt?: Point
+  /** Task D.17: a free-standing unit's own centre (an L's corners do not average to it), for dragging. */
+  at?: Point
 }
 
 /**
@@ -93,7 +97,7 @@ export function FloorPlan({ walls, units = [], onMoveFree }: {
           )
         })}
         {units.map((u) => {
-          const c = centre(u.corners)
+          const c = u.labelAt ?? centre(u.corners)
           const movable = onMoveFree && u.freeIndex !== undefined
           return (
             <g key={u.key}>
@@ -105,7 +109,7 @@ export function FloorPlan({ walls, units = [], onMoveFree }: {
                   if (!movable) return
                   e.currentTarget.setPointerCapture(e.pointerId)
                   const p = toPlan(e)
-                  setDrag({ index: u.freeIndex!, dx: p.x - c.x, dy: p.y - c.y })
+                  setDrag({ index: u.freeIndex!, dx: p.x - (u.at ?? c).x, dy: p.y - (u.at ?? c).y })
                 }}
               >
                 <title>{u.title}</title>

@@ -92,6 +92,36 @@ internal static partial class DesignRules
         }
     }
 
+    /// <summary>
+    /// Task D.17: an L counter's arm depths are <see cref="ShopUnit.MinArmMm"/> to <see cref="ShopUnit.MaxArmMm"/>; on an L,
+    /// arm 1 (along the front) must be shallower than the depth and arm 2 narrower than the width. Kept on other shapes too.
+    /// </summary>
+    public static void Arms(UnitTopShape shape, int arm1DepthMm, int arm2DepthMm, CornerSide side, int widthMm, int depthMm)
+    {
+        if (!Enum.IsDefined(side))
+        {
+            throw new ArgumentException("Choose the corner side.", nameof(side));
+        }
+
+        foreach (var (arm, name) in new[] { (arm1DepthMm, nameof(arm1DepthMm)), (arm2DepthMm, nameof(arm2DepthMm)) })
+        {
+            if (arm is < ShopUnit.MinArmMm or > ShopUnit.MaxArmMm)
+            {
+                throw new ArgumentException($"Enter {ShopUnit.MinArmMm} to {ShopUnit.MaxArmMm} mm.", name);
+            }
+        }
+
+        if (shape == UnitTopShape.LShape && arm1DepthMm >= depthMm)
+        {
+            throw new ArgumentException(ShopUnit.ArmTooDeep, nameof(arm1DepthMm));
+        }
+
+        if (shape == UnitTopShape.LShape && arm2DepthMm >= widthMm)
+        {
+            throw new ArgumentException(ShopUnit.ArmTooDeep, nameof(arm2DepthMm));
+        }
+    }
+
     /// <summary>The size rules a unit type and a unit share: base below the top, base + glass within the unit, shelves low to high.</summary>
     public static void UnitSizes(int widthMm, int heightMm, int depthMm, int baseHeightMm, int glassHeightMm, IReadOnlyList<int> shelfHeights, int maxShelves)
     {
@@ -347,6 +377,13 @@ public class UnitType : CompanyEntity
 
     public int DeckRiseMm { get; private set; } = ShopUnit.DefaultDeckRiseMm;
 
+    /// <summary>Task D.17: the arms a new L counter of this type starts with (see <see cref="ShopUnit.Arm1DepthMm"/>).</summary>
+    public int Arm1DepthMm { get; private set; } = ShopUnit.DefaultArmMm;
+
+    public int Arm2DepthMm { get; private set; } = ShopUnit.DefaultArmMm;
+
+    public CornerSide CornerSide { get; private set; }
+
     public bool IsActive { get; private set; } = true;
 
     private UnitType()
@@ -395,6 +432,13 @@ public class UnitType : CompanyEntity
     {
         DesignRules.Deck(style, steps, riseMm, HeightMm, BaseHeightMm);
         (DeckStyle, DeckSteps, DeckRiseMm) = (style, steps, riseMm);
+    }
+
+    /// <summary>Task D.17; call after <see cref="Update"/> and <see cref="SetStart"/>.</summary>
+    public void SetArms(int arm1DepthMm, int arm2DepthMm, CornerSide side)
+    {
+        DesignRules.Arms(Shape, arm1DepthMm, arm2DepthMm, side, WidthMm, DepthMm);
+        (Arm1DepthMm, Arm2DepthMm, CornerSide) = (arm1DepthMm, arm2DepthMm, side);
     }
 
     public void SetActive(bool isActive) => IsActive = isActive;

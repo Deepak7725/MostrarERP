@@ -237,13 +237,14 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
             unit.SetGlass(Enum.Parse<GlassStyle>(glass));
         }
 
-        // Task D.16: a counter type may start round, oval or hexagon (used when the unit is free-standing): flat deck, no drawers.
+        // Task D.16: a counter type may start round, oval or hexagon (task D.17: or an L) (used when the unit is free-standing): flat deck, no drawers.
         var shape = DesignLayout.SavedShape(request.Shape is { } s ? Enum.Parse<UnitTopShape>(s) : unit.Shape, unit.Glass, freeStanding: true);
         var outline = !DesignLayout.IsWallType(unit.Glass) && shape != UnitTopShape.Flat;
         var typed = unit;
         DomainRules.Apply(() => typed.SetStart(shape, request.FromFloorMm));
         DomainRules.Apply(() => typed.SetFittings(DesignLayout.IsWallType(typed.Glass) && request.MirrorBack, request.LitShelves, outline ? 0 : request.DrawerCount));
         DomainRules.Apply(() => typed.SetDeck(typed.Shape == UnitTopShape.Hexagon || outline ? DeckStyle.Flat : Enum.Parse<DeckStyle>(request.DeckStyle), request.DeckSteps, request.DeckRiseMm));
+        DomainRules.Apply(() => typed.SetArms(request.Arm1DepthMm, request.Arm2DepthMm, Enum.Parse<CornerSide>(request.CornerSide))); // task D.17
 
         unit.SetActive(request.IsActive);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -571,7 +572,8 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
 
     private static UnitTypeDto ToDto(UnitType u) => new(
         u.Id, u.Name, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.PlanColour, u.IsActive, u.Version, u.Glass.ToString(), u.Shape.ToString(), u.FromFloorMm,
-        u.MirrorBack, u.LitShelves, u.DrawerCount, u.DeckStyle.ToString(), u.DeckSteps, u.DeckRiseMm);
+        u.MirrorBack, u.LitShelves, u.DrawerCount, u.DeckStyle.ToString(), u.DeckSteps, u.DeckRiseMm,
+        u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString());
 
     /// <summary>Palette colours picked anywhere in a shop design: shop surfaces, wall finishes and unit finishes (task D.4).</summary>
     private async Task<HashSet<long>> DesignColourIdsAsync(CancellationToken cancellationToken)

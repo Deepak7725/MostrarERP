@@ -5,7 +5,7 @@ import type { Option } from '../crm/leadsApi'
 import type { Paged } from '../settings/settingsApi'
 import type { Backdrop, DesignProp, DesignTheme, GlassStyle, PaletteColour } from '../design-library/designLibraryApi'
 import type { Placement } from './props/props'
-import type { DeckStyle } from './scene/geometry'
+import type { CornerSide, DeckStyle } from './scene/geometry'
 
 // API types for shop designs (task D.2). Same shapes as Application/Design/ShopDesignContracts.cs.
 
@@ -16,19 +16,19 @@ export type OpeningType = (typeof OPENING_TYPES)[number]
 
 /**
  * A unit's shape. Wall showcases and niches: the front (task D.10 arches, task D.11 the rest). Task D.16: free-standing
- * counters, the outline seen from above (COUNTER_SHAPES); Oval is for them only.
+ * counters, the outline seen from above (COUNTER_SHAPES); Oval (task D.17: and LShape) is for them only.
  */
-export const TOP_SHAPES = ['Flat', 'RoundArch', 'ShallowArch', 'RoundedRectangle', 'Pill', 'Circle', 'Hexagon', 'Oval'] as const
+export const TOP_SHAPES = ['Flat', 'RoundArch', 'ShallowArch', 'RoundedRectangle', 'Pill', 'Circle', 'Hexagon', 'Oval', 'LShape'] as const
 export type TopShape = (typeof TOP_SHAPES)[number]
 export const TOP_SHAPE_NAMES: Record<TopShape, string> = {
-  Flat: 'Flat', RoundArch: 'Round arch', ShallowArch: 'Shallow arch', RoundedRectangle: 'Rounded rectangle', Pill: 'Pill', Circle: 'Circle', Hexagon: 'Hexagon', Oval: 'Oval',
+  Flat: 'Flat', RoundArch: 'Round arch', ShallowArch: 'Shallow arch', RoundedRectangle: 'Rounded rectangle', Pill: 'Pill', Circle: 'Circle', Hexagon: 'Hexagon', Oval: 'Oval', LShape: 'L-shape',
 }
-const COUNTER_SHAPE_NAMES: Partial<Record<TopShape, string>> = { Flat: 'Rectangle', Circle: 'Round', Oval: 'Oval', Hexagon: 'Hexagon' }
+const COUNTER_SHAPE_NAMES: Partial<Record<TopShape, string>> = { Flat: 'Rectangle', Circle: 'Round', Oval: 'Oval', Hexagon: 'Hexagon', LShape: 'L-shape' }
 
 /** The Shape box's choices: [value, label]. Counters (glass Box or All round) pick their outline; the rest their front. */
 export const shapeChoices = (counter: boolean): [TopShape, string][] => counter
   ? (Object.entries(COUNTER_SHAPE_NAMES) as [TopShape, string][])
-  : TOP_SHAPES.filter((s) => s !== 'Oval').map((s) => [s, TOP_SHAPE_NAMES[s]])
+  : TOP_SHAPES.filter((s) => s !== 'Oval' && s !== 'LShape').map((s) => [s, TOP_SHAPE_NAMES[s]])
 
 /** A shape's name for a list line (counters say Rectangle and Round). */
 export const shapeName = (shape: TopShape, counter: boolean) => (counter && COUNTER_SHAPE_NAMES[shape]) || TOP_SHAPE_NAMES[shape]
@@ -96,6 +96,10 @@ export interface ShopUnit {
   deckStyle: DeckStyle
   deckSteps: number
   deckRiseMm: number
+  /** Task D.17: an L counter's arm 1 depth (along the front), arm 2 depth (on the corner side) and corner side. */
+  arm1DepthMm: number
+  arm2DepthMm: number
+  cornerSide: CornerSide
 }
 
 export type ShopUnitInput = Omit<ShopUnit, 'id'> & { id: number | null }
@@ -125,6 +129,10 @@ export interface UnitTypeOption {
   deckStyle: DeckStyle
   deckSteps: number
   deckRiseMm: number
+  /** Task D.17: an L counter's arm 1 depth (along the front), arm 2 depth (on the corner side) and corner side. */
+  arm1DepthMm: number
+  arm2DepthMm: number
+  cornerSide: CornerSide
 }
 
 

@@ -178,7 +178,7 @@ describe('arched tops (task D.10)', () => {
 })
 
 describe('unit preview from a unit type box (task D.12)', () => {
-  const box = { widthMm: '900', heightMm: '2100', depthMm: '450', baseHeightMm: '900', glassHeightMm: '1000', shelfHeights: '400, 800', shape: 'RoundArch' as const, onWall: false, fromFloorMm: '', mirrorBack: false, litShelves: false, drawerCount: 0, deckStyle: 'Flat' as const, deckSteps: 3, deckRiseMm: '60' }
+  const box = { widthMm: '900', heightMm: '2100', depthMm: '450', baseHeightMm: '900', glassHeightMm: '1000', shelfHeights: '400, 800', shape: 'RoundArch' as const, onWall: false, fromFloorMm: '', mirrorBack: false, litShelves: false, drawerCount: 0, deckStyle: 'Flat' as const, deckSteps: 3, deckRiseMm: '60', arm1DepthMm: '600', arm2DepthMm: '600', cornerSide: 'Left' as const }
 
   it('draws the typed sizes, shelves and shape, with no colours picked', () => {
     const u = unitFromType(box)
@@ -222,5 +222,21 @@ describe('round, oval and hexagon counters (task D.16)', () => {
     expect([deck.x0, deck.x1, deck.z0, deck.z1].map((v) => Math.round(v * 10) / 10)).toEqual([-632.2, 632.2, -314, 314])
     const hexagon = levelsOf({ ...oval, topShape: 'Hexagon' }, 'Box')[0]!
     expect([hexagon.x0, hexagon.x1, hexagon.z0]).toEqual([-447, 447, -444])
+  })
+})
+
+describe('L-shaped counters (task D.17)', () => {
+  const ell = { widthMm: 2400, heightMm: 1200, depthMm: 1500, baseHeightMm: 900, glassHeightMm: 300, shelfHeights: [], boardCount: 1, boardLengthMm: 800, boardWidthMm: 300, topShape: 'LShape' as const, arm1DepthMm: 600, arm2DepthMm: 600 }
+
+  it('draws the base, glass and lid as an L, with the boards across arm 1', () => {
+    const slabs = outlineSlabs(ell, 'Box')
+    expect(slabs.map((s) => [s.part, s.outline.length, s.hole?.length ?? 0])).toEqual([['cabinet', 6, 0], ['deck', 6, 0], ['glass', 6, 6], ['glass', 6, 0]])
+    expect(slabs[2]!.hole![2]).toEqual({ x: -606, y: 156 }) // the glass's inner corner, 6 mm in
+    expect(unitParts(ell, 'Box').map((p) => [p.part, Math.round(p.position[2] * 1000)])).toEqual([['board', 450]])
+  })
+
+  it('keeps the L for free-standing counters only, with a flat deck', () => {
+    expect([savedShape('LShape', 'Box', true), savedShape('LShape', 'AllRound', false), savedShape('LShape', 'Front', true)]).toEqual(['LShape', 'Flat', 'Flat'])
+    expect(slopeOf({ ...ell, deckStyle: 'Tilted' }, 'Box', 400, -400)).toBeNull()
   })
 })

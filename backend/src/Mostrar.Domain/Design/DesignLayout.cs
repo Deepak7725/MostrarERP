@@ -16,16 +16,24 @@ public static class DesignLayout
 
     /// <summary>A level of a unit: x across the width from the unit's centre, z to the front, y = mm from the floor.</summary>
     /// <param name="Slope">Task D.15: the deck's slope or steps (null = flat); boards on a tilted deck share it.</param>
-    public sealed record Level(int ShelfNo, int BoardNo, double X0, double X1, double Z0, double Z1, double Y, double Clear, DeckSlope? Slope = null)
+    /// <param name="Arm2">Task D.17: on an L counter, arm 2's area of the same level (X0–Z1 is arm 1's).</param>
+    public sealed record Level(int ShelfNo, int BoardNo, double X0, double X1, double Z0, double Z1, double Y, double Clear, DeckSlope? Slope = null, ArmArea? Arm2 = null)
     {
         public bool Matches(int shelf, int board) => board > 0 ? BoardNo == board : BoardNo == 0 && ShelfNo == shelf;
     }
+
+    /// <summary>
+    /// Task D.17: arm 2 of an L counter: x and z ranges in the unit's frame. Its props face outwards: <see cref="Facing"/> -1 =
+    /// to the left (-x), +1 = to the right.
+    /// </summary>
+    public sealed record ArmArea(double X0, double X1, double Z0, double Z1, int Facing);
 
     /// <param name="FromFloorMm">Task D.11: a hanging unit's height above the floor (0 = stands on it); every level is that much higher.</param>
     /// <param name="Shape">Task D.11: a hexagon's levels are only as wide as the hexagon at their height.</param>
     public sealed record UnitShape(int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm, IReadOnlyList<int> ShelfHeights,
         int BoardCount, int? BoardLengthMm, int? BoardWidthMm, int FromFloorMm = 0, UnitTopShape Shape = UnitTopShape.Flat,
-        DeckStyle Deck = DeckStyle.Flat, int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm);
+        DeckStyle Deck = DeckStyle.Flat, int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
+        int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, CornerSide Corner = CornerSide.Left);
 
     /// <summary>
     /// Task D.15: a deck rising from <see cref="Front"/> (z, its height 0) to <see cref="Back"/> (z, <see cref="Rise"/> mm higher):
@@ -113,11 +121,13 @@ public static class DesignLayout
     /// A free-standing unit: centred on x, y, turned clockwise on the plan (units.ts freeUnitCorners). Task D.16: a counter's
     /// round, oval or hexagon <paramref name="outline"/> gives its true outline; anything else the four corners.
     /// </summary>
-    public static Point[] FreeUnitCorners(int xMm, int yMm, int widthMm, int depthMm, int rotationDegrees, UnitTopShape outline = UnitTopShape.Flat)
+    public static Point[] FreeUnitCorners(int xMm, int yMm, int widthMm, int depthMm, int rotationDegrees, UnitTopShape outline = UnitTopShape.Flat,
+        int arm1DepthMm = 0, int arm2DepthMm = 0, CornerSide corner = CornerSide.Left)
     {
         var r = rotationDegrees * Math.PI / 180;
         var (cos, sin) = (Math.Cos(r), Math.Sin(r));
-        return [.. Outline(outline, widthMm, depthMm).Select(p => new Point(xMm + (p.X * cos) - (p.Y * sin), yMm + (p.X * sin) + (p.Y * cos)))];
+        var points = outline == UnitTopShape.LShape ? LOutline(widthMm, depthMm, arm1DepthMm, arm2DepthMm, corner, 0) : Outline(outline, widthMm, depthMm);
+        return [.. points.Select(p => new Point(xMm + (p.X * cos) - (p.Y * sin), yMm + (p.X * sin) + (p.Y * cos)))];
     }
 
     /// <summary>Points on a round or oval outline (units.ts OUTLINE_POINTS): within 1 mm of the curve up to 1,900 mm across.</summary>
@@ -142,18 +152,48 @@ public static class DesignLayout
         };
     }
 
-    /// <summary>Task D.16: the outlines a free-standing counter (glass Box or All round) can have.</summary>
-    public static bool IsOutline(UnitTopShape shape) => shape is UnitTopShape.Circle or UnitTopShape.Oval or UnitTopShape.Hexagon;
+    /// <summary>
+    /// Task D.17: an L seen from above, centred, x across the width and y to the front (units.ts lOutline): arm 1 the full width
+    /// along the front, arm 2 the full depth on the corner side; every edge moved <paramref name="inset"/> mm inwards.
+    /// </summary>
+    public static Point[] LOutline(double widthMm, double depthMm, double arm1DepthMm, double arm2DepthMm, CornerSide corner, double inset)
+    {
+        var (a, b, t) = (widthMm / 2, depthMm / 2, inset);
+        var s = corner == CornerSide.Right ? -1 : 1; // the right-hand L is the left one mirrored
+        Point[] left =
+        [
+            new(-a + t, -b + t), new(-a + arm2DepthMm - t, -b + t), new(-a + arm2DepthMm - t, b - arm1DepthMm + t),
+            new(a - t, b - arm1DepthMm + t), new(a - t, b - t), new(-a + t, b - t),
+        ];
+        return [.. left.Select(p => new Point(s * p.X, p.Y))];
+    }
+
+    /// <summary>
+    /// Task D.17: an L counter's two arms as boxes inside its outline moved <paramref name="inset"/> mm inwards (units.ts lArms):
+    /// arm 1 the full width at the front, arm 2 behind it on the corner side, facing that side.
+    /// </summary>
+    public static ((double X0, double X1, double Z0, double Z1) Arm1, ArmArea Arm2) LArms(UnitShape u, double inset)
+    {
+        ArgumentNullException.ThrowIfNull(u);
+        var (a, b, t) = (u.WidthMm / 2.0, u.DepthMm / 2.0, inset);
+        var split = b - u.Arm1DepthMm + t; // where arm 1's inside starts
+        var (x0, x1) = (-a + t, -a + u.Arm2DepthMm - t);
+        var arm2 = u.Corner == CornerSide.Right ? new ArmArea(-x1, -x0, -b + t, split, 1) : new ArmArea(x0, x1, -b + t, split, -1);
+        return ((-a + t, a - t, split, b - t), arm2);
+    }
+
+    /// <summary>Task D.16: the outlines a free-standing counter (glass Box or All round) can have (task D.17: and the L).</summary>
+    public static bool IsOutline(UnitTopShape shape) => shape is UnitTopShape.Circle or UnitTopShape.Oval or UnitTopShape.Hexagon or UnitTopShape.LShape;
 
     /// <summary>Task D.16: true for a counter drawn by its round, oval or hexagon outline.</summary>
     public static bool HasOutline(UnitShape u, GlassStyle glass) => u is not null && !IsWallType(glass) && IsOutline(u.Shape);
 
     /// <summary>
-    /// Task D.16: the shape a unit keeps when saved. A counter keeps an outline only while free-standing (else Flat); Oval is
-    /// for counters only.
+    /// Task D.16: the shape a unit keeps when saved. A counter keeps an outline only while free-standing (else Flat); Oval (task
+    /// D.17: and the L) is for counters only.
     /// </summary>
     public static UnitTopShape SavedShape(UnitTopShape shape, GlassStyle glass, bool freeStanding) =>
-        IsWallType(glass) ? (shape == UnitTopShape.Oval ? UnitTopShape.Flat : shape) : freeStanding && IsOutline(shape) ? shape : UnitTopShape.Flat;
+        IsWallType(glass) ? (shape is UnitTopShape.Oval or UnitTopShape.LShape ? UnitTopShape.Flat : shape) : freeStanding && IsOutline(shape) ? shape : UnitTopShape.Flat;
 
     /// <summary>
     /// Task D.16: half the width and depth of the largest box inside a counter's outline, inside its glass (props stand in it);
@@ -161,9 +201,9 @@ public static class DesignLayout
     /// </summary>
     public static (double X, double Z)? OutlineBox(UnitShape u, GlassStyle glass)
     {
-        if (!HasOutline(u, glass))
+        if (!HasOutline(u, glass) || u.Shape == UnitTopShape.LShape)
         {
-            return null;
+            return null; // task D.17: an L's levels are its arms (Levels)
         }
 
         var (a, b) = ((u.WidthMm / 2.0) - Glass, (u.DepthMm / 2.0) - Glass);
@@ -409,6 +449,11 @@ public static class DesignLayout
         // Task D.16: a round, oval or hexagon counter's levels stay inside its outline.
         var hexagon = wall && u.Shape == UnitTopShape.Hexagon;
         var box = OutlineBox(u, glass) ?? (double.PositiveInfinity, double.PositiveInfinity);
+        if (HasOutline(u, glass) && u.Shape == UnitTopShape.LShape)
+        {
+            return [.. levels.Select(l => InArms(u, l))];
+        }
+
         return [.. levels.Select(l =>
         {
             var y = hexagon ? Math.Max(l.Y, Panel) : l.Y; // a hexagon's deck is its bottom panel
@@ -419,10 +464,59 @@ public static class DesignLayout
         })];
     }
 
-    /// <summary>An even arrangement: as few rows as needed (front row first), each spaced evenly across (props.ts arrange).</summary>
+    /// <summary>
+    /// Task D.17: a level of an L counter: the deck and shelves (shelves 20 mm in from the glass) cover both arms; boards lie
+    /// across arm 1, in its middle.
+    /// </summary>
+    private static Level InArms(UnitShape u, Level l)
+    {
+        if (l.BoardNo > 0)
+        {
+            var zc = (u.DepthMm / 2.0) - (u.Arm1DepthMm / 2.0);
+            var half = Math.Min(l.Z1 - l.Z0, u.Arm1DepthMm - (2 * Glass)) / 2;
+            return l with { Z0 = zc - half, Z1 = zc + half };
+        }
+
+        var (arm1, arm2) = LArms(u, l.ShelfNo > 0 ? Glass + 20 : Glass);
+        return l with { X0 = arm1.X0, X1 = arm1.X1, Z0 = arm1.Z0, Z1 = arm1.Z1, Arm2 = arm2 };
+    }
+
+    /// <summary>
+    /// An even arrangement: as few rows as needed (front row first), each spaced evenly across (props.ts arrange). Task D.17: on
+    /// an L, the pieces are shared between the arms by how many fit in each; arm 2's rows run along it from its outer side.
+    /// </summary>
     public static IReadOnlyList<(int X, int Z)> Arrange(Level level, int? propLengthMm, int? propWidthMm, int quantity)
     {
         ArgumentNullException.ThrowIfNull(level);
+        if (quantity <= 0)
+        {
+            return [];
+        }
+
+        if (level.Arm2 is not { } arm)
+        {
+            return ArrangeIn(level, propLengthMm, propWidthMm, quantity);
+        }
+
+        // Arm 2 seen as a level of its own: across = along the arm (z), to the front = towards its outer side.
+        var turned = new Level(0, 0, arm.Z0, arm.Z1, arm.Facing < 0 ? -arm.X1 : arm.X0, arm.Facing < 0 ? -arm.X0 : arm.X1, level.Y, level.Clear);
+        var (fit1, fit2) = (Fits(level, propLengthMm, propWidthMm), Fits(turned, propLengthMm, propWidthMm));
+        var (area1, area2) = ((level.X1 - level.X0) * (level.Z1 - level.Z0), (arm.X1 - arm.X0) * (arm.Z1 - arm.Z0));
+        var share = fit1 + fit2 > 0 ? fit1 / (double)(fit1 + fit2) : area1 + area2 > 0 ? area1 / (area1 + area2) : 1;
+        var first = JsRound(quantity * share);
+        return [.. ArrangeIn(level with { Arm2 = null }, propLengthMm, propWidthMm, first),
+            .. ArrangeIn(turned, propLengthMm, propWidthMm, quantity - first).Select(q => (arm.Facing * q.Z, q.X))];
+    }
+
+    /// <summary>Task D.17: how many pieces fit side by side and in rows on one area (props.ts grid).</summary>
+    private static int Fits(Level level, int? propLengthMm, int? propWidthMm)
+    {
+        var (l, dd) = (propLengthMm is > 0 ? propLengthMm.Value : 1, propWidthMm is > 0 ? propWidthMm.Value : 1);
+        return Math.Max(0, (int)Math.Floor((level.X1 - level.X0) / l)) * Math.Max(0, (int)Math.Floor((level.Z1 - level.Z0) / dd));
+    }
+
+    private static List<(int X, int Z)> ArrangeIn(Level level, int? propLengthMm, int? propWidthMm, int quantity)
+    {
         if (quantity <= 0)
         {
             return [];
@@ -436,7 +530,7 @@ public static class DesignLayout
         var rows = level.Slope is { Steps: > 1 } s
             ? Math.Min(s.Steps, quantity) // task D.15: one row on each step
             : Math.Max(1, Math.Min(Math.Max(1, deep), (int)Math.Ceiling(quantity / (double)Math.Max(1, across))));
-        List<(int, int)> output = [];
+        List<(int X, int Z)> output = [];
         for (var r = 0; r < rows; r++)
         {
             var inRow = (quantity / rows) + (r < quantity % rows ? 1 : 0);

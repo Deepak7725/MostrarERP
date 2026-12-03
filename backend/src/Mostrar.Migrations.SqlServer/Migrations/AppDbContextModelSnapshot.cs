@@ -1312,6 +1312,12 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<int>("Arm1DepthMm")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Arm2DepthMm")
+                        .HasColumnType("int");
+
                     b.Property<long?>("BackdropId")
                         .HasColumnType("bigint");
 
@@ -1339,6 +1345,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("CornerSide")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
@@ -1550,11 +1559,20 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<int>("Arm1DepthMm")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Arm2DepthMm")
+                        .HasColumnType("int");
+
                     b.Property<int>("BaseHeightMm")
                         .HasColumnType("int");
 
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("CornerSide")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");

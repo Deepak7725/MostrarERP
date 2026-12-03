@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { DECK_BOARDS_MESSAGE, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS, savedShape } from './scene/geometry'
+import { ARM_TOO_DEEP, CORNER_SIDES, DEFAULT_ARM_MM, MAX_ARM_MM, MIN_ARM_MM, DECK_BOARDS_MESSAGE, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS, savedShape } from './scene/geometry'
 import { OPENING_TYPES, TOP_SHAPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
 
 // The shop design editor (task D.2). Sizes are whole mm; the server checks again (and checks that openings fit their
@@ -75,11 +75,17 @@ const unitSchema = z
     deckStyle: z.enum(DECK_STYLES),
     deckSteps: whole('number of steps', MIN_DECK_STEPS, MAX_DECK_STEPS),
     deckRiseMm: whole('rise', MIN_DECK_RISE_MM, MAX_DECK_RISE_MM),
+    /** Task D.17: an L counter's arms. */
+    arm1DepthMm: whole('arm depth', MIN_ARM_MM, MAX_ARM_MM),
+    arm2DepthMm: whole('arm depth', MIN_ARM_MM, MAX_ARM_MM),
+    cornerSide: z.enum(CORNER_SIDES),
   })
   .superRefine((u, ctx) => {
     if (u.onWall && u.fromFloorMm === null) ctx.addIssue({ code: 'custom', path: ['fromFloorMm'], message: 'Enter the mm above the floor.' })
     if (!drawersFit(u.drawerCount, u.baseHeightMm)) ctx.addIssue({ code: 'custom', path: ['drawerCount'], message: DRAWER_BASE_MESSAGE })
     if (!deckFits(u.deckStyle, u.deckRiseMm, u.heightMm, u.baseHeightMm)) ctx.addIssue({ code: 'custom', path: ['deckRiseMm'], message: DECK_TOP_MESSAGE })
+    if (u.topShape === 'LShape' && u.arm1DepthMm >= u.depthMm) ctx.addIssue({ code: 'custom', path: ['arm1DepthMm'], message: ARM_TOO_DEEP })
+    if (u.topShape === 'LShape' && u.arm2DepthMm >= u.widthMm) ctx.addIssue({ code: 'custom', path: ['arm2DepthMm'], message: ARM_TOO_DEEP })
     if (u.deckStyle === 'Stepped' && u.boardCount > 0) ctx.addIssue({ code: 'custom', path: ['boardCount'], message: DECK_BOARDS_MESSAGE })
     if (u.baseHeightMm >= u.heightMm) ctx.addIssue({ code: 'custom', path: ['baseHeightMm'], message: 'The base must be lower than the unit.' })
     if (u.baseHeightMm + u.glassHeightMm > u.heightMm) ctx.addIssue({ code: 'custom', path: ['glassHeightMm'], message: 'Base and glass together cannot be taller than the unit.' })
@@ -162,6 +168,9 @@ const newUnitShaped = (type: UnitTypeOption, code: string, place: Partial<Pick<U
   deckStyle: type.deckStyle ?? 'Flat',
   deckSteps: type.deckSteps ?? DEFAULT_DECK_STEPS,
   deckRiseMm: type.deckRiseMm ?? DEFAULT_DECK_RISE_MM,
+  arm1DepthMm: type.arm1DepthMm ?? DEFAULT_ARM_MM,
+  arm2DepthMm: type.arm2DepthMm ?? DEFAULT_ARM_MM,
+  cornerSide: type.cornerSide ?? 'Left',
   ...place,
 })
 

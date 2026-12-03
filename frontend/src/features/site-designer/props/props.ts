@@ -9,7 +9,7 @@
 import type { DesignProp, GlassStyle } from '../../design-library/designLibraryApi'
 import type { SiteDesignValues } from '../siteDesignSchema'
 import { tracePlan } from '../plan/plan'
-import { BOARD, boardCentres, deckDepthRange, GLASS, hexHalfWidthAt, innerWidth, isWallType, M, outlineBox, PANEL, placeFreeUnit, placeWallUnit, SHELF, slopeOf, slopeRise, type DeckSlope, type SceneUnitShape } from '../scene/geometry'
+import { BOARD, boardCentres, deckDepthRange, DEFAULT_ARM_MM, GLASS, hasOutline, hexHalfWidthAt, innerWidth, isWallType, lArms, M, outlineBox, PANEL, placeFreeUnit, placeWallUnit, SHELF, slopeOf, slopeRise, type ArmArea, type DeckSlope, type SceneUnitShape } from '../scene/geometry'
 import type { SceneShop, SceneUnit } from '../scene/look'
 
 export interface PiecePosition {
@@ -46,6 +46,8 @@ export interface Level {
   clear: number
   /** Task D.15: the deck's slope or steps (boards on a tilted deck share it); missing = flat. */
   slope?: DeckSlope | null
+  /** Task D.17: on an L counter, arm 2's area of the same level (x0–z1 is arm 1's); its props face outwards. */
+  arm2?: ArmArea | null
 }
 
 /** Task D.15: the surface's height above the level's own y at z (0 on a flat level). */
@@ -101,6 +103,7 @@ export function levelsOf(u: SceneUnitShape, glass: GlassStyle): Level[] {
   // Task D.16: a round, oval or hexagon counter's levels stay inside its outline (the largest box in it).
   const hexagon = wall && u.topShape === 'Hexagon'
   const box = outlineBox(u, glass) ?? { x: Infinity, z: Infinity }
+  if (hasOutline(u, glass) && u.topShape === 'LShape') return [deck, ...shelves, ...boards].map((l) => inArms(u, l))
   return [deck, ...shelves, ...boards].map((l) => {
     const y = hexagon ? Math.max(l.y, PANEL) : l.y
     const half = Math.min(box.x, hexagon ? hexHalfWidthAt(u, y) : Infinity)
@@ -109,6 +112,24 @@ export function levelsOf(u: SceneUnitShape, glass: GlassStyle): Level[] {
     return { ...l, x0, x1: Math.max(x0, Math.min(l.x1, half)), z0, z1: Math.max(z0, Math.min(l.z1, box.z)), y: y + (u.fromFloorMm ?? 0) }
   })
 }
+
+/**
+ * Task D.17 (DesignLayout.InArms): a level of an L counter: the deck and shelves (shelves 20 mm in from the glass) cover both
+ * arms; boards lie across arm 1, in its middle.
+ */
+function inArms(u: SceneUnitShape, l: Level): Level {
+  const a1 = u.arm1DepthMm ?? DEFAULT_ARM_MM
+  if (l.board > 0) {
+    const [zc, half] = [u.depthMm / 2 - a1 / 2, Math.min(l.z1 - l.z0, a1 - 2 * GLASS) / 2]
+    return { ...l, z0: zc - half, z1: zc + half }
+  }
+  const { arm1, arm2 } = lArms(u, l.shelf > 0 ? GLASS + 20 : GLASS)
+  return { ...l, ...arm1, arm2 }
+}
+
+/** Task D.17: arm 2 seen as a level of its own: across = along the arm (z), to the front = towards its outer side. */
+const turned = (l: Level, a: ArmArea): Level =>
+  ({ ...l, x0: a.z0, x1: a.z1, z0: a.facing < 0 ? -a.x1 : a.x0, z1: a.facing < 0 ? -a.x0 : a.x1, slope: null, arm2: null })
 
 /** How many pieces go across and how many rows deep fit on a level (at least 0). A stepped deck takes one row a step. */
 function grid(level: Level, prop: PropSize) {
@@ -122,7 +143,7 @@ function grid(level: Level, prop: PropSize) {
 export function maxFit(level: Level, prop: PropSize): number {
   if ((prop.heightMm ?? 0) > level.clear) return 0
   const g = grid(level, prop)
-  return g.across * g.deep
+  return g.across * g.deep + (level.arm2 ? maxFit(turned(level, level.arm2), prop) : 0)
 }
 
 /** The count auto-fill suggests: the prop's default per unit, else the most that fit (at least 1). */
@@ -131,10 +152,21 @@ export const suggestedCount = (level: Level, prop: PropSize & { defaultPerUnit: 
 
 /**
  * An even arrangement: as few rows as needed (front row first), each row's pieces spaced evenly across the level.
- * When there are more pieces than fit, the rows go on getting fuller (the warning tells the salesperson).
+ * When there are more pieces than fit, the rows go on getting fuller (the warning tells the salesperson). Task D.17
+ * (DesignLayout.Arrange): on an L, the pieces are shared between the arms by how many fit in each.
  */
 export function arrange(level: Level, prop: PropSize, quantity: number): PiecePosition[] {
   if (quantity <= 0) return []
+  const arm = level.arm2
+  if (arm) {
+    const side = turned(level, arm)
+    const one = { ...level, arm2: null }
+    const [fit1, fit2] = [fits(one, prop), fits(side, prop)]
+    const [area1, area2] = [(level.x1 - level.x0) * (level.z1 - level.z0), (arm.x1 - arm.x0) * (arm.z1 - arm.z0)]
+    const share = fit1 + fit2 > 0 ? fit1 / (fit1 + fit2) : area1 + area2 > 0 ? area1 / (area1 + area2) : 1
+    const first = Math.round(quantity * share)
+    return [...arrange(one, prop, first), ...arrange(side, prop, quantity - first).map((q) => ({ x: arm.facing * q.z, z: q.x }))]
+  }
   const g = grid(level, prop)
   const rows = level.slope && level.slope.steps > 1
     ? Math.min(level.slope.steps, quantity) // task D.15: one row on each step
@@ -149,6 +181,15 @@ export function arrange(level: Level, prop: PropSize, quantity: number): PiecePo
   }
   return out
 }
+
+/** Task D.17: pieces that fit on one area, whatever their height (DesignLayout.Fits). */
+const fits = (level: Level, prop: PropSize) => {
+  const g = grid(level, prop)
+  return g.across * g.deep
+}
+
+/** Task D.17: true when a piece stands on arm 2 of an L counter's level (behind arm 1). */
+export const onArm2 = (level: Level, q: PiecePosition) => !!level.arm2 && q.z < level.z0
 
 /** Where every piece of a placement stands (Manual: as stored; Auto: arranged). Empty when its level is gone. */
 export function piecesOf(p: Placement, levels: Level[], prop: PropSize | undefined): PiecePosition[] {
@@ -166,7 +207,10 @@ export function fitWarnings(p: Placement, levels: Level[], prop: PropSize | unde
   if ((prop.heightMm ?? 0) > level.clear) out.push(`Too tall for ${level.label}: ${prop.heightMm} mm, room for ${Math.floor(level.clear)} mm.`)
   if (p.positions) {
     const [hl, hd] = [(prop.lengthMm ?? 0) / 2, (prop.widthMm ?? 0) / 2]
-    if (p.positions.some((q) => q.x - hl < level.x0 - 1 || q.x + hl > level.x1 + 1 || q.z - hd < level.z0 - 1 || q.z + hd > level.z1 + 1)) {
+    const off = (q: PiecePosition, a: { x0: number; x1: number; z0: number; z1: number }, x: number, z: number) =>
+      q.x - x < a.x0 - 1 || q.x + x > a.x1 + 1 || q.z - z < a.z0 - 1 || q.z + z > a.z1 + 1
+    // Task D.17: a piece on an L's arm 2 stands turned, so its length runs along z.
+    if (p.positions.some((q) => off(q, level, hl, hd) && !(level.arm2 && !off(q, level.arm2, hd, hl)))) {
       out.push(`Some props stand off ${level.label}.`)
     }
   } else {
@@ -217,7 +261,8 @@ export function scenePieces(shop: SceneShop, unitTypes: { id: number; glass: Gla
       if (!level) continue
       for (const q of piecesOf(p, levels, props.find((x) => x.id === p.propId))) {
         out.push({
-          propId: p.propId, bodyColourId: p.bodyColourId, metalColourId: p.metalColourId, rotationY: at.rotationY,
+          // Task D.17: pieces on an L's arm 2 face its outer side.
+          propId: p.propId, bodyColourId: p.bodyColourId, metalColourId: p.metalColourId, rotationY: at.rotationY + (onArm2(level, q) ? (level.arm2!.facing * Math.PI) / 2 : 0),
           position: [at.x + (q.x * c + q.z * s) * M, (level.y + riseAt(level, q.z)) * M, at.z + (-q.x * s + q.z * c) * M],
         })
       }

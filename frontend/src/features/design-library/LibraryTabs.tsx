@@ -13,8 +13,8 @@ import { LibraryCard, SaveDialog, StatusBadge, Swatch } from './LibraryParts'
 import { useLibraryRights } from './libraryRights'
 import { shapeChoices, shapeName } from '../site-designer/siteDesignsApi'
 import { WithUnitPreview } from '../site-designer/scene/UnitPreviewBox'
-import { DeckFields, FittingFields } from '../site-designer/FittingFields'
-import { DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, hasOutline, isWallType } from '../site-designer/scene/geometry'
+import { ArmFields, DeckFields, FittingFields } from '../site-designer/FittingFields'
+import { DEFAULT_ARM_MM, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, hasOutline, isWallType } from '../site-designer/scene/geometry'
 import { unitFromType, type Library } from '../site-designer/scene/look'
 import {
   deleteCharge, deleteUnitType, GLASS_LABELS, LIBRARY_KEY, parseShelves, saveCharge, saveUnitType, saveWalk, type DesignLibrary, type ExtraCharge, type GlassStyle, type UnitType,
@@ -103,6 +103,7 @@ const typeValues = (u: UnitType) => ({
   ...u,
   widthMm: String(u.widthMm), heightMm: String(u.heightMm), depthMm: String(u.depthMm), baseHeightMm: String(u.baseHeightMm), glassHeightMm: String(u.glassHeightMm),
   shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, fromFloorMm: String(u.fromFloorMm ?? ''), deckRiseMm: String(u.deckRiseMm),
+  arm1DepthMm: String(u.arm1DepthMm), arm2DepthMm: String(u.arm2DepthMm),
 })
 
 function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; library: Library; onClose: () => void }) {
@@ -131,6 +132,9 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
       deckStyle: unit?.deckStyle ?? 'Flat',
       deckSteps: unit?.deckSteps ?? DEFAULT_DECK_STEPS,
       deckRiseMm: String(unit?.deckRiseMm ?? DEFAULT_DECK_RISE_MM),
+      arm1DepthMm: String(unit?.arm1DepthMm ?? DEFAULT_ARM_MM),
+      arm2DepthMm: String(unit?.arm2DepthMm ?? DEFAULT_ARM_MM),
+      cornerSide: unit?.cornerSide ?? 'Left',
       isActive: unit?.isActive ?? true,
     },
   })
@@ -142,6 +146,7 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
   const choices = shapeChoices(!isWallType(values.glass))
   const outline = hasOutline({ topShape: values.shape }, values.glass)
   const round = outline && values.shape === 'Circle'
+  const ell = outline && values.shape === 'LShape' // task D.17: width and depth are the arms' lengths
   useEffect(() => {
     if (!choices.some(([s]) => s === values.shape)) form.setValue('shape', 'Flat', { shouldDirty: true })
     if (round && Number(values.depthMm) !== Number(values.widthMm)) form.setValue('depthMm', values.widthMm, { shouldDirty: true })
@@ -168,6 +173,9 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
         deckStyle: v.shape === 'Hexagon' && isWallType(v.glass) ? 'Flat' : v.deckStyle,
         deckSteps: v.deckSteps,
         deckRiseMm: Number(v.deckRiseMm),
+        arm1DepthMm: Number(v.arm1DepthMm),
+        arm2DepthMm: Number(v.arm2DepthMm),
+        cornerSide: v.cornerSide,
         isActive: v.isActive,
         version: unit?.version ?? null,
       })
@@ -189,9 +197,9 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
         </Field>
         <div className={styles.grid}>
           <LengthUnitSelect />
-          <LengthField form={form} name="widthMm" label={round ? 'Diameter' : 'Width'} asText error={e.widthMm?.message} />
+          <LengthField form={form} name="widthMm" label={round ? 'Diameter' : ell ? 'Arm 1 length' : 'Width'} asText hint={ell ? 'Along the front' : undefined} error={e.widthMm?.message} />
           <LengthField form={form} name="heightMm" label="Height" asText error={e.heightMm?.message} />
-          {!round && <LengthField form={form} name="depthMm" label="Depth" asText error={e.depthMm?.message} />}
+          {!round && <LengthField form={form} name="depthMm" label={ell ? 'Arm 2 length' : 'Depth'} asText hint={ell ? 'Front to back' : undefined} error={e.depthMm?.message} />}
           <LengthField form={form} name="baseHeightMm" label="Base height" asText hint="The closed part below the display." error={e.baseHeightMm?.message} />
           <LengthField form={form} name="glassHeightMm" label="Glass height" asText hint="0 = no glass." error={e.glassHeightMm?.message} />
           <Field label="Glass in 3D" hint="Shows only where the glass height is above 0." error={e.glass?.message}>
@@ -204,6 +212,14 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
               {choices.map(([s, name]) => <option key={s} value={s}>{name}</option>)}
             </Select>
           </Field>
+          {ell && (
+            <ArmFields
+              side={form.register('cornerSide')}
+              sideError={e.cornerSide?.message}
+              arm1={<LengthField form={form} name="arm1DepthMm" label="Arm 1 depth" asText hint="Front to back" error={e.arm1DepthMm?.message} />}
+              arm2={<LengthField form={form} name="arm2DepthMm" label="Arm 2 depth" asText hint="Side to side" error={e.arm2DepthMm?.message} />}
+            />
+          )}
           <Field label="Floor plan colour" error={e.planColour?.message}>
             <span className={styles.colourField}>
               <input type="color" aria-label="Floor plan colour" value={colour.length === 7 ? colour.toLowerCase() : '#000000'} onChange={(ev) => form.setValue('planColour', ev.target.value.toUpperCase(), { shouldDirty: true })} />

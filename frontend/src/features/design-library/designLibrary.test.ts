@@ -25,7 +25,7 @@ describe('design library rules (task D.1)', () => {
   })
 
   it('checks unit sizes like the server', () => {
-    const ok = { name: 'Wall showcase', widthMm: '1490', heightMm: '2225', depthMm: '600', baseHeightMm: '750', glassHeightMm: '1200', shelfHeights: '400, 800', planColour: '#C9A227', glass: 'Front' as const, isActive: true, shape: 'Flat' as const, onWall: false, fromFloorMm: '', mirrorBack: false, litShelves: false, drawerCount: 0, deckStyle: 'Flat' as const, deckSteps: 3, deckRiseMm: '60' }
+    const ok = { name: 'Wall showcase', widthMm: '1490', heightMm: '2225', depthMm: '600', baseHeightMm: '750', glassHeightMm: '1200', shelfHeights: '400, 800', planColour: '#C9A227', glass: 'Front' as const, isActive: true, shape: 'Flat' as const, onWall: false, fromFloorMm: '', mirrorBack: false, litShelves: false, drawerCount: 0, deckStyle: 'Flat' as const, deckSteps: 3, deckRiseMm: '60', arm1DepthMm: '600', arm2DepthMm: '600', cornerSide: 'Left' as const }
     expect(unitTypeSchema.safeParse(ok).success).toBe(true)
     expect(unitTypeSchema.safeParse({ ...ok, onWall: true }).success).toBe(false) // task D.11: From floor needed when hung
     expect(unitTypeSchema.safeParse({ ...ok, onWall: true, fromFloorMm: '900' }).success).toBe(true)
@@ -35,6 +35,8 @@ describe('design library rules (task D.1)', () => {
     expect(unitTypeSchema.safeParse({ ...ok, baseHeightMm: '100', drawerCount: 3 }).success).toBe(false) // base too low
     expect(unitTypeSchema.safeParse({ ...ok, deckStyle: 'Stepped', deckRiseMm: '150' }).success).toBe(true) // task D.15
     expect(unitTypeSchema.safeParse({ ...ok, deckStyle: 'Tilted', deckRiseMm: '10' }).success).toBe(false) // under 20 mm
+    expect(unitTypeSchema.safeParse({ ...ok, shape: 'LShape', arm1DepthMm: '600' }).success).toBe(false) // task D.17: arm 1 as deep as the depth
+    expect(unitTypeSchema.safeParse({ ...ok, shape: 'LShape', arm1DepthMm: '400' }).success).toBe(true)
   })
 
   it('needs both repeat sizes only when the backdrop repeats, and a web link', () => {

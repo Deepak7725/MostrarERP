@@ -328,7 +328,8 @@ internal static partial class ShopDesignPdf
 
         private static UnitShape Shape(ShopUnitDto u) =>
             new(u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.ShelfHeights, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
-                u.FromFloorMm ?? 0, Enum.Parse<UnitTopShape>(u.TopShape), Enum.Parse<DeckStyle>(u.DeckStyle), u.DeckSteps, u.DeckRiseMm);
+                u.FromFloorMm ?? 0, Enum.Parse<UnitTopShape>(u.TopShape), Enum.Parse<DeckStyle>(u.DeckStyle), u.DeckSteps, u.DeckRiseMm,
+                u.Arm1DepthMm, u.Arm2DepthMm, Enum.Parse<CornerSide>(u.CornerSide));
 
         public List<FreeRow> FreeRows() => FreeRowsRaw(Print.Design.FreeUnits, MaxLength);
 
@@ -573,7 +574,8 @@ internal static partial class ShopDesignPdf
                 }
 
                 var at = p.Positions?.Select(q => (q.X, q.Z)).ToList() ?? Arrange(level, prop.LengthMm, prop.WidthMm, p.Quantity);
-                return at.Select(q => (q.X, q.Z, Y: level.Y + RiseAt(level, q.Z), W: prop.LengthMm ?? 100, H: prop.HeightMm ?? 100));
+                // Task D.17: the front view shows an L counter's arm 1 only.
+                return at.Where(q => level.Arm2 is null || q.Z >= level.Z0).Select(q => (q.X, q.Z, Y: level.Y + RiseAt(level, q.Z), W: prop.LengthMm ?? 100, H: prop.HeightMm ?? 100));
             }).OrderBy(q => q.Z).ToList();
             foreach (var q in pieces)
             {
@@ -686,12 +688,15 @@ internal static partial class ShopDesignPdf
             }
 
             placed.AddRange(Print.Design.FreeUnits.Select(u => (FreeUnitCorners(u.XMm, u.YMm, u.WidthMm, u.DepthMm, u.RotationDegrees,
-                IsWallType(GlassOf(u)) ? UnitTopShape.Flat : Enum.Parse<UnitTopShape>(u.TopShape)), u))); // task D.16: a counter's true outline
+                IsWallType(GlassOf(u)) ? UnitTopShape.Flat : Enum.Parse<UnitTopShape>(u.TopShape), u.Arm1DepthMm, u.Arm2DepthMm, Enum.Parse<CornerSide>(u.CornerSide)), u))); // task D.16: a counter's true outline (D.17: or its L)
             foreach (var (corners, u) in placed)
             {
                 var colour = Print.Options.UnitTypes.FirstOrDefault(t => t.Id == u.UnitTypeId)?.PlanColour ?? Pdf.Line;
                 svg.Polygon(corners, colour, Pdf.Ink, font * 0.04, opacity: 0.45);
-                var c = new Point(corners.Average(p => p.X), corners.Average(p => p.Y));
+                // Task D.17: an L's label goes in its corner square, between its outer and inner corners (LOutline points 5 and 2).
+                var c = u.TopShape == nameof(UnitTopShape.LShape) && corners.Length == 6
+                    ? new Point((corners[2].X + corners[5].X) / 2, (corners[2].Y + corners[5].Y) / 2)
+                    : new Point(corners.Average(p => p.X), corners.Average(p => p.Y));
                 var label = u.Code ?? u.Name;
                 svg.Text(c.X, c.Y + (font * 0.2), label, Pdf.Ink, Math.Min(font * 0.55, Math.Max(u.WidthMm, u.DepthMm) / (label.Length * 0.62)), bold: true, mono: true);
             }

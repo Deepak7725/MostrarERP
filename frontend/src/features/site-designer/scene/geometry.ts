@@ -150,7 +150,17 @@ export interface SceneUnitShape {
   deckStyle?: DeckStyle
   deckSteps?: number
   deckRiseMm?: number
+  /** Task D.17: an L counter's arm depths and corner side; missing = 600 mm and Left. */
+  arm1DepthMm?: number
+  arm2DepthMm?: number
+  cornerSide?: CornerSide
 }
+
+/** Task D.17 (same as the server's ShopUnit): an L counter's arms are 150 mm to 10 m deep, starting at 600 mm; arm 2 on the left or right. */
+export const CORNER_SIDES = ['Left', 'Right'] as const
+export type CornerSide = (typeof CORNER_SIDES)[number]
+export const [MIN_ARM_MM, MAX_ARM_MM, DEFAULT_ARM_MM] = [150, 10_000, 600]
+export const ARM_TOO_DEEP = "An arm must be narrower than the other arm's length."
 
 /** Task D.15 (same as the server's ShopUnit): a flat, tilted or stepped deck; 2–4 steps; the back 20–600 mm higher. */
 export const DECK_STYLES = ['Flat', 'Tilted', 'Stepped'] as const
@@ -223,9 +233,12 @@ export function unitParts(u: SceneUnitShape, glass: GlassStyle): PartBox[] {
   const glassTop = B + G
 
   // Task D.16: a round, oval or hexagon counter is drawn from its outline (outlineSlabs, ShopScene); here only its boards.
+  // Task D.17: an L's boards lie across the middle of arm 1.
   if (hasOutline(u, glass)) {
     const [L, BW] = [u.boardLengthMm ?? 0, u.boardWidthMm ?? 0]
-    for (const x of boardCentres(u, glass)) box('board', x, B + 2 + BOARD / 2, 0, L, BOARD, Math.min(BW, D - 2 * GLASS))
+    const a1 = u.topShape === 'LShape' ? (u.arm1DepthMm ?? DEFAULT_ARM_MM) : 0
+    const [zc, bd] = a1 ? [D / 2 - a1 / 2, Math.min(BW, D - 2 * GLASS, a1 - 2 * GLASS)] : [0, Math.min(BW, D - 2 * GLASS)]
+    for (const x of boardCentres(u, glass)) box('board', x, B + 2 + BOARD / 2, zc, L, BOARD, bd)
     return out
   }
 
@@ -423,9 +436,42 @@ export function boardCentres(u: SceneUnitShape, glass: GlassStyle): number[] {
   return Array.from({ length: n }, (_, k) => -inner / 2 + gap + L / 2 + k * (L + gap))
 }
 
-/** Task D.16: a counter (glass Box or All round) drawn by its round, oval or hexagon outline seen from above (DesignLayout.HasOutline). */
-export const hasOutline = (u: { topShape?: TopShape | null }, glass: GlassStyle) =>
-  !isWallType(glass) && (u.topShape === 'Circle' || u.topShape === 'Oval' || u.topShape === 'Hexagon')
+/** Task D.16: the outlines a free-standing counter can have (DesignLayout.IsOutline); task D.17: and the L. */
+const isOutline = (shape: TopShape | null | undefined) => shape === 'Circle' || shape === 'Oval' || shape === 'Hexagon' || shape === 'LShape'
+
+/** Task D.16: a counter (glass Box or All round) drawn by its round, oval, hexagon (task D.17: or L) outline seen from above (DesignLayout.HasOutline). */
+export const hasOutline = (u: { topShape?: TopShape | null }, glass: GlassStyle) => !isWallType(glass) && isOutline(u.topShape)
+
+type ArmSizes = { widthMm: number; depthMm: number; arm1DepthMm?: number; arm2DepthMm?: number; cornerSide?: CornerSide }
+
+/**
+ * Task D.17: an L seen from above, centred, x across the width and y to the front (DesignLayout.LOutline): arm 1 the full
+ * width along the front, arm 2 the full depth on the corner side; every edge moved `inset` mm inwards.
+ */
+export function lOutline(u: ArmSizes, inset: number): Point[] {
+  const [a, b, t] = [u.widthMm / 2, u.depthMm / 2, inset]
+  const [a1, a2] = [u.arm1DepthMm ?? DEFAULT_ARM_MM, u.arm2DepthMm ?? DEFAULT_ARM_MM]
+  const s = u.cornerSide === 'Right' ? -1 : 1 // the right-hand L is the left one mirrored
+  return [[-a + t, -b + t], [-a + a2 - t, -b + t], [-a + a2 - t, b - a1 + t], [a - t, b - a1 + t], [a - t, b - t], [-a + t, b - t]].map(([x, y]) => ({ x: s * x!, y: y! }))
+}
+
+/** Task D.17: arm 2 of an L counter, x and z in the unit's frame; its props face outwards (facing -1 = left, +1 = right). */
+export interface ArmArea {
+  x0: number
+  x1: number
+  z0: number
+  z1: number
+  facing: -1 | 1
+}
+
+/** Task D.17: an L counter's two arms as boxes inside its outline moved `inset` mm inwards (DesignLayout.LArms). */
+export function lArms(u: ArmSizes, inset: number): { arm1: Omit<ArmArea, 'facing'>; arm2: ArmArea } {
+  const [a, b, t] = [u.widthMm / 2, u.depthMm / 2, inset]
+  const split = b - (u.arm1DepthMm ?? DEFAULT_ARM_MM) + t // where arm 1's inside starts
+  const [x0, x1] = [-a + t, -a + (u.arm2DepthMm ?? DEFAULT_ARM_MM) - t]
+  const arm2: ArmArea = u.cornerSide === 'Right' ? { x0: -x1, x1: -x0, z0: -b + t, z1: split, facing: 1 } : { x0, x1, z0: -b + t, z1: split, facing: -1 }
+  return { arm1: { x0: -a + t, x1: a - t, z0: split, z1: b - t }, arm2 }
+}
 
 /** Points on a round or oval outline (DesignLayout.OutlinePoints): within 1 mm of the curve up to 1,900 mm across. */
 export const OUTLINE_POINTS = 72
@@ -448,7 +494,7 @@ export function outlineOf(shape: TopShape | null | undefined, widthMm: number, d
 
 /** Task D.16: half the width and depth of the largest box inside a counter's outline, inside its glass (DesignLayout.OutlineBox). */
 export function outlineBox(u: SceneUnitShape, glass: GlassStyle): { x: number; z: number } | null {
-  if (!hasOutline(u, glass)) return null
+  if (!hasOutline(u, glass) || u.topShape === 'LShape') return null // task D.17: an L's levels are its arms (levelsOf)
   const [a, b] = [u.widthMm / 2 - GLASS, u.depthMm / 2 - GLASS]
   return u.topShape === 'Hexagon' ? { x: a / 2, z: b } : { x: a / Math.SQRT2, z: b / Math.SQRT2 }
 }
@@ -470,7 +516,8 @@ export function outlineSlabs(u: SceneUnitShape, glass: GlassStyle): Slab[] {
   const [W, H, D, B] = [u.widthMm, u.heightMm, u.depthMm, Math.min(u.baseHeightMm, u.heightMm)]
   if (!hasOutline(u, glass) || !(W > 0 && H > 0 && D > 0)) return []
   const G = Math.max(0, Math.min(u.glassHeightMm, H - B))
-  const shape = (w: number, d: number) => outlineOf(u.topShape, w, d)
+  // Task D.17: an L moves every edge in by the same amount (the larger of the two the others take off).
+  const shape = (w: number, d: number) => (u.topShape === 'LShape' ? lOutline(u, Math.max(W - w, D - d) / 2) : outlineOf(u.topShape, w, d))
   const out: Slab[] = []
   const slab = (part: UnitPart, outline: Point[], bottom: number, height: number, hole?: Point[]) => {
     if (height > 0) out.push({ part, outline, bottom, height, ...(hole ? { hole } : {}) })
@@ -487,8 +534,8 @@ export function outlineSlabs(u: SceneUnitShape, glass: GlassStyle): Slab[] {
   return out
 }
 
-/** Task D.16: the shape a unit keeps when saved (DesignLayout.SavedShape): a counter's outline only while free-standing; Oval for counters only. */
+/** Task D.16: the shape a unit keeps when saved (DesignLayout.SavedShape): a counter's outline only while free-standing; Oval (task D.17: and L) for counters only. */
 export function savedShape(shape: TopShape, glass: GlassStyle, freeStanding: boolean): TopShape {
-  if (isWallType(glass)) return shape === 'Oval' ? 'Flat' : shape
-  return freeStanding && (shape === 'Circle' || shape === 'Oval' || shape === 'Hexagon') ? shape : 'Flat'
+  if (isWallType(glass)) return shape === 'Oval' || shape === 'LShape' ? 'Flat' : shape
+  return freeStanding && isOutline(shape) ? shape : 'Flat'
 }

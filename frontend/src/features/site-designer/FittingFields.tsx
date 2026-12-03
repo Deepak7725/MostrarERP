@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { UseFormRegisterReturn } from 'react-hook-form'
 import { Checkbox, Field, Select } from '../../shared/ui'
-import { DECK_STYLES, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_STEPS, MIN_DRAWER_BASE_MM, type DeckStyle } from './scene/geometry'
+import { CORNER_SIDES, DECK_STYLES, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_STEPS, MIN_DRAWER_BASE_MM, type DeckStyle } from './scene/geometry'
 
 /**
  * Task D.14: drawers under the display, lit shelves and a mirror back, in the unit type box (Design library) and the
@@ -25,6 +25,21 @@ export function FittingFields({ drawers, drawerError, lit, mirror }: {
       )}
       <Checkbox label="Lit shelves" {...lit} />
       {mirror && <Checkbox label="Mirror back" {...mirror} />}
+    </>
+  )
+}
+
+/** Task D.17: an L counter's corner side and arm depths (`arm1`, `arm2`: LengthFields the caller builds). */
+export function ArmFields({ side, sideError, arm1, arm2 }: { side: UseFormRegisterReturn; sideError?: string; arm1: ReactNode; arm2: ReactNode }) {
+  return (
+    <>
+      <Field label="Corner on" hint="The side arm 2 runs back on" error={sideError}>
+        <Select {...side}>
+          {CORNER_SIDES.map((s) => <option key={s} value={s}>{s}</option>)}
+        </Select>
+      </Field>
+      {arm1}
+      {arm2}
     </>
   )
 }

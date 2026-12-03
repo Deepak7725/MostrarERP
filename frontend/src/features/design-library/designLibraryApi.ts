@@ -1,7 +1,7 @@
 import { formatSize, type LengthUnit } from '../../shared/length/lengthUnit'
 import { apiFetch } from '../../shared/api/http'
 import type { HsnOption, ListOption } from '../catalogue/productsApi'
-import type { DeckStyle } from '../site-designer/scene/geometry'
+import type { CornerSide, DeckStyle } from '../site-designer/scene/geometry'
 import type { TopShape } from '../site-designer/siteDesignsApi'
 
 // The Design library (task D.1, docs/06 §5). Same shapes as Application/Design/DesignLibraryContracts.cs.
@@ -84,6 +84,10 @@ export interface UnitType {
   deckStyle: DeckStyle
   deckSteps: number
   deckRiseMm: number
+  /** Task D.17: the arms a new L counter starts with. */
+  arm1DepthMm: number
+  arm2DepthMm: number
+  cornerSide: CornerSide
 }
 
 export interface Backdrop {

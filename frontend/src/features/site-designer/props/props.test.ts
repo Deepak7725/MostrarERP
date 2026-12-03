@@ -108,3 +108,28 @@ describe('single pieces', () => {
     expect(levelAt(levels, 1000, levels[1]!).label).toBe('Deck')
   })
 })
+
+describe('L-shaped counters (task D.17)', () => {
+  const ell: SceneUnitShape = {
+    widthMm: 2400, heightMm: 1200, depthMm: 1500, baseHeightMm: 900, glassHeightMm: 300, shelfHeights: [], boardCount: 0, boardLengthMm: null, boardWidthMm: null,
+    topShape: 'LShape', arm1DepthMm: 600, arm2DepthMm: 600, cornerSide: 'Left',
+  }
+  const prop = { lengthMm: 200, widthMm: 150, heightMm: 100 }
+
+  it('gives the deck both arms', () => {
+    const deck = levelsOf(ell, 'Box')[0]!
+    expect([deck.x0, deck.x1, deck.z0, deck.z1]).toEqual([-1194, 1194, 156, 744])
+    expect(deck.arm2).toEqual({ x0: -1194, x1: -606, z0: -744, z1: 156, facing: -1 })
+    expect(levelsOf({ ...ell, cornerSide: 'Right' }, 'Box')[0]!.arm2).toEqual({ x0: 606, x1: 1194, z0: -744, z1: 156, facing: 1 })
+  })
+
+  it('fills both arms, shared by how many fit in each, as the server does (DesignLayoutTests)', () => {
+    const deck = levelsOf(ell, 'Box')[0]!
+    expect(maxFit(deck, prop)).toBe(33 + 12)
+    const pieces = arrange(deck, prop, 10)
+    expect(pieces).toHaveLength(10)
+    expect(pieces.filter((q) => q.z >= deck.z0)).toHaveLength(7)
+    expect(pieces.slice(7)).toEqual([{ x: -900, z: -594 }, { x: -900, z: -294 }, { x: -900, z: 6 }])
+    expect(fitWarnings({ id: null, propId: 1, shelf: 0, board: 0, quantity: 10, positions: pieces, bodyColourId: null, metalColourId: null }, [deck], prop)).toEqual([])
+  })
+})

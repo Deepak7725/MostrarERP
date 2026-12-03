@@ -947,7 +947,7 @@ Press the **eye** button on any row to see it in 3D before you use it. Shapes (c
 
 **Deck** (Flat, Tilted or Stepped, with Steps and *Back raised by*) gives the starting deck for new units of that type (see chapter 18, *Sloped and stepped displays*). A hexagon type has no Deck box: its deck is always flat.
 
-For a **counter** type (glass *Box on top* or *All round*) the **Shape** box offers **Rectangle**, **Round**, **Oval** and **Hexagon**: the outline seen from above that new free-standing units of that type start with (a counter placed against a wall stays a rectangle). For **Round** the Width box becomes **Diameter** and the depth follows it. Round, oval and hexagon types have no Drawers or Deck box.
+For a **counter** type (glass *Box on top* or *All round*) the **Shape** box offers **Rectangle**, **Round**, **Oval**, **Hexagon** and **L-shape**: the outline seen from above that new free-standing units of that type start with (a counter placed against a wall stays a rectangle). For **Round** the Width box becomes **Diameter** and the depth follows it. Round, oval and hexagon types have no Drawers or Deck box. **L-shape** (task D.17) adds **Corner on**, **Arm 1 depth** and **Arm 2 depth**, the starting arms of new L counters (see chapter 18, *L-shaped and corner counters*).
 
 ![View a unit type from the list](images/design-library-unit-view.jpg)
 
@@ -1168,6 +1168,25 @@ The base, glass, lid and shelves follow the outline in 3D, Walk and the live uni
 ![The floor plan on the design sheet PDF](images/design-16-plan-pdf.jpg)
 
 ![A hexagon counter in the unit box on a phone, dark mode](images/design-16-unit-box-phone-dark.jpg)
+
+**L-shaped and corner counters.** A free-standing counter or island can also be one **L-shape** unit with two arms. Pick **L-shape** in the **Shape** box; the boxes change:
+
+- **Arm 1 length** (the Width): arm 1 runs the full length along the front.
+- **Arm 2 length** (the Depth): arm 2 runs from the front to the back.
+- **Corner on**: *Left* or *Right*, the side where arm 2 goes back. Turning the unit cannot mirror an L, so pick the side here.
+- **Arm 1 depth** (front to back) and **Arm 2 depth** (side to side): each starts at 600 mm (150 mm to 10 m) and must be narrower than the other arm's length, or the box says *An arm must be narrower than the other arm's length*.
+
+To fit a corner of the shop, move and turn it like any counter. The L shows as one unit in the 2D plan (the code sits in the corner square), 3D, Walk and the floor plan on the design sheet PDF. The overlap warning checks each arm, so a counter standing in the open corner of the L is fine; pushed into an arm, both turn red. **Fill** (Props tab) shares the props between the two arms by how many fit in each; props on arm 2 face its outer side, and the prop count includes all of them. Like round counters, an L has a flat deck, no drawers and no drawn lit shelves; boards lie across arm 1. From the front (prop layout PDF) only arm 1 and its props are drawn. One L counter is one unit on the quotation, as before.
+
+![An L counter in the unit box: arm lengths, corner side and arm depths](images/design-17-unit-box.jpg)
+
+![An L counter on the plan, with a small counter in its open corner (no warning)](images/design-17-plan.jpg)
+
+![The same L in 3D: arm 1 along the front, arm 2 going back on the left](images/design-17-3d.jpg)
+
+![The L on the design sheet PDF (corner on the right)](images/design-17-plan-pdf.jpg)
+
+![An Island unit type set to L-shape on a phone, dark mode](images/design-17-unit-type-phone-dark.jpg)
 
 The 3D view changes as soon as you tap a swatch or type a size. **Save draft** keeps it.
 

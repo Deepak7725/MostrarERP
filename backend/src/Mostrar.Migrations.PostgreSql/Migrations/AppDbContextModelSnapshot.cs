@@ -1312,6 +1312,12 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<int>("Arm1DepthMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Arm2DepthMm")
+                        .HasColumnType("integer");
+
                     b.Property<long?>("BackdropId")
                         .HasColumnType("bigint");
 
@@ -1339,6 +1345,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("CornerSide")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -1550,11 +1559,20 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<int>("Arm1DepthMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Arm2DepthMm")
+                        .HasColumnType("integer");
+
                     b.Property<int>("BaseHeightMm")
                         .HasColumnType("integer");
 
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("CornerSide")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");

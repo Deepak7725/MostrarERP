@@ -176,6 +176,9 @@ export function unitFromValues(u: UnitValues): SceneUnit {
     deckStyle: u.deckStyle ?? 'Flat',
     deckSteps: n(u.deckSteps),
     deckRiseMm: n(u.deckRiseMm),
+    arm1DepthMm: n(u.arm1DepthMm),
+    arm2DepthMm: n(u.arm2DepthMm),
+    cornerSide: u.cornerSide ?? 'Left',
   }
 }
 
@@ -196,6 +199,9 @@ export interface UnitTypeShape {
   deckStyle: SceneUnitShape['deckStyle']
   deckSteps: number
   deckRiseMm: string
+  arm1DepthMm: string
+  arm2DepthMm: string
+  cornerSide: SceneUnitShape['cornerSide']
 }
 
 /** Task D.12: a unit type's box values as one unit for the preview: nothing picked, so the neutral colours. */
@@ -216,6 +222,9 @@ export function unitFromType(t: UnitTypeShape): SceneUnit {
     deckStyle: t.deckStyle,
     deckSteps: n(t.deckSteps),
     deckRiseMm: n(t.deckRiseMm),
+    arm1DepthMm: n(t.arm1DepthMm),
+    arm2DepthMm: n(t.arm2DepthMm),
+    cornerSide: t.cornerSide,
   }
 }
 

@@ -34,6 +34,19 @@ public enum UnitTopShape
 
     /// <summary>Task D.16: an oval outline seen from above, for free-standing counters only.</summary>
     Oval = 7,
+
+    /// <summary>
+    /// Task D.17: an L seen from above, for free-standing counters only: arm 1 runs the width along the front, arm 2 the depth
+    /// on the <see cref="CornerSide"/>.
+    /// </summary>
+    LShape = 8,
+}
+
+/// <summary>Task D.17: the side of an L counter where arm 2 runs back from arm 1. Stored as a number; travels as its name.</summary>
+public enum CornerSide
+{
+    Left = 0,
+    Right = 1,
 }
 
 /// <summary>
@@ -423,6 +436,15 @@ public class ShopUnit : CompanyEntity
 
     public const int DefaultDeckRiseMm = 60;
 
+    /// <summary>Task D.17: an L counter's arms are 150 mm to 10 m deep, starting at 600 mm.</summary>
+    public const int MinArmMm = 150;
+
+    public const int MaxArmMm = 10_000;
+
+    public const int DefaultArmMm = 600;
+
+    public const string ArmTooDeep = "An arm must be narrower than the other arm's length.";
+
     public long ShopDesignId { get; private set; }
 
     /// <summary>Null = free-standing.</summary>
@@ -506,6 +528,13 @@ public class ShopUnit : CompanyEntity
     public int DeckSteps { get; private set; } = DefaultDeckSteps;
 
     public int DeckRiseMm { get; private set; } = DefaultDeckRiseMm;
+
+    /// <summary>Task D.17: an L counter's arm 1 depth (along the front), arm 2 depth (on the corner side) and corner side; kept on other shapes too.</summary>
+    public int Arm1DepthMm { get; private set; } = DefaultArmMm;
+
+    public int Arm2DepthMm { get; private set; } = DefaultArmMm;
+
+    public CornerSide CornerSide { get; private set; }
 
     public UnitFinishes Finishes => new(BackdropId, CabinetColourId, ShelfColourId, PillarColourId, GlassColourId, BoardColourId);
 
@@ -617,6 +646,13 @@ public class ShopUnit : CompanyEntity
         (DeckStyle, DeckSteps, DeckRiseMm) = (deckStyle, steps, riseMm);
     }
 
+    /// <summary>Task D.17; call after <see cref="Set"/> and <see cref="SetTopShape"/> (an L's arms must be narrower than the other arm's length).</summary>
+    public void SetArms(int arm1DepthMm, int arm2DepthMm, CornerSide side)
+    {
+        DesignRules.Arms(TopShape, arm1DepthMm, arm2DepthMm, side, WidthMm, DepthMm);
+        (Arm1DepthMm, Arm2DepthMm, CornerSide) = (arm1DepthMm, arm2DepthMm, side);
+    }
+
     public ShopUnit CopyTo(long shopDesignId, long? shopWallId)
     {
         var copy = new ShopUnit(shopDesignId);
@@ -625,6 +661,7 @@ public class ShopUnit : CompanyEntity
         copy.SetTopShape(TopShape);
         copy.SetFittings(MirrorBack, LitShelves, DrawerCount);
         copy.SetDeck(DeckStyle, DeckSteps, DeckRiseMm);
+        copy.SetArms(Arm1DepthMm, Arm2DepthMm, CornerSide);
         if (shopWallId is { } wallId)
         {
             copy.PlaceOnWall(wallId, FromLeftMm);
