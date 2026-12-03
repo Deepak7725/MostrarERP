@@ -935,7 +935,7 @@ Wall showcase, Niche, Counter, Island, Tower and Other, each with the **starting
 - **Floor, free-standing:** Sales counter (long, glass box), Bridal sit-down counter (low), Wide island (glass both sides), Round-look display, Hexagon display, Hero tower, Arch-top hero tower, Bust pedestal, Pearl and diamond slim counter, Kids and silver corner counter.
 - **Service furniture (no glass):** Cash and billing counter, Packing counter, Consultation table, Waiting plinth.
 
-Press the **eye** button on any row to see it in 3D before you use it. Shapes (circle, pill, hexagon, rounded rectangle) show on **wall** units; a free-standing unit stays a plain box, so *Round-look display* and *Hexagon display* are boxes in the plan and in 3D. The sample design **SD/0008 Concept floor D.13** uses all of them in one 10 m × 7 m shop: open it, then **3D** or **Walk**.
+Press the **eye** button on any row to see it in 3D before you use it. Shapes (circle, pill, hexagon, rounded rectangle) show on the front of **wall** units. Counters (glass *Box on top* or *All round*) can instead be **Round**, **Oval** or **Hexagon** seen from above when they stand free (see chapter 18, *Round, oval and hexagon counters*); *Round-look display* and *Hexagon display* are wall-type types, so they stay boxes when free-standing. The sample design **SD/0008 Concept floor D.13** uses all of them in one 10 m × 7 m shop: open it, then **3D** or **Walk**.
 
 ![Some of the new unit types](images/design-13-unit-types-list.jpg)
 
@@ -946,6 +946,8 @@ Press the **eye** button on any row to see it in 3D before you use it. Shapes (c
 ![Drawers, Lit shelves and Mirror back in the unit type box (phone)](images/design-14-unit-type-phone.jpg)
 
 **Deck** (Flat, Tilted or Stepped, with Steps and *Back raised by*) gives the starting deck for new units of that type (see chapter 18, *Sloped and stepped displays*). A hexagon type has no Deck box: its deck is always flat.
+
+For a **counter** type (glass *Box on top* or *All round*) the **Shape** box offers **Rectangle**, **Round**, **Oval** and **Hexagon**: the outline seen from above that new free-standing units of that type start with (a counter placed against a wall stays a rectangle). For **Round** the Width box becomes **Diameter** and the depth follows it. Round, oval and hexagon types have no Drawers or Deck box.
 
 ![View a unit type from the list](images/design-library-unit-view.jpg)
 
@@ -1147,6 +1149,25 @@ Props stand upright on the slope or on their step. Tilted and stepped decks show
 ![A stepped counter and a tilted counter in 3D](images/design-15-3d.jpg)
 
 ![The same units in Elevation](images/design-15-elevation.jpg)
+
+**Round, oval and hexagon counters.** A free-standing counter or island (unit type with glass *Box on top* or *All round*) can have another outline seen from above. Open it (pencil) and pick a **Shape**:
+
+- **Rectangle** (the usual).
+- **Round**: the Width box becomes **Diameter**; the depth always equals it.
+- **Oval**: fills the Width × Depth.
+- **Hexagon**: points to the left and right, flat front and back, filling the Width × Depth.
+
+The base, glass, lid and shelves follow the outline in 3D, Walk and the live unit picture; the 2D plan and the floor plan on the design sheet PDF draw the true outline. The overlap warning uses it too: two round counters 50 mm apart give no warning; pushed into each other they both turn red (just touching does not count, as for rectangles). Props stand in the largest rectangle inside the outline, so a round counter holds fewer pieces than a square one of the same size; the free room shown when you place props is measured the same way. These shapes have a flat deck and no drawers (the Deck and Drawers boxes disappear), and **Lit shelves** are not drawn on them. A counter against a wall stays a rectangle. From the front (prop layout PDF) a round counter is drawn as its width × height, like before.
+
+![Oval counter in the unit box, with its live picture](images/design-16-unit-box.jpg)
+
+![Round, oval and hexagon counters on the plan (C1 and C3 overlap, so both are red)](images/design-16-plan.jpg)
+
+![The same counters in 3D](images/design-16-3d.jpg)
+
+![The floor plan on the design sheet PDF](images/design-16-plan-pdf.jpg)
+
+![A hexagon counter in the unit box on a phone, dark mode](images/design-16-unit-box-phone-dark.jpg)
 
 The 3D view changes as soon as you tap a swatch or type a size. **Save draft** keeps it.
 

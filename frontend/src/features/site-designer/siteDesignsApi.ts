@@ -14,12 +14,24 @@ export type ShopDesignStatus = 'Draft' | 'Superseded' | 'ShownToCustomer' | 'Quo
 export const OPENING_TYPES = ['Door', 'Entrance', 'Window', 'Pillar', 'Gap', 'Other'] as const
 export type OpeningType = (typeof OPENING_TYPES)[number]
 
-/** A unit's shape (task D.10 arches, task D.11 the rest): for wall showcases and niches only; counters stay flat. */
-export const TOP_SHAPES = ['Flat', 'RoundArch', 'ShallowArch', 'RoundedRectangle', 'Pill', 'Circle', 'Hexagon'] as const
+/**
+ * A unit's shape. Wall showcases and niches: the front (task D.10 arches, task D.11 the rest). Task D.16: free-standing
+ * counters, the outline seen from above (COUNTER_SHAPES); Oval is for them only.
+ */
+export const TOP_SHAPES = ['Flat', 'RoundArch', 'ShallowArch', 'RoundedRectangle', 'Pill', 'Circle', 'Hexagon', 'Oval'] as const
 export type TopShape = (typeof TOP_SHAPES)[number]
 export const TOP_SHAPE_NAMES: Record<TopShape, string> = {
-  Flat: 'Flat', RoundArch: 'Round arch', ShallowArch: 'Shallow arch', RoundedRectangle: 'Rounded rectangle', Pill: 'Pill', Circle: 'Circle', Hexagon: 'Hexagon',
+  Flat: 'Flat', RoundArch: 'Round arch', ShallowArch: 'Shallow arch', RoundedRectangle: 'Rounded rectangle', Pill: 'Pill', Circle: 'Circle', Hexagon: 'Hexagon', Oval: 'Oval',
 }
+const COUNTER_SHAPE_NAMES: Partial<Record<TopShape, string>> = { Flat: 'Rectangle', Circle: 'Round', Oval: 'Oval', Hexagon: 'Hexagon' }
+
+/** The Shape box's choices: [value, label]. Counters (glass Box or All round) pick their outline; the rest their front. */
+export const shapeChoices = (counter: boolean): [TopShape, string][] => counter
+  ? (Object.entries(COUNTER_SHAPE_NAMES) as [TopShape, string][])
+  : TOP_SHAPES.filter((s) => s !== 'Oval').map((s) => [s, TOP_SHAPE_NAMES[s]])
+
+/** A shape's name for a list line (counters say Rectangle and Round). */
+export const shapeName = (shape: TopShape, counter: boolean) => (counter && COUNTER_SHAPE_NAMES[shape]) || TOP_SHAPE_NAMES[shape]
 
 export interface ShopDesignListItem {
   id: number

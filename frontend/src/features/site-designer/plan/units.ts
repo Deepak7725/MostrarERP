@@ -6,6 +6,9 @@
 
 import type { FloorPlanUnit } from './FloorPlan'
 import { along, mm, outward, tracePlan, type Point } from './plan'
+import type { GlassStyle } from '../../design-library/designLibraryApi'
+import type { TopShape } from '../siteDesignsApi'
+import { hasOutline, outlineOf } from '../scene/geometry'
 
 export interface Span {
   start: number
@@ -139,15 +142,15 @@ export function wallUnitCorners(a: Point, b: Point, u: { fromLeftMm: number; wid
   return [s, e, { x: e.x + d.x, y: e.y + d.y }, { x: s.x + d.x, y: s.y + d.y }]
 }
 
-/** The four corners of a free-standing unit: centred on x, y, turned clockwise on the plan. */
-export function freeUnitCorners(u: { xMm: number; yMm: number; widthMm: number; depthMm: number; rotationDegrees: number }): Point[] {
+/**
+ * The four corners of a free-standing unit: centred on x, y, turned clockwise on the plan. Task D.16: a counter's round,
+ * oval or hexagon outline instead (its unit type's glass tells a counter from a wall showcase).
+ */
+export function freeUnitCorners(u: { xMm: number; yMm: number; widthMm: number; depthMm: number; rotationDegrees: number; topShape?: TopShape; glass?: GlassStyle }): Point[] {
   const r = (u.rotationDegrees * Math.PI) / 180
   const [cos, sin] = [Math.cos(r), Math.sin(r)]
-  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
-    const x = (sx! * u.widthMm) / 2
-    const y = (sy! * u.depthMm) / 2
-    return { x: u.xMm + x * cos - y * sin, y: u.yMm + x * sin + y * cos }
-  })
+  const shape = u.glass && hasOutline(u, u.glass) ? u.topShape : 'Flat'
+  return outlineOf(shape, u.widthMm, u.depthMm).map(({ x, y }) => ({ x: u.xMm + x * cos - y * sin, y: u.yMm + x * sin + y * cos }))
 }
 
 /** True when two convex shapes overlap by more than 1 mm (touching side by side does not count). */
@@ -173,7 +176,7 @@ interface ShapeWall {
   units: (WallUnit & { depthMm: number })[]
 }
 
-type ShapeFree = { xMm: number; yMm: number; widthMm: number; depthMm: number; rotationDegrees: number; heightMm?: number }
+type ShapeFree = { xMm: number; yMm: number; widthMm: number; depthMm: number; rotationDegrees: number; heightMm?: number; topShape?: TopShape; glass?: GlassStyle }
 
 /**
  * Plan corners and warnings for every unit: wall units (per wall, in order) and free-standing ones. Units on the same
@@ -204,8 +207,8 @@ export function unitLayout(walls: ShapeWall[], free: ShapeFree[]) {
 type PlanUnit = ShapeFree & WallUnit & { unitTypeId: number; code: string | null; name: string }
 
 /** unitLayout plus the shapes FloorPlan draws: coloured by unit type, labelled with the code, red when something is wrong. */
-export function planUnits(walls: (Omit<ShapeWall, 'units'> & { units: PlanUnit[] })[], free: PlanUnit[], unitTypes: { id: number; planColour: string }[]) {
-  const layout = unitLayout(walls, free)
+export function planUnits(walls: (Omit<ShapeWall, 'units'> & { units: PlanUnit[] })[], free: PlanUnit[], unitTypes: { id: number; planColour: string; glass?: GlassStyle }[]) {
+  const layout = unitLayout(walls, free.map((u) => ({ ...u, glass: unitTypes.find((t) => t.id === Number(u.unitTypeId))?.glass })))
   const colour = (typeId: number) => unitTypes.find((t) => t.id === Number(typeId))?.planColour ?? '#9A9A9A'
   const shape = (u: PlanUnit, corners: Point[], warn: string[], key: string, freeIndex?: number): FloorPlanUnit => ({
     key, corners, freeIndex, colour: colour(u.unitTypeId), label: u.code || '', warn: warn.length > 0,

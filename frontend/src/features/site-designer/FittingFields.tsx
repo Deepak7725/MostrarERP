@@ -5,21 +5,24 @@ import { DECK_STYLES, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_STEPS, MIN_DRAWER_BA
 
 /**
  * Task D.14: drawers under the display, lit shelves and a mirror back, in the unit type box (Design library) and the
- * Site designer's unit box. `mirror` is null for counters and towers (they have no back panel).
+ * Site designer's unit box. `mirror` is null for counters and towers (they have no back panel); `drawers` null for a
+ * round, oval or hexagon counter (task D.16: no drawers on a curved front).
  */
 export function FittingFields({ drawers, drawerError, lit, mirror }: {
-  drawers: UseFormRegisterReturn
+  drawers: UseFormRegisterReturn | null
   drawerError?: string
   lit: UseFormRegisterReturn
   mirror: UseFormRegisterReturn | null
 }) {
   return (
     <>
-      <Field label="Drawers" hint={`On a base of ${MIN_DRAWER_BASE_MM} mm or more`} error={drawerError}>
-        <Select {...drawers}>
-          {Array.from({ length: MAX_DRAWERS + 1 }, (_, n) => <option key={n} value={n}>{n === 0 ? 'None' : n}</option>)}
-        </Select>
-      </Field>
+      {drawers && (
+        <Field label="Drawers" hint={`On a base of ${MIN_DRAWER_BASE_MM} mm or more`} error={drawerError}>
+          <Select {...drawers}>
+            {Array.from({ length: MAX_DRAWERS + 1 }, (_, n) => <option key={n} value={n}>{n === 0 ? 'None' : n}</option>)}
+          </Select>
+        </Field>
+      )}
       <Checkbox label="Lit shelves" {...lit} />
       {mirror && <Checkbox label="Mirror back" {...mirror} />}
     </>

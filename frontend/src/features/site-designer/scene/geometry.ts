@@ -169,9 +169,9 @@ export interface DeckSlope {
   steps: number
 }
 
-/** The deck's slope (DesignLayout.SlopeOf), or null when flat (a hexagon's deck always is). */
+/** The deck's slope (DesignLayout.SlopeOf), or null when flat (a hexagon's or an outlined counter's deck always is). */
 export function slopeOf(u: SceneUnitShape, glass: GlassStyle, front: number, back: number): DeckSlope | null {
-  if (!u.deckStyle || u.deckStyle === 'Flat' || (isWallType(glass) && u.topShape === 'Hexagon')) return null
+  if (!u.deckStyle || u.deckStyle === 'Flat' || (isWallType(glass) && u.topShape === 'Hexagon') || hasOutline(u, glass)) return null
   return { front, back, rise: u.deckRiseMm ?? DEFAULT_DECK_RISE_MM, steps: u.deckStyle === 'Stepped' ? (u.deckSteps ?? DEFAULT_DECK_STEPS) : 0 }
 }
 
@@ -221,6 +221,13 @@ export function unitParts(u: SceneUnitShape, glass: GlassStyle): PartBox[] {
   }
   const wallType = glass === 'Front' || glass === 'None'
   const glassTop = B + G
+
+  // Task D.16: a round, oval or hexagon counter is drawn from its outline (outlineSlabs, ShopScene); here only its boards.
+  if (hasOutline(u, glass)) {
+    const [L, BW] = [u.boardLengthMm ?? 0, u.boardWidthMm ?? 0]
+    for (const x of boardCentres(u, glass)) box('board', x, B + 2 + BOARD / 2, 0, L, BOARD, Math.min(BW, D - 2 * GLASS))
+    return out
+  }
 
   // Task D.11: a hexagon's body, back and glass are drawn from its outline (ShopScene); here only its shelves, cut to its width.
   if (wallType && u.topShape === 'Hexagon') {
@@ -414,4 +421,74 @@ export function boardCentres(u: SceneUnitShape, glass: GlassStyle): number[] {
   const inner = innerWidth(u, glass)
   const gap = Math.max(0, (inner - n * L) / (n + 1))
   return Array.from({ length: n }, (_, k) => -inner / 2 + gap + L / 2 + k * (L + gap))
+}
+
+/** Task D.16: a counter (glass Box or All round) drawn by its round, oval or hexagon outline seen from above (DesignLayout.HasOutline). */
+export const hasOutline = (u: { topShape?: TopShape | null }, glass: GlassStyle) =>
+  !isWallType(glass) && (u.topShape === 'Circle' || u.topShape === 'Oval' || u.topShape === 'Hexagon')
+
+/** Points on a round or oval outline (DesignLayout.OutlinePoints): within 1 mm of the curve up to 1,900 mm across. */
+export const OUTLINE_POINTS = 72
+
+/**
+ * Task D.16: an outline seen from above, centred, x across the width and y across the depth (DesignLayout.Outline): an
+ * ellipse (Circle, Oval), a hexagon with its points left and right, or the four corners of a rectangle (any other shape).
+ */
+export function outlineOf(shape: TopShape | null | undefined, widthMm: number, depthMm: number): Point[] {
+  const [a, b] = [widthMm / 2, depthMm / 2]
+  if (shape === 'Hexagon') return [{ x: a, y: 0 }, { x: a / 2, y: b }, { x: -a / 2, y: b }, { x: -a, y: 0 }, { x: -a / 2, y: -b }, { x: a / 2, y: -b }]
+  if (shape === 'Circle' || shape === 'Oval') {
+    return Array.from({ length: OUTLINE_POINTS }, (_, i) => {
+      const t = (2 * Math.PI * i) / OUTLINE_POINTS
+      return { x: a * Math.cos(t), y: b * Math.sin(t) }
+    })
+  }
+  return [{ x: -a, y: -b }, { x: a, y: -b }, { x: a, y: b }, { x: -a, y: b }]
+}
+
+/** Task D.16: half the width and depth of the largest box inside a counter's outline, inside its glass (DesignLayout.OutlineBox). */
+export function outlineBox(u: SceneUnitShape, glass: GlassStyle): { x: number; z: number } | null {
+  if (!hasOutline(u, glass)) return null
+  const [a, b] = [u.widthMm / 2 - GLASS, u.depthMm / 2 - GLASS]
+  return u.topShape === 'Hexagon' ? { x: a / 2, z: b } : { x: a / Math.SQRT2, z: b / Math.SQRT2 }
+}
+
+/** A flat piece of an outlined counter: its outline seen from above (and a hole for the glass ring), from `bottom` up by `height` mm. */
+export interface Slab {
+  part: UnitPart
+  outline: Point[]
+  hole?: Point[]
+  bottom: number
+  height: number
+}
+
+/**
+ * Task D.16: an outlined counter as slabs, like unitParts' boxes: the base, the deck lining, a glass ring with a glass lid
+ * (Box) or a cabinet top (All round, when there is room above the glass), and the shelves inside the glass.
+ */
+export function outlineSlabs(u: SceneUnitShape, glass: GlassStyle): Slab[] {
+  const [W, H, D, B] = [u.widthMm, u.heightMm, u.depthMm, Math.min(u.baseHeightMm, u.heightMm)]
+  if (!hasOutline(u, glass) || !(W > 0 && H > 0 && D > 0)) return []
+  const G = Math.max(0, Math.min(u.glassHeightMm, H - B))
+  const shape = (w: number, d: number) => outlineOf(u.topShape, w, d)
+  const out: Slab[] = []
+  const slab = (part: UnitPart, outline: Point[], bottom: number, height: number, hole?: Point[]) => {
+    if (height > 0) out.push({ part, outline, bottom, height, ...(hole ? { hole } : {}) })
+  }
+  slab('cabinet', shape(W, D), 0, B)
+  slab('deck', shape(W - 2, D - 2), B, 2)
+  if (G > 0) {
+    const glassTop = B + G
+    slab('glass', shape(W, D), B, G, shape(W - 2 * GLASS, D - 2 * GLASS))
+    if (glass === 'Box' || H - glassTop <= PANEL) slab('glass', shape(W, D), glassTop, GLASS)
+    else slab('cabinet', shape(W, D), glassTop, H - glassTop)
+  }
+  for (const h of u.shelfHeights) if (h > 0 && B + h < H) slab('shelf', shape(W - 2 * GLASS - 4, D - 2 * GLASS - 40), B + h - SHELF / 2, SHELF)
+  return out
+}
+
+/** Task D.16: the shape a unit keeps when saved (DesignLayout.SavedShape): a counter's outline only while free-standing; Oval for counters only. */
+export function savedShape(shape: TopShape, glass: GlassStyle, freeStanding: boolean): TopShape {
+  if (isWallType(glass)) return shape === 'Oval' ? 'Flat' : shape
+  return freeStanding && (shape === 'Circle' || shape === 'Oval' || shape === 'Hexagon') ? shape : 'Flat'
 }

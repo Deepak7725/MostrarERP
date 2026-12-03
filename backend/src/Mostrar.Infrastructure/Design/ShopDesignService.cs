@@ -394,9 +394,14 @@ internal sealed class ShopDesignService(
                 throw new InputValidationException($"{field}.unitTypeId", "Choose a unit type that is switched on.");
             }
 
+            // Task D.16: a free-standing counter may be round, oval or a hexagon seen from above; a round one is as deep as it is wide.
+            var counter = counterTypes.Contains(r.UnitTypeId);
+            var shape = DesignLayout.SavedShape(r.TopShape is null ? UnitTopShape.Flat : Enum.Parse<UnitTopShape>(r.TopShape), counter ? GlassStyle.Box : GlassStyle.Front, wall is null);
+            var outline = counter && shape != UnitTopShape.Flat;
+            var depthMm = outline && shape == UnitTopShape.Circle ? r.WidthMm : r.DepthMm;
             DomainRules.Apply(() =>
             {
-                unit.Set(order, r.UnitTypeId, r.Name, r.Code, r.WidthMm, r.HeightMm, r.DepthMm, r.BaseHeightMm, r.GlassHeightMm, r.ShelfHeights ?? [],
+                unit.Set(order, r.UnitTypeId, r.Name, r.Code, r.WidthMm, r.HeightMm, depthMm, r.BaseHeightMm, r.GlassHeightMm, r.ShelfHeights ?? [],
                     r.PillarAfterMm, r.BoardCount, r.BoardLengthMm, r.BoardWidthMm);
                 if (wall is not null)
                 {
@@ -407,12 +412,10 @@ internal sealed class ShopDesignService(
                     unit.PlaceFree(r.XMm, r.YMm, r.RotationDegrees);
                 }
             });
-            var shape = r.TopShape is null ? UnitTopShape.Flat : Enum.Parse<UnitTopShape>(r.TopShape);
-            var counter = counterTypes.Contains(r.UnitTypeId);
-            unit.SetTopShape(counter ? UnitTopShape.Flat : shape); // counters stay flat and on the floor, with no back to mirror
-            DomainRules.Apply(() => unit.SetFromFloor(counter ? null : r.FromFloorMm));
-            DomainRules.Apply(() => unit.SetFittings(!counter && r.MirrorBack, r.LitShelves, r.DrawerCount));
-            DomainRules.Apply(() => unit.SetDeck(unit.TopShape == UnitTopShape.Hexagon ? DeckStyle.Flat : Enum.Parse<DeckStyle>(r.DeckStyle), r.DeckSteps, r.DeckRiseMm));
+            unit.SetTopShape(shape);
+            DomainRules.Apply(() => unit.SetFromFloor(counter ? null : r.FromFloorMm)); // counters stand on the floor, with no back to mirror
+            DomainRules.Apply(() => unit.SetFittings(!counter && r.MirrorBack, r.LitShelves, outline ? 0 : r.DrawerCount)); // no drawers on a curved front
+            DomainRules.Apply(() => unit.SetDeck(shape == UnitTopShape.Hexagon || outline ? DeckStyle.Flat : Enum.Parse<DeckStyle>(r.DeckStyle), r.DeckSteps, r.DeckRiseMm));
             var had = unit.Finishes;
             unit.SetFinishes(new UnitFinishes(
                 look.Backdrop(r.BackdropId, had.BackdropId, $"{field}.backdropId"),

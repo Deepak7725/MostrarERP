@@ -276,6 +276,15 @@ public class ShopDesignsTests(DatabasesFixture databases)
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
             Save(created) with { FreeUnits = [free0 with { DeckStyle = "Stepped" }] }), "freeUnits[0].boardCount");
 
+        // Task D.16: a free-standing counter goes round (as deep as wide, flat deck, no drawers); Oval on a wall showcase stays flat.
+        var ovalWall = Save(created).Walls.ToList();
+        ovalWall[0] = ovalWall[0] with { Units = [.. ovalWall[0].Units!.Select((u, i) => i == 1 ? u with { TopShape = "Oval" } : u)] };
+        saved = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}",
+            Save(created) with { Walls = ovalWall, FreeUnits = [Save(created).FreeUnits![0] with { TopShape = "Circle", DepthMm = 700, DrawerCount = 2 }] });
+        Assert.Equal(("Circle", 1200, "Flat", 0), (saved.FreeUnits[0].TopShape, saved.FreeUnits[0].DepthMm, saved.FreeUnits[0].DeckStyle, saved.FreeUnits[0].DrawerCount));
+        Assert.Equal("Flat", saved.Walls[0].Units[1].TopShape);
+        created = saved;
+
         // Field errors beside the unit: boards without a size, shelves out of order.
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { FreeUnits = [c12 with { BoardLengthMm = null }] }),
             "freeUnits[0].boardLengthMm");

@@ -9,7 +9,7 @@ import { lookOf } from '../../design-library/propLook'
 import { tracePlan } from '../plan/plan'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import {
-  ARCH_TRIM, archOf, cornerReach, GLASS, hexInner, hexPoints, holeOf, holesOf, isWallType, M, openingOf, PANEL, placeFreeUnit, placeWallPiece, placeWallUnit, unitParts, wallPieces,
+  ARCH_TRIM, archOf, cornerReach, GLASS, hexInner, hexPoints, holeOf, holesOf, isWallType, M, openingOf, outlineSlabs, PANEL, placeFreeUnit, placeWallPiece, placeWallUnit, unitParts, wallPieces,
   type Arch, type Placed, type SceneUnitShape, type UnitPart,
 } from './geometry'
 import { makeLook, type Library, type Look, type Paint, type SceneBackdrop, type SceneFiles, type SceneShop, type SceneUnit } from './look'
@@ -282,6 +282,7 @@ function Unit({ unit, at, look, material, unitTypes }: {
   const arch = useMemo(() => archOf(unit, glass), [unit, glass])
   const archMeshes = useArch(arch)
   const shapeMeshes = useShape(unit, glass)
+  const slabs = useSlabs(unit, glass)
   const backdrop = look.backdrop(unit.backdropId)
   const panel = parts.find((p) => p.part === 'back')
   const picture = useBackdrop(backdrop, look.files, panel ? panel.size[0] / M : shapeMeshes?.hexBack ? unit.widthMm : 0, panel ? panel.size[1] / M : shapeMeshes?.hexBack ? unit.heightMm : 0)
@@ -319,6 +320,9 @@ function Unit({ unit, at, look, material, unitTypes }: {
           )}
         </>
       )}
+      {slabs.map((sl, k) => (
+        <mesh key={`s${k}`} geometry={sl.geometry} position={[0, sl.bottom * M, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={M} material={partMaterial(sl.part)} renderOrder={sl.part === 'glass' ? 1 : 0} />
+      ))}
       {parts.map((p, k) => (
         <mesh key={k} geometry={CUBE} position={p.position} rotation={[p.tiltX ?? 0, 0, 0]} scale={p.size} material={partMaterial(p.part)} renderOrder={p.part === 'glass' ? 1 : 0} />
       ))}
@@ -408,6 +412,22 @@ function useShape(u: SceneUnitShape, glass: GlassStyle) {
   }, [key])
   useEffect(() => () => { if (meshes) for (const g of Object.values(meshes)) g?.dispose() }, [meshes])
   return meshes as null | Partial<Record<'frame' | 'trim' | 'hexBody' | 'hexBack' | 'hexGlass', ExtrudeGeometry>> & { trim: ExtrudeGeometry }
+}
+
+/**
+ * Task D.16: a round, oval or hexagon counter's slabs (outlineSlabs) as shapes extruded upwards in mm: drawn flat, then
+ * stood up by the mesh's turn of -90° about x (the outline's y becomes the depth).
+ */
+function useSlabs(u: SceneUnitShape, glass: GlassStyle) {
+  const key = `${u.topShape}|${u.widthMm}|${u.heightMm}|${u.depthMm}|${u.baseHeightMm}|${u.glassHeightMm}|${u.shelfHeights.join(',')}|${glass}`
+  const slabs = useMemo(() => outlineSlabs(u, glass).map((sl) => {
+    const shape = new Shape(sl.outline.map((p) => new Vector2(p.x, p.y)))
+    if (sl.hole) shape.holes.push(new Path([...sl.hole].reverse().map((p) => new Vector2(p.x, p.y))))
+    return { part: sl.part, bottom: sl.bottom, geometry: new ExtrudeGeometry(shape, { bevelEnabled: false, curveSegments: 1, depth: sl.height }) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds every size the slabs use
+  }), [key])
+  useEffect(() => () => { for (const sl of slabs) sl.geometry.dispose() }, [slabs])
+  return slabs
 }
 
 /** A backdrop picture as the back panel's material: stretched to the panel, or repeated every W × H mm. Null until loaded or if it fails. */

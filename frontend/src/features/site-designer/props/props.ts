@@ -9,7 +9,7 @@
 import type { DesignProp, GlassStyle } from '../../design-library/designLibraryApi'
 import type { SiteDesignValues } from '../siteDesignSchema'
 import { tracePlan } from '../plan/plan'
-import { BOARD, boardCentres, deckDepthRange, GLASS, hexHalfWidthAt, innerWidth, isWallType, M, PANEL, placeFreeUnit, placeWallUnit, SHELF, slopeOf, slopeRise, type DeckSlope, type SceneUnitShape } from '../scene/geometry'
+import { BOARD, boardCentres, deckDepthRange, GLASS, hexHalfWidthAt, innerWidth, isWallType, M, outlineBox, PANEL, placeFreeUnit, placeWallUnit, SHELF, slopeOf, slopeRise, type DeckSlope, type SceneUnitShape } from '../scene/geometry'
 import type { SceneShop, SceneUnit } from '../scene/look'
 
 export interface PiecePosition {
@@ -98,12 +98,15 @@ export function levelsOf(u: SceneUnitShape, glass: GlassStyle): Level[] {
     return { shelf: 0, board: k + 1, label: `Board ${k + 1}`, x0: x - L / 2, x1: x + L / 2, z0: -d / 2, z1: d / 2, y, clear: ceiling(y) - lower, slope }
   })
   // Task D.11: a hexagon's levels are as wide as its inside at their height (its deck is its bottom panel); a hanging unit's sit higher.
+  // Task D.16: a round, oval or hexagon counter's levels stay inside its outline (the largest box in it).
   const hexagon = wall && u.topShape === 'Hexagon'
+  const box = outlineBox(u, glass) ?? { x: Infinity, z: Infinity }
   return [deck, ...shelves, ...boards].map((l) => {
     const y = hexagon ? Math.max(l.y, PANEL) : l.y
-    const half = hexagon ? hexHalfWidthAt(u, y) : Infinity
+    const half = Math.min(box.x, hexagon ? hexHalfWidthAt(u, y) : Infinity)
     const x0 = Math.max(l.x0, -half)
-    return { ...l, x0, x1: Math.max(x0, Math.min(l.x1, half)), y: y + (u.fromFloorMm ?? 0) }
+    const z0 = Math.max(l.z0, -box.z)
+    return { ...l, x0, x1: Math.max(x0, Math.min(l.x1, half)), z0, z1: Math.max(z0, Math.min(l.z1, box.z)), y: y + (u.fromFloorMm ?? 0) }
   })
 }
 

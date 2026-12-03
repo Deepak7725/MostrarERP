@@ -237,11 +237,13 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
             unit.SetGlass(Enum.Parse<GlassStyle>(glass));
         }
 
-        var shape = request.Shape is { } s ? Enum.Parse<UnitTopShape>(s) : unit.Shape;
+        // Task D.16: a counter type may start round, oval or hexagon (used when the unit is free-standing): flat deck, no drawers.
+        var shape = DesignLayout.SavedShape(request.Shape is { } s ? Enum.Parse<UnitTopShape>(s) : unit.Shape, unit.Glass, freeStanding: true);
+        var outline = !DesignLayout.IsWallType(unit.Glass) && shape != UnitTopShape.Flat;
         var typed = unit;
         DomainRules.Apply(() => typed.SetStart(shape, request.FromFloorMm));
-        DomainRules.Apply(() => typed.SetFittings(DesignLayout.IsWallType(typed.Glass) && request.MirrorBack, request.LitShelves, request.DrawerCount));
-        DomainRules.Apply(() => typed.SetDeck(typed.Shape == UnitTopShape.Hexagon ? DeckStyle.Flat : Enum.Parse<DeckStyle>(request.DeckStyle), request.DeckSteps, request.DeckRiseMm));
+        DomainRules.Apply(() => typed.SetFittings(DesignLayout.IsWallType(typed.Glass) && request.MirrorBack, request.LitShelves, outline ? 0 : request.DrawerCount));
+        DomainRules.Apply(() => typed.SetDeck(typed.Shape == UnitTopShape.Hexagon || outline ? DeckStyle.Flat : Enum.Parse<DeckStyle>(request.DeckStyle), request.DeckSteps, request.DeckRiseMm));
 
         unit.SetActive(request.IsActive);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

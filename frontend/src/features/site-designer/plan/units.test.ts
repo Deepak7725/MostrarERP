@@ -119,3 +119,20 @@ describe('unitLayout', () => {
     expect(out.freeWarnings).toEqual([[], ['Overlaps another unit.']])
   })
 })
+
+describe('round, oval and hexagon counters (task D.16)', () => {
+  const round = (xMm: number) => ({ xMm, yMm: 2000, widthMm: 1200, depthMm: 1200, rotationDegrees: 0, topShape: 'Circle' as const, glass: 'Box' as const })
+
+  it('draws the true outline of a counter, and four corners for anything else', () => {
+    expect(freeUnitCorners(round(1000))).toHaveLength(72)
+    expect(freeUnitCorners({ ...round(0), widthMm: 1800, depthMm: 900, topShape: 'Hexagon' })).toHaveLength(6)
+    expect(freeUnitCorners({ ...round(0), glass: 'Front' })).toHaveLength(4)
+  })
+
+  it('warns only when two round counters overlap, not 50 mm apart', () => {
+    expect(unitLayout([], [round(1000), round(2250)]).freeWarnings).toEqual([[], []])
+    expect(unitLayout([], [round(1000), round(2195)]).freeWarnings).toEqual([['Overlaps another unit.'], ['Overlaps another unit.']])
+    // Corner to corner: squares this size would overlap; the round ones (1,273 mm apart) do not.
+    expect(shapesOverlap(freeUnitCorners(round(1000)), freeUnitCorners({ ...round(1000), xMm: 1900, yMm: 2900 }))).toBe(false)
+  })
+})

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { DECK_BOARDS_MESSAGE, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS } from './scene/geometry'
+import { DECK_BOARDS_MESSAGE, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS, savedShape } from './scene/geometry'
 import { OPENING_TYPES, TOP_SHAPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
 
 // The shop design editor (task D.2). Sizes are whole mm; the server checks again (and checks that openings fit their
@@ -129,15 +129,17 @@ export const NO_FINISHES = { backdropId: null, cabinetColourId: null, shelfColou
 /** Decided 27 Nov 2026 (task D.4): one wall thickness for the shop, starting at a 9-inch brick wall. */
 export const DEFAULT_WALL_THICKNESS_MM = 230
 
-/** A new unit with the unit type's starting sizes. */
-export const newUnit = (type: UnitTypeOption, code: string, place: Partial<Pick<UnitValues, 'fromLeftMm' | 'widthMm' | 'pillarAfterMm' | 'xMm' | 'yMm' | 'name'>> = {}): UnitValues => ({
+/** A new unit with the unit type's starting sizes (task D.16: a counter's outline only when free-standing; a round one as deep as wide). */
+export const newUnit = (type: UnitTypeOption, code: string, place: Partial<Pick<UnitValues, 'fromLeftMm' | 'widthMm' | 'pillarAfterMm' | 'xMm' | 'yMm' | 'name'>> = {}): UnitValues => newUnitShaped(type, code, place, savedShape(type.shape ?? 'Flat', type.glass, 'xMm' in place))
+
+const newUnitShaped = (type: UnitTypeOption, code: string, place: Partial<Pick<UnitValues, 'fromLeftMm' | 'widthMm' | 'pillarAfterMm' | 'xMm' | 'yMm' | 'name'>>, topShape: UnitValues['topShape']): UnitValues => ({
   id: null,
   unitTypeId: type.id,
   name: type.name,
   code,
   widthMm: type.widthMm,
   heightMm: type.heightMm,
-  depthMm: type.depthMm,
+  depthMm: topShape === 'Circle' && (type.glass === 'Box' || type.glass === 'AllRound') ? type.widthMm : type.depthMm,
   baseHeightMm: type.baseHeightMm,
   glassHeightMm: type.glassHeightMm,
   shelfHeights: type.shelfHeights.join(', '),
@@ -151,7 +153,7 @@ export const newUnit = (type: UnitTypeOption, code: string, place: Partial<Pick<
   boardWidthMm: null,
   ...NO_FINISHES,
   placements: [],
-  topShape: type.shape ?? 'Flat',
+  topShape,
   onWall: type.fromFloorMm != null,
   fromFloorMm: type.fromFloorMm ?? null,
   mirrorBack: type.mirrorBack ?? false,

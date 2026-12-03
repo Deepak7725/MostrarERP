@@ -1,5 +1,5 @@
 import { DeckFields, FittingFields } from './FittingFields'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form'
 import { Pencil, Plus, RotateCcw, RotateCw, Rows3, Trash2 } from 'lucide-react'
 import { Button, Checkbox, Dialog, Field, Input, NumberInput, Select } from '../../shared/ui'
@@ -8,9 +8,9 @@ import { mm, tracePlan } from './plan/plan'
 import { LengthField, LengthInput, ShelfField } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { codeLetter, fillWall, freeStretches, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, type UnitBefore } from './plan/units'
-import { TOP_SHAPE_NAMES, TOP_SHAPES, type UnitTypeOption } from './siteDesignsApi'
+import { shapeChoices, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
-import { isWallType } from './scene/geometry'
+import { hasOutline, isWallType } from './scene/geometry'
 import { unitFromValues, type Library } from './scene/look'
 import { WithUnitPreview } from './scene/UnitPreviewBox'
 import { newUnit, numeric, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
@@ -310,6 +310,16 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
   const num = { setValueAs: toNumber }
   const lengthUnit = useLengthUnit()
   const typeId = Number(unit?.unitTypeId)
+  const glass = unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front'
+  const wallType = isWallType(glass)
+  // Task D.16: a free-standing counter picks its outline seen from above; a round one is as deep as it is wide.
+  const outline = free && hasOutline(unit ?? {}, glass)
+  const round = outline && unit?.topShape === 'Circle'
+  const choices = shapeChoices(!wallType)
+  useEffect(() => {
+    if (unit && !choices.some(([s]) => s === unit.topShape)) form.setValue(`${p}.topShape`, 'Flat', { shouldDirty: true })
+    if (round && Number(unit?.depthMm) !== Number(unit?.widthMm)) form.setValue(`${p}.depthMm`, unit!.widthMm, { shouldDirty: true })
+  })
   const close = () => onClose(before)
 
   return (
@@ -339,16 +349,16 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
               {unitTypes.filter((t) => t.isActive || t.id === typeId).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </Select>
           </Field>
-          <LengthField form={form} name={`${p}.widthMm`} label="Width" error={errors?.widthMm?.message} />
+          <LengthField form={form} name={`${p}.widthMm`} label={round ? 'Diameter' : 'Width'} error={errors?.widthMm?.message} />
           <LengthField form={form} name={`${p}.heightMm`} label="Height" error={errors?.heightMm?.message} />
-          <LengthField form={form} name={`${p}.depthMm`} label="Depth" error={errors?.depthMm?.message} />
+          {!round && <LengthField form={form} name={`${p}.depthMm`} label="Depth" error={errors?.depthMm?.message} />}
           <LengthField form={form} name={`${p}.baseHeightMm`} label="Base height" error={errors?.baseHeightMm?.message} />
           <LengthField form={form} name={`${p}.glassHeightMm`} label="Glass height" hint="0 = no glass" error={errors?.glassHeightMm?.message} />
           <ShelfField form={form} name={`${p}.shelfHeights`} error={errors?.shelfHeights?.message} />
-          {isWallType(unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front') && (
-            <Field label="Shape" hint="Shapes get a trim in the pillar colour" error={errors?.topShape?.message}>
+          {(wallType || free) && (
+            <Field label="Shape" hint={wallType ? 'Shapes get a trim in the pillar colour' : 'Seen from above'} error={errors?.topShape?.message}>
               <Select {...form.register(`${p}.topShape`)}>
-                {TOP_SHAPES.map((s) => <option key={s} value={s}>{TOP_SHAPE_NAMES[s]}</option>)}
+                {choices.map(([s, name]) => <option key={s} value={s}>{name}</option>)}
               </Select>
             </Field>
           )}
@@ -373,12 +383,12 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
             </>
           )}
           <FittingFields
-            drawers={form.register(`${p}.drawerCount`, num)}
+            drawers={outline ? null : form.register(`${p}.drawerCount`, num)}
             drawerError={errors?.drawerCount?.message}
-            mirror={isWallType(unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front') ? form.register(`${p}.mirrorBack`) : null}
+            mirror={wallType ? form.register(`${p}.mirrorBack`) : null}
             lit={form.register(`${p}.litShelves`)}
           />
-          {!(unit?.topShape === 'Hexagon' && isWallType(unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front')) && (
+          {!(unit?.topShape === 'Hexagon' && wallType) && !outline && (
             <DeckFields
               style={form.register(`${p}.deckStyle`)}
               styleError={errors?.deckStyle?.message}

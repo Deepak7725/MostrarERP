@@ -31,6 +31,9 @@ public enum UnitTopShape
     Pill = 4,
     Circle = 5,
     Hexagon = 6,
+
+    /// <summary>Task D.16: an oval outline seen from above, for free-standing counters only.</summary>
+    Oval = 7,
 }
 
 /// <summary>

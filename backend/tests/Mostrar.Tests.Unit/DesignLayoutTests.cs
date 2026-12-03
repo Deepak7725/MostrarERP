@@ -111,4 +111,31 @@ public class DesignLayoutTests
         Assert.Equal((-141d, 141d, 1218d), (hexagon.X0, hexagon.X1, hexagon.Y));
         Assert.Equal(282, HexagonHalfWidthAt(Box, 300));
     }
+    [Fact]
+    public void Round_oval_and_hexagon_counters_have_their_outline()
+    {
+        // Task D.16: the plan outline (units.ts outlineOf) and the props' area inside the glass.
+        var round = FreeUnitCorners(1000, 1000, 1200, 1200, 0, UnitTopShape.Circle);
+        Assert.Equal(OutlinePoints, round.Length);
+        Assert.Equal(new Point(1600, 1000), round[0]);
+        Assert.Equal(6, FreeUnitCorners(0, 0, 1200, 600, 0, UnitTopShape.Hexagon).Length);
+        Assert.Equal(4, FreeUnitCorners(0, 0, 1200, 600, 0, UnitTopShape.RoundArch).Length);
+
+        var oval = new UnitShape(1800, 1000, 900, 700, 300, [], 0, null, null, Shape: UnitTopShape.Oval);
+        var deck = Levels(oval, GlassStyle.Box)[0];
+        Assert.Equal((-632.2, 632.2, -314d, 314d), (Math.Round(deck.X0, 1), Math.Round(deck.X1, 1), Math.Round(deck.Z0, 1), Math.Round(deck.Z1, 1)));
+        var hexagon = Levels(oval with { Shape = UnitTopShape.Hexagon }, GlassStyle.Box)[0];
+        Assert.Equal((-447d, 447d, -444d), (hexagon.X0, hexagon.X1, hexagon.Z0));
+        Assert.Null(SlopeOf(oval with { Deck = DeckStyle.Tilted }, GlassStyle.Box, 400, -400));
+    }
+
+    [Fact]
+    public void Only_free_standing_counters_keep_an_outline()
+    {
+        Assert.Equal(UnitTopShape.Oval, SavedShape(UnitTopShape.Oval, GlassStyle.Box, freeStanding: true));
+        Assert.Equal(UnitTopShape.Flat, SavedShape(UnitTopShape.Oval, GlassStyle.Box, freeStanding: false));
+        Assert.Equal(UnitTopShape.Flat, SavedShape(UnitTopShape.Pill, GlassStyle.AllRound, freeStanding: true));
+        Assert.Equal(UnitTopShape.Flat, SavedShape(UnitTopShape.Oval, GlassStyle.Front, freeStanding: true));
+        Assert.Equal(UnitTopShape.Circle, SavedShape(UnitTopShape.Circle, GlassStyle.Front, freeStanding: false));
+    }
 }

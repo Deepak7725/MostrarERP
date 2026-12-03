@@ -48,7 +48,7 @@ public static class DesignLayout
 
     /// <summary>Task D.15: the deck's slope, or null when it is flat (a hexagon's deck always is).</summary>
     public static DeckSlope? SlopeOf(UnitShape u, GlassStyle glass, double front, double back) =>
-        u is null || u.Deck == DeckStyle.Flat || (IsWallType(glass) && u.Shape == UnitTopShape.Hexagon)
+        u is null || u.Deck == DeckStyle.Flat || (IsWallType(glass) && u.Shape == UnitTopShape.Hexagon) || HasOutline(u, glass)
             ? null
             : new(front, back, u.DeckRiseMm, u.Deck == DeckStyle.Stepped ? u.DeckSteps : 0);
 
@@ -109,17 +109,65 @@ public static class DesignLayout
         return [s, e, new(e.X + d.X, e.Y + d.Y), new(s.X + d.X, s.Y + d.Y)];
     }
 
-    /// <summary>A free-standing unit: centred on x, y, turned clockwise on the plan (units.ts freeUnitCorners).</summary>
-    public static Point[] FreeUnitCorners(int xMm, int yMm, int widthMm, int depthMm, int rotationDegrees)
+    /// <summary>
+    /// A free-standing unit: centred on x, y, turned clockwise on the plan (units.ts freeUnitCorners). Task D.16: a counter's
+    /// round, oval or hexagon <paramref name="outline"/> gives its true outline; anything else the four corners.
+    /// </summary>
+    public static Point[] FreeUnitCorners(int xMm, int yMm, int widthMm, int depthMm, int rotationDegrees, UnitTopShape outline = UnitTopShape.Flat)
     {
         var r = rotationDegrees * Math.PI / 180;
         var (cos, sin) = (Math.Cos(r), Math.Sin(r));
-        return [.. new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) }.Select(c =>
+        return [.. Outline(outline, widthMm, depthMm).Select(p => new Point(xMm + (p.X * cos) - (p.Y * sin), yMm + (p.X * sin) + (p.Y * cos)))];
+    }
+
+    /// <summary>Points on a round or oval outline (units.ts OUTLINE_POINTS): within 1 mm of the curve up to 1,900 mm across.</summary>
+    public const int OutlinePoints = 72;
+
+    /// <summary>
+    /// Task D.16: a counter's outline seen from above, centred, x across the width and y across the depth (units.ts outlineOf):
+    /// an ellipse (round or oval), a hexagon with its points left and right, or a rectangle (any other shape).
+    /// </summary>
+    public static Point[] Outline(UnitTopShape shape, double widthMm, double depthMm)
+    {
+        var (a, b) = (widthMm / 2, depthMm / 2);
+        return shape switch
         {
-            var x = c.Item1 * widthMm / 2.0;
-            var y = c.Item2 * depthMm / 2.0;
-            return new Point(xMm + (x * cos) - (y * sin), yMm + (x * sin) + (y * cos));
-        })];
+            UnitTopShape.Hexagon => [new(a, 0), new(a / 2, b), new(-a / 2, b), new(-a, 0), new(-a / 2, -b), new(a / 2, -b)],
+            UnitTopShape.Circle or UnitTopShape.Oval => [.. Enumerable.Range(0, OutlinePoints).Select(i =>
+            {
+                var t = 2 * Math.PI * i / OutlinePoints;
+                return new Point(a * Math.Cos(t), b * Math.Sin(t));
+            })],
+            _ => [new(-a, -b), new(a, -b), new(a, b), new(-a, b)],
+        };
+    }
+
+    /// <summary>Task D.16: the outlines a free-standing counter (glass Box or All round) can have.</summary>
+    public static bool IsOutline(UnitTopShape shape) => shape is UnitTopShape.Circle or UnitTopShape.Oval or UnitTopShape.Hexagon;
+
+    /// <summary>Task D.16: true for a counter drawn by its round, oval or hexagon outline.</summary>
+    public static bool HasOutline(UnitShape u, GlassStyle glass) => u is not null && !IsWallType(glass) && IsOutline(u.Shape);
+
+    /// <summary>
+    /// Task D.16: the shape a unit keeps when saved. A counter keeps an outline only while free-standing (else Flat); Oval is
+    /// for counters only.
+    /// </summary>
+    public static UnitTopShape SavedShape(UnitTopShape shape, GlassStyle glass, bool freeStanding) =>
+        IsWallType(glass) ? (shape == UnitTopShape.Oval ? UnitTopShape.Flat : shape) : freeStanding && IsOutline(shape) ? shape : UnitTopShape.Flat;
+
+    /// <summary>
+    /// Task D.16: half the width and depth of the largest box inside a counter's outline, inside its glass (props stand in it);
+    /// null for a rectangle (units.ts outlineBox).
+    /// </summary>
+    public static (double X, double Z)? OutlineBox(UnitShape u, GlassStyle glass)
+    {
+        if (!HasOutline(u, glass))
+        {
+            return null;
+        }
+
+        var (a, b) = ((u.WidthMm / 2.0) - Glass, (u.DepthMm / 2.0) - Glass);
+        return u.Shape == UnitTopShape.Hexagon ? (a / 2, b) : (a / Math.Sqrt(2), b / Math.Sqrt(2));
     }
 
     /// <summary>The dimension chain under a wall, left to right: units, the pillar after each, and the gaps (elevation.ts).</summary>
@@ -358,13 +406,16 @@ public static class DesignLayout
         }
 
         // Task D.11: a hexagon's levels are as wide as its inside at their height; a hanging unit's levels sit higher.
+        // Task D.16: a round, oval or hexagon counter's levels stay inside its outline.
         var hexagon = wall && u.Shape == UnitTopShape.Hexagon;
+        var box = OutlineBox(u, glass) ?? (double.PositiveInfinity, double.PositiveInfinity);
         return [.. levels.Select(l =>
         {
             var y = hexagon ? Math.Max(l.Y, Panel) : l.Y; // a hexagon's deck is its bottom panel
-            var half = hexagon ? HexagonHalfWidthAt(u, y) : double.PositiveInfinity;
+            var half = Math.Min(box.X, hexagon ? HexagonHalfWidthAt(u, y) : double.PositiveInfinity);
             var x0 = Math.Max(l.X0, -half);
-            return l with { X0 = x0, X1 = Math.Max(x0, Math.Min(l.X1, half)), Y = y + u.FromFloorMm };
+            var z0 = Math.Max(l.Z0, -box.Z);
+            return l with { X0 = x0, X1 = Math.Max(x0, Math.Min(l.X1, half)), Z0 = z0, Z1 = Math.Max(z0, Math.Min(l.Z1, box.Z)), Y = y + u.FromFloorMm };
         })];
     }
 

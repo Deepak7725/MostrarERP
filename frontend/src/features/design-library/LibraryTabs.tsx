@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
@@ -11,10 +11,10 @@ import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import { LibraryCard, SaveDialog, StatusBadge, Swatch } from './LibraryParts'
 import { useLibraryRights } from './libraryRights'
-import { TOP_SHAPE_NAMES, TOP_SHAPES } from '../site-designer/siteDesignsApi'
+import { shapeChoices, shapeName } from '../site-designer/siteDesignsApi'
 import { WithUnitPreview } from '../site-designer/scene/UnitPreviewBox'
 import { DeckFields, FittingFields } from '../site-designer/FittingFields'
-import { DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, isWallType } from '../site-designer/scene/geometry'
+import { DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, hasOutline, isWallType } from '../site-designer/scene/geometry'
 import { unitFromType, type Library } from '../site-designer/scene/look'
 import {
   deleteCharge, deleteUnitType, GLASS_LABELS, LIBRARY_KEY, parseShelves, saveCharge, saveUnitType, saveWalk, type DesignLibrary, type ExtraCharge, type GlassStyle, type UnitType,
@@ -76,7 +76,7 @@ export function UnitTypesTab({ library }: { library: DesignLibrary | undefined }
           open
           onOpenChange={(open) => !open && setViewing(null)}
           title={viewing.name}
-          description={`${GLASS_LABELS[viewing.glass]} glass · ${TOP_SHAPE_NAMES[viewing.shape]} · ${[viewing.widthMm, viewing.heightMm, viewing.depthMm].map((x) => mmToUnit(x, unit)).join(' × ')} ${unit} (W × H × D)`}
+          description={`${GLASS_LABELS[viewing.glass]} glass · ${shapeName(viewing.shape, !isWallType(viewing.glass))} · ${[viewing.widthMm, viewing.heightMm, viewing.depthMm].map((x) => mmToUnit(x, unit)).join(' × ')} ${unit} (W × H × D)`}
         >
           <WithUnitPreview unit={unitFromType(typeValues(viewing))} glass={viewing.glass} library={library} />
         </Dialog>
@@ -138,6 +138,14 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
   const colour = useWatch({ control: form.control, name: 'planColour' })
   const onWall = useWatch({ control: form.control, name: 'onWall' })
   const values = useWatch({ control: form.control }) as UnitTypeValues
+  // Task D.16: a counter type starts with an outline seen from above (used when the unit is free-standing); round = as deep as wide.
+  const choices = shapeChoices(!isWallType(values.glass))
+  const outline = hasOutline({ topShape: values.shape }, values.glass)
+  const round = outline && values.shape === 'Circle'
+  useEffect(() => {
+    if (!choices.some(([s]) => s === values.shape)) form.setValue('shape', 'Flat', { shouldDirty: true })
+    if (round && Number(values.depthMm) !== Number(values.widthMm)) form.setValue('depthMm', values.widthMm, { shouldDirty: true })
+  })
 
   const submit = form.handleSubmit(async (v) => {
     setProblem(null)
@@ -181,9 +189,9 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
         </Field>
         <div className={styles.grid}>
           <LengthUnitSelect />
-          <LengthField form={form} name="widthMm" label="Width" asText error={e.widthMm?.message} />
+          <LengthField form={form} name="widthMm" label={round ? 'Diameter' : 'Width'} asText error={e.widthMm?.message} />
           <LengthField form={form} name="heightMm" label="Height" asText error={e.heightMm?.message} />
-          <LengthField form={form} name="depthMm" label="Depth" asText error={e.depthMm?.message} />
+          {!round && <LengthField form={form} name="depthMm" label="Depth" asText error={e.depthMm?.message} />}
           <LengthField form={form} name="baseHeightMm" label="Base height" asText hint="The closed part below the display." error={e.baseHeightMm?.message} />
           <LengthField form={form} name="glassHeightMm" label="Glass height" asText hint="0 = no glass." error={e.glassHeightMm?.message} />
           <Field label="Glass in 3D" hint="Shows only where the glass height is above 0." error={e.glass?.message}>
@@ -191,9 +199,9 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
               {(Object.keys(GLASS_LABELS) as GlassStyle[]).map((g) => <option key={g} value={g}>{GLASS_LABELS[g]}</option>)}
             </Select>
           </Field>
-          <Field label="Shape" hint="Wall showcases and niches only; counters stay flat." error={e.shape?.message}>
+          <Field label="Shape" hint={isWallType(values.glass) ? 'The front of a wall showcase or niche.' : 'Seen from above, when the counter is free-standing.'} error={e.shape?.message}>
             <Select {...form.register('shape')}>
-              {TOP_SHAPES.map((s) => <option key={s} value={s}>{TOP_SHAPE_NAMES[s]}</option>)}
+              {choices.map(([s, name]) => <option key={s} value={s}>{name}</option>)}
             </Select>
           </Field>
           <Field label="Floor plan colour" error={e.planColour?.message}>
@@ -212,12 +220,12 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
         )}
         <div className={styles.grid}>
           <FittingFields
-            drawers={form.register('drawerCount', { setValueAs: Number })}
+            drawers={outline ? null : form.register('drawerCount', { setValueAs: Number })}
             drawerError={e.drawerCount?.message}
             mirror={isWallType(values.glass) ? form.register('mirrorBack') : null}
             lit={form.register('litShelves')}
           />
-          {!(values.shape === 'Hexagon' && isWallType(values.glass)) && (
+          {!(values.shape === 'Hexagon' && isWallType(values.glass)) && !outline && (
             <DeckFields
               style={form.register('deckStyle')}
               styleError={e.deckStyle?.message}

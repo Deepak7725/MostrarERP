@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { archOf, archPaths, cornerReach, hexHalfWidthAt, holeOf, holesOf, placeFreeUnit, placeWallUnit, unitParts, wallPieces } from './geometry'
+import { archOf, archPaths, cornerReach, hexHalfWidthAt, holeOf, holesOf, outlineSlabs, placeFreeUnit, placeWallUnit, savedShape, slopeOf, unitParts, wallPieces } from './geometry'
 import { levelsOf } from '../props/props'
 import { dimensionChain } from './elevation'
 import { fromValues, makeLook, unitFromType, type Library } from './look'
@@ -196,5 +196,31 @@ describe('unit preview from a unit type box (task D.12)', () => {
     const typing = unitFromType({ ...box, widthMm: '', shelfHeights: '400, ab' })
     expect(typing.widthMm).toBe(0)
     expect(typing.shelfHeights).toEqual([])
+  })
+})
+
+describe('round, oval and hexagon counters (task D.16)', () => {
+  const oval = { widthMm: 1800, heightMm: 1000, depthMm: 900, baseHeightMm: 700, glassHeightMm: 300, shelfHeights: [], boardCount: 0, boardLengthMm: null, boardWidthMm: null, topShape: 'Oval' as const }
+
+  it('draws a base, deck, glass ring and lid from the outline, and no boxes', () => {
+    expect(outlineSlabs(oval, 'Box').map((s) => [s.part, s.bottom, s.height, s.outline.length, s.hole?.length ?? 0])).toEqual([
+      ['cabinet', 0, 700, 72, 0], ['deck', 700, 2, 72, 0], ['glass', 700, 300, 72, 72], ['glass', 1000, 6, 72, 0],
+    ])
+    expect(unitParts(oval, 'Box')).toEqual([])
+    expect(outlineSlabs({ ...oval, topShape: 'Hexagon' }, 'Box')[0]!.outline).toHaveLength(6)
+    expect(outlineSlabs(oval, 'Front')).toEqual([])
+  })
+
+  it('keeps the deck flat and the outline only on free-standing counters', () => {
+    expect(slopeOf({ ...oval, deckStyle: 'Tilted' }, 'Box', 400, -400)).toBeNull()
+    expect([savedShape('Oval', 'Box', true), savedShape('Oval', 'Box', false), savedShape('Pill', 'AllRound', true), savedShape('Oval', 'Front', true), savedShape('Circle', 'Front', false)])
+      .toEqual(['Oval', 'Flat', 'Flat', 'Flat', 'Circle'])
+  })
+
+  it('keeps props inside the outline, as the server does (DesignLayoutTests)', () => {
+    const deck = levelsOf(oval, 'Box')[0]!
+    expect([deck.x0, deck.x1, deck.z0, deck.z1].map((v) => Math.round(v * 10) / 10)).toEqual([-632.2, 632.2, -314, 314])
+    const hexagon = levelsOf({ ...oval, topShape: 'Hexagon' }, 'Box')[0]!
+    expect([hexagon.x0, hexagon.x1, hexagon.z0]).toEqual([-447, 447, -444])
   })
 })

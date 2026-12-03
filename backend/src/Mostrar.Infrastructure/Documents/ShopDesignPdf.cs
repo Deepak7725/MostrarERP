@@ -685,7 +685,8 @@ internal static partial class ShopDesignPdf
                 placed.AddRange(wall.Units.Select(u => (WallUnitCorners(a, b, u.FromLeftMm, u.WidthMm, u.DepthMm), u)));
             }
 
-            placed.AddRange(Print.Design.FreeUnits.Select(u => (FreeUnitCorners(u.XMm, u.YMm, u.WidthMm, u.DepthMm, u.RotationDegrees), u)));
+            placed.AddRange(Print.Design.FreeUnits.Select(u => (FreeUnitCorners(u.XMm, u.YMm, u.WidthMm, u.DepthMm, u.RotationDegrees,
+                IsWallType(GlassOf(u)) ? UnitTopShape.Flat : Enum.Parse<UnitTopShape>(u.TopShape)), u))); // task D.16: a counter's true outline
             foreach (var (corners, u) in placed)
             {
                 var colour = Print.Options.UnitTypes.FirstOrDefault(t => t.Id == u.UnitTypeId)?.PlanColour ?? Pdf.Line;
