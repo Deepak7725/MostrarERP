@@ -24,6 +24,8 @@ internal static partial class ShopDesignPdf
 {
     private const string GlassFill = "#eaf0f4";
     private const string GlassLine = "#9aaebd";
+    private const string MirrorFill = "#d5dde3";
+    private const string LightLine = "#e0a82e";
     private const int FreeGapMm = 400;
 
     public static byte[] Render(ShopDesignPrint m, ShopDesignSheet sheet)
@@ -410,6 +412,10 @@ internal static partial class ShopDesignPdf
             return svg.ToString();
         }
 
+        /// <summary>Task D.14: gap round each drawer front, and how far a light strip sits under its shelf (mm).</summary>
+        private const int DrawerGap = 8;
+        private const int LightBelow = 12;
+
         private void DrawUnit(SvgWriter svg, ShopUnitDto u, int left, Func<double, double> floorY, bool elevation)
         {
             var fs = Fs;
@@ -427,6 +433,10 @@ internal static partial class ShopDesignPdf
             if (hexagon)
             {
                 svg.Path(Outline(Hexagon(w / 2.0, 0, h)), "#ffffff", Pdf.Ink, fs * 0.07);
+                if (u.MirrorBack)
+                {
+                    svg.Path(Outline(HexagonInner(shape)), MirrorFill, "none", 0);
+                }
             }
             else
             {
@@ -441,12 +451,46 @@ internal static partial class ShopDesignPdf
                     var inset = IsWallType(glass) ? Panel : Glass;
                     svg.Rect(left + inset, y(b + g), w - (2 * inset), g, GlassFill, GlassLine, fs * 0.03);
                 }
+
+                if (u.MirrorBack && Opening(shape, glass) is { } m)
+                {
+                    // Task D.14: a mirror back, marked with two short diagonal glints in its top-left corner.
+                    svg.Rect(centre + m.X0, y(m.Y1), m.X1 - m.X0, m.Y1 - m.Y0, MirrorFill, "none", 0);
+                    var k = Math.Min(m.X1 - m.X0, m.Y1 - m.Y0) * 0.2;
+                    foreach (var shift in new[] { 0.3, 0.9 })
+                    {
+                        svg.Line(centre + m.X0 + (k * shift), y(m.Y1 - (k * (shift + 0.9))), centre + m.X0 + (k * (shift + 0.9)), y(m.Y1 - (k * shift)), GlassLine, fs * 0.05);
+                    }
+                }
+
+                if (u.DrawerCount > 0 && b >= ShopUnit.MinDrawerBaseMm)
+                {
+                    // Task D.14: drawers in one row across the base, each with a handle near its top.
+                    var dw = (double)w / u.DrawerCount;
+                    for (var i = 0; i < u.DrawerCount; i++)
+                    {
+                        var x0 = left + (i * dw);
+                        svg.Rect(x0 + DrawerGap, y(b - DrawerGap), dw - (2 * DrawerGap), b - (2 * DrawerGap), "none", Pdf.Ink2, fs * 0.04);
+                        var hw = Math.Min(120, dw * 0.4);
+                        svg.Line(x0 + ((dw - hw) / 2), y(b - Math.Min(50, b * 0.3)), x0 + ((dw + hw) / 2), y(b - Math.Min(50, b * 0.3)), Pdf.Ink, fs * 0.1);
+                    }
+                }
             }
 
             foreach (var s in u.ShelfHeights.Where(s => s > 0 && b + s < h))
             {
                 var half = hexagon ? HexagonHalfWidthAt(shape, b + s) : w / 2.0;
                 svg.Line(centre - half, y(b + s), centre + half, y(b + s), Pdf.Ink2, fs * 0.04, dashed: true);
+                if (u.LitShelves)
+                {
+                    // Task D.14: the light strip just under the shelf.
+                    svg.Line(centre - half + Panel, y(b + s - LightBelow), centre + half - Panel, y(b + s - LightBelow), LightLine, fs * 0.08);
+                }
+            }
+
+            if (u.LitShelves && !hexagon && (Opening(shape, glass)?.Y1 ?? (g > 0 ? b + g : (double?)null)) is { } lightTop)
+            {
+                svg.Line(left + Panel, y(lightTop - LightBelow), left + w - Panel, y(lightTop - LightBelow), LightLine, fs * 0.08);
             }
 
             if (hexagon)

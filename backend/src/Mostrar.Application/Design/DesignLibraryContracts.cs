@@ -46,14 +46,15 @@ public sealed record SaveDesignThemeRequest(string? Name, IReadOnlyDictionary<st
 
 public sealed record UnitTypeDto(
     long Id, string Name, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
-    IReadOnlyList<int> ShelfHeights, string PlanColour, bool IsActive, int Version, string Glass, string Shape = "Flat", int? FromFloorMm = null);
+    IReadOnlyList<int> ShelfHeights, string PlanColour, bool IsActive, int Version, string Glass, string Shape = "Flat", int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0);
 
 /// <param name="Glass">A <see cref="GlassStyle"/> name; null = Front for a new type, unchanged otherwise.</param>
 /// <param name="Shape">Task D.11: a <see cref="UnitTopShape"/> name a new unit starts with; null = Flat for a new type, unchanged otherwise.</param>
 /// <param name="FromFloorMm">Task D.11: new units hang on the wall this high; null = they stand on the floor.</param>
+/// <param name="MirrorBack">Task D.14: new units start with a mirror back, lit shelves and this many drawers.</param>
 public sealed record SaveUnitTypeRequest(
     string? Name, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
-    IReadOnlyList<int>? ShelfHeights, string? PlanColour, bool IsActive, int? Version, string? Glass = null, string? Shape = null, int? FromFloorMm = null);
+    IReadOnlyList<int>? ShelfHeights, string? PlanColour, bool IsActive, int? Version, string? Glass = null, string? Shape = null, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0);
 
 /// <param name="Source">"Own" or "Reference".</param>
 /// <param name="Pricing">"PerPiece", "PerSqFt" or "LumpSum".</param>
@@ -187,6 +188,8 @@ public sealed class SaveUnitTypeRequestValidator : AbstractValidator<SaveUnitTyp
             .WithMessage("Choose where the glass goes.");
         RuleFor(x => x.Shape).Must(ShopUnitRules.IsShape).WithMessage("Choose the shape.");
         RuleFor(x => x.FromFloorMm).Must(ShopUnitRules.IsFromFloor).WithMessage(ShopUnitRules.FromFloorMessage);
+        RuleFor(x => x.DrawerCount).InclusiveBetween(0, ShopUnit.MaxDrawers).WithMessage(ShopUnitRules.DrawersMessage)
+            .Must((x, d) => ShopUnitRules.DrawersFit(d, x.BaseHeightMm)).WithMessage(ShopUnitRules.DrawerBaseMessage);
     }
 
     private static bool IsShelfList(IReadOnlyList<int> shelves, int space) =>

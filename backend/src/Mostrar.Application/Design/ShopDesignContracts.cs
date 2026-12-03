@@ -48,7 +48,7 @@ public sealed record ShopUnitDto(
     IReadOnlyList<int> ShelfHeights, int PillarAfterMm, int FromLeftMm, int XMm, int YMm, int RotationDegrees,
     int BoardCount, int? BoardLengthMm, int? BoardWidthMm,
     long? BackdropId, long? CabinetColourId, long? ShelfColourId, long? PillarColourId, long? GlassColourId, long? BoardColourId,
-    IReadOnlyList<ShopPlacementDto> Placements, string TopShape, int? FromFloorMm = null);
+    IReadOnlyList<ShopPlacementDto> Placements, string TopShape, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0);
 
 /// <summary>A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front.</summary>
 public sealed record PiecePositionDto(int X, int Z);
@@ -115,7 +115,7 @@ public sealed record SaveShopUnitRequest(
     IReadOnlyList<int>? ShelfHeights, int PillarAfterMm, int FromLeftMm, int XMm, int YMm, int RotationDegrees,
     int BoardCount, int? BoardLengthMm, int? BoardWidthMm,
     long? BackdropId = null, long? CabinetColourId = null, long? ShelfColourId = null, long? PillarColourId = null, long? GlassColourId = null, long? BoardColourId = null,
-    IReadOnlyList<SaveShopPlacementRequest>? Placements = null, string? TopShape = null, int? FromFloorMm = null);
+    IReadOnlyList<SaveShopPlacementRequest>? Placements = null, string? TopShape = null, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0);
 
 /// <summary><see cref="Id"/> null = a new wall. Walls are saved in the order sent. Removing a wall removes its units.</summary>
 public sealed record SaveShopWallRequest(
@@ -238,6 +238,13 @@ public static class ShopUnitRules
     public static bool IsShape(string? shape) => shape is null || (Enum.TryParse<UnitTopShape>(shape, ignoreCase: false, out var v) && Enum.IsDefined(v));
 
     public static bool IsFromFloor(int? mm) => mm is null or (>= 1 and <= ShopWall.MaxHeightMm);
+
+    public static readonly string DrawersMessage = $"Enter 0 to {ShopUnit.MaxDrawers} drawers.";
+
+    public static readonly string DrawerBaseMessage = $"Drawers need a base of at least {ShopUnit.MinDrawerBaseMm} mm.";
+
+    /// <summary>Task D.14: drawers are drawn on the base, so a unit with drawers needs a base.</summary>
+    public static bool DrawersFit(int drawers, int baseHeightMm) => drawers == 0 || baseHeightMm >= ShopUnit.MinDrawerBaseMm;
 }
 
 /// <summary>One unit (task D.3): the same size rules as a unit type, plus pillar, placement and boards.</summary>
@@ -260,6 +267,8 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
         RuleFor(x => x.PillarAfterMm).InclusiveBetween(0, ShopUnit.MaxPillarMm).WithMessage("Enter the pillar in mm (0 for none).");
         RuleFor(x => x.TopShape).Must(ShopUnitRules.IsShape).WithMessage("Choose the shape.");
         RuleFor(x => x.FromFloorMm).Must(ShopUnitRules.IsFromFloor).WithMessage(ShopUnitRules.FromFloorMessage);
+        RuleFor(x => x.DrawerCount).InclusiveBetween(0, ShopUnit.MaxDrawers).WithMessage(ShopUnitRules.DrawersMessage)
+            .Must((x, d) => ShopUnitRules.DrawersFit(d, x.BaseHeightMm)).WithMessage(ShopUnitRules.DrawerBaseMessage);
         RuleFor(x => x.FromLeftMm).InclusiveBetween(0, 100_000).WithMessage("Enter the mm from the wall's left end.");
         RuleFor(x => x.XMm).InclusiveBetween(-100_000, 100_000).WithMessage("Enter the position in mm.");
         RuleFor(x => x.YMm).InclusiveBetween(-100_000, 100_000).WithMessage("Enter the position in mm.");

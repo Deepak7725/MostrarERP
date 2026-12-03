@@ -1355,6 +1355,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("DepthMm")
                         .HasColumnType("integer");
 
+                    b.Property<int>("DrawerCount")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("FromFloorMm")
                         .HasColumnType("integer");
 
@@ -1371,6 +1374,12 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasColumnType("integer");
 
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("LitShelves")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("MirrorBack")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Name")
@@ -1553,6 +1562,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("DepthMm")
                         .HasColumnType("integer");
 
+                    b.Property<int>("DrawerCount")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("FromFloorMm")
                         .HasColumnType("integer");
 
@@ -1569,6 +1581,12 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("LitShelves")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("MirrorBack")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Name")

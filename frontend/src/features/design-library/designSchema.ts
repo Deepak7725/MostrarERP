@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { TOP_SHAPES } from '../site-designer/siteDesignsApi'
 import { MATERIALS, parseShelves, SURFACES, THEME_SLOTS, type BackdropPricing, type BackdropSource, type Material, type Surface, type ThemeSlot } from './designLibraryApi'
+import { DRAWER_BASE_MESSAGE, drawersFit, MAX_DRAWERS } from '../site-designer/scene/geometry'
 
 // Form rules of the Design library (task D.1). The server checks the same rules again.
 
@@ -44,12 +45,17 @@ export const unitTypeSchema = z
     shape: z.enum(TOP_SHAPES),
     onWall: z.boolean(),
     fromFloorMm: z.string().trim(),
+    /** Task D.14: what a new unit starts with. */
+    mirrorBack: z.boolean(),
+    litShelves: z.boolean(),
+    drawerCount: z.number().int().min(0).max(MAX_DRAWERS),
     isActive: z.boolean(),
   })
   .superRefine((v, ctx) => {
     if (v.onWall && !(/^\d{1,5}$/.test(v.fromFloorMm) && Number(v.fromFloorMm) >= 1 && Number(v.fromFloorMm) <= 20_000))
       ctx.addIssue({ code: 'custom', path: ['fromFloorMm'], message: 'Enter 1 to 20,000 mm above the floor.' })
     const [height, base, glass] = [Number(v.heightMm), Number(v.baseHeightMm), Number(v.glassHeightMm)]
+    if (!drawersFit(v.drawerCount, base)) ctx.addIssue({ code: 'custom', path: ['drawerCount'], message: DRAWER_BASE_MESSAGE })
     if (base >= height) ctx.addIssue({ code: 'custom', path: ['baseHeightMm'], message: 'The base must be lower than the unit.' })
     else if (base + glass > height) ctx.addIssue({ code: 'custom', path: ['glassHeightMm'], message: 'Base and glass together cannot be taller than the unit.' })
     const shelves = parseShelves(v.shelfHeights)

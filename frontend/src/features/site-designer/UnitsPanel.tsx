@@ -1,3 +1,4 @@
+import { FittingFields } from './FittingFields'
 import { useState } from 'react'
 import { useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form'
 import { Pencil, Plus, RotateCcw, RotateCw, Rows3, Trash2 } from 'lucide-react'
@@ -371,6 +372,12 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
               <LengthField form={form} name={`${p}.boardWidthMm`} label="Board width" error={errors?.boardWidthMm?.message} />
             </>
           )}
+          <FittingFields
+            drawers={form.register(`${p}.drawerCount`, num)}
+            drawerError={errors?.drawerCount?.message}
+            mirror={isWallType(unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front') ? form.register(`${p}.mirrorBack`) : null}
+            lit={form.register(`${p}.litShelves`)}
+          />
         </div>
         <UnitFinishFields form={form} path={path} library={library} />
       </WithUnitPreview>

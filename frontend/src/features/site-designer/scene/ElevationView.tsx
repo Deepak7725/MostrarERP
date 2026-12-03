@@ -7,7 +7,9 @@ import {
 } from '../props/props'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { dimensionChain } from './elevation'
-import { archOf, archPaths, hexHalfWidthAt, hexInner, hexPoints, holeOf, isWallType, openingOf, outlinePath } from './geometry'
+import {
+  archOf, archPaths, DRAWER_GAP, drawersFit, hexHalfWidthAt, hexInner, hexPoints, holeOf, isWallType, LIGHT_BELOW, MAX_DRAWERS, openingOf, outlinePath, PANEL,
+} from './geometry'
 import type { Library, SceneUnit, SceneWall } from './look'
 import styles from './ElevationView.module.css'
 
@@ -53,6 +55,49 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
   const chain = dimensionChain(L, wall.units)
   const editable = !!onPlacements
   const glassOf = (u: SceneUnit) => unitTypes.find((t) => t.id === u.unitTypeId)?.glass ?? 'Front'
+  // Task D.14: a mirror back (two glints in its top-left corner), as on the wall elevation PDF.
+  const mirrorMark = (u: SceneUnit, yu: (up: number) => number) => {
+    if (!u.mirrorBack) return null
+    const centre = u.fromLeftMm + u.widthMm / 2
+    if (u.topShape === 'Hexagon' && isWallType(glassOf(u))) return <path className={styles.mirror} d={outlinePath(hexInner(u), centre, yu)} />
+    const o = openingOf(u, glassOf(u))
+    if (!o) return null
+    const k = Math.min(o.x1 - o.x0, o.y1 - o.y0) * 0.2
+    return (
+      <>
+        <rect className={styles.mirror} x={centre + o.x0} y={yu(o.y1)} width={o.x1 - o.x0} height={o.y1 - o.y0} />
+        {[0.3, 0.9].map((f) => (
+          <line key={f} className={styles.glint} x1={centre + o.x0 + k * f} y1={yu(o.y1 - k * (f + 0.9))} x2={centre + o.x0 + k * (f + 0.9)} y2={yu(o.y1 - k * f)} />
+        ))}
+      </>
+    )
+  }
+  // Task D.14: light strips (under each shelf and the top of the opening) and drawers on the base.
+  const fittingLines = (u: SceneUnit, yu: (up: number) => number) => {
+    const glass = glassOf(u)
+    const hexagon = u.topShape === 'Hexagon' && isWallType(glass)
+    const centre = u.fromLeftMm + u.widthMm / 2
+    const B = u.baseHeightMm
+    const half = (up: number) => (hexagon ? hexHalfWidthAt(u, up) : u.widthMm / 2) - PANEL
+    const lights = !u.litShelves ? [] : u.shelfHeights.filter((h) => h > 0 && B + h < u.heightMm).map((h) => ({ y: B + h - LIGHT_BELOW, half: half(B + h) }))
+    const top = hexagon ? null : (openingOf(u, glass)?.y1 ?? (u.glassHeightMm > 0 ? B + u.glassHeightMm : null))
+    if (u.litShelves && top !== null) lights.push({ y: top - LIGHT_BELOW, half: u.widthMm / 2 - PANEL })
+    const n = !hexagon && drawersFit(u.drawerCount ?? 0, B) ? Math.min(MAX_DRAWERS, u.drawerCount ?? 0) : 0
+    const fw = u.widthMm / Math.max(1, n)
+    const hw = Math.min(120, fw * 0.4)
+    const hy = B - Math.min(50, B * 0.3)
+    return (
+      <>
+        {lights.map((l, i) => <line key={`l${i}`} className={styles.light} x1={centre - l.half} x2={centre + l.half} y1={yu(l.y)} y2={yu(l.y)} />)}
+        {Array.from({ length: n }, (_, i) => (
+          <g key={`d${i}`}>
+            <rect className={styles.drawer} x={u.fromLeftMm + i * fw + DRAWER_GAP} y={yu(B - DRAWER_GAP)} width={fw - 2 * DRAWER_GAP} height={B - 2 * DRAWER_GAP} />
+            <line className={styles.handle} x1={u.fromLeftMm + i * fw + (fw - hw) / 2} x2={u.fromLeftMm + i * fw + (fw + hw) / 2} y1={yu(hy)} y2={yu(hy)} />
+          </g>
+        ))}
+      </>
+    )
+  }
   // Task D.10: an arched top's filled corners and its trim.
   const archLines = (u: SceneUnit, yu: (up: number) => number) => {
     const arch = archOf(u, glassOf(u))
@@ -225,9 +270,11 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
               {u.glassHeightMm > 0 && !hexagon && (
                 <rect className={styles.glass} x={u.fromLeftMm + fs * 0.3} y={yu(u.baseHeightMm + u.glassHeightMm)} width={Math.max(0, u.widthMm - fs * 0.6)} height={u.glassHeightMm} />
               )}
+              {mirrorMark(u, yu)}
               {u.shelfHeights.map((h) => (
                 <line key={h} className={styles.shelf} x1={centre - shelfHalf(u.baseHeightMm + h)} x2={centre + shelfHalf(u.baseHeightMm + h)} y1={yu(u.baseHeightMm + h)} y2={yu(u.baseHeightMm + h)} />
               ))}
+              {fittingLines(u, yu)}
               {archLines(u, yu)}
               <text className={styles.label} x={u.fromLeftMm + u.widthMm / 2} y={yu(u.heightMm) - fs * 0.5} textAnchor="middle" textLength={label.length * fs * 0.55 > u.widthMm ? u.widthMm * 0.95 : undefined} lengthAdjust="spacingAndGlyphs">
                 {label}

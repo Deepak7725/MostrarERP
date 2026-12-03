@@ -170,6 +170,9 @@ export function unitFromValues(u: UnitValues): SceneUnit {
     placements: (u.placements ?? []).map((p) => ({ ...p, quantity: n(p.quantity) })),
     topShape: u.topShape ?? 'Flat',
     fromFloorMm: u.onWall ? n(u.fromFloorMm) : null,
+    mirrorBack: !!u.mirrorBack,
+    litShelves: !!u.litShelves,
+    drawerCount: n(u.drawerCount),
   }
 }
 
@@ -184,6 +187,9 @@ export interface UnitTypeShape {
   shape: SceneUnitShape['topShape']
   onWall: boolean
   fromFloorMm: string
+  mirrorBack: boolean
+  litShelves: boolean
+  drawerCount: number
 }
 
 /** Task D.12: a unit type's box values as one unit for the preview: nothing picked, so the neutral colours. */
@@ -198,6 +204,9 @@ export function unitFromType(t: UnitTypeShape): SceneUnit {
     shelfHeights: parseShelves(t.shelfHeights) ?? [],
     topShape: t.shape,
     fromFloorMm: t.onWall ? n(t.fromFloorMm) : null,
+    mirrorBack: t.mirrorBack,
+    litShelves: t.litShelves,
+    drawerCount: n(t.drawerCount),
   }
 }
 

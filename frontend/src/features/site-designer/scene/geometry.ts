@@ -117,7 +117,7 @@ export function placeFreeUnit(xMm: number, yMm: number, rotationDegrees: number)
 }
 
 /** What each box of a unit is painted with: "back" is the back panel (where a backdrop picture goes), "deck" the lining on top of the base. */
-export type UnitPart = 'cabinet' | 'back' | 'deck' | 'shelf' | 'glass' | 'board' | 'pillar'
+export type UnitPart = 'cabinet' | 'back' | 'deck' | 'shelf' | 'glass' | 'board' | 'pillar' | 'light' | 'drawer' | 'handle' | 'gap'
 
 export interface PartBox {
   part: UnitPart
@@ -140,7 +140,20 @@ export interface SceneUnitShape {
   topShape?: TopShape
   /** Task D.11: hung this many mm above the floor; missing or null = on the floor. */
   fromFloorMm?: number | null
+  /** Task D.14; missing = off / 0. */
+  mirrorBack?: boolean
+  litShelves?: boolean
+  drawerCount?: number
 }
+
+/** Task D.14 (same as the server's ShopUnit): drawers in one row across a base at least this tall. */
+export const MAX_DRAWERS = 6
+export const MIN_DRAWER_BASE_MM = 150
+export const DRAWER_BASE_MESSAGE = `Drawers need a base of at least ${MIN_DRAWER_BASE_MM} mm.`
+export const drawersFit = (drawers: number, baseHeightMm: number) => !(drawers > 0) || baseHeightMm >= MIN_DRAWER_BASE_MM
+/** Gap round each drawer front, and how far a light strip sits under its shelf (mm), as on the PDF. */
+export const DRAWER_GAP = 8
+export const LIGHT_BELOW = 12
 
 /** Panel thickness (sides, back, top) and glass thickness, in mm. */
 export const PANEL = 18
@@ -170,7 +183,10 @@ export function unitParts(u: SceneUnitShape, glass: GlassStyle): PartBox[] {
   if (wallType && u.topShape === 'Hexagon') {
     for (const h of u.shelfHeights) {
       const w = 2 * hexHalfWidthAt(u, B + h) - 4
-      if (h > 0 && B + h < H) box('shelf', 0, B + h, PANEL / 2, w, SHELF, D - PANEL - 40)
+      if (h > 0 && B + h < H) {
+        box('shelf', 0, B + h, PANEL / 2, w, SHELF, D - PANEL - 40)
+        if (u.litShelves) box('light', 0, B + h, PANEL / 2 + (D - PANEL - 40) / 2 + 3, w - 2 * PANEL, SHELF, 6)
+      }
     }
     return out
   }
@@ -195,8 +211,31 @@ export function unitParts(u: SceneUnitShape, glass: GlassStyle): PartBox[] {
   }
 
   const inner = wallType ? W - 2 * PANEL : W - 2 * GLASS
+  const [shelfZ, shelfD] = [wallType ? PANEL / 2 : 0, D - (wallType ? PANEL : 2 * GLASS) - 40]
   for (const h of u.shelfHeights) {
-    if (h > 0 && B + h < H) box('shelf', 0, B + h, wallType ? PANEL / 2 : 0, inner - 4, SHELF, D - (wallType ? PANEL : 2 * GLASS) - 40)
+    if (h > 0 && B + h < H) {
+      box('shelf', 0, B + h, shelfZ, inner - 4, SHELF, shelfD)
+      // Task D.14: a warm-white strip along the shelf's front edge (seen from above and below).
+      if (u.litShelves) box('light', 0, B + h, shelfZ + shelfD / 2 + 3, inner - 4, SHELF, 6)
+    }
+  }
+  if (u.litShelves) {
+    // ...and one along the top of the opening (under the top panel, or under a counter's lid), just behind the glass.
+    const top = wallType ? (G > 0 && H - glassTop > PANEL ? glassTop : H - PANEL) : G > 0 ? glassTop : null
+    if (top !== null && top - B > LIGHT_BELOW) box('light', 0, top - LIGHT_BELOW, D / 2 - GLASS - 25, inner - 40, 6, 10)
+  }
+  const drawers = Math.min(MAX_DRAWERS, Math.max(0, Math.floor(u.drawerCount ?? 0)))
+  if (drawers > 0 && drawersFit(drawers, B)) {
+    // Task D.14: drawer fronts standing a little out of the base over a dark recess (the gaps), each with a handle near its top.
+    box('gap', 0, B / 2, D / 2 + 1, W - 2, B - 2, 2)
+    const fw = W / drawers
+    const hw = Math.min(120, fw * 0.4)
+    const hy = B - Math.min(50, B * 0.3)
+    for (let i = 0; i < drawers; i++) {
+      const x = -W / 2 + fw * (i + 0.5)
+      box('drawer', x, B / 2, D / 2 + 3, fw - 2 * DRAWER_GAP, B - 2 * DRAWER_GAP, 6)
+      box('handle', x, hy, D / 2 + 13, hw, 12, 14)
+    }
   }
 
   const [L, BW] = [u.boardLengthMm ?? 0, u.boardWidthMm ?? 0]

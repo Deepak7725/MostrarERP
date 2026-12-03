@@ -245,6 +245,20 @@ public class ShopDesignsTests(DatabasesFixture databases)
         hung[0] = hung[0] with { Units = [.. Save(created).Walls[0].Units!.Select((u, i) => i == 2 ? u with { FromFloorMm = 20_001 } : u)] };
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { Walls = hung }), "walls[0].units[2].fromFloorMm");
 
+        // Task D.14: mirror back, lit shelves and drawers are kept; a counter has no back to mirror; drawers need 0-6 and a base.
+        var fitted = Save(created).Walls.ToList();
+        fitted[0] = fitted[0] with { Units = [.. fitted[0].Units!.Select((u, i) => i == 0 ? u with { MirrorBack = true, LitShelves = true, DrawerCount = 3 } : u)] };
+        saved = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}",
+            Save(created) with { Walls = fitted, FreeUnits = [Save(created).FreeUnits![0] with { MirrorBack = true, LitShelves = true, DrawerCount = 2 }] });
+        Assert.Equal((true, true, 3), (saved.Walls[0].Units[0].MirrorBack, saved.Walls[0].Units[0].LitShelves, saved.Walls[0].Units[0].DrawerCount));
+        Assert.Equal((false, true, 2), (saved.FreeUnits[0].MirrorBack, saved.FreeUnits[0].LitShelves, saved.FreeUnits[0].DrawerCount));
+        Assert.Equal((false, false, 0), (saved.Walls[0].Units[1].MirrorBack, saved.Walls[0].Units[1].LitShelves, saved.Walls[0].Units[1].DrawerCount));
+        created = saved;
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
+            Save(created) with { FreeUnits = [Save(created).FreeUnits![0] with { DrawerCount = 7 }] }), "freeUnits[0].drawerCount");
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
+            Save(created) with { FreeUnits = [Save(created).FreeUnits![0] with { BaseHeightMm = 100 }] }), "freeUnits[0].drawerCount");
+
         // Field errors beside the unit: boards without a size, shelves out of order.
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { FreeUnits = [c12 with { BoardLengthMm = null }] }),
             "freeUnits[0].boardLengthMm");
@@ -270,12 +284,27 @@ public class ShopDesignsTests(DatabasesFixture databases)
         Assert.DoesNotContain(revB.Walls[0].Units[0].Id, edited.Walls[0].Units.Select(u => u.Id));
         Assert.Equal(("C12", 345, 2), (revB.FreeUnits[0].Code, revB.FreeUnits[0].RotationDegrees, revB.FreeUnits[0].BoardCount));
         Assert.Equal("RoundArch", revB.Walls[0].Units[0].TopShape);
+        Assert.Equal((true, true, 3), (revB.Walls[0].Units[0].MirrorBack, revB.Walls[0].Units[0].LitShelves, revB.Walls[0].Units[0].DrawerCount));
 
         // Removing wall A removes its units; the counter stays.
         var noA = Save(revB) with { Walls = [.. Save(revB).Walls.Skip(1)] };
         var withoutA = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revB.Id}", noA);
         Assert.All(withoutA.Walls, w => Assert.Empty(w.Units));
         Assert.Single(withoutA.FreeUnits);
+
+        // Task D.14: a unit type keeps the fittings new units start with; a counter type has no back to mirror.
+        var fittedType = await SendAsync<UnitTypeDto>(owner, HttpMethod.Put, $"/api/design/unit-types/{showcase.Id}", new SaveUnitTypeRequest(
+            showcase.Name, showcase.WidthMm, showcase.HeightMm, showcase.DepthMm, showcase.BaseHeightMm, showcase.GlassHeightMm, showcase.ShelfHeights, showcase.PlanColour, true, showcase.Version,
+            MirrorBack: true, LitShelves: true, DrawerCount: 4));
+        Assert.Equal((true, true, 4), (fittedType.MirrorBack, fittedType.LitShelves, fittedType.DrawerCount));
+        var plainCounter = await SendAsync<UnitTypeDto>(owner, HttpMethod.Put, $"/api/design/unit-types/{counter.Id}", new SaveUnitTypeRequest(
+            counter.Name, counter.WidthMm, counter.HeightMm, counter.DepthMm, counter.BaseHeightMm, counter.GlassHeightMm, counter.ShelfHeights, counter.PlanColour, true, counter.Version,
+            MirrorBack: true, DrawerCount: 2));
+        Assert.Equal((false, 2), (plainCounter.MirrorBack, plainCounter.DrawerCount));
+        counter = plainCounter;
+        await ExpectFieldErrorAsync(owner.PutAsJsonAsync(Uri($"/api/design/unit-types/{showcase.Id}"), new SaveUnitTypeRequest(
+            showcase.Name, showcase.WidthMm, showcase.HeightMm, showcase.DepthMm, 100, showcase.GlassHeightMm, showcase.ShelfHeights, showcase.PlanColour, true, fittedType.Version,
+            DrawerCount: 1)), "drawerCount");
 
         // A unit type in use cannot be deleted (switch it off instead); a switched-off type cannot be picked for a new unit.
         using (var response = await owner.DeleteAsync(Uri($"/api/design/unit-types/{counter.Id}")))
@@ -876,11 +905,11 @@ public class ShopDesignsTests(DatabasesFixture databases)
         new(null, type.Id, type.Name, code, width, type.HeightMm, type.DepthMm, type.BaseHeightMm, type.GlassHeightMm, type.ShelfHeights, pillar, 0, 0, 0, 0, 0, null, null);
 
     private static SaveShopUnitRequest ToSave(ShopUnitDto u) =>
-        new(u.Id, u.UnitTypeId, u.Name, u.Code, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.ShelfHeights, u.PillarAfterMm,
+        new SaveShopUnitRequest(u.Id, u.UnitTypeId, u.Name, u.Code, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.ShelfHeights, u.PillarAfterMm,
             u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
             u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId,
             [.. u.Placements.Select(p => new SaveShopPlacementRequest(p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions, p.BodyColourId, p.MetalColourId))],
-            u.TopShape);
+            u.TopShape) with { MirrorBack = u.MirrorBack, LitShelves = u.LitShelves, DrawerCount = u.DrawerCount };
 
     private static SaveShopWallRequest Wall(long? id, string name, int length, params SaveShopOpeningRequest[] openings) =>
         new(id, name, length, 3000, 90, openings);

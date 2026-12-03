@@ -284,3 +284,26 @@ Built in task D.8 (owner's answers, 27 Nov 2026): **Print** on the design page o
 4. **Make quotation** turns those counts into lines and adds extra charges. The total checks by hand.
 5. On an iPad, walk mode runs smoothly through the whole floor.
 6. The shared 3D link opens on a phone without a login and stops working after it expires.
+
+## 13. Not possible yet (task D.13, 3 Dec 2026)
+
+Found while filling the Design library with 30 new unit types and building the sample **Concept floor** (SD/0008). This is a list for choosing future tasks. **None of it is built.** "How often" is a guess about real jewellery stores. "Size" is the change in the app: **S** = a day or less, **M** = a few days, **L** = a week or more.
+
+| # | What it is | How often stores use it | Size |
+|---|---|---|---|
+| 1 | **Round or curved counters and displays** (a true round table, hexagon or oval island). Today a shape only shows on a **wall** unit; a free-standing unit stays a rectangle in the plan and 3D | Common in premium stores | M-L (new footprint in plan, 3D, overlap check, PDFs) |
+| 2 | **L-shaped and corner counters** (two arms, one unit) | Common | M |
+| 3 | **Sloped or stepped displays** (tiered risers, tilted trays, step plinths) | Very common | M |
+| 4 | **Mirrors** (mirror back panel, mirrored sides, mirror strips) | Very common | S-M (a new "mirror" finish; real reflections would be L) |
+| 5 | **Lit shelves and LED strips** | Very common | S to draw a glowing strip; L for real light and shadow |
+| 6 | **Drawers and cupboards under a counter** (front lines, counts) | Very common | S-M |
+| 7 | **Rotating towers and turntables** | Rare | S to draw (animation only), little value for the quotation |
+| 8 | **Ceiling features** (false ceiling, cove light, pendant lights, chandeliers) | Common | M-L |
+| 9 | **Floor patterns** (inlay, borders, two tile colours) | Fairly common | M |
+| 10 | **Fluted or panelled walls** (decided "No fluted wall" in D.11) | Fairly common | M |
+| 11 | **More than one floor** (mezzanine, stairs) in one design | Occasional | L |
+| 12 | **Counters at an angle that fit a slanted wall** (non-90° corners exist, but units do not follow the angle) | Occasional | M |
+
+**Planned (3 Dec 2026, owner):** items 4, 5, 6 → task **D.14**; 3 → **D.15**; 1 → **D.16**; 2 → **D.17**; 8 and 10 → **D.18**; 9 and 12 → **D.19** (docs/04-build-plan.md). Items 7 (rotating towers) and 11 (more than one floor) are left out for now.
+
+**Built in D.14 (3 Dec 2026), items 4, 5, 6:** each unit type and each unit has **Drawers** (0–6, only on a base of 150 mm or more: front lines and handles on the base), **Lit shelves** (a warm glowing strip along the front of each shelf and under the top of the opening; drawn only, no real light) and **Mirror back** (a shiny silver back panel in place of the backdrop, not a true reflection; counters and towers have no back panel, so never mirrored). The unit type gives the starting values; a new revision copies them. They show in 3D, Walk, Elevation, the live unit picture and the wall elevation PDF; the 2D plan and quotations do not change (cabinets stay unpriced). Mirrored sides and mirror strips (part of item 4) are not built.

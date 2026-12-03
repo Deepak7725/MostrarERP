@@ -47,6 +47,10 @@ const TURN = Math.PI / 8
 
 /** One shared 1 m cube, scaled per box. */
 const CUBE = new BoxGeometry(1, 1, 1)
+/** Task D.14: one shared mirror (a shiny silver that picks up the room's light, not a true reflection) and one warm-white light strip. */
+const MIRROR = new MeshStandardMaterial({ color: new Color('#F2F5F7'), metalness: 1, roughness: 0.02 })
+const LIGHT = new MeshStandardMaterial({ color: new Color('#FFD27A'), emissive: new Color('#FFB547'), emissiveIntensity: 1.2, toneMapped: false })
+const GAP = new MeshStandardMaterial({ color: new Color('#2A2622'), roughness: 0.9 })
 
 /** A design token's colour (the background follows light and dark mode). */
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
@@ -290,7 +294,13 @@ function Unit({ unit, at, look, material, unitTypes }: {
     glass: look.paint('glass', unit.glassColourId),
     board: look.paint('board', unit.boardColourId),
     pillar: look.paint('pillar', unit.pillarColourId),
+    light: look.paint('back'), // drawn with LIGHT
+    drawer: look.paint('cabinet', unit.cabinetColourId),
+    handle: look.paint('pillar', unit.pillarColourId),
+    gap: look.paint('cabinet'), // drawn with GAP
   }
+  const back = unit.mirrorBack ? MIRROR : picture
+  const partMaterial = (part: UnitPart) => (part === 'light' ? LIGHT : part === 'gap' ? GAP : part === 'back' && back ? back : material(paints[part]))
   return (
     <group position={[at.x, (unit.fromFloorMm ?? 0) * M, at.z]} rotation={[0, at.rotationY, 0]}>
       {shapeMeshes?.frame && (
@@ -302,7 +312,7 @@ function Unit({ unit, at, look, material, unitTypes }: {
       {shapeMeshes?.hexBody && (
         <>
           <mesh geometry={shapeMeshes.hexBody} position={[0, 0, -unit.depthMm / 2 * M]} scale={M} material={material(paints.cabinet)} />
-          <mesh geometry={shapeMeshes.hexBack!} position={[0, 0, -unit.depthMm / 2 * M]} scale={M} material={picture ?? material(paints.back)} />
+          <mesh geometry={shapeMeshes.hexBack!} position={[0, 0, -unit.depthMm / 2 * M]} scale={M} material={back ?? material(paints.back)} />
           <mesh geometry={shapeMeshes.trim} position={[0, 0, (unit.depthMm / 2 - TRIM_DEPTH) * M]} scale={M} material={material(paints.pillar)} />
           {glass === 'Front' && unit.glassHeightMm > 0 && (
             <mesh geometry={shapeMeshes.hexGlass!} position={[0, 0, (unit.depthMm / 2 - GLASS - TRIM_DEPTH) * M]} scale={M} material={material(paints.glass)} renderOrder={1} />
@@ -310,7 +320,7 @@ function Unit({ unit, at, look, material, unitTypes }: {
         </>
       )}
       {parts.map((p, k) => (
-        <mesh key={k} geometry={CUBE} position={p.position} scale={p.size} material={p.part === 'back' && picture ? picture : material(paints[p.part])} renderOrder={p.part === 'glass' ? 1 : 0} />
+        <mesh key={k} geometry={CUBE} position={p.position} scale={p.size} material={partMaterial(p.part)} renderOrder={p.part === 'glass' ? 1 : 0} />
       ))}
       {archMeshes && (
         <>

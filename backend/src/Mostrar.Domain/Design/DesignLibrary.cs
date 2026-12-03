@@ -57,6 +57,14 @@ internal static partial class DesignRules
             ? value
             : throw new ArgumentException($"Enter 1 to {ShopWall.MaxHeightMm:N0} mm above the floor.", paramName);
 
+    /// <summary>Task D.14: 0 to <see cref="ShopUnit.MaxDrawers"/> drawers, drawn on a base of at least <see cref="ShopUnit.MinDrawerBaseMm"/>.</summary>
+    public static int Drawers(int count, int baseHeightMm, string paramName) =>
+        count < 0 || count > ShopUnit.MaxDrawers
+            ? throw new ArgumentException($"Enter 0 to {ShopUnit.MaxDrawers} drawers.", paramName)
+            : count > 0 && baseHeightMm < ShopUnit.MinDrawerBaseMm
+                ? throw new ArgumentException($"Drawers need a base of at least {ShopUnit.MinDrawerBaseMm} mm.", paramName)
+                : count;
+
     /// <summary>The size rules a unit type and a unit share: base below the top, base + glass within the unit, shelves low to high.</summary>
     public static void UnitSizes(int widthMm, int heightMm, int depthMm, int baseHeightMm, int glassHeightMm, IReadOnlyList<int> shelfHeights, int maxShelves)
     {
@@ -298,6 +306,13 @@ public class UnitType : CompanyEntity
 
     public int? FromFloorMm { get; private set; }
 
+    /// <summary>Task D.14: what a new unit of this type starts with (see <see cref="ShopUnit.MirrorBack"/>).</summary>
+    public bool MirrorBack { get; private set; }
+
+    public bool LitShelves { get; private set; }
+
+    public int DrawerCount { get; private set; }
+
     public bool IsActive { get; private set; } = true;
 
     private UnitType()
@@ -336,6 +351,10 @@ public class UnitType : CompanyEntity
         Shape = Enum.IsDefined(shape) ? shape : throw new ArgumentException("Choose the shape.", nameof(shape));
         FromFloorMm = DesignRules.FromFloor(fromFloorMm, nameof(fromFloorMm));
     }
+
+    /// <summary>Task D.14; call after <see cref="Update"/> (drawers need the base height).</summary>
+    public void SetFittings(bool mirrorBack, bool litShelves, int drawerCount) =>
+        (MirrorBack, LitShelves, DrawerCount) = (mirrorBack, litShelves, DesignRules.Drawers(drawerCount, BaseHeightMm, nameof(drawerCount)));
 
     public void SetActive(bool isActive) => IsActive = isActive;
 }

@@ -391,6 +391,11 @@ public class ShopUnit : CompanyEntity
     public const int MaxBoards = 20;
     public const int MaxPillarMm = 10_000;
 
+    /// <summary>Task D.14: drawers in one row across the base, on a base at least this tall.</summary>
+    public const int MaxDrawers = 6;
+
+    public const int MinDrawerBaseMm = 150;
+
     public long ShopDesignId { get; private set; }
 
     /// <summary>Null = free-standing.</summary>
@@ -458,6 +463,15 @@ public class ShopUnit : CompanyEntity
 
     /// <summary>Task D.11: a wall unit hung on the wall this many mm above the floor (nothing drawn under it); null = it stands on the floor.</summary>
     public int? FromFloorMm { get; private set; }
+
+    /// <summary>Task D.14: a mirror instead of the backdrop on the back panel (a shiny look, not a true reflection).</summary>
+    public bool MirrorBack { get; private set; }
+
+    /// <summary>Task D.14: a warm-white strip under each shelf and along the top of the opening.</summary>
+    public bool LitShelves { get; private set; }
+
+    /// <summary>Task D.14: drawers in one row across the base (0 = none).</summary>
+    public int DrawerCount { get; private set; }
 
     public UnitFinishes Finishes => new(BackdropId, CabinetColourId, ShelfColourId, PillarColourId, GlassColourId, BoardColourId);
 
@@ -542,6 +556,10 @@ public class ShopUnit : CompanyEntity
     public void SetTopShape(UnitTopShape shape) =>
         TopShape = Enum.IsDefined(shape) ? shape : throw new ArgumentException("Choose the shape.", nameof(shape));
 
+    /// <summary>Task D.14; call after <see cref="Set"/> (drawers need the base height).</summary>
+    public void SetFittings(bool mirrorBack, bool litShelves, int drawerCount) =>
+        (MirrorBack, LitShelves, DrawerCount) = (mirrorBack, litShelves, DesignRules.Drawers(drawerCount, BaseHeightMm, nameof(drawerCount)));
+
     /// <summary>Hang a wall unit on the wall (task D.11); null = it stands on the floor. Free-standing units always stand.</summary>
     public void SetFromFloor(int? fromFloorMm)
     {
@@ -559,6 +577,7 @@ public class ShopUnit : CompanyEntity
         copy.Set(SortOrder, UnitTypeId, Name, Code, WidthMm, HeightMm, DepthMm, BaseHeightMm, GlassHeightMm, Shelves, PillarAfterMm, BoardCount, BoardLengthMm, BoardWidthMm);
         copy.SetFinishes(Finishes);
         copy.SetTopShape(TopShape);
+        copy.SetFittings(MirrorBack, LitShelves, DrawerCount);
         if (shopWallId is { } wallId)
         {
             copy.PlaceOnWall(wallId, FromLeftMm);

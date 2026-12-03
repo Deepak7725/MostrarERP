@@ -928,6 +928,23 @@ Wall showcase, Niche, Counter, Island, Tower and Other, each with the **starting
 
 ![Live 3D picture in the unit type box](images/design-library-unit-preview.jpg)
 
+**A wider range of unit types (task D.13).** Besides the six starting types, the library can hold many more, named in plain showroom words so a salesperson knows at once what they are. There are 30 ready-made ones in four groups:
+
+- **Hung on the wall:** Temple arch niche, Heritage niche (shallow arch), Necklace niche (pill), Ring porthole niche (circle), Diamond window niche, Honeycomb box (hexagon), Floating shelf box, Door-top niche, Window-top niche, Row of boxes above counter, High signage box. They start with **On the wall** and a **From floor** height.
+- **Floor, against a wall:** Bridal wall showcase (tall), Gold chain showcase (low and wide), Slim corner showcase, Full-height window display, Arch-top bridal showcase.
+- **Floor, free-standing:** Sales counter (long, glass box), Bridal sit-down counter (low), Wide island (glass both sides), Round-look display, Hexagon display, Hero tower, Arch-top hero tower, Bust pedestal, Pearl and diamond slim counter, Kids and silver corner counter.
+- **Service furniture (no glass):** Cash and billing counter, Packing counter, Consultation table, Waiting plinth.
+
+Press the **eye** button on any row to see it in 3D before you use it. Shapes (circle, pill, hexagon, rounded rectangle) show on **wall** units; a free-standing unit stays a plain box, so *Round-look display* and *Hexagon display* are boxes in the plan and in 3D. The sample design **SD/0008 Concept floor D.13** uses all of them in one 10 m × 7 m shop: open it, then **3D** or **Walk**.
+
+![Some of the new unit types](images/design-13-unit-types-list.jpg)
+
+![Concept floor in 3D](images/design-13-concept-floor-3d.jpg)
+
+**Drawers, Lit shelves and Mirror back** at the bottom of the unit type box give the starting values for new units of that type (see chapter 18, *Mirror back, lit shelves and drawers*). Changing them later does not change units already in designs.
+
+![Drawers, Lit shelves and Mirror back in the unit type box (phone)](images/design-14-unit-type-phone.jpg)
+
 ![View a unit type from the list](images/design-library-unit-view.jpg)
 
 ![The unit type box on a phone, dark mode: picture on top](images/design-library-unit-preview-phone.jpg)
@@ -1095,6 +1112,24 @@ The **Look** card (under *Shop* when you edit a design) sets how the shop looks 
 - **One unit in other colours**: open the unit (pencil). Under **Backdrop and finishes** pick a **backdrop** picture for its back panel and swatches for the **cabinet**, **shelves**, **pillar**, **glass tint** and **boards**. Anything left on the first swatch follows the theme.
 
 ![Backdrop and finishes of one unit](images/site-designs-10-finishes.jpg)
+
+**Mirror back, lit shelves and drawers.** Three more boxes in the unit box (pencil on a unit):
+
+- **Drawers** (None to 6): drawer fronts with lines and handles on the unit's base. They need a base of 150 mm or more.
+- **Lit shelves**: a thin warm glowing strip along the front of each shelf and under the top of the opening (under the lid on a counter). It is only drawn; there is no real light or shadow.
+- **Mirror back**: the back panel looks like a silver mirror instead of the backdrop (a shiny look, not a true reflection). Counters and towers have no back panel, so they do not show this box.
+
+The unit type (Design library → Unit types) gives the starting values; each unit can change them. They show in 3D, Walk, Elevation, the live unit picture and the wall elevation PDF. The 2D plan and the quotation do not change.
+
+![Drawers, Lit shelves and Mirror back in the unit box](images/design-14-unit-box.jpg)
+
+![Mirror backs, lit shelves and drawers in 3D](images/design-14-3d.jpg)
+
+![The same wall in Elevation: mirror backs grey with two glint marks, lit shelves as amber lines, drawers with handles on the base](images/design-14-elevation.jpg)
+
+![The unit box on a phone, dark mode](images/design-14-unit-box-phone-dark.jpg)
+
+![Starting Drawers, Lit shelves and Mirror back in the unit type box (Design library)](images/design-14-unit-type-phone.jpg)
 
 The 3D view changes as soon as you tap a swatch or type a size. **Save draft** keeps it.
 

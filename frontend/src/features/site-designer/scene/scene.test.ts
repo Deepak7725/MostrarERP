@@ -85,6 +85,21 @@ describe('unit parts', () => {
     const wider = unitParts({ ...showcase, widthMm: 1908 }, 'Front').find((p) => p.part === 'back')!
     expect(wider.size[0]).toBeCloseTo(1.908)
   })
+
+  it('task D.14: lit shelves get a strip under each shelf and one under the top; drawers fill the base in one row', () => {
+    const count = (parts: ReturnType<typeof unitParts>, part: string) => parts.filter((p) => p.part === part).length
+    expect(count(unitParts(showcase, 'Front'), 'light')).toBe(0)
+    const fitted = unitParts({ ...showcase, litShelves: true, drawerCount: 3 }, 'Front')
+    expect(count(fitted, 'light')).toBe(3) // two shelves + the opening top
+    const drawers = fitted.filter((p) => p.part === 'drawer')
+    expect([drawers.length, count(fitted, 'handle')]).toEqual([3, 3])
+    expect(drawers[0]!.size[0]).toBeCloseTo((1490 / 3 - 16) / 1000) // a third of the width, less the gaps
+    expect(drawers[0]!.position[1]).toBeCloseTo(0.375) // centred on the 750 mm base
+    // A counter with no shelves lights only under its lid; no drawers on a base under 150 mm.
+    const counter = { ...showcase, heightMm: 1050, baseHeightMm: 900, glassHeightMm: 150, shelfHeights: [], litShelves: true }
+    expect(count(unitParts(counter, 'Box'), 'light')).toBe(1)
+    expect(count(unitParts({ ...showcase, baseHeightMm: 100, drawerCount: 2 }, 'Front'), 'drawer')).toBe(0)
+  })
 })
 
 describe('elevation', () => {
@@ -163,7 +178,7 @@ describe('arched tops (task D.10)', () => {
 })
 
 describe('unit preview from a unit type box (task D.12)', () => {
-  const box = { widthMm: '900', heightMm: '2100', depthMm: '450', baseHeightMm: '900', glassHeightMm: '1000', shelfHeights: '400, 800', shape: 'RoundArch' as const, onWall: false, fromFloorMm: '' }
+  const box = { widthMm: '900', heightMm: '2100', depthMm: '450', baseHeightMm: '900', glassHeightMm: '1000', shelfHeights: '400, 800', shape: 'RoundArch' as const, onWall: false, fromFloorMm: '', mirrorBack: false, litShelves: false, drawerCount: 0 }
 
   it('draws the typed sizes, shelves and shape, with no colours picked', () => {
     const u = unitFromType(box)

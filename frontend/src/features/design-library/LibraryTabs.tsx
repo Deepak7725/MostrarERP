@@ -13,6 +13,8 @@ import { LibraryCard, SaveDialog, StatusBadge, Swatch } from './LibraryParts'
 import { useLibraryRights } from './libraryRights'
 import { TOP_SHAPE_NAMES, TOP_SHAPES } from '../site-designer/siteDesignsApi'
 import { WithUnitPreview } from '../site-designer/scene/UnitPreviewBox'
+import { FittingFields } from '../site-designer/FittingFields'
+import { isWallType } from '../site-designer/scene/geometry'
 import { unitFromType, type Library } from '../site-designer/scene/look'
 import {
   deleteCharge, deleteUnitType, GLASS_LABELS, LIBRARY_KEY, parseShelves, saveCharge, saveUnitType, saveWalk, type DesignLibrary, type ExtraCharge, type GlassStyle, type UnitType,
@@ -123,6 +125,9 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
       shape: unit?.shape ?? 'Flat',
       onWall: unit?.fromFloorMm != null,
       fromFloorMm: unit?.fromFloorMm != null ? String(unit.fromFloorMm) : '',
+      mirrorBack: unit?.mirrorBack ?? false,
+      litShelves: unit?.litShelves ?? false,
+      drawerCount: unit?.drawerCount ?? 0,
       isActive: unit?.isActive ?? true,
     },
   })
@@ -146,6 +151,9 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
         glass: v.glass,
         shape: v.shape,
         fromFloorMm: v.onWall ? Number(v.fromFloorMm) : null,
+        mirrorBack: isWallType(v.glass) && v.mirrorBack,
+        litShelves: v.litShelves,
+        drawerCount: v.drawerCount,
         isActive: v.isActive,
         version: unit?.version ?? null,
       })
@@ -196,6 +204,14 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
             <LengthField form={form} name="fromFloorMm" label="From floor" asText hint="Height of the unit's bottom above the floor." error={e.fromFloorMm?.message} />
           </div>
         )}
+        <div className={styles.grid}>
+          <FittingFields
+            drawers={form.register('drawerCount', { setValueAs: Number })}
+            drawerError={e.drawerCount?.message}
+            mirror={isWallType(values.glass) ? form.register('mirrorBack') : null}
+            lit={form.register('litShelves')}
+          />
+        </div>
         <Checkbox label="Active" {...form.register('isActive')} />
       </WithUnitPreview>
     </SaveDialog>

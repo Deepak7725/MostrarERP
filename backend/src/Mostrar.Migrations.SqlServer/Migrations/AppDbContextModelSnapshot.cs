@@ -1355,6 +1355,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<int>("DepthMm")
                         .HasColumnType("int");
 
+                    b.Property<int>("DrawerCount")
+                        .HasColumnType("int");
+
                     b.Property<int?>("FromFloorMm")
                         .HasColumnType("int");
 
@@ -1371,6 +1374,12 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasColumnType("int");
 
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("LitShelves")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("MirrorBack")
                         .HasColumnType("bit");
 
                     b.Property<string>("Name")
@@ -1553,6 +1562,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<int>("DepthMm")
                         .HasColumnType("int");
 
+                    b.Property<int>("DrawerCount")
+                        .HasColumnType("int");
+
                     b.Property<int?>("FromFloorMm")
                         .HasColumnType("int");
 
@@ -1569,6 +1581,12 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("LitShelves")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("MirrorBack")
                         .HasColumnType("bit");
 
                     b.Property<string>("Name")

@@ -75,6 +75,10 @@ export interface ShopUnit {
   topShape: TopShape
   /** Task D.11: hung on the wall this many mm above the floor; null = stands on the floor. */
   fromFloorMm: number | null
+  /** Task D.14: a mirror instead of the backdrop (wall-type units only), warm-white strips under the shelves, drawers on the base. */
+  mirrorBack: boolean
+  litShelves: boolean
+  drawerCount: number
 }
 
 export type ShopUnitInput = Omit<ShopUnit, 'id'> & { id: number | null }
@@ -96,6 +100,10 @@ export interface UnitTypeOption {
   /** Task D.11: the shape and hanging height a new unit starts with. */
   shape: TopShape
   fromFloorMm: number | null
+  /** Task D.14: a mirror instead of the backdrop (wall-type units only), warm-white strips under the shelves, drawers on the base. */
+  mirrorBack: boolean
+  litShelves: boolean
+  drawerCount: number
 }
 
 

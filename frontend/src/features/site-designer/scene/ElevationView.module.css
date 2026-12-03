@@ -65,6 +65,34 @@
   stroke-width: 0.06em;
 }
 
+/* Task D.14: mirror back, light strips, drawers. */
+.mirror {
+  fill: var(--accent-soft);
+  stroke: var(--ink-3);
+  stroke-width: 0.04em;
+}
+
+.glint {
+  stroke: var(--ink-3);
+  stroke-width: 0.1em;
+}
+
+.light {
+  stroke: var(--warn);
+  stroke-width: 0.14em;
+}
+
+.drawer {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 0.06em;
+}
+
+.handle {
+  stroke: var(--ink);
+  stroke-width: 0.14em;
+}
+
 .archCorners {
   fill: var(--line);
 }

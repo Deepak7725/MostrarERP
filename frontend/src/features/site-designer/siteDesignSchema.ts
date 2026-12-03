@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DRAWER_BASE_MESSAGE, drawersFit, MAX_DRAWERS } from './scene/geometry'
 import { OPENING_TYPES, TOP_SHAPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
 
 // The shop design editor (task D.2). Sizes are whole mm; the server checks again (and checks that openings fit their
@@ -68,9 +69,13 @@ const unitSchema = z
     /** Task D.11: hung on the wall at fromFloorMm (wall units only); off = stands on the floor. */
     onWall: z.boolean(),
     fromFloorMm: z.number().int({ error: 'Whole mm only.' }).min(1, { error: 'Enter the mm above the floor.' }).max(20_000, { error: 'At most 20,000.' }).nullable(),
+    mirrorBack: z.boolean(),
+    litShelves: z.boolean(),
+    drawerCount: whole('number of drawers (0 for none)', 0, MAX_DRAWERS),
   })
   .superRefine((u, ctx) => {
     if (u.onWall && u.fromFloorMm === null) ctx.addIssue({ code: 'custom', path: ['fromFloorMm'], message: 'Enter the mm above the floor.' })
+    if (!drawersFit(u.drawerCount, u.baseHeightMm)) ctx.addIssue({ code: 'custom', path: ['drawerCount'], message: DRAWER_BASE_MESSAGE })
     if (u.baseHeightMm >= u.heightMm) ctx.addIssue({ code: 'custom', path: ['baseHeightMm'], message: 'The base must be lower than the unit.' })
     if (u.baseHeightMm + u.glassHeightMm > u.heightMm) ctx.addIssue({ code: 'custom', path: ['glassHeightMm'], message: 'Base and glass together cannot be taller than the unit.' })
     const shelves = parseShelves(u.shelfHeights)
@@ -144,6 +149,9 @@ export const newUnit = (type: UnitTypeOption, code: string, place: Partial<Pick<
   topShape: type.shape ?? 'Flat',
   onWall: type.fromFloorMm != null,
   fromFloorMm: type.fromFloorMm ?? null,
+  mirrorBack: type.mirrorBack ?? false,
+  litShelves: type.litShelves ?? false,
+  drawerCount: type.drawerCount ?? 0,
   ...place,
 })
 

@@ -75,6 +75,10 @@ export interface UnitType {
   /** Task D.11: the shape and hanging height (null = on the floor) a new unit of this type starts with. */
   shape: TopShape
   fromFloorMm: number | null
+  /** Task D.14: a mirror instead of the backdrop (wall-type units only), warm-white strips under the shelves, drawers on the base. */
+  mirrorBack: boolean
+  litShelves: boolean
+  drawerCount: number
 }
 
 export interface Backdrop {
