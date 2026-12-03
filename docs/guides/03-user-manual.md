@@ -1164,7 +1164,7 @@ When the props are placed, tap **Make quotation** on the design page. The app co
 - Cabinets, glass and lighting are never priced.
 - **Extra charges** are not added by themselves: add the ones you need with **Add from list…** in the editor and type the amount. Set any discount within your limit, then save and send as usual.
 
-The quotation shows **Shop design SD/0001 · Rev A** in its summary, and the revision becomes **Quoted** and is **locked**. The design page then shows **Open quotation** instead of Make quotation; each design has one quotation (later revisions open the same one).
+The quotation shows **Shop design SD/0001 · Rev A** in its summary, and the revision becomes **Quoted** and is **locked**. The design page then shows **Open quotation** instead of Make quotation; each design has one quotation (later revisions open the same one). If that quotation was made by mistake, delete it while it is still a Draft that was never sent: the revision goes back to **Draft**, so you can change it and tap Make quotation again.
 
 ![Make quotation on a shop design](images/site-designs-17-make-quotation.jpg)
 

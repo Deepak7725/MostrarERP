@@ -115,7 +115,7 @@ All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the 
 | Theme | From the theme library (§5.4). *Added in D.4, with the shop surfaces and one wall thickness for the shop (starts at 230 mm).* |
 | Shop surfaces | Floor, ceiling and wall finish, each picked from the colour palette (§5.5), so the customer sees their own shop |
 | Site photos, Notes | |
-| Status\* | Draft → Shown to customer → Quoted (and Superseded when a new revision is made). *Task D.2 builds Draft and Superseded; D.6 adds Shown to customer (marked by hand, locks the revision); D.7 adds Quoted (set when a quotation is made from the revision, also locks it). Changes asked and Approved were dropped on 27 Nov 2026: the quotation's Customer approved / rejected and its Design revisions (spec §5) record the customer's answer.* |
+| Status\* | Draft → Shown to customer → Quoted (and Superseded when a new revision is made). *Task D.2 builds Draft and Superseded; D.6 adds Shown to customer (marked by hand, locks the revision); D.7 adds Quoted (set when a quotation is made from the revision, also locks it). Deleting the only quotation made from a Quoted revision puts it back to Draft (decided 3 Dec 2026). Changes asked and Approved were dropped on 27 Nov 2026: the quotation's Customer approved / rejected and its Design revisions (spec §5) record the customer's answer.* |
 
 **Wall**: name\* (free text), order\*, length\*, height\*, turn to the next wall in degrees (default 90), wall finish (palette; blank = the shop default). *Thickness is one value on the shop design (decided 27 Nov 2026).*
 

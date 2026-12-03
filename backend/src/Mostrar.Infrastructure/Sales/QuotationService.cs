@@ -606,7 +606,29 @@ internal sealed class QuotationService(
 
         db.QuotationLines.RemoveRange(await db.QuotationLines.Where(l => l.QuotationId == id).ToListAsync(cancellationToken).ConfigureAwait(false));
         db.Quotations.Remove(quotation); // soft delete: hidden, never erased; the number is not given again
+        await ReopenDesignAsync(quotation, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Deleting the only quotation made from a revision makes it a Draft again (decided 3 Dec 2026); an Activity line says so.</summary>
+    private async Task ReopenDesignAsync(Quotation quotation, CancellationToken cancellationToken)
+    {
+        if (quotation.ShopDesignId is not { } designId)
+        {
+            return;
+        }
+
+        var design = await db.ShopDesigns.FirstOrDefaultAsync(d => d.Id == designId, cancellationToken).ConfigureAwait(false);
+        if (design?.Status != ShopDesignStatus.Quoted
+            || await db.Quotations.AnyAsync(q => q.Id != quotation.Id && q.ShopDesignId == designId, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        var names = await StatusNamesAsync(StatusRecord.ShopDesign, cancellationToken).ConfigureAwait(false);
+        DomainRules.Apply(() => design.BackToDraft());
+        activity.Add(ShopDesign.RecordKey, design.Id, ActivityKind.StatusChange,
+            $"{names[nameof(ShopDesignStatus.Quoted)]} → {names[nameof(ShopDesignStatus.Draft)]} (quotation {quotation.Number} deleted)");
     }
 
     public async Task<int> ExpireDueAsync(CancellationToken cancellationToken)

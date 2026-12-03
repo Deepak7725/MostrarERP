@@ -558,6 +558,26 @@ public class ShopDesignsTests(DatabasesFixture databases)
 
         Assert.Equal(quote.Id, (await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/from-design/{design.Id}", new { })).Id);
 
+        // Deleting a quotation (decided 3 Dec 2026): while another quotation still points at the revision it stays Quoted;
+        // deleting the only one makes it a Draft again, so it can change, and Make quotation makes a new one.
+        using var owner = await SignInAsync(api, company.Owner);
+        var spare = await SendAsync<QuotationDto>(sales, HttpMethod.Post, "/api/quotations", new SaveQuotationRequest(null, lead.Id, null, quote.ValidTill,
+            quote.PlaceOfSupply, null, null, null, [new SaveQuotationLineRequest(bustVariantId, null, null, null, 1m, null, null, 0m, null, null)], [], null));
+        await using (var db = await databases.CreateContextAsync(provider, new TestUser(company.Owner.Id, company.CompanyId)))
+        {
+            (await db.Quotations.SingleAsync(q => q.Id == spare.Id)).LinkDesign(design.Id, "spare");
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(Uri($"/api/quotations/{spare.Id}"))).StatusCode);
+        Assert.Equal("Quoted", (await sales.GetFromJsonAsync<ShopDesignDto>(Uri($"/api/site-designs/{design.Id}")))!.Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(Uri($"/api/quotations/{quote.Id}"))).StatusCode);
+        var reopened = (await sales.GetFromJsonAsync<ShopDesignDto>(Uri($"/api/site-designs/{design.Id}")))!;
+        Assert.Equal(("Draft", true, true, (ShopDesignQuotationDto?)null), (reopened.Status, reopened.CanEdit, reopened.CanMakeQuotation, reopened.Quotation));
+        quote = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/from-design/{design.Id}", new { });
+        quoted = (await sales.GetFromJsonAsync<ShopDesignDto>(Uri($"/api/site-designs/{design.Id}")))!;
+        Assert.Equal(("Quoted", quote.Id), (quoted.Status, quoted.Quotation!.Id));
+
         // The salesperson gives 2% on the busts, adds a typed line and a charge, and sends it.
         var lines = quote.Lines.Select(ToSave).ToList();
         lines[0] = lines[0] with { DiscountPercent = 2m };

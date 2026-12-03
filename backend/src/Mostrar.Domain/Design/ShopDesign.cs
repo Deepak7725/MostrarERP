@@ -129,6 +129,17 @@ public class ShopDesign : BranchEntity, IAssignable
         Status = ShopDesignStatus.Quoted;
     }
 
+    /// <summary>The only quotation made from this revision was deleted (decided 3 Dec 2026): it is a Draft again and can change.</summary>
+    public void BackToDraft()
+    {
+        if (Status != ShopDesignStatus.Quoted)
+        {
+            throw new ArgumentException("Only a Quoted revision goes back to Draft.", nameof(Status));
+        }
+
+        Status = ShopDesignStatus.Draft;
+    }
+
     /// <summary>The customer has seen this revision (task D.6); from now on a change needs a new revision.</summary>
     public void MarkShown()
     {

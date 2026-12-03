@@ -91,6 +91,7 @@ Once a design is quoted it is locked. When the customer wants a change, click **
 |---|---|
 | Walls do not close (red dashed line) | Check each length and corner angle; the plan must close before units fit properly |
 | Changing a quoted design | Make a **New revision**; the quoted one stays as the record |
+| Quotation made from the wrong revision | Delete the quotation while it is a never-sent Draft; the revision goes back to **Draft** |
 | No snapshot before printing | Take at least one snapshot; the design sheet and job card use it |
 
 More detail: User manual, chapters 17 (Design library) and 18 (Site designs).
