@@ -21,7 +21,7 @@ import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { DesignViews } from './scene/DesignViews'
 import { fromValues, type Library } from './scene/look'
 import { planUnits } from './plan/units'
-import { UnitsPanel } from './UnitsPanel'
+import { UnitsPanel, type UnitRef } from './UnitsPanel'
 import { PropsPanel } from './props/PropsPanel'
 import { PropCount } from './props/PropCount'
 import {
@@ -116,6 +116,9 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const [problem, setProblem] = useState<string | null>(null)
   const [tab, setTab] = useState('walls')
   const [removing, setRemoving] = useState<number | null>(null)
+  // Task D.22: the unit whose box is open (tap it on the plan or its pencil) and the wall being worked on (highlighted).
+  const [editingUnit, setEditingUnit] = useState<UnitRef | null>(null)
+  const [activeWall, setActiveWall] = useState<number | null>(null)
   const [propUnit, setPropUnit] = useState<`walls.${number}.units.${number}` | `freeUnits.${number}` | null>(null)
   const form = useForm<SiteDesignValues>({
     resolver: zodResolver(siteDesignSchema),
@@ -252,6 +255,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
                           count={walls.fields.length}
                           library={library}
                           onMove={(to) => walls.move(i, to)}
+                          onActive={() => setActiveWall(i)}
                           onRemove={() => (unitsOnWall(i) > 0 ? setRemoving(i) : walls.remove(i))}
                         />
                       ))}
@@ -263,7 +267,8 @@ function DesignForm({ design, party, options, onChangeParty }: {
                     </div>
                   </TabsContent>
                   <TabsContent value="units">
-                    <UnitsPanel form={form} unitTypes={options.unitTypes} library={library} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }} />
+                    <UnitsPanel form={form} unitTypes={options.unitTypes} library={library} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }}
+                      editing={editingUnit} onEditing={setEditingUnit} onActiveWall={setActiveWall} />
                   </TabsContent>
                   <TabsContent value="props">
                     <PropsPanel form={form} unitTypes={options.unitTypes} library={library} unit={propUnit} onUnit={setPropUnit} />
@@ -278,6 +283,12 @@ function DesignForm({ design, party, options, onChangeParty }: {
                     walls={plan}
                     units={shapes}
                     floor={scene}
+                    active={activeWall}
+                    onOpenUnit={(u) => {
+                      setTab('units')
+                      setEditingUnit(u.freeIndex !== undefined ? { wall: -1, index: u.freeIndex } : { wall: u.wallIndex!, index: u.unitIndex! })
+                      if (u.wallIndex !== undefined) setActiveWall(u.wallIndex)
+                    }}
                     onMoveFree={(j, x, y) => {
                       form.setValue(`freeUnits.${j}.xMm`, x, { shouldDirty: true })
                       form.setValue(`freeUnits.${j}.yMm`, y, { shouldDirty: true })
@@ -318,12 +329,13 @@ function DesignForm({ design, party, options, onChangeParty }: {
 }
 
 /** One wall: name, length, height, corner, move and remove, with its openings below. */
-function WallRow({ form, index: i, count, library, onMove, onRemove }: {
+function WallRow({ form, index: i, count, library, onMove, onActive, onRemove }: {
   form: UseFormReturn<SiteDesignValues>
   index: number
   count: number
   library: Library
   onMove: (to: number) => void
+  onActive: () => void
   onRemove: () => void
 }) {
   const openings = useFieldArray({ control: form.control, name: `walls.${i}.openings`, keyName: 'key' })
@@ -343,7 +355,7 @@ function WallRow({ form, index: i, count, library, onMove, onRemove }: {
   }
 
   return (
-    <li className={styles.wall}>
+    <li className={styles.wall} onFocusCapture={onActive} onPointerDownCapture={onActive}>
       <div className={styles.wallHead}>
         <span className={styles.wallNo} aria-hidden="true">{i + 1}</span>
         <div className={styles.wallFields}>

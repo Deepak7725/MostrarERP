@@ -107,3 +107,22 @@
   dominant-baseline: middle;
   pointer-events: none;
 }
+
+/* Task D.22: the wall being worked on: a wide soft gold band under its ink line (openings stay solid gold on top). */
+.wallActive {
+  stroke: var(--gold);
+  stroke-opacity: 0.75;
+  stroke-width: 14px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.nameActive {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* Task D.22: a wall unit opens its box when tapped. */
+.tappable {
+  cursor: pointer;
+}

@@ -254,6 +254,13 @@
   gap: var(--space-2);
 }
 
+/* Task D.22: Copy units from and Fill wall side by side, wrapping under the wall name on a phone. */
+.headActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .unitsTitle {
   margin: 0;
   font-size: var(--text-md);

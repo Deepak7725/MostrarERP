@@ -1055,6 +1055,19 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 ![Fill wall](images/site-designs-5-fill-wall.jpg)
 
 - **Add unit** (pick the type first) adds one unit after the last one on that wall.
+
+**Faster unit editing**
+
+- **Duplicate** (the double-square button between the pencil and the bin) copies a unit with everything on it: sizes, finishes, lights and props. The copy gets the next free code (W3 → W8) and goes **straight after the unit** if there is room there, otherwise into the **first free gap on that wall** that fits it (at its height, so a box hung above a door is fine). No other unit moves. If nothing fits, a message says **"No room on A for a copy of W3"** and nothing is added. A free-standing counter's copy appears **500 mm to the right**; drag it into place.
+- **Copy units from** (beside **Fill wall**) copies all the units of another wall onto this one, for example the same showcases on two facing walls. Pick the wall; the box says how many units fit. Each unit keeps its **distance from the wall's left end**; units that would run past the end, cover an opening or run into a corner are left out and named in the box. The copies get new codes. If this wall already has units, it asks **"Replace the 3 units on C?"** first.
+- **Tap a unit on the plan** to open its unit box, from any tab: the editor switches to **Units** by itself. A free-standing unit still moves when you drag it; a tap without moving opens it.
+- **The wall you are working on is highlighted** on the plan with a gold band and its name underlined: the wall whose units, Fill wall or Copy box you last touched, or whose row you are typing in on **Walls & openings**.
+
+![Duplicate, Copy units from and the highlighted wall C](images/site-designs-41-duplicate-copy.jpg)
+
+![Copy units from](images/site-designs-42-copy-units-from.jpg)
+
+![The buttons on a phone, dark mode](images/site-designs-43-units-phone-dark.jpg)
 - The **pencil** opens a unit: name, code, type, width, height, depth, base height, glass height (0 = no glass), shelf heights (from the top of the base, for example *400, 800*), mm from the left end of the wall, pillar after it, and **boards** (how many and their size, for example 2 boards of 572 × 559 mm). The starting sizes come from the unit type in the Design library. The bin removes the unit.
 - The unit box shows a **live 3D picture** of the unit beside the fields (above them on a phone). It changes as you type sizes, shelves or the shape, or pick colours and a backdrop, and uses the design's theme. Drag to turn it.
 

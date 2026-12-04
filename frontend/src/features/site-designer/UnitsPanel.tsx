@@ -1,13 +1,13 @@
 import { ArmFields, DeckFields, FittingFields } from './FittingFields'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form'
-import { Pencil, Plus, RotateCcw, RotateCw, Rows3, Trash2 } from 'lucide-react'
-import { Button, Checkbox, Dialog, Field, Input, NumberInput, Select } from '../../shared/ui'
+import { Copy, CopyPlus, Pencil, Plus, RotateCcw, RotateCw, Rows3, Trash2 } from 'lucide-react'
+import { Button, Checkbox, Dialog, Field, Input, NumberInput, Select, useToast } from '../../shared/ui'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { mm, tracePlan } from './plan/plan'
 import { LengthField, LengthInput, ShelfField } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
-import { codeLetter, cornerClearance, fillWall, freeStretches, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, type UnitBefore } from './plan/units'
+import { codeLetter, copyOnto, cornerClearance, duplicateAt, fillWall, freeStretches, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, type UnitBefore } from './plan/units'
 import { shapeChoices, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
 import { hasOutline, isWallType } from './scene/geometry'
@@ -25,19 +25,34 @@ interface UnitsPanelProps {
   library: Library
   /** Warnings per unit from unitLayout: per wall per unit, and per free-standing unit. */
   warnings: { wall: string[][][]; free: string[][] }
+  /** Task D.22: the unit whose box is open (wall -1 = free-standing); the page opens it when a unit is tapped on the plan. */
+  editing: UnitRef | null
+  onEditing: (unit: UnitRef | null) => void
+  /** Task D.22: the wall last touched, highlighted on the plan. */
+  onActiveWall: (wall: number) => void
 }
+
+export type UnitRef = { wall: number; index: number }
+
+/** Free-standing copies start this far to the right of the original (owner, 4 Dec 2026). */
+const FREE_COPY_OFFSET_MM = 500
+
+/** Task D.22: a copy of a unit (sizes, finishes, lights, props) as a new unit: no saved ids, its own code. */
+const copyUnit = (u: UnitValues, code: string, place: Partial<UnitValues>): UnitValues =>
+  ({ ...structuredClone(u), id: null, code, placements: u.placements.map((p) => ({ ...structuredClone(p), id: null })), ...place })
 
 /**
  * The Units tab of the shop design editor (task D.3, docs/06 §3 step 4): per wall, Fill wall and the units on it;
  * below, the free-standing units (counters, islands) with x, y and angle. Each unit opens in a dialog for all its sizes.
  */
-export function UnitsPanel({ form, unitTypes, library, warnings }: UnitsPanelProps) {
+export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEditing, onActiveWall }: UnitsPanelProps) {
   const walls = useWatch({ control: form.control, name: 'walls' }) ?? []
   const free = useFieldArray({ control: form.control, name: 'freeUnits', keyName: 'key' })
   const freeValues = useWatch({ control: form.control, name: 'freeUnits' }) ?? []
   const active = unitTypes.filter((t) => t.isActive)
   const [freeType, setFreeType] = useState(() => String((active.find((t) => /counter/i.test(t.name)) ?? active[0])?.id ?? ''))
-  const [editing, setEditing] = useState<number | null>(null)
+  const freeEditing = editing?.wall === -1 ? editing.index : null
+  const toast = useToast()
 
   const usedCodes = () => [...form.getValues('walls').flatMap((w) => w.units.map((u) => u.code)), ...form.getValues('freeUnits').map((u) => u.code)]
   const addFree = () => {
@@ -48,6 +63,13 @@ export function UnitsPanel({ form, unitTypes, library, warnings }: UnitsPanelPro
     free.append(newUnit(type, nextCode(codeLetter(type.name), usedCodes()), { xMm: xs.x, yMm: xs.y }))
   }
 
+  const letterOf = (u: UnitValues) => codeLetter(unitTypes.find((t) => t.id === Number(u.unitTypeId))?.name ?? 'U')
+  const duplicateFree = (j: number) => {
+    const u = form.getValues(`freeUnits.${j}`)
+    free.insert(j + 1, copyUnit(u, nextCode(letterOf(u), usedCodes()), { xMm: (Number(u.xMm) || 0) + FREE_COPY_OFFSET_MM }))
+    toast({ tone: 'info', title: `Copy of ${u.code || u.name} added ${mm(FREE_COPY_OFFSET_MM)} to the right` })
+  }
+
   if (walls.length === 0) return <p className={styles.meta}>Add the walls first; then fill them with units here.</p>
 
   return (
@@ -56,7 +78,9 @@ export function UnitsPanel({ form, unitTypes, library, warnings }: UnitsPanelPro
         Fill wall splits each free stretch of a wall into equal units with pillars between them. Then open any unit to change its name and sizes.
       </p>
       {walls.map((_, i) => (
-        <WallUnits key={i} form={form} index={i} unitTypes={unitTypes} library={library} warnings={warnings.wall[i] ?? []} usedCodes={usedCodes} />
+        <WallUnits key={i} form={form} index={i} unitTypes={unitTypes} library={library} warnings={warnings.wall[i] ?? []} usedCodes={usedCodes}
+          letterOf={letterOf} editing={editing?.wall === i ? editing.index : null} onEditing={(j) => onEditing(j === null ? null : { wall: i, index: j })}
+          onActive={() => onActiveWall(i)} />
       ))}
 
       <section className={styles.wall} aria-labelledby="free-units">
@@ -85,7 +109,8 @@ export function UnitsPanel({ form, unitTypes, library, warnings }: UnitsPanelPro
                       onClick={() => form.setValue(`freeUnits.${j}.rotationDegrees`, turn(Number(u?.rotationDegrees) || 0, -TURN_STEP), { shouldDirty: true })} />
                     <Button variant="ghost" size="sm" icon={<RotateCw />} aria-label={`Turn ${name} ${TURN_STEP}° right`}
                       onClick={() => form.setValue(`freeUnits.${j}.rotationDegrees`, turn(Number(u?.rotationDegrees) || 0, TURN_STEP), { shouldDirty: true })} />
-                    <Button variant="ghost" size="sm" icon={<Pencil />} aria-label={`Edit ${name}`} onClick={() => setEditing(j)} />
+                    <Button variant="ghost" size="sm" icon={<Pencil />} aria-label={`Edit ${name}`} onClick={() => onEditing({ wall: -1, index: j })} />
+                    <Button variant="ghost" size="sm" icon={<CopyPlus />} aria-label={`Duplicate ${name}`} onClick={() => duplicateFree(j)} />
                     <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={() => free.remove(j)} />
                   </span>
                   <UnitProblems warnings={warnings.free[j] ?? []} hasError={!!err} />
@@ -96,33 +121,41 @@ export function UnitsPanel({ form, unitTypes, library, warnings }: UnitsPanelPro
         )}
         <AddUnit types={active} value={freeType} onChange={setFreeType} onAdd={addFree} label="Add free-standing unit" />
       </section>
-      {editing !== null && freeValues[editing] && (
-        <UnitDialog form={form} path={`freeUnits.${editing}`} unitTypes={unitTypes} library={library} free onClose={() => setEditing(null)} />
+      {freeEditing !== null && freeValues[freeEditing] && (
+        <UnitDialog form={form} path={`freeUnits.${freeEditing}`} unitTypes={unitTypes} library={library} free onClose={() => onEditing(null)} />
       )}
     </div>
   )
 }
 
 /** One wall in the Units tab: Fill wall, its units in order, the left-over per free stretch and "Add unit". */
-function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes }: {
+function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, letterOf, editing, onEditing, onActive }: {
   form: UseFormReturn<SiteDesignValues>
   index: number
   unitTypes: UnitTypeOption[]
   library: Library
   warnings: string[][]
   usedCodes: () => (string | null | undefined)[]
+  letterOf: (u: UnitValues) => string
+  editing: number | null
+  onEditing: (index: number | null) => void
+  onActive: () => void
 }) {
   const units = useFieldArray({ control: form.control, name: `walls.${i}.units`, keyName: 'key' })
   const wall = useWatch({ control: form.control, name: `walls.${i}` })
   const active = unitTypes.filter((t) => t.isActive)
   const [addType, setAddType] = useState(() => String(active[0]?.id ?? ''))
   const [filling, setFilling] = useState(false)
-  const [editing, setEditing] = useState<number | null>(null)
+  const [copying, setCopying] = useState(false)
+  const toast = useToast()
+  const section = useRef<HTMLElement>(null)
   const length = Number(wall?.lengthMm) || 0
-  const openings = (wall?.openings ?? []).map((o) => ({ fromLeftMm: Number(o.fromLeftMm) || 0, widthMm: Number(o.widthMm) || 0 }))
+  const openings = (wall?.openings ?? []).map((o) => ({ fromLeftMm: Number(o.fromLeftMm) || 0, widthMm: Number(o.widthMm) || 0, fromFloorMm: Number(o.fromFloorMm) || 0, heightMm: Number(o.heightMm) || null }))
   const values = (wall?.units ?? []).map(numeric)
   const wallName = wall?.name || `Wall ${i + 1}`
   const left = leftovers(length, openings, values)
+  const allWalls = useWatch({ control: form.control, name: 'walls' }) ?? []
+  const others = allWalls.flatMap((w, k) => (k !== i && (w.units?.length ?? 0) > 0 ? [{ index: k, name: w.name || `Wall ${k + 1}`, count: w.units.length }] : []))
 
   const add = () => {
     const type = active.find((t) => String(t.id) === addType)
@@ -130,6 +163,24 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes }: 
     const last = values[values.length - 1]
     const from = last ? last.fromLeftMm + last.widthMm + last.pillarAfterMm : (freeStretches(length, openings)[0]?.start ?? 0)
     units.append(newUnit(type, nextCode(codeLetter(type.name), usedCodes()), { fromLeftMm: from }))
+  }
+
+  // A unit opened from the plan (task D.22): bring its wall into view behind the box.
+  useEffect(() => {
+    if (editing !== null) section.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [editing])
+
+  const duplicate = (j: number) => {
+    const u = form.getValues(`walls.${i}.units.${j}`)
+    const from = duplicateAt(length, openings, values, j)
+    const name = u.code || u.name
+    if (from === null) {
+      toast({ tone: 'info', title: `No room on ${wallName} for a copy of ${name}` })
+      return
+    }
+    const at = values.findIndex((v) => v.fromLeftMm > from)
+    units.insert(at < 0 ? values.length : at, copyUnit(u, nextCode(letterOf(u), usedCodes()), { fromLeftMm: from }))
+    toast({ tone: 'info', title: `Copy of ${name} added at ${mm(from)} from the left` })
   }
 
   // Width or pillar changed in the dialog: the rest of the row in that stretch moves along (rowAfterEdit).
@@ -143,14 +194,17 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes }: 
         if (m.fromLeftMm !== Number(all[k]!.fromLeftMm)) form.setValue(`walls.${i}.units.${k}.fromLeftMm`, m.fromLeftMm, { shouldDirty: true })
       })
     }
-    setEditing(null)
+    onEditing(null)
   }
 
   return (
-    <section className={styles.wall} aria-label={`Units on ${wallName}`}>
+    <section ref={section} className={styles.wall} aria-label={`Units on ${wallName}`} onFocusCapture={onActive} onPointerDownCapture={onActive}>
       <div className={styles.unitsHead}>
         <h3 className={styles.unitsTitle}>{wallName} <span className={styles.meta}>{mm(length)}</span></h3>
-        <Button variant="secondary" size="sm" icon={<Rows3 />} onClick={() => setFilling(true)} disabled={length <= 0}>Fill wall</Button>
+        <span className={styles.headActions}>
+          <Button variant="secondary" size="sm" icon={<Copy />} onClick={() => setCopying(true)} disabled={length <= 0 || !others.length}>Copy units from</Button>
+          <Button variant="secondary" size="sm" icon={<Rows3 />} onClick={() => setFilling(true)} disabled={length <= 0}>Fill wall</Button>
+        </span>
       </div>
       {units.fields.length > 0 && (
         <ul className={styles.unitList}>
@@ -161,7 +215,8 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes }: 
               <li key={row.key} className={styles.unitRow}>
                 <UnitSummary unit={u} unitTypes={unitTypes} detail={`from ${mm(Number(u?.fromLeftMm) || 0)} · pillar ${Number(u?.pillarAfterMm) || 0}`} />
                 <span className={styles.wallActions}>
-                  <Button variant="ghost" size="sm" icon={<Pencil />} aria-label={`Edit ${name}`} onClick={() => setEditing(j)} />
+                  <Button variant="ghost" size="sm" icon={<Pencil />} aria-label={`Edit ${name}`} onClick={() => onEditing(j)} />
+                  <Button variant="ghost" size="sm" icon={<CopyPlus />} aria-label={`Duplicate ${name}`} onClick={() => duplicate(j)} />
                   <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={() => units.remove(j)} />
                 </span>
                 <UnitProblems warnings={warnings[j] ?? []} hasError={!!form.formState.errors.walls?.[i]?.units?.[j]} />
@@ -196,6 +251,31 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes }: 
               return newUnit(type, code, { name, fromLeftMm: f.fromLeftMm, widthMm: f.widthMm, pillarAfterMm: f.pillarAfterMm })
             }))
             setFilling(false)
+          }}
+        />
+      )}
+      {copying && (
+        <CopyDialog
+          wallName={wallName}
+          existing={units.fields.length}
+          sources={others}
+          plan={(k) => {
+            const all = form.getValues('walls')
+            const shaped = shapeWalls(all)
+            return copyOnto(length, openings, all[k]!.units, (u) => {
+              const n = numeric(u)
+              return cornerClearance(shaped, i, { widthMm: n.widthMm, depthMm: n.depthMm, heightMm: n.heightMm, fromFloorMm: n.fromFloorMm })
+            })
+          }}
+          onClose={() => setCopying(false)}
+          onCopy={(fit) => {
+            const used = usedCodes().filter((c) => !(wall?.units ?? []).some((u) => u.code === c))
+            units.replace(fit.map((u) => {
+              const code = nextCode(letterOf(u), used)
+              used.push(code)
+              return copyUnit(u, code, {})
+            }))
+            setCopying(false)
           }}
         />
       )}
@@ -289,6 +369,58 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
         {filled.length > 0
           ? `${filled.length} units · ${left.map((l) => `${mm(l.mm)} left over`).join(', ')}`
           : 'No unit fits. Check the width.'}
+      </p>
+    </Dialog>
+  )
+}
+
+/** Task D.22: Copy units from another wall: pick the wall, see what fits, confirm before replacing this wall's units. */
+function CopyDialog({ wallName, existing, sources, plan, onClose, onCopy }: {
+  wallName: string
+  existing: number
+  sources: { index: number; name: string; count: number }[]
+  plan: (wall: number) => { fit: UnitValues[]; out: UnitValues[] }
+  onClose: () => void
+  onCopy: (fit: UnitValues[]) => void
+}) {
+  const [source, setSource] = useState(String(sources[0]?.index ?? ''))
+  const [confirm, setConfirm] = useState(false)
+  const { fit, out } = source === '' ? { fit: [], out: [] } : plan(Number(source))
+  const from = sources.find((s) => String(s.index) === source)?.name ?? ''
+
+  if (confirm) {
+    return (
+      <ConfirmDelete
+        title={`Replace the ${existing} units on ${wallName}?`}
+        description={`They are removed and ${fit.length} units are copied from ${from}. Nothing is saved until you save the design.`}
+        action="Replace units"
+        onConfirm={async () => onCopy(fit)}
+        onClose={onClose}
+      />
+    )
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={`Copy units onto ${wallName}`}
+      description="Same sizes, finishes, lights and props, at the same distance from the wall's left end. The copies get new codes."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={fit.length === 0} onClick={() => (existing > 0 ? setConfirm(true) : onCopy(fit))}>Copy units</Button>
+        </>
+      }
+    >
+      <Field label="Copy from">
+        <Select value={source} onChange={(e) => setSource(e.target.value)}>
+          {sources.map((s) => <option key={s.index} value={s.index}>{s.name} ({s.count} units)</option>)}
+        </Select>
+      </Field>
+      <p className={styles.fillResult} role="status">
+        {fit.length > 0 ? `${fit.length} units fit.` : 'No unit fits on this wall.'}
+        {out.length > 0 && ` Left out (past the end, over an opening or in a corner): ${out.map((u) => u.code || u.name).join(', ')}.`}
       </p>
     </Dialog>
   )

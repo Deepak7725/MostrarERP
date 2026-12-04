@@ -123,6 +123,36 @@ export function rowAfterEdit<T extends WallUnit>(units: T[], index: number, befo
   return shiftAfter(units, index, before.end + before.pillar, delta, stretchEndMm).map((m, k) => (heightsOverlap(u, m) ? m : units[k]!))
 }
 
+/** True when a unit of `u`'s width and height put at `fromMm` would cover any of `items` (openings or units). */
+const covers = (u: WallUnit, fromMm: number, items: ({ fromLeftMm: number; widthMm: number } & Rise)[]) =>
+  items.some((o) => fromMm < o.fromLeftMm + o.widthMm && o.fromLeftMm < fromMm + u.widthMm && heightsOverlap(u, o))
+
+/**
+ * Task D.22 (owner, 4 Dec 2026): From left for a copy of unit `index`: right after it (past its pillar) when that is free,
+ * else the first free gap on the wall that fits it (at its height); null when there is no room. Other units never move.
+ */
+export function duplicateAt(lengthMm: number, openings: WallOpening[], units: WallUnit[], index: number): number | null {
+  const u = units[index]!
+  const fits = (from: number) => from >= 0 && from + u.widthMm <= lengthMm && !covers(u, from, [...openings, ...units])
+  const starts = [0, ...openings.map((o) => o.fromLeftMm + o.widthMm), ...units.map((v) => v.fromLeftMm + v.widthMm + v.pillarAfterMm)].sort((a, b) => a - b)
+  return [u.fromLeftMm + u.widthMm + u.pillarAfterMm, ...starts].find(fits) ?? null
+}
+
+/**
+ * Task D.22: Copy units from another wall keeps each unit's From left; units past this wall's end, over one of its openings
+ * or inside a corner's clearance (`clearance(u)` = mm to keep free at the start and end) are left out.
+ */
+export function copyOnto<T extends WallUnit>(lengthMm: number, openings: WallOpening[], units: T[], clearance: (u: T) => [number, number]): { fit: T[]; out: T[] } {
+  const fit: T[] = []
+  const out: T[] = []
+  for (const u of units) {
+    const [start, end] = clearance(u)
+    const ok = u.fromLeftMm >= start && u.fromLeftMm + u.widthMm <= lengthMm - end && !covers(u, u.fromLeftMm, openings)
+    ;(ok ? fit : out).push(u)
+  }
+  return { fit, out }
+}
+
 /** The code letter of a unit type: the first letter of its name (Wall showcase → W, Counter → C). */
 export const codeLetter = (typeName: string) => (typeName.trim().match(/[A-Za-z]/)?.[0] ?? 'U').toUpperCase()
 
@@ -257,7 +287,7 @@ export function planUnits(walls: (Omit<ShapeWall, 'units'> & { units: PlanUnit[]
     title: `${u.code ? `${u.code} · ` : ''}${u.name}: ${u.widthMm} × ${u.depthMm} mm${warn.length ? `. ${warn.join(' ')}` : ''}`,
   })
   const shapes = [
-    ...walls.flatMap((w, i) => w.units.map((u, j) => shape(u, layout.wall[i]![j]!, layout.wallWarnings[i]![j]!, `w${i}-${j}`))),
+    ...walls.flatMap((w, i) => w.units.map((u, j) => ({ ...shape(u, layout.wall[i]![j]!, layout.wallWarnings[i]![j]!, `w${i}-${j}`), wallIndex: i, unitIndex: j }))),
     ...free.map((u, j) => {
       const corners = layout.free[j]!
       // Task D.17: an L's label goes in its corner square, between its outer and inner corners (lOutline points 5 and 2).

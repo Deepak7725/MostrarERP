@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { codeLetter, cornerClearance, fillWall, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
+import { codeLetter, copyOnto, cornerClearance, duplicateAt, fillWall, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
 
 describe('Fill wall (task D.3)', () => {
   it('fills CMR wall A with 12 units of 1490 and 42 mm pillars, 418 mm left over', () => {
@@ -177,5 +177,36 @@ describe('Fill wall at a slanted corner (task D.19)', () => {
   it('needs no room where the next wall is empty or turns away', () => {
     expect(cornerClearance([wall(6000, 120), wall(6000, 90)], 1, unit)).toEqual([0, 0])
     expect(cornerClearance([wall(4926, 270, fillWall(4926, [], 1200, 42)), wall(6000, 90)], 1, unit)).toEqual([0, 0])
+  })
+})
+
+describe('Duplicate and Copy units from (task D.22)', () => {
+  const row = [
+    { fromLeftMm: 0, widthMm: 1000, pillarAfterMm: 42 },
+    { fromLeftMm: 1042, widthMm: 1000, pillarAfterMm: 0 },
+  ]
+
+  it('puts the copy right after the unit when that is free', () => {
+    expect(duplicateAt(5000, [], row, 1)).toBe(2042)
+  })
+
+  it('takes the first gap that fits when the space after is taken, else null', () => {
+    expect(duplicateAt(5000, [], row, 0)).toBe(2042)
+    expect(duplicateAt(2500, [], row, 0)).toBeNull()
+    // A door from 2100: the gap after it fits, the stretch before it does not.
+    expect(duplicateAt(5000, [{ fromLeftMm: 2100, widthMm: 1500, fromFloorMm: 0, heightMm: 2400 }], row, 1)).toBe(3600)
+  })
+
+  it('lets a hanging box go above a door', () => {
+    const box = [{ fromLeftMm: 0, widthMm: 400, pillarAfterMm: 100, heightMm: 400, fromFloorMm: 2500 }]
+    expect(duplicateAt(1000, [{ fromLeftMm: 500, widthMm: 500, fromFloorMm: 0, heightMm: 2400 }], box, 0)).toBe(500)
+  })
+
+  it('copies units at the same From left and leaves out what does not fit', () => {
+    const units = [...row, { fromLeftMm: 3000, widthMm: 1000, pillarAfterMm: 0 }]
+    const { fit, out } = copyOnto(3500, [{ fromLeftMm: 1500, widthMm: 300 }], units, () => [0, 0])
+    expect(fit).toEqual([units[0]])
+    expect(out).toEqual([units[1], units[2]])
+    expect(copyOnto(5000, [], units, () => [500, 0]).out).toEqual([units[0]])
   })
 })
