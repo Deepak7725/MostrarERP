@@ -176,6 +176,7 @@ export function unitFromValues(u: UnitValues): SceneUnit {
     fromFloorMm: u.onWall ? n(u.fromFloorMm) : null,
     mirrorBack: !!u.mirrorBack,
     litShelves: !!u.litShelves,
+    topSpotlight: !!u.topSpotlight,
     drawerCount: n(u.drawerCount),
     deckStyle: u.deckStyle ?? 'Flat',
     deckSteps: n(u.deckSteps),
@@ -199,6 +200,7 @@ export interface UnitTypeShape {
   fromFloorMm: string
   mirrorBack: boolean
   litShelves: boolean
+  topSpotlight: boolean
   drawerCount: number
   deckStyle: SceneUnitShape['deckStyle']
   deckSteps: number
@@ -222,6 +224,7 @@ export function unitFromType(t: UnitTypeShape): SceneUnit {
     fromFloorMm: t.onWall ? n(t.fromFloorMm) : null,
     mirrorBack: t.mirrorBack,
     litShelves: t.litShelves,
+    topSpotlight: t.topSpotlight,
     drawerCount: n(t.drawerCount),
     deckStyle: t.deckStyle,
     deckSteps: n(t.deckSteps),

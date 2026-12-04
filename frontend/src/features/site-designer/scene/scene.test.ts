@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { archOf, archPaths, cornerReach, hexHalfWidthAt, holeOf, holesOf, outlineSlabs, panelGrid, placeFreeUnit, placeWallUnit, savedShape, slopeOf, unitLight, unitParts, wallPieces } from './geometry'
+import { archOf, archPaths, cornerReach, hexHalfWidthAt, holeOf, holesOf, outlineSlabs, panelGrid, placeFreeUnit, placeWallUnit, savedShape, slopeOf, unitLight, unitParts, unitSpot, wallPieces } from './geometry'
 import { levelsOf } from '../props/props'
 import { dimensionChain } from './elevation'
 import { fromValues, makeLook, unitFromType, type Library } from './look'
@@ -178,7 +178,7 @@ describe('arched tops (task D.10)', () => {
 })
 
 describe('unit preview from a unit type box (task D.12)', () => {
-  const box = { widthMm: '900', heightMm: '2100', depthMm: '450', baseHeightMm: '900', glassHeightMm: '1000', shelfHeights: '400, 800', shape: 'RoundArch' as const, onWall: false, fromFloorMm: '', mirrorBack: false, litShelves: false, drawerCount: 0, deckStyle: 'Flat' as const, deckSteps: 3, deckRiseMm: '60', arm1DepthMm: '600', arm2DepthMm: '600', cornerSide: 'Left' as const }
+  const box = { widthMm: '900', heightMm: '2100', depthMm: '450', baseHeightMm: '900', glassHeightMm: '1000', shelfHeights: '400, 800', shape: 'RoundArch' as const, onWall: false, fromFloorMm: '', mirrorBack: false, litShelves: false, topSpotlight: false, drawerCount: 0, deckStyle: 'Flat' as const, deckSteps: 3, deckRiseMm: '60', arm1DepthMm: '600', arm2DepthMm: '600', cornerSide: 'Left' as const }
 
   it('draws the typed sizes, shelves and shape, with no colours picked', () => {
     const u = unitFromType(box)
@@ -257,5 +257,25 @@ describe('unit lights (task D.20)', () => {
   it('sits halfway up a wall unit, behind the glass, and under a counter lid', () => {
     expect(unitLight({ ...shape, litShelves: true }, 'Front')).toEqual({ position: [0, 1.5, expect.closeTo(0.139, 3)], distance: expect.closeTo(1.44, 3) })
     expect(unitLight({ ...shape, litShelves: true }, 'Box')!.position).toEqual([0, expect.closeTo(1.96, 3), 0])
+  })
+})
+
+describe('top spotlight (task D.21)', () => {
+  const shape = { widthMm: 1000, heightMm: 2100, depthMm: 450, baseHeightMm: 900, glassHeightMm: 1100, shelfHeights: [], boardCount: 0, boardLengthMm: null, boardWidthMm: null }
+  it('is only on wall-type units that have it ticked', () => {
+    expect(unitSpot(shape, 'Front')).toBeNull()
+    expect(unitSpot({ ...shape, topSpotlight: true }, 'Box')).toBeNull()
+  })
+  it('hangs in the middle of the top of the opening and shines down to the deck', () => {
+    const spot = unitSpot({ ...shape, topSpotlight: true }, 'Front')!
+    expect(spot.lamp).toEqual([0, 2000, -3])
+    expect(spot.floorY).toBe(900)
+    expect(spot.coneRadius).toBeCloseTo(173.4, 1)
+    expect(spot.pool).toEqual({ y: 1560, width: 771.2, height: 880, z: -206 })
+  })
+  it('follows the hole of a circle', () => {
+    const spot = unitSpot({ ...shape, topSpotlight: true, topShape: 'Circle' }, 'Front')!
+    expect(spot.lamp[1]).toBeCloseTo(1932, 0)
+    expect(spot.floorY).toBeCloseTo(968, 0)
   })
 })

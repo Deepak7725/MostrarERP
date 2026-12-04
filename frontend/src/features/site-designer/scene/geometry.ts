@@ -145,6 +145,8 @@ export interface SceneUnitShape {
   /** Task D.14; missing = off / 0. */
   mirrorBack?: boolean
   litShelves?: boolean
+  /** Task D.21; missing = off. */
+  topSpotlight?: boolean
   drawerCount?: number
   /** Task D.15; missing = Flat. */
   deckStyle?: DeckStyle
@@ -561,4 +563,42 @@ export function unitLight(u: SceneUnitShape, glass: GlassStyle): { position: [nu
   const y = isWallType(glass) ? (B + H) / 2 : G > 0 ? B + G - 40 : B + 300
   const z = isWallType(glass) ? D / 2 - GLASS - 80 : 0
   return { position: [0, y * M, z * M], distance: Math.max(W, H - B, D) * 1.2 * M }
+}
+
+/** Task D.21: a top spotlight in mm in the unit's own frame (y up from the unit's bottom, z to the front); see {@link unitSpot}. */
+export interface UnitSpot {
+  /** Centre of the lamp's face, at the top of the opening. */
+  lamp: [number, number, number]
+  lampRadius: number
+  /** The deck the light falls on, and the cone's radius there. */
+  floorY: number
+  coneRadius: number
+  /** The bright pool on the back panel: centre height, size and the panel's front face. */
+  pool: { y: number; width: number; height: number; z: number }
+}
+
+/**
+ * Task D.21: one spotlight in the middle of the top of a wall-type unit's opening (or of its cut-out hole or hexagon),
+ * halfway between the back panel and the glass, shining down on the deck; null when off or the unit has no opening.
+ */
+export function unitSpot(u: SceneUnitShape, glass: GlassStyle): UnitSpot | null {
+  if (!u.topSpotlight || !isWallType(glass) || !(u.widthMm > 0 && u.heightMm > 0 && u.depthMm > 0)) return null
+  const hexHalf = (u.widthMm / 2 - PANEL) / 2 // a flat-topped hexagon is half as wide at its top and bottom
+  const o = u.topShape === 'Hexagon' ? (hexHalf > 0 ? { x1: hexHalf, y0: PANEL, y1: u.heightMm - PANEL } : null) : openingOf(u, glass)
+  if (!o || o.y1 - o.y0 < 50) return null
+  const hole = holeOf(u, glass)
+  const [bottom, top] = hole.length ? [Math.min(...hole.map((p) => p.y)), Math.max(...hole.map((p) => p.y))] : [o.y0, o.y1]
+  const back = -u.depthMm / 2 + PANEL
+  const front = u.depthMm / 2 - GLASS - PANEL
+  const inside = Math.max(front - back, 40)
+  const z = back + inside / 2
+  const coneRadius = Math.min(o.x1, inside / 2) * 0.85
+  const tall = top - bottom
+  return {
+    lamp: [0, top, z],
+    lampRadius: Math.min(40, Math.max(15, coneRadius / 5)),
+    floorY: bottom,
+    coneRadius,
+    pool: { y: top - tall * 0.4, width: Math.min(2 * o.x1 * 0.8, tall * 0.9), height: tall * 0.8, z: back + 1 },
+  }
 }

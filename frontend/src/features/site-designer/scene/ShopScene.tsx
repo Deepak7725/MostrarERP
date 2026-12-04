@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bounds, CameraControls, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei'
-import { BackSide, BoxGeometry, CanvasTexture, Color, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, MeshStandardMaterial, NearestFilter, Path, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2 } from 'three'
+import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, MeshStandardMaterial, NearestFilter, Path, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2 } from 'three'
 import type { GlassStyle } from '../../design-library/designLibraryApi'
 import { House, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
@@ -9,8 +9,8 @@ import { lookOf } from '../../design-library/propLook'
 import { floorPattern, tracePlan, type Point } from '../plan/plan'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import {
-  ARCH_TRIM, archOf, cornerReach, GLASS, headingOf, hexInner, hexPoints, holeOf, holesOf, isWallType, M, MAX_UNIT_LIGHTS, openingOf, outlineSlabs, PANEL, panelGrid, placeFreeUnit, placeWallPiece, placeWallUnit, unitLight, unitParts, wallPieces,
-  type Arch, type Placed, type SceneUnitShape, type UnitPart,
+  ARCH_TRIM, archOf, cornerReach, GLASS, headingOf, hexInner, hexPoints, holeOf, holesOf, isWallType, M, MAX_UNIT_LIGHTS, openingOf, outlineSlabs, PANEL, panelGrid, placeFreeUnit, placeWallPiece, placeWallUnit, unitLight, unitParts, unitSpot, wallPieces,
+  type Arch, type Placed, type SceneUnitShape, type UnitPart, type UnitSpot,
 } from './geometry'
 import { makeLook, type Library, type Look, type Paint, type SceneBackdrop, type SceneFiles, type SceneShop, type SceneUnit } from './look'
 import { markReference } from './watermark'
@@ -66,9 +66,12 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   const controls = useRef<CameraControls>(null)
   const material = useMaterials()
   const pieces = useMemo(() => scenePieces(shop, unitTypes, library.props), [shop, unitTypes, library.props])
-  // Task D.20: the first lit units (wall units in wall order, then free units) cast real light.
-  const litKeys = useMemo(() => new Set([...shop.walls.flatMap((w, i) => w.units.map((u, j) => (u.litShelves ? `w${i}-${j}` : ''))), ...shop.freeUnits.map((u, j) => (u.litShelves ? `f${j}` : ''))]
-    .filter(Boolean).slice(0, MAX_UNIT_LIGHTS)), [shop.walls, shop.freeUnits])
+  // Task D.20: the first lit units (wall units in wall order, then free units) cast real light; task D.21: each top
+  // spotlight ("…s") takes one of the same lights, right after its unit's lit shelves.
+  const litKeys = useMemo(() => new Set([
+    ...shop.walls.flatMap((w, i) => w.units.flatMap((u, j) => [u.litShelves && `w${i}-${j}`, u.topSpotlight && `w${i}-${j}s`])),
+    ...shop.freeUnits.flatMap((u, j) => [u.litShelves && `f${j}`, u.topSpotlight && `f${j}s`]),
+  ].filter((k): k is string => !!k).slice(0, MAX_UNIT_LIGHTS)), [shop.walls, shop.freeUnits])
 
   const { minX, minY, maxX, maxY } = plan.bounds
   const span = Math.max(maxX - minX, maxY - minY, 3000) * M
@@ -119,7 +122,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
             const pillar = u.pillarAfterMm > 0 ? placeWallUnit(plan.points[i]!, plan.points[i + 1]!, u.fromLeftMm + u.widthMm, u.pillarAfterMm, u.depthMm) : null
             return (
               <group key={`w${i}-${j}`}>
-                <Unit unit={u} at={p} look={look} material={material} unitTypes={unitTypes} lit={litKeys.has(`w${i}-${j}`)} />
+                <Unit unit={u} at={p} look={look} material={material} unitTypes={unitTypes} lit={litKeys.has(`w${i}-${j}`)} spotLit={litKeys.has(`w${i}-${j}s`)} />
                 {pillar && (
                   <mesh geometry={CUBE} position={[pillar.x, (u.heightMm * M) / 2, pillar.z]} rotation={[0, pillar.rotationY, 0]}
                     scale={[u.pillarAfterMm * M, u.heightMm * M, u.depthMm * M]} material={material(look.paint('pillar', u.pillarColourId))} />
@@ -129,7 +132,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
           }),
         )}
         {shop.freeUnits.map((u, j) => (
-          <Unit key={`f${j}`} unit={u} at={placeFreeUnit(u.xMm, u.yMm, u.rotationDegrees)} look={look} material={material} unitTypes={unitTypes} lit={litKeys.has(`f${j}`)} />
+          <Unit key={`f${j}`} unit={u} at={placeFreeUnit(u.xMm, u.yMm, u.rotationDegrees)} look={look} material={material} unitTypes={unitTypes} lit={litKeys.has(`f${j}`)} spotLit={litKeys.has(`f${j}s`)} />
         ))}
         <PropInstances pieces={pieces} props={library.props} look={look} />
         {walking
@@ -170,7 +173,7 @@ export function UnitPreview({ unit, glass, library, themeId = null }: { unit: Sc
       </Environment>
       {/* Refits when the size changes; a blank or 0 size draws nothing until it is typed. */}
       <Bounds fit clip observe margin={1.15}>
-        {ok && <Unit unit={unit} at={{ x: 0, z: 0, rotationY: 0 }} look={look} material={material} unitTypes={types} lit />}
+        {ok && <Unit unit={unit} at={{ x: 0, z: 0, rotationY: 0 }} look={look} material={material} unitTypes={types} lit spotLit />}
       </Bounds>
       {/* 10 cm squares, a stronger line every metre, on the floor. */}
       <Grid infiniteGrid cellSize={0.1} sectionSize={1} cellColor={token('--line')} sectionColor={token('--line-strong')} fadeDistance={12} />
@@ -379,7 +382,7 @@ function WallFinish({ wall, a, b, topMm, paint }: { wall: SceneShop['walls'][num
   )
 }
 
-function Unit({ unit, at, look, material, unitTypes, lit = false }: {
+function Unit({ unit, at, look, material, unitTypes, lit = false, spotLit = false }: {
   unit: SceneUnit
   at: { x: number; z: number; rotationY: number }
   look: Look
@@ -387,11 +390,14 @@ function Unit({ unit, at, look, material, unitTypes, lit = false }: {
   unitTypes: UnitTypeOption[]
   /** Task D.20: casts its warm light on the props (only the first few lit units do). */
   lit?: boolean
+  /** Task D.21: its top spotlight casts real light (within the same limit). */
+  spotLit?: boolean
 }) {
   const glass = unitTypes.find((t) => t.id === unit.unitTypeId)?.glass ?? 'Front'
   const parts = useMemo(() => unitParts(unit, glass), [unit, glass])
   const arch = useMemo(() => archOf(unit, glass), [unit, glass])
   const light = lit ? unitLight(unit, glass) : null
+  const spot = useMemo(() => unitSpot(unit, glass), [unit, glass])
   const archMeshes = useArch(arch)
   const shapeMeshes = useShape(unit, glass)
   const slabs = useSlabs(unit, glass)
@@ -436,6 +442,7 @@ function Unit({ unit, at, look, material, unitTypes, lit = false }: {
         <mesh key={`s${k}`} geometry={sl.geometry} position={[0, sl.bottom * M, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={M} material={partMaterial(sl.part)} renderOrder={sl.part === 'glass' ? 1 : 0} />
       ))}
       {light && <pointLight position={light.position} distance={light.distance} decay={2} intensity={LIGHT_STRENGTH} color={LIGHT_COLOUR} />}
+      {spot && <TopSpot spot={spot} real={spotLit} />}
       {parts.map((p, k) => (
         <mesh key={k} geometry={CUBE} position={p.position} rotation={[p.tiltX ?? 0, 0, 0]} scale={p.size} material={partMaterial(p.part)} renderOrder={p.part === 'glass' ? 1 : 0} />
       ))}
@@ -446,6 +453,72 @@ function Unit({ unit, at, look, material, unitTypes, lit = false }: {
         </>
       )}
     </group>
+  )
+}
+
+const [DISC, BEAM_CONE, POOL_PLANE] = [new CylinderGeometry(1, 1, 1, 24), new ConeGeometry(1, 1, 32, 1, true), new PlaneGeometry(1, 1)]
+const SPOT_STRENGTH = 6
+
+/** A soft white fade on a small canvas: `draw` paints it; used as the pool's picture and the cone's see-through fade. */
+function fadeTexture(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void) {
+  const canvas = document.createElement('canvas')
+  ;[canvas.width, canvas.height] = [width, height]
+  draw(canvas.getContext('2d')!)
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  return texture
+}
+
+let spotLook: { pool: MeshBasicMaterial; beam: MeshBasicMaterial } | null = null
+/** Task D.21: the pool (a scallop: bright at the top, fading down and out) and the faint cone, made once on first use. */
+function spotMaterials() {
+  spotLook ??= {
+    pool: new MeshBasicMaterial({
+      map: fadeTexture(64, 128, (c) => {
+        c.scale(1, 2) // an upright oval
+        const g = c.createRadialGradient(32, 6, 0, 32, 6, 34)
+        g.addColorStop(0, 'rgba(255,236,200,1)')
+        g.addColorStop(0.35, 'rgba(255,214,150,0.55)')
+        g.addColorStop(1, 'rgba(255,200,130,0)')
+        c.fillStyle = g
+        c.fillRect(0, 0, 64, 64)
+      }),
+      transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false,
+    }),
+    beam: new MeshBasicMaterial({
+      color: new Color('#FFE2B0'),
+      alphaMap: fadeTexture(4, 64, (c) => {
+        const g = c.createLinearGradient(0, 0, 0, 64)
+        g.addColorStop(0, '#666')
+        g.addColorStop(1, '#000')
+        c.fillStyle = g
+        c.fillRect(0, 0, 4, 64)
+      }),
+      transparent: true, opacity: 0.35, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false,
+    }),
+  }
+  return spotLook
+}
+
+/** Task D.21: the lamp, the pool on the back panel and the faint cone; a real spotlight on the props when `real`. */
+function TopSpot({ spot, real }: { spot: UnitSpot; real: boolean }) {
+  const target = useMemo(() => new Object3D(), [])
+  const { pool, beam } = spotMaterials()
+  const [x, y, z] = spot.lamp
+  const tall = y - spot.floorY
+  return (
+    <>
+      <mesh geometry={DISC} position={[x * M, (y - 4) * M, z * M]} scale={[spot.lampRadius * M, 8 * M, spot.lampRadius * M]} material={LIGHT} />
+      <mesh geometry={BEAM_CONE} position={[x * M, (y - tall / 2) * M, z * M]} scale={[spot.coneRadius * M, tall * M, spot.coneRadius * M]} material={beam} renderOrder={2} />
+      <mesh geometry={POOL_PLANE} position={[0, spot.pool.y * M, spot.pool.z * M]} scale={[spot.pool.width * M, spot.pool.height * M, 1]} material={pool} renderOrder={2} />
+      {real && (
+        <>
+          <primitive object={target} position={[x * M, spot.floorY * M, (z + spot.pool.z) / 2 * M]} />
+          <spotLight position={[x * M, (y - 10) * M, z * M]} target={target} angle={Math.min(1.2, Math.atan((spot.coneRadius * 1.4) / Math.max(tall, 1)))}
+            penumbra={0.6} distance={tall * 2.5 * M} decay={2} intensity={SPOT_STRENGTH} color={LIGHT_COLOUR} />
+        </>
+      )}
+    </>
   )
 }
 

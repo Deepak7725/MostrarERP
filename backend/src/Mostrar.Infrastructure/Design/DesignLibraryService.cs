@@ -242,7 +242,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         var outline = !DesignLayout.IsWallType(unit.Glass) && shape != UnitTopShape.Flat;
         var typed = unit;
         DomainRules.Apply(() => typed.SetStart(shape, request.FromFloorMm));
-        DomainRules.Apply(() => typed.SetFittings(DesignLayout.IsWallType(typed.Glass) && request.MirrorBack, request.LitShelves, outline ? 0 : request.DrawerCount));
+        DomainRules.Apply(() => typed.SetFittings(DesignLayout.IsWallType(typed.Glass) && request.MirrorBack, request.LitShelves, outline ? 0 : request.DrawerCount, DesignLayout.IsWallType(typed.Glass) && request.TopSpotlight));
         DomainRules.Apply(() => typed.SetDeck(typed.Shape == UnitTopShape.Hexagon || outline ? DeckStyle.Flat : Enum.Parse<DeckStyle>(request.DeckStyle), request.DeckSteps, request.DeckRiseMm));
         DomainRules.Apply(() => typed.SetArms(request.Arm1DepthMm, request.Arm2DepthMm, Enum.Parse<CornerSide>(request.CornerSide))); // task D.17
 
@@ -573,7 +573,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
     private static UnitTypeDto ToDto(UnitType u) => new(
         u.Id, u.Name, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.PlanColour, u.IsActive, u.Version, u.Glass.ToString(), u.Shape.ToString(), u.FromFloorMm,
         u.MirrorBack, u.LitShelves, u.DrawerCount, u.DeckStyle.ToString(), u.DeckSteps, u.DeckRiseMm,
-        u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString());
+        u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString(), u.TopSpotlight);
 
     /// <summary>Palette colours picked anywhere in a shop design: shop surfaces, wall finishes and unit finishes (task D.4).</summary>
     private async Task<HashSet<long>> DesignColourIdsAsync(CancellationToken cancellationToken)

@@ -1448,6 +1448,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("TopShape")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("TopSpotlight")
+                        .HasColumnType("boolean");
+
                     b.Property<long>("UnitTypeId")
                         .HasColumnType("bigint");
 
@@ -1668,6 +1671,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("TopSpotlight")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");

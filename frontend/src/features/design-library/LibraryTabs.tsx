@@ -128,6 +128,7 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
       fromFloorMm: unit?.fromFloorMm != null ? String(unit.fromFloorMm) : '',
       mirrorBack: unit?.mirrorBack ?? false,
       litShelves: unit?.litShelves ?? false,
+      topSpotlight: unit?.topSpotlight ?? false,
       drawerCount: unit?.drawerCount ?? 0,
       deckStyle: unit?.deckStyle ?? 'Flat',
       deckSteps: unit?.deckSteps ?? DEFAULT_DECK_STEPS,
@@ -169,6 +170,7 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
         fromFloorMm: v.onWall ? Number(v.fromFloorMm) : null,
         mirrorBack: isWallType(v.glass) && v.mirrorBack,
         litShelves: v.litShelves,
+        topSpotlight: isWallType(v.glass) && v.topSpotlight,
         drawerCount: v.drawerCount,
         deckStyle: v.shape === 'Hexagon' && isWallType(v.glass) ? 'Flat' : v.deckStyle,
         deckSteps: v.deckSteps,
@@ -240,6 +242,7 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
             drawerError={e.drawerCount?.message}
             mirror={isWallType(values.glass) ? form.register('mirrorBack') : null}
             lit={form.register('litShelves')}
+            spotlight={isWallType(values.glass) ? form.register('topSpotlight') : null}
           />
           {!(values.shape === 'Hexagon' && isWallType(values.glass)) && !outline && (
             <DeckFields

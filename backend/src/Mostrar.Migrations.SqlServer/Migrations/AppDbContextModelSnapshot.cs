@@ -1448,6 +1448,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<int>("TopShape")
                         .HasColumnType("int");
 
+                    b.Property<bool>("TopSpotlight")
+                        .HasColumnType("bit");
+
                     b.Property<long>("UnitTypeId")
                         .HasColumnType("bigint");
 
@@ -1668,6 +1671,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("TopSpotlight")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("datetime2");

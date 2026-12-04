@@ -91,6 +91,8 @@ export interface ShopUnit {
   /** Task D.14: a mirror instead of the backdrop (wall-type units only), warm-white strips under the shelves, drawers on the base. */
   mirrorBack: boolean
   litShelves: boolean
+  /** Task D.21: one spotlight in the top of the opening (wall-type units only). */
+  topSpotlight: boolean
   drawerCount: number
   /** Task D.15: flat, tilted or stepped deck; steps 2–4; the back this many mm higher. */
   deckStyle: DeckStyle
@@ -124,6 +126,8 @@ export interface UnitTypeOption {
   /** Task D.14: a mirror instead of the backdrop (wall-type units only), warm-white strips under the shelves, drawers on the base. */
   mirrorBack: boolean
   litShelves: boolean
+  /** Task D.21: one spotlight in the top of the opening (wall-type units only). */
+  topSpotlight: boolean
   drawerCount: number
   /** Task D.15: flat, tilted or stepped deck; steps 2–4; the back this many mm higher. */
   deckStyle: DeckStyle

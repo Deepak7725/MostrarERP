@@ -247,11 +247,12 @@ public class ShopDesignsTests(DatabasesFixture databases)
 
         // Task D.14: mirror back, lit shelves and drawers are kept; a counter has no back to mirror; drawers need 0-6 and a base.
         var fitted = Save(created).Walls.ToList();
-        fitted[0] = fitted[0] with { Units = [.. fitted[0].Units!.Select((u, i) => i == 0 ? u with { MirrorBack = true, LitShelves = true, DrawerCount = 3 } : u)] };
+        fitted[0] = fitted[0] with { Units = [.. fitted[0].Units!.Select((u, i) => i == 0 ? u with { MirrorBack = true, LitShelves = true, DrawerCount = 3, TopSpotlight = true } : u)] };
         saved = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}",
-            Save(created) with { Walls = fitted, FreeUnits = [Save(created).FreeUnits![0] with { MirrorBack = true, LitShelves = true, DrawerCount = 2 }] });
+            Save(created) with { Walls = fitted, FreeUnits = [Save(created).FreeUnits![0] with { MirrorBack = true, LitShelves = true, DrawerCount = 2, TopSpotlight = true }] });
         Assert.Equal((true, true, 3), (saved.Walls[0].Units[0].MirrorBack, saved.Walls[0].Units[0].LitShelves, saved.Walls[0].Units[0].DrawerCount));
         Assert.Equal((false, true, 2), (saved.FreeUnits[0].MirrorBack, saved.FreeUnits[0].LitShelves, saved.FreeUnits[0].DrawerCount));
+        Assert.Equal((true, false, false), (saved.Walls[0].Units[0].TopSpotlight, saved.FreeUnits[0].TopSpotlight, saved.Walls[0].Units[1].TopSpotlight)); // task D.21: wall units only
         Assert.Equal((false, false, 0), (saved.Walls[0].Units[1].MirrorBack, saved.Walls[0].Units[1].LitShelves, saved.Walls[0].Units[1].DrawerCount));
         created = saved;
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
@@ -319,7 +320,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         Assert.DoesNotContain(revB.Walls[0].Units[0].Id, edited.Walls[0].Units.Select(u => u.Id));
         Assert.Equal(("C12", 345, 2), (revB.FreeUnits[0].Code, revB.FreeUnits[0].RotationDegrees, revB.FreeUnits[0].BoardCount));
         Assert.Equal("RoundArch", revB.Walls[0].Units[0].TopShape);
-        Assert.Equal((true, true, 3), (revB.Walls[0].Units[0].MirrorBack, revB.Walls[0].Units[0].LitShelves, revB.Walls[0].Units[0].DrawerCount));
+        Assert.Equal((true, true, 3, true), (revB.Walls[0].Units[0].MirrorBack, revB.Walls[0].Units[0].LitShelves, revB.Walls[0].Units[0].DrawerCount, revB.Walls[0].Units[0].TopSpotlight));
         Assert.Equal(("Stepped", 4, 200), (revB.Walls[0].Units[0].DeckStyle, revB.Walls[0].Units[0].DeckSteps, revB.Walls[0].Units[0].DeckRiseMm));
         Assert.Equal(("LShape", 600, 500, "Right"), (revB.FreeUnits[0].TopShape, revB.FreeUnits[0].Arm1DepthMm, revB.FreeUnits[0].Arm2DepthMm, revB.FreeUnits[0].CornerSide)); // task D.17
 
@@ -332,13 +333,13 @@ public class ShopDesignsTests(DatabasesFixture databases)
         // Task D.14: a unit type keeps the fittings new units start with; a counter type has no back to mirror.
         var fittedType = await SendAsync<UnitTypeDto>(owner, HttpMethod.Put, $"/api/design/unit-types/{showcase.Id}", new SaveUnitTypeRequest(
             showcase.Name, showcase.WidthMm, showcase.HeightMm, showcase.DepthMm, showcase.BaseHeightMm, showcase.GlassHeightMm, showcase.ShelfHeights, showcase.PlanColour, true, showcase.Version,
-            MirrorBack: true, LitShelves: true, DrawerCount: 4, DeckStyle: "Tilted", DeckRiseMm: 90));
-        Assert.Equal((true, true, 4), (fittedType.MirrorBack, fittedType.LitShelves, fittedType.DrawerCount));
+            MirrorBack: true, LitShelves: true, DrawerCount: 4, DeckStyle: "Tilted", DeckRiseMm: 90, TopSpotlight: true));
+        Assert.Equal((true, true, 4, true), (fittedType.MirrorBack, fittedType.LitShelves, fittedType.DrawerCount, fittedType.TopSpotlight));
         Assert.Equal(("Tilted", 3, 90), (fittedType.DeckStyle, fittedType.DeckSteps, fittedType.DeckRiseMm));
         var plainCounter = await SendAsync<UnitTypeDto>(owner, HttpMethod.Put, $"/api/design/unit-types/{counter.Id}", new SaveUnitTypeRequest(
             counter.Name, counter.WidthMm, counter.HeightMm, counter.DepthMm, counter.BaseHeightMm, counter.GlassHeightMm, counter.ShelfHeights, counter.PlanColour, true, counter.Version,
-            MirrorBack: true, DrawerCount: 2));
-        Assert.Equal((false, 2), (plainCounter.MirrorBack, plainCounter.DrawerCount));
+            MirrorBack: true, DrawerCount: 2, TopSpotlight: true));
+        Assert.Equal((false, 2, false), (plainCounter.MirrorBack, plainCounter.DrawerCount, plainCounter.TopSpotlight));
         counter = plainCounter;
 
         // Task D.17: a counter type keeps the arms a new L starts with; an L's arm 1 must be shallower than its depth.
@@ -977,7 +978,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
             u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
             u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId,
             [.. u.Placements.Select(p => new SaveShopPlacementRequest(p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions, p.BodyColourId, p.MetalColourId))],
-            u.TopShape) with { MirrorBack = u.MirrorBack, LitShelves = u.LitShelves, DrawerCount = u.DrawerCount, DeckStyle = u.DeckStyle, DeckSteps = u.DeckSteps, DeckRiseMm = u.DeckRiseMm,
+            u.TopShape) with { MirrorBack = u.MirrorBack, LitShelves = u.LitShelves, DrawerCount = u.DrawerCount, TopSpotlight = u.TopSpotlight, DeckStyle = u.DeckStyle, DeckSteps = u.DeckSteps, DeckRiseMm = u.DeckRiseMm,
                 Arm1DepthMm = u.Arm1DepthMm, Arm2DepthMm = u.Arm2DepthMm, CornerSide = u.CornerSide };
 
     private static SaveShopWallRequest Wall(long? id, string name, int length, params SaveShopOpeningRequest[] openings) =>

@@ -612,6 +612,9 @@ public class ShopUnit : CompanyEntity
     /// <summary>Task D.14: a warm-white strip under each shelf and along the top of the opening.</summary>
     public bool LitShelves { get; private set; }
 
+    /// <summary>Task D.21: one spotlight in the middle of the top of the opening, shining down on the back panel (wall units only).</summary>
+    public bool TopSpotlight { get; private set; }
+
     /// <summary>Task D.14: drawers in one row across the base (0 = none).</summary>
     public int DrawerCount { get; private set; }
 
@@ -713,8 +716,8 @@ public class ShopUnit : CompanyEntity
         TopShape = Enum.IsDefined(shape) ? shape : throw new ArgumentException("Choose the shape.", nameof(shape));
 
     /// <summary>Task D.14; call after <see cref="Set"/> (drawers need the base height).</summary>
-    public void SetFittings(bool mirrorBack, bool litShelves, int drawerCount) =>
-        (MirrorBack, LitShelves, DrawerCount) = (mirrorBack, litShelves, DesignRules.Drawers(drawerCount, BaseHeightMm, nameof(drawerCount)));
+    public void SetFittings(bool mirrorBack, bool litShelves, int drawerCount, bool topSpotlight = false) =>
+        (MirrorBack, LitShelves, DrawerCount, TopSpotlight) = (mirrorBack, litShelves, DesignRules.Drawers(drawerCount, BaseHeightMm, nameof(drawerCount)), topSpotlight);
 
     /// <summary>Hang a wall unit on the wall (task D.11); null = it stands on the floor. Free-standing units always stand.</summary>
     public void SetFromFloor(int? fromFloorMm)
@@ -752,7 +755,7 @@ public class ShopUnit : CompanyEntity
         copy.Set(SortOrder, UnitTypeId, Name, Code, WidthMm, HeightMm, DepthMm, BaseHeightMm, GlassHeightMm, Shelves, PillarAfterMm, BoardCount, BoardLengthMm, BoardWidthMm);
         copy.SetFinishes(Finishes);
         copy.SetTopShape(TopShape);
-        copy.SetFittings(MirrorBack, LitShelves, DrawerCount);
+        copy.SetFittings(MirrorBack, LitShelves, DrawerCount, TopSpotlight);
         copy.SetDeck(DeckStyle, DeckSteps, DeckRiseMm);
         copy.SetArms(Arm1DepthMm, Arm2DepthMm, CornerSide);
         if (shopWallId is { } wallId)

@@ -951,7 +951,7 @@ Press the **eye** button on any row to see it in 3D before you use it. Shapes (c
 
 ![Concept floor in 3D](images/design-13-concept-floor-3d.jpg)
 
-**Drawers, Lit shelves and Mirror back** at the bottom of the unit type box give the starting values for new units of that type (see chapter 18, *Mirror back, lit shelves and drawers*). Changing them later does not change units already in designs.
+**Drawers, Lit shelves, Mirror back and Top spotlight** at the bottom of the unit type box give the starting values for new units of that type (see chapter 18, *Mirror back, lit shelves, top spotlight and drawers*). Mirror back and Top spotlight show only for wall-type units (glass Front or No glass). Changing them later does not change units already in designs.
 
 ![Drawers, Lit shelves and Mirror back in the unit type box (phone)](images/design-14-unit-type-phone.jpg)
 
@@ -1128,7 +1128,7 @@ The **Look** card (under *Shop* when you edit a design) sets how the shop looks 
 
 ![Backdrop and finishes of one unit](images/site-designs-10-finishes.jpg)
 
-**Mirror back, lit shelves and drawers.** Three more boxes in the unit box (pencil on a unit):
+**Mirror back, lit shelves, top spotlight and drawers.** Four more boxes in the unit box (pencil on a unit):
 
 - **Drawers** (None to 6): drawer fronts with lines and handles on the unit's base. They need a base of 150 mm or more.
 - **Lit shelves**: a thin warm glowing strip along the front of each shelf and under the top of the opening (under the lid on a counter). In 3D, Walk and the shared 3D link the unit also gives off a real warm light, so the props on its shelves light up. To keep the 3D quick on an iPad, only the first 16 lit units in a design give off light (wall units in wall order, then free-standing units); the rest still show their glowing strips. There are no shadows.
@@ -1139,6 +1139,11 @@ The **Look** card (under *Shop* when you edit a design) sets how the shop looks 
 
 ![Lit units in 3D on a phone, dark mode](images/design-20-3d-phone-dark.jpg)
 - **Mirror back**: the back panel looks like a silver mirror instead of the backdrop (a shiny look, not a true reflection). Counters and towers have no back panel, so they do not show this box.
+- **Top spotlight** (wall showcases, niches and boxes on the wall): one small round lamp in the middle of the top of the opening, shining down. In 3D, Walk and the shared 3D link you see the lamp, a bright pool of light on the back panel and a faint cone of light, and the lamp lights the props from above. On an arch, circle, pill or hexagon the lamp sits at the top of the shape. Each spotlight is one of the same **16 lights** as Lit shelves (a unit with both uses two); past 16 the lamp, pool and cone still show, but they light nothing. Counters and towers do not show this box. In the **Design library**, a unit type can start with it ticked (for example the Niche type).
+
+![Top spotlight tick in the unit box (phone, dark mode)](images/design-21-spotlight-tick.jpg)
+
+![Niches with top spotlights in Walk: lamp, pool on the back panel and the cone, on flat, circle, pill and hexagon niches](images/design-21-spotlights-walk.jpg)
 
 The unit type (Design library → Unit types) gives the starting values; each unit can change them. They show in 3D, Walk, Elevation, the live unit picture and the wall elevation PDF. The 2D plan and the quotation do not change.
 

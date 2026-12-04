@@ -415,7 +415,7 @@ internal sealed class ShopDesignService(
             });
             unit.SetTopShape(shape);
             DomainRules.Apply(() => unit.SetFromFloor(counter ? null : r.FromFloorMm)); // counters stand on the floor, with no back to mirror
-            DomainRules.Apply(() => unit.SetFittings(!counter && r.MirrorBack, r.LitShelves, outline ? 0 : r.DrawerCount)); // no drawers on a curved front
+            DomainRules.Apply(() => unit.SetFittings(!counter && r.MirrorBack, r.LitShelves, outline ? 0 : r.DrawerCount, !counter && r.TopSpotlight)); // no drawers on a curved front; spotlights in wall units only
             DomainRules.Apply(() => unit.SetDeck(shape == UnitTopShape.Hexagon || outline ? DeckStyle.Flat : Enum.Parse<DeckStyle>(r.DeckStyle), r.DeckSteps, r.DeckRiseMm));
             DomainRules.Apply(() => unit.SetArms(r.Arm1DepthMm, r.Arm2DepthMm, Enum.Parse<CornerSide>(r.CornerSide))); // task D.17: an L counter's arms
             var had = unit.Finishes;
@@ -501,7 +501,7 @@ internal sealed class ShopDesignService(
         [.. placements[u.Id].OrderBy(p => p.SortOrder).Select(p => new ShopPlacementDto(
             p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.PositionList?.Select(x => new PiecePositionDto(x.X, x.Z)).ToList(), p.BodyColourId, p.MetalColourId))],
         u.TopShape.ToString(), u.FromFloorMm, u.MirrorBack, u.LitShelves, u.DrawerCount, u.DeckStyle.ToString(), u.DeckSteps, u.DeckRiseMm,
-        u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString());
+        u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString(), u.TopSpotlight);
 
     /// <summary>Theme, shop surfaces and wall thickness from the request (a blank thickness keeps the current one).</summary>
     private static void ApplyLook(ShopDesign design, SaveShopDesignRequest r, LookRules look)

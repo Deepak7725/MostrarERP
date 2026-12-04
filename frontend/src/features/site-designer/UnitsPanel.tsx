@@ -402,6 +402,7 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
             drawerError={errors?.drawerCount?.message}
             mirror={wallType ? form.register(`${p}.mirrorBack`) : null}
             lit={form.register(`${p}.litShelves`)}
+            spotlight={wallType ? form.register(`${p}.topSpotlight`) : null}
           />
           {!(unit?.topShape === 'Hexagon' && wallType) && !outline && (
             <DeckFields

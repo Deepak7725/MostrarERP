@@ -368,6 +368,9 @@ public class UnitType : CompanyEntity
 
     public bool LitShelves { get; private set; }
 
+    /// <summary>Task D.21: new units start with a top spotlight (see <see cref="ShopUnit.TopSpotlight"/>).</summary>
+    public bool TopSpotlight { get; private set; }
+
     public int DrawerCount { get; private set; }
 
     /// <summary>Task D.15: the deck a new unit of this type starts with (see <see cref="ShopUnit.DeckStyle"/>).</summary>
@@ -424,8 +427,8 @@ public class UnitType : CompanyEntity
     }
 
     /// <summary>Task D.14; call after <see cref="Update"/> (drawers need the base height).</summary>
-    public void SetFittings(bool mirrorBack, bool litShelves, int drawerCount) =>
-        (MirrorBack, LitShelves, DrawerCount) = (mirrorBack, litShelves, DesignRules.Drawers(drawerCount, BaseHeightMm, nameof(drawerCount)));
+    public void SetFittings(bool mirrorBack, bool litShelves, int drawerCount, bool topSpotlight = false) =>
+        (MirrorBack, LitShelves, DrawerCount, TopSpotlight) = (mirrorBack, litShelves, DesignRules.Drawers(drawerCount, BaseHeightMm, nameof(drawerCount)), topSpotlight);
 
     /// <summary>Task D.15; call after <see cref="Update"/> (the rise must stay below the top).</summary>
     public void SetDeck(DeckStyle style, int steps, int riseMm)

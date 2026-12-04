@@ -8,11 +8,13 @@ import { CORNER_SIDES, DECK_STYLES, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_STEPS,
  * Site designer's unit box. `mirror` is null for counters and towers (they have no back panel); `drawers` null for a
  * round, oval or hexagon counter (task D.16: no drawers on a curved front).
  */
-export function FittingFields({ drawers, drawerError, lit, mirror }: {
+export function FittingFields({ drawers, drawerError, lit, mirror, spotlight }: {
   drawers: UseFormRegisterReturn | null
   drawerError?: string
   lit: UseFormRegisterReturn
   mirror: UseFormRegisterReturn | null
+  /** Task D.21: wall-type units only. */
+  spotlight: UseFormRegisterReturn | null
 }) {
   return (
     <>
@@ -25,6 +27,7 @@ export function FittingFields({ drawers, drawerError, lit, mirror }: {
       )}
       <Checkbox label="Lit shelves" {...lit} />
       {mirror && <Checkbox label="Mirror back" {...mirror} />}
+      {spotlight && <Checkbox label="Top spotlight" {...spotlight} />}
     </>
   )
 }

@@ -52,6 +52,7 @@ export const unitTypeSchema = z
     /** Task D.14: what a new unit starts with. */
     mirrorBack: z.boolean(),
     litShelves: z.boolean(),
+    topSpotlight: z.boolean(),
     drawerCount: z.number().int().min(0).max(MAX_DRAWERS),
     /** Task D.15: the deck a new unit starts with. */
     deckStyle: z.enum(DECK_STYLES),
