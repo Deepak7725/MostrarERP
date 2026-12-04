@@ -425,21 +425,15 @@ public class ShopDesignsTests(DatabasesFixture databases)
         again[0] = again[0] with { Units = [ToSave(kept.Walls[0].Units[0]) with { ShelfColourId = cabinet }] };
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(kept) with { Walls = again }), "walls[0].units[0].shelfColourId");
 
-        // Task D.18: false ceiling, cove light, pendants and a fluted stretch are saved; a stretch past the wall end is refused.
+        // Task D.18: a fluted stretch is saved; a stretch past the wall end is refused (D.20 dropped the ceiling features).
         var finished = Save(kept).Walls.ToList();
         finished[1] = finished[1] with { PanelStyle = "Fluted", PanelFromLeftMm = 500, PanelWidthMm = 3000, PanelSizeMm = 50 };
-        kept = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}", Save(kept) with
-        {
-            Walls = finished, CeilingDropMm = 300, CeilingBandMm = 800, CoveLight = true, PendantDropMm = 900, Pendants = [new(1000, 1500), new(-200, 2500)],
-        });
-        Assert.Equal((300, 800, true, 900, 2), (kept.CeilingDropMm, kept.CeilingBandMm, kept.CoveLight, kept.PendantDropMm, kept.Pendants!.Count));
-        Assert.Equal(new ShopPointDto(-200, 2500), kept.Pendants[1]);
+        kept = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}", Save(kept) with { Walls = finished });
         Assert.Equal(("Fluted", 500, 3000, 50), (kept.Walls[1].PanelStyle, kept.Walls[1].PanelFromLeftMm, kept.Walls[1].PanelWidthMm, kept.Walls[1].PanelSizeMm));
         Assert.Equal("None", kept.Walls[0].PanelStyle);
         var tooLong = Save(kept).Walls.ToList();
         tooLong[1] = tooLong[1] with { PanelWidthMm = 3600 };
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(kept) with { Walls = tooLong }), "walls[1].panelWidthMm");
-        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(kept) with { CeilingDropMm = 0 }), "coveLight");
 
         // Task D.19: tile checks, border and inlay need the second floor colour; saved and copied.
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(kept) with { FloorBorderMm = 300 }), "floorAccentColourId");
@@ -454,7 +448,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{created.Id}/new-revision", new ShopDesignActionRequest(kept.Version));
         Assert.Equal((theme.Id, floor, wall, 115, (long?)wall, (long?)cabinet), (revB.ThemeId, revB.FloorColourId, revB.WallColourId, revB.WallThicknessMm, revB.Walls[0].ColourId, revB.Walls[0].Units[0].CabinetColourId));
         Assert.Equal((600, 300, 1800, (long?)floor), (revB.FloorTileMm, revB.FloorBorderMm, revB.FloorInlayMm, revB.FloorAccentColourId));
-        Assert.Equal((300, 800, true, 2, "Fluted", 3000), (revB.CeilingDropMm, revB.CeilingBandMm, revB.CoveLight, revB.Pendants!.Count, revB.Walls[1].PanelStyle, revB.Walls[1].PanelWidthMm));
+        Assert.Equal(("Fluted", 3000), (revB.Walls[1].PanelStyle, revB.Walls[1].PanelWidthMm));
 
         // Library rows a design uses cannot be deleted.
         foreach (var path in new[] { $"/api/design/themes/{theme.Id}", $"/api/design/colours/{floor}" })
@@ -997,7 +991,6 @@ public class ShopDesignsTests(DatabasesFixture databases)
             d.Version,
             [.. d.FreeUnits.Select(ToSave)],
             d.ThemeId, d.FloorColourId, d.CeilingColourId, d.WallColourId, d.WallThicknessMm,
-            d.CeilingDropMm, d.CeilingBandMm, d.CoveLight, d.PendantDropMm, d.Pendants,
             d.FloorTileMm, d.FloorBorderMm, d.FloorInlayMm, d.FloorAccentColourId);
 
     private static async Task<LeadDto> LeadAsync(HttpClient client, string name, string mobile)

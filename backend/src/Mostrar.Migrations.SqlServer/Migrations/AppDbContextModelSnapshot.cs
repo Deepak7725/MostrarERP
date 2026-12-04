@@ -1057,20 +1057,11 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<long?>("BranchId")
                         .HasColumnType("bigint");
 
-                    b.Property<int>("CeilingBandMm")
-                        .HasColumnType("int");
-
                     b.Property<long?>("CeilingColourId")
                         .HasColumnType("bigint");
 
-                    b.Property<int>("CeilingDropMm")
-                        .HasColumnType("int");
-
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
-
-                    b.Property<bool>("CoveLight")
-                        .HasColumnType("bit");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
@@ -1121,14 +1112,6 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
-
-                    b.Property<int>("PendantDropMm")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Pendants")
-                        .IsRequired()
-                        .HasMaxLength(700)
-                        .HasColumnType("nvarchar(700)");
 
                     b.Property<string>("Revision")
                         .IsRequired()

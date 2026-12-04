@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bounds, CameraControls, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei'
-import { BackSide, BoxGeometry, CanvasTexture, Color, DoubleSide, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, MeshStandardMaterial, NearestFilter, Path, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, Texture, TextureLoader, Vector2 } from 'three'
+import { BackSide, BoxGeometry, CanvasTexture, Color, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, MeshStandardMaterial, NearestFilter, Path, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2 } from 'three'
 import type { GlassStyle } from '../../design-library/designLibraryApi'
 import { House, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
@@ -9,7 +9,7 @@ import { lookOf } from '../../design-library/propLook'
 import { floorPattern, tracePlan, type Point } from '../plan/plan'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import {
-  ARCH_TRIM, archOf, cornerReach, GLASS, headingOf, hexInner, hexPoints, holeOf, holesOf, insetCorners, isWallType, M, openingOf, outlineSlabs, PANEL, panelGrid, placeFreeUnit, placeWallPiece, placeWallUnit, unitParts, wallPieces,
+  ARCH_TRIM, archOf, cornerReach, GLASS, headingOf, hexInner, hexPoints, holeOf, holesOf, isWallType, M, MAX_UNIT_LIGHTS, openingOf, outlineSlabs, PANEL, panelGrid, placeFreeUnit, placeWallPiece, placeWallUnit, unitLight, unitParts, wallPieces,
   type Arch, type Placed, type SceneUnitShape, type UnitPart,
 } from './geometry'
 import { makeLook, type Library, type Look, type Paint, type SceneBackdrop, type SceneFiles, type SceneShop, type SceneUnit } from './look'
@@ -50,15 +50,9 @@ const CUBE = new BoxGeometry(1, 1, 1)
 /** Task D.14: one shared mirror (a shiny silver that picks up the room's light, not a true reflection) and one warm-white light strip. */
 const MIRROR = new MeshStandardMaterial({ color: new Color('#F2F5F7'), metalness: 1, roughness: 0.02 })
 const LIGHT = new MeshStandardMaterial({ color: new Color('#FFD27A'), emissive: new Color('#FFB547'), emissiveIntensity: 1.2, toneMapped: false })
+/** Task D.20: a lit unit's warm light on its props (the same warm white as the strips). */
+const [LIGHT_COLOUR, LIGHT_STRENGTH] = ['#FFC477', 4]
 const GAP = new MeshStandardMaterial({ color: new Color('#2A2622'), roughness: 0.9 })
-/** Task D.18: pendant shades (brass, seen from inside too), their bulbs and cords; one dome and one ball shared by all. */
-const BRASS = new MeshStandardMaterial({ color: new Color('#B8893B'), metalness: 0.9, roughness: 0.3, side: DoubleSide })
-const CORD = new MeshStandardMaterial({ color: new Color('#2A2622'), roughness: 0.8 })
-const DOME = new SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2)
-const BALL = new SphereGeometry(1, 16, 12)
-/** Pendant shade radius and height, cove strip width and thickness (mm). */
-const [SHADE, COVE] = [160, 40]
-
 /** A design token's colour (the background follows light and dark mode). */
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
@@ -72,6 +66,9 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   const controls = useRef<CameraControls>(null)
   const material = useMaterials()
   const pieces = useMemo(() => scenePieces(shop, unitTypes, library.props), [shop, unitTypes, library.props])
+  // Task D.20: the first lit units (wall units in wall order, then free units) cast real light.
+  const litKeys = useMemo(() => new Set([...shop.walls.flatMap((w, i) => w.units.map((u, j) => (u.litShelves ? `w${i}-${j}` : ''))), ...shop.freeUnits.map((u, j) => (u.litShelves ? `f${j}` : ''))]
+    .filter(Boolean).slice(0, MAX_UNIT_LIGHTS)), [shop.walls, shop.freeUnits])
 
   const { minX, minY, maxX, maxY } = plan.bounds
   const span = Math.max(maxX - minX, maxY - minY, 3000) * M
@@ -116,14 +113,13 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
         <Floor shop={shop} look={look} material={material} />
         {walking && <Floor shop={shop} look={look} material={material} ceiling />}
         <Walls shop={shop} look={look} material={material} cut={!walking} />
-        <Pendants shop={shop} />
         {shop.walls.map((w, i) =>
           w.units.map((u, j) => {
             const p = placeWallUnit(plan.points[i]!, plan.points[i + 1]!, u.fromLeftMm, u.widthMm, u.depthMm)
             const pillar = u.pillarAfterMm > 0 ? placeWallUnit(plan.points[i]!, plan.points[i + 1]!, u.fromLeftMm + u.widthMm, u.pillarAfterMm, u.depthMm) : null
             return (
               <group key={`w${i}-${j}`}>
-                <Unit unit={u} at={p} look={look} material={material} unitTypes={unitTypes} />
+                <Unit unit={u} at={p} look={look} material={material} unitTypes={unitTypes} lit={litKeys.has(`w${i}-${j}`)} />
                 {pillar && (
                   <mesh geometry={CUBE} position={[pillar.x, (u.heightMm * M) / 2, pillar.z]} rotation={[0, pillar.rotationY, 0]}
                     scale={[u.pillarAfterMm * M, u.heightMm * M, u.depthMm * M]} material={material(look.paint('pillar', u.pillarColourId))} />
@@ -133,7 +129,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
           }),
         )}
         {shop.freeUnits.map((u, j) => (
-          <Unit key={`f${j}`} unit={u} at={placeFreeUnit(u.xMm, u.yMm, u.rotationDegrees)} look={look} material={material} unitTypes={unitTypes} />
+          <Unit key={`f${j}`} unit={u} at={placeFreeUnit(u.xMm, u.yMm, u.rotationDegrees)} look={look} material={material} unitTypes={unitTypes} lit={litKeys.has(`f${j}`)} />
         ))}
         <PropInstances pieces={pieces} props={library.props} look={look} />
         {walking
@@ -174,7 +170,7 @@ export function UnitPreview({ unit, glass, library, themeId = null }: { unit: Sc
       </Environment>
       {/* Refits when the size changes; a blank or 0 size draws nothing until it is typed. */}
       <Bounds fit clip observe margin={1.15}>
-        {ok && <Unit unit={unit} at={{ x: 0, z: 0, rotationY: 0 }} look={look} material={material} unitTypes={types} />}
+        {ok && <Unit unit={unit} at={{ x: 0, z: 0, rotationY: 0 }} look={look} material={material} unitTypes={types} lit />}
       </Bounds>
       {/* 10 cm squares, a stronger line every metre, on the floor. */}
       <Grid infiniteGrid cellSize={0.1} sectionSize={1} cellColor={token('--line')} sectionColor={token('--line-strong')} fadeDistance={12} />
@@ -303,9 +299,6 @@ function Walls({ shop, look, material, cut }: { shop: SceneShop; look: Look; mat
   const plan = tracePlan(shop.walls)
   const T = shop.wallThicknessMm
   const groups = useRef<(Group | null)[]>([])
-  const bands = useRef<(Group | null)[]>([])
-  const ceilingMm = Math.max(0, ...shop.walls.map((w) => w.heightMm))
-  const drop = shop.ceilingDropMm ?? 0
   const walls = shop.walls.map((w, i) => {
     const [a, b] = [plan.points[i]!, plan.points[i + 1]!]
     const prev = shop.walls[(i - 1 + shop.walls.length) % shop.walls.length]!
@@ -328,8 +321,6 @@ function Walls({ shop, look, material, cut }: { shop: SceneShop; look: Look; mat
       if (!g) return
       const facing = cut && (camera.position.x - w.mid.x) * w.out.x + (camera.position.z - w.mid.z) * w.out.z > 0
       g.scale.y = facing && w.wall.heightMm > CUT_MM ? CUT_MM / w.wall.heightMm : 1
-      const band = bands.current[i]
-      if (band) band.visible = !facing // the dollhouse keeps its open side open
     })
   })
 
@@ -342,36 +333,11 @@ function Walls({ shop, look, material, cut }: { shop: SceneShop; look: Look; mat
           {[...w.pieces, ...w.pillars].map((p, k) => (
             <mesh key={k} geometry={CUBE} position={p.position} rotation={[0, p.rotationY, 0]} scale={p.size} material={paint} />
           ))}
-          <WallFinish wall={w.wall} a={a} b={b} topMm={drop > 0 ? Math.min(w.wall.heightMm, ceilingMm - drop) : w.wall.heightMm} paint={paint} />
+          <WallFinish wall={w.wall} a={a} b={b} topMm={w.wall.heightMm} paint={paint} />
         </group>
-        {drop > 0 && (
-          <group ref={(g) => void (bands.current[i] = g)}>
-            <CeilingStrip shop={shop} index={i} fromMm={0} toMm={shop.ceilingBandMm ?? 600} bottomMm={ceilingMm - drop} heightMm={drop} material={material(look.paint('ceiling', shop.ceilingColourId))} />
-            {shop.coveLight && <CeilingStrip shop={shop} index={i} fromMm={(shop.ceilingBandMm ?? 600) - COVE} toMm={shop.ceilingBandMm ?? 600} bottomMm={ceilingMm - drop - COVE / 2} heightMm={COVE / 2} material={LIGHT} />}
-          </group>
-        )}
       </group>
     )
   })
-}
-
-/**
- * Task D.18: one wall's piece of a band round the room, `fromMm` to `toMm` in from the wall (mitred at the corners), as a
- * slab from `bottomMm` up by `heightMm`: the false ceiling, or the cove light's glowing strip under its inner edge.
- */
-function CeilingStrip({ shop, index: i, fromMm, toMm, bottomMm, heightMm, material }: {
-  shop: SceneShop; index: number; fromMm: number; toMm: number; bottomMm: number; heightMm: number; material: Material
-}) {
-  const key = `${JSON.stringify(shop.walls.map((w) => [w.lengthMm, w.cornerDegrees]))}|${i}|${fromMm}|${toMm}|${heightMm}`
-  const geometry = useMemo(() => {
-    const plan = tracePlan(shop.walls)
-    const [outer, inner] = [insetCorners(plan.points, plan.closes, fromMm), insetCorners(plan.points, plan.closes, toMm)]
-    const quad = [outer[i]!, outer[i + 1]!, inner[i + 1]!, inner[i]!]
-    return new ExtrudeGeometry(new Shape(quad.map((p) => new Vector2(p.x, -p.y))), { bevelEnabled: false, curveSegments: 1, depth: heightMm })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds every number the strip uses
-  }, [key])
-  useEffect(() => () => geometry.dispose(), [geometry])
-  return <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, bottomMm * M, 0]} scale={M} material={material} />
 }
 
 /**
@@ -413,29 +379,19 @@ function WallFinish({ wall, a, b, topMm, paint }: { wall: SceneShop['walls'][num
   )
 }
 
-/** Task D.18: pendant lights hanging from the ceiling (the tallest wall) at their plan points: a cord, a brass dome and a glowing bulb. */
-function Pendants({ shop }: { shop: SceneShop }) {
-  const ceilingMm = Math.max(0, ...shop.walls.map((w) => w.heightMm))
-  const hang = Math.min(shop.pendantDropMm ?? 800, ceilingMm)
-  return (shop.pendants ?? []).map((p, k) => (
-    <group key={k} position={[p.xMm * M, (ceilingMm - hang) * M, p.yMm * M]}>
-      <mesh geometry={CUBE} position={[0, ((hang + SHADE * 0.6) / 2) * M, 0]} scale={[8 * M, Math.max(1, hang - SHADE * 0.6) * M, 8 * M]} material={CORD} />
-      <mesh geometry={DOME} scale={[SHADE * M, SHADE * 0.6 * M, SHADE * M]} material={BRASS} />
-      <mesh geometry={BALL} position={[0, SHADE * 0.2 * M, 0]} scale={45 * M} material={LIGHT} />
-    </group>
-  ))
-}
-
-function Unit({ unit, at, look, material, unitTypes }: {
+function Unit({ unit, at, look, material, unitTypes, lit = false }: {
   unit: SceneUnit
   at: { x: number; z: number; rotationY: number }
   look: Look
   material: GetMaterial
   unitTypes: UnitTypeOption[]
+  /** Task D.20: casts its warm light on the props (only the first few lit units do). */
+  lit?: boolean
 }) {
   const glass = unitTypes.find((t) => t.id === unit.unitTypeId)?.glass ?? 'Front'
   const parts = useMemo(() => unitParts(unit, glass), [unit, glass])
   const arch = useMemo(() => archOf(unit, glass), [unit, glass])
+  const light = lit ? unitLight(unit, glass) : null
   const archMeshes = useArch(arch)
   const shapeMeshes = useShape(unit, glass)
   const slabs = useSlabs(unit, glass)
@@ -479,6 +435,7 @@ function Unit({ unit, at, look, material, unitTypes }: {
       {slabs.map((sl, k) => (
         <mesh key={`s${k}`} geometry={sl.geometry} position={[0, sl.bottom * M, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={M} material={partMaterial(sl.part)} renderOrder={sl.part === 'glass' ? 1 : 0} />
       ))}
+      {light && <pointLight position={light.position} distance={light.distance} decay={2} intensity={LIGHT_STRENGTH} color={LIGHT_COLOUR} />}
       {parts.map((p, k) => (
         <mesh key={k} geometry={CUBE} position={p.position} rotation={[p.tiltX ?? 0, 0, 0]} scale={p.size} material={partMaterial(p.part)} renderOrder={p.part === 'glass' ? 1 : 0} />
       ))}

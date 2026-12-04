@@ -32,11 +32,9 @@ export interface FloorPlanUnit {
  * Units (task D.3) are filled in their unit type's colour with their code; units with a warning get a red outline.
  * With `onMoveFree`, free-standing units can be dragged (10 mm steps; x, y and angle can also be typed).
  */
-export function FloorPlan({ walls, units = [], pendants = [], floor = {}, onMoveFree }: {
+export function FloorPlan({ walls, units = [], floor = {}, onMoveFree }: {
   walls: FloorPlanWall[]
   units?: FloorPlanUnit[]
-  /** Task D.18: pendant lights, drawn as small rings. */
-  pendants?: { xMm: number; yMm: number }[]
   /** Task D.19: the floor's border and centre inlay, drawn as thin outlines under the units. */
   floor?: { floorBorderMm?: number; floorInlayMm?: number }
   onMoveFree?: (index: number, xMm: number, yMm: number) => void
@@ -125,11 +123,6 @@ export function FloorPlan({ walls, units = [], pendants = [], floor = {}, onMove
             </g>
           )
         })}
-        {pendants.map((p, k) => (
-          <circle key={`p${k}`} className={styles.pendant} cx={p.xMm} cy={p.yMm} r={font * 0.4} strokeWidth={font * 0.12}>
-            <title>{`Pendant light ${k + 1}`}</title>
-          </circle>
-        ))}
         {!plan.closes && plan.gapMm > 0 && <line className={styles.gap} x1={last.x} y1={last.y} x2={first.x} y2={first.y} />}
         <circle className={styles.start} cx={first.x} cy={first.y} r={font * 0.35}>
           <title>Start of the first wall</title>

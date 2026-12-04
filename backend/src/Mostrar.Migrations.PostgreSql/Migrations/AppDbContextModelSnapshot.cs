@@ -1057,20 +1057,11 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<long?>("BranchId")
                         .HasColumnType("bigint");
 
-                    b.Property<int>("CeilingBandMm")
-                        .HasColumnType("integer");
-
                     b.Property<long?>("CeilingColourId")
                         .HasColumnType("bigint");
 
-                    b.Property<int>("CeilingDropMm")
-                        .HasColumnType("integer");
-
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
-
-                    b.Property<bool>("CoveLight")
-                        .HasColumnType("boolean");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -1121,14 +1112,6 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
-
-                    b.Property<int>("PendantDropMm")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Pendants")
-                        .IsRequired()
-                        .HasMaxLength(700)
-                        .HasColumnType("character varying(700)");
 
                     b.Property<string>("Revision")
                         .IsRequired()

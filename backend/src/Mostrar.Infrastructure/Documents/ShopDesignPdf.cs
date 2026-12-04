@@ -418,30 +418,10 @@ internal static partial class ShopDesignPdf
             return svg.ToString();
         }
 
-        /// <summary>
-        /// Task D.18: the false ceiling band across the wall (from the ceiling, the tallest wall, down by the drop), its cove
-        /// light along the underside, and a fluted or panelled stretch up to the band.
-        /// </summary>
+        /// <summary>Task D.18: a fluted or panelled stretch, full wall height (the false ceiling was dropped in D.20).</summary>
         private void Finish(SvgWriter svg, ShopWallDto wall, Func<double, double> y)
         {
-            var d = Print.Design;
             var top = (double)wall.HeightMm;
-            if (d.CeilingDropMm > 0)
-            {
-                var bottom = Walls.Max(w => w.HeightMm) - d.CeilingDropMm;
-                if (bottom < wall.HeightMm)
-                {
-                    svg.Rect(0, y(wall.HeightMm), wall.LengthMm, wall.HeightMm - Math.Max(0, bottom), Pdf.Sunken, Pdf.Ink3, Fs * 0.05, dashed: true);
-                    svg.Text(wall.LengthMm / 2.0, y((wall.HeightMm + Math.Max(0, bottom)) / 2.0) + (Fs * 0.25), "FALSE CEILING", Pdf.Ink3, Fit(Fs * 0.7, "FALSE CEILING", wall.LengthMm));
-                    if (d.CoveLight)
-                    {
-                        svg.Line(0, y(bottom), wall.LengthMm, y(bottom), LightLine, Fs * 0.15);
-                    }
-
-                    top = Math.Max(0, bottom);
-                }
-            }
-
             if (!Enum.TryParse<WallPanelStyle>(wall.PanelStyle, out var style) || style == WallPanelStyle.None)
             {
                 return;
@@ -769,13 +749,6 @@ internal static partial class ShopDesignPdf
                     : new Point(corners.Average(p => p.X), corners.Average(p => p.Y));
                 var label = u.Code ?? u.Name;
                 svg.Text(c.X, c.Y + (font * 0.2), label, Pdf.Ink, Math.Min(font * 0.55, Math.Max(u.WidthMm, u.DepthMm) / (label.Length * 0.62)), bold: true, mono: true);
-            }
-
-            // Task D.18: pendant lights as small rings.
-            foreach (var p in Print.Design.Pendants ?? [])
-            {
-                svg.Polygon(Enumerable.Range(0, 16).Select(k => new Point(p.XMm + (font * 0.35 * Math.Cos(k * Math.PI / 8)), p.YMm + (font * 0.35 * Math.Sin(k * Math.PI / 8)))),
-                    "#fff4d6", LightLine, font * 0.08);
             }
 
             for (var i = 0; i < Walls.Count; i++)

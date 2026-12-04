@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { archOf, archPaths, cornerReach, hexHalfWidthAt, holeOf, holesOf, insetCorners, outlineSlabs, panelGrid, placeFreeUnit, placeWallUnit, savedShape, slopeOf, unitParts, wallPieces } from './geometry'
+import { archOf, archPaths, cornerReach, hexHalfWidthAt, holeOf, holesOf, outlineSlabs, panelGrid, placeFreeUnit, placeWallUnit, savedShape, slopeOf, unitLight, unitParts, wallPieces } from './geometry'
 import { levelsOf } from '../props/props'
 import { dimensionChain } from './elevation'
 import { fromValues, makeLook, unitFromType, type Library } from './look'
@@ -241,15 +241,21 @@ describe('L-shaped counters (task D.17)', () => {
   })
 })
 
-describe('ceiling band and wall panels (task D.18)', () => {
-  it('moves the corners of a square room in by the band width', () => {
-    const square = [{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 1000 }, { x: 0, y: 1000 }, { x: 0, y: 0 }]
-    expect(insetCorners(square, true, 100)).toEqual([{ x: 100, y: 100 }, { x: 900, y: 100 }, { x: 900, y: 900 }, { x: 100, y: 900 }, { x: 100, y: 100 }])
-  })
-
+describe('wall panels (task D.18)', () => {
   it('splits a stretch into even flutes and panels like the PDF', () => {
     expect(panelGrid('Fluted', 2000, 3000, 50)).toEqual({ columns: 40, rows: 1 })
     expect(panelGrid('Panelled', 2000, 2700, 600)).toEqual({ columns: 3, rows: 2 })
     expect(panelGrid('None', 2000, 2700, 600)).toEqual({ columns: 0, rows: 0 })
+  })
+})
+
+describe('unit lights (task D.20)', () => {
+  const shape = { widthMm: 1000, heightMm: 2100, depthMm: 450, baseHeightMm: 900, glassHeightMm: 1100, shelfHeights: [], boardCount: 0, boardLengthMm: null, boardWidthMm: null }
+  it('lights only units with lit shelves', () => {
+    expect(unitLight(shape, 'Front')).toBeNull()
+  })
+  it('sits halfway up a wall unit, behind the glass, and under a counter lid', () => {
+    expect(unitLight({ ...shape, litShelves: true }, 'Front')).toEqual({ position: [0, 1.5, expect.closeTo(0.139, 3)], distance: expect.closeTo(1.44, 3) })
+    expect(unitLight({ ...shape, litShelves: true }, 'Box')!.position).toEqual([0, expect.closeTo(1.96, 3), 0])
   })
 })

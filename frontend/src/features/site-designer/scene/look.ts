@@ -1,6 +1,6 @@
 import { backdropImageUrl, modelUrl, type Backdrop, type DesignTheme, type Material, type PaletteColour, type Surface, type ThemeSlot } from '../../design-library/designLibraryApi'
 import { parseShelves, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
-import type { ShopCeiling, ShopDesign, ShopFloor, ShopUnit, WallPanel } from '../siteDesignsApi'
+import type { ShopDesign, ShopFloor, ShopUnit, WallPanel } from '../siteDesignsApi'
 import type { Placement } from '../props/props'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import type { SceneOpening, SceneUnitShape } from './geometry'
@@ -113,7 +113,7 @@ export interface SceneWall extends Partial<WallPanel> {
   units: SceneUnit[]
 }
 
-export interface SceneShop extends Partial<ShopCeiling>, Partial<ShopFloor> {
+export interface SceneShop extends Partial<ShopFloor> {
   walls: SceneWall[]
   freeUnits: SceneUnit[]
   themeId: number | null
@@ -125,17 +125,12 @@ export interface SceneShop extends Partial<ShopCeiling>, Partial<ShopFloor> {
 
 const toSceneUnit = (u: ShopUnit): SceneUnit => ({ ...u })
 
-export function fromDesign(d: Pick<ShopDesign, 'walls' | 'freeUnits' | 'themeId' | 'floorColourId' | 'ceilingColourId' | 'wallColourId' | 'wallThicknessMm'> & Partial<ShopCeiling> & Partial<ShopFloor>): SceneShop {
+export function fromDesign(d: Pick<ShopDesign, 'walls' | 'freeUnits' | 'themeId' | 'floorColourId' | 'ceilingColourId' | 'wallColourId' | 'wallThicknessMm'> & Partial<ShopFloor>): SceneShop {
   return {
     floorTileMm: d.floorTileMm,
     floorBorderMm: d.floorBorderMm,
     floorInlayMm: d.floorInlayMm,
     floorAccentColourId: d.floorAccentColourId,
-    ceilingDropMm: d.ceilingDropMm,
-    ceilingBandMm: d.ceilingBandMm,
-    coveLight: d.coveLight,
-    pendantDropMm: d.pendantDropMm,
-    pendants: d.pendants,
     walls: d.walls.map((w) => ({ ...w, units: w.units.map(toSceneUnit) })),
     freeUnits: d.freeUnits.map(toSceneUnit),
     themeId: d.themeId,
@@ -259,11 +254,6 @@ export function fromValues(v: SiteDesignValues): SceneShop {
     ceilingColourId: v.ceilingColourId ?? null,
     wallColourId: v.wallColourId ?? null,
     wallThicknessMm: n(v.wallThicknessMm) || 230,
-    ceilingDropMm: n(v.ceilingDropMm),
-    ceilingBandMm: n(v.ceilingBandMm),
-    coveLight: !!v.coveLight,
-    pendantDropMm: n(v.pendantDropMm),
-    pendants: (v.pendants ?? []).map((p) => ({ xMm: n(p.xMm), yMm: n(p.yMm) })),
     floorTileMm: n(v.floorTileMm),
     floorBorderMm: n(v.floorBorderMm),
     floorInlayMm: n(v.floorInlayMm),

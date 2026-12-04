@@ -39,17 +39,11 @@
   fill: var(--ink);
 }
 
-/* Task D.18: a pendant light (gold ring, like the cove light's glow). */
 /* Task D.19: the floor border and inlay, thin outlines under the units. */
 .floorLine {
   fill: none;
   stroke: var(--gold);
   stroke-opacity: 0.6;
-}
-
-.pendant {
-  fill: var(--gold-soft);
-  stroke: var(--gold);
 }
 
 .name,

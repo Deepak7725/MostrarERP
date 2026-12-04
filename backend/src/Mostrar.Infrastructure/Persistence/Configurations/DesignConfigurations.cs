@@ -93,7 +93,6 @@ internal sealed class ShopDesignConfiguration : IEntityTypeConfiguration<ShopDes
         builder.Property(x => x.Revision).HasMaxLength(ShopDesign.RevisionMaxLength).IsRequired();
         builder.Property(x => x.FloorName).HasMaxLength(ShopDesign.FloorNameMaxLength).IsRequired();
         builder.Property(x => x.Notes).HasMaxLength(ShopDesign.NotesMaxLength);
-        builder.Property(x => x.Pendants).HasMaxLength(700).IsRequired(); // task D.18: 40 points of "x,y;"
 
         builder.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Lead>().WithMany().HasForeignKey(x => x.LeadId).OnDelete(DeleteBehavior.Restrict);

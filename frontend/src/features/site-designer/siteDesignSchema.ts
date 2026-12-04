@@ -101,8 +101,6 @@ const unitSchema = z
 /** Task D.18 (same as the server's ShopWall / ShopDesign). */
 export const [MIN_PANEL_MM, MAX_PANEL_MM] = [20, 3000]
 export const PANEL_SIZE = { Fluted: 50, Panelled: 600 } as const
-export const [MIN_DROP_MM, MAX_DROP_MM, MIN_BAND_MM, MAX_BAND_MM, DEFAULT_BAND_MM] = [50, 1500, 150, 5000, 600]
-export const [MIN_PENDANT_MM, MAX_PENDANT_MM, DEFAULT_PENDANT_MM, MAX_PENDANTS] = [100, 3000, 800, 40]
 /** Task D.19 (same as the server's ShopDesign): 0 = off, else from the first number to the second. */
 export const FLOOR_LIMITS = { floorTileMm: [200, 2000], floorBorderMm: [50, 3000], floorInlayMm: [300, 10_000] } as const
 const floorPart = (what: string, [min, max]: readonly [number, number]) =>
@@ -139,11 +137,6 @@ export const siteDesignSchema = z.object({
   ceilingColourId: z.number().nullable(),
   wallColourId: z.number().nullable(),
   wallThicknessMm: whole('wall thickness', 1, 1000),
-  ceilingDropMm: whole('drop (0 for none)', 0, MAX_DROP_MM).refine((d) => d === 0 || d >= MIN_DROP_MM, { error: `0 for none, or ${MIN_DROP_MM} mm or more.` }),
-  ceilingBandMm: whole('band width', MIN_BAND_MM, MAX_BAND_MM),
-  coveLight: z.boolean(),
-  pendantDropMm: whole('hang', MIN_PENDANT_MM, MAX_PENDANT_MM),
-  pendants: z.array(z.object({ xMm: whole('position', -100_000, 100_000), yMm: whole('position', -100_000, 100_000) })).max(MAX_PENDANTS, { error: `At most ${MAX_PENDANTS} pendant lights.` }),
   floorTileMm: floorPart('tile size', FLOOR_LIMITS.floorTileMm),
   floorBorderMm: floorPart('border width', FLOOR_LIMITS.floorBorderMm),
   floorInlayMm: floorPart('inlay width', FLOOR_LIMITS.floorInlayMm),
@@ -254,11 +247,6 @@ export function toValues(design: ShopDesign | null, showroomId: number | null, f
     ceilingColourId: design?.ceilingColourId ?? null,
     wallColourId: design?.wallColourId ?? null,
     wallThicknessMm: design?.wallThicknessMm ?? DEFAULT_WALL_THICKNESS_MM,
-    ceilingDropMm: design?.ceilingDropMm ?? 0,
-    ceilingBandMm: design?.ceilingBandMm ?? DEFAULT_BAND_MM,
-    coveLight: design?.coveLight ?? false,
-    pendantDropMm: design?.pendantDropMm ?? DEFAULT_PENDANT_MM,
-    pendants: design?.pendants ?? [],
     floorTileMm: design?.floorTileMm ?? 0,
     floorBorderMm: design?.floorBorderMm ?? 0,
     floorInlayMm: design?.floorInlayMm ?? 0,
@@ -281,11 +269,6 @@ export function toInput(v: SiteDesignValues, party: { customerId: number | null;
     ceilingColourId: v.ceilingColourId,
     wallColourId: v.wallColourId,
     wallThicknessMm: v.wallThicknessMm,
-    ceilingDropMm: v.ceilingDropMm,
-    ceilingBandMm: v.ceilingBandMm,
-    coveLight: v.ceilingDropMm > 0 && v.coveLight,
-    pendantDropMm: v.pendantDropMm,
-    pendants: v.pendants,
     floorTileMm: v.floorTileMm,
     floorBorderMm: v.floorBorderMm,
     floorInlayMm: v.floorInlayMm,
