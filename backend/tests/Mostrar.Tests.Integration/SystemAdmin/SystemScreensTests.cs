@@ -71,6 +71,58 @@ public class SystemScreensTests(DatabasesFixture databases)
         Assert.Contains(options.Users, u => u.Id == company.SuperAdmin.Id && u.IsSuperAdmin);
     }
 
+    /// <summary>Task 5.8: the Owner's own audit log (Settings → Audit log), held to their company.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Owner_sees_only_their_companys_audit_log_with_our_team_unnamed(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        var other = await TestCompany.CreateAsync(databases, provider);
+        await using var api = await StartApiAsync(provider);
+
+        using var owner = await SignInAsync(api, company.Owner);
+        var request = new SaveBranchRequest("Thrissur", $"A{Random.Shared.Next(1000, 9999)}", new AddressDto(null, null, "Thrissur", "680001"), "32", null, null, true, null);
+        var branch = await ReadAsync<BranchDto>(await owner.PostAsJsonAsync(Uri("/api/settings/branches"), request));
+        await ReadAsync<BranchDto>(await owner.PutAsJsonAsync(Uri($"/api/settings/branches/{branch.Id}"), request with { Name = "Thrissur Shop", Version = branch.Version }));
+
+        using (var support = await SignInAsync(api, company.SuperAdmin))
+        {
+            await ReadAsync<ModuleSwitchDto>(await support.PutAsJsonAsync(Uri($"/api/system/modules/{Modules.Inventory}?companyId={company.CompanyId}"), new SetModuleSwitchRequest(false)));
+        }
+
+        using (var otherOwner = await SignInAsync(api, other.Owner))
+        {
+            await ReadAsync<BranchDto>(await otherOwner.PostAsJsonAsync(Uri("/api/settings/branches"), request with { Code = $"B{Random.Shared.Next(1000, 9999)}" }));
+        }
+
+        // Only this company's rows, even when another company is asked for.
+        var all = (await owner.GetFromJsonAsync<PagedResult<AuditRowDto>>(Uri($"/api/audit?companyId={other.CompanyId}&pageSize=200")))!;
+        Assert.NotEmpty(all.Items);
+        Assert.All(all.Items, i => Assert.Equal(company.CompanyId, i.CompanyId));
+        Assert.All(all.Items, i => Assert.Null(i.CompanyName));
+
+        var edit = (await owner.GetFromJsonAsync<PagedResult<AuditRowDto>>(Uri($"/api/audit?recordType=Branch&recordId={branch.Id}&action=updated")))!.Items.Single();
+        Assert.Equal("Test Owner", edit.UserName);
+        var name = (await owner.GetFromJsonAsync<AuditDetailDto>(Uri($"/api/audit/{edit.Id}")))!.Changes.Single(c => c.Field == "Name");
+        Assert.Equal(("Thrissur", "Thrissur Shop"), (name.Old, name.New));
+
+        // Our team's change shows, without a name; Super Admins are not in the person list.
+        Assert.Equal("Support team", (await owner.GetFromJsonAsync<PagedResult<AuditRowDto>>(Uri("/api/audit?module=Feature%20switches")))!.Items.Single().UserName);
+        var options = (await owner.GetFromJsonAsync<AuditOptionsDto>(Uri("/api/audit/options")))!;
+        Assert.Empty(options.Companies);
+        Assert.All(options.Users, u => Assert.Equal(company.CompanyId, u.CompanyId));
+        Assert.DoesNotContain(options.Users, u => u.Id == company.SuperAdmin.Id);
+
+        // Another company's entry is not found; the Excel export works.
+        using var support2 = await SignInAsync(api, other.SuperAdmin);
+        var foreign = (await support2.GetFromJsonAsync<PagedResult<AuditRowDto>>(Uri($"/api/system/audit?companyId={other.CompanyId}")))!.Items[0];
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(Uri($"/api/audit/{foreign.Id}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync(Uri("/api/audit/export?columns=occurredAt,user"))).StatusCode);
+
+        // Accounts starts without the row; the Super Admin uses System → Audit log instead.
+        using var accounts = await SignInAsync(api, company.Accounts);
+        Assert.Equal(HttpStatusCode.Forbidden, (await accounts.GetAsync(Uri("/api/audit"))).StatusCode);
+    }
+
     [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
     public async Task A_switched_off_module_leaves_everyones_menu_the_owners_too(DatabaseProvider provider)
     {

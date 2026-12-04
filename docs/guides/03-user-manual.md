@@ -108,7 +108,7 @@ Our team's login sees only the **System** pages (and the component showcase), ne
 
 ---
 
-## 3. Settings: company, branches, users, roles, numbering, tax, lists, workflow, templates, notifications and website
+## 3. Settings: company, branches, users, roles, numbering, tax, lists, workflow, templates, notifications, website and audit log
 
 Open **Settings** in the menu (Admin group). Settings has a list of sections on the left; on a phone the list becomes a row of buttons above the section. You see only the sections your role allows (by default only the Owner sees Settings).
 
@@ -365,6 +365,16 @@ Website enquiries: who gets them, and the key the website needs. By default only
 - **Make new key** asks first, then makes a new key. The old key stops working at once, so the website must be given the new one, or its enquiries are refused.
 - **Website form sends to** shows the address the website posts to. It works only once the ERP is on a server the internet can reach.
 
+### Audit log
+Who changed what, and when. Every add, edit and delete in your company is kept here forever, with the old and new values. By default only the Owner sees this section; give it to another role in **Roles & permissions** (row **Audit log**) only if that person may see costs and prices, because it shows every old and new value.
+
+![Settings → Audit log](images/settings-10-audit.jpg)
+
+- **Filters:** search inside the old and new values, the person, the module, the kind of record, the action (Added, Edited, Deleted), a record number and a from/to date. **Clear filters** resets them.
+- Click the **date** of a row to see each field's old and new value. **All changes to this record** shows that one record's history.
+- **Export** gives an Excel file of all rows that match the filters (needs the Export tick on the Audit log row).
+- **Support team** means a change made by our support team (for example switching a module on or off). **System** means a change made by setup.
+
 ### No financial years
 The app has no financial years to set up. Document numbers simply keep counting (INV/0001, INV/0002 …), and reports use **from** and **to** dates that you choose.
 
@@ -518,7 +528,7 @@ The very first time the app is opened, it shows the setup wizard instead. See th
 
 ## 11. System (our support team only)
 
-Only our team's Super Admin login sees **System**; Mostrar's staff never do, the Owner included. It has four parts, in a side list like Settings (chips on a phone).
+Only our team's Super Admin login sees **System**; Mostrar's staff never do, the Owner included (the Owner has their own copy of the audit log in **Settings → Audit log**, chapter 3). It has four parts, in a side list like Settings (chips on a phone).
 
 ### Audit log
 Every add, edit and delete, with who did it, when, and the old and new values. Kept forever.

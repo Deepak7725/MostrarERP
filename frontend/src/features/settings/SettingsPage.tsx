@@ -1,8 +1,9 @@
 import { Navigate, NavLink, useParams } from 'react-router'
-import { Bell, Building, Building2, FileText, Globe, Hash, ListChecks, Percent, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
+import { Bell, Building, Building2, FileText, Globe, Hash, History, ListChecks, Percent, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
 import { Card, PageHeader, State } from '../../shared/ui'
 import { cx } from '../../shared/lib/cx'
 import { can, SCREENS, usePermissions } from '../auth/permissions'
+import { AuditSection } from '../system/AuditSection'
 import { NoAccessPage } from '../auth/ScreenGate'
 import { BranchesSection } from './BranchesSection'
 import { CompanySection } from './CompanySection'
@@ -30,6 +31,7 @@ const SECTIONS: Array<{ slug: string; label: string; screen: string; icon: Lucid
   { slug: 'templates', label: 'Templates', screen: SCREENS.settingsWorkflow, icon: FileText },
   { slug: 'notifications', label: 'Notifications', screen: SCREENS.settingsWorkflow, icon: Bell },
   { slug: 'website', label: 'Website', screen: SCREENS.settingsCompany, icon: Globe },
+  { slug: 'audit', label: 'Audit log', screen: SCREENS.auditLog, icon: History },
 ]
 
 /**
@@ -48,7 +50,7 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" description="Company, branches, users, numbering, tax, lists, workflow, templates, alerts and website." />
+      <PageHeader title="Settings" description="Company, branches, users, numbering, tax, lists, workflow, templates, alerts, website and audit log." />
       <div className={styles.layout}>
         <nav aria-label="Settings sections" className={styles.sections}>
           {visible.map(({ slug, label, icon: Icon }) => (
@@ -85,6 +87,8 @@ export function SettingsPage() {
             <NotificationsSection />
           ) : current.slug === 'website' ? (
             <WebsiteSection />
+          ) : current.slug === 'audit' ? (
+            <AuditSection base="/api/audit" canExport={can(permissions, SCREENS.auditLog, 'export')} />
           ) : (
             <BranchesSection />
           )}

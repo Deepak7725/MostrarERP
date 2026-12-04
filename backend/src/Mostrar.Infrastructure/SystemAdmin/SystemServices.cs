@@ -21,7 +21,8 @@ namespace Mostrar.Infrastructure.SystemAdmin;
 /// <summary>Names of users and companies for System lists, read across companies (Super Admin screens only).</summary>
 internal static class SystemNames
 {
-    public static async Task<Dictionary<long, string>> UsersAsync(AppDbContext db, IEnumerable<long?> ids, CancellationToken cancellationToken)
+    /// <param name="companyId">When set, only people of this company are named.</param>
+    public static async Task<Dictionary<long, string>> UsersAsync(AppDbContext db, IEnumerable<long?> ids, CancellationToken cancellationToken, long? companyId = null)
     {
         var wanted = ids.OfType<long>().Distinct().ToList();
         if (wanted.Count == 0)
@@ -31,7 +32,7 @@ internal static class SystemNames
 
         // Switched-off and deleted people still show by name in old rows.
         return await db.Users.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking()
-            .Where(u => wanted.Contains(u.Id))
+            .Where(u => wanted.Contains(u.Id) && (companyId == null || u.CompanyId == companyId))
             .ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken).ConfigureAwait(false);
     }
 
@@ -54,9 +55,17 @@ internal static class SystemNames
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 }
 
-/// <summary>System → Audit log (task 0.12): every create, edit and delete, read across companies.</summary>
-internal sealed class AuditLogService(AppDbContext db, ITextSearch search, IExcelExporter exporter) : IAuditLogService
+/// <summary>
+/// Audit log: System → Audit log for the Super Admin (task 0.12, every company) and Settings → Audit log for client
+/// users (task 5.8, only their own company; our team's changes show as "Support team").
+/// </summary>
+internal sealed class AuditLogService(AppDbContext db, ITextSearch search, IExcelExporter exporter, ICurrentUser currentUser) : IAuditLogService
 {
+    public const string SupportTeam = "Support team";
+
+    /// <summary>The company a client user is held to; null for the Super Admin (reads across companies).</summary>
+    private long? OwnCompany => currentUser.IsSuperAdmin ? null : currentUser.CompanyId ?? 0;
+
     private static readonly Dictionary<string, Expression<Func<AuditLog, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
     {
         ["occurredAt"] = a => a.OccurredAtUtc,
@@ -66,6 +75,15 @@ internal sealed class AuditLogService(AppDbContext db, ITextSearch search, IExce
 
     public async Task<AuditOptionsDto> OptionsAsync(CancellationToken cancellationToken)
     {
+        if (OwnCompany is { } own)
+        {
+            var people = await db.Users.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking()
+                .Where(u => u.CompanyId == own).OrderBy(u => u.FullName)
+                .Select(u => new UserOptionDto(u.Id, u.FullName, u.CompanyId, false))
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            return new AuditOptionsDto([], people, AuditRecordTypes.Modules, AuditRecordTypes.All);
+        }
+
         var companies = await SystemNames.CompanyOptionsAsync(db, cancellationToken).ConfigureAwait(false);
         var users = await db.Users.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking()
             .OrderBy(u => u.IsSuperAdmin).ThenBy(u => u.FullName)
@@ -97,7 +115,11 @@ internal sealed class AuditLogService(AppDbContext db, ITextSearch search, IExce
 
         // AuditLog is not company-owned (it also holds Super Admin changes), so no company filter applies here.
         var query = db.AuditLogs.AsNoTracking();
-        if (filter.CompanyId is { } companyId)
+        if (OwnCompany is { } own)
+        {
+            query = query.Where(a => a.CompanyId == own);
+        }
+        else if (filter.CompanyId is { } companyId)
         {
             query = query.Where(a => a.CompanyId == companyId);
         }
@@ -156,7 +178,8 @@ internal sealed class AuditLogService(AppDbContext db, ITextSearch search, IExce
 
     public async Task<AuditDetailDto> GetAsync(long id, CancellationToken cancellationToken)
     {
-        var entry = await db.AuditLogs.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, cancellationToken).ConfigureAwait(false)
+        var own = OwnCompany;
+        var entry = await db.AuditLogs.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id && (own == null || a.CompanyId == own), cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("This audit entry was not found.");
         var row = (await ToRowsAsync([entry], cancellationToken).ConfigureAwait(false))[0];
         return new AuditDetailDto(row, AuditRecordTypes.ParseChanges(entry.Changes));
@@ -164,13 +187,17 @@ internal sealed class AuditLogService(AppDbContext db, ITextSearch search, IExce
 
     private async Task<IReadOnlyList<AuditRowDto>> ToRowsAsync(IReadOnlyList<AuditLog> entries, CancellationToken cancellationToken)
     {
-        var users = await SystemNames.UsersAsync(db, entries.Select(e => e.UserId), cancellationToken).ConfigureAwait(false);
-        var companies = await SystemNames.CompaniesAsync(db, entries.Select(e => e.CompanyId), cancellationToken).ConfigureAwait(false);
+        var own = OwnCompany;
+        var users = await SystemNames.UsersAsync(db, entries.Select(e => e.UserId), cancellationToken, own).ConfigureAwait(false);
+        var companies = own is null
+            ? await SystemNames.CompaniesAsync(db, entries.Select(e => e.CompanyId), cancellationToken).ConfigureAwait(false)
+            : [];
+        var unknown = own is null ? null : SupportTeam; // a client user sees our team's changes without a name
         return [.. entries.Select(e => new AuditRowDto(
             e.Id,
             e.OccurredAtUtc,
             e.UserId,
-            e.UserId is { } u ? users.GetValueOrDefault(u, $"User #{u}") : "System",
+            e.UserId is { } u ? users.GetValueOrDefault(u, unknown ?? $"User #{u}") : "System",
             e.CompanyId,
             e.CompanyId is { } c ? companies.GetValueOrDefault(c) : null,
             AuditRecordTypes.ModuleOf(e.EntityType),

@@ -58,7 +58,7 @@ Below the tiles: sales by month, open alerts, new leads by source, the quotation
 
 ## Good habits
 
-- Use your own login; never share it. The audit log records who did what.
+- Use your own login; never share it. The audit log records who did what: **Settings → Audit log** shows every change with the old and new values.
 - Look at the dashboard at least once a day; it is built for you.
 - Before every app update, make sure last night's backup exists (installation guide, *Backups*).
 - Keep the lists tidy: switch off items no longer used instead of deleting.

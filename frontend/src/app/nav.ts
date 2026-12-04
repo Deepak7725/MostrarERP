@@ -111,7 +111,7 @@ export const NAV: NavGroup[] = [
   {
     label: 'Admin',
     items: [
-      { path: '/settings', screens: [SCREENS.settingsCompany, SCREENS.settingsUsers, SCREENS.settingsNumbering, SCREENS.settingsMasters, SCREENS.settingsWorkflow], label: 'Settings', icon: Settings, task: '0.7', description: 'Company, users, roles, numbering, tax and every list.' },
+      { path: '/settings', screens: [SCREENS.settingsCompany, SCREENS.settingsUsers, SCREENS.settingsNumbering, SCREENS.settingsMasters, SCREENS.settingsWorkflow, SCREENS.auditLog], label: 'Settings', icon: Settings, task: '0.7', description: 'Company, users, roles, numbering, tax and every list.' },
       { path: '/import', screens: [SCREENS.dataImport], label: 'Data import', icon: FileUp, task: '5.3', description: 'Bring customers, products, materials and opening stock in from Excel.' },
       { path: '/system', label: 'System', icon: ShieldCheck, task: '0.12', description: 'Audit log, errors, feature switches and system info.', superAdminOnly: true },
     ],

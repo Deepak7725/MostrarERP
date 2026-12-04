@@ -21,7 +21,7 @@
 | Approve big discounts and big purchases | Have | Discount approval (ch. 16), PO approval above a limit (ch. 24) |
 | Decide who sees what (salespeople don't see cost) | Have | Roles & permissions grid, See cost, data scope |
 | Know if a job made money | Partly | Order profitability report counts **materials only**; labour, overheads and fitting costs are not included |
-| See who changed what | Partly | Audit log exists, but **only our Super Admin** can open it; the Owner gets "no access" |
+| See who changed what | Have | Settings → Audit log (task 5.8, 4 Dec 2026); before that only our Super Admin could open it |
 | Data is safe and backed up every day | Partly | Plesk Backup Manager daily + weekly copy to USB, set by hand. Nothing in the app warns if a backup was missed. The live database already went down once (2–3 Dec) and needed Whois.com support. The App_Data keys must be backed up too or the saved connection cannot be read |
 | Change prices, terms, messages, stages without a developer | Have | Settings (ch. 3), bulk price update |
 | Two companies (Mostrar Pack and Regalo Pack) | Missing / unknown | One company per install today. Still an open question to Mostrar (brief §10.1) |
@@ -122,7 +122,7 @@
 | 7 | **Purchase GST report** from supplier bills (+ purchase returns/debit notes later) | Accounts needs input credit for GSTR-3B; today it must come from Tally or paper | M | Yes: do they file from Tally anyway |
 | 8 | **iPad speed and weak signal at the shop** | The Site designer is the selling point; a stuttering 3D or a lost save in front of a jeweller hurts the sale. Test on Mostrar's real tablet; at least warn and keep unsaved changes on the device | S (test) to L (offline) | Yes: which tablet they use |
 | 9 | **One company or two** (Mostrar Pack and Regalo Pack) | If they have two GSTINs, invoices from the wrong company are wrong tax documents | S if one; L if two in one install | **Yes** (brief §10.1) |
-| 10 | **Owner can't see the audit log** | Every "who changed this?" question becomes a call to us | S | No |
+| 10 | ~~**Owner can't see the audit log**~~ *Done: task 5.8, 4 Dec 2026* | Every "who changed this?" question becomes a call to us | S | No |
 
 Next after these: credit limit warning, labour cost in profitability, Tamil prints, email sending, customer "approve" button on the link, workshop logins.
 

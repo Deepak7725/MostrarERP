@@ -45,6 +45,7 @@ public static class Permissions
     public const string SettingsMasters = "settings.masters";
     public const string SettingsWorkflow = "settings.workflow";
     public const string DataImport = "settings.import";
+    public const string AuditLog = "settings.audit";
 
     private const PermissionActions Crud = View | Create | Edit | Delete;
 
@@ -89,6 +90,7 @@ public static class Permissions
         new(SettingsMasters, "Settings", "Tax and lists", Crud, Scoped: false),
         new(SettingsWorkflow, "Settings", "Workflow, templates and notifications", View | Edit, Scoped: false),
         new(DataImport, "Settings", "Data import", View | Create, Scoped: false),
+        new(AuditLog, "Settings", "Audit log (shows every old and new value, costs included)", View | Export, Scoped: false), // task 5.8
     ];
 
     private static readonly Dictionary<string, PermissionScreen> ByKey = Screens.ToDictionary(s => s.Key, StringComparer.Ordinal);

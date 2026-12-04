@@ -8,7 +8,7 @@ import {
 } from '../../shared/ui'
 import { formatDateTime } from '../../shared/lib/format'
 import { useListState } from '../../shared/hooks/useListState'
-import { AUDIT_KEY, EMPTY_AUDIT_FILTERS, exportAudit, getAudit, getAuditEntry, getAuditOptions, type AuditAction, type AuditFilters, type AuditRow } from './systemApi'
+import { AUDIT_KEY, EMPTY_AUDIT_FILTERS, exportAudit, getAudit, getAuditEntry, getAuditOptions, type AuditAction, type AuditApi, type AuditFilters, type AuditRow } from './systemApi'
 import styles from './System.module.css'
 
 /** Action words and badge colours (design §5.4: a status is always a word). */
@@ -34,16 +34,17 @@ const EXPORT_KEYS: Record<string, string[]> = {
  * Filtered, sorted and paged on the server. A row opens a dialog with Field / Old value / New value
  * (decided 19 Nov 2026). Read only. Uses the standard list kit (task 1.1): sortable headers, Columns chooser,
  * Export to Excel, last filters remembered on this device.
+ * Also Settings → Audit log (task 5.8) with `base="/api/audit"`: the server keeps it to the user's own company.
  */
-export function AuditSection() {
-  const list = useListState<AuditFilters>('system.audit', { filters: EMPTY_AUDIT_FILTERS, sort: '-occurredAt' })
+export function AuditSection({ base = '/api/system/audit', canExport = true }: { base?: AuditApi; canExport?: boolean }) {
+  const list = useListState<AuditFilters>(base === '/api/audit' ? 'settings.audit' : 'system.audit', { filters: EMPTY_AUDIT_FILTERS, sort: '-occurredAt' })
   const { filters, sort, page, pageSize } = list
   const [openId, setOpenId] = useState<number | null>(null)
 
-  const options = useQuery({ queryKey: [...AUDIT_KEY, 'options'], queryFn: ({ signal }) => getAuditOptions(signal), staleTime: 60_000 })
+  const options = useQuery({ queryKey: [...AUDIT_KEY, base, 'options'], queryFn: ({ signal }) => getAuditOptions(base, signal), staleTime: 60_000 })
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: [...AUDIT_KEY, { page, pageSize, sort, filters }],
-    queryFn: ({ signal }) => getAudit({ page, pageSize, sort, filters }, signal),
+    queryKey: [...AUDIT_KEY, base, { page, pageSize, sort, filters }],
+    queryFn: ({ signal }) => getAudit(base, { page, pageSize, sort, filters }, signal),
     placeholderData: keepPreviousData,
   })
 
@@ -85,7 +86,7 @@ export function AuditSection() {
             <>
               {filtered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
               <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
-              <ExportButton onExport={() => exportAudit(sort, filters, exportColumns)} />
+              {canExport && <ExportButton onExport={() => exportAudit(base, sort, filters, exportColumns)} />}
             </>
           }
         >
@@ -154,6 +155,7 @@ export function AuditSection() {
       </CardBody>
       {openId !== null && (
         <AuditDialog
+          base={base}
           id={openId}
           onClose={() => setOpenId(null)}
           onRecordHistory={(row) => {
@@ -166,8 +168,8 @@ export function AuditSection() {
   )
 }
 
-function AuditDialog({ id, onClose, onRecordHistory }: { id: number; onClose: () => void; onRecordHistory: (row: AuditRow) => void }) {
-  const { data, isPending, isError, error } = useQuery({ queryKey: [...AUDIT_KEY, 'entry', id], queryFn: ({ signal }) => getAuditEntry(id, signal) })
+function AuditDialog({ base, id, onClose, onRecordHistory }: { base: AuditApi; id: number; onClose: () => void; onRecordHistory: (row: AuditRow) => void }) {
+  const { data, isPending, isError, error } = useQuery({ queryKey: [...AUDIT_KEY, base, 'entry', id], queryFn: ({ signal }) => getAuditEntry(base, id, signal) })
   const row = data?.row
 
   return (

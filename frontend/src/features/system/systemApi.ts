@@ -137,19 +137,22 @@ function query(values: Record<string, string | number>): string {
 
 export const getCompanies = (signal?: AbortSignal) => apiFetch<CompanyOption[]>('/api/system/companies', { signal })
 
-export const getAuditOptions = (signal?: AbortSignal) => apiFetch<AuditOptions>('/api/system/audit/options', { signal })
+/** Where the audit log is read: System (Super Admin, every company) or Settings (task 5.8, own company only). */
+export type AuditApi = '/api/system/audit' | '/api/audit'
 
-export function getAudit(params: { page: number; pageSize: number; sort: string; filters: AuditFilters }, signal?: AbortSignal) {
+export const getAuditOptions = (base: AuditApi, signal?: AbortSignal) => apiFetch<AuditOptions>(`${base}/options`, { signal })
+
+export function getAudit(base: AuditApi, params: { page: number; pageSize: number; sort: string; filters: AuditFilters }, signal?: AbortSignal) {
   const { page, pageSize, sort, filters } = params
-  return apiFetch<Paged<AuditRow>>(`/api/system/audit?${query({ page, pageSize, sort, ...filters })}`, { signal })
+  return apiFetch<Paged<AuditRow>>(`${base}?${query({ page, pageSize, sort, ...filters })}`, { signal })
 }
 
 /** Excel file of the audit log as filtered on screen; `columns` = the server's column keys in screen order. */
-export function exportAudit(sort: string, filters: AuditFilters, columns: string[]) {
-  return downloadFile(`/api/system/audit/export?${query({ sort, ...filters, columns: columns.join(',') })}`)
+export function exportAudit(base: AuditApi, sort: string, filters: AuditFilters, columns: string[]) {
+  return downloadFile(`${base}/export?${query({ sort, ...filters, columns: columns.join(',') })}`)
 }
 
-export const getAuditEntry = (id: number, signal?: AbortSignal) => apiFetch<AuditDetail>(`/api/system/audit/${id}`, { signal })
+export const getAuditEntry = (base: AuditApi, id: number, signal?: AbortSignal) => apiFetch<AuditDetail>(`${base}/${id}`, { signal })
 
 export function getErrors(params: { page: number; pageSize: number; search: string; from: string; to: string }, signal?: AbortSignal) {
   return apiFetch<Paged<ErrorRow>>(`/api/system/errors?${query(params)}`, { signal })
