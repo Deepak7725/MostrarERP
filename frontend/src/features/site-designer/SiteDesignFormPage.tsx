@@ -15,7 +15,7 @@ import { getCustomer } from '../crm/customersApi'
 import { getLead, LEADS_KEY } from '../crm/leadsApi'
 import { PartyPicker } from '../quotations/QuotationFormPage'
 import { FloorPlan } from './plan/FloorPlan'
-import { CeilingCard, ColourField, LookCard } from './LookFields'
+import { CeilingCard, ColourField, FloorCard, LookCard } from './LookFields'
 import { LengthField, LengthUnitSelect } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { DesignViews } from './scene/DesignViews'
@@ -144,7 +144,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
       const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
         const path = formPath(key)
-        if (/^(floorName|showroomId|assignedToId|notes|themeId|floorColourId|ceilingColourId|wallColourId|wallThicknessMm|ceilingDropMm|ceilingBandMm|coveLight|pendantDropMm|pendants(\.\d+\.\w+)?|freeUnits\.\d+\.\w+|walls(\.\d+(\.\w+(\.\d+(\.\w+)?)?)?)?)$/.test(path)) {
+        if (/^(floorName|showroomId|assignedToId|notes|themeId|floorColourId|ceilingColourId|wallColourId|wallThicknessMm|ceilingDropMm|ceilingBandMm|coveLight|pendantDropMm|pendants(\.\d+\.\w+)?|floorTileMm|floorBorderMm|floorInlayMm|floorAccentColourId|freeUnits\.\d+\.\w+|walls(\.\d+(\.\w+(\.\d+(\.\w+)?)?)?)?)$/.test(path)) {
           form.setError(path as keyof SiteDesignValues, { message: text })
         } else other.push(text)
       }
@@ -226,6 +226,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
           </Card>
 
           <LookCard form={form} library={library} />
+          <FloorCard form={form} library={library} />
           <CeilingCard form={form} />
 
           <div className={styles.planLayout}>
@@ -278,6 +279,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
                     walls={plan}
                     units={shapes}
                     pendants={scene.pendants}
+                    floor={scene}
                     onMoveFree={(j, x, y) => {
                       form.setValue(`freeUnits.${j}.xMm`, x, { shouldDirty: true })
                       form.setValue(`freeUnits.${j}.yMm`, y, { shouldDirty: true })

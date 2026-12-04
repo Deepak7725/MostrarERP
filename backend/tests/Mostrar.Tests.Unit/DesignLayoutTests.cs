@@ -161,4 +161,14 @@ public class DesignLayoutTests
         Assert.Equal(UnitTopShape.Flat, SavedShape(UnitTopShape.LShape, GlassStyle.Front, freeStanding: true));
         Assert.Equal(UnitTopShape.LShape, SavedShape(UnitTopShape.LShape, GlassStyle.Box, freeStanding: true));
     }
+
+    [Fact]
+    public void Floor_border_is_the_room_moved_in_as_the_screen_does()
+    {
+        // Task D.19 (plan.test.ts insetOutline): a 4,000 × 3,000 room, and a room with a 120° corner, 300 mm border.
+        var box = InsetOutline([new(0, 0), new(4000, 0), new(4000, 3000), new(0, 3000)], 300);
+        Assert.Equal([new(300, 300), new(3700, 300), new(3700, 2700), new(300, 2700)], box.Select(p => new Point(Math.Round(p.X), Math.Round(p.Y))));
+        var slanted = InsetOutline([.. TracePlan([(4000, 120), (2000, 60), (4000, 120), (2000, 60)]).Take(4)], 300);
+        Assert.Equal(300, Math.Round(slanted[1].Y - 0));
+    }
 }

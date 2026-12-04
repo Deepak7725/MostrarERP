@@ -1087,13 +1087,25 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<long?>("DeletedById")
                         .HasColumnType("bigint");
 
+                    b.Property<long?>("FloorAccentColourId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("FloorBorderMm")
+                        .HasColumnType("integer");
+
                     b.Property<long?>("FloorColourId")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("FloorInlayMm")
+                        .HasColumnType("integer");
 
                     b.Property<string>("FloorName")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<int>("FloorTileMm")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
@@ -1159,6 +1171,8 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.HasIndex("CompanyId");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("FloorAccentColourId");
 
                     b.HasIndex("FloorColourId");
 
@@ -6738,6 +6752,11 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.HasOne("Mostrar.Domain.Crm.Customer", null)
                         .WithMany()
                         .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
+                        .WithMany()
+                        .HasForeignKey("FloorAccentColourId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Mostrar.Domain.Design.PaletteColour", null)

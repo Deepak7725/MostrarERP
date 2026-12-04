@@ -167,7 +167,15 @@ export interface ShopWall extends WallPanel {
   colourId: number | null
 }
 
-export interface ShopDesign extends ShopCeiling {
+/** Task D.19: tile checks (0 = plain), a border along the walls and a round centre inlay (0 = none), in a second floor colour. Drawn only. */
+export interface ShopFloor {
+  floorTileMm: number
+  floorBorderMm: number
+  floorInlayMm: number
+  floorAccentColourId: number | null
+}
+
+export interface ShopDesign extends ShopCeiling, ShopFloor {
   id: number
   number: string
   revision: string
@@ -226,7 +234,7 @@ export interface ShopWallInput extends WallPanel {
   colourId: number | null
 }
 
-export interface ShopDesignInput extends ShopCeiling {
+export interface ShopDesignInput extends ShopCeiling, ShopFloor {
   customerId: number | null
   leadId: number | null
   showroomId: number | null

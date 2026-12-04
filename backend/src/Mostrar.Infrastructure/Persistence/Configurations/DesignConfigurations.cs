@@ -103,6 +103,7 @@ internal sealed class ShopDesignConfiguration : IEntityTypeConfiguration<ShopDes
         builder.HasOne<DesignTheme>().WithMany().HasForeignKey(x => x.ThemeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.FloorColourId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.CeilingColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.FloorAccentColourId).OnDelete(DeleteBehavior.Restrict); // task D.19
         builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.WallColourId).OnDelete(DeleteBehavior.Restrict);
 
         // A number + revision letter is never reused, even after a delete (last guard behind the numbering service).

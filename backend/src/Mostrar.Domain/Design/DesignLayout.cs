@@ -107,6 +107,28 @@ public static class DesignLayout
         return new(a.X + ((b.X - a.X) * t), a.Y + ((b.Y - a.Y) * t));
     }
 
+    /// <summary>
+    /// Task D.19 (same as plan.ts insetOutline): the room's outline moved <paramref name="mm"/> into the room, each corner
+    /// where the two moved walls meet (a parallel wall pair keeps the corner moved straight in).
+    /// </summary>
+    public static Point[] InsetOutline(IReadOnlyList<Point> corners, double mm)
+    {
+        ArgumentNullException.ThrowIfNull(corners);
+        var n = corners.Count;
+        var result = new Point[n];
+        for (var i = 0; i < n; i++)
+        {
+            var (prev, p, next) = (corners[(i + n - 1) % n], corners[i], corners[(i + 1) % n]);
+            var (o1, o2) = (Outward(prev, p), Outward(p, next));
+            var sum = new Point(o1.X + o2.X, o1.Y + o2.Y);
+            var dot = (sum.X * o1.X) + (sum.Y * o1.Y);
+            var k = Math.Abs(dot) < 1e-6 ? 0 : mm / dot;
+            result[i] = new(p.X - (sum.X * k), p.Y - (sum.Y * k));
+        }
+
+        return result;
+    }
+
     /// <summary>Unit vector out of the room (left of the walking direction).</summary>
     public static Point Outward(Point a, Point b)
     {

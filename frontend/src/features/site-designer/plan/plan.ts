@@ -70,6 +70,36 @@ export function outward(a: Point, b: Point): Point {
   return { x: (b.y - a.y) / length, y: -(b.x - a.x) / length }
 }
 
+/**
+ * Task D.19 (same as DesignLayout.InsetOutline): the room's corners moved `mm` into the room, each where the two moved
+ * walls meet. Used for the floor border.
+ */
+export function insetOutline(corners: Point[], mm: number): Point[] {
+  const n = corners.length
+  return corners.map((p, i) => {
+    const o1 = outward(corners[(i + n - 1) % n]!, p)
+    const o2 = outward(p, corners[(i + 1) % n]!)
+    const sum = { x: o1.x + o2.x, y: o1.y + o2.y }
+    const dot = sum.x * o1.x + sum.y * o1.y
+    const k = Math.abs(dot) < 1e-6 ? 0 : mm / dot
+    return { x: p.x - sum.x * k, y: p.y - sum.y * k }
+  })
+}
+
+/** Task D.19: the floor's border (inner outline) and centre inlay (middle of the plan, radius), when set. */
+export function floorPattern(points: Point[], wallCount: number, floor: { floorBorderMm?: number; floorInlayMm?: number }) {
+  const xs = points.map((p) => p.x)
+  const ys = points.map((p) => p.y)
+  const room = points.slice(0, wallCount)
+  return {
+    room,
+    border: (floor.floorBorderMm ?? 0) > 0 && room.length >= 3 ? insetOutline(room, floor.floorBorderMm!) : null,
+    inlay: (floor.floorInlayMm ?? 0) > 0
+      ? { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, r: floor.floorInlayMm! / 2 }
+      : null,
+  }
+}
+
 /** A size for reading in the unit the person chose: "18,760 mm", "1,876 cm" or "738.58 inch". Screens that show it call useLengthUnit() so they redraw. */
 export const mm = (value: number) => formatLength(value, getLengthUnit())
 

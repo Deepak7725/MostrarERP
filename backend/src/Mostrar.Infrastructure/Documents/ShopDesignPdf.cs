@@ -735,6 +735,21 @@ internal static partial class ShopDesignPdf
             var pad = font * 5;
             var svg = new SvgWriter(minX - pad, minY - pad, maxX - minX + (pad * 2), maxY - minY + (pad * 2), font);
 
+            // Task D.19: the floor's border band and centre inlay, shaded under everything else (the tile checks are left out to keep it readable).
+            var room = points.Take(Walls.Count).ToArray();
+            if (Print.Design.FloorBorderMm > 0 && room.Length >= 3)
+            {
+                svg.Polygon(room, Pdf.GoldSoft, "none", 0);
+                svg.Polygon(InsetOutline(room, Print.Design.FloorBorderMm), "#ffffff", Pdf.GoldLine, font * 0.04);
+            }
+
+            if (Print.Design.FloorInlayMm > 0)
+            {
+                var (cx, cy, r) = ((minX + maxX) / 2.0, (minY + maxY) / 2.0, Print.Design.FloorInlayMm / 2.0);
+                svg.Polygon(Enumerable.Range(0, 48).Select(k => new Point(cx + (r * Math.Cos(k * Math.PI / 24)), cy + (r * Math.Sin(k * Math.PI / 24)))),
+                    Pdf.GoldSoft, Pdf.GoldLine, font * 0.04);
+            }
+
             List<(Point[] Corners, ShopUnitDto Unit)> placed = [];
             for (var i = 0; i < Walls.Count; i++)
             {

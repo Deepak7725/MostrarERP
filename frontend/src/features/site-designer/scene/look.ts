@@ -1,6 +1,6 @@
 import { backdropImageUrl, modelUrl, type Backdrop, type DesignTheme, type Material, type PaletteColour, type Surface, type ThemeSlot } from '../../design-library/designLibraryApi'
 import { parseShelves, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
-import type { ShopCeiling, ShopDesign, ShopUnit, WallPanel } from '../siteDesignsApi'
+import type { ShopCeiling, ShopDesign, ShopFloor, ShopUnit, WallPanel } from '../siteDesignsApi'
 import type { Placement } from '../props/props'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import type { SceneOpening, SceneUnitShape } from './geometry'
@@ -113,7 +113,7 @@ export interface SceneWall extends Partial<WallPanel> {
   units: SceneUnit[]
 }
 
-export interface SceneShop extends Partial<ShopCeiling> {
+export interface SceneShop extends Partial<ShopCeiling>, Partial<ShopFloor> {
   walls: SceneWall[]
   freeUnits: SceneUnit[]
   themeId: number | null
@@ -125,8 +125,12 @@ export interface SceneShop extends Partial<ShopCeiling> {
 
 const toSceneUnit = (u: ShopUnit): SceneUnit => ({ ...u })
 
-export function fromDesign(d: Pick<ShopDesign, 'walls' | 'freeUnits' | 'themeId' | 'floorColourId' | 'ceilingColourId' | 'wallColourId' | 'wallThicknessMm'> & Partial<ShopCeiling>): SceneShop {
+export function fromDesign(d: Pick<ShopDesign, 'walls' | 'freeUnits' | 'themeId' | 'floorColourId' | 'ceilingColourId' | 'wallColourId' | 'wallThicknessMm'> & Partial<ShopCeiling> & Partial<ShopFloor>): SceneShop {
   return {
+    floorTileMm: d.floorTileMm,
+    floorBorderMm: d.floorBorderMm,
+    floorInlayMm: d.floorInlayMm,
+    floorAccentColourId: d.floorAccentColourId,
     ceilingDropMm: d.ceilingDropMm,
     ceilingBandMm: d.ceilingBandMm,
     coveLight: d.coveLight,
@@ -260,5 +264,9 @@ export function fromValues(v: SiteDesignValues): SceneShop {
     coveLight: !!v.coveLight,
     pendantDropMm: n(v.pendantDropMm),
     pendants: (v.pendants ?? []).map((p) => ({ xMm: n(p.xMm), yMm: n(p.yMm) })),
+    floorTileMm: n(v.floorTileMm),
+    floorBorderMm: n(v.floorBorderMm),
+    floorInlayMm: n(v.floorInlayMm),
+    floorAccentColourId: v.floorAccentColourId ?? null,
   }
 }

@@ -14,7 +14,7 @@ import styles from './SiteDesigns.module.css'
 type ColourPath = FieldPath<SiteDesignValues>
 
 /** One palette pick: swatches for the colours allowed on that surface; the first swatch = use the theme (or the shop's). */
-export function ColourField({ form, name, label, surface, part, library, fallbackId, fallbackLabel }: {
+export function ColourField({ form, name, label, surface, part, library, fallbackId, fallbackLabel, noneLabel }: {
   form: UseFormReturn<SiteDesignValues>
   name: ColourPath
   label: string
@@ -24,6 +24,8 @@ export function ColourField({ form, name, label, surface, part, library, fallbac
   /** What a blank pick falls back to before the theme, for example the shop's wall finish for a single wall. */
   fallbackId?: number | null
   fallbackLabel?: string
+  /** A pick with no theme fallback: the first swatch is blank with this label (task D.19, second floor colour). */
+  noneLabel?: string
 }) {
   const themeId = useWatch({ control: form.control, name: 'themeId' })
   const look = makeLook(library, themeId ? Number(themeId) : null)
@@ -39,8 +41,8 @@ export function ColourField({ form, name, label, surface, part, library, fallbac
             options={coloursFor(library.colours, surface, field.value as number | null)}
             value={(field.value as number | null) ?? null}
             onChange={field.onChange}
-            defaultLabel={fallbackId ? (fallbackLabel ?? 'Shop') : 'Theme'}
-            defaultSwatch={fallback}
+            defaultLabel={noneLabel ?? (fallbackId ? (fallbackLabel ?? 'Shop') : 'Theme')}
+            defaultSwatch={noneLabel ? null : fallback}
           />
         </Field>
       )}
@@ -68,6 +70,24 @@ export function LookCard({ form, library }: { form: UseFormReturn<SiteDesignValu
           <ColourField form={form} name="floorColourId" label="Floor" surface="Floor" part="floor" library={library} />
           <ColourField form={form} name="wallColourId" label="Walls" surface="Wall" part="wall" library={library} />
           <ColourField form={form} name="ceilingColourId" label="Ceiling" surface="Ceiling" part="ceiling" library={library} />
+        </div>
+      </CardBody>
+    </Card>
+  )
+}
+
+/** Task D.19: tile checks, a border along the walls and a round inlay in the middle, in a second floor colour. Not priced. */
+export function FloorCard({ form, library }: { form: UseFormReturn<SiteDesignValues>; library: Library }) {
+  const e = form.formState.errors
+  return (
+    <Card>
+      <CardHeader title="Floor pattern" description="Tile checks, a border along the walls and a round inlay in the middle, drawn in 3D, Walk and on the PDF. Not priced." />
+      <CardBody>
+        <div className={styles.formGrid}>
+          <LengthField form={form} name="floorTileMm" label="Tile size" hint="Checks in the floor and second colour. 0 = plain floor." error={e.floorTileMm?.message} />
+          <LengthField form={form} name="floorBorderMm" label="Border width" hint="A band along the walls. 0 = none." error={e.floorBorderMm?.message} />
+          <LengthField form={form} name="floorInlayMm" label="Centre inlay" hint="A circle this wide in the middle of the room. 0 = none." error={e.floorInlayMm?.message} />
+          <ColourField form={form} name="floorAccentColourId" label="Second floor colour" surface="Floor" part="floor" library={library} noneLabel="None" />
         </div>
       </CardBody>
     </Card>

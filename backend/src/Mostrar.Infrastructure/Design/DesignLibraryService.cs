@@ -578,7 +578,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
     /// <summary>Palette colours picked anywhere in a shop design: shop surfaces, wall finishes and unit finishes (task D.4).</summary>
     private async Task<HashSet<long>> DesignColourIdsAsync(CancellationToken cancellationToken)
     {
-        var designs = await db.ShopDesigns.Select(d => new[] { d.FloorColourId, d.CeilingColourId, d.WallColourId })
+        var designs = await db.ShopDesigns.Select(d => new[] { d.FloorColourId, d.CeilingColourId, d.WallColourId, d.FloorAccentColourId })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var walls = await db.ShopWalls.Where(w => w.ColourId != null).Select(w => w.ColourId).Distinct()
             .ToListAsync(cancellationToken).ConfigureAwait(false);

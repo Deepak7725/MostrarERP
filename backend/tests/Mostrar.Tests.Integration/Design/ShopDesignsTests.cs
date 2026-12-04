@@ -441,9 +441,19 @@ public class ShopDesignsTests(DatabasesFixture databases)
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(kept) with { Walls = tooLong }), "walls[1].panelWidthMm");
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(kept) with { CeilingDropMm = 0 }), "coveLight");
 
+        // Task D.19: tile checks, border and inlay need the second floor colour; saved and copied.
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(kept) with { FloorBorderMm = 300 }), "floorAccentColourId");
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(kept) with { FloorTileMm = 100, FloorAccentColourId = floor }), "floorTileMm");
+        kept = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}", Save(kept) with
+        {
+            FloorTileMm = 600, FloorBorderMm = 300, FloorInlayMm = 1800, FloorAccentColourId = floor,
+        });
+        Assert.Equal((600, 300, 1800, (long?)floor), (kept.FloorTileMm, kept.FloorBorderMm, kept.FloorInlayMm, kept.FloorAccentColourId));
+
         // A new revision copies the look.
         var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{created.Id}/new-revision", new ShopDesignActionRequest(kept.Version));
         Assert.Equal((theme.Id, floor, wall, 115, (long?)wall, (long?)cabinet), (revB.ThemeId, revB.FloorColourId, revB.WallColourId, revB.WallThicknessMm, revB.Walls[0].ColourId, revB.Walls[0].Units[0].CabinetColourId));
+        Assert.Equal((600, 300, 1800, (long?)floor), (revB.FloorTileMm, revB.FloorBorderMm, revB.FloorInlayMm, revB.FloorAccentColourId));
         Assert.Equal((300, 800, true, 2, "Fluted", 3000), (revB.CeilingDropMm, revB.CeilingBandMm, revB.CoveLight, revB.Pendants!.Count, revB.Walls[1].PanelStyle, revB.Walls[1].PanelWidthMm));
 
         // Library rows a design uses cannot be deleted.
@@ -987,7 +997,8 @@ public class ShopDesignsTests(DatabasesFixture databases)
             d.Version,
             [.. d.FreeUnits.Select(ToSave)],
             d.ThemeId, d.FloorColourId, d.CeilingColourId, d.WallColourId, d.WallThicknessMm,
-            d.CeilingDropMm, d.CeilingBandMm, d.CoveLight, d.PendantDropMm, d.Pendants);
+            d.CeilingDropMm, d.CeilingBandMm, d.CoveLight, d.PendantDropMm, d.Pendants,
+            d.FloorTileMm, d.FloorBorderMm, d.FloorInlayMm, d.FloorAccentColourId);
 
     private static async Task<LeadDto> LeadAsync(HttpClient client, string name, string mobile)
     {

@@ -160,6 +160,25 @@ public class ShopDesign : BranchEntity, IAssignable
 
     public IReadOnlyList<(int X, int Y)> PendantPoints => ParsePoints(Pendants);
 
+    /// <summary>Task D.19: two-colour tile checks of this size; 0 = a plain floor.</summary>
+    public int FloorTileMm { get; private set; }
+
+    /// <summary>Task D.19: a band this wide along the walls, in the second floor colour; 0 = none.</summary>
+    public int FloorBorderMm { get; private set; }
+
+    /// <summary>Task D.19: a round inlay this wide in the middle of the room, in the second floor colour; 0 = none.</summary>
+    public int FloorInlayMm { get; private set; }
+
+    /// <summary>Task D.19: the second floor colour (palette) for the checks, border and inlay; needed when any of them is on.</summary>
+    public long? FloorAccentColourId { get; private set; }
+
+    public const int MinFloorTileMm = 200;
+    public const int MaxFloorTileMm = 2000;
+    public const int MinFloorBorderMm = 50;
+    public const int MaxFloorBorderMm = 3000;
+    public const int MinFloorInlayMm = 300;
+    public const int MaxFloorInlayMm = 10000;
+
     private ShopDesign()
     {
     }
@@ -281,6 +300,33 @@ public class ShopDesign : BranchEntity, IAssignable
         Pendants = string.Join(';', pendants.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.X},{p.Y}")));
     }
 
+    /// <summary>Task D.19: tile checks, border and centre inlay (drawn only). The service checks the colour against the palette.</summary>
+    public void SetFloorPattern(int tileMm, int borderMm, int inlayMm, long? accentColourId)
+    {
+        EnsureEditable();
+        if (tileMm != 0 && tileMm is < MinFloorTileMm or > MaxFloorTileMm)
+        {
+            throw new ArgumentException($"Enter a tile size from {MinFloorTileMm} to {MaxFloorTileMm:N0} mm, or 0 for a plain floor.", nameof(tileMm));
+        }
+
+        if (borderMm != 0 && borderMm is < MinFloorBorderMm or > MaxFloorBorderMm)
+        {
+            throw new ArgumentException($"Enter a border width from {MinFloorBorderMm} to {MaxFloorBorderMm:N0} mm, or 0 for none.", nameof(borderMm));
+        }
+
+        if (inlayMm != 0 && inlayMm is < MinFloorInlayMm or > MaxFloorInlayMm)
+        {
+            throw new ArgumentException($"Enter an inlay width from {MinFloorInlayMm} to {MaxFloorInlayMm:N0} mm, or 0 for none.", nameof(inlayMm));
+        }
+
+        if (accentColourId is null && (tileMm | borderMm | inlayMm) != 0)
+        {
+            throw new ArgumentException("Choose the second floor colour.", nameof(accentColourId));
+        }
+
+        (FloorTileMm, FloorBorderMm, FloorInlayMm, FloorAccentColourId) = (tileMm, borderMm, inlayMm, accentColourId);
+    }
+
     private static List<(int X, int Y)> ParsePoints(string text) =>
         [.. text.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split(','))
             .Select(p => (int.Parse(p[0], CultureInfo.InvariantCulture), int.Parse(p[1], CultureInfo.InvariantCulture)))];
@@ -312,6 +358,10 @@ public class ShopDesign : BranchEntity, IAssignable
             CoveLight = CoveLight,
             PendantDropMm = PendantDropMm,
             Pendants = Pendants,
+            FloorTileMm = FloorTileMm,
+            FloorBorderMm = FloorBorderMm,
+            FloorInlayMm = FloorInlayMm,
+            FloorAccentColourId = FloorAccentColourId,
         };
         Status = ShopDesignStatus.Superseded;
         return next;

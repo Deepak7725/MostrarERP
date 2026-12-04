@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { codeLetter, fillWall, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
+import { codeLetter, cornerClearance, fillWall, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
 
 describe('Fill wall (task D.3)', () => {
   it('fills CMR wall A with 12 units of 1490 and 42 mm pillars, 418 mm left over', () => {
@@ -153,5 +153,29 @@ describe('L-shaped counters (task D.17)', () => {
     expect(unitLayout([], [ell, box(300, -300)]).freeWarnings).toEqual([[], []])
     expect(unitLayout([], [ell, box(300, 100)]).freeWarnings).toEqual([['Overlaps another unit.'], ['Overlaps another unit.']])
     expect(unitLayout([], [ell, box(-700, -300)]).freeWarnings[0]).toEqual(['Overlaps another unit.'])
+  })
+})
+
+describe('Fill wall at a slanted corner (task D.19)', () => {
+  const wall = (lengthMm: number, cornerDegrees: number, units: ReturnType<typeof fillWall> = []) =>
+    ({ lengthMm, cornerDegrees, openings: [], units: units.map((u) => ({ ...u, depthMm: 600 })) })
+  const unit = { widthMm: 1200, depthMm: 600 }
+
+  it('keeps clear of the units already on the next wall, so nothing overlaps', () => {
+    for (const corner of [120, 90, 60]) {
+      const a = fillWall(4926, [], 1200, 42) // 4 units right up to the corner
+      const [start, end] = cornerClearance([wall(4926, corner, a), wall(6000, 90)], 1, unit)
+      expect(end).toBe(0)
+      expect(start).toBeGreaterThan(0)
+      const b = fillWall(6000, [{ fromLeftMm: 0, widthMm: start }], 1200, 42)
+      expect(b[0]!.fromLeftMm).toBe(start)
+      const layout = unitLayout([wall(4926, corner, a), wall(6000, 90, b)], [])
+      expect(layout.wallWarnings.flat().flat()).toEqual([])
+    }
+  })
+
+  it('needs no room where the next wall is empty or turns away', () => {
+    expect(cornerClearance([wall(6000, 120), wall(6000, 90)], 1, unit)).toEqual([0, 0])
+    expect(cornerClearance([wall(4926, 270, fillWall(4926, [], 1200, 42)), wall(6000, 90)], 1, unit)).toEqual([0, 0])
   })
 })

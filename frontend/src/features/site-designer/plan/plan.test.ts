@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { outward, tracePlan } from './plan'
+import { floorPattern, insetOutline, outward, tracePlan } from './plan'
 
 describe('tracePlan', () => {
   it('closes the CMR rectangle: A, B, C and the front, all 90° corners', () => {
@@ -50,5 +50,20 @@ describe('tracePlan', () => {
 describe('outward', () => {
   it('points away from the room (up the screen for the first wall)', () => {
     expect(outward({ x: 0, y: 0 }, { x: 10, y: 0 })).toEqual({ x: 0, y: -1 })
+  })
+})
+
+describe('floor pattern (task D.19)', () => {
+  it('moves the room in by the border, as the PDF does (DesignLayoutTests)', () => {
+    const box = insetOutline([{ x: 0, y: 0 }, { x: 4000, y: 0 }, { x: 4000, y: 3000 }, { x: 0, y: 3000 }], 300).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))
+    expect(box).toEqual([{ x: 300, y: 300 }, { x: 3700, y: 300 }, { x: 3700, y: 2700 }, { x: 300, y: 2700 }])
+    const slanted = insetOutline(tracePlan([{ lengthMm: 4000, cornerDegrees: 120 }, { lengthMm: 2000, cornerDegrees: 60 }, { lengthMm: 4000, cornerDegrees: 120 }, { lengthMm: 2000, cornerDegrees: 60 }]).points.slice(0, 4), 300)
+    expect(Math.round(slanted[1]!.y)).toBe(300)
+  })
+
+  it('puts the inlay in the middle of the plan and leaves out what is 0', () => {
+    const points = tracePlan([{ lengthMm: 4000, cornerDegrees: 90 }, { lengthMm: 3000, cornerDegrees: 90 }, { lengthMm: 4000, cornerDegrees: 90 }, { lengthMm: 3000, cornerDegrees: 90 }]).points
+    expect(floorPattern(points, 4, { floorInlayMm: 1800 })).toMatchObject({ border: null, inlay: { x: 2000, y: 1500, r: 900 } })
+    expect(floorPattern(points, 4, {}).inlay).toBeNull()
   })
 })

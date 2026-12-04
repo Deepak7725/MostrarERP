@@ -513,6 +513,8 @@ internal sealed class ShopDesignService(
             look.Colour(r.WallColourId, design.WallColourId, DesignSurface.Wall, "wallColourId"),
             r.WallThicknessMm ?? design.WallThicknessMm));
         DomainRules.Apply(() => design.SetCeiling(r.CeilingDropMm, r.CeilingBandMm, r.CoveLight, r.PendantDropMm, [.. (r.Pendants ?? []).Select(p => (p.XMm, p.YMm))]));
+        DomainRules.Apply(() => design.SetFloorPattern(r.FloorTileMm, r.FloorBorderMm, r.FloorInlayMm,
+            look.Colour(r.FloorAccentColourId, design.FloorAccentColourId, DesignSurface.Floor, "floorAccentColourId")));
     }
 
     /// <summary>
@@ -639,7 +641,8 @@ internal sealed class ShopDesignService(
             canEdit,
             quotation,
             quotation is null && d.Status != ShopDesignStatus.Superseded && me.Can(Permissions.Quotations, PermissionActions.Create),
-            d.CeilingDropMm, d.CeilingBandMm, d.CoveLight, d.PendantDropMm, [.. d.PendantPoints.Select(p => new ShopPointDto(p.X, p.Y))]);
+            d.CeilingDropMm, d.CeilingBandMm, d.CoveLight, d.PendantDropMm, [.. d.PendantPoints.Select(p => new ShopPointDto(p.X, p.Y))],
+            d.FloorTileMm, d.FloorBorderMm, d.FloorInlayMm, d.FloorAccentColourId);
     }
 }
 

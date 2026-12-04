@@ -1040,6 +1040,7 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 - Example: wall A of 18,760 mm with 1,490 mm units and 42 mm pillars gives **12 units and 418 mm left over**.
 - The left-over stays on screen under the wall. To use it up, open a unit and make it wider (for example the last one 1,908 mm). When you change a unit's width or pillar, the units after it in the same stretch and at the same height move along with it. Moving a unit (changing its From left) moves only that unit.
 - Tapping **Fill wall** again on a wall that has units asks **"Replace the 12 units on wall A?"** first.
+- **Corners** (any angle, also slanted walls): Fill wall stops short of a corner where its units would run into units already on the next wall, so the two walls never overlap there. The first wall you fill runs into the corner; the next one leaves the room it needs. That gap counts in the **left over**. Units already on a wall never move.
 
 ![Fill wall](images/site-designs-5-fill-wall.jpg)
 
@@ -1209,6 +1210,25 @@ They show in 3D, Walk and the shared 3D link. In the 3D dollhouse view the false
 ![The wall elevation PDF with the false ceiling and flutes](images/design-18-elevation-pdf.jpg)
 
 ![The Ceiling card on a phone, dark mode](images/design-18-ceiling-phone-dark.jpg)
+
+**Floor pattern.** The **Floor pattern** card (between *Look* and *Ceiling*) dresses the floor. Drawn only; nothing is added to the quotation.
+
+- **Tile size**: checks in the floor colour (from *Look*) and the **Second floor colour**, each tile this size. **0** = a plain floor.
+- **Border width**: a band this wide all along the walls, in the second colour. **0** = none.
+- **Centre inlay**: a circle this wide in the middle of the room, in the second colour. **0** = none.
+- **Second floor colour**: needed as soon as any of the three is set (*"Choose the second floor colour."*).
+
+They show in 3D, Walk and the shared 3D link. The 2D plan and the design sheet's floor plan PDF show the border and the inlay (shaded on the PDF); the tile checks are left off the plans so they stay easy to read. The design page lists them under **Floor pattern**. A new revision copies them.
+
+![The Floor pattern card](images/design-19-floor-card.jpg)
+
+![A floor with checks, border and inlay in 3D](images/design-19-3d.jpg)
+
+![The same floor in Walk](images/design-19-walk.jpg)
+
+![The floor plan PDF with the border and inlay](images/design-19-plan-pdf.jpg)
+
+![The Floor pattern card on a phone, dark mode](images/design-19-floor-phone-dark.jpg)
 
 The 3D view changes as soon as you tap a swatch or type a size. **Save draft** keeps it.
 

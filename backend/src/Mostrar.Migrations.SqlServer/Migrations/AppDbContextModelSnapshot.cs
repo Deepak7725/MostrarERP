@@ -1087,13 +1087,25 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<long?>("DeletedById")
                         .HasColumnType("bigint");
 
+                    b.Property<long?>("FloorAccentColourId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("FloorBorderMm")
+                        .HasColumnType("int");
+
                     b.Property<long?>("FloorColourId")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("FloorInlayMm")
+                        .HasColumnType("int");
 
                     b.Property<string>("FloorName")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
+
+                    b.Property<int>("FloorTileMm")
+                        .HasColumnType("int");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
@@ -1159,6 +1171,8 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.HasIndex("CompanyId");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("FloorAccentColourId");
 
                     b.HasIndex("FloorColourId");
 
@@ -6741,6 +6755,11 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.HasOne("Mostrar.Domain.Crm.Customer", null)
                         .WithMany()
                         .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
+                        .WithMany()
+                        .HasForeignKey("FloorAccentColourId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Mostrar.Domain.Design.PaletteColour", null)

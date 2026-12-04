@@ -224,6 +224,28 @@ export function unitLayout(walls: ShapeWall[], free: ShapeFree[]) {
   return { wall, free: freeShapes, wallWarnings, freeWarnings }
 }
 
+/**
+ * Task D.19 (owner, 3 Dec 2026): mm Fill wall keeps free at the start and end of wall `i`, so a unit of `widthMm` there
+ * does not overlap units already on the wall meeting it at that corner (any corner angle; the first wall filled runs
+ * into the corner, the next one stops short). Checked in 10 mm steps with the same shape test as the warnings.
+ */
+export function cornerClearance(walls: ShapeWall[], i: number, unit: { widthMm: number; depthMm: number } & Rise): [number, number] {
+  const plan = tracePlan(walls)
+  const n = walls.length
+  const [a, b, lengthMm] = [plan.points[i]!, plan.points[i + 1]!, walls[i]!.lengthMm]
+  const near = (j: number) => (j < 0 || j === i ? [] : walls[j]!.units.filter((u) => heightsOverlap(u, unit)).map((u) => wallUnitCorners(plan.points[j]!, plan.points[j + 1]!, u)))
+  const clear = (others: Point[][], at: (t: number) => Point[]) => {
+    let t = 0
+    while (t < lengthMm && others.some((o) => shapesOverlap(o, at(t)))) t += 10
+    return Math.min(t, lengthMm)
+  }
+  const box = (fromLeftMm: number) => wallUnitCorners(a, b, { fromLeftMm, widthMm: unit.widthMm, depthMm: unit.depthMm })
+  return [
+    clear(near(i > 0 ? i - 1 : plan.closes ? n - 1 : -1), box),
+    clear(near(i < n - 1 ? i + 1 : plan.closes ? 0 : -1), (t) => box(lengthMm - t - unit.widthMm)),
+  ]
+}
+
 type PlanUnit = ShapeFree & WallUnit & { unitTypeId: number; code: string | null; name: string }
 
 /** unitLayout plus the shapes FloorPlan draws: coloured by unit type, labelled with the code, red when something is wrong. */

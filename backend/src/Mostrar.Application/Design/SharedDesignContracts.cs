@@ -19,7 +19,8 @@ public sealed record SharedDesignDto(
     IReadOnlyList<ShopWallDto> Walls, IReadOnlyList<ShopUnitDto> FreeUnits,
     IReadOnlyList<UnitTypeDto> UnitTypes, IReadOnlyList<PaletteColourDto> Colours, IReadOnlyList<DesignThemeDto> Themes,
     IReadOnlyList<SharedBackdropDto> Backdrops, IReadOnlyList<DesignPropDto> Props, int EyeHeightMm,
-    int CeilingDropMm = 0, int CeilingBandMm = 600, bool CoveLight = false, int PendantDropMm = 800, IReadOnlyList<ShopPointDto>? Pendants = null);
+    int CeilingDropMm = 0, int CeilingBandMm = 600, bool CoveLight = false, int PendantDropMm = 800, IReadOnlyList<ShopPointDto>? Pendants = null,
+    int FloorTileMm = 0, int FloorBorderMm = 0, int FloorInlayMm = 0, long? FloorAccentColourId = null);
 
 /// <summary>The link's state, and the value only while it is <see cref="QuotationLinkState.Open"/>.</summary>
 public sealed record SharedLinkResult<T>(QuotationLinkState State, string CompanyName, T? Value)

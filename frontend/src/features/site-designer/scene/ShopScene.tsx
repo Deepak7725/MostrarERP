@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bounds, CameraControls, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei'
-import { BackSide, BoxGeometry, CanvasTexture, Color, DoubleSide, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, MeshStandardMaterial, Path, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, Texture, TextureLoader, Vector2 } from 'three'
+import { BackSide, BoxGeometry, CanvasTexture, Color, DoubleSide, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, MeshStandardMaterial, NearestFilter, Path, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, Texture, TextureLoader, Vector2 } from 'three'
 import type { GlassStyle } from '../../design-library/designLibraryApi'
 import { House, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
 import { lookOf } from '../../design-library/propLook'
-import { tracePlan } from '../plan/plan'
+import { floorPattern, tracePlan, type Point } from '../plan/plan'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import {
   ARCH_TRIM, archOf, cornerReach, GLASS, headingOf, hexInner, hexPoints, holeOf, holesOf, insetCorners, isWallType, M, openingOf, outlineSlabs, PANEL, panelGrid, placeFreeUnit, placeWallPiece, placeWallUnit, unitParts, wallPieces,
@@ -218,21 +218,83 @@ function useMaterials(): GetMaterial {
 /** The floor; with `ceiling`, the same outline at the tallest wall's height, seen from below (walk mode only). */
 function Floor({ shop, look, material, ceiling = false }: { shop: SceneShop; look: Look; material: GetMaterial; ceiling?: boolean }) {
   const points = tracePlan(shop.walls).points
-  const shape = useMemo(() => {
-    if (points.length < 4) return null
+  const toShape = (pts: Point[]) => {
     const s = new Shape()
-    points.forEach((p, i) => (i === 0 ? s.moveTo(p.x * M, -p.y * M) : s.lineTo(p.x * M, -p.y * M)))
+    pts.forEach((p, i) => (i === 0 ? s.moveTo(p.x * M, -p.y * M) : s.lineTo(p.x * M, -p.y * M)))
     return s
+  }
+  const shape = useMemo(() => (points.length < 4 ? null : toShape(points)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- redrawn when a corner moves
-  }, [JSON.stringify(points)])
+    [JSON.stringify(points)])
   if (!shape) return null
   const paint = ceiling ? material(look.paint('ceiling', shop.ceilingColourId), true) : material(look.paint('floor', shop.floorColourId))
   const height = ceiling ? Math.max(...shop.walls.map((w) => w.heightMm)) * M : 0
   return (
     // Drawn on x, -y and laid flat face up, so the plan's y becomes the scene's z.
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, height, 0]} material={paint}>
-      <shapeGeometry args={[shape]} />
-    </mesh>
+    <group rotation={[-Math.PI / 2, 0, 0]} position={[0, height, 0]}>
+      <mesh material={paint}>
+        <shapeGeometry args={[shape]} />
+      </mesh>
+      {!ceiling && <FloorPattern shop={shop} look={look} material={material} points={points} toShape={toShape} />}
+    </group>
+  )
+}
+
+/**
+ * Task D.19: two-colour tile checks (a repeating picture over the whole floor), a border band along the walls and a round
+ * inlay in the middle of the plan, in the second floor colour, a hair above the floor so they never flicker.
+ */
+function FloorPattern({ shop, look, material, points, toShape }: { shop: SceneShop; look: Look; material: GetMaterial; points: Point[]; toShape: (pts: Point[]) => Shape }) {
+  const base = look.paint('floor', shop.floorColourId)
+  const accent = look.paint('floor', shop.floorAccentColourId)
+  const tile = shop.floorTileMm ?? 0
+  const { room, border, inlay } = floorPattern(points, shop.walls.length, shop)
+  const checks = useMemo(() => {
+    if (!(tile > 0)) return null
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 2
+    const g = canvas.getContext('2d')!
+    g.fillStyle = base.hex
+    g.fillRect(0, 0, 2, 2)
+    g.fillStyle = accent.hex
+    g.fillRect(0, 0, 1, 1)
+    g.fillRect(1, 1, 1, 1)
+    const map = new CanvasTexture(canvas)
+    map.colorSpace = SRGBColorSpace
+    map.wrapS = map.wrapT = RepeatWrapping
+    map.magFilter = map.minFilter = NearestFilter
+    map.generateMipmaps = false
+    map.repeat.set(1 / (2 * tile * M), 1 / (2 * tile * M)) // the floor's texture places are in metres
+    const l = lookOf(base.material)
+    return new MeshStandardMaterial({ map, roughness: l.roughness, metalness: l.metalness })
+  }, [tile, base.hex, base.material, accent.hex])
+  useEffect(() => () => { checks?.map?.dispose(); checks?.dispose() }, [checks])
+  const band = useMemo(() => {
+    if (!border) return null
+    const s = toShape(room)
+    s.holes.push(new Path(border.map((p) => new Vector2(p.x * M, -p.y * M))))
+    return s
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- redrawn when the outline or width changes
+  }, [JSON.stringify(room), JSON.stringify(border)])
+  const paint = material(accent)
+  return (
+    <>
+      {checks && (
+        <mesh material={checks} position={[0, 0, 0.002]}>
+          <shapeGeometry args={[toShape(room)]} />
+        </mesh>
+      )}
+      {band && (
+        <mesh material={paint} position={[0, 0, 0.004]}>
+          <shapeGeometry args={[band]} />
+        </mesh>
+      )}
+      {inlay && (
+        <mesh material={paint} position={[inlay.x * M, -inlay.y * M, 0.006]}>
+          <circleGeometry args={[inlay.r * M, 64]} />
+        </mesh>
+      )}
+    </>
   )
 }
 

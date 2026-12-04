@@ -51,7 +51,8 @@ internal sealed class SharedDesigns(AppDbContext db, IClock clock, IServiceScope
                     .Select(b => new SharedBackdropDto(b.Id, b.Name, b.RepeatWidthMm, b.RepeatHeightMm, b.Source, b.IsActive, b.Version))],
                 [.. lib.Props.Where(p => propIds.Contains(p.Id))],
                 lib.Walk.EyeHeightMm,
-                d.CeilingDropMm, d.CeilingBandMm, d.CoveLight, d.PendantDropMm, d.Pendants);
+                d.CeilingDropMm, d.CeilingBandMm, d.CoveLight, d.PendantDropMm, d.Pendants,
+                d.FloorTileMm, d.FloorBorderMm, d.FloorInlayMm, d.FloorAccentColourId);
             return new SharedLinkResult<SharedDesignDto>(link.State, companyName, dto);
         }).ConfigureAwait(false);
     }

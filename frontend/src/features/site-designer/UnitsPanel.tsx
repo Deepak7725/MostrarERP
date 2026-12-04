@@ -7,7 +7,7 @@ import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { mm, tracePlan } from './plan/plan'
 import { LengthField, LengthInput, ShelfField } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
-import { codeLetter, fillWall, freeStretches, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, type UnitBefore } from './plan/units'
+import { codeLetter, cornerClearance, fillWall, freeStretches, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, type UnitBefore } from './plan/units'
 import { shapeChoices, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
 import { hasOutline, isWallType } from './scene/geometry'
@@ -185,6 +185,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes }: 
           unitTypes={active}
           typeId={addType}
           existing={units.fields.length}
+          clearance={(type, widthMm) => cornerClearance(shapeWalls(form.getValues('walls')), i, { widthMm, depthMm: type.depthMm, heightMm: type.heightMm, fromFloorMm: type.fromFloorMm })}
           onClose={() => setFilling(false)}
           onFill={(type, name, filled) => {
             const used = usedCodes().filter((c) => !(wall?.units ?? []).some((u) => u.code === c))
@@ -206,7 +207,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes }: 
 }
 
 /** Fill wall: unit type, name, width and pillar, with a live count and left-over; asks before replacing units. */
-function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, existing, onClose, onFill }: {
+function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, existing, clearance, onClose, onFill }: {
   wallName: string
   lengthMm: number
   openings: { fromLeftMm: number; widthMm: number }[]
@@ -214,6 +215,8 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
   /** The type picked beside the wall (Add unit); the dialog starts with it (live walk-through, 1 Dec 2026). */
   typeId: string
   existing: number
+  /** Task D.19: mm to keep free at each corner, where units on the next wall would overlap. */
+  clearance: (type: UnitTypeOption, widthMm: number) => [number, number]
   onClose: () => void
   onFill: (type: UnitTypeOption, name: string, filled: ReturnType<typeof fillWall>) => void
 }) {
@@ -225,7 +228,10 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
   const [width, setWidth] = useState<number | null>(first?.widthMm ?? null)
   const [pillar, setPillar] = useState<number | null>(DEFAULT_PILLAR_MM)
   const [confirm, setConfirm] = useState(false)
-  const filled = width && width > 0 && pillar !== null && pillar >= 0 ? fillWall(lengthMm, openings, width, pillar) : []
+  const [clearStart, clearEnd] = type && width && width > 0 ? clearance(type, width) : [0, 0]
+  // The corners to keep free are filled around like openings; the left-over still counts them (they are real free wall).
+  const corners = [{ fromLeftMm: 0, widthMm: clearStart }, { fromLeftMm: lengthMm - clearEnd, widthMm: clearEnd }].filter((c) => c.widthMm > 0)
+  const filled = width && width > 0 && pillar !== null && pillar >= 0 ? fillWall(lengthMm, [...openings, ...corners], width, pillar) : []
   const left = leftovers(lengthMm, openings, filled)
   const ready = !!type && name.trim().length > 0 && filled.length > 0
 
@@ -457,6 +463,15 @@ function AddUnit({ types, value, onChange, onAdd, label }: {
     </div>
   )
 }
+
+/** Task D.19: the walls with their units in mm, for the corner check of Fill wall. */
+const shapeWalls = (walls: SiteDesignValues['walls']) =>
+  walls.map((w) => ({
+    lengthMm: Number(w.lengthMm) || 0,
+    cornerDegrees: Number(w.cornerDegrees) || 90,
+    openings: [],
+    units: (w.units ?? []).map(numeric), // as the overlap warnings read them
+  }))
 
 /** Roughly the middle of the room: the average of the wall corners, in whole 10 mm. */
 function centreOf(walls: SiteDesignValues['walls']) {

@@ -133,6 +133,11 @@ export function SiteDesignPage() {
       value: [d.ceilingDropMm > 0 ? `False ceiling ${mm(d.ceilingDropMm)} down${d.coveLight ? ', cove light' : ''}` : null, d.pendants.length > 0 ? `${d.pendants.length} pendant lights` : null]
         .filter(Boolean).join(' · ') || 'Plain',
     },
+    {
+      label: 'Floor pattern',
+      value: [d.floorTileMm > 0 ? `${mm(d.floorTileMm)} checks` : null, d.floorBorderMm > 0 ? `${mm(d.floorBorderMm)} border` : null, d.floorInlayMm > 0 ? `${mm(d.floorInlayMm)} inlay` : null]
+        .filter(Boolean).join(' · ') || 'Plain',
+    },
     { label: 'Made on', value: `${formatDate(d.createdAtUtc)}${d.createdBy ? ` by ${d.createdBy}` : ''}` },
     { label: 'Last saved', value: formatDateTime(d.updatedAtUtc) },
   ]
@@ -232,7 +237,7 @@ export function SiteDesignPage() {
           main={
             <div className={styles.stack}>
               <DesignViews
-                plan={<FloorPlan walls={d.walls} units={shapes} pendants={d.pendants} />}
+                plan={<FloorPlan walls={d.walls} units={shapes} pendants={d.pendants} floor={d} />}
                 shop={fromDesign(d)}
                 library={library}
                 unitTypes={unitTypes}

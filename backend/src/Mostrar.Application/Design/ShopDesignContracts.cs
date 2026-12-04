@@ -113,7 +113,11 @@ public sealed record ShopDesignDto(
     int CeilingBandMm = ShopDesign.DefaultCeilingBandMm,
     bool CoveLight = false,
     int PendantDropMm = ShopDesign.DefaultPendantDropMm,
-    IReadOnlyList<ShopPointDto>? Pendants = null);
+    IReadOnlyList<ShopPointDto>? Pendants = null,
+    int FloorTileMm = 0,
+    int FloorBorderMm = 0,
+    int FloorInlayMm = 0,
+    long? FloorAccentColourId = null);
 
 /// <summary>The quotation made from this revision (task D.7), when the person may see it.</summary>
 public sealed record ShopDesignQuotationDto(long Id, string Number, int VersionNumber, string Status);
@@ -156,7 +160,11 @@ public sealed record SaveShopDesignRequest(
     int CeilingBandMm = ShopDesign.DefaultCeilingBandMm,
     bool CoveLight = false,
     int PendantDropMm = ShopDesign.DefaultPendantDropMm,
-    IReadOnlyList<ShopPointDto>? Pendants = null);
+    IReadOnlyList<ShopPointDto>? Pendants = null,
+    int FloorTileMm = 0,
+    int FloorBorderMm = 0,
+    int FloorInlayMm = 0,
+    long? FloorAccentColourId = null);
 
 public sealed record ShopDesignActionRequest(int? Version);
 
@@ -214,6 +222,13 @@ public sealed class SaveShopDesignRequestValidator : AbstractValidator<SaveShopD
         RuleFor(x => x.CoveLight).Equal(false).When(x => x.CeilingDropMm == 0).WithMessage("A cove light needs a false ceiling.");
         RuleFor(x => x.PendantDropMm).InclusiveBetween(ShopDesign.MinPendantDropMm, ShopDesign.MaxPendantDropMm)
             .WithMessage($"Enter from {ShopDesign.MinPendantDropMm} to {ShopDesign.MaxPendantDropMm:N0} mm.");
+        RuleFor(x => x.FloorTileMm).Must(d => d == 0 || d is >= ShopDesign.MinFloorTileMm and <= ShopDesign.MaxFloorTileMm)
+            .WithMessage($"Enter a tile size from {ShopDesign.MinFloorTileMm} to {ShopDesign.MaxFloorTileMm:N0} mm, or 0 for a plain floor.");
+        RuleFor(x => x.FloorBorderMm).Must(d => d == 0 || d is >= ShopDesign.MinFloorBorderMm and <= ShopDesign.MaxFloorBorderMm)
+            .WithMessage($"Enter a border width from {ShopDesign.MinFloorBorderMm} to {ShopDesign.MaxFloorBorderMm:N0} mm, or 0 for none.");
+        RuleFor(x => x.FloorInlayMm).Must(d => d == 0 || d is >= ShopDesign.MinFloorInlayMm and <= ShopDesign.MaxFloorInlayMm)
+            .WithMessage($"Enter an inlay width from {ShopDesign.MinFloorInlayMm} to {ShopDesign.MaxFloorInlayMm:N0} mm, or 0 for none.");
+        RuleFor(x => x.FloorAccentColourId).NotNull().When(x => (x.FloorTileMm | x.FloorBorderMm | x.FloorInlayMm) != 0).WithMessage("Choose the second floor colour.");
         RuleFor(x => x.Pendants).Must(p => p is null || p.Count <= ShopDesign.MaxPendants).WithMessage($"A design has at most {ShopDesign.MaxPendants} pendant lights.");
         RuleFor(x => x.Walls).NotNull().Must(w => w.Count <= ShopDesign.MaxWalls).WithMessage($"A design has at most {ShopDesign.MaxWalls} walls.");
         RuleForEach(x => x.Walls).ChildRules(wall =>

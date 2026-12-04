@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import { Notice } from '../../../shared/ui'
-import { along, mm, outward, tracePlan, type Point } from './plan'
+import { along, floorPattern, mm, outward, tracePlan, type Point } from './plan'
 import { snap } from './units'
 import styles from './FloorPlan.module.css'
 
@@ -32,11 +32,13 @@ export interface FloorPlanUnit {
  * Units (task D.3) are filled in their unit type's colour with their code; units with a warning get a red outline.
  * With `onMoveFree`, free-standing units can be dragged (10 mm steps; x, y and angle can also be typed).
  */
-export function FloorPlan({ walls, units = [], pendants = [], onMoveFree }: {
+export function FloorPlan({ walls, units = [], pendants = [], floor = {}, onMoveFree }: {
   walls: FloorPlanWall[]
   units?: FloorPlanUnit[]
   /** Task D.18: pendant lights, drawn as small rings. */
   pendants?: { xMm: number; yMm: number }[]
+  /** Task D.19: the floor's border and centre inlay, drawn as thin outlines under the units. */
+  floor?: { floorBorderMm?: number; floorInlayMm?: number }
   onMoveFree?: (index: number, xMm: number, yMm: number) => void
 }) {
   const svg = useRef<SVGSVGElement>(null)
@@ -52,6 +54,7 @@ export function FloorPlan({ walls, units = [], pendants = [], onMoveFree }: {
   const first = plan.points[0]!
   const last = plan.points[plan.points.length - 1]!
   const bar = scaleBar(span)
+  const pattern = floorPattern(plan.points, walls.length, floor)
   const toPlan = (e: PointerEvent) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse())
   const centre = (c: Point[]) => ({ x: c.reduce((s, p) => s + p.x, 0) / c.length, y: c.reduce((s, p) => s + p.y, 0) / c.length })
 
@@ -71,6 +74,8 @@ export function FloorPlan({ walls, units = [], pendants = [], onMoveFree }: {
         role="img"
         aria-label={`Floor plan with ${walls.length} walls. ${plan.closes ? 'The room closes.' : `Gap of ${mm(plan.gapMm)}.`}`}
       >
+        {pattern.border && <polygon className={styles.floorLine} points={pattern.border.map((p) => `${p.x},${p.y}`).join(' ')} strokeWidth={font * 0.08}><title>Floor border</title></polygon>}
+        {pattern.inlay && <circle className={styles.floorLine} cx={pattern.inlay.x} cy={pattern.inlay.y} r={pattern.inlay.r} strokeWidth={font * 0.08}><title>Floor inlay</title></circle>}
         {walls.map((wall, i) => {
           const a = plan.points[i]!
           const b = plan.points[i + 1]!
