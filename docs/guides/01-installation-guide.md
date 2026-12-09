@@ -5,9 +5,9 @@
 | Who this is for | Whoever sets up the app on Mostrar's server for the first time (the Super Admin from our team) |
 | You need | The server running the app, its console or log, and the database details |
 | Takes | About 2 hours the first time (server), then 10 minutes (setup) |
-| Last updated | 1 Dec 2026 (live address on the Whois.com Plesk hosting) |
+| Last updated | 9 Dec 2026 (split hosting option: app and API on two addresses) |
 
-**Mostrar's live app runs on our Whois.com hosting (Plesk), at `https://mostrar.sabareeza.com`** (owner's decision, 1 Dec 2026). Follow *Live on the Whois.com hosting (Plesk)* just below, then the setup wizard. Part A (own Windows server with IIS) is kept for a later move to an office server. When setup is finished, the setup screen disappears for good. *Backups*, *Restoring a backup*, *Updating the app* and the *Free test site (Render + Neon)* are near the end.
+**Mostrar's live app runs on our Whois.com hosting (Plesk), at `https://mostrar.sabareeza.com`** (owner's decision, 1 Dec 2026). Follow *Live on the Whois.com hosting (Plesk)* just below, then the setup wizard. *Split hosting on Plesk* (optional) moves the API to `mostrarapi.sabareeza.com`. Part A (own Windows server with IIS) is kept for a later move to an office server. When setup is finished, the setup screen disappears for good. *Backups*, *Restoring a backup*, *Updating the app* and the *Free test site (Render + Neon)* are near the end.
 
 ---
 
@@ -77,6 +77,52 @@ In setup Step 2 the **server** is `103.21.58.192` and the **port** `1433`.
 3. Upload one product photo and print one quotation PDF, to check the app can write its files.
 4. **Copy the keys once**: Plesk **Files** → tick `App_Data` → **Add to archive** → download the zip and keep it on the **USB backup drive**. Without `App_Data\keys` a backup of the database cannot be used.
 5. Set up the **Plesk backups** (*Backups*, below) before Mostrar starts entering data.
+
+---
+
+## Split hosting on Plesk: app and API on two addresses
+
+This is an option, not required. The app's screens stay at **`https://mostrar.sabareeza.com`** as plain files, and the API (the part with the database, `App_Data` and the files) moves to **`https://mostrarapi.sabareeza.com`**. Staff use the same address as before, but **everyone signs in once more** after the switch. Customer links sent before the switch keep working: the PDF links on the old address stop, but the 3D view links still open. Send again any quotation link a customer still needs.
+
+**Rules that must stay true**
+- Both addresses end in **`.sabareeza.com`**. The sign-in cookies only travel between addresses of the same site. An API on another domain (for example `mostrar-api.com`) would make sign-in fail.
+- The API only accepts the app's address. It is written into the API's `web.config` as `Hosting__AppUrl`, and `publish.ps1` does this for you. Any other site, other `sabareeza.com` subdomains included, gets "403" on any change.
+
+**1. Make the API subdomain** (Plesk → *Websites & Domains* → **Add Subdomain**)
+1. Name `mostrarapi`, parent `sabareeza.com`, document root `mostrarapi.sabareeza.com`. Wait until the job at the bottom right is finished (it can be slow on this hosting).
+2. **SSL/TLS Certificates** → *Install a free basic certificate provided by Let's Encrypt* → tick `mostrarapi.sabareeza.com` → **Get it free**. Then in **Hosting Settings**, tick the HTTPS redirect as in part 2 above.
+3. **Hosting Settings** → tick *Additional write and modify permissions* (as in part 1, step 2).
+4. Check: `https://mostrarapi.sabareeza.com` shows the Plesk default page with a padlock.
+
+**2. Make the two packages** (developer PC, PowerShell in the project folder)
+
+```powershell
+.\deploy\publish.ps1 -Output C:\Temp\MostrarApi -Plesk -Part Api -AppUrl https://mostrar.sabareeza.com
+```
+
+```powershell
+.\deploy\publish.ps1 -Output C:\Temp\MostrarWeb -Part Web -ApiUrl https://mostrarapi.sabareeza.com
+```
+
+`C:\Temp\MostrarApi` is the API with no `wwwroot`. Its `web.config` holds `Hosting__AppUrl`. `C:\Temp\MostrarWeb` is the screens: `index.html`, `favicon.png`, `assets`, `draco` and a `web.config` that sends every page address to `index.html`.
+
+**3. Switch over, in this order** (about 30 minutes; do it outside office hours)
+1. **Backup Manager → Back Up** by hand, and wait for it to finish. In **Files**, tick everything in `mostrar.sabareeza.com` → **Add to archive** → name it `combined-before-split.zip`. This is the way back.
+2. **Upload the API** into `mostrarapi.sabareeza.com`, the same way as part 4 above (files, then the `deploy` folder). Remove Plesk's default `index.html` there first.
+3. **Copy `App_Data`**: in **Files**, open `mostrar.sabareeza.com`, tick `App_Data` → **Copy** → to `/mostrarapi.sabareeza.com`. It holds `setup.json` and `keys`, so the API finds the same database and can read the saved connection. Both sites run on the same server, so the machine-protected keys still work.
+4. Open `https://mostrarapi.sabareeza.com/health` → **Healthy**, and `https://mostrarapi.sabareeza.com/health/ready` → **Healthy**. A setup page or "Degraded" means `App_Data` is not in the right place: **stop here**. The old address still works and nobody is locked out.
+5. In `mostrar.sabareeza.com`, make `app_offline.htm` ("Updating, back in 10 minutes"). Then tick everything **except** `app_offline.htm` and `combined-before-split.zip` → **Remove**.
+6. **Upload the screens**: all files of `C:\Temp\MostrarWeb` (including `web.config`) straight into `mostrar.sabareeza.com`, then make the folders `assets` and `draco` and upload their files. Delete `app_offline.htm`.
+7. **Check** in a fresh browser window:
+   - `https://mostrar.sabareeza.com` shows the sign-in page, and sign-in works;
+   - opening a deep page such as `/leads` and pressing F5 shows the page, not "404";
+   - a product photo, a quotation PDF and a design's 3D view all load;
+   - **Settings → Website** shows the enquiry address `https://mostrarapi.sabareeza.com/api/public/enquiries`.
+8. **Copy the keys again**: tick `App_Data` in `mostrarapi.sabareeza.com` → **Add to archive** → download → USB drive. From now on, back up `mostrarapi`'s `App_Data` (not `mostrar`'s).
+
+**Going back** (if step 7 fails): in `mostrar.sabareeza.com`, remove the uploaded screen files, then **Extract** `combined-before-split.zip`. If Extract fails, upload the last combined release as in part 4. Open `https://mostrar.sabareeza.com`. The database was never changed, so nothing is lost. Leave `mostrarapi` as it is, or remove its files.
+
+**Updating the app after the split:** the same steps as *Updating the app*, in two places. Put the API files (`Mostrar.*.dll`) into `mostrarapi.sabareeza.com`, behind its own `app_offline.htm`. Put `index.html` and the new `assets` files into `mostrar.sabareeza.com`. Make both packages from the same version, API first. Never overwrite `App_Data`, `logs` or either `web.config`.
 
 ---
 
@@ -494,5 +540,8 @@ $b = New-Object byte[] 32; [Security.Cryptography.RNGCryptoServiceProvider]::new
 | Plesk: after the restart test the app shows setup again or an error about keys | **Keys on Plesk**: the hosting does not let the app keep its Windows-protected keys between restarts. Don't enter real data. Tell our team: it needs a small change in the app (keys protected another way). Ask Whois.com support whether *Load User Profile* can be turned on for the site's application pool; that also fixes it |
 | Plesk: 3D props do not show | The hosting refuses to send files named `.glb`; the app stores models as `.bin` since 1 Dec 2026. Upload the prop's model again if it was added before that |
 | Plesk: uploading a big 3D prop fails | IIS on the hosting refuses requests over about 30 MB. Compress the model (gltf-transform) or keep props smaller |
+| Split hosting: sign-in does nothing or says the server could not be reached | The app was built with a wrong `-ApiUrl`, or `mostrarapi` has no certificate. Open `https://mostrarapi.sabareeza.com/health` in the browser; it must say *Healthy* with a padlock. Remake the Web package with the right address |
+| Split hosting: actions fail with "403" | The API's `web.config` has a different `Hosting__AppUrl` than the address in the browser (check `https://` and no `www`). Fix it in Plesk **Files** and save the file (the API restarts) |
+| Split hosting: a page shows "404" after F5 | `web.config` is missing in `mostrar.sabareeza.com` (it sends page addresses to `index.html`), or the host lacks the IIS *URL Rewrite* module: ask Whois.com support |
 | Plesk: the app is slow the first time each morning | Shared hosting stops idle sites; the first open starts it again (10–30 s). Normal |
 | Website enquiries don't arrive as leads | Check the key in the website matches **Settings → Website** (a new key stops the old one), that the address is right and reachable over HTTPS, and the browser console on the website for a 401/429 answer |

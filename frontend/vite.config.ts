@@ -14,9 +14,10 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    // changeOrigin off: the API sees the page's own host, so its Origin check (CSRF guard) and links match this address.
     proxy: {
-      '/api': apiTarget,
-      '/health': apiTarget,
+      '/api': { target: apiTarget, changeOrigin: false },
+      '/health': { target: apiTarget, changeOrigin: false },
     },
   },
 })

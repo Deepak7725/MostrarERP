@@ -52,9 +52,15 @@ Use the latest stable versions when scaffolding, then pin them (no floating vers
 
 ## Deployment shape (decided)
 - `backend/` and `frontend/` are **separate projects** and stay separate: no Razor pages and no React code inside the API project.
-- **Production:** one server, one address. The release build copies `frontend/dist` into the API's `wwwroot`. The API serves `/api/*` and `/health`, and falls back to `index.html` for every other path (client-side routes).
+- **Production, combined (default):** one address. `deploy/publish.ps1` copies `frontend/dist` into the API's `wwwroot`. The API serves `/api/*` and `/health`, and falls back to `index.html` for every other path (client-side routes).
+- **Production, split (decided 9 Dec 2026):** the app and the API on two addresses **under one parent domain** (same site), e.g. app `https://mostrar.sabareeza.com`, API `https://mostrarapi.sabareeza.com`.
+  - `publish.ps1 -Part Api -AppUrl …` builds the API without `wwwroot` and writes `Hosting__AppUrl` into `web.config`. `publish.ps1 -Part Web -ApiUrl …` builds static files with `deploy/web.static.config` (React routes fall back to index.html on IIS).
+  - API: `Hosting:AppUrl` (empty = combined) is the **only** CORS origin, with credentials and no wildcard, and the base of the customer's 3D view link (`Api/Auth/Hosting.cs`).
+  - Front end: `VITE_API_URL` at build time (empty = relative `/api`). Every API address goes through `apiUrl()` in `shared/api/http.ts`; fetch sends `credentials: 'include'`; the 3D loaders send cookies.
+  - The two addresses must stay same-site, or the SameSite=Strict cookies stop travelling. Cookies are host-only on the API's address.
+- **Origin check (both shapes):** a change request (POST/PUT/PATCH/DELETE) whose `Origin` is neither the API's own address nor `Hosting:AppUrl` gets 403 (CSRF guard against sibling subdomains). The website enquiry endpoint is left out.
 - **Development:** two processes. API on `http://localhost:5080`, Vite on `http://localhost:5173`, with Vite forwarding `/api` and `/health` to the API.
-- So auth uses same-site cookies; there is no CORS setup for the ERP front end (CORS is only for the public website feed, spec §12).
+- Auth uses same-site cookies. CORS exists only for the public website enquiry form and, with split hosting, for the app's own address.
 
 ## Folder layout
 ```

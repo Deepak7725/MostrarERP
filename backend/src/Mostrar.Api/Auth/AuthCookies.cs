@@ -4,7 +4,8 @@ namespace Mostrar.Api.Auth;
 
 /// <summary>
 /// The two sign-in cookies. HttpOnly (page scripts cannot read them) and SameSite=Strict (other sites cannot make the
-/// browser send them), which works because the API and the app share one address (CLAUDE.md "Deployment shape").
+/// browser send them), which works because the API and the app share one address, or with split hosting two addresses
+/// under one parent domain (same site; CLAUDE.md "Deployment shape"). Host-only: they belong to the API's address.
 /// Secure whenever the request came over HTTPS (production must use HTTPS).
 ///
 /// - Access cookie: the 15-minute token, sent with every API call.

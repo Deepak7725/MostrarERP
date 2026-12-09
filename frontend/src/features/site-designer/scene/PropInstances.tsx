@@ -65,7 +65,7 @@ function Block({ group }: { group: Group }) {
 
 /** The prop's model, scaled evenly to its catalogue height; parts named body / metal take the colours. */
 function Model({ group, url }: { group: Group; url: string }) {
-  const { scene } = useGLTF(url, DRACO_PATH)
+  const { scene } = useGLTF(url, DRACO_PATH, true, (loader) => { loader.setWithCredentials(true) }) // cookies also reach a split API address
   const { body, metal, prop } = group
   const parts = useMemo(() => {
     scene.updateMatrixWorld(true)

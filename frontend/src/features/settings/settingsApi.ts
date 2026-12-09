@@ -1,4 +1,4 @@
-import { apiFetch } from '../../shared/api/http'
+import { apiFetch, apiUrl } from '../../shared/api/http'
 
 // API types for Settings → Company and Branches (task 0.7). Same shapes as Application/Settings.
 
@@ -77,7 +77,7 @@ export const getCompany = (signal?: AbortSignal) => apiFetch<CompanyProfile>('/a
 export const saveCompany = (input: CompanyProfileInput) => apiFetch<CompanyProfile>('/api/settings/company', { method: 'PUT', body: input })
 
 /** Adds the file's last-change time so the browser shows a replaced image at once. */
-export const imageUrl = (kind: ImageKind, info: ImageInfo) => `/api/settings/company/images/${kind}?v=${encodeURIComponent(info.updatedAtUtc)}`
+export const imageUrl = (kind: ImageKind, info: ImageInfo) => apiUrl(`/api/settings/company/images/${kind}?v=${encodeURIComponent(info.updatedAtUtc)}`)
 
 export function uploadImage(kind: ImageKind, file: File) {
   const form = new FormData()

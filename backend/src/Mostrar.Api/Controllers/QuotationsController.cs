@@ -70,8 +70,11 @@ public sealed class QuotationsController(IQuotationService quotations) : Control
     /// <summary>The customer's link and the filled-in WhatsApp and email texts for the Send box (nothing is saved).</summary>
     [HttpGet("{id:long}/share")]
     [HasPermission(Permissions.Quotations, PermissionActions.Edit)]
-    public Task<QuotationShareDto> Share(long id, [FromServices] IQuotationDocuments documents, CancellationToken cancellationToken) =>
-        documents.ShareAsync(id, $"{Request.Scheme}://{Request.Host}", cancellationToken);
+    public Task<QuotationShareDto> Share(long id, [FromServices] IQuotationDocuments documents, [FromServices] IConfiguration configuration, CancellationToken cancellationToken)
+    {
+        var api = $"{Request.Scheme}://{Request.Host}";
+        return documents.ShareAsync(id, api, Hosting.AppOrigin(configuration) ?? api, cancellationToken);
+    }
 
     [HttpPost]
     [HasPermission(Permissions.Quotations, PermissionActions.Create)]

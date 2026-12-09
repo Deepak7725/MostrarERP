@@ -1,5 +1,5 @@
 import { formatSize, type LengthUnit } from '../../shared/length/lengthUnit'
-import { apiFetch } from '../../shared/api/http'
+import { apiFetch, apiUrl } from '../../shared/api/http'
 import type { HsnOption, ListOption } from '../catalogue/productsApi'
 import type { CornerSide, DeckStyle } from '../site-designer/scene/geometry'
 import type { TopShape } from '../site-designer/siteDesignsApi'
@@ -223,7 +223,7 @@ export function replaceBackdropImage(id: number, image: File) {
 export const deleteBackdrop = (id: number) => remove('backdrops', id)
 
 /** The version makes the browser fetch a replaced picture (pictures are cached for an hour). */
-export const backdropImageUrl = (b: Pick<Backdrop, 'id' | 'version'>) => `/api/design/backdrops/${b.id}/image?v=${b.version}`
+export const backdropImageUrl = (b: Pick<Backdrop, 'id' | 'version'>) => apiUrl(`/api/design/backdrops/${b.id}/image?v=${b.version}`)
 
 export type PropInput = { variantId: number; propTypeId: number; defaultPerUnit: number | null; isActive: boolean; version: number | null }
 export const saveProp = (id: number | null, input: PropInput) => save<DesignProp>('props', id, input)
@@ -237,7 +237,7 @@ export function uploadModel(id: number, file: File) {
 
 export const removeModel = (id: number) => apiFetch<DesignProp>(`/api/design/props/${id}/model`, { method: 'DELETE' })
 
-export const modelUrl = (p: Pick<DesignProp, 'id' | 'version'>) => `/api/design/props/${p.id}/model?v=${p.version}`
+export const modelUrl = (p: Pick<DesignProp, 'id' | 'version'>) => apiUrl(`/api/design/props/${p.id}/model?v=${p.version}`)
 
 export type ChargeInput = Omit<ExtraCharge, 'id' | 'version'> & { version: number | null }
 export const saveCharge = (id: number | null, input: ChargeInput) => save<ExtraCharge>('charges', id, input)

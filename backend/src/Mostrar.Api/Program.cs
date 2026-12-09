@@ -55,10 +55,11 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromHours(1) }));
 });
 
-// CORS only for the website's Enquiry form (task 1.5): any site may post to that one endpoint, without cookies.
-// The ERP's own pages are same-site and need no CORS.
+// CORS for the website's Enquiry form (task 1.5): any site may post to that one endpoint, without cookies.
+// The ERP's own pages need CORS only when they live on their own address (Hosting:AppUrl, split hosting).
 builder.Services.AddCors(options => options.AddPolicy(PublicEnquiriesController.CorsPolicy, policy =>
     policy.AllowAnyOrigin().WithMethods("POST").WithHeaders("Content-Type", WebsiteKeyHandler.Header)));
+builder.Services.AddAppCors(builder.Configuration);
 
 // Cost fields ([CostField]) are left out of responses for users without See cost (task 0.6).
 builder.Services
@@ -126,7 +127,8 @@ app.Use((context, next) =>
     return next(context);
 });
 
-// Production (CLAUDE.md "Deployment shape"): the built React app sits in wwwroot. Vite gives /assets files
+// Combined release (CLAUDE.md "Deployment shape"): the built React app sits in wwwroot. The API-only release
+// (split hosting) has no wwwroot, so these steps find nothing and other paths answer 404. Vite gives /assets files
 // hashed names, so they are cached for a year; index.html is always re-checked so an update shows at once.
 var spaFiles = new StaticFileOptions
 {
@@ -138,6 +140,7 @@ app.UseStaticFiles(spaFiles);
 // Routing after static files: otherwise the index.html fallback is chosen first and /assets files are never served.
 app.UseRouting();
 app.UseCors(); // before the rate limit, so a browser's pre-check (OPTIONS) doesn't use up an enquiry
+app.UseOriginCheck(Hosting.AppOrigin(app.Configuration));
 app.UseRateLimiter();
 
 app.UseAuthentication();

@@ -4,7 +4,7 @@ import { Copy, KeyRound } from 'lucide-react'
 import { Button, Card, CardBody, CardHeader, Dialog, Field, Input, Notice, Select, Skeleton, State, useToast } from '../../shared/ui'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { saveProblem } from './saveProblem'
-import { enquiryAddress, getWebsite, newEnquiryKey, personValue, saveWebsite, WEBSITE_KEY } from './websiteApi'
+import { ourEnquiryAddress, getWebsite, newEnquiryKey, personValue, saveWebsite, WEBSITE_KEY } from './websiteApi'
 import styles from './Settings.module.css'
 
 /**
@@ -120,7 +120,7 @@ export function WebsiteSection() {
               <Input readOnly value={data.enquiryKey ?? ''} placeholder="No key yet" className={styles.mono} onFocus={(e) => e.currentTarget.select()} />
             </Field>
             <Field label="Website form sends to" hint="Works once the ERP is on a server the internet can reach.">
-              <Input readOnly value={enquiryAddress(window.location.origin)} className={styles.mono} onFocus={(e) => e.currentTarget.select()} />
+              <Input readOnly value={ourEnquiryAddress()} className={styles.mono} onFocus={(e) => e.currentTarget.select()} />
             </Field>
           </div>
           <div className={styles.formActions}>

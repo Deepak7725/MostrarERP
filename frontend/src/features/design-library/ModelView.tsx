@@ -52,7 +52,7 @@ export default function ModelView({ url, lengthMm, widthMm, heightMm, body, meta
 }
 
 function Model({ url, heightMm, body, metal }: Omit<ModelViewProps, 'lengthMm' | 'widthMm' | 'url'> & { url: string }) {
-  const { scene } = useGLTF(url, DRACO_PATH)
+  const { scene } = useGLTF(url, DRACO_PATH, true, (loader) => { loader.setWithCredentials(true) }) // cookies also reach a split API address
   const [bodyHex, bodyMaterial, metalHex, metalMaterial] = [body?.hex, body?.material, metal?.hex, metal?.material]
 
   const { object, made } = useMemo(() => {

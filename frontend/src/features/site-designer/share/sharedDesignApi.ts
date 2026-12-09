@@ -1,4 +1,4 @@
-import { apiFetch } from '../../../shared/api/http'
+import { apiFetch, apiUrl } from '../../../shared/api/http'
 import type { DesignProp, DesignTheme, PaletteColour } from '../../design-library/designLibraryApi'
 import type { SceneBackdrop, SceneFiles } from '../scene/look'
 import type { ShopFloor, ShopUnit, ShopWall, UnitTypeOption } from '../siteDesignsApi'
@@ -40,7 +40,7 @@ export const getSharedDesign = (token: string, signal?: AbortSignal) => apiFetch
 
 /** The scene loads pictures and models through the link, and marks Reference backdrops. */
 export const sharedFiles = (token: string): SceneFiles => ({
-  backdrop: (b) => `${base(token)}/backdrops/${b.id}/image?v=${b.version}`,
-  model: (p) => `${base(token)}/props/${p.id}/model?v=${p.version}`,
+  backdrop: (b) => apiUrl(`${base(token)}/backdrops/${b.id}/image?v=${b.version}`),
+  model: (p) => apiUrl(`${base(token)}/props/${p.id}/model?v=${p.version}`),
   markReferences: true,
 })

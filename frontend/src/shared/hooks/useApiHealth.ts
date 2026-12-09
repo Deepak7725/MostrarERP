@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { apiUrl } from '../api/http'
 
 export type ApiHealth = 'checking' | 'ok' | 'down'
 
@@ -14,7 +15,7 @@ export function useApiHealth(intervalMs = 30_000): ApiHealth {
       controller.abort()
       controller = new AbortController()
       try {
-        const r = await fetch('/health', { signal: controller.signal, cache: 'no-store' })
+        const r = await fetch(apiUrl('/health'), { signal: controller.signal, cache: 'no-store' })
         if (!cancelled) setHealth(r.ok ? 'ok' : 'down')
       } catch (e) {
         if (!cancelled && !(e instanceof DOMException && e.name === 'AbortError')) setHealth('down')

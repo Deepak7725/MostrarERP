@@ -23,8 +23,11 @@ public interface IQuotationDocuments
     /// <summary>The PDF of a quotation the person may see.</summary>
     Task<QuotationFile> PdfAsync(long id, CancellationToken cancellationToken);
 
-    /// <summary>Link and filled-in message texts for the Send box. <paramref name="siteAddress"/> is "https://host" of this app.</summary>
-    Task<QuotationShareDto> ShareAsync(long id, string siteAddress, CancellationToken cancellationToken);
+    /// <summary>
+    /// Link and filled-in message texts for the Send box. <paramref name="apiAddress"/> is "https://host" of the API (PDF links),
+    /// <paramref name="appAddress"/> that of the app's pages (the 3D view); the same address when both are served together.
+    /// </summary>
+    Task<QuotationShareDto> ShareAsync(long id, string apiAddress, string appAddress, CancellationToken cancellationToken);
 
     /// <summary>No sign-in: the quotation with this link key, or null when there is none (or it was never sent).</summary>
     Task<PublicQuotationFile?> PublicPdfAsync(string token, CancellationToken cancellationToken);

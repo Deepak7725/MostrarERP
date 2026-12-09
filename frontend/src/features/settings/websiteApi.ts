@@ -1,4 +1,4 @@
-import { apiFetch } from '../../shared/api/http'
+import { apiFetch, apiUrl } from '../../shared/api/http'
 
 // Settings → Website, task 1.5 part (spec §2.12). Same shapes as Application/Website/WebsiteContracts.cs.
 
@@ -20,6 +20,9 @@ export const newEnquiryKey = () => apiFetch<WebsiteSettings>('/api/settings/webs
 
 /** The address the website form posts to: the ERP's own address (in production one server serves the app and the API). */
 export const enquiryAddress = (origin: string) => `${origin}/api/public/enquiries`
+
+/** The address the website's form posts to: the API's own address with split hosting, else this page's. */
+export const ourEnquiryAddress = () => enquiryAddress(new URL(apiUrl('/'), window.location.origin).origin)
 
 /** The picker's value: "" = the first active Owner. */
 export const personValue = (leadsUserId: number | null) => (leadsUserId ? String(leadsUserId) : '')

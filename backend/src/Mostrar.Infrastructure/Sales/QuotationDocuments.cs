@@ -33,15 +33,16 @@ internal sealed class QuotationDocuments(
         return file;
     }
 
-    public async Task<QuotationShareDto> ShareAsync(long id, string siteAddress, CancellationToken cancellationToken)
+    public async Task<QuotationShareDto> ShareAsync(long id, string apiAddress, string appAddress, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(siteAddress);
+        ArgumentNullException.ThrowIfNull(apiAddress);
+        ArgumentNullException.ThrowIfNull(appAddress);
         var q = await VisibleAsync(id, cancellationToken).ConfigureAwait(false);
         var party = await PartyAsync(db, q, cancellationToken).ConfigureAwait(false);
         var companyName = await db.Companies.AsNoTracking().Where(c => c.Id == q.CompanyId).Select(c => c.Name).FirstAsync(cancellationToken).ConfigureAwait(false);
         var template = await db.MessageTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Kind == MessageKind.QuotationSent, cancellationToken).ConfigureAwait(false);
         var start = MessageTexts.Starting(MessageKind.QuotationSent);
-        var link = $"{siteAddress.TrimEnd('/')}/{QuotationLinks.PublicPath}{q.ShareToken}";
+        var link = $"{apiAddress.TrimEnd('/')}/{QuotationLinks.PublicPath}{q.ShareToken}";
 
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -57,7 +58,7 @@ internal sealed class QuotationDocuments(
         // Made from a shop design (task D.9): the design sheet and the 3D view go below the template text, on the same key.
         var designLines = q.ShopDesignId is null
             ? string.Empty
-            : $"\n\nDesign sheet: {DesignLinks.Sheet(siteAddress, q.ShareToken)}\nSee your shop in 3D: {DesignLinks.View(siteAddress, q.ShareToken)}";
+            : $"\n\nDesign sheet: {DesignLinks.Sheet(apiAddress, q.ShareToken)}\nSee your shop in 3D: {DesignLinks.View(appAddress, q.ShareToken)}";
 
         return new QuotationShareDto(link, party.Mobile, party.Email,
             Fill(template?.WhatsAppText ?? start.WhatsApp) + designLines, Fill(template?.EmailSubject ?? start.Subject), Fill(template?.EmailBody ?? start.Body) + designLines);

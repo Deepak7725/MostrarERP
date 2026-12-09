@@ -1,4 +1,4 @@
-import { apiFetch, downloadFile } from '../api/http'
+import { apiFetch, apiUrl, downloadFile } from '../api/http'
 import type { ActivityItem, AttachmentItem, TypedActivityKind } from '../ui'
 
 /**
@@ -32,7 +32,7 @@ export function uploadAttachment(type: string, id: number, file: File) {
 }
 
 /** Opens in a new tab (images and PDFs show in the browser). */
-export const attachmentUrl = (attachmentId: number) => `/api/attachments/${attachmentId}/content`
+export const attachmentUrl = (attachmentId: number) => apiUrl(`/api/attachments/${attachmentId}/content`)
 
 export const downloadAttachment = (attachmentId: number) => downloadFile(`${attachmentUrl(attachmentId)}?download=true`)
 

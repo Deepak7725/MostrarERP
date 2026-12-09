@@ -60,3 +60,27 @@ describe('apiFetch session renewal', () => {
     expect(fetchMock).toHaveBeenCalledOnce()
   })
 })
+
+describe('apiUrl (split hosting)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  it('keeps relative paths when VITE_API_URL is empty', async () => {
+    vi.stubEnv('VITE_API_URL', '')
+    const { apiUrl } = await import('./http')
+    expect(apiUrl('/api/leads')).toBe('/api/leads')
+  })
+
+  it('puts the API address in front, once, and sends the cookies', async () => {
+    vi.stubEnv('VITE_API_URL', 'https://mostrarapi.example.com/')
+    const http = await import('./http')
+    expect(http.apiUrl('/health')).toBe('https://mostrarapi.example.com/health')
+    expect(http.apiUrl(http.apiUrl('/api/x'))).toBe('https://mostrarapi.example.com/api/x')
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await http.apiFetch('/api/leads')
+    expect(fetchMock).toHaveBeenCalledWith('https://mostrarapi.example.com/api/leads', expect.objectContaining({ credentials: 'include' }))
+  })
+})

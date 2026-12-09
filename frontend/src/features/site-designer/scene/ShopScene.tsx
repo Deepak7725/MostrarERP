@@ -626,7 +626,7 @@ function useBackdrop(backdrop: SceneBackdrop | null, files: SceneFiles, panelWid
     if (!url) return
     let alive = true
     let loaded: Texture | null = null
-    new TextureLoader().load(url, (picture) => {
+    new TextureLoader().setCrossOrigin('use-credentials').load(url, (picture) => {
       // Shared links (task D.9): Reference backdrops carry "Design reference" across the picture.
       const marked = mark ? markReference(picture.image as HTMLImageElement) : null
       const tex = marked ? new CanvasTexture(marked) : picture

@@ -28,6 +28,15 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Split hosting (CLAUDE.md "Deployment shape"): the API's address, set at build time in VITE_API_URL
+ * (e.g. https://mostrarapi.sabareeza.com). Empty = the app's own address (dev proxy, combined release).
+ */
+const API_BASE = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
+
+/** The full address of an API path ("/api/..."), for fetch calls, pictures and links. Full addresses pass unchanged. */
+export const apiUrl = (path: string): string => (path.startsWith('/') ? API_BASE + path : path)
+
 interface FetchInit {
   method?: string
   body?: unknown
@@ -57,7 +66,7 @@ let renewing: Promise<boolean> | null = null
 export function renewSession(): Promise<boolean> {
   renewing ??= (async () => {
     try {
-      const call = async () => (await fetch('/api/auth/refresh', { method: 'POST' })).ok
+      const call = async () => (await fetch(apiUrl('/api/auth/refresh'), { method: 'POST', credentials: 'include' })).ok
       return typeof navigator !== 'undefined' && navigator.locks
         ? await navigator.locks.request('mostrar-session-renewal', call)
         : await call()
@@ -140,7 +149,9 @@ export function queryString(values: Record<string, string | number | boolean | n
 
 async function send(path: string, init: FetchInit): Promise<Response> {
   try {
-    return await fetch(path, {
+    // credentials: the sign-in cookies also travel when the API has its own address (same site, split hosting).
+    return await fetch(apiUrl(path), {
+      credentials: 'include',
       method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
       // FormData (file uploads) sets its own multipart header; everything else is JSON.
       headers: init.body === undefined || init.body instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
