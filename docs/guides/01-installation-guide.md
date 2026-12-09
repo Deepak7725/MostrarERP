@@ -107,8 +107,8 @@ This is an option, not required. The app's screens stay at **`https://mostrar.sa
 `C:\Temp\MostrarApi` is the API with no `wwwroot`. Its `web.config` holds `Hosting__AppUrl`. `C:\Temp\MostrarWeb` is the screens: `index.html`, `favicon.png`, `assets`, `draco` and a `web.config` that sends every page address to `index.html`.
 
 **3. Switch over, in this order** (about 30 minutes; do it outside office hours)
-1. **Backup Manager → Back Up** by hand, and wait for it to finish. In **Files**, tick everything in `mostrar.sabareeza.com` → **Add to archive** → name it `combined-before-split.zip`. This is the way back.
-2. **Upload the API** into `mostrarapi.sabareeza.com`, the same way as part 4 above (files, then the `deploy` folder). Remove Plesk's default `index.html` there first.
+1. **Backup Manager → Back Up** by hand, and wait for it to finish. In **Files**, tick everything in `mostrar.sabareeza.com` **except `logs`** (today's log is in use and stops the archive) → **Add to archive** → name it `combined-before-split.zip`. This is the way back.
+2. **Upload the API** into `mostrarapi.sabareeza.com`, the same way as part 4 above (all files; the `deploy` folder is not needed there). Remove Plesk's starter files there first (`App_Data`, `.user.ini`, `index.html`, `web.config`).
 3. **Copy `App_Data`**: in **Files**, open `mostrar.sabareeza.com`, tick `App_Data` → **Copy** → to `/mostrarapi.sabareeza.com`. It holds `setup.json` and `keys`, so the API finds the same database and can read the saved connection. Both sites run on the same server, so the machine-protected keys still work.
 4. Open `https://mostrarapi.sabareeza.com/health` → **Healthy**, and `https://mostrarapi.sabareeza.com/health/ready` → **Healthy**. A setup page or "Degraded" means `App_Data` is not in the right place: **stop here**. The old address still works and nobody is locked out.
 5. In `mostrar.sabareeza.com`, make `app_offline.htm` ("Updating, back in 10 minutes"). Then tick everything **except** `app_offline.htm` and `combined-before-split.zip` → **Remove**.
