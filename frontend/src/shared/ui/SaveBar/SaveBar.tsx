@@ -15,6 +15,7 @@ export function SaveBar({
   saveLabel = 'Save',
   cancelLabel = 'Cancel',
   note,
+  summary,
 }: {
   dirty: boolean
   saving?: boolean
@@ -23,12 +24,15 @@ export function SaveBar({
   cancelLabel?: string
   /** Replaces the "Unsaved changes" text (for example an error summary). */
   note?: ReactNode
+  /** Stays in view beside the buttons while the form scrolls (for example the grand total). */
+  summary?: ReactNode
 }) {
   return (
     <div className={styles.bar} role="region" aria-label="Save">
       <p className={styles.note} aria-live="polite">
         {note ?? (dirty ? 'Unsaved changes' : 'No changes yet')}
       </p>
+      {summary && <div className={styles.summary}>{summary}</div>}
       <div className={styles.actions}>
         {onCancel && (
           <Button type="button" variant="ghost" onClick={onCancel} disabled={saving}>

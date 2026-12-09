@@ -16,6 +16,8 @@ let nextId = 1
 /** How long a success or info toast stays, and how many show at once (owner's choice, 30 Nov 2026). */
 export const TOAST_MS = 3000
 export const MAX_TOASTS = 3
+/** A toast with a button (Undo) stays longer, so there is time to press it. */
+export const ACTION_TOAST_MS = 6000
 
 /**
  * Design system §4 Toast: bottom-right stack of at most three (the oldest leaves first); success and info go after 3 s,
@@ -28,7 +30,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback<ShowToast>((t) => {
     const id = nextId++
     setItems((list) => [...list, { ...t, id }].slice(-MAX_TOASTS))
-    if (t.tone !== 'error') setTimeout(() => remove(id), TOAST_MS)
+    if (t.tone !== 'error') setTimeout(() => remove(id), t.action ? ACTION_TOAST_MS : TOAST_MS)
   }, [remove])
 
   return (
@@ -50,6 +52,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <RadixToast.Title className={styles.title}>{t.title}</RadixToast.Title>
                 {t.description && <RadixToast.Description className={styles.description}>{t.description}</RadixToast.Description>}
               </div>
+              {t.action && (
+                <RadixToast.Action
+                  className={styles.action}
+                  altText={t.action.label}
+                  onClick={() => {
+                    t.action?.onClick()
+                    remove(t.id)
+                  }}
+                >
+                  {t.action.label}
+                </RadixToast.Action>
+              )}
               <RadixToast.Close className={styles.close} aria-label="Close">
                 <X size={16} aria-hidden="true" />
               </RadixToast.Close>

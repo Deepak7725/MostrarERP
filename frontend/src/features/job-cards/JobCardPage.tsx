@@ -75,6 +75,7 @@ export function JobCardPage() {
     <>
       <Breadcrumbs items={[{ label: 'Job cards', to: '/job-cards' }, { label: j.number }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{j.number}</span>

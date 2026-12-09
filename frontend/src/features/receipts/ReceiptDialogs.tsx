@@ -53,6 +53,7 @@ export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { or
 
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       onOpenChange={(open) => !open && onClose()}
       title="Receive payment"
@@ -60,7 +61,7 @@ export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { or
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>Save receipt</Button>
+          <Button type="submit" variant="primary" loading={busy}>Save receipt</Button>
         </>
       }
     >
@@ -120,6 +121,7 @@ export function CancelReceiptDialog({ receipt, onClose }: { receipt: Receipt; on
 
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       onOpenChange={(open) => !open && onClose()}
       title={`Cancel receipt ${receipt.number}`}
@@ -127,7 +129,7 @@ export function CancelReceiptDialog({ receipt, onClose }: { receipt: Receipt; on
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Keep receipt</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>Cancel receipt</Button>
+          <Button type="submit" variant="primary" loading={busy}>Cancel receipt</Button>
         </>
       }
     >
@@ -167,6 +169,7 @@ export function RefundedDialog({ receipt, onClose }: { receipt: Receipt; onClose
 
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       onOpenChange={(open) => !open && onClose()}
       title={`Mark receipt ${receipt.number} refunded`}
@@ -174,7 +177,7 @@ export function RefundedDialog({ receipt, onClose }: { receipt: Receipt; onClose
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>Mark refunded</Button>
+          <Button type="submit" variant="primary" loading={busy}>Mark refunded</Button>
         </>
       }
     >

@@ -130,8 +130,8 @@ export function SupplierPaymentsPage() {
 function ChooseSupplier({ suppliers, onClose, onChoose }: { suppliers: { id: number; name: string }[]; onClose: () => void; onChoose: (id: number) => void }) {
   const [id, setId] = useState('')
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title="Pay which supplier?"
-      footer={<><Button variant="ghost" onClick={onClose}>Close</Button><Button variant="primary" disabled={!id} onClick={() => onChoose(Number(id))}>Next</Button></>}>
+    <Dialog open onOpenChange={(open) => !open && onClose()} title="Pay which supplier?" onSubmit={() => id && onChoose(Number(id))}
+      footer={<><Button variant="ghost" onClick={onClose}>Close</Button><Button type="submit" variant="primary" disabled={!id}>Next</Button></>}>
       <Field label="Supplier" required>
         <Select value={id} onChange={(e) => setId(e.target.value)}>
           <option value="">Choose…</option>

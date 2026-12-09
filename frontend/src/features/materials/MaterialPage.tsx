@@ -46,6 +46,7 @@ export function MaterialPage() {
     <>
       <Breadcrumbs items={[{ label: 'Materials', to: '/materials' }, { label: m.code }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{m.code}</span>
@@ -64,7 +65,7 @@ export function MaterialPage() {
         main={
           <Card>
             <CardBody>
-              <Tabs defaultValue="ledger">
+              <Tabs remember="material" defaultValue="ledger">
                 <TabsList aria-label="Material">
                   <TabsTrigger value="ledger">Stock ledger</TabsTrigger>
                   <TabsTrigger value="activity">Activity</TabsTrigger>

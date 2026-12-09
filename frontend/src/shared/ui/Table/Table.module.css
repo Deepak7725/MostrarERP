@@ -3,6 +3,17 @@
   overflow-x: auto;
 }
 
+/* The table fits: no sideways scroll box, so the header row can stay under the top bar (and the list toolbar) while rows scroll. */
+.wrap[data-fits] {
+  overflow-x: visible;
+}
+
+.wrap[data-fits] .table th {
+  position: sticky;
+  top: calc(var(--topbar-height) + var(--toolbar-h, 0px));
+  z-index: 3;
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;

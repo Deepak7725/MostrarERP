@@ -103,13 +103,14 @@ function MoveDialog({ jobCardId, jobNumber, kind, data, onClose }: { jobCardId: 
 
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       onOpenChange={(open) => !open && onClose()}
       title={kind === 'issue' ? `Issue material to ${jobNumber}` : `Return material from ${jobNumber}`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>{kind === 'issue' ? 'Issue' : 'Return'}</Button>
+          <Button type="submit" variant="primary" loading={busy}>{kind === 'issue' ? 'Issue' : 'Return'}</Button>
         </>
       }
     >

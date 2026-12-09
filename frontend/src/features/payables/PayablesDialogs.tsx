@@ -73,6 +73,7 @@ export function PaySupplierDialog({ supplierId, billId, onClose }: { supplierId:
 
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       wide
       onOpenChange={(open) => !open && onClose()}
@@ -81,7 +82,7 @@ export function PaySupplierDialog({ supplierId, billId, onClose }: { supplierId:
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy} disabled={!account || bills.length === 0} onClick={() => void save()}>Save payment</Button>
+          <Button type="submit" variant="primary" loading={busy} disabled={!account || bills.length === 0}>Save payment</Button>
         </>
       }
     >
@@ -187,8 +188,8 @@ export function ReasonDialog({ title, description, label, action, onClose, onSav
     }
   }
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title={title} description={description}
-      footer={<><Button variant="ghost" onClick={onClose}>Close</Button><Button variant="primary" loading={busy} onClick={() => void save()}>{action}</Button></>}>
+    <Dialog onSubmit={() => void save()} open onOpenChange={(open) => !open && onClose()} title={title} description={description}
+      footer={<><Button variant="ghost" onClick={onClose}>Close</Button><Button type="submit" variant="primary" loading={busy}>{action}</Button></>}>
       <Field label={label} required error={error ?? undefined}>
         <Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>

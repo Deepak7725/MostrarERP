@@ -58,6 +58,7 @@ export function ProductPage() {
     <>
       <Breadcrumbs items={[{ label: 'Products', to: '/products' }, { label: product.code }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{product.code}</span>
@@ -71,7 +72,7 @@ export function ProductPage() {
         main={
           <Card>
             <CardBody>
-              <Tabs defaultValue="sizes">
+              <Tabs remember="product" defaultValue="sizes">
                 <TabsList aria-label="Product">
                   <TabsTrigger value="sizes">Sizes ({product.variants.length})</TabsTrigger>
                   <TabsTrigger value="photos">Photos</TabsTrigger>

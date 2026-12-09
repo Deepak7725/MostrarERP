@@ -90,20 +90,6 @@
   flex-wrap: wrap;
 }
 
-/* Walls on the left, the plan on the right (it stays in view while scrolling); stacked below 1100 px. */
-.planLayout {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-5);
-  align-items: start;
-}
-
-.planSide {
-  position: sticky;
-  top: var(--space-4);
-  min-width: 0;
-}
-
 .walls {
   margin: var(--space-3) 0 0;
   padding: 0;
@@ -198,18 +184,6 @@
   gap: var(--space-2);
   flex-wrap: wrap;
   margin-top: var(--space-3);
-}
-
-@media (max-width: 1100px) {
-  .planLayout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* The plan first on narrower screens, so the room is seen while typing below it. */
-  .planSide {
-    position: static;
-    order: -1;
-  }
 }
 
 @media (max-width: 760px) {
@@ -432,4 +406,17 @@
 /* The "Show sizes in" drop-down on the design page. */
 .unitPick {
   max-width: 12rem;
+}
+
+/* Shop tab of the editor: Shop, Look and Floor pattern, one under the other. */
+.shopSection {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.shopSection:first-child {
+  padding-top: 0;
+  border-top: 0;
 }

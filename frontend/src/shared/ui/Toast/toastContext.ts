@@ -6,6 +6,8 @@ export interface ToastInput {
   tone: ToastTone
   title: string
   description?: string
+  /** A button in the toast, for example Undo. Such a toast stays a little longer. */
+  action?: { label: string; onClick: () => void }
 }
 
 export type ShowToast = (toast: ToastInput) => void

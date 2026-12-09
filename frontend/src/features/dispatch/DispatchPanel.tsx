@@ -100,13 +100,14 @@ export function InstallationDialog({ orderId, installation, onClose }: { orderId
 
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       onOpenChange={(open) => !open && onClose()}
       title={installation ? 'Change the installation' : 'Plan installation'}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={saving} onClick={() => void save()}>{installation ? 'Save' : 'Plan installation'}</Button>
+          <Button type="submit" variant="primary" loading={saving}>{installation ? 'Save' : 'Plan installation'}</Button>
         </>
       }
     >

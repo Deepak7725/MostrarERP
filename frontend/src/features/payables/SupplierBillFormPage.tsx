@@ -198,6 +198,7 @@ function SupplierBillForm({ bill, options, start }: { bill: SupplierBill | null;
           dirty={dirty || !bill}
           saving={form.formState.isSubmitting}
           saveLabel={bill ? 'Save' : 'Save bill'}
+          summary={<>About <strong>{formatINR(billTotal(values.lines ?? []))}</strong></>}
           onCancel={() => {
             form.reset()
             void navigate(bill ? `/supplier-bills/${bill.id}` : '/supplier-bills')

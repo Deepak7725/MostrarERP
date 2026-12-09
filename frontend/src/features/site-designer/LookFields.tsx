@@ -1,5 +1,5 @@
 import { Controller, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
-import { Card, CardBody, CardHeader, Field, Select, SwatchPicker } from '../../shared/ui'
+import { Field, Select, SwatchPicker } from '../../shared/ui'
 import type { Surface } from '../design-library/designLibraryApi'
 import { coloursFor, makeLook, type Library, type ScenePart } from './scene/look'
 import type { SiteDesignValues } from './siteDesignSchema'
@@ -48,15 +48,15 @@ export function ColourField({ form, name, label, surface, part, library, fallbac
   )
 }
 
-/** Theme, wall thickness and the shop's floor, ceiling and wall finish. */
-export function LookCard({ form, library }: { form: UseFormReturn<SiteDesignValues>; library: Library }) {
+/** Theme, wall thickness and the shop's floor, ceiling and wall finish (a section of the editor's Shop tab). */
+export function LookSection({ form, library }: { form: UseFormReturn<SiteDesignValues>; library: Library }) {
   const e = form.formState.errors
   const themeId = useWatch({ control: form.control, name: 'themeId' })
   const themes = library.themes.filter((t) => t.isActive || String(t.id) === themeId)
   return (
-    <Card>
-      <CardHeader title="Look" description="Pick a theme for the whole floor, then change any surface. The 3D view shows it at once." />
-      <CardBody>
+    <section className={styles.shopSection} aria-labelledby="look-title">
+      <h3 id="look-title" className={styles.unitsTitle}>Look</h3>
+      <p className={styles.meta}>Pick a theme for the whole floor, then change any surface. The 3D view shows it at once.</p>
         <div className={styles.formGrid}>
           <Field label="Theme" error={e.themeId?.message}>
             <Select {...form.register('themeId')}>
@@ -69,26 +69,24 @@ export function LookCard({ form, library }: { form: UseFormReturn<SiteDesignValu
           <ColourField form={form} name="wallColourId" label="Walls" surface="Wall" part="wall" library={library} />
           <ColourField form={form} name="ceilingColourId" label="Ceiling" surface="Ceiling" part="ceiling" library={library} />
         </div>
-      </CardBody>
-    </Card>
+    </section>
   )
 }
 
 /** Task D.19: tile checks, a border along the walls and a round inlay in the middle, in a second floor colour. Not priced. */
-export function FloorCard({ form, library }: { form: UseFormReturn<SiteDesignValues>; library: Library }) {
+export function FloorSection({ form, library }: { form: UseFormReturn<SiteDesignValues>; library: Library }) {
   const e = form.formState.errors
   return (
-    <Card>
-      <CardHeader title="Floor pattern" description="Tile checks, a border along the walls and a round inlay in the middle, drawn in 3D, Walk and on the PDF. Not priced." />
-      <CardBody>
+    <section className={styles.shopSection} aria-labelledby="floor-title">
+      <h3 id="floor-title" className={styles.unitsTitle}>Floor pattern</h3>
+      <p className={styles.meta}>Tile checks, a border along the walls and a round inlay in the middle, drawn in 3D, Walk and on the PDF. Not priced.</p>
         <div className={styles.formGrid}>
           <LengthField form={form} name="floorTileMm" label="Tile size" hint="Checks in the floor and second colour. 0 = plain floor." error={e.floorTileMm?.message} />
           <LengthField form={form} name="floorBorderMm" label="Border width" hint="A band along the walls. 0 = none." error={e.floorBorderMm?.message} />
           <LengthField form={form} name="floorInlayMm" label="Centre inlay" hint="A circle this wide in the middle of the room. 0 = none." error={e.floorInlayMm?.message} />
           <ColourField form={form} name="floorAccentColourId" label="Second floor colour" surface="Floor" part="floor" library={library} noneLabel="None" />
         </div>
-      </CardBody>
-    </Card>
+    </section>
   )
 }
 

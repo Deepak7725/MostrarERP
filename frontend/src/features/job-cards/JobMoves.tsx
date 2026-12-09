@@ -105,13 +105,14 @@ function MoveDialog({ job, mode, onClose }: { job: MoveTarget; mode: Mode; onClo
 
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       onOpenChange={(open) => !open && onClose()}
       title={title}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>
+          <Button type="submit" variant="primary" loading={busy}>
             {mode === 'start' ? 'Start' : mode === 'finish' ? 'Done' : mode === 'back' ? 'Move back' : rework ? 'Send to rework' : 'QC passed'}
           </Button>
         </>

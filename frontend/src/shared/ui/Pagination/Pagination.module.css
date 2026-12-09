@@ -40,3 +40,14 @@
     width: 120px;
   }
 }
+
+/* Lists: the paging bar stays at the bottom of the screen while rows scroll (not on phones, where it wraps to three lines). */
+@media (min-width: 641px) {
+  .pagination {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    background: var(--surface);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+}

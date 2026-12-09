@@ -1,11 +1,26 @@
-import type { ComponentProps } from 'react'
+import { useLayoutEffect, useRef, type ComponentProps } from 'react'
 import { Tabs as RadixTabs } from 'radix-ui'
 import { cx } from '../../lib/cx'
 import styles from './Tabs.module.css'
+import { useRememberedTab } from './useRememberedTab'
 
-/** Design system §4 Tabs: text tabs; the selected one gets ink text and a 2px gold underline. Arrow keys move between tabs. */
-export function Tabs({ className, ...rest }: ComponentProps<typeof RadixTabs.Root>) {
+/**
+ * Design system §4 Tabs: text tabs; the selected one gets ink text and a 2px gold underline. Arrow keys move between tabs.
+ * `remember="order"` reopens the screen on the last tab used (with `defaultValue` as the first-time tab).
+ */
+export function Tabs({ className, remember, ...rest }: ComponentProps<typeof RadixTabs.Root> & { remember?: string }) {
+  if (remember) return <RememberedTabs className={className} remember={remember} {...rest} />
   return <RadixTabs.Root className={cx(styles.root, className)} {...rest} />
+}
+
+function RememberedTabs({ className, remember, defaultValue = '', ...rest }: ComponentProps<typeof RadixTabs.Root> & { remember: string }) {
+  const [tab, setTab] = useRememberedTab(remember, defaultValue)
+  const ref = useRef<HTMLDivElement>(null)
+  // A remembered tab this person cannot see here (hidden by permission or state) falls back to the first-time tab.
+  useLayoutEffect(() => {
+    if (tab !== defaultValue && !ref.current?.querySelector('[role="tab"][data-state="active"]')) setTab(defaultValue)
+  })
+  return <RadixTabs.Root ref={ref} className={cx(styles.root, className)} value={tab} onValueChange={setTab} {...rest} />
 }
 
 export function TabsList({ className, ...rest }: ComponentProps<typeof RadixTabs.List>) {

@@ -15,11 +15,16 @@ export interface DialogProps {
   footer?: ReactNode
   /** 720px instead of 480px. */
   wide?: boolean
+  /**
+   * Makes the body and footer one form, so Enter in a field saves: give the footer's main button `type="submit"`.
+   * The submit never reaches a form on the page behind the dialog.
+   */
+  onSubmit?: () => void
   children?: ReactNode
 }
 
 /** Design system §4 Dialog: scrim, raised surface, 14px radius, focus trapped, Esc closes. */
-export function Dialog({ open, onOpenChange, trigger, title, description, footer, wide = false, children }: DialogProps) {
+export function Dialog({ open, onOpenChange, trigger, title, description, footer, wide = false, onSubmit, children }: DialogProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
@@ -51,8 +56,24 @@ export function Dialog({ open, onOpenChange, trigger, title, description, footer
               <X size={18} aria-hidden="true" />
             </RadixDialog.Close>
           </header>
-          {children && <div className={styles.body}>{children}</div>}
-          {footer && <footer className={styles.footer}>{footer}</footer>}
+          {onSubmit ? (
+            <form
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                onSubmit()
+              }}
+            >
+              {children && <div className={styles.body}>{children}</div>}
+              {footer && <footer className={styles.footer}>{footer}</footer>}
+            </form>
+          ) : (
+            <>
+              {children && <div className={styles.body}>{children}</div>}
+              {footer && <footer className={styles.footer}>{footer}</footer>}
+            </>
+          )}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

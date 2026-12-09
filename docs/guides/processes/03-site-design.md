@@ -17,9 +17,11 @@ Measure walls ─► Add units (showcases, counters) ─► Props and backdrops 
 
 1. Open **Site designs** and click **New shop design**.
 2. Pick the **customer** (or a lead, if the shop is not a customer yet).
-3. Type the **Floor** name (Ground floor, First floor) and choose the **Showroom**.
-4. Choose a **Theme** (a ready colour scheme) or leave it and pick colours later.
+3. The editor opens on the **Shop** tab. Type the **Floor** name (Ground floor, First floor) and choose the **Showroom**.
+4. Further down the same tab, under **Look**, choose a **Theme** (a ready colour scheme) or leave it and pick colours later.
 5. Check the **Wall thickness** (230 mm for brick walls).
+
+The plan / 3D card on the right stays in place while you work: on a computer or a tablet held sideways the page does not scroll, only the editor card on the left does. On a phone the plan stays at the top of the screen and the editor scrolls under it.
 
 ![New shop design](../images/proc03-2-new.jpg)
 
@@ -31,6 +33,7 @@ All sizes are in **millimetres**. Go round the shop in one direction (clockwise)
 2. For each wall type the **Length** and **Height**, and the **Corner** to the next wall (90° for a square corner).
 3. Add **Openings** on a wall: doors, windows, pillars or gaps, with their width, height, distance from the wall's start and sill height.
 4. The **2D plan** on the right redraws as you type. A red dashed line means the walls do not close yet: check the last wall's length.
+5. Removed a wall by mistake? Click **Undo** in the message that appears (6 seconds).
 
 ![Walls being edited](../images/proc03-3-edit-walls.jpg)
 

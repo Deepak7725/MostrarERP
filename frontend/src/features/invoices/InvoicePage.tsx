@@ -118,6 +118,7 @@ function InvoiceView({ inv, statusName }: { inv: Invoice; statusName: (key: stri
     <>
       <Breadcrumbs items={[{ label: 'Invoices', to: '/invoices' }, { label: title }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{title}</span>
@@ -154,7 +155,7 @@ function InvoiceView({ inv, statusName }: { inv: Invoice; statusName: (key: stri
             main={
               <Card>
                 <CardBody>
-                  <Tabs defaultValue="lines">
+                  <Tabs remember="invoice" defaultValue="lines">
                     <TabsList aria-label="Invoice">
                       <TabsTrigger value="lines">Lines</TabsTrigger>
                       <TabsTrigger value="activity">Activity</TabsTrigger>
@@ -399,8 +400,8 @@ function CancelDialog({ inv, onClose, onSave }: { inv: Invoice; onClose: () => v
     }
   }
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title={`Cancel invoice ${inv.number}?`}
-      footer={<><Button variant="ghost" onClick={onClose}>Keep invoice</Button><Button variant="primary" loading={busy} onClick={() => void save()}>Cancel invoice</Button></>}>
+    <Dialog onSubmit={() => void save()} open onOpenChange={(open) => !open && onClose()} title={`Cancel invoice ${inv.number}?`}
+      footer={<><Button variant="ghost" onClick={onClose}>Keep invoice</Button><Button type="submit" variant="primary" loading={busy}>Cancel invoice</Button></>}>
       <p>The number stays used and the invoice stays in the list as Cancelled.{inv.advanceAdjusted > 0 && ` The ${formatINR(inv.advanceAdjusted)} advance goes back to the order.`}</p>
       <Field label="Reason" required error={error ?? undefined}>
         <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />

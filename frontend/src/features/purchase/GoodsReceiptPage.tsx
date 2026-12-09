@@ -46,6 +46,7 @@ export function GoodsReceiptPage() {
     <>
       <Breadcrumbs items={[{ label: 'Goods receipts', to: '/goods-receipts' }, { label: grn.number }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{grn.number}</span>
@@ -69,7 +70,7 @@ export function GoodsReceiptPage() {
           main={
             <Card>
               <CardBody>
-                <Tabs defaultValue="lines">
+                <Tabs remember="goods-receipt" defaultValue="lines">
                   <TabsList aria-label="Goods receipt">
                     <TabsTrigger value="lines">Lines</TabsTrigger>
                     <TabsTrigger value="activity">Activity</TabsTrigger>

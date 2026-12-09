@@ -87,6 +87,7 @@ export function PurchaseOrderPage() {
     <>
       <Breadcrumbs items={[{ label: 'Purchase orders', to: '/purchase-orders' }, { label: po.number }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{po.number}</span>
@@ -132,7 +133,7 @@ export function PurchaseOrderPage() {
           main={
             <Card>
               <CardBody>
-                <Tabs defaultValue="lines">
+                <Tabs remember="purchase-order" defaultValue="lines">
                   <TabsList aria-label="Purchase order">
                     <TabsTrigger value="lines">Lines</TabsTrigger>
                     <TabsTrigger value="activity">Activity</TabsTrigger>
@@ -313,13 +314,14 @@ function ReasonDialog({ title, label, action, onClose, onSave }: {
   }
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       onOpenChange={(open) => !open && onClose()}
       title={title}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Close</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>{action}</Button>
+          <Button type="submit" variant="primary" loading={busy}>{action}</Button>
         </>
       }
     >

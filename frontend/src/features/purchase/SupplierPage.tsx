@@ -33,6 +33,7 @@ export function SupplierPage() {
     <>
       <Breadcrumbs items={[{ label: 'Suppliers', to: '/suppliers' }, { label: s.name }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{s.name}</span>

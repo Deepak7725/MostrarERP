@@ -73,6 +73,7 @@ export function FollowUpDoneDialog({ lead, onClose }: {
 
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       onOpenChange={(open) => !open && onClose()}
       title="Follow-up done"
@@ -80,7 +81,7 @@ export function FollowUpDoneDialog({ lead, onClose }: {
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy} disabled={!options} onClick={() => void save()}>Save</Button>
+          <Button type="submit" variant="primary" loading={busy} disabled={!options}>Save</Button>
         </>
       }
     >

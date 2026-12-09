@@ -415,6 +415,7 @@ function QuotationForm({ quotation, party, options, onChangeParty }: {
           dirty={dirty || !quotation}
           saving={form.formState.isSubmitting}
           saveLabel={quotation ? 'Save' : 'Save quotation'}
+          summary={preview.data && lines.fields.length > 0 ? <>Total <strong>{formatINR(preview.data.totals.grandTotal)}</strong></> : undefined}
           onCancel={() => {
             form.reset()
             void navigate(quotation ? `/quotations/${quotation.id}` : '/quotations')

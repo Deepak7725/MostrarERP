@@ -464,6 +464,9 @@ Every module works the same way.
 - **Export:** saves the list to an Excel file. The file holds **every row that matches your search and filters** (all pages), in the same order, with the **columns you see**. Up to 10,000 rows at once; narrow the list if there are more. The button shows only if your role has the **Export** right for that screen.
 - **The list remembers you:** your last search, filters, sort, rows per page and columns stay set when you come back, **on that computer or phone**. Click **Clear filters** to start again.
 - **Bottom bar:** how many rows there are, rows per page, and next and previous page.
+- **Long lists stay easy to use:** as you scroll down, the **search and filters** and the **column headings** stay at the top under the menu bar, and the **bottom bar** stays at the bottom of the screen, so you never scroll back to search, sort or change page. (On a phone the search and filters stay above the list and the bottom bar sits after the last row.)
+
+![Scrolling a long list: the search, the headings and the page bar stay in view](images/app-sticky-list.jpg)
 - **Status badges:** grey = draft or new, navy = sent or in progress, amber = waiting or due soon, green = done or paid, red = late, overdue or cancelled, gold = featured.
 - **On a phone** each row becomes a card. Sorting follows the last sort chosen on a bigger screen.
 
@@ -472,6 +475,10 @@ Every module works the same way.
 ![A record page](images/app-detail-page.jpg)
 
 - **At the top:** the path back (for example *Sales › Quotations › QT/0012*), the number and status, and the actions (Edit, PDF, Send on WhatsApp…).
+- **The number, status and main buttons stay at the top** while you scroll down the page, so **Edit**, **PDF** or **Move** are always one click away.
+- **The page remembers your tab:** each kind of record (order, quotation, invoice…) opens on the tab you used last on that computer or phone. Job cards still open on *Components* while they are Open and on *Stages* after that.
+
+![Scrolled down a customer: the number, status and Edit stay at the top](images/app-sticky-detail.jpg)
 - **Progress dots** show where the job is: Quotation → Order → Production → Dispatch → Invoice → Paid. Done steps are gold.
 - **Left:** tabs with the record's details, its **Activity** and its **Attachments**. **Right:** a summary card. On a phone the summary comes first.
 - **Activity:** choose **Note** or **Call**, type what happened and click **Add note** / **Add call**. Status changes and files added or removed appear by themselves. Newest is at the top; **Show more** loads older lines. A saved note **cannot be changed or deleted**: to correct one, add a new note.
@@ -488,7 +495,7 @@ Every module works the same way.
 
 **Messages in the corner**
 
-Short messages such as "Company saved" show at the bottom right for **3 seconds**, at most three at a time (the oldest leaves first). Error messages stay until you close them with the ×.
+Short messages such as "Company saved" show at the bottom right for **3 seconds**, at most three at a time (the oldest leaves first). Error messages stay until you close them with the ×. A message with an **Undo** button (for example after removing a wall in a shop design) stays for **6 seconds**. On a page with a Save bar, messages show just above it, so they never cover **Save**.
 
 **Add and Edit pages need the right**
 
@@ -504,13 +511,14 @@ An Add or Edit page opens only for people whose role may add or edit on that scr
 ![A long form with the Save bar](images/app-long-form.jpg)
 
 - Big forms are split into cards. The **Save** and **Cancel** buttons stay at the bottom of the screen while you scroll. "Unsaved changes" shows once you change something.
+- On the **quotation**, **purchase order** and **supplier bill** forms the Save bar also shows the **Total** as you type the lines, so you can see it without scrolling down to the totals.
 - If you try to leave the page before saving, the app asks **Leave without saving?** Choose **Stay on this page** to go back and save.
 
 ## 8. Windows that pop up (dialogs)
 
 ![A dialog](images/app-dialog.jpg)
 
-The first box is ready to type in. **Esc** or **×** closes the window without saving. Buttons that can't be undone are red and say exactly what they do (for example "Cancel invoice").
+The first box is ready to type in. **Enter** in a box saves, the same as the window's main button (in a big text box Enter starts a new line instead). **Esc** or **×** closes the window without saving. Buttons that can't be undone are red and say exactly what they do (for example "Cancel invoice").
 
 ## 9. Using the keyboard
 - **Tab** moves to the next box or button; **Shift+Tab** goes back.
@@ -1028,10 +1036,21 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 **Type the walls**
 - **Add wall** for each wall, **in order around the room**, and include the **shop front** as a wall too. Walls are named A, B, C… to start with; change them to anything you like.
 - For each wall: **Length** and **Height** (in the unit you chose, see below), and the **Corner** to the next wall: the angle inside the room. **90** is a normal corner (it starts at 90), **270** is a corner that sticks into the room, **135** a slanted one.
-- The arrows move a wall up or down; the bin removes it.
+- The arrows move a wall up or down; the bin removes it at once, with its units. The message that follows has **Undo** for 6 seconds, which puts the wall and its units back. (Nothing is saved until you click **Save draft**, so **Cancel** also brings everything back.)
 - **Add door, entrance, pillar…** under a wall adds an opening: Door, Entrance, Window, Pillar, Gap or Other, an optional name (*Waiting area*), mm **from the left end** of the wall (as you stand inside, facing it), the width, mm from the floor and the height (blank = full height). An opening must fit inside its wall and must not overlap another one on the same wall.
 
+**The editor screen**
+- The editor has four tabs: **Shop** (floor, showroom, salesperson, the size unit, notes, then the **Look** and **Floor pattern** sections), **Walls & openings**, **Units** and **Props**. A new design opens on *Shop*; after that the editor opens on the tab you used last.
+- **On a computer or a tablet held sideways** the page itself does not scroll. The editor on the left scrolls inside its own card, with its tabs always at the top, and **each wall's name and buttons stay at the top of the card while you scroll through that wall's units**. The **2D plan / 3D / Walk / Elevation** card on the right stays where it is, at full height, so you see the shop change while you type. The Save bar stays at the bottom.
+- **On a phone (or a tablet held upright)** there is one scroll for the whole page: the plan or 3D sits at the top of the screen (about 40% of it) and stays there, the tabs stay just under it, and the editor scrolls under them.
+
 ![Typing the walls, with the plan beside them](images/site-designs-2-editor.jpg)
+
+![The editor on a phone, dark mode: the plan stays at the top, the tabs under it](images/site-designs-44-editor-phone.jpg)
+
+![The editor in dark mode](images/site-designs-46-editor-dark.jpg)
+
+![A wall removed, with Undo in the message](images/site-designs-45-undo.jpg)
 
 **The plan**
 - The first wall starts at the black dot and runs to the right; the room is drawn going round clockwise. Wall names are in gold, lengths in mm, openings as gold marks, with a scale bar.
@@ -1049,7 +1068,7 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 - **Fill wall** (one button per wall) splits the wall into equal units. Pick the **unit type** (it starts with the type chosen beside **Add unit** under that wall), a **name** (for example *Vessels*), the **unit width** and the **pillar** between units (starts at 42 mm). The box shows at once how many units fit and the mm **left over**. Each free stretch between openings (an entrance, a waiting area) is filled on its own. There is no pillar at the ends of a stretch.
 - Example: wall A of 18,760 mm with 1,490 mm units and 42 mm pillars gives **12 units and 418 mm left over**.
 - The left-over stays on screen under the wall. To use it up, open a unit and make it wider (for example the last one 1,908 mm). When you change a unit's width or pillar, the units after it in the same stretch and at the same height move along with it. Moving a unit (changing its From left) moves only that unit.
-- Tapping **Fill wall** again on a wall that has units asks **"Replace the 12 units on wall A?"** first.
+- Tapping **Fill wall** again on a wall that has units says in the box that it **replaces the 12 units now on the wall**. Click **Fill wall** (or press Enter) and the message that follows has **Undo**, which puts the old units back.
 - **Corners** (any angle, also slanted walls): Fill wall stops short of a corner where its units would run into units already on the next wall, so the two walls never overlap there. The first wall you fill runs into the corner; the next one leaves the room it needs. That gap counts in the **left over**. Units already on a wall never move.
 
 ![Fill wall](images/site-designs-5-fill-wall.jpg)
@@ -1059,7 +1078,7 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 **Faster unit editing**
 
 - **Duplicate** (the double-square button between the pencil and the bin) copies a unit with everything on it: sizes, finishes, lights and props. The copy gets the next free code (W3 → W8) and goes **straight after the unit** if there is room there, otherwise into the **first free gap on that wall** that fits it (at its height, so a box hung above a door is fine). No other unit moves. If nothing fits, a message says **"No room on A for a copy of W3"** and nothing is added. A free-standing counter's copy appears **500 mm to the right**; drag it into place.
-- **Copy units from** (beside **Fill wall**) copies all the units of another wall onto this one, for example the same showcases on two facing walls. Pick the wall; the box says how many units fit. Each unit keeps its **distance from the wall's left end**; units that would run past the end, cover an opening or run into a corner are left out and named in the box. The copies get new codes. If this wall already has units, it asks **"Replace the 3 units on C?"** first.
+- **Copy units from** (beside **Fill wall**) copies all the units of another wall onto this one, for example the same showcases on two facing walls. Pick the wall; the box says how many units fit. Each unit keeps its **distance from the wall's left end**; units that would run past the end, cover an opening or run into a corner are left out and named in the box. The copies get new codes. If this wall already has units, the box says they will be replaced; the message after copying has **Undo**.
 - **Tap a unit on the plan** to open its unit box, from any tab: the editor switches to **Units** by itself. A free-standing unit still moves when you drag it; a tap without moving opens it.
 - **The wall you are working on is highlighted** on the plan with a gold band and its name underlined: the wall whose units, Fill wall or Copy box you last touched, or whose row you are typing in on **Walls & openings**.
 
@@ -1068,7 +1087,7 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 ![Copy units from](images/site-designs-42-copy-units-from.jpg)
 
 ![The buttons on a phone, dark mode](images/site-designs-43-units-phone-dark.jpg)
-- The **pencil** opens a unit: name, code, type, width, height, depth, base height, glass height (0 = no glass), shelf heights (from the top of the base, for example *400, 800*), mm from the left end of the wall, pillar after it, and **boards** (how many and their size, for example 2 boards of 572 × 559 mm). The starting sizes come from the unit type in the Design library. The bin removes the unit.
+- The **pencil** opens a unit: name, code, type, width, height, depth, base height, glass height (0 = no glass), shelf heights (from the top of the base, for example *400, 800*), mm from the left end of the wall, pillar after it, and **boards** (how many and their size, for example 2 boards of 572 × 559 mm). The starting sizes come from the unit type in the Design library. The bin removes the unit (the message that follows has **Undo**, which puts it back in its place). Enter in the unit box is the same as **Done**.
 - The unit box shows a **live 3D picture** of the unit beside the fields (above them on a phone). It changes as you type sizes, shelves or the shape, or pick colours and a backdrop, and uses the design's theme. Drag to turn it.
 
 ![Live 3D picture in the unit box](images/site-designs-35-unit-preview.jpg)
@@ -1129,7 +1148,7 @@ The design page lists all units with their sizes, pillars and boards:
 
 **Look: theme and colours**
 
-The **Look** card (under *Shop* when you edit a design) sets how the shop looks in 3D. Every colour comes from the palette in the Design library (chapter 17), so everything can be made in the workshop.
+The **Look** section (on the *Shop* tab when you edit a design) sets how the shop looks in 3D. Every colour comes from the palette in the Design library (chapter 17), so everything can be made in the workshop.
 
 ![The Look card](images/site-designs-9-look.jpg)
 
@@ -1227,7 +1246,7 @@ To fit a corner of the shop, move and turn it like any counter. The L shows as o
 
 ![A fluted stretch on a wall](images/design-18-wall-finish.jpg)
 
-**Floor pattern.** The **Floor pattern** card (between *Look* and *Ceiling*) dresses the floor. Drawn only; nothing is added to the quotation.
+**Floor pattern.** The **Floor pattern** section (on the *Shop* tab, under *Look*) dresses the floor. Drawn only; nothing is added to the quotation.
 
 - **Tile size**: checks in the floor colour (from *Look*) and the **Second floor colour**, each tile this size. **0** = a plain floor.
 - **Border width**: a band this wide all along the walls, in the second colour. **0** = none.
@@ -1291,7 +1310,7 @@ On the **Elevation** view (beside the editor), each prop is drawn on its shelf.
 
 **Prop count**
 
-The **Prop count** card (beside the editor and on the design page) adds up every prop in the design, one line per prop and colours, for example *UVI neck bust · H 30 cm, Plain / Plain: 70*. It changes as you type; **Save draft** keeps it. A new revision copies the props too.
+The **Prop count** card (at the bottom of the editor's **Props** tab, and on the design page) adds up every prop in the design, one line per prop and colours, for example *UVI neck bust · H 30 cm, Plain / Plain: 70*. It changes as you type; **Save draft** keeps it. A new revision copies the props too.
 
 ![The prop count](images/site-designs-14-prop-count.jpg)
 

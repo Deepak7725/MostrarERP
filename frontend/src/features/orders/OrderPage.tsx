@@ -122,6 +122,7 @@ export function OrderPage() {
     <>
       <Breadcrumbs items={[{ label: 'Orders', to: '/orders' }, { label: o.number }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{o.number}</span>
@@ -149,7 +150,7 @@ export function OrderPage() {
           main={
             <Card>
               <CardBody>
-                <Tabs defaultValue="lines">
+                <Tabs remember="order" defaultValue="lines">
                   <TabsList aria-label="Order">
                     <TabsTrigger value="lines">Lines</TabsTrigger>
                     <TabsTrigger value="design">Design</TabsTrigger>
@@ -316,13 +317,14 @@ function EditDialog({ order, options, onClose, onSaved }: {
   }
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       onOpenChange={(open) => !open && onClose()}
       title="Edit order"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>Save</Button>
+          <Button type="submit" variant="primary" loading={busy}>Save</Button>
         </>
       }
     >
@@ -373,13 +375,14 @@ function CancelDialog({ received, onClose, onSave }: { received: number; onClose
   }
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       onOpenChange={(open) => !open && onClose()}
       title="Cancel this order"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Keep order</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>Cancel order</Button>
+          <Button type="submit" variant="primary" loading={busy}>Cancel order</Button>
         </>
       }
     >

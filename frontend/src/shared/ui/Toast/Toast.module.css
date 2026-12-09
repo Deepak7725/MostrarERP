@@ -80,6 +80,24 @@
   color: var(--ink-3);
 }
 
+.action {
+  flex-shrink: 0;
+  align-self: center;
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.action:hover {
+  background: var(--sunken);
+}
+
 .close:hover {
   color: var(--ink);
 }
@@ -94,5 +112,16 @@
 @keyframes fade-out {
   to {
     opacity: 0;
+  }
+}
+
+/* A page with a Save bar: toasts sit above it, so they never cover Save. */
+:global(body):has(:global([role='region'][aria-label='Save'])) .viewport {
+  bottom: calc(var(--space-5) + 72px);
+}
+
+@media (max-width: 640px) {
+  :global(body):has(:global([role='region'][aria-label='Save'])) .viewport {
+    bottom: calc(var(--space-4) + 120px);
   }
 }

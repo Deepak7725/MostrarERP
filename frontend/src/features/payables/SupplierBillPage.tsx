@@ -42,6 +42,7 @@ export function SupplierBillPage() {
     <>
       <Breadcrumbs items={[{ label: 'Supplier bills', to: '/supplier-bills' }, { label: bill.billNo }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{bill.billNo}</span>
@@ -63,7 +64,7 @@ export function SupplierBillPage() {
           main={
             <Card>
               <CardBody>
-                <Tabs defaultValue="lines">
+                <Tabs remember="supplier-bill" defaultValue="lines">
                   <TabsList aria-label="Supplier bill">
                     <TabsTrigger value="lines">Lines</TabsTrigger>
                     <TabsTrigger value="payments">Payments</TabsTrigger>

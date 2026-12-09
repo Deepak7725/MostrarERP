@@ -27,7 +27,7 @@ Open a material to see its **stock ledger**: every receipt, issue, return and ad
 
 1. Open **Purchase orders → New purchase order**.
 2. Choose the **Supplier** and the **Expected by** date.
-3. For each line choose the **Material**, type the **Quantity** and **Rate**, check the **GST**. **Add line** for more.
+3. For each line choose the **Material**, type the **Quantity** and **Rate**, check the **GST**. **Add line** for more. The Save bar at the bottom shows the **Total** as you type.
 4. Type the **Terms** if needed and click **Save purchase order**. It gets a number (PO/0001…) as a **Draft**.
 
 ![New purchase order](../images/proc07-4-new-po.jpg)

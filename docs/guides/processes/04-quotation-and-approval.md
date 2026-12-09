@@ -45,7 +45,7 @@ Click **Save quotation**. It gets a number (QT/0001…) and stays a **Draft** un
 
 ![A saved quotation](../images/proc04-4-editor-lines.jpg)
 
-The totals show gross, discount, taxable value, CGST/SGST or IGST, round off and the **Total** in rupees and in words, exactly as they will print.
+The totals show gross, discount, taxable value, CGST/SGST or IGST, round off and the **Total** in rupees and in words, exactly as they will print. The **Total** also shows in the Save bar at the bottom of the screen while you type the lines, so you never scroll down to check it.
 
 ## 3. Discount above your limit: ask the Owner
 

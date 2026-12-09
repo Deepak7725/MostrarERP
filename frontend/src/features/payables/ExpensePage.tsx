@@ -39,6 +39,7 @@ export function ExpensePage() {
     <>
       <Breadcrumbs items={[{ label: 'Expenses', to: '/expenses' }, { label: x.head }]} />
       <PageHeader
+        sticky
         title={`${x.head} · ${formatINR(x.amount)}`}
         description={formatDate(x.expenseDate)}
         actions={
@@ -52,7 +53,7 @@ export function ExpensePage() {
         main={
           <Card>
             <CardBody>
-              <Tabs defaultValue="files">
+              <Tabs remember="expense" defaultValue="files">
                 <TabsList aria-label="Expense">
                   <TabsTrigger value="files">Files</TabsTrigger>
                   <TabsTrigger value="activity">Activity</TabsTrigger>

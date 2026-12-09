@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import {
   createColumnHelper,
@@ -66,6 +66,7 @@ export function DataTable<T extends RowData>({
   )
   const byId = useMemo(() => new Map(columns.map((c) => [c.id, c])), [columns])
   const serverSort = onSortChange !== undefined
+  const wrap = useFitsWidth()
 
   const tableColumns = useMemo(() => {
     const helper = createColumnHelper<typeof features, T>()
@@ -86,7 +87,7 @@ export function DataTable<T extends RowData>({
   const colCount = columns.length
 
   return (
-    <div className={cx(styles.wrap, className)}>
+    <div ref={wrap} className={cx(styles.wrap, className)}>
       <table className={styles.table}>
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -177,4 +178,23 @@ function sortState(sort: string | undefined, key: string): 'asc' | 'desc' | fals
   if (first === key) return 'asc'
   if (first === `-${key}`) return 'desc'
   return false
+}
+
+/**
+ * Marks the table's box `data-fits` while the table is no wider than it. Only then can the header row stick under the top bar
+ * as the page scrolls; a wider table scrolls sideways in its box instead (and its header scrolls with the page).
+ */
+function useFitsWidth() {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const box = ref.current
+    const table = box?.querySelector('table')
+    if (!box || !table) return
+    const check = () => box.toggleAttribute('data-fits', table.scrollWidth <= box.clientWidth + 1)
+    const watch = new ResizeObserver(check)
+    watch.observe(box)
+    watch.observe(table)
+    return () => watch.disconnect()
+  }, [])
+  return ref
 }

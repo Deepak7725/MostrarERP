@@ -52,6 +52,7 @@ function CreditNoteView({ note }: { note: CreditNote }) {
     <>
       <Breadcrumbs items={[{ label: 'Credit notes', to: '/credit-notes' }, { label: note.number }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{note.number}</span>
@@ -72,7 +73,7 @@ function CreditNoteView({ note }: { note: CreditNote }) {
           main={
             <Card>
               <CardBody>
-                <Tabs defaultValue="lines">
+                <Tabs remember="credit-note" defaultValue="lines">
                   <TabsList aria-label="Credit note">
                     <TabsTrigger value="lines">Lines</TabsTrigger>
                     <TabsTrigger value="activity">Activity</TabsTrigger>

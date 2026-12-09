@@ -76,6 +76,7 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
 
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       wide
       onOpenChange={(open) => !open && onClose()}
@@ -84,7 +85,7 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy} disabled={!account} onClick={() => void save()}>Save receipt</Button>
+          <Button type="submit" variant="primary" loading={busy} disabled={!account}>Save receipt</Button>
         </>
       }
     >
@@ -190,9 +191,9 @@ export function UseCreditDialog({ inv, onClose }: { inv: Invoice; onClose: () =>
     }
   }
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title="Use customer credit"
+    <Dialog onSubmit={() => void save()} open onOpenChange={(open) => !open && onClose()} title="Use customer credit"
       description={`${inv.customerName} has ${formatINR(inv.creditAvailable)} credit. ${formatINR(inv.balance)} is owed on ${inv.number}.`}
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={() => void save()}>Use credit</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" loading={busy}>Use credit</Button></>}>
       <Field label="Amount (₹)" required error={error ?? undefined}>
         <Input type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </Field>
@@ -239,9 +240,9 @@ export function CreditNoteDialog({ inv, onClose, onDone }: { inv: Invoice; onClo
   }
 
   return (
-    <Dialog open wide onOpenChange={(open) => !open && onClose()} title={`Credit note against ${inv.number}`}
+    <Dialog onSubmit={() => void save()} open wide onOpenChange={(open) => !open && onClose()} title={`Credit note against ${inv.number}`}
       description="Type the quantity to credit back on each line. GST is reversed the same way as the invoice. It gets its number when you save."
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!lines} onClick={() => void save()}>Make credit note</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" loading={busy} disabled={!lines}>Make credit note</Button></>}>
       {isError ? (
         <State kind="error" title="Could not load the invoice lines" />
       ) : (
@@ -317,9 +318,9 @@ export function CancelCreditNoteDialog({ note, onClose }: { note: CreditNote; on
     }
   }
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title={`Cancel credit note ${note.number}?`}
+    <Dialog onSubmit={() => void save()} open onOpenChange={(open) => !open && onClose()} title={`Cancel credit note ${note.number}?`}
       description={`The number stays used. ${formatINR(note.totals.grandTotal)} stops counting: invoice ${note.invoiceNumber} owes that part again, and any of its credit used elsewhere is taken back.`}
-      footer={<><Button variant="ghost" onClick={onClose}>Keep credit note</Button><Button variant="primary" loading={busy} onClick={() => void save()}>Cancel credit note</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>Keep credit note</Button><Button type="submit" variant="primary" loading={busy}>Cancel credit note</Button></>}>
       <Field label="Why is it cancelled?" required error={error ?? undefined}>
         <Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>

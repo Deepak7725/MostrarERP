@@ -171,6 +171,7 @@ function PurchaseOrderForm({ po, options }: { po: PurchaseOrder | null; options:
           dirty={dirty || !po}
           saving={form.formState.isSubmitting}
           saveLabel={po ? 'Save' : 'Save purchase order'}
+          summary={preview.data ? <>Total <strong>{formatINR(preview.data.totals.grandTotal)}</strong></> : undefined}
           onCancel={() => {
             form.reset()
             void navigate(po ? `/purchase-orders/${po.id}` : '/purchase-orders')

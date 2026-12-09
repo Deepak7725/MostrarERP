@@ -40,3 +40,14 @@
     flex: 1 1 100%;
   }
 }
+
+/* Lists: search and filters stay under the top bar (not on phones, where the filters are stacked and tall). */
+@media (min-width: 641px) {
+  .toolbar {
+    position: sticky;
+    top: var(--topbar-height);
+    z-index: 4;
+    background: var(--surface);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+}

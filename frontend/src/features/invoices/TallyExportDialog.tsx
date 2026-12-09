@@ -36,6 +36,7 @@ export function TallyExportDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       wide
       onOpenChange={(open) => !open && onClose()}
@@ -44,7 +45,7 @@ export function TallyExportDialog({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>Download Tally file</Button>
+          <Button type="submit" variant="primary" loading={busy}>Download Tally file</Button>
         </>
       }
     >

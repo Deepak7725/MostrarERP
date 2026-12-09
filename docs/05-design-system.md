@@ -150,15 +150,17 @@ Built in `frontend/src/shared/ui/`, one folder per component, styled with **CSS 
 ## 5. Page patterns
 
 ### 5.1 List page
-Page header (title, description, "New …" primary button) → toolbar (search, filters; "Columns" and "Export" on the right; "Clear filters" when filtered) → table (click a header to sort on the server) → pagination. No saved filters (decided 19 Nov 2026): the last search, filters, sort, page size and columns are remembered on that device. On phones the table becomes cards and the filters stay stacked above them. Built with `useListState`, `DataTable`, `ColumnChooser`, `ExportButton` (task 1.1).
+Page header (title, description, "New …" primary button) → toolbar (search, filters; "Columns" and "Export" on the right; "Clear filters" when filtered) → table (click a header to sort on the server) → pagination. No saved filters (decided 19 Nov 2026): the last search, filters, sort, page size and columns are remembered on that device. On phones the table becomes cards and the filters stay stacked above them. Built with `useListState`, `DataTable`, `ColumnChooser`, `ExportButton` (task 1.1). While the page scrolls, the toolbar and the table's header row stay under the top bar and the pagination bar stays at the bottom (above 640 px; on phones the list scrolls as one). A table wider than its card keeps its sideways scroll and its header scrolls with it (UX task, 9 Dec 2026).
 
 ### 5.2 Detail page
-Breadcrumbs → page header (document number in mono, status badge, actions: Edit, PDF, Send on WhatsApp, more menu) → status steps → two columns on desktop (main tabs on the left, summary card on the right: customer, totals, dates) → one column on phones with the summary first.
+Breadcrumbs → page header (document number in mono, status badge, actions: Edit, PDF, Send on WhatsApp, more menu) → status steps → two columns on desktop (main tabs on the left, summary card on the right: customer, totals, dates) → one column on phones with the summary first. The page header is `sticky`: number, status badge and actions stay under the top bar while the page scrolls (a smaller title on phones). Tabs reopen on the last tab used for that kind of record (`Tabs remember`).
 
 ### 5.3 Form page / dialog
 - **Short forms (5 fields or fewer)** open in a dialog.
 - **Long forms** are full pages, in sections (cards with titles) and a two-column grid on desktop (one on phones).
-- A sticky footer bar holds Save (primary) and Cancel (ghost).
+- A sticky footer bar holds Save (primary) and Cancel (ghost). Forms with lines show the grand total in it (`SaveBar summary`), so it is seen while editing lines.
+- Dialogs with fields save on Enter (`Dialog onSubmit`).
+- Removing a row inside a form that is not saved yet happens at once, with **Undo** in the toast (6 s), never a confirm dialog. Deleting a saved record keeps its confirm.
 - Errors are inline beside the field, with a summary notice at the top when there are several.
 - Unsaved changes warn before leaving the page.
 
@@ -202,6 +204,7 @@ A full-screen workspace instead of a normal page, built for tablets in landscape
 - **Left panel** (collapsible, a drawer on narrow screens): the inputs for the current step, with mm number fields that have large tap targets (44 px or more), and +/- steppers.
 - **Centre:** the canvas on a dark `--nav` background, so velvet and gold read correctly. View switch: Plan · Elevation · 3D · Walk. Every gesture also has a button.
 - **Right panel:** live counts by prop and the selected unit's details.
+- **As built (UX task, 9 Dec 2026):** the editor page uses `shared/ui/Workspace`. From 900 px the page does not scroll: the editor card (tabs Shop · Walls & openings · Units · Props, stuck at its top; each wall's header sticks while its units scroll) scrolls inside itself and the 2D/3D/Walk/Elevation card fills the height between the top bar and the Save bar. Below 900 px there is one page scroll: the preview sticks under the top bar at 40% of the screen and the tabs stick under it. The prop count is at the end of the Props tab.
 - **Show mode** hides all panels for the customer, leaving only the view switch and an Exit button.
 - 2D plan and elevation drawings use the print identity: thin `--ink` lines, gold section labels, and mm dimensions in IBM Plex Mono.
 - The concept is in `docs/samples/site-designer/concept-3d.html`.

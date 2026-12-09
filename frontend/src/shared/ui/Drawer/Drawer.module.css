@@ -66,6 +66,7 @@
 }
 
 .body {
+  --topbar-height: 0px; /* sticky list parts stick to the top of this scroll box, not under the app top bar */
   flex: 1;
   overflow: auto;
   padding: var(--space-5);

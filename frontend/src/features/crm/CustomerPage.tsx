@@ -51,6 +51,7 @@ export function CustomerPage() {
     <>
       <Breadcrumbs items={[{ label: 'Customers', to: '/customers' }, { label: customer.code }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{customer.code}</span>
@@ -64,7 +65,7 @@ export function CustomerPage() {
         main={
           <Card>
             <CardBody>
-              <Tabs defaultValue="contacts">
+              <Tabs remember="customer" defaultValue="contacts">
                 <TabsList aria-label="Customer">
                   <TabsTrigger value="contacts">Contacts ({customer.contacts.length})</TabsTrigger>
                   <TabsTrigger value="showrooms">Showrooms ({customer.showrooms.length})</TabsTrigger>

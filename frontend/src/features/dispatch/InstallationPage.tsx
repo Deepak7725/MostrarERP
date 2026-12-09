@@ -72,6 +72,7 @@ export function InstallationPage() {
     <>
       <Breadcrumbs items={[{ label: 'Dispatch', to: '/dispatch?tab=installations' }, { label: `Installation · ${i.orderNumber}` }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span>Installation</span>
@@ -186,6 +187,7 @@ function DoneDialog({ installation, onClose }: { installation: Installation; onC
 
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       onOpenChange={(open) => !open && onClose()}
       title="Mark installation done"
@@ -193,7 +195,7 @@ function DoneDialog({ installation, onClose }: { installation: Installation; onC
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={saving} onClick={() => void save()}>Mark done</Button>
+          <Button type="submit" variant="primary" loading={saving}>Mark done</Button>
         </>
       }
     >

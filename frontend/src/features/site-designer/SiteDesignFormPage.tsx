@@ -5,17 +5,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import {
-  Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, Notice, NumberInput, PageHeader, SaveBar, Select, State, Tabs, TabsContent,
-  TabsList, TabsTrigger, Textarea, useToast,
+  Breadcrumbs, Button, Field, Input, LeaveGuard, Notice, NumberInput, PageHeader, SaveBar, Select, State, Tabs, TabsContent,
+  TabsList, TabsTrigger, Textarea, useRememberedTab, useToast, Workspace, WorkspaceGroupHead,
 } from '../../shared/ui'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
-import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import { getCustomer } from '../crm/customersApi'
 import { getLead, LEADS_KEY } from '../crm/leadsApi'
 import { PartyPicker } from '../quotations/QuotationFormPage'
 import { FloorPlan } from './plan/FloorPlan'
-import { ColourField, FloorCard, LookCard } from './LookFields'
+import { ColourField, FloorSection, LookSection } from './LookFields'
 import { LengthField, LengthUnitSelect } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { DesignViews } from './scene/DesignViews'
@@ -114,8 +113,13 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [problem, setProblem] = useState<string | null>(null)
-  const [tab, setTab] = useState('walls')
-  const [removing, setRemoving] = useState<number | null>(null)
+  // The last tab used is kept for the next design; a new design starts on Shop (UX task, 9 Dec 2026).
+  const [lastTab, rememberTab] = useRememberedTab('site-design-edit', 'walls')
+  const [tab, showTab] = useState(design ? lastTab : 'shop')
+  const setTab = (next: string) => {
+    showTab(next)
+    rememberTab(next)
+  }
   // Task D.22: the unit whose box is open (tap it on the plan or its pencil) and the wall being worked on (highlighted).
   const [editingUnit, setEditingUnit] = useState<UnitRef | null>(null)
   const [activeWall, setActiveWall] = useState<number | null>(null)
@@ -165,7 +169,18 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const freeUnits = (watchedFree ?? []).map(numeric)
   const { layout, shapes } = planUnits(plan.map((w, i) => ({ ...w, units: wallUnits[i]! })), freeUnits, options.unitTypes)
   const scene = fromValues(watchedAll as SiteDesignValues)
-  const unitsOnWall = (i: number) => form.getValues(`walls.${i}.units`)?.length ?? 0
+  // Removing a wall (with its units) happens at once; the toast's Undo puts it back (nothing is saved until Save).
+  const removeWall = (i: number) => {
+    const before = form.getValues(`walls.${i}`)
+    const units = before.units?.length ?? 0
+    walls.remove(i)
+    toast({
+      tone: 'info',
+      title: `${before.name || `Wall ${i + 1}`} removed`,
+      description: units > 0 ? `With its ${units} units.` : undefined,
+      action: { label: 'Undo', onClick: () => walls.insert(i, before) },
+    })
+  }
 
   return (
     <>
@@ -179,105 +194,108 @@ function DesignForm({ design, party, options, onChangeParty }: {
       <PageHeader title={design ? `Edit ${designNo(design)}` : 'New shop design'} description={`${party.code} · ${party.name}`} />
       <form
         onSubmit={form.handleSubmit(save, (errors) => {
-          // Show the tab with the problem: units' errors are on the Units tab, the rest on Walls.
+          // Show the tab with the problem: shop, look and floor fields on Shop, units' errors on Units, the rest on Walls.
           const unitErrors = !!errors.freeUnits || (Array.isArray(errors.walls) && errors.walls.some((w) => w?.units))
           const wallErrors = Array.isArray(errors.walls) && errors.walls.some((w) => w && Object.keys(w).some((k) => k !== 'units'))
-          if (unitErrors && !wallErrors) setTab('units')
+          const shopErrors = Object.keys(errors).some((k) => k !== 'walls' && k !== 'freeUnits')
+          if (shopErrors) setTab('shop')
+          else if (unitErrors && !wallErrors) setTab('units')
           else if (wallErrors) setTab('walls')
         })}
         noValidate
       >
         <LeaveGuard when={dirty && !form.formState.isSubmitSuccessful} />
-        <div className={styles.formCards}>
-          {problem && <Notice tone="bad">{problem}</Notice>}
-          <Card>
-            <CardHeader title="Shop" />
-            <CardBody>
-              <div className={styles.formGrid}>
-                <div className={`${styles.chosen} ${styles.full}`}>
-                  <span className={styles.person}>
-                    <strong>{party.name}</strong>
-                    <span className={styles.meta}>{party.customerId ? 'Customer' : 'Lead'} · {party.code}</span>
-                  </span>
-                  {onChangeParty && <Button variant="ghost" size="sm" onClick={onChangeParty}>Change</Button>}
-                </div>
-                <Field label="Floor" required hint="For example First floor." error={e.floorName?.message}>
-                  <Input {...form.register('floorName')} />
-                </Field>
-                {party.customerId && (
-                  <Field label="Showroom" error={e.showroomId?.message}>
-                    <Select {...form.register('showroomId')}>
-                      <option value="">None</option>
-                      {party.showrooms.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </Select>
-                  </Field>
-                )}
-                {options.canAssign && (
-                  <Field label="Salesperson" error={e.assignedToId?.message}>
-                    <Select {...form.register('assignedToId')}>
-                      <option value="">{design ? 'Keep as it is' : 'Me'}</option>
-                      {options.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                    </Select>
-                  </Field>
-                )}
-                <LengthUnitSelect />
-                <Field label="Notes" className={styles.full} error={e.notes?.message}>
-                  <Textarea rows={2} {...form.register('notes')} />
-                </Field>
-              </div>
-            </CardBody>
-          </Card>
-
-          <LookCard form={form} library={library} />
-          <FloorCard form={form} library={library} />
-
-          <div className={styles.planLayout}>
-            <Card>
-              <CardBody>
-                <Tabs value={tab} onValueChange={setTab}>
-                  <TabsList aria-label="Shop design editor">
-                    <TabsTrigger value="walls">Walls & openings</TabsTrigger>
-                    <TabsTrigger value="units">Units</TabsTrigger>
-                    <TabsTrigger value="props">Props</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="walls">
-                    <p className={styles.meta}>
-                      Go round the room in order, the shop front too. Corner = the angle inside the room to the next wall: 90 for a normal corner,
-                      270 where it sticks into the room.
-                    </p>
-                    {typeof e.walls?.message === 'string' && <Notice tone="bad">{e.walls.message}</Notice>}
-                    <ol className={styles.walls}>
-                      {walls.fields.map((row, i) => (
-                        <WallRow
-                          key={row.key}
-                          form={form}
-                          index={i}
-                          count={walls.fields.length}
-                          library={library}
-                          onMove={(to) => walls.move(i, to)}
-                          onActive={() => setActiveWall(i)}
-                          onRemove={() => (unitsOnWall(i) > 0 ? setRemoving(i) : walls.remove(i))}
-                        />
-                      ))}
-                    </ol>
-                    <div className={styles.addRow}>
-                      <Button variant="secondary" icon={<Plus />} onClick={() => walls.append(newWall(walls.fields.length, form.getValues(`walls.${walls.fields.length - 1}`)))}>
-                        Add wall
-                      </Button>
+        {problem && <Notice tone="bad">{problem}</Notice>}
+        <Tabs value={tab} onValueChange={setTab}>
+          <Workspace
+            label="Shop design editor"
+            head={
+              <TabsList aria-label="Shop design editor">
+                <TabsTrigger value="shop">Shop</TabsTrigger>
+                <TabsTrigger value="walls">Walls & openings</TabsTrigger>
+                <TabsTrigger value="units">Units</TabsTrigger>
+                <TabsTrigger value="props">Props</TabsTrigger>
+              </TabsList>
+            }
+            editor={
+              <>
+                <TabsContent value="shop" className={styles.formCards}>
+                  <section className={styles.shopSection} aria-label="Shop">
+                    <div className={styles.formGrid}>
+                      <div className={`${styles.chosen} ${styles.full}`}>
+                        <span className={styles.person}>
+                          <strong>{party.name}</strong>
+                          <span className={styles.meta}>{party.customerId ? 'Customer' : 'Lead'} · {party.code}</span>
+                        </span>
+                        {onChangeParty && <Button variant="ghost" size="sm" onClick={onChangeParty}>Change</Button>}
+                      </div>
+                      <Field label="Floor" required hint="For example First floor." error={e.floorName?.message}>
+                        <Input {...form.register('floorName')} />
+                      </Field>
+                      {party.customerId && (
+                        <Field label="Showroom" error={e.showroomId?.message}>
+                          <Select {...form.register('showroomId')}>
+                            <option value="">None</option>
+                            {party.showrooms.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                          </Select>
+                        </Field>
+                      )}
+                      {options.canAssign && (
+                        <Field label="Salesperson" error={e.assignedToId?.message}>
+                          <Select {...form.register('assignedToId')}>
+                            <option value="">{design ? 'Keep as it is' : 'Me'}</option>
+                            {options.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                          </Select>
+                        </Field>
+                      )}
+                      <LengthUnitSelect />
+                      <Field label="Notes" className={styles.full} error={e.notes?.message}>
+                        <Textarea rows={2} {...form.register('notes')} />
+                      </Field>
                     </div>
-                  </TabsContent>
-                  <TabsContent value="units">
-                    <UnitsPanel form={form} unitTypes={options.unitTypes} library={library} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }}
-                      editing={editingUnit} onEditing={setEditingUnit} onActiveWall={setActiveWall} />
-                  </TabsContent>
-                  <TabsContent value="props">
-                    <PropsPanel form={form} unitTypes={options.unitTypes} library={library} unit={propUnit} onUnit={setPropUnit} />
-                  </TabsContent>
-                </Tabs>
-              </CardBody>
-            </Card>
-            <div className={styles.planSide}>
+                  </section>
+                  <LookSection form={form} library={library} />
+                  <FloorSection form={form} library={library} />
+                </TabsContent>
+                <TabsContent value="walls">
+                  <p className={styles.meta}>
+                    Go round the room in order, the shop front too. Corner = the angle inside the room to the next wall: 90 for a normal corner,
+                    270 where it sticks into the room.
+                  </p>
+                  {typeof e.walls?.message === 'string' && <Notice tone="bad">{e.walls.message}</Notice>}
+                  <ol className={styles.walls}>
+                    {walls.fields.map((row, i) => (
+                      <WallRow
+                        key={row.key}
+                        form={form}
+                        index={i}
+                        count={walls.fields.length}
+                        library={library}
+                        onMove={(to) => walls.move(i, to)}
+                        onActive={() => setActiveWall(i)}
+                        onRemove={() => removeWall(i)}
+                      />
+                    ))}
+                  </ol>
+                  <div className={styles.addRow}>
+                    <Button variant="secondary" icon={<Plus />} onClick={() => walls.append(newWall(walls.fields.length, form.getValues(`walls.${walls.fields.length - 1}`)))}>
+                      Add wall
+                    </Button>
+                  </div>
+                </TabsContent>
+                <TabsContent value="units">
+                  <UnitsPanel form={form} unitTypes={options.unitTypes} library={library} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }}
+                    editing={editingUnit} onEditing={setEditingUnit} onActiveWall={setActiveWall} />
+                </TabsContent>
+                <TabsContent value="props" className={styles.formCards}>
+                  <PropsPanel form={form} unitTypes={options.unitTypes} library={library} unit={propUnit} onUnit={setPropUnit} />
+                  <PropCount placements={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.placements)} library={library} themeId={scene.themeId} />
+                </TabsContent>
+              </>
+            }
+            preview={
               <DesignViews
+                fill
                 plan={
                   <FloorPlan
                     walls={plan}
@@ -301,19 +319,9 @@ function DesignForm({ design, party, options, onChangeParty }: {
                 eyeHeightMm={options.eyeHeightMm}
                 onPlacements={(i, k, next) => form.setValue(`walls.${i}.units.${k}.placements`, next, { shouldDirty: true })}
               />
-              <PropCount placements={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.placements)} library={library} themeId={scene.themeId} />
-            </div>
-          </div>
-        </div>
-        {removing !== null && (
-          <ConfirmDelete
-            title={`Remove ${form.getValues(`walls.${removing}.name`) || 'this wall'}?`}
-            description={`It has ${unitsOnWall(removing)} units. The wall and its units are removed when you save the design.`}
-            action="Remove wall and units"
-            onConfirm={async () => walls.remove(removing)}
-            onClose={() => setRemoving(null)}
+            }
           />
-        )}
+        </Tabs>
         <SaveBar
           dirty={dirty || !design}
           saving={form.formState.isSubmitting}
@@ -356,7 +364,7 @@ function WallRow({ form, index: i, count, library, onMove, onActive, onRemove }:
 
   return (
     <li className={styles.wall} onFocusCapture={onActive} onPointerDownCapture={onActive}>
-      <div className={styles.wallHead}>
+      <WorkspaceGroupHead className={styles.wallHead}>
         <span className={styles.wallNo} aria-hidden="true">{i + 1}</span>
         <div className={styles.wallFields}>
           <Field label="Wall name" className={styles.wallName} error={err?.name?.message}>
@@ -373,7 +381,7 @@ function WallRow({ form, index: i, count, library, onMove, onActive, onRemove }:
           <Button variant="ghost" size="sm" icon={<ArrowDown />} aria-label={`Move ${name} down`} disabled={i === count - 1} onClick={() => onMove(i + 1)} />
           <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={onRemove} />
         </span>
-      </div>
+      </WorkspaceGroupHead>
       <div className={styles.wallFinish}>
         <ColourField form={form} name={`walls.${i}.colourId`} label={`Finish of ${name}`} surface="Wall" part="wall" library={library} fallbackId={shopWall} fallbackLabel="Shop walls" />
         <div className={styles.openingFields}>

@@ -190,6 +190,7 @@ export function SiteDesignPage() {
     <>
       <Breadcrumbs items={[{ label: 'Site designs', to: '/site-designs' }, { label: designNo(d) }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{designNo(d)}</span>
@@ -256,7 +257,7 @@ export function SiteDesignPage() {
               </Card>
               <Card>
                 <CardBody>
-                  <Tabs defaultValue="photos">
+                  <Tabs remember="site-design" defaultValue="photos">
                     <TabsList aria-label="Shop design">
                       <TabsTrigger value="photos">Files</TabsTrigger>
                       <TabsTrigger value="activity">Activity</TabsTrigger>

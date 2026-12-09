@@ -68,6 +68,7 @@ export function LeadPage() {
     <>
       <Breadcrumbs items={[{ label: 'Leads', to: '/leads' }, { label: lead.number }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{lead.number}</span>
@@ -96,7 +97,7 @@ export function LeadPage() {
         main={
           <Card>
             <CardBody>
-              <Tabs defaultValue="activity">
+              <Tabs remember="lead" defaultValue="activity">
                 <TabsList aria-label="Lead">
                   <TabsTrigger value="activity">Activity</TabsTrigger>
                   {canSeeDesigns && <TabsTrigger value="designs">Shop designs</TabsTrigger>}
@@ -227,6 +228,7 @@ function ChangeStatusDialog({ lead, options, onClose, onSaved }: {
 
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       onOpenChange={(open) => !open && onClose()}
       title="Change status"
@@ -234,7 +236,7 @@ function ChangeStatusDialog({ lead, options, onClose, onSaved }: {
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>Save</Button>
+          <Button type="submit" variant="primary" loading={busy}>Save</Button>
         </>
       }
     >

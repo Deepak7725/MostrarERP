@@ -1,10 +1,14 @@
 import type { ReactNode } from 'react'
+import { cx } from '../../lib/cx'
 import styles from './PageHeader.module.css'
 
-/** Design system §4 Page header: Marcellus title, one-line description, actions on the right (wrap under on phones). */
-export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
+/**
+ * Design system §4 Page header: Marcellus title, one-line description, actions on the right (wrap under on phones).
+ * `sticky` (detail pages): the title, status and main buttons stay under the top bar while the page scrolls.
+ */
+export function PageHeader({ title, description, actions, sticky = false }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; sticky?: boolean }) {
   return (
-    <header className={styles.header}>
+    <header className={cx(styles.header, sticky && styles.sticky)}>
       <div className={styles.text}>
         <h1 className={styles.title}>{title}</h1>
         {description && <p className={styles.description}>{description}</p>}

@@ -124,6 +124,7 @@ export function ChallanPage() {
     <>
       <Breadcrumbs items={[{ label: 'Dispatch', to: '/dispatch' }, { label: c.number }]} />
       <PageHeader
+        sticky
         title={
           <span className={styles.titleRow}>
             <span className={styles.docNo}>{c.number}</span>
@@ -148,7 +149,7 @@ export function ChallanPage() {
           main={
             <Card>
               <CardBody>
-                <Tabs defaultValue="goods">
+                <Tabs remember="challan" defaultValue="goods">
                   <TabsList aria-label="Challan">
                     <TabsTrigger value="goods">Goods</TabsTrigger>
                     <TabsTrigger value="activity">Activity</TabsTrigger>
@@ -284,13 +285,14 @@ function DeliverDialog({ challan, onSaved, onClose }: { challan: Challan; onSave
 
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       onOpenChange={(open) => !open && onClose()}
       title="Mark delivered"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={saving} onClick={() => void save()}>Mark delivered</Button>
+          <Button type="submit" variant="primary" loading={saving}>Mark delivered</Button>
         </>
       }
     >

@@ -12,7 +12,7 @@ Best made from the goods receipt, so quantities and rates match what was accepte
 
 1. Open the posted **goods receipt** and click **Make supplier bill** (or **Supplier bills → New** and pick the receipt).
 2. Type the **Supplier's bill no.** and **Bill date**. The **Due date** comes from the supplier's payment terms.
-3. Check each line (quantity, rate, GST) and type the **HSN** from the supplier's bill.
+3. Check each line (quantity, rate, GST) and type the **HSN** from the supplier's bill. The Save bar shows **About ₹…**, the total with GST, as you type.
 4. Click **Save bill**. It is **Open**.
 
 ![Supplier bill from a goods receipt](../images/proc10-1-bill-form.jpg)

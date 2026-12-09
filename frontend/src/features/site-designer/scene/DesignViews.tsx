@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Camera, Maximize2, Minimize2 } from 'lucide-react'
 import { Button, Card, CardBody, Spinner, Tabs, TabsContent, TabsList, TabsTrigger } from '../../../shared/ui'
+import { cx } from '../../../shared/lib/cx'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { ElevationView } from './ElevationView'
 import type { Library, SceneShop } from './look'
@@ -22,7 +23,7 @@ const VIEW_NAMES: Record<DesignView, string> = { plan: '2D plan', '3d': '3D', wa
  * showing the customer (Esc or the button closes it). Task D.6 adds Walk (first person at the eye height) and, on the design
  * page, "Take snapshot" in 3D and Walk.
  */
-export function DesignViews({ plan, shop, library, unitTypes, onPlacements, eyeHeightMm, onSnapshot, views = ALL_VIEWS }: {
+export function DesignViews({ plan, shop, library, unitTypes, onPlacements, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false }: {
   /** The FloorPlan, drawn by the page (it may allow dragging counters); needed when the views include "plan". */
   plan?: ReactNode
   shop: SceneShop
@@ -36,6 +37,8 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, eyeH
   onSnapshot?: (png: Blob) => Promise<void>
   /** The views offered, in order; the first opens. The customer's link has 3D and Walk only (task D.9). */
   views?: DesignView[]
+  /** Fills the height it is given (the editor's Workspace preview) instead of a fixed stage height. */
+  fill?: boolean
 }) {
   const [view, setView] = useState<DesignView>(views[0])
   const [full, setFull] = useState(false)
@@ -63,8 +66,8 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, eyeH
   }, [full])
 
   return (
-    <Card className={full ? styles.full : undefined}>
-      <CardBody>
+    <Card className={cx(fill && styles.fill, full && styles.full)}>
+      <CardBody className={fill ? styles.fillBody : undefined}>
         <Tabs value={view} onValueChange={(v) => setView(v as DesignView)} className={styles.tabs}>
           <div className={styles.head}>
             <TabsList aria-label="Design view">
@@ -79,7 +82,7 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, eyeH
               </Button>
             </div>
           </div>
-          <TabsContent value="plan" className={styles.body}>{plan}</TabsContent>
+          <TabsContent value="plan" className={cx(styles.body, styles.planBody)}>{plan}</TabsContent>
           <TabsContent value="3d" className={styles.body}>
             <div className={styles.stage}>
               <Suspense fallback={<div className={styles.loading}><Spinner /> Loading the 3D view…</div>}>

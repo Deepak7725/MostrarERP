@@ -57,6 +57,7 @@ function AdjustDialog({ material: m, onClose }: { material: Material; onClose: (
 
   return (
     <Dialog
+      onSubmit={() => void save()}
       open
       onOpenChange={(o) => !o && onClose()}
       title={`Adjust stock of ${m.code}`}
@@ -64,7 +65,7 @@ function AdjustDialog({ material: m, onClose }: { material: Material; onClose: (
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>Save adjustment</Button>
+          <Button type="submit" variant="primary" loading={busy}>Save adjustment</Button>
         </>
       }
     >
