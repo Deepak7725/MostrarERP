@@ -86,6 +86,11 @@
   height: 100%;
 }
 
+/* The 3D scene's own 320 px floor would make a short card scroll inside itself; in fill it takes exactly the stage. */
+.fill .stage > * {
+  min-height: 0;
+}
+
 @media (max-width: 480px) {
   .fillBody {
     padding: var(--space-3);

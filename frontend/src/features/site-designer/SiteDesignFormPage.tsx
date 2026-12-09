@@ -191,7 +191,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
           { label: design ? 'Edit' : 'New shop design' },
         ]}
       />
-      <PageHeader title={design ? `Edit ${designNo(design)}` : 'New shop design'} description={`${party.code} · ${party.name}`} />
+      <PageHeader title={design ? `Edit ${designNo(design)}` : 'New shop design'} description={`${party.code} · ${party.name}`} compact />
       <form
         onSubmit={form.handleSubmit(save, (errors) => {
           // Show the tab with the problem: shop, look and floor fields on Shop, units' errors on Units, the rest on Walls.
@@ -323,6 +323,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
           />
         </Tabs>
         <SaveBar
+          compact
           dirty={dirty || !design}
           saving={form.formState.isSubmitting}
           saveLabel={design ? 'Save draft' : 'Save shop design'}

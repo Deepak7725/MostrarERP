@@ -1041,7 +1041,7 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 
 **The editor screen**
 - The editor has four tabs: **Shop** (floor, showroom, salesperson, the size unit, notes, then the **Look** and **Floor pattern** sections), **Walls & openings**, **Units** and **Props**. A new design opens on *Shop*; after that the editor opens on the tab you used last.
-- **On a computer or a tablet held sideways** the page itself does not scroll. The editor on the left scrolls inside its own card, with its tabs always at the top, and **each wall's name and buttons stay at the top of the card while you scroll through that wall's units**. The **2D plan / 3D / Walk / Elevation** card on the right stays where it is, at full height, so you see the shop change while you type. The Save bar stays at the bottom.
+- **On a computer or a tablet held sideways** the page itself does not scroll. The editor on the left scrolls inside its own card, with its tabs always at the top, and **each wall's name and buttons stay at the top of the card while you scroll through that wall's units**. The **2D plan / 3D / Walk / Elevation** card on the right stays where it is, at full height, so you see the shop change while you type. The title is one short line (number, revision and customer) and the Save bar is slim, so the two cards get as much height as the screen allows.
 - **On a phone (or a tablet held upright)** there is one scroll for the whole page: the plan or 3D sits at the top of the screen (about 40% of it) and stays there, the tabs stay just under it, and the editor scrolls under them.
 
 ![Typing the walls, with the plan beside them](images/site-designs-2-editor.jpg)

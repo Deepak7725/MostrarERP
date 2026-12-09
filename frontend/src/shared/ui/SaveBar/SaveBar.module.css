@@ -46,3 +46,11 @@
     flex: 1 1 0;
   }
 }
+
+/* Full-screen editors (900 px and wider): less room above and inside the bar. */
+@media (min-width: 900px) {
+  .compact {
+    margin-top: var(--space-3);
+    padding-block: var(--space-2);
+  }
+}

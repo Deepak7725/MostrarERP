@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { useBlocker } from 'react-router'
 import { Button } from '../Button/Button'
 import { Dialog } from '../Dialog/Dialog'
+import { cx } from '../../lib/cx'
 import styles from './SaveBar.module.css'
 
 /**
@@ -16,6 +17,7 @@ export function SaveBar({
   cancelLabel = 'Cancel',
   note,
   summary,
+  compact = false,
 }: {
   dirty: boolean
   saving?: boolean
@@ -26,9 +28,11 @@ export function SaveBar({
   note?: ReactNode
   /** Stays in view beside the buttons while the form scrolls (for example the grand total). */
   summary?: ReactNode
+  /** Full-screen editors: a slimmer bar from 900 px. */
+  compact?: boolean
 }) {
   return (
-    <div className={styles.bar} role="region" aria-label="Save">
+    <div className={cx(styles.bar, compact && styles.compact)} role="region" aria-label="Save">
       <p className={styles.note} aria-live="polite">
         {note ?? (dirty ? 'Unsaved changes' : 'No changes yet')}
       </p>
