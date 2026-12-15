@@ -9,7 +9,7 @@ import { lookOf } from '../../design-library/propLook'
 import { floorPattern, tracePlan, type Point } from '../plan/plan'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import {
-  ARCH_TRIM, archOf, cornerReach, GLASS, headingOf, hexInner, hexPoints, holeOf, holesOf, isWallType, M, MAX_UNIT_LIGHTS, openingOf, outlineSlabs, PANEL, panelGrid, placeFreeUnit, placeWallPiece, placeWallUnit, unitLight, unitParts, unitSpot, wallPieces,
+  ARCH_TRIM, archOf, cornerReach, GLASS, hasArea, headingOf, hexInner, hexPoints, holeOf, holesOf, isWallType, M, MAX_UNIT_LIGHTS, openingOf, outlineSlabs, PANEL, panelGrid, placeFreeUnit, placeWallPiece, placeWallUnit, unitLight, unitParts, unitSpot, wallPieces,
   type Arch, type Placed, type SceneUnitShape, type UnitPart, type UnitSpot,
 } from './geometry'
 import { makeLook, type Library, type Look, type Paint, type SceneBackdrop, type SceneFiles, type SceneShop, type SceneUnit } from './look'
@@ -561,7 +561,7 @@ function useShape(u: SceneUnitShape, glass: GlassStyle) {
   const meshes = useMemo(() => {
     const toShape = (pts: { x: number; y: number }[], hole?: { x: number; y: number }[]) => {
       const s = new Shape(pts.map((p) => new Vector2(p.x, p.y)))
-      if (hole) s.holes.push(new Path(hole.map((p) => new Vector2(p.x, p.y))))
+      if (hole && hasArea(hole)) s.holes.push(new Path(hole.map((p) => new Vector2(p.x, p.y))))
       return s
     }
     const inset = (pts: { x: number; y: number }[], by: number) => {
@@ -609,7 +609,7 @@ function useSlabs(u: SceneUnitShape, glass: GlassStyle) {
   const key = `${u.topShape}|${u.widthMm}|${u.heightMm}|${u.depthMm}|${u.baseHeightMm}|${u.glassHeightMm}|${u.shelfHeights.join(',')}|${glass}|${u.arm1DepthMm}|${u.arm2DepthMm}|${u.cornerSide}`
   const slabs = useMemo(() => outlineSlabs(u, glass).map((sl) => {
     const shape = new Shape(sl.outline.map((p) => new Vector2(p.x, -p.y)))
-    if (sl.hole) shape.holes.push(new Path(sl.hole.map((p) => new Vector2(p.x, -p.y))))
+    if (sl.hole && hasArea(sl.hole)) shape.holes.push(new Path(sl.hole.map((p) => new Vector2(p.x, -p.y))))
     return { part: sl.part, bottom: sl.bottom, geometry: new ExtrudeGeometry(shape, { bevelEnabled: false, curveSegments: 1, depth: sl.height }) }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds every size the slabs use
   }), [key])

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { archOf, archPaths, cornerReach, hexHalfWidthAt, holeOf, holesOf, outlineSlabs, panelGrid, placeFreeUnit, placeWallUnit, savedShape, slopeOf, unitLight, unitParts, unitSpot, wallPieces } from './geometry'
+import { ExtrudeGeometry, Path, Shape, Vector2 } from 'three'
+import { archOf, archPaths, cornerReach, hasArea, hexHalfWidthAt, hexInner, hexPoints, holeOf, holesOf, outlineSlabs, panelGrid, placeFreeUnit, placeWallUnit, savedShape, slopeOf, unitLight, unitParts, unitSpot, wallPieces } from './geometry'
 import { levelsOf } from '../props/props'
 import { dimensionChain } from './elevation'
 import { fromValues, makeLook, unitFromType, type Library } from './look'
@@ -277,5 +278,29 @@ describe('top spotlight (task D.21)', () => {
     const spot = unitSpot({ ...shape, topSpotlight: true, topShape: 'Circle' }, 'Front')!
     expect(spot.lamp[1]).toBeCloseTo(1932, 0)
     expect(spot.floorY).toBeCloseTo(968, 0)
+  })
+})
+
+describe('holes squeezed to a point (crash while typing a size, 15 Dec 2026)', () => {
+  const tinyHex = { topShape: 'Hexagon', widthMm: 70, heightMm: 700 } as Parameters<typeof hexInner>[0]
+
+  it('hasArea is false for a point, a line or NaN, true for a real outline', () => {
+    expect(hasArea(hexPoints(300, 0, 700))).toBe(true)
+    expect(hasArea([0, 1, 2, 3].map(() => ({ x: 5, y: 40 })))).toBe(false)
+    expect(hasArea([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }])).toBe(false)
+    expect(hasArea([{ x: NaN, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 10 }])).toBe(false)
+    expect(hasArea(hexInner(tinyHex))).toBe(true)
+  })
+
+  it('three.js crashes on a hole that is one point, and is fine once it is left out', () => {
+    const outer = [[-40, 0], [40, 0], [40, 80], [-40, 80]].map(([x, y]) => new Vector2(x, y))
+    const point = [0, 1, 2, 3].map(() => ({ x: 0, y: 40 }))
+    const build = (withHole: boolean) => {
+      const s = new Shape(outer)
+      if (withHole) s.holes.push(new Path(point.map((p) => new Vector2(p.x, p.y))))
+      return new ExtrudeGeometry(s, { bevelEnabled: false, depth: 10 })
+    }
+    expect(() => build(true)).toThrow()
+    expect(() => build(hasArea(point))).not.toThrow()
   })
 })

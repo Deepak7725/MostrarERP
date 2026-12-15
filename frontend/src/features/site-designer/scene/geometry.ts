@@ -391,6 +391,19 @@ export function roundedBox(cx: number, cy: number, halfW: number, halfH: number,
   }))
 }
 
+/**
+ * True when an outline has real area (over 1 mm²). A hole squeezed to a point (a unit typed tiny, digit by digit) crashes
+ * three.js's triangulation, so the 3D scene leaves such holes out.
+ */
+export function hasArea(pts: Point[]): boolean {
+  let twice = 0
+  for (let i = 0; i < pts.length; i++) {
+    const [a, b] = [pts[i]!, pts[(i + 1) % pts.length]!]
+    twice += a.x * b.y - b.x * a.y
+  }
+  return Math.abs(twice) / 2 > 1
+}
+
 /** The hole of a cut-out shape in mm in the unit's frame, centred in the opening; [] for other shapes (DesignLayout.Hole). */
 export function holeOf(u: SceneUnitShape, glass: GlassStyle): Point[] {
   const o = isCutOut(u.topShape) ? openingOf(u, glass) : null
