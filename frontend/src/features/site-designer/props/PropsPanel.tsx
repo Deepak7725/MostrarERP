@@ -6,7 +6,7 @@ import type { DesignProp } from '../../design-library/designLibraryApi'
 import { ColourField } from '../LookFields'
 import { unitFromValues, type Library } from '../scene/look'
 import { formatLength, formatSize, useLengthUnit } from '../../../shared/length/lengthUnit'
-import { LengthField } from '../../../shared/length/LengthField'
+import { LengthField, LengthInput } from '../../../shared/length/LengthField'
 import { toNumber, type SiteDesignValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { fitWarnings, unitChoices, levelKey, levelLabel, levelsOf, maxFit, propName, suggestedCount, type Level, type UnitPath } from './props'
@@ -64,6 +64,15 @@ function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<Sit
   })
   // Task E.7: a Dikko board's empty rows can be filled in one go (e.g. 4 necks on each of 3 rows).
   const emptyRows = levels.filter((l) => l.hang && !list.some(({ pl }) => levelKey(pl) === levelKey(l)))
+  // Task E.7: the filled rows (Auto) change together: one count per row and one spacing.
+  const filledRows = list.filter(({ pl }) => !pl.positions && levels.some((l) => l.hang && levelKey(l) === levelKey(pl)))
+  const applyRows = (v: RowSettings) => filledRows.forEach(({ k }) => {
+    const at = `${p}.placements.${k}` as const
+    if (v.quantity) form.setValue(`${at}.quantity`, v.quantity, { shouldDirty: true, shouldValidate: true })
+    form.setValue(`${at}.marginLeftMm`, v.marginLeftMm, { shouldDirty: true })
+    form.setValue(`${at}.marginRightMm`, v.marginRightMm, { shouldDirty: true })
+    form.setValue(`${at}.gapMm`, v.gapMm, { shouldDirty: true })
+  })
 
   const row = (k: number) => (
     <PlacementRow key={placements.fields[k]?.key ?? k} form={form} path={`${p}.placements.${k}`} library={library} levels={levels}
@@ -74,6 +83,15 @@ function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<Sit
     <>
       {typeof errors?.message === 'string' && <p className={styles.rowError}>{errors.message}</p>}
       {levels.length === 0 && <p className={styles.meta}>Give the unit its width, height and depth first.</p>}
+      {filledRows.length > 1 && (
+        <section className={styles.wall} aria-label="All rows">
+          <div className={styles.unitsHead}>
+            <h3 className={styles.unitsTitle}>All rows</h3>
+            <span className={styles.meta}>{filledRows.length} filled rows · change them together</span>
+          </div>
+          <AllRows key={filledRows.map(({ k }) => k).join()} first={filledRows[0]!.pl} onApply={applyRows} />
+        </section>
+      )}
       {emptyRows.length > 1 && (
         <section className={styles.wall} aria-label="Every row">
           <div className={styles.unitsHead}>
@@ -192,5 +210,39 @@ function PlacementRow({ form, path, library, levels, error, onRemove }: {
       </div>
       {(error || warnings.length > 0) && <p className={styles.rowError}>{[error, ...warnings].filter(Boolean).join(' ')}</p>}
     </li>
+  )
+}
+
+interface RowSettings {
+  quantity: number | null
+  marginLeftMm: number | null
+  marginRightMm: number | null
+  gapMm: number | null
+}
+
+/**
+ * Task E.7: a count per row and the spacing, put on every filled row of a Dikko board with Apply. Starts from the first row's
+ * values; a blank count keeps each row's count, a blank spacing box means even.
+ */
+function AllRows({ first, onApply }: { first: { quantity: number; marginLeftMm?: number | null; marginRightMm?: number | null; gapMm?: number | null }; onApply: (v: RowSettings) => void }) {
+  const unit = useLengthUnit()
+  const [v, setV] = useState<RowSettings>({
+    quantity: Number(first.quantity) || null, marginLeftMm: first.marginLeftMm ?? null, marginRightMm: first.marginRightMm ?? null, gapMm: first.gapMm ?? null,
+  })
+  const length = (label: string, key: 'marginLeftMm' | 'marginRightMm' | 'gapMm') => (
+    <Field label={`${label} (${unit})`} hint="Blank = even">
+      <LengthInput unit={unit} valueMm={v[key]} onChangeMm={(mm) => setV({ ...v, [key]: mm })} />
+    </Field>
+  )
+  return (
+    <div className={styles.propColours}>
+      <Field label="On each row" className={styles.countField}>
+        <NumberInput inputMode="numeric" value={v.quantity ?? ''} onChange={(e) => setV({ ...v, quantity: toNumber(e.target.value) })} />
+      </Field>
+      {length('Left margin', 'marginLeftMm')}
+      {length('Right margin', 'marginRightMm')}
+      {length('Between props', 'gapMm')}
+      <Button variant="secondary" size="sm" icon={<LayoutGrid />} disabled={v.quantity !== null && (v.quantity < 1 || v.quantity > 500)} onClick={() => onApply(v)}>Apply to all rows</Button>
+    </div>
   )
 }

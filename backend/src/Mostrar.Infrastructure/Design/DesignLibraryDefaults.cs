@@ -48,12 +48,12 @@ public static class DesignLibraryDefaults
     /// <summary>
     /// Width × height × depth, base, glass, shelves (mm), plan colour, where the glass goes (decided 27 Nov 2026, task D.4).
     /// Task E.6 (owner's sketch, 17 Dec 2026): Mostrar's six main types with their usual sizes. Shelf showcase from the CMR sheet;
-    /// front counter 200 × 50 cm; drawer unit 3 × 65 × 50 cm (a 50 mm top on its 850 mm drawer base), made to stand behind the front counter.
+    /// task E.7: the Dikko board starts with 3 rows of necks (150, 500, 850 mm above the deck, on its 50 mm rails); front counter 200 × 50 cm; drawer unit 3 × 65 × 50 cm (a 50 mm top on its 850 mm drawer base), made to stand behind the front counter.
     /// </summary>
     internal static IReadOnlyList<DefaultUnitType> UnitTypes { get; } =
     [
         new("Shelf showcase", 1490, 2225, 600, 750, 1200, [400, 800], "#C9A227", GlassStyle.Front),
-        new("Dikko board showcase", 1490, 2225, 600, 750, 1200, [], "#B08D57", GlassStyle.Front) { RailGapMm = ShopUnit.DefaultRailGapMm },
+        new("Dikko board showcase", 1490, 2225, 600, 750, 1200, [150, 500, 850], "#B08D57", GlassStyle.Front) { RailGapMm = ShopUnit.DefaultRailGapMm },
         new("Niches", 1200, 1200, 450, 0, 1200, [], "#7A8FA6", GlassStyle.Front) { FromFloorMm = 900, NichesAcross = 2, NichesDown = 2 },
         new("Front counter", 2000, 1050, 500, 900, 150, [], "#8C5B0D", GlassStyle.Box),
         new("Drawer unit", 1950, 900, 500, 850, 0, [], "#6E4A2E", GlassStyle.Box) { Drawers = 3 },

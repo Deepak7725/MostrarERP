@@ -45,6 +45,7 @@ public class DesignLibraryTests(DatabasesFixture databases)
         // Task E.6: Mostrar's six main types with their usual sizes.
         Assert.Equal(["Shelf showcase", "Dikko board showcase", "Niches", "Front counter", "Drawer unit", "High tower"], library.UnitTypes.Select(u => u.Name).ToArray());
         Assert.Equal(50, library.UnitTypes.Single(u => u.Name == "Dikko board showcase").RailGapMm);
+        Assert.Equal([150, 500, 850], library.UnitTypes.Single(u => u.Name == "Dikko board showcase").ShelfHeights); // task E.7: 3 rows to start
         Assert.Equal((2, 2, 900), library.UnitTypes.Single(u => u.Name == "Niches") is var n ? (n.NichesAcross, n.NichesDown, n.FromFloorMm!.Value) : default);
         Assert.Equal((2000, 500, "Box"), library.UnitTypes.Single(u => u.Name == "Front counter") is var c ? (c.WidthMm, c.DepthMm, c.Glass) : default);
         Assert.Equal((1950, 3, 0), library.UnitTypes.Single(u => u.Name == "Drawer unit") is var d ? (d.WidthMm, d.DrawerCount, d.GlassHeightMm) : default);

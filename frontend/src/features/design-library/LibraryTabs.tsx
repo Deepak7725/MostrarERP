@@ -235,7 +235,7 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
             </span>
           </Field>
         </div>
-        <ShelfField form={form} name="shelfHeights" error={e.shelfHeights?.message} />
+        <ShelfField form={form} name="shelfHeights" label={isWallType(values.glass) && Number(values.railGapMm) > 0 ? 'Row heights' : 'Shelf heights'} error={e.shelfHeights?.message} />
         <Checkbox label="On the wall (new units hang on the wall, nothing under them)" {...form.register('onWall')} />
         {onWall && (
           <div className={styles.grid}>
