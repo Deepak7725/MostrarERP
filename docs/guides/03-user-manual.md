@@ -1112,7 +1112,20 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 
 - **Duplicate** (the double-square button between the pencil and the bin) copies a unit with everything on it: sizes, finishes, lights and props. The copy gets the next free code (W3 → W8) and goes **straight after the unit** if there is room there, otherwise into the **first free gap on that wall** that fits it (at its height, so a box hung above a door is fine). No other unit moves. If nothing fits, a message says **"No room on A for a copy of W3"** and nothing is added. A free-standing counter's copy appears **500 mm to the right**; drag it into place.
 - **Copy units from** (beside **Fill wall**) copies all the units of another wall onto this one, for example the same showcases on two facing walls. Pick the wall; the box says how many units fit. Each unit keeps its **distance from the wall's left end**; units that would run past the end, cover an opening or run into a corner are left out and named in the box. The copies get new codes. If this wall already has units, the box says they will be replaced; the message after copying has **Undo**.
-- **Tap a unit on the plan** to open its unit box, from any tab: the editor switches to **Units** by itself. A free-standing unit still moves when you drag it; a tap without moving opens it.
+- **Tap a unit on the plan** to open its unit box, from any tab: the editor switches to **Units** by itself. A unit moves when you drag it; a tap without moving opens it.
+
+**Moving units by dragging (tablet, phone or mouse)**
+
+- **Drag a wall unit along its wall** on the 2D plan. It moves in 10 mm steps and is pulled into place when it comes close to the end of the wall, the edge of a door or window, or the next unit (it keeps the pillar between them).
+- Units **cannot be pushed into each other** or over a door: the unit stops where it still fits. A box hung above a door can slide over it. A unit that already overlaps something can be dragged out.
+- **Drag a counter** anywhere in the room; it stops against other units and slides along them.
+- **Turn a counter:** tap it, then drag the round **gold handle** beside it. It turns 15° at a time (type the **Angle** for any other angle).
+- **Under the plan** you see the sizes while you drag: for a wall unit the distance from the left end of the wall and the free space on each side; for a counter X, Y, the angle and the gap to the nearest unit or wall (handy for walking space).
+- **Undo:** each move or turn shows a message with **Undo**, which puts the unit back. The 3D view follows the move straight away. Nothing is saved until **Save draft**.
+
+![Dragging a wall unit: the sizes under the plan](images/site-designs-52-drag-wall-unit.jpg)
+
+![Turning a counter with its handle on a phone, dark mode](images/site-designs-53-turn-handle-phone-dark.jpg)
 - **The wall you are working on is highlighted** on the plan with a gold band and its name underlined: the wall whose units, Fill wall or Copy box you last touched, or whose row you are typing in on **Walls & openings**.
 
 ![Duplicate, Copy units from and the highlighted wall C](images/site-designs-41-duplicate-copy.jpg)
@@ -1127,7 +1140,7 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 
 ![The unit box in dark mode](images/site-designs-36-unit-preview-dark.jpg)
 - **Codes** are suggested as you add units: the first letter of the unit type (W for Wall showcase, N for Niche, C for Counter…) and the next number. Change or clear them as you like.
-- **Free-standing** units (counters, islands): pick the type and tap **Add free-standing unit**. It starts in the middle of the room. **Drag it on the plan** (it moves in 10 mm steps), or type **X** and **Y** (mm from the start of the first wall: X along the first wall, Y into the room) and the **Angle**. The turn buttons turn it 15° at a time.
+- **Free-standing** units (counters, islands): pick the type and tap **Add free-standing unit**. It starts in the middle of the room. **Drag it on the plan** (it moves in 10 mm steps and turns with its gold handle, see *Moving units by dragging* above), or type **X** and **Y** (mm from the start of the first wall: X along the first wall, Y into the room) and the **Angle**. The turn buttons turn it 15° at a time.
 - A unit that overlaps another unit, covers an opening (at the same height: a unit hung above a door or window is fine) or runs past the end of its wall gets a **red outline** on the plan and a red line under it. It is only a warning: you can still save.
 - Removing a wall that has units asks first, and removes its units too.
 - **New revision** copies the units as well, with their backdrop and colours.

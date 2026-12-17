@@ -1,7 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import { Notice } from '../../../shared/ui'
 import { along, floorPattern, mm, outward, tracePlan, type Point } from './plan'
-import { snap } from './units'
+import { snap, turn, TURN_STEP } from './units'
 import styles from './FloorPlan.module.css'
 
 export interface FloorPlanWall {
@@ -27,15 +27,23 @@ export interface FloorPlanUnit {
   /** Task D.22: a wall unit's wall and place in its row, for tap-to-edit. */
   wallIndex?: number
   unitIndex?: number
+  /** Task E.5: a wall unit's From left, for dragging along its wall. */
+  fromLeftMm?: number
+  /** Task E.5: a free-standing unit's angle, for the turn handle. */
+  rotation?: number
+  /** Task E.5: the sizes shown while the unit is dragged. */
+  readout?: () => string
 }
 
 /**
  * The 2D floor plan, drawn to scale from the walls (task D.2, design §5.9: thin ink lines, gold wall names, mm in mono).
  * Openings are gold marks on their wall; a room that does not close shows the gap as a dashed red line and a warning.
  * Units (task D.3) are filled in their unit type's colour with their code; units with a warning get a red outline.
- * With `onMoveFree`, free-standing units can be dragged (10 mm steps; x, y and angle can also be typed).
+ * With `onMoveFree`, free-standing units can be dragged (10 mm steps; x, y and angle can also be typed); task E.5 adds
+ * dragging wall units along their wall (`onMoveWall`), a turn handle on the last touched free unit (`onTurnFree`, 15° steps),
+ * a sizes readout while dragging and `onDragEnd` (for Undo).
  */
-export function FloorPlan({ walls, units = [], floor = {}, active = null, onMoveFree, onOpenUnit, preview = false }: {
+export function FloorPlan({ walls, units = [], floor = {}, active = null, onMoveFree, onMoveWall, onTurnFree, onDragStart, onDragEnd, onOpenUnit, preview = false }: {
   walls: FloorPlanWall[]
   units?: FloorPlanUnit[]
   /** Task D.19: the floor's border and centre inlay, drawn as thin outlines under the units. */
@@ -43,13 +51,19 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   /** Task D.22: the wall being worked on, drawn thicker in gold. */
   active?: number | null
   onMoveFree?: (index: number, xMm: number, yMm: number) => void
+  /** Task E.5: a wall unit dragged to `wantedMm` From left; `magnetMm` = a fingertip in mm at this zoom. */
+  onMoveWall?: (wall: number, unit: number, wantedMm: number, magnetMm: number) => void
+  onTurnFree?: (index: number, degrees: number) => void
+  onDragStart?: (unit: FloorPlanUnit) => void
+  onDragEnd?: (unit: FloorPlanUnit) => void
   /** Task D.22: a tap on a unit (not a drag) opens its box. */
   onOpenUnit?: (unit: FloorPlanUnit) => void
   /** Task E.4: a small picture (Start from a template): bigger labels so they read at that size, no "room closes" line. */
   preview?: boolean
 }) {
   const svg = useRef<SVGSVGElement>(null)
-  const [drag, setDrag] = useState<{ index: number; dx: number; dy: number } | null>(null)
+  const [drag, setDrag] = useState<{ key: string; turn?: boolean; dx: number; dy: number } | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
   const pressed = useRef<{ x: number; y: number; dragged: boolean } | null>(null)
   const plan = tracePlan(walls)
   if (walls.length === 0) return <p className={styles.empty}>Add the walls to see the plan.</p>
@@ -86,6 +100,27 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
     if (!preview || ![...shown].some((k) => { const o = labels[k]!.box; return m.x1 < o.x2 && o.x1 < m.x2 && m.y1 < o.y2 && o.y1 < m.y2 })) shown.add(i)
   }
   const toPlan = (e: PointerEvent) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse())
+  const scale = () => { const m = svg.current!.getScreenCTM()!; return Math.hypot(m.a, m.b) || 1 }
+  /** Task E.5: mm from wall `i`'s left end to the point, measured along the wall. */
+  const alongWall = (i: number, p: Point) => {
+    const [a, b] = [plan.points[i]!, plan.points[i + 1]!]
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1
+    return ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / length
+  }
+  const startDrag = (e: PointerEvent<SVGElement>, u: FloorPlanUnit, turning = false) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const p = toPlan(e)
+    const c = u.at ?? centre(u.corners)
+    setDrag({ key: u.key, turn: turning, dx: u.wallIndex !== undefined && !u.at ? alongWall(u.wallIndex, p) - (u.fromLeftMm ?? 0) : p.x - c.x, dy: p.y - c.y })
+    onDragStart?.(u)
+  }
+  const endDrag = () => {
+    const u = drag && units.find((x) => x.key === drag.key)
+    setDrag(null)
+    if (u && (pressed.current?.dragged || drag?.turn)) onDragEnd?.(u)
+  }
+  const dragged = drag ? units.find((x) => x.key === drag.key) : undefined
+  const handleFor = units.find((u) => u.key === selected && u.freeIndex !== undefined && onTurnFree)
   const centre = (c: Point[]) => ({ x: c.reduce((s, p) => s + p.x, 0) / c.length, y: c.reduce((s, p) => s + p.y, 0) / c.length })
 
   return (
@@ -95,12 +130,17 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
         className={styles.plan}
         onPointerMove={(e) => {
           if (pressed.current && Math.hypot(e.clientX - pressed.current.x, e.clientY - pressed.current.y) > DRAG_SLOP_PX) pressed.current.dragged = true
-          if (!drag || !onMoveFree) return
+          const u = drag && units.find((x) => x.key === drag.key)
+          if (!u) return
           const p = toPlan(e)
-          onMoveFree(drag.index, snap(p.x - drag.dx), snap(p.y - drag.dy))
+          if (drag!.turn) {
+            const c = u.at!
+            onTurnFree?.(u.freeIndex!, turn(Math.round(Math.atan2(p.x - c.x, c.y - p.y) * 180 / Math.PI / TURN_STEP) * TURN_STEP, 0))
+          } else if (u.freeIndex !== undefined) onMoveFree?.(u.freeIndex, snap(p.x - drag!.dx), snap(p.y - drag!.dy))
+          else onMoveWall?.(u.wallIndex!, u.unitIndex!, alongWall(u.wallIndex!, p) - drag!.dx, MAGNET_PX / scale())
         }}
-        onPointerUp={() => setDrag(null)}
-        onPointerCancel={() => setDrag(null)}
+        onPointerUp={() => endDrag()}
+        onPointerCancel={() => endDrag()}
         viewBox={viewBox}
         role="img"
         aria-label={`Floor plan with ${walls.length} walls. ${plan.closes ? 'The room closes.' : `Gap of ${mm(plan.gapMm)}.`}`}
@@ -133,7 +173,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
         })}
         {units.map((u) => {
           const c = u.labelAt ?? centre(u.corners)
-          const movable = onMoveFree && u.freeIndex !== undefined
+          const movable = u.freeIndex !== undefined ? !!onMoveFree : u.wallIndex !== undefined && !!onMoveWall
           return (
             <g key={u.key}>
               <polygon
@@ -142,10 +182,8 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
                 style={{ fill: u.colour }}
                 onPointerDown={(e) => {
                   pressed.current = { x: e.clientX, y: e.clientY, dragged: false }
-                  if (!movable) return
-                  e.currentTarget.setPointerCapture(e.pointerId)
-                  const p = toPlan(e)
-                  setDrag({ index: u.freeIndex!, dx: p.x - (u.at ?? c).x, dy: p.y - (u.at ?? c).y })
+                  setSelected(u.key)
+                  if (movable) startDrag(e, u)
                 }}
                 onClick={() => {
                   if (onOpenUnit && !pressed.current?.dragged) onOpenUnit(u)
@@ -157,6 +195,27 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
             </g>
           )
         })}
+        {handleFor && (() => {
+          // Task E.5: the turn handle sits just past the unit's farthest corner, in the direction its angle points.
+          const c = handleFor.at!
+          const r = ((handleFor.rotation ?? 0) * Math.PI) / 180
+          const reach = Math.max(...handleFor.corners.map((p) => Math.hypot(p.x - c.x, p.y - c.y))) + font * 1.4
+          const h = { x: c.x + Math.sin(r) * reach, y: c.y - Math.cos(r) * reach }
+          return (
+            <g className={styles.turn}>
+              <line x1={c.x} y1={c.y} x2={h.x} y2={h.y} />
+              <circle cx={h.x} cy={h.y} r={font * 0.55} />
+              <circle
+                className={styles.turnHit}
+                cx={h.x} cy={h.y} r={font * 1.3}
+                role="slider" aria-label={`Turn ${handleFor.label || 'unit'}`} aria-valuenow={handleFor.rotation ?? 0} aria-valuemin={0} aria-valuemax={359}
+                onPointerDown={(e) => { pressed.current = { x: e.clientX, y: e.clientY, dragged: false }; startDrag(e, handleFor, true) }}
+              >
+                <title>Drag to turn (15° steps)</title>
+              </circle>
+            </g>
+          )
+        })()}
         {!plan.closes && plan.gapMm > 0 && <line className={styles.gap} x1={last.x} y1={last.y} x2={first.x} y2={first.y} />}
         <circle className={styles.start} cx={first.x} cy={first.y} r={font * 0.35}>
           <title>Start of the first wall</title>
@@ -168,6 +227,9 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
           <text className={styles.size} x={bar.mm / 2} y={-font * 0.7} fontSize={font * 0.8}>{bar.label}</text>
         </g>
       </svg>
+      {(onMoveWall || onMoveFree) && !preview && (
+        <p className={styles.readout} aria-live="polite">{dragged?.readout?.() ?? 'Drag a unit to move it, tap it to open it. A counter turns with its round handle.'}</p>
+      )}
       {walls.length >= 3 && !preview &&
         (plan.closes ? (
           <p className={styles.ok}>The room closes{plan.gapMm > 0 ? ` (within ${mm(plan.gapMm)})` : ''}.</p>
@@ -182,6 +244,9 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
 
 /** A press that moves more than this is a drag, not a tap (task D.22). */
 const DRAG_SLOP_PX = 6
+
+/** Task E.5: a dragged wall unit is pulled to a wall end, an opening or the next unit within about a fingertip. */
+const MAGNET_PX = 12
 
 /** A round scale-bar length (1 m, 2 m, 5 m…) about a fifth of the drawing. */
 function scaleBar(span: number): { mm: number; label: string } {

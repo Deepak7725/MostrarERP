@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { codeLetter, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
+import { codeLetter, planUnits, shapeGap, slideWallUnit, wallGaps, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
 
 describe('Fill wall (task D.3)', () => {
   it('fills CMR wall A with 12 units of 1490 and 42 mm pillars, 418 mm left over', () => {
@@ -224,5 +224,55 @@ describe('fillWithTowers (task E.4)', () => {
     const units = fillWithTowers(6000, [{ fromLeftMm: 5000, widthMm: 1000 }], 1490, 42, 600, [230, 0])
     expect(units.filter((u) => u.tower).map((u) => u.fromLeftMm)).toEqual([230])
     expect(units.every((u) => u.fromLeftMm + u.widthMm <= 5000)).toBe(true)
+  })
+})
+
+describe('Dragging on the plan (task E.5)', () => {
+  // A 5,000 mm wall, a door at 2,000–3,000, two 1,000 units with 42 mm pillars at 0 and 3,500.
+  const door = [{ fromLeftMm: 2000, widthMm: 1000, fromFloorMm: 0, heightMm: 2100 }]
+  const row = [{ fromLeftMm: 0, widthMm: 1000, pillarAfterMm: 42 }, { fromLeftMm: 3500, widthMm: 1000, pillarAfterMm: 42 }]
+
+  it('moves in 10 mm steps and is pulled to the next unit, past its pillar', () => {
+    expect(slideWallUnit(5000, door, row, 1, 3733, 0)).toBe(3730)
+    expect(slideWallUnit(5000, door, row, 1, 3995, 30)).toBe(4000) // wall end (5,000 − 1,000)
+    expect(slideWallUnit(5000, [], row, 1, 1060, 30)).toBe(1042) // after unit 1's pillar
+    expect(slideWallUnit(5000, [], row, 0, 2440, 30)).toBe(2458) // before unit 2, leaving its own 42 mm pillar
+  })
+
+  it('stops at a door or a neighbour instead of covering it, and never runs past the wall', () => {
+    expect(slideWallUnit(5000, door, row, 1, 2500, 0)).toBe(3000) // the free spot nearest the finger
+    expect(slideWallUnit(5000, door, row, 0, 1500, 0)).toBe(1000) // door edge
+    expect(slideWallUnit(5000, door, row, 1, 9000, 0)).toBe(4000)
+  })
+
+  it('lets a niche hung above the door slide over it', () => {
+    const niche = [{ fromLeftMm: 0, widthMm: 600, pillarAfterMm: 0, fromFloorMm: 2300, heightMm: 500 }]
+    expect(slideWallUnit(5000, door, niche, 0, 2200, 0)).toBe(2200)
+  })
+
+  it('lets a unit that already overlaps be dragged out', () => {
+    const stuck = [{ fromLeftMm: 0, widthMm: 1000, pillarAfterMm: 0 }, { fromLeftMm: 500, widthMm: 1000, pillarAfterMm: 0 }]
+    expect(slideWallUnit(5000, [], stuck, 1, 800, 0)).toBe(800)
+  })
+
+  it('shows the free mm on each side', () => {
+    expect(wallGaps(5000, door, row, 1)).toEqual([500, 500])
+    expect(wallGaps(5000, door, row, 0)).toEqual([0, 1000])
+  })
+
+  it('measures the gap between shapes and to a wall', () => {
+    const a = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }]
+    const b = a.map((p) => ({ x: p.x + 400, y: p.y + 50 }))
+    expect(shapeGap(a, b)).toBe(300)
+    expect(shapeGap(a, [{ x: -200, y: -500 }, { x: -200, y: 500 }])).toBe(200)
+  })
+
+  it('refuses a free counter on top of another, allows one beside it', () => {
+    const counter = { unitTypeId: 1, code: 'C1', name: 'Counter', widthMm: 1000, depthMm: 600, rotationDegrees: 0, fromLeftMm: 0, pillarAfterMm: 0, xMm: 2000, yMm: 2000 }
+    const room = [0, 1, 2, 3].map(() => ({ lengthMm: 6000, cornerDegrees: 90, openings: [], units: [] }))
+    const { canPlace } = planUnits(room, [counter, { ...counter, code: 'C2', xMm: 4000 }], [{ id: 1, planColour: '#999999' }])
+    expect(canPlace(0, { xMm: 3500 })).toBe(false)
+    expect(canPlace(0, { xMm: 3000 })).toBe(true) // sides touch
+    expect(canPlace(0, { rotationDegrees: 90 })).toBe(true)
   })
 })

@@ -126,3 +126,28 @@
 .tappable {
   cursor: pointer;
 }
+
+/* Task E.5: under the plan, a hint; while a unit is dragged, its sizes (two lines kept free, so nothing jumps). */
+.readout {
+  margin: 0;
+  min-height: 2lh;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+/* Task E.5: the turn handle on the last touched free-standing unit; the hit circle is larger than the dot, for a finger. */
+.turn line {
+  stroke: var(--gold);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.turn circle {
+  fill: var(--gold);
+}
+
+.turn .turnHit {
+  fill: transparent;
+  cursor: grab;
+  touch-action: none;
+}

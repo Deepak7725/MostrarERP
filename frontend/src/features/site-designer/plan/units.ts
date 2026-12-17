@@ -303,22 +303,97 @@ type PlanUnit = ShapeFree & WallUnit & { unitTypeId: number; code: string | null
 
 /** unitLayout plus the shapes FloorPlan draws: coloured by unit type, labelled with the code, red when something is wrong. */
 export function planUnits(walls: (Omit<ShapeWall, 'units'> & { units: PlanUnit[] })[], free: PlanUnit[], unitTypes: { id: number; planColour: string; glass?: GlassStyle }[]) {
-  const layout = unitLayout(walls, free.map((u) => ({ ...u, glass: unitTypes.find((t) => t.id === Number(u.unitTypeId))?.glass })))
+  const placed = free.map((u) => ({ ...u, glass: unitTypes.find((t) => t.id === Number(u.unitTypeId))?.glass }))
+  const layout = unitLayout(walls, placed)
   const colour = (typeId: number) => unitTypes.find((t) => t.id === Number(typeId))?.planColour ?? '#9A9A9A'
   const shape = (u: PlanUnit, corners: Point[], warn: string[], key: string, freeIndex?: number): FloorPlanUnit => ({
     key, corners, freeIndex, colour: colour(u.unitTypeId), label: u.code || '', warn: warn.length > 0,
     title: `${u.code ? `${u.code} · ` : ''}${u.name}: ${u.widthMm} × ${u.depthMm} mm${warn.length ? `. ${warn.join(' ')}` : ''}`,
   })
+  // Task E.5: what a free-standing unit is compared with: every other unit (by shape and height) and the walls (for the gap).
+  const plan = tracePlan(walls)
+  const others = (j: number) => [
+    ...walls.flatMap((w, i) => w.units.map((u, k) => ({ unit: u as Rise, parts: [layout.wall[i]![k]!] }))),
+    ...placed.flatMap((u, k) => (k === j ? [] : [{ unit: u as Rise, parts: freeUnitParts(u) }])),
+  ]
+  /** Task E.5: true when free unit `j` may go to `change` (no overlap; one that already overlaps may move anywhere). */
+  const canPlace = (j: number, change: Partial<FreeShape>) => {
+    if (layout.freeWarnings[j]!.includes('Overlaps another unit.')) return true
+    const u = { ...placed[j]!, ...change }
+    const parts = freeUnitParts(u)
+    return !others(j).some((o) => heightsOverlap(u, o.unit) && o.parts.some((p) => parts.some((q) => shapesOverlap(p, q))))
+  }
+  const freeReadout = (u: PlanUnit, j: number) => {
+    const parts = freeUnitParts(placed[j]!)
+    const near = [...others(j).flatMap((o) => o.parts), ...walls.map((_, i) => [plan.points[i]!, plan.points[i + 1]!])]
+    const gap = Math.min(...near.flatMap((o) => parts.map((p) => shapeGap(p, o))))
+    return `${u.code || u.name} · X ${mm(Number(u.xMm))} · Y ${mm(Number(u.yMm))} · ${Math.round(Number(u.rotationDegrees) || 0)}°${Number.isFinite(gap) ? ` · ${mm(Math.round(gap))} to the nearest unit or wall` : ''}`
+  }
   const shapes = [
-    ...walls.flatMap((w, i) => w.units.map((u, j) => ({ ...shape(u, layout.wall[i]![j]!, layout.wallWarnings[i]![j]!, `w${i}-${j}`), wallIndex: i, unitIndex: j }))),
+    ...walls.flatMap((w, i) => w.units.map((u, j) => ({
+      ...shape(u, layout.wall[i]![j]!, layout.wallWarnings[i]![j]!, `w${i}-${j}`), wallIndex: i, unitIndex: j, fromLeftMm: u.fromLeftMm,
+      readout: () => {
+        const [left, right] = wallGaps(w.lengthMm, w.openings, w.units, j)
+        return `${u.code || u.name} · From left ${mm(u.fromLeftMm)} · ${mm(left)} free on the left · ${mm(right)} on the right`
+      },
+    }))),
     ...free.map((u, j) => {
       const corners = layout.free[j]!
       // Task D.17: an L's label goes in its corner square, between its outer and inner corners (lOutline points 5 and 2).
       const ell = u.topShape === 'LShape' && corners.length === 6
-      return { ...shape(u, corners, layout.freeWarnings[j]!, `f${j}`, j), at: { x: Number(u.xMm), y: Number(u.yMm) }, ...(ell ? { labelAt: { x: (corners[2]!.x + corners[5]!.x) / 2, y: (corners[2]!.y + corners[5]!.y) / 2 } } : {}) }
+      return {
+        ...shape(u, corners, layout.freeWarnings[j]!, `f${j}`, j), at: { x: Number(u.xMm), y: Number(u.yMm) }, rotation: Number(u.rotationDegrees) || 0,
+        readout: () => freeReadout(u, j),
+        ...(ell ? { labelAt: { x: (corners[2]!.x + corners[5]!.x) / 2, y: (corners[2]!.y + corners[5]!.y) / 2 } } : {}),
+      }
     }),
   ]
-  return { layout, shapes }
+  return { layout, shapes, canPlace }
+}
+
+/**
+ * Task E.5 (owner, 17 Dec 2026): where a wall unit dragged to `wantedMm` (From left) lands: 10 mm steps, pulled to a wall end,
+ * an opening's edge or the next unit (past the pillar) within `magnetMm`; it never covers an opening or a unit at its height
+ * (it stops at the free spot nearest the finger). A unit that already overlaps something may go anywhere, so it can be dragged out.
+ */
+export function slideWallUnit(lengthMm: number, openings: WallOpening[], units: WallUnit[], index: number, wantedMm: number, magnetMm: number): number {
+  const u = units[index]!
+  const blockers = [...openings, ...units.filter((_, k) => k !== index)].filter((o) => heightsOverlap(u, o))
+  const max = lengthMm - u.widthMm
+  const targets = [
+    0, max,
+    // After a unit: past its pillar; before a unit: leave this unit's own pillar. Openings: edge to edge.
+    ...blockers.flatMap((o) => ('pillarAfterMm' in o
+      ? [o.fromLeftMm + o.widthMm + Number(o.pillarAfterMm), o.fromLeftMm - u.widthMm - u.pillarAfterMm]
+      : [o.fromLeftMm + o.widthMm, o.fromLeftMm - u.widthMm])),
+  ]
+  const byDistance = (a: number, b: number) => Math.abs(a - wantedMm) - Math.abs(b - wantedMm)
+  const magnet = targets.filter((t) => Math.abs(t - wantedMm) <= magnetMm).sort(byDistance)[0]
+  const first = Math.max(0, Math.min(magnet ?? snap(wantedMm), max))
+  if (covers(u, u.fromLeftMm, blockers)) return first
+  const free = (from: number) => from >= 0 && from <= max && !covers(u, from, blockers)
+  return [first, ...targets].filter(free).sort(byDistance)[0] ?? u.fromLeftMm
+}
+
+/** Task E.5: the free mm on each side of wall unit `index`, to the next unit at its height, opening or wall end. */
+export function wallGaps(lengthMm: number, openings: WallOpening[], units: WallUnit[], index: number): [number, number] {
+  const u = units[index]!
+  const end = u.fromLeftMm + u.widthMm
+  const others = [...openings, ...units.filter((_, k) => k !== index)].filter((o) => heightsOverlap(u, o))
+  const left = Math.max(0, ...others.map((o) => o.fromLeftMm + o.widthMm).filter((e) => e <= u.fromLeftMm))
+  const right = Math.min(lengthMm, ...others.map((o) => o.fromLeftMm).filter((s) => s >= end))
+  return [u.fromLeftMm - left, right - end]
+}
+
+/** Task E.5: the shortest distance between two shapes that do not overlap (a wall is a shape of two points). */
+export function shapeGap(p: Point[], q: Point[]): number {
+  const toSegment = (pt: Point, a: Point, b: Point) => {
+    const [dx, dy] = [b.x - a.x, b.y - a.y]
+    const t = Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+    return Math.hypot(pt.x - a.x - t * dx, pt.y - a.y - t * dy)
+  }
+  const edges = (s: Point[]) => s.map((a, i) => [a, s[(i + 1) % s.length]!] as const)
+  return Math.min(...p.flatMap((pt) => edges(q).map(([a, b]) => toSegment(pt, a, b))), ...q.flatMap((pt) => edges(p).map(([a, b]) => toSegment(pt, a, b))))
 }
 
 /** Turn buttons step this many degrees; the result stays between 0 and 359. */

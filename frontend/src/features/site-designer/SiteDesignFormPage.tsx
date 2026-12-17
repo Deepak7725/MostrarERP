@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -13,13 +13,13 @@ import { saveProblem } from '../settings/saveProblem'
 import { getCustomer } from '../crm/customersApi'
 import { getLead, LEADS_KEY } from '../crm/leadsApi'
 import { PartyPicker } from '../quotations/QuotationFormPage'
-import { FloorPlan } from './plan/FloorPlan'
+import { FloorPlan, type FloorPlanUnit } from './plan/FloorPlan'
 import { ColourField, FloorSection, LookSection } from './LookFields'
 import { LengthField, LengthUnitSelect } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { DesignViews } from './scene/DesignViews'
 import { fromValues, type Library } from './scene/look'
-import { planUnits } from './plan/units'
+import { planUnits, slideWallUnit, snap } from './plan/units'
 import { UnitsPanel, type UnitRef } from './UnitsPanel'
 import { PropsPanel } from './props/PropsPanel'
 import { PropCount } from './props/PropCount'
@@ -170,7 +170,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
   }))
   const wallUnits = (watched ?? []).map((w) => (w.units ?? []).map(numeric))
   const freeUnits = (watchedFree ?? []).map(numeric)
-  const { layout, shapes } = planUnits(plan.map((w, i) => ({ ...w, units: wallUnits[i]! })), freeUnits, options.unitTypes)
+  const { layout, shapes, canPlace } = planUnits(plan.map((w, i) => ({ ...w, units: wallUnits[i]! })), freeUnits, options.unitTypes)
   const scene = fromValues(watchedAll as SiteDesignValues)
   // Task E.4: a template replaces all walls at once; the toast's Undo puts the old ones back (nothing is saved until Save).
   const applyTemplate = (room: RoomWall[], heightMm: number) => {
@@ -188,6 +188,26 @@ function DesignForm({ design, party, options, onChangeParty }: {
     if (before.length > 0) {
       toast({ tone: 'info', title: `${before.length} walls replaced`, action: { label: 'Undo', onClick: () => walls.replace(before) } })
     }
+  }
+
+  // Task E.5: each drag on the plan can be undone from the toast (only the place and angle go back).
+  const dragBefore = useRef<{ fromLeftMm: number; xMm: number; yMm: number; rotationDegrees: number } | null>(null)
+  const unitPath = (u: FloorPlanUnit) => (u.freeIndex !== undefined ? `freeUnits.${u.freeIndex}` as const : `walls.${u.wallIndex!}.units.${u.unitIndex!}` as const)
+  const placeOf = (u: FloorPlanUnit) => {
+    const v = form.getValues(unitPath(u))
+    return { fromLeftMm: Number(v.fromLeftMm) || 0, xMm: Number(v.xMm) || 0, yMm: Number(v.yMm) || 0, rotationDegrees: Number(v.rotationDegrees) || 0 }
+  }
+  const endUnitDrag = (u: FloorPlanUnit) => {
+    const before = dragBefore.current
+    const now = placeOf(u)
+    if (!before || (Object.keys(now) as (keyof typeof now)[]).every((k) => now[k] === before[k])) return
+    const path = unitPath(u)
+    const keys = u.freeIndex !== undefined ? (['xMm', 'yMm', 'rotationDegrees'] as const) : (['fromLeftMm'] as const)
+    toast({
+      tone: 'info',
+      title: `${u.label || 'Unit'} ${now.rotationDegrees !== before.rotationDegrees ? 'turned' : 'moved'}`,
+      action: { label: 'Undo', onClick: () => keys.forEach((k) => form.setValue(`${path}.${k}`, before[k], { shouldDirty: true })) },
+    })
   }
 
   // Removing a wall (with its units) happens at once; the toast's Undo puts it back (nothing is saved until Save).
@@ -336,9 +356,27 @@ function DesignForm({ design, party, options, onChangeParty }: {
                       if (u.wallIndex !== undefined) setActiveWall(u.wallIndex)
                     }}
                     onMoveFree={(j, x, y) => {
-                      form.setValue(`freeUnits.${j}.xMm`, x, { shouldDirty: true })
-                      form.setValue(`freeUnits.${j}.yMm`, y, { shouldDirty: true })
+                      // Task E.5: never onto another unit; when the spot is taken, go as far as is free, else slide along the free direction.
+                      const u = freeUnits[j]!
+                      const steps = Math.round(Math.hypot(x - u.xMm, y - u.yMm) / 10)
+                      const at = (k: number) => ({ xMm: snap(u.xMm + ((x - u.xMm) * k) / steps), yMm: snap(u.yMm + ((y - u.yMm) * k) / steps) })
+                      // A fast finger runs into another unit: stop at the last free 10 mm step on the way, so the counter ends up against it.
+                      const lastFree = () => { let [lo, hi] = [0, steps]; while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (canPlace(j, at(m))) lo = m; else hi = m - 1 } return lo > 0 ? at(lo) : undefined }
+                      const slide = () => [{ xMm: x, yMm: u.yMm }, { xMm: u.xMm, yMm: y }].find((c) => canPlace(j, c))
+                      const spot = canPlace(j, { xMm: x, yMm: y }) ? { xMm: x, yMm: y } : ((steps > 0 ? lastFree() : undefined) ?? slide())
+                      if (!spot) return
+                      form.setValue(`freeUnits.${j}.xMm`, spot.xMm, { shouldDirty: true })
+                      form.setValue(`freeUnits.${j}.yMm`, spot.yMm, { shouldDirty: true })
                     }}
+                    onMoveWall={(i, j, wanted, magnet) => {
+                      const from = slideWallUnit(plan[i]!.lengthMm, plan[i]!.openings, wallUnits[i]!, j, wanted, magnet)
+                      if (from !== wallUnits[i]![j]!.fromLeftMm) form.setValue(`walls.${i}.units.${j}.fromLeftMm`, from, { shouldDirty: true })
+                    }}
+                    onTurnFree={(j, degrees) => {
+                      if (canPlace(j, { rotationDegrees: degrees })) form.setValue(`freeUnits.${j}.rotationDegrees`, degrees, { shouldDirty: true })
+                    }}
+                    onDragStart={(u) => { dragBefore.current = placeOf(u) }}
+                    onDragEnd={endUnitDrag}
                   />
                 }
                 shop={scene}
