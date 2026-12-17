@@ -35,7 +35,7 @@ export interface FloorPlanUnit {
  * Units (task D.3) are filled in their unit type's colour with their code; units with a warning get a red outline.
  * With `onMoveFree`, free-standing units can be dragged (10 mm steps; x, y and angle can also be typed).
  */
-export function FloorPlan({ walls, units = [], floor = {}, active = null, onMoveFree, onOpenUnit }: {
+export function FloorPlan({ walls, units = [], floor = {}, active = null, onMoveFree, onOpenUnit, preview = false }: {
   walls: FloorPlanWall[]
   units?: FloorPlanUnit[]
   /** Task D.19: the floor's border and centre inlay, drawn as thin outlines under the units. */
@@ -45,6 +45,8 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   onMoveFree?: (index: number, xMm: number, yMm: number) => void
   /** Task D.22: a tap on a unit (not a drag) opens its box. */
   onOpenUnit?: (unit: FloorPlanUnit) => void
+  /** Task E.4: a small picture (Start from a template): bigger labels so they read at that size, no "room closes" line. */
+  preview?: boolean
 }) {
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<{ index: number; dx: number; dy: number } | null>(null)
@@ -54,13 +56,35 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
 
   const { minX, minY, maxX, maxY } = plan.bounds
   const span = Math.max(maxX - minX, maxY - minY, 1000)
-  const font = span / 32
+  const font = span / (preview ? 18 : 32)
   const pad = font * 6
   const viewBox = [minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2].join(' ')
   const first = plan.points[0]!
   const last = plan.points[plan.points.length - 1]!
   const bar = scaleBar(span)
   const pattern = floorPattern(plan.points, walls.length, floor)
+  const labels = walls.map((wall, i) => {
+    const a = plan.points[i]!
+    const b = plan.points[i + 1]!
+    const out = outward(a, b)
+    const mid = along(a, b, wall.lengthMm / 2)
+    // Names sit outside the room: centred above or below a wall that runs across, beside one that runs up or down.
+    const side = Math.abs(out.x) > 0.7
+    const gap = side ? font * 0.8 : font * 2.2
+    const label = { x: mid.x + out.x * gap, y: mid.y + out.y * gap }
+    const textAnchor = side ? (out.x < 0 ? 'end' : 'start') : 'middle'
+    // Rough box of the two lines, for the overlap check below.
+    const w = Math.max((wall.name || `Wall ${i + 1}`).length, mm(wall.lengthMm || 0).length) * font * 0.6
+    const left = textAnchor === 'end' ? label.x - w : textAnchor === 'middle' ? label.x - w / 2 : label.x
+    return { label, anchor: { textAnchor } as const, box: { x1: left, x2: left + w, y1: label.y - font * 1.6, y2: label.y + font * 1.1 } }
+  })
+  // Task E.4: in the small template picture a label that would cover another is left out (longer walls first);
+  // the editor's plan keeps every label.
+  const shown = new Set<number>()
+  for (const i of walls.map((_, k) => k).sort((x, y) => (walls[y]!.lengthMm || 0) - (walls[x]!.lengthMm || 0))) {
+    const m = labels[i]!.box
+    if (!preview || ![...shown].some((k) => { const o = labels[k]!.box; return m.x1 < o.x2 && o.x1 < m.x2 && m.y1 < o.y2 && o.y1 < m.y2 })) shown.add(i)
+  }
   const toPlan = (e: PointerEvent) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse())
   const centre = (c: Point[]) => ({ x: c.reduce((s, p) => s + p.x, 0) / c.length, y: c.reduce((s, p) => s + p.y, 0) / c.length })
 
@@ -86,13 +110,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
         {walls.map((wall, i) => {
           const a = plan.points[i]!
           const b = plan.points[i + 1]!
-          const out = outward(a, b)
-          const mid = along(a, b, wall.lengthMm / 2)
-          // Names sit outside the room: centred above or below a wall that runs across, beside one that runs up or down.
-          const side = Math.abs(out.x) > 0.7
-          const gap = side ? font * 0.8 : font * 2.2
-          const label = { x: mid.x + out.x * gap, y: mid.y + out.y * gap }
-          const anchor = { textAnchor: side ? (out.x < 0 ? 'end' : 'start') : 'middle' } as const
+          const { label, anchor } = labels[i]!
           return (
             <g key={i}>
               {i === active && <line className={styles.wallActive} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />}
@@ -106,8 +124,10 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
                   </line>
                 )
               })}
+              {shown.has(i) && <>
               <text className={`${styles.name} ${i === active ? styles.nameActive : ''}`} style={anchor} x={label.x} y={label.y - font * 0.6} fontSize={font}>{wall.name || `Wall ${i + 1}`}</text>
               <text className={styles.size} style={anchor} x={label.x} y={label.y + font * 0.7} fontSize={font * 0.85}>{mm(wall.lengthMm || 0)}</text>
+              </>}
             </g>
           )
         })}
@@ -148,7 +168,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
           <text className={styles.size} x={bar.mm / 2} y={-font * 0.7} fontSize={font * 0.8}>{bar.label}</text>
         </g>
       </svg>
-      {walls.length >= 3 &&
+      {walls.length >= 3 && !preview &&
         (plan.closes ? (
           <p className={styles.ok}>The room closes{plan.gapMm > 0 ? ` (within ${mm(plan.gapMm)})` : ''}.</p>
         ) : (

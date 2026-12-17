@@ -1047,6 +1047,7 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 
 **Start from a template (the quick way)**
 - On **Walls & openings**, click **Start from a template**. Pick the **Shape**: *Rectangle*, *Shop front* (a rectangle with an entrance), *Corridor* (long and narrow, entrance on the short front end), *L-shape* or *U-shape*.
+- **The picture in the box shows the room you are about to draw**, with the wall names, their lengths and the entrance in gold, and changes as you pick a shape or type a size. Each shape button has a small picture of its shape. On a phone the picture is at the top of the box.
 - Tap a **ready size** (for example 5,000 × 4,000 mm) or type the **Width** and **Depth**, the **Wall height** (starts at 3,000 mm) and, for Shop front and Corridor, the **Entrance width** (starts at 1,200 mm, put in the middle of the front). Click **Draw walls**.
 - The walls appear in order round the room with their names (*Back, Right, Front, Left*; A, B, C… for L and U) and the plan shows the room at once. L-shape: the back-right quarter is cut out (half the width × half the depth). U-shape: the middle third of the front goes in by half the depth. Change any wall after, like a typed one.
 - If walls are already drawn, the box says it **replaces** them (with their units); the message after has **Undo**.
@@ -1055,6 +1056,8 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 ![Start from a template](images/site-designs-47-room-template.jpg)
 
 ![The walls drawn from the template](images/site-designs-48-template-walls.jpg)
+
+![U-shape: the picture follows the shape](images/site-designs-51-template-u-shape.jpg)
 
 ![Start from a template on a phone, dark](images/site-designs-50-template-phone-dark.jpg)
 

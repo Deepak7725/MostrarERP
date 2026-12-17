@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Button, ChoiceChips, Dialog, Field } from '../../shared/ui'
 import { LengthInput } from '../../shared/length/LengthField'
 import { formatSize, useLengthUnit } from '../../shared/length/lengthUnit'
+import { FloorPlan } from './plan/FloorPlan'
+import { tracePlan } from './plan/plan'
 import { DEFAULT_ENTRANCE_MM, DEFAULT_ROOM_HEIGHT_MM, hasEntrance, READY_SIZES, ROOM_LABELS, ROOM_TEMPLATES, roomWalls, type RoomTemplate, type RoomWall } from './plan/rooms'
 import styles from './SiteDesigns.module.css'
 
@@ -28,6 +30,7 @@ export function RoomTemplateDialog({ existing, heightMm: startHeight, onClose, o
   return (
     <Dialog
       open
+      wide
       onOpenChange={(open) => !open && onClose()}
       title="Start from a template"
       description="Pick the shape and type the size. The walls appear in order round the room; change any of them after."
@@ -39,8 +42,17 @@ export function RoomTemplateDialog({ existing, heightMm: startHeight, onClose, o
         </>
       }
     >
+      <div className={styles.templateLayout}>
+      {/* The room being picked, drawn like the editor's plan, so the salesperson sees it before the walls are drawn (owner, 17 Dec 2026). */}
+      <div className={styles.templatePreview}>
+        <FloorPlan preview walls={walls.map((w) => ({
+          name: w.name, lengthMm: w.lengthMm, cornerDegrees: w.cornerDegrees,
+          openings: w.entrance ? [{ type: 'Entrance', name: 'Entrance', ...w.entrance }] : [],
+        }))} />
+      </div>
+      <div className={styles.templateChoices}>
       <Field label="Shape">
-        <ChoiceChips aria-label="Shape" options={ROOM_TEMPLATES.map((t) => ({ value: t, label: ROOM_LABELS[t] }))} value={template}
+        <ChoiceChips aria-label="Shape" options={ROOM_TEMPLATES.map((t) => ({ value: t, label: ROOM_LABELS[t], icon: <ShapeIcon template={t} /> }))} value={template}
           onChange={(t) => {
             setTemplate(t)
             // A corridor is long and narrow: moving to or from it starts at its first ready size; otherwise the typed size stays.
@@ -74,11 +86,24 @@ export function RoomTemplateDialog({ existing, heightMm: startHeight, onClose, o
           </Field>
         )}
       </div>
+      </div>
+      </div>
       <p className={styles.fillResult} role="status">
         {walls.length > 0
           ? `${walls.length} walls${withEntrance ? ' · entrance on the Front' : ''}${existing > 0 ? ` · replaces the ${existing} walls now drawn, with their units (Undo in the message after)` : ''}`
           : 'Type the width and depth.'}
       </p>
     </Dialog>
+  )
+}
+
+/** A small outline of each shape on its chip, from the same walls a template draws. */
+function ShapeIcon({ template }: { template: RoomTemplate }) {
+  const [w, d] = READY_SIZES[template][0]!
+  const { points, bounds } = tracePlan(roomWalls(template, w, d))
+  return (
+    <svg viewBox={`${bounds.minX} ${bounds.minY} ${bounds.maxX - bounds.minX} ${bounds.maxY - bounds.minY}`} width="20" height="16" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <polygon points={points.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="currentColor" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+    </svg>
   )
 }

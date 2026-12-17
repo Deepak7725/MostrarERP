@@ -428,3 +428,36 @@
   gap: var(--space-2);
   margin: var(--space-3) 0 var(--space-4);
 }
+
+/* Start from a template (task E.4): the choices on the left, the live picture of the room on the right;
+   on a phone the picture comes first and stays short, so the size boxes and Draw walls stay close. */
+.templateLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "choices preview";
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.templateChoices {
+  grid-area: choices;
+}
+
+.templatePreview {
+  grid-area: preview;
+}
+
+.templatePreview svg {
+  max-height: 320px;
+}
+
+@media (max-width: 760px) {
+  .templateLayout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "preview" "choices";
+  }
+
+  .templatePreview svg {
+    max-height: 170px;
+  }
+}
