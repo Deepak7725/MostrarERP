@@ -416,6 +416,14 @@ The **bell** in the top bar shows what needs you. A red number is how many alert
 - Who gets it follows **Settings → Notifications**: the person responsible, and any roles or named people ticked there. Switch an alert off there and it stops, and open ones go away.
 - On a phone the bell opens a panel across the screen, the same way.
 
+### Typing numbers on a tablet or phone
+Every box for a size, quantity, price, amount or count opens the **number keypad**, not the full keyboard.
+
+- The keypad's Enter key says **Next**: tap it to jump to the next box (on a computer, **Enter** does the same). Read-only boxes and tick boxes are skipped.
+- On the last box it says **Done** (or Go): tapping it saves, the same as the Save button, as before.
+- The box you are typing in stays visible: if the keypad or the Save bar would cover it, the page scrolls it up to the middle.
+- Name and note boxes keep the normal keyboard, and Enter there works as before.
+
 ### Make the menu smaller or bigger
 Click the **panel icon** at the top left of the top bar. The menu shrinks to icons only; point at an icon to see its name. Click again to show the names. On smaller laptops the menu starts as icons only.
 

@@ -240,3 +240,4 @@ Exact layouts follow Mostrar's samples (build tasks 1.9, 2.3, 4.1).
 6. Numbers are tabular and right-aligned; statuses use the badge mapping.
 7. Contrast meets WCAG AA (check gold text on ivory especially).
 8. Side-by-side with Mostrar Inventory, it looks like the same product.
+9. **Number boxes** (sizes, quantities, money, counts) use `NumberInput`, `MoneyInput`, `LengthField`/`LengthInput`, or an `Input` with `inputMode="numeric"`/`"decimal"`, so tablets and phones open the number keypad. `installNumberKeys` (`shared/ui/Field/numberKeys.ts`, started once in `main.tsx`) then gives every such box Next/Done on the keypad, Enter to the next box (the last box saves as before), and scrolls the box clear of the keypad and sticky bars on touch screens. Nothing to add per page (task E.3).
