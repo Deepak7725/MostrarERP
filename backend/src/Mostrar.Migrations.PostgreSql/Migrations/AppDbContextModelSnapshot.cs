@@ -1269,8 +1269,17 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<long?>("DeletedById")
                         .HasColumnType("bigint");
 
+                    b.Property<int?>("GapMm")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
+
+                    b.Property<int?>("MarginLeftMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MarginRightMm")
+                        .HasColumnType("integer");
 
                     b.Property<long?>("MetalColourId")
                         .HasColumnType("bigint");

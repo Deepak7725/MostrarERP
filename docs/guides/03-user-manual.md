@@ -1240,10 +1240,13 @@ The **Look** section (on the *Shop* tab when you edit a design) sets how the sho
 
 **Dikko rails and niche openings** (wall units only; the unit box and the unit type box):
 
-- **Dikko rails every** (mm; 0 = no rails, else 20 to 300): thin rails across the back panel from the deck up to the top of the glass, for neck displays. A new *Dikko board showcase* starts at 50 mm. Rows and props per row come with the next task (E.7).
+- **Dikko rails every** (mm; 0 = no rails, else 20 to 300): thin rails across the back panel from the deck up to the top of the glass, for neck displays. A new *Dikko board showcase* starts at 50 mm.
+- **Rows** (Dikko boards only, in place of *Shelf heights*): the rows where neck stands hang on the rails. Pick how many **Rows** (up to 12), the **First row at** (height above the deck, starts at 150 mm) and the **Gap between rows** (starts at 350 mm); the rows move at once in 3D and the elevation. **Row heights** below shows the heights and can be typed one by one for uneven rows. A Dikko board has no shelves: its rows are its levels on the Props tab (*Row 1*, *Row 2*…), and their props hang in one line against the back.
 - **Openings across** and **Openings down** (1 to 6 each, flat front only): more than one opening turns the unit into a **niche panel**: a 60 mm frame in the cabinet colour runs round and between the openings, and each opening has its own glass and a small spotlight at its top. A new *Niches* unit starts at 2 × 2. A niche panel has no shelves or rails. Its rows are its levels for props: the bottom row is **Deck**, the next **Shelf 1**, and so on. Place as many props on a row as it has openings and each stands in the middle of an opening.
 
 ![Dikko rails every and Openings across / down in the unit box (phone, dark mode)](images/design-e6-unit-box-phone-dark.jpg)
+
+![Rows on a Dikko board: 3 rows, first at 150 mm, 350 mm apart](images/design-e7-rows.jpg)
 
 ![A niche panel and a Dikko board in 3D](images/design-e6-3d.jpg)
 
@@ -1363,6 +1366,14 @@ Open **Edit design** and the **Props** tab (beside *Units*). Props are what Most
 - Pick the **Unit** at the top. Its **levels** are listed from the bottom: the **Deck** (the top of the base), each **Shelf** and each **Board**, with the space each one has (width × depth and the height free above it).
 - **Fill a level**: choose a prop, check the count, tap **Fill**. The count starts at the prop's *Default per unit* from the Design library; if that is blank, at the most that fit (shown as *Room for 28*). The props are spread evenly, front row first.
 - **One prop per level.** For busts on one shelf and earring stands on the next, fill each shelf on its own.
+- **Every empty row** (Dikko boards with two or more empty rows): choose the prop and how many **on each row**, tap **Fill**. For example a neck stand and 4 on a board with 3 rows places 12 necks, 4 evenly on each row.
+- **Spacing** (each filled level: deck, shelf, row or board): **Left margin**, **Right margin** and **Between props**, in the length unit you chose. Blank means even, as before. With margins typed, the first and last prop sit at the margins and the rest spread evenly between them; with *Between props* typed, the props keep that gap and the group stays centred between the margins. The views move as you type, and *Room for* and the *Does not fit* warning count with the spacing. Spacing is not shown on an L counter, or once props were moved by hand (**Arrange evenly** brings it back).
+
+![Between props 20 mm on Row 1: its 4 necks close up in the middle; rows 2 and 3 stay even](images/design-e7-spacing.jpg)
+
+![The same Dikko board in the wall front view](images/design-e7-elevation.jpg)
+
+![Spacing boxes on a phone (dark mode)](images/design-e7-props-phone-dark.jpg)
 - On a filled level: change the **Count**, **Swap for** another prop (all of them on that level), the bin removes them all, and **Body** and **Metal** pick the props' colours (the first swatch = the theme's prop colours). Props in another colour are counted as a separate line.
 - **Warnings** (in red; you can still save): *Does not fit: 72 on Shelf 1, room for 28*, *Too tall for Shelf 1*, *Some props stand off the shelf*, or *Shelf 3 is not on this unit any more* after a shelf was taken away (move or remove those props).
 - A prop without a 3D model shows *Needs 3D model* and is a grey block of its real size in 3D.

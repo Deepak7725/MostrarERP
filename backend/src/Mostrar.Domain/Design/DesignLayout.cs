@@ -11,13 +11,16 @@ public static class DesignLayout
     public const int Glass = 6;
     public const int Shelf = 12;
     public const int Board = 20;
+    public const int RailDepth = 16;
 
     public readonly record struct Point(double X, double Y);
 
     /// <summary>A level of a unit: x across the width from the unit's centre, z to the front, y = mm from the floor.</summary>
     /// <param name="Slope">Task D.15: the deck's slope or steps (null = flat); boards on a tilted deck share it.</param>
     /// <param name="Arm2">Task D.17: on an L counter, arm 2's area of the same level (X0–Z1 is arm 1's).</param>
-    public sealed record Level(int ShelfNo, int BoardNo, double X0, double X1, double Z0, double Z1, double Y, double Clear, DeckSlope? Slope = null, ArmArea? Arm2 = null)
+    /// <param name="Hang">Task E.7: a Dikko board's row: its props hang on the rails in one line against the back.</param>
+    public sealed record Level(int ShelfNo, int BoardNo, double X0, double X1, double Z0, double Z1, double Y, double Clear, DeckSlope? Slope = null, ArmArea? Arm2 = null,
+        bool Hang = false)
     {
         public bool Matches(int shelf, int board) => board > 0 ? BoardNo == board : BoardNo == 0 && ShelfNo == shelf;
     }
@@ -27,6 +30,15 @@ public static class DesignLayout
     /// to the left (-x), +1 = to the right.
     /// </summary>
     public sealed record ArmArea(double X0, double X1, double Z0, double Z1, int Facing);
+
+    /// <summary>
+    /// Task E.7 (props.ts Spacing): the spacing across a level; each null = automatic. Typed margins: the props run from margin to
+    /// margin; a typed gap: the group is centred between the margins.
+    /// </summary>
+    public sealed record Spacing(int? LeftMm, int? RightMm, int? GapMm)
+    {
+        public bool IsSet => LeftMm is not null || RightMm is not null || GapMm is not null;
+    }
 
     /// <param name="FromFloorMm">Task D.11: a hanging unit's height above the floor (0 = stands on it); every level is that much higher.</param>
     /// <param name="Shape">Task D.11: a hexagon's levels are only as wide as the hexagon at their height.</param>
@@ -505,6 +517,17 @@ public static class DesignLayout
         deck = deck with { Clear = Ceiling(deckY) - (slope?.Rise ?? 0), Slope = slope }; // the back of a sloped deck has less room
         List<Level> levels = [deck];
 
+        // Task E.7: on a Dikko board the shelf heights are rows: no shelf, the props hang on the rails against the back.
+        if (RailHeights(u, glass).Count > 0)
+        {
+            for (var i = 0; i < shelfTops.Count; i++)
+            {
+                levels.Add(new(i + 1, 0, deck.X0, deck.X1, (-d / 2.0) + Panel + RailDepth, deck.Z1, shelfTops[i], (i + 1 < shelfTops.Count ? shelfTops[i + 1] : top) - shelfTops[i], Hang: true)); // no shelf: up to the next row
+            }
+
+            shelfTops.Clear();
+        }
+
         for (var i = 0; i < shelfTops.Count; i++)
         {
             var depth = d - (wall ? Panel : 2 * Glass) - 40;
@@ -570,7 +593,7 @@ public static class DesignLayout
     /// An even arrangement: as few rows as needed (front row first), each spaced evenly across (props.ts arrange). Task D.17: on
     /// an L, the pieces are shared between the arms by how many fit in each; arm 2's rows run along it from its outer side.
     /// </summary>
-    public static IReadOnlyList<(int X, int Z)> Arrange(Level level, int? propLengthMm, int? propWidthMm, int quantity)
+    public static IReadOnlyList<(int X, int Z)> Arrange(Level level, int? propLengthMm, int? propWidthMm, int quantity, Spacing? spacing = null)
     {
         ArgumentNullException.ThrowIfNull(level);
         if (quantity <= 0)
@@ -580,7 +603,7 @@ public static class DesignLayout
 
         if (level.Arm2 is not { } arm)
         {
-            return ArrangeIn(level, propLengthMm, propWidthMm, quantity);
+            return ArrangeIn(level, propLengthMm, propWidthMm, quantity, spacing);
         }
 
         // Arm 2 seen as a level of its own: across = along the arm (z), to the front = towards its outer side.
@@ -600,7 +623,7 @@ public static class DesignLayout
         return Math.Max(0, (int)Math.Floor((level.X1 - level.X0) / l)) * Math.Max(0, (int)Math.Floor((level.Z1 - level.Z0) / dd));
     }
 
-    private static List<(int X, int Z)> ArrangeIn(Level level, int? propLengthMm, int? propWidthMm, int quantity)
+    private static List<(int X, int Z)> ArrangeIn(Level level, int? propLengthMm, int? propWidthMm, int quantity, Spacing? spacing = null)
     {
         if (quantity <= 0)
         {
@@ -608,10 +631,19 @@ public static class DesignLayout
         }
 
         var (l, dd) = (propLengthMm is > 0 ? propLengthMm.Value : 1, propWidthMm is > 0 ? propWidthMm.Value : 1);
-        var width = level.X1 - level.X0;
+        var spaced = spacing is { IsSet: true };
+        var x0 = level.X0 + (spacing?.LeftMm ?? 0);
+        var width = Math.Max(0, level.X1 - (spacing?.RightMm ?? 0) - x0);
         var depth = level.Z1 - level.Z0;
-        var across = Math.Max(0, (int)Math.Floor(width / l));
+        var gap = spacing?.GapMm ?? 0;
+        var across = Math.Max(0, (int)Math.Floor((width + gap) / (l + gap)));
         var deep = Math.Max(0, (int)Math.Floor(depth / dd));
+        if (level.Hang)
+        {
+            // Task E.7: one line on the rails, pressed to the back.
+            return [.. Across(x0, width, l, spacing, quantity, spaced).Select(x => (x, JsRound(level.Z0 + (dd / 2.0))))];
+        }
+
         var rows = level.Slope is { Steps: > 1 } s
             ? Math.Min(s.Steps, quantity) // task D.15: one row on each step
             : Math.Max(1, Math.Min(Math.Max(1, deep), (int)Math.Ceiling(quantity / (double)Math.Max(1, across))));
@@ -620,13 +652,30 @@ public static class DesignLayout
         {
             var inRow = (quantity / rows) + (r < quantity % rows ? 1 : 0);
             var z = level.Z1 - ((r + 0.5) * depth / rows);
-            for (var i = 0; i < inRow; i++)
-            {
-                output.Add((JsRound(level.X0 + ((i + 0.5) * width / inRow)), JsRound(z)));
-            }
+            output.AddRange(Across(x0, width, l, spacing, inRow, spaced).Select(x => (x, JsRound(z))));
         }
 
         return output;
+    }
+
+    /// <summary>
+    /// Task E.7 (props.ts across): the x of each of n props in a row from x0, width wide. No spacing typed: evenly, with half a
+    /// gap at each end (as before); a gap typed: that gap, the group centred; margins only: from margin to margin.
+    /// </summary>
+    private static IEnumerable<int> Across(double x0, double width, int length, Spacing? spacing, int n, bool spaced)
+    {
+        if (!spaced || n == 1)
+        {
+            return Enumerable.Range(0, n).Select(i => JsRound(x0 + ((i + 0.5) * width / n)));
+        }
+
+        if (spacing!.GapMm is { } gap)
+        {
+            var start = x0 + ((width - ((n * length) + ((n - 1) * gap))) / 2);
+            return Enumerable.Range(0, n).Select(i => JsRound(start + (length / 2.0) + (i * (length + gap))));
+        }
+
+        return Enumerable.Range(0, n).Select(i => JsRound(x0 + (length / 2.0) + (i * (width - length) / (n - 1))));
     }
 
     /// <summary>Math.round as the browser does it (halves go up), so both sides agree.</summary>

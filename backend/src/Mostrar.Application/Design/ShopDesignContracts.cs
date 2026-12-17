@@ -61,11 +61,13 @@ public sealed record PiecePositionDto(int X, int Z);
 /// <see cref="Positions"/> null = Auto (an even arrangement the screen works out), otherwise one per piece (Manual).
 /// </summary>
 public sealed record ShopPlacementDto(
-    long Id, long PropId, int Shelf, int Board, int Quantity, IReadOnlyList<PiecePositionDto>? Positions, long? BodyColourId, long? MetalColourId);
+    long Id, long PropId, int Shelf, int Board, int Quantity, IReadOnlyList<PiecePositionDto>? Positions, long? BodyColourId, long? MetalColourId,
+    int? MarginLeftMm = null, int? MarginRightMm = null, int? GapMm = null);
 
 /// <summary><see cref="Id"/> null = a new placement. Saved in the order sent.</summary>
 public sealed record SaveShopPlacementRequest(
-    long? Id, long PropId, int Shelf, int Board, int Quantity, IReadOnlyList<PiecePositionDto>? Positions = null, long? BodyColourId = null, long? MetalColourId = null);
+    long? Id, long PropId, int Shelf, int Board, int Quantity, IReadOnlyList<PiecePositionDto>? Positions = null, long? BodyColourId = null, long? MetalColourId = null,
+    int? MarginLeftMm = null, int? MarginRightMm = null, int? GapMm = null);
 
 /// <param name="ColourId">The wall's own finish; null = the shop's (task D.4).</param>
 public sealed record ShopWallDto(
@@ -346,6 +348,10 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
             p.RuleFor(x => x.Shelf).Equal(0).When(x => x.Board > 0).WithMessage("Choose a shelf or a board, not both.");
             p.RuleFor(x => x.Quantity).InclusiveBetween(1, ShopPlacement.MaxQuantity).WithMessage($"Enter 1 to {ShopPlacement.MaxQuantity} props.");
             p.RuleFor(x => x.Positions).Must((x, pos) => pos is null || pos.Count == x.Quantity).WithMessage("Give one position for every prop.");
+            var spacing = $"Enter 0 to {ShopPlacement.MaxSpacingMm:N0} mm, or leave it blank."; // task E.7
+            p.RuleFor(x => x.MarginLeftMm).InclusiveBetween(0, ShopPlacement.MaxSpacingMm).WithMessage(spacing);
+            p.RuleFor(x => x.MarginRightMm).InclusiveBetween(0, ShopPlacement.MaxSpacingMm).WithMessage(spacing);
+            p.RuleFor(x => x.GapMm).InclusiveBetween(0, ShopPlacement.MaxSpacingMm).WithMessage(spacing);
         });
     }
 

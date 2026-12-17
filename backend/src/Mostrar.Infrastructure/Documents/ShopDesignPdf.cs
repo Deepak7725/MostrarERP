@@ -625,7 +625,7 @@ internal static partial class ShopDesignPdf
                     return [];
                 }
 
-                var at = p.Positions?.Select(q => (q.X, q.Z)).ToList() ?? Arrange(level, prop.LengthMm, prop.WidthMm, p.Quantity);
+                var at = p.Positions?.Select(q => (q.X, q.Z)).ToList() ?? Arrange(level, prop.LengthMm, prop.WidthMm, p.Quantity, new(p.MarginLeftMm, p.MarginRightMm, p.GapMm));
                 // Task D.17: the front view shows an L counter's arm 1 only.
                 return at.Where(q => level.Arm2 is null || q.Z >= level.Z0).Select(q => (q.X, q.Z, Y: level.Y + RiseAt(level, q.Z), W: prop.LengthMm ?? 100, H: prop.HeightMm ?? 100));
             }).OrderBy(q => q.Z).ToList();

@@ -9,10 +9,11 @@ import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { behind, codeLetter, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, freeStretches, freeTypes, isCounter, isDrawerUnit, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, wallTypes, type UnitBefore } from './plan/units'
 import { shapeChoices, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
-import { hasOutline, isWallType } from './scene/geometry'
+import { hasOutline, isWallType, railHeights } from './scene/geometry'
+import { evenRows, FIRST_ROW_MM, MAX_ROWS, ROW_GAP_MM } from './props/props'
 import { unitFromValues, type Library } from './scene/look'
 import { WithUnitPreview } from './scene/UnitPreviewBox'
-import { newUnit, numeric, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
+import { newUnit, numeric, parseShelves, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
 import styles from './SiteDesigns.module.css'
 
 /** Starting pillar width in Fill wall: the CMR sheet's 42 mm (can be changed in the dialog). */
@@ -514,7 +515,9 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
           {!round && <LengthField form={form} name={`${p}.depthMm`} label={ell ? 'Arm 2 length' : 'Depth'} hint={ell ? 'Front to back' : undefined} error={errors?.depthMm?.message} />}
           <LengthField form={form} name={`${p}.baseHeightMm`} label="Base height" error={errors?.baseHeightMm?.message} />
           <LengthField form={form} name={`${p}.glassHeightMm`} label="Glass height" hint="0 = no glass" error={errors?.glassHeightMm?.message} />
-          <ShelfField form={form} name={`${p}.shelfHeights`} error={errors?.shelfHeights?.message} />
+          {wallType && !!unit && railHeights(unitFromValues(unit), glass).length > 0
+            ? <RowFields form={form} path={p} error={errors?.shelfHeights?.message} />
+            : <ShelfField form={form} name={`${p}.shelfHeights`} error={errors?.shelfHeights?.message} />}
           {(wallType || free) && (
             <Field label="Shape" hint={wallType ? 'Shapes get a trim in the pillar colour' : 'Seen from above'} error={errors?.topShape?.message}>
               <Select {...form.register(`${p}.topShape`)}>
@@ -658,4 +661,38 @@ function removeWithUndo(form: UseFormReturn<SiteDesignValues>, toast: ReturnType
       },
     },
   })
+}
+
+/**
+ * Task E.7: a Dikko board's rows of props on the rails (stored as its shelf heights, mm above the deck): typed one by one, or
+ * as how many rows, the first one's height and the gap between them (changing one moves the rows at once).
+ */
+function RowFields({ form, path, error }: { form: UseFormReturn<SiteDesignValues>; path: `freeUnits.${number}`; error?: string }) {
+  const unit = useLengthUnit()
+  const h = parseShelves(useWatch({ control: form.control, name: `${path}.shelfHeights` }) ?? '') ?? []
+  const [count, first, gap] = [h.length, h[0] ?? FIRST_ROW_MM, h.length > 1 ? h[1]! - h[0]! : ROW_GAP_MM]
+  const set = (n: number, f: number, g: number) =>
+    form.setValue(`${path}.shelfHeights`, evenRows(n, f, g).join(', '), { shouldDirty: true, shouldValidate: true })
+  return (
+    <>
+      <Field label="Rows" hint="Props hang on the rails">
+        <Select value={count} onChange={(e) => set(Number(e.target.value), first, gap)}>
+          {Array.from({ length: MAX_ROWS + 1 }, (_, n) => <option key={n} value={n}>{n === 0 ? 'None' : n}</option>)}
+        </Select>
+      </Field>
+      {count > 0 && (
+        <>
+          <Field label={`First row at (${unit})`} hint="Above the deck">
+            <LengthInput unit={unit} valueMm={first} onChangeMm={(mm) => mm !== null && set(count, mm, gap)} />
+          </Field>
+          {count > 1 && (
+            <Field label={`Gap between rows (${unit})`}>
+              <LengthInput unit={unit} valueMm={gap} onChangeMm={(mm) => mm !== null && mm > 0 && set(count, first, mm)} />
+            </Field>
+          )}
+        </>
+      )}
+      <ShelfField form={form} name={`${path}.shelfHeights`} label="Row heights" error={error} />
+    </>
+  )
 }

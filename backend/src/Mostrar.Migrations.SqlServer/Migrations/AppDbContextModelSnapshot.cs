@@ -1269,8 +1269,17 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<long?>("DeletedById")
                         .HasColumnType("bigint");
 
+                    b.Property<int?>("GapMm")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<int?>("MarginLeftMm")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MarginRightMm")
+                        .HasColumnType("int");
 
                     b.Property<long?>("MetalColourId")
                         .HasColumnType("bigint");

@@ -9,7 +9,7 @@
 import type { DesignProp, GlassStyle } from '../../design-library/designLibraryApi'
 import type { SiteDesignValues } from '../siteDesignSchema'
 import { tracePlan } from '../plan/plan'
-import { BOARD, boardCentres, deckDepthRange, DEFAULT_ARM_MM, GLASS, hasOutline, hexHalfWidthAt, innerWidth, isWallType, lArms, M, MAX_NICHES, NICHE_FRAME, nicheCells, outlineBox, PANEL, placeFreeUnit, placeWallUnit, SHELF, slopeOf, slopeRise, type ArmArea, type DeckSlope, type SceneUnitShape } from '../scene/geometry'
+import { BOARD, boardCentres, RAIL_D, railHeights, deckDepthRange, DEFAULT_ARM_MM, GLASS, hasOutline, hexHalfWidthAt, innerWidth, isWallType, lArms, M, MAX_NICHES, NICHE_FRAME, nicheCells, outlineBox, PANEL, placeFreeUnit, placeWallUnit, SHELF, slopeOf, slopeRise, type ArmArea, type DeckSlope, type SceneUnitShape } from '../scene/geometry'
 import type { SceneShop, SceneUnit } from '../scene/look'
 
 export interface PiecePosition {
@@ -29,7 +29,20 @@ export interface Placement {
   positions: PiecePosition[] | null
   bodyColourId: number | null
   metalColourId: number | null
+  /** Task E.7: the spacing across the level (Auto only); blank = automatic. */
+  marginLeftMm?: number | null
+  marginRightMm?: number | null
+  gapMm?: number | null
 }
+
+/** Task E.7 (DesignLayout.Spacing): mm across a level; each null = automatic. */
+export interface Spacing {
+  marginLeftMm?: number | null
+  marginRightMm?: number | null
+  gapMm?: number | null
+}
+
+const isSpaced = (s: Spacing | undefined) => s != null && (s.marginLeftMm != null || s.marginRightMm != null || s.gapMm != null)
 
 /** The flat area a level offers: x and z ranges in the unit's frame, the height it stands at and the free height above. */
 export interface Level {
@@ -48,6 +61,8 @@ export interface Level {
   slope?: DeckSlope | null
   /** Task D.17: on an L counter, arm 2's area of the same level (x0–z1 is arm 1's); its props face outwards. */
   arm2?: ArmArea | null
+  /** Task E.7: a Dikko board's row: its props hang on the rails in one line against the back. */
+  hang?: boolean
 }
 
 /** Task D.15: the surface's height above the level's own y at z (0 on a flat level). */
@@ -58,6 +73,12 @@ export interface PropSize {
   widthMm: number | null
   heightMm: number | null
 }
+
+/** Task E.7: a Dikko board's starting rows (mm above the deck): on the 50 mm rails, room for a 30 cm neck between them. */
+export const [FIRST_ROW_MM, ROW_GAP_MM, MAX_ROWS] = [150, 350, 12]
+
+/** Task E.7: n row heights from the first one, the same gap apart. */
+export const evenRows = (n: number, first: number, gap: number) => Array.from({ length: n }, (_, k) => first + k * gap)
 
 export const levelKey = (p: { shelf: number; board: number }) => (p.board > 0 ? `b${p.board}` : `s${p.shelf}`)
 
@@ -96,7 +117,11 @@ export function levelsOf(u: SceneUnitShape, glass: GlassStyle): Level[] {
   const lower = slope?.rise ?? 0 // the back of a sloped deck has less room
   const deck: Level = { shelf: 0, board: 0, label: 'Deck', x0: -inner / 2, x1: inner / 2, z0: dz0, z1: dz1, y: deckY, clear: ceiling(deckY) - lower, slope }
 
-  const shelves = shelfTops.map((s, i): Level => {
+  // Task E.7 (DesignLayout.Levels): on a Dikko board the shelf heights are rows: no shelf, the props hang on the rails at the back.
+  const rows = railHeights(u, glass).length > 0
+  const shelves = rows
+    ? shelfTops.map((s, i): Level => ({ shelf: i + 1, board: 0, label: `Row ${i + 1}`, x0: deck.x0, x1: deck.x1, z0: -D / 2 + PANEL + RAIL_D, z1: dz1, y: s, clear: (shelfTops[i + 1] ?? top) - s, hang: true })) // no shelf: up to the next row
+    : shelfTops.map((s, i): Level => {
     const depth = D - (wall ? PANEL : 2 * GLASS) - 40
     const zc = wall ? PANEL / 2 : 0
     const y = s + SHELF / 2
@@ -143,17 +168,39 @@ const turned = (l: Level, a: ArmArea): Level =>
   ({ ...l, x0: a.z0, x1: a.z1, z0: a.facing < 0 ? -a.x1 : a.x0, z1: a.facing < 0 ? -a.x0 : a.x1, slope: null, arm2: null })
 
 /** How many pieces go across and how many rows deep fit on a level (at least 0). A stepped deck takes one row a step. */
-function grid(level: Level, prop: PropSize) {
+function grid(level: Level, prop: PropSize, spacing?: Spacing) {
   const [L, D] = [prop.lengthMm || 1, prop.widthMm || 1]
   const steps = level.slope && level.slope.steps > 1 ? level.slope.steps : 0
   const depth = level.z1 - level.z0
-  return { across: Math.max(0, Math.floor((level.x1 - level.x0) / L)), deep: steps ? (D <= depth / steps ? steps : 0) : Math.max(0, Math.floor(depth / D)) }
+  const { x0, width } = span(level, spacing)
+  const gap = spacing?.gapMm ?? 0
+  const deep = level.hang ? (D <= depth ? 1 : 0) : steps ? (D <= depth / steps ? steps : 0) : Math.max(0, Math.floor(depth / D))
+  return { across: Math.max(0, Math.floor((width + gap) / (L + gap))), deep, x0, width }
+}
+
+/** Task E.7: the part of a level left between the typed margins. */
+function span(level: Level, spacing?: Spacing) {
+  const x0 = level.x0 + (spacing?.marginLeftMm ?? 0)
+  return { x0, width: Math.max(0, level.x1 - (spacing?.marginRightMm ?? 0) - x0) }
+}
+
+/**
+ * Task E.7 (DesignLayout.Across): the x of each of n props in a row. No spacing typed: evenly, with half a gap at each end (as
+ * before); a gap typed: that gap, the group centred between the margins; margins only: from margin to margin.
+ */
+export function across(x0: number, width: number, length: number, spacing: Spacing | undefined, n: number): number[] {
+  const at = (i: number) => {
+    if (!isSpaced(spacing) || n === 1) return x0 + ((i + 0.5) * width) / n
+    if (spacing!.gapMm != null) return x0 + (width - (n * length + (n - 1) * spacing!.gapMm)) / 2 + length / 2 + i * (length + spacing!.gapMm)
+    return x0 + length / 2 + (i * (width - length)) / (n - 1)
+  }
+  return Array.from({ length: n }, (_, i) => Math.round(at(i)))
 }
 
 /** The most pieces that fit on a level side by side and in rows going back (0 when the prop is too tall). */
-export function maxFit(level: Level, prop: PropSize): number {
+export function maxFit(level: Level, prop: PropSize, spacing?: Spacing): number {
   if ((prop.heightMm ?? 0) > level.clear) return 0
-  const g = grid(level, prop)
+  const g = grid(level, prop, level.arm2 ? undefined : spacing)
   return g.across * g.deep + (level.arm2 ? maxFit(turned(level, level.arm2), prop) : 0)
 }
 
@@ -166,7 +213,7 @@ export const suggestedCount = (level: Level, prop: PropSize & { defaultPerUnit: 
  * When there are more pieces than fit, the rows go on getting fuller (the warning tells the salesperson). Task D.17
  * (DesignLayout.Arrange): on an L, the pieces are shared between the arms by how many fit in each.
  */
-export function arrange(level: Level, prop: PropSize, quantity: number): PiecePosition[] {
+export function arrange(level: Level, prop: PropSize, quantity: number, spacing?: Spacing): PiecePosition[] {
   if (quantity <= 0) return []
   const arm = level.arm2
   if (arm) {
@@ -178,17 +225,19 @@ export function arrange(level: Level, prop: PropSize, quantity: number): PiecePo
     const first = Math.round(quantity * share)
     return [...arrange(one, prop, first), ...arrange(side, prop, quantity - first).map((q) => ({ x: arm.facing * q.z, z: q.x }))]
   }
-  const g = grid(level, prop)
+  const g = grid(level, prop, spacing)
+  const L = prop.lengthMm || 1
+  // Task E.7: a Dikko row is one line on the rails, pressed to the back.
+  if (level.hang) return across(g.x0, g.width, L, spacing, quantity).map((x) => ({ x, z: Math.round(level.z0 + (prop.widthMm || 1) / 2) }))
   const rows = level.slope && level.slope.steps > 1
     ? Math.min(level.slope.steps, quantity) // task D.15: one row on each step
     : Math.max(1, Math.min(Math.max(1, g.deep), Math.ceil(quantity / Math.max(1, g.across))))
-  const width = level.x1 - level.x0
   const depth = level.z1 - level.z0
   const out: PiecePosition[] = []
   for (let r = 0; r < rows; r++) {
     const inRow = Math.floor(quantity / rows) + (r < quantity % rows ? 1 : 0)
-    const z = level.z1 - ((r + 0.5) * depth) / rows
-    for (let i = 0; i < inRow; i++) out.push({ x: Math.round(level.x0 + ((i + 0.5) * width) / inRow), z: Math.round(z) })
+    const z = Math.round(level.z1 - ((r + 0.5) * depth) / rows)
+    for (const x of across(g.x0, g.width, L, spacing, inRow)) out.push({ x, z })
   }
   return out
 }
@@ -206,7 +255,7 @@ export const onArm2 = (level: Level, q: PiecePosition) => !!level.arm2 && q.z < 
 export function piecesOf(p: Placement, levels: Level[], prop: PropSize | undefined): PiecePosition[] {
   const level = levels.find((l) => levelKey(l) === levelKey(p))
   if (!level) return []
-  return p.positions ?? (prop ? arrange(level, prop, p.quantity) : [])
+  return p.positions ?? (prop ? arrange(level, prop, p.quantity, level.arm2 ? undefined : p) : [])
 }
 
 /** Warnings for one placement: its level is gone, the prop is too tall, there are more than fit, or a piece stands off the level. */
@@ -225,7 +274,7 @@ export function fitWarnings(p: Placement, levels: Level[], prop: PropSize | unde
       out.push(`Some props stand off ${level.label}.`)
     }
   } else {
-    const most = maxFit(level, prop)
+    const most = maxFit(level, prop, p)
     if (p.quantity > most && (prop.heightMm ?? 0) <= level.clear) out.push(`Does not fit: ${p.quantity} on ${level.label}, room for ${most}.`)
   }
   return out
@@ -351,7 +400,8 @@ export function movePiece(list: Placement[], levels: Level[], props: PropList, r
   if (levelKey(level) === levelKey(p)) {
     return list.map((y, k) => (k === ref.placement ? { ...y, positions: pieces.map((r, i) => (i === ref.piece ? { ...r, x: at } : r)) } : y))
   }
-  const z = Math.round(level.z1 - (sizeOf(props, p.propId)?.widthMm ?? 0) / 2)
+  const w = sizeOf(props, p.propId)?.widthMm ?? 0
+  const z = Math.round(level.hang ? level.z0 + w / 2 : level.z1 - w / 2)
   return addPiece(removePiece(list, levels, props, ref), levels, props, level, { x: at, z }, p)
 }
 

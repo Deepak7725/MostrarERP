@@ -530,7 +530,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         {
             BoardCount = 1, BoardLengthMm = 572, BoardWidthMm = 559,
             Placements = [
-                new SaveShopPlacementRequest(null, propId, 1, 0, 72, null, body),
+                new SaveShopPlacementRequest(null, propId, 1, 0, 72, null, body, MarginLeftMm: 50, GapMm: 20),
                 new SaveShopPlacementRequest(null, otherPropId, 1, 0, 1, [new PiecePositionDto(-300, 40)]),
                 new SaveShopPlacementRequest(null, propId, 0, 1, 2),
             ],
@@ -543,6 +543,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         Assert.Null(placed[0].Positions);
         Assert.Equal(body, placed[0].BodyColourId);
         Assert.Equal([new PiecePositionDto(-300, 40)], placed[1].Positions!);
+        Assert.Equal((50, null, 20), (placed[0].MarginLeftMm, placed[0].MarginRightMm, placed[0].GapMm)); // task E.7
 
         // One position per piece; a shelf and a board at once is refused.
         var walls = Save(created).Walls.ToList();
@@ -551,6 +552,8 @@ public class ShopDesignsTests(DatabasesFixture databases)
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { Walls = walls }), "walls[0].units[0].placements[0].positions");
         walls[0] = walls[0] with { Units = [unit with { Placements = [unit.Placements![0] with { Board = 1 }] }] };
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { Walls = walls }), "walls[0].units[0].placements[0].shelf");
+        walls[0] = walls[0] with { Units = [unit with { Placements = [unit.Placements![0] with { GapMm = 5001 }] }] };
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { Walls = walls }), "walls[0].units[0].placements[0].gapMm");
 
         // A switched-off prop stays where it is, but cannot be placed again.
         await using (var db = await databases.CreateContextAsync(provider))
@@ -569,6 +572,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{created.Id}/new-revision", new ShopDesignActionRequest(kept.Version));
         Assert.Equal(75, revB.Walls[0].Units[0].Placements.Sum(p => p.Quantity));
         Assert.Equal([new PiecePositionDto(-300, 40)], revB.Walls[0].Units[0].Placements[1].Positions!);
+        Assert.Equal((50, 20), (revB.Walls[0].Units[0].Placements[0].MarginLeftMm, revB.Walls[0].Units[0].Placements[0].GapMm));
         walls = Save(revB).Walls.ToList();
         unit = walls[0].Units![0];
         walls[0] = walls[0] with { Units = [unit with { Placements = [unit.Placements![0]] }] };
@@ -993,7 +997,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         new SaveShopUnitRequest(u.Id, u.UnitTypeId, u.Name, u.Code, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.ShelfHeights, u.PillarAfterMm,
             u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
             u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId,
-            [.. u.Placements.Select(p => new SaveShopPlacementRequest(p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions, p.BodyColourId, p.MetalColourId))],
+            [.. u.Placements.Select(p => new SaveShopPlacementRequest(p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions, p.BodyColourId, p.MetalColourId, p.MarginLeftMm, p.MarginRightMm, p.GapMm))],
             u.TopShape) with { MirrorBack = u.MirrorBack, LitShelves = u.LitShelves, DrawerCount = u.DrawerCount, TopSpotlight = u.TopSpotlight, DeckStyle = u.DeckStyle, DeckSteps = u.DeckSteps, DeckRiseMm = u.DeckRiseMm,
                 Arm1DepthMm = u.Arm1DepthMm, Arm2DepthMm = u.Arm2DepthMm, CornerSide = u.CornerSide, RailGapMm = u.RailGapMm, NichesAcross = u.NichesAcross, NichesDown = u.NichesDown };
 

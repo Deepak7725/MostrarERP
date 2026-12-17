@@ -457,6 +457,7 @@ internal sealed class ShopDesignService(
                 var metal = look.Colour(p.MetalColourId, placement.MetalColourId, DesignSurface.Prop, $"{at}.metalColourId");
                 var order = i + 1;
                 DomainRules.Apply(() => placement.Set(order, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions?.Select(x => (x.X, x.Z)).ToList(), body, metal));
+                DomainRules.Apply(() => placement.SetSpacing(p.MarginLeftMm, p.MarginRightMm, p.GapMm));
                 keptPlacements.Add(placement);
             }
 
@@ -500,7 +501,8 @@ internal sealed class ShopDesignService(
         u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
         u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId,
         [.. placements[u.Id].OrderBy(p => p.SortOrder).Select(p => new ShopPlacementDto(
-            p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.PositionList?.Select(x => new PiecePositionDto(x.X, x.Z)).ToList(), p.BodyColourId, p.MetalColourId))],
+            p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.PositionList?.Select(x => new PiecePositionDto(x.X, x.Z)).ToList(), p.BodyColourId, p.MetalColourId,
+            p.MarginLeftMm, p.MarginRightMm, p.GapMm))],
         u.TopShape.ToString(), u.FromFloorMm, u.MirrorBack, u.LitShelves, u.DrawerCount, u.DeckStyle.ToString(), u.DeckSteps, u.DeckRiseMm,
         u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString(), u.TopSpotlight, u.RailGapMm, u.NichesAcross, u.NichesDown);
 

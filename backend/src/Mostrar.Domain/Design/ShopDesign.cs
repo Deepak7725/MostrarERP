@@ -813,6 +813,7 @@ public class ShopPlacement : CompanyEntity
 {
     public const int MaxQuantity = 500;
     public const int MaxPerUnit = 40;
+    public const int MaxSpacingMm = 5000;
 
     public long ShopUnitId { get; private set; }
 
@@ -835,6 +836,15 @@ public class ShopPlacement : CompanyEntity
     public long? BodyColourId { get; private set; }
 
     public long? MetalColourId { get; private set; }
+
+    /// <summary>Task E.7: mm from the level's left edge to the first prop; null = automatic.</summary>
+    public int? MarginLeftMm { get; private set; }
+
+    /// <summary>Task E.7: mm from the last prop to the level's right edge; null = automatic.</summary>
+    public int? MarginRightMm { get; private set; }
+
+    /// <summary>Task E.7: mm between props side by side; null = spread evenly.</summary>
+    public int? GapMm { get; private set; }
 
     private ShopPlacement()
     {
@@ -870,6 +880,17 @@ public class ShopPlacement : CompanyEntity
         Positions = positions is null ? null : string.Join(';', positions.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.X},{p.Z}")));
     }
 
+    /// <summary>Task E.7: the spacing across the level (Auto layout only); each null = automatic.</summary>
+    public void SetSpacing(int? marginLeftMm, int? marginRightMm, int? gapMm)
+    {
+        if (new[] { marginLeftMm, marginRightMm, gapMm }.Any(v => v is < 0 or > MaxSpacingMm))
+        {
+            throw new ArgumentException($"Enter 0 to {MaxSpacingMm:N0} mm, or leave it blank.", nameof(gapMm));
+        }
+
+        (MarginLeftMm, MarginRightMm, GapMm) = (marginLeftMm, marginRightMm, gapMm);
+    }
+
     public IReadOnlyList<(int X, int Z)>? PositionList => Positions is null
         ? null
         : [.. Positions.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split(',')).Select(p =>
@@ -879,6 +900,7 @@ public class ShopPlacement : CompanyEntity
     {
         var copy = new ShopPlacement(shopUnitId);
         copy.Set(SortOrder, PropId, Shelf, Board, Quantity, PositionList, BodyColourId, MetalColourId);
+        copy.SetSpacing(MarginLeftMm, MarginRightMm, GapMm);
         return copy;
     }
 }

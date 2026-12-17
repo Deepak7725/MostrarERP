@@ -43,7 +43,7 @@ All sizes are in **millimetres**. Go round the shop in one direction (clockwise)
 - Each unit box (and each unit type in the Design library) shows a **live 3D picture** of the unit, so the customer sees the shape before it is placed.
 
 ![Live 3D picture in the unit box](../images/site-designs-35-unit-preview.jpg)
-- **Props** tab: fill the shelves with busts, trays and stands. **Auto-fill** puts the usual number of each prop type on every shelf; change the counts where needed.
+- **Props** tab: fill the shelves with busts, trays and stands. **Auto-fill** puts the usual number of each prop type on every shelf; change the counts where needed. On a **Dikko board**, set the rows on the Units tab (how many, first row, gap between rows), then **Every empty row** on the Props tab fills them all at once (for example 4 necks on each of 3 rows). **Left margin**, **Right margin** and **Between props** set the spacing on any level.
 - **Backdrops**: the picture or fabric behind the props (from the Design library).
 
 Click **Save shop design** often.

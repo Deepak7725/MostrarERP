@@ -71,12 +71,12 @@ export function LengthUnitSelect() {
 }
 
 /** Shelf heights: a comma list in the form (mm, as saved), typed and shown in the chosen unit. */
-export function ShelfField<T extends FieldValues>({ form, name, error }: { form: UseFormReturn<T>; name: FieldPath<T>; error?: string }) {
+export function ShelfField<T extends FieldValues>({ form, name, error, label = 'Shelf heights' }: { form: UseFormReturn<T>; name: FieldPath<T>; error?: string; label?: string }) {
   const unit = useLengthUnit()
   const [typed, setDraft] = useState<{ text: string; unit: LengthUnit } | null>(null)
   const draft = typed && typed.unit === unit ? typed.text : null
   return (
-    <Field label="Shelf heights" hint={`For example ${mmToUnit(400, unit)}, ${mmToUnit(800, unit)}`} error={error}>
+    <Field label={label} hint={`For example ${mmToUnit(400, unit)}, ${mmToUnit(800, unit)}`} error={error}>
       <Controller
         control={form.control}
         name={name}

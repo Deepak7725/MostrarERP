@@ -27,6 +27,8 @@ export function parseShelves(text: string): number[] | null {
   return parts.every((p) => /^\d+$/.test(p)) ? parts.map(Number) : null
 }
 
+const spacing = z.number().int({ error: 'Whole mm only.' }).min(0, { error: 'Enter 0 or more.' }).max(5000, { error: 'At most 5,000.' }).nullable().optional()
+
 const placementSchema = z.object({
   id: z.number().nullable(),
   propId: z.number(),
@@ -36,6 +38,10 @@ const placementSchema = z.object({
   positions: z.array(z.object({ x: z.number().int(), z: z.number().int() })).nullable(),
   bodyColourId: z.number().nullable(),
   metalColourId: z.number().nullable(),
+  // Task E.7: spacing across the level; blank = automatic.
+  marginLeftMm: spacing,
+  marginRightMm: spacing,
+  gapMm: spacing,
 })
 
 const unitSchema = z

@@ -6,6 +6,7 @@ import type { DesignProp } from '../../design-library/designLibraryApi'
 import { ColourField } from '../LookFields'
 import { unitFromValues, type Library } from '../scene/look'
 import { formatLength, formatSize, useLengthUnit } from '../../../shared/length/lengthUnit'
+import { LengthField } from '../../../shared/length/LengthField'
 import { toNumber, type SiteDesignValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { fitWarnings, unitChoices, levelKey, levelLabel, levelsOf, maxFit, propName, suggestedCount, type Level, type UnitPath } from './props'
@@ -58,6 +59,12 @@ function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<Sit
     ? form.formState.errors.walls?.[Number(path.split('.')[1])]?.units?.[Number(path.split('.')[3])]
     : form.formState.errors.freeUnits?.[Number(path.split('.')[1])])?.placements
 
+  const fill = (level: Level, propId: number, quantity: number) => placements.append({
+    id: null, propId, shelf: level.shelf, board: level.board, quantity, positions: null, bodyColourId: null, metalColourId: null,
+  })
+  // Task E.7: a Dikko board's empty rows can be filled in one go (e.g. 4 necks on each of 3 rows).
+  const emptyRows = levels.filter((l) => l.hang && !list.some(({ pl }) => levelKey(pl) === levelKey(l)))
+
   const row = (k: number) => (
     <PlacementRow key={placements.fields[k]?.key ?? k} form={form} path={`${p}.placements.${k}`} library={library} levels={levels}
       error={errors?.[k] ? 'Check these props.' : null} onRemove={() => placements.remove(k)} />
@@ -67,6 +74,15 @@ function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<Sit
     <>
       {typeof errors?.message === 'string' && <p className={styles.rowError}>{errors.message}</p>}
       {levels.length === 0 && <p className={styles.meta}>Give the unit its width, height and depth first.</p>}
+      {emptyRows.length > 1 && (
+        <section className={styles.wall} aria-label="Every row">
+          <div className={styles.unitsHead}>
+            <h3 className={styles.unitsTitle}>Every empty row</h3>
+            <span className={styles.meta}>{emptyRows.length} rows · the same prop and count on each</span>
+          </div>
+          <FillRow level={{ ...emptyRows[0]!, label: 'each row' }} props={library.props} onFill={(propId, quantity) => emptyRows.forEach((l) => fill(l, propId, quantity))} />
+        </section>
+      )}
       {levels.map((level) => {
         const here = list.filter(({ pl }) => levelKey(pl) === levelKey(level))
         return (
@@ -79,9 +95,7 @@ function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<Sit
             </div>
             {here.length > 0
               ? <ul className={styles.unitList}>{here.map(({ k }) => row(k))}</ul>
-              : <FillRow level={level} props={library.props} onFill={(propId, quantity) => placements.append({
-                  id: null, propId, shelf: level.shelf, board: level.board, quantity, positions: null, bodyColourId: null, metalColourId: null,
-                })} />}
+              : <FillRow level={level} props={library.props} onFill={(propId, quantity) => fill(level, propId, quantity)} />}
           </section>
         )
       })}
@@ -134,6 +148,7 @@ function PlacementRow({ form, path, library, levels, error, onRemove }: {
   const name = propName(prop)
   const placement = { ...pl, quantity: Number(pl.quantity) || 0 }
   const warnings = fitWarnings(placement, levels, prop)
+  const level = levels.find((l) => levelKey(l) === levelKey(pl))
   const swapTo = library.props.filter((x) => x.isActive || x.id === pl.propId)
   return (
     <li className={styles.unitRow}>
@@ -163,6 +178,14 @@ function PlacementRow({ form, path, library, levels, error, onRemove }: {
       <span className={styles.wallActions}>
         <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name} from ${levelLabel(pl)}`} onClick={onRemove} />
       </span>
+      {/* Task E.7: the spacing across the level, seen at once in the views; blank = automatic. Not on an L counter's two arms. */}
+      {!pl.positions && level && !level.arm2 && (
+        <div className={styles.propColours}>
+          <LengthField form={form} name={`${path}.marginLeftMm`} label="Left margin" hint="Blank = even" />
+          <LengthField form={form} name={`${path}.marginRightMm`} label="Right margin" hint="Blank = even" />
+          <LengthField form={form} name={`${path}.gapMm`} label="Between props" hint="Blank = even" />
+        </div>
+      )}
       <div className={styles.propColours}>
         <ColourField form={form} name={`${path}.bodyColourId` as FieldPath<SiteDesignValues>} label="Body" surface="Prop" part="propBody" library={library} />
         <ColourField form={form} name={`${path}.metalColourId` as FieldPath<SiteDesignValues>} label="Metal" surface="Prop" part="propMetal" library={library} />

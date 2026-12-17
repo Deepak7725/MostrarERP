@@ -220,7 +220,7 @@ export const [MAX_NICHES, NICHE_FRAME] = [6, 60]
 export const RAIL_GAP_MESSAGE = `Enter 0 (no rails) or ${MIN_RAIL_GAP_MM} to ${MAX_RAIL_GAP_MM} mm between rails.`
 const MAX_RAILS = 500
 /** A rail's height and how far it stands off the back panel (mm). */
-const [RAIL_H, RAIL_D] = [10, 16]
+export const [RAIL_H, RAIL_D] = [10, 16]
 
 /** One niche opening in mm in the unit's frame: x from the centre, y up from the unit's bottom. */
 export interface Cell {
@@ -357,7 +357,8 @@ export function unitParts(u: SceneUnitShape, glass: GlassStyle): PartBox[] {
 
   const inner = wallType ? W - 2 * PANEL : W - 2 * GLASS
   const [shelfZ, shelfD] = [wallType ? PANEL / 2 : 0, D - (wallType ? PANEL : 2 * GLASS) - 40]
-  for (const h of nicheCells(u, glass).length ? [] : u.shelfHeights) {
+  // Task E.7: a Dikko board's shelf heights are rows of props on the rails, not shelves.
+  for (const h of nicheCells(u, glass).length || railHeights(u, glass).length ? [] : u.shelfHeights) {
     if (h > 0 && B + h < H) {
       box('shelf', 0, B + h, shelfZ, inner - 4, SHELF, shelfD)
       // Task D.14: a warm-white strip along the shelf's front edge (seen from above and below).

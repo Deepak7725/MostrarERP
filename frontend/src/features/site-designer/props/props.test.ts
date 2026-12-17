@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { unitParts, type SceneUnitShape } from '../scene/geometry'
-import { arrange, countProps, fitWarnings, levelAt, levelsOf, maxFit, movePiece, piecesOf, removePiece, riseAt, suggestedCount, swapPiece, withoutPiece, type Placement } from './props'
+import { arrange, countProps, evenRows, fitWarnings, levelAt, levelsOf, maxFit, movePiece, piecesOf, removePiece, riseAt, suggestedCount, swapPiece, withoutPiece, type Placement } from './props'
 
 const showcase: SceneUnitShape = {
   widthMm: 1200, heightMm: 2100, depthMm: 600, baseHeightMm: 900, glassHeightMm: 900, shelfHeights: [450],
@@ -131,5 +131,41 @@ describe('L-shaped counters (task D.17)', () => {
     expect(pieces.filter((q) => q.z >= deck.z0)).toHaveLength(7)
     expect(pieces.slice(7)).toEqual([{ x: -900, z: -594 }, { x: -900, z: -294 }, { x: -900, z: 6 }])
     expect(fitWarnings({ id: null, propId: 1, shelf: 0, board: 0, quantity: 10, positions: pieces, bodyColourId: null, metalColourId: null }, [deck], prop)).toEqual([])
+  })
+})
+
+describe('Dikko board rows (task E.7, as DesignLayoutTests)', () => {
+  const dikko: SceneUnitShape = {
+    widthMm: 1490, heightMm: 2225, depthMm: 600, baseHeightMm: 750, glassHeightMm: 1200, shelfHeights: evenRows(3, 150, 350),
+    boardCount: 0, boardLengthMm: null, boardWidthMm: null, railGapMm: 50,
+  }
+  const neck = { lengthMm: 100, widthMm: 100, heightMm: 300 }
+
+  it('turns the shelf heights into rows that hang on the rails, with no shelf drawn', () => {
+    const rows = levelsOf(dikko, 'Front').filter((l) => l.hang)
+    expect(rows.map((l) => [l.label, l.y, l.clear])).toEqual([['Row 1', 900, 350], ['Row 2', 1250, 350], ['Row 3', 1600, 350]])
+    expect(unitParts(dikko, 'Front').filter((p) => p.part === 'shelf')).toEqual([])
+    expect(levelsOf({ ...dikko, railGapMm: 0 }, 'Front')[1]!.label).toBe('Shelf 1') // no rails: shelves as before
+  })
+
+  it('lays 4 necks on each of 3 rows evenly against the back: 12 in the count', () => {
+    const levels = levelsOf(dikko, 'Front')
+    const list = [1, 2, 3].map((shelf) => place({ shelf, quantity: 4 }))
+    expect(piecesOf(list[0]!, levels, neck)).toEqual([-545, -182, 182, 545].map((x) => ({ x, z: -216 })))
+    expect(countProps(list)[0]!.count).toBe(12)
+    expect(list.flatMap((p) => fitWarnings(p, levels, neck))).toEqual([])
+  })
+
+  it('moves the props when a gap or a margin is typed', () => {
+    const row = levelsOf(dikko, 'Front')[1]!
+    expect(arrange(row, neck, 4, { gapMm: 20 }).map((q) => q.x)).toEqual([-180, -60, 60, 180])
+    expect(arrange(row, neck, 4, { marginLeftMm: 50, marginRightMm: 50 }).map((q) => q.x)).toEqual([-627, -209, 209, 627])
+    expect(maxFit(row, neck, { gapMm: 20 })).toBe(12)
+    expect(fitWarnings(place({ shelf: 1, quantity: 13, gapMm: 20 }), levelsOf(dikko, 'Front'), neck)).toEqual(['Does not fit: 13 on Row 1, room for 12.'])
+  })
+
+  it('uses the same spacing on a shelf and a deck', () => {
+    const [deck] = levelsOf(showcase, 'Front')
+    expect(arrange(deck!, bust, 2, { marginLeftMm: 0, marginRightMm: 0 }).map((q) => q.x)).toEqual([-482, 482])
   })
 })

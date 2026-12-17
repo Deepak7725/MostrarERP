@@ -194,4 +194,17 @@ public class DesignLayoutTests
         var slanted = InsetOutline([.. TracePlan([(4000, 120), (2000, 60), (4000, 120), (2000, 60)]).Take(4)], 300);
         Assert.Equal(300, Math.Round(slanted[1].Y - 0));
     }
+
+    [Fact]
+    public void Dikko_rows_hang_on_the_rails_and_follow_the_spacing_as_the_screen_does()
+    {
+        // Task E.7: same cases as props.test.ts "Dikko board rows".
+        var dikko = new UnitShape(1490, 2225, 600, 750, 1200, [150, 500, 850], 0, null, null, RailGapMm: 50);
+        var rows = Levels(dikko, GlassStyle.Front).Where(l => l.Hang).ToList();
+        Assert.Equal([(1, 900.0, 350.0), (2, 1250.0, 350.0), (3, 1600.0, 350.0)], rows.Select(l => (l.ShelfNo, l.Y, l.Clear)));
+        Assert.Equal([(-545, -216), (-182, -216), (182, -216), (545, -216)], Arrange(rows[0], 100, 100, 4));
+        Assert.Equal([-180, -60, 60, 180], Arrange(rows[1], 100, 100, 4, new(null, null, 20)).Select(q => q.X));
+        Assert.Equal([-627, -209, 209, 627], Arrange(rows[1], 100, 100, 4, new(50, 50, null)).Select(q => q.X));
+        Assert.DoesNotContain(Levels(dikko with { RailGapMm = 0 }, GlassStyle.Front), l => l.Hang);
+    }
 }
