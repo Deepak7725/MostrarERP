@@ -329,7 +329,7 @@ internal static partial class ShopDesignPdf
         private static UnitShape Shape(ShopUnitDto u) =>
             new(u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.ShelfHeights, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
                 u.FromFloorMm ?? 0, Enum.Parse<UnitTopShape>(u.TopShape), Enum.Parse<DeckStyle>(u.DeckStyle), u.DeckSteps, u.DeckRiseMm,
-                u.Arm1DepthMm, u.Arm2DepthMm, Enum.Parse<CornerSide>(u.CornerSide));
+                u.Arm1DepthMm, u.Arm2DepthMm, Enum.Parse<CornerSide>(u.CornerSide), u.RailGapMm, u.NichesAcross, u.NichesDown);
 
         public List<FreeRow> FreeRows() => FreeRowsRaw(Print.Design.FreeUnits, MaxLength);
 
@@ -482,7 +482,7 @@ internal static partial class ShopDesignPdf
                     svg.Rect(left, y(b), w, b, Pdf.Sunken, Pdf.Ink, fs * 0.05);
                 }
 
-                if (g > 0)
+                if (g > 0 && NicheCells(shape, glass).Count == 0)
                 {
                     var inset = IsWallType(glass) ? Panel : Glass;
                     svg.Rect(left + inset, y(b + g), w - (2 * inset), g, GlassFill, GlassLine, fs * 0.03);
@@ -538,6 +538,23 @@ internal static partial class ShopDesignPdf
             if (u.LitShelves && !hexagon && (Opening(shape, glass)?.Y1 ?? (g > 0 ? b + g : (double?)null)) is { } lightTop)
             {
                 svg.Line(left + Panel, y(lightTop - LightBelow), left + w - Panel, y(lightTop - LightBelow), LightLine, fs * 0.08);
+            }
+
+            // Task E.6: Dikko rails as thin lines across the back; a niche panel's frame filled round its openings (glass in each).
+            foreach (var r in RailHeights(shape, glass))
+            {
+                svg.Line(left + Panel, y(r), left + w - Panel, y(r), Pdf.Ink2, fs * 0.05);
+            }
+
+            if (NicheCells(shape, glass) is { Count: > 0 } cells)
+            {
+                string Box(double x0, double x1, double y0, double y1) =>
+                    $"M{SvgWriter.N(x0)},{SvgWriter.N(y(y0))} L{SvgWriter.N(x1)},{SvgWriter.N(y(y0))} L{SvgWriter.N(x1)},{SvgWriter.N(y(y1))} L{SvgWriter.N(x0)},{SvgWriter.N(y(y1))} Z ";
+                svg.Path(Box(left, left + w, b, h) + string.Concat(cells.Select(c => Box(centre + c.X0, centre + c.X1, c.Y0, c.Y1))), Pdf.Line, Pdf.Ink2, fs * 0.04, evenOdd: true);
+                foreach (var c in cells.Where(_ => g > 0))
+                {
+                    svg.Rect(centre + c.X0, y(c.Y1), c.X1 - c.X0, c.Y1 - c.Y0, GlassFill, GlassLine, fs * 0.03);
+                }
             }
 
             if (hexagon)

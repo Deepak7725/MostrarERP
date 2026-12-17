@@ -9,7 +9,7 @@
 import type { DesignProp, GlassStyle } from '../../design-library/designLibraryApi'
 import type { SiteDesignValues } from '../siteDesignSchema'
 import { tracePlan } from '../plan/plan'
-import { BOARD, boardCentres, deckDepthRange, DEFAULT_ARM_MM, GLASS, hasOutline, hexHalfWidthAt, innerWidth, isWallType, lArms, M, outlineBox, PANEL, placeFreeUnit, placeWallUnit, SHELF, slopeOf, slopeRise, type ArmArea, type DeckSlope, type SceneUnitShape } from '../scene/geometry'
+import { BOARD, boardCentres, deckDepthRange, DEFAULT_ARM_MM, GLASS, hasOutline, hexHalfWidthAt, innerWidth, isWallType, lArms, M, MAX_NICHES, NICHE_FRAME, nicheCells, outlineBox, PANEL, placeFreeUnit, placeWallUnit, SHELF, slopeOf, slopeRise, type ArmArea, type DeckSlope, type SceneUnitShape } from '../scene/geometry'
 import type { SceneShop, SceneUnit } from '../scene/look'
 
 export interface PiecePosition {
@@ -76,6 +76,17 @@ export function levelsOf(u: SceneUnitShape, glass: GlassStyle): Level[] {
   const inner = innerWidth(u, glass)
   // The inside top: under the canopy or lid, or open above.
   const top = G > 0 ? B + G : wall ? H - PANEL : Infinity
+  // Task E.6 (DesignLayout.Levels): a niche panel's rows are its levels (row 1 = Deck); a row's props spread across the panel so
+  // that one per opening stands in its middle. shortcut: no boards in niches; per-opening levels if fewer props than openings matter.
+  const cells = nicheCells(u, glass)
+  if (cells.length) {
+    const across = Math.min(MAX_NICHES, Math.max(1, Math.floor(u.nichesAcross ?? 1)))
+    const half = (W - NICHE_FRAME) / 2
+    const front = D / 2 - (G > 0 ? GLASS : 0)
+    return cells.filter((_, i) => i % across === 0).map((c, r): Level => ({
+      shelf: r, board: 0, label: levelLabel({ shelf: r, board: 0 }), x0: -half, x1: half, z0: -D / 2 + PANEL, z1: front, y: c.y0 + (u.fromFloorMm ?? 0), clear: c.y1 - c.y0, slope: null,
+    }))
+  }
   const shelfTops = u.shelfHeights.filter((h) => h > 0 && B + h < H).map((h) => B + h)
   const ceiling = (y: number) => Math.min(top, ...shelfTops.map((s) => s - SHELF / 2).filter((s) => s > y)) - y
 

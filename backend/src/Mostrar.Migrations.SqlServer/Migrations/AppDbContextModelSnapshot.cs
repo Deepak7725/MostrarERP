@@ -17,7 +17,7 @@ namespace Mostrar.Migrations.SqlServer.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1419,11 +1419,20 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
 
+                    b.Property<int>("NichesAcross")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NichesDown")
+                        .HasColumnType("int");
+
                     b.Property<int>("PillarAfterMm")
                         .HasColumnType("int");
 
                     b.Property<long?>("PillarColourId")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("RailGapMm")
+                        .HasColumnType("int");
 
                     b.Property<int>("RotationDegrees")
                         .HasColumnType("int");
@@ -1659,10 +1668,19 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
 
+                    b.Property<int>("NichesAcross")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NichesDown")
+                        .HasColumnType("int");
+
                     b.Property<string>("PlanColour")
                         .IsRequired()
                         .HasMaxLength(7)
                         .HasColumnType("nvarchar(7)");
+
+                    b.Property<int>("RailGapMm")
+                        .HasColumnType("int");
 
                     b.Property<int>("Shape")
                         .HasColumnType("int");

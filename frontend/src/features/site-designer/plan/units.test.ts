@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { codeLetter, planUnits, shapeGap, slideWallUnit, wallGaps, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
+import { behind, freeTypes, isDrawerUnit, wallTypes, codeLetter, planUnits, shapeGap, slideWallUnit, wallGaps, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
 
 describe('Fill wall (task D.3)', () => {
   it('fills CMR wall A with 12 units of 1490 and 42 mm pillars, 418 mm left over', () => {
@@ -274,5 +274,21 @@ describe('Dragging on the plan (task E.5)', () => {
     expect(canPlace(0, { xMm: 3500 })).toBe(false)
     expect(canPlace(0, { xMm: 3000 })).toBe(true) // sides touch
     expect(canPlace(0, { rotationDegrees: 90 })).toBe(true)
+  })
+})
+
+describe('main unit types (task E.6)', () => {
+  const t = (name: string, glass: 'Front' | 'Box' | 'AllRound', glassHeightMm: number, drawerCount = 0) => ({ name, glass, glassHeightMm, drawerCount })
+  const six = [t('Shelf showcase', 'Front', 1200), t('Dikko board showcase', 'Front', 1200), t('Niches', 'Front', 1200), t('Front counter', 'Box', 150), t('Drawer unit', 'Box', 0, 3), t('High tower', 'AllRound', 1800)]
+
+  it('shows wall units on a wall and counters free-standing; towers in both', () => {
+    expect(wallTypes(six).map((x) => x.name)).toEqual(['Shelf showcase', 'Dikko board showcase', 'Niches', 'High tower'])
+    expect(freeTypes(six).map((x) => x.name)).toEqual(['Front counter', 'Drawer unit', 'High tower'])
+    expect(six.filter(isDrawerUnit).map((x) => x.name)).toEqual(['Drawer unit'])
+  })
+
+  it('puts the drawer unit flush behind the counter, facing the other way', () => {
+    expect(behind({ xMm: 3000, yMm: 2000, depthMm: 500, rotationDegrees: 0 }, 500)).toEqual({ xMm: 3000, yMm: 1500, rotationDegrees: 180 })
+    expect(behind({ xMm: 3000, yMm: 2000, depthMm: 500, rotationDegrees: 90 }, 500)).toEqual({ xMm: 3500, yMm: 2000, rotationDegrees: 270 })
   })
 })

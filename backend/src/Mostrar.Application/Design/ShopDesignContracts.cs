@@ -50,7 +50,8 @@ public sealed record ShopUnitDto(
     long? BackdropId, long? CabinetColourId, long? ShelfColourId, long? PillarColourId, long? GlassColourId, long? BoardColourId,
     IReadOnlyList<ShopPlacementDto> Placements, string TopShape, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
     string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
-    int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false);
+    int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false,
+    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1);
 
 /// <summary>A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front.</summary>
 public sealed record PiecePositionDto(int X, int Z);
@@ -125,7 +126,8 @@ public sealed record SaveShopUnitRequest(
     long? BackdropId = null, long? CabinetColourId = null, long? ShelfColourId = null, long? PillarColourId = null, long? GlassColourId = null, long? BoardColourId = null,
     IReadOnlyList<SaveShopPlacementRequest>? Placements = null, string? TopShape = null, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
     string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
-    int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false);
+    int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false,
+    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1);
 
 /// <summary><see cref="Id"/> null = a new wall. Walls are saved in the order sent. Removing a wall removes its units.</summary>
 public sealed record SaveShopWallRequest(
@@ -268,6 +270,10 @@ public static class ShopUnitRules
 
     public static readonly string DrawersMessage = $"Enter 0 to {ShopUnit.MaxDrawers} drawers.";
 
+    public static readonly string RailGapMessage = $"Enter 0 (no rails) or {ShopUnit.MinRailGapMm} to {ShopUnit.MaxRailGapMm} mm between rails.";
+
+    public static readonly string NichesMessage = $"Enter 1 to {ShopUnit.MaxNiches} openings.";
+
     public static readonly string DrawerBaseMessage = $"Drawers need a base of at least {ShopUnit.MinDrawerBaseMm} mm.";
 
     /// <summary>Task D.14: drawers are drawn on the base, so a unit with drawers needs a base.</summary>
@@ -312,6 +318,9 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
         RuleFor(x => x.DrawerCount).InclusiveBetween(0, ShopUnit.MaxDrawers).WithMessage(ShopUnitRules.DrawersMessage)
             .Must((x, d) => ShopUnitRules.DrawersFit(d, x.BaseHeightMm)).WithMessage(ShopUnitRules.DrawerBaseMessage);
         RuleFor(x => x.DeckStyle).Must(ShopUnitRules.IsDeckStyle).WithMessage("Choose the deck.");
+        RuleFor(x => x.RailGapMm).Must(g => g == 0 || g is >= ShopUnit.MinRailGapMm and <= ShopUnit.MaxRailGapMm).WithMessage(ShopUnitRules.RailGapMessage); // task E.6
+        RuleFor(x => x.NichesAcross).InclusiveBetween(1, ShopUnit.MaxNiches).WithMessage(ShopUnitRules.NichesMessage);
+        RuleFor(x => x.NichesDown).InclusiveBetween(1, ShopUnit.MaxNiches).WithMessage(ShopUnitRules.NichesMessage);
         RuleFor(x => x.DeckSteps).InclusiveBetween(ShopUnit.MinDeckSteps, ShopUnit.MaxDeckSteps).WithMessage(ShopUnitRules.DeckStepsMessage);
         RuleFor(x => x.DeckRiseMm).InclusiveBetween(ShopUnit.MinDeckRiseMm, ShopUnit.MaxDeckRiseMm).WithMessage(ShopUnitRules.DeckRiseMessage)
             .Must((x, r) => ShopUnitRules.DeckFits(x.DeckStyle, r, x.HeightMm, x.BaseHeightMm)).WithMessage(ShopUnitRules.DeckTopMessage);

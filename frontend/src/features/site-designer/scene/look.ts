@@ -184,6 +184,9 @@ export function unitFromValues(u: UnitValues): SceneUnit {
     arm1DepthMm: n(u.arm1DepthMm),
     arm2DepthMm: n(u.arm2DepthMm),
     cornerSide: u.cornerSide ?? 'Left',
+    railGapMm: n(u.railGapMm),
+    nichesAcross: n(u.nichesAcross) || 1,
+    nichesDown: n(u.nichesDown) || 1,
   }
 }
 
@@ -208,6 +211,9 @@ export interface UnitTypeShape {
   arm1DepthMm: string
   arm2DepthMm: string
   cornerSide: SceneUnitShape['cornerSide']
+  railGapMm: string
+  nichesAcross: number
+  nichesDown: number
 }
 
 /** Task D.12: a unit type's box values as one unit for the preview: nothing picked, so the neutral colours. */
@@ -232,6 +238,9 @@ export function unitFromType(t: UnitTypeShape): SceneUnit {
     arm1DepthMm: n(t.arm1DepthMm),
     arm2DepthMm: n(t.arm2DepthMm),
     cornerSide: t.cornerSide,
+    railGapMm: n(t.railGapMm),
+    nichesAcross: n(t.nichesAcross) || 1,
+    nichesDown: n(t.nichesDown) || 1,
   }
 }
 

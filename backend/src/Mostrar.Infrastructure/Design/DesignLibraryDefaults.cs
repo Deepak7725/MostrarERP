@@ -47,17 +47,31 @@ public static class DesignLibraryDefaults
 
     /// <summary>
     /// Width × height × depth, base, glass, shelves (mm), plan colour, where the glass goes (decided 27 Nov 2026, task D.4).
-    /// Wall showcase from the CMR sheet; the rest are our first guess.
+    /// Task E.6 (owner's sketch, 17 Dec 2026): Mostrar's six main types with their usual sizes. Shelf showcase from the CMR sheet;
+    /// front counter 200 × 50 cm; drawer unit 3 × 65 × 50 cm (a 50 mm top on its 850 mm drawer base), made to stand behind the front counter.
     /// </summary>
-    internal static IReadOnlyList<(string Name, int W, int H, int D, int Base, int Glass, int[] Shelves, string Colour, GlassStyle Style)> UnitTypes { get; } =
+    internal static IReadOnlyList<DefaultUnitType> UnitTypes { get; } =
     [
-        ("Wall showcase", 1490, 2225, 600, 750, 1200, [400, 800], "#C9A227", GlassStyle.Front),
-        ("Niche", 900, 1200, 450, 0, 0, [], "#7A8FA6", GlassStyle.Front),
-        ("Counter", 1200, 1050, 600, 900, 150, [], "#8C5B0D", GlassStyle.Box),
-        ("Island", 1800, 1050, 900, 900, 150, [], "#5F7F5A", GlassStyle.Box),
-        ("Tower", 600, 2100, 600, 300, 1500, [400, 800, 1200], "#8E6C8A", GlassStyle.AllRound),
-        ("Other", 1000, 1000, 500, 0, 0, [], "#9A9A9A", GlassStyle.None),
+        new("Shelf showcase", 1490, 2225, 600, 750, 1200, [400, 800], "#C9A227", GlassStyle.Front),
+        new("Dikko board showcase", 1490, 2225, 600, 750, 1200, [], "#B08D57", GlassStyle.Front) { RailGapMm = ShopUnit.DefaultRailGapMm },
+        new("Niches", 1200, 1200, 450, 0, 1200, [], "#7A8FA6", GlassStyle.Front) { FromFloorMm = 900, NichesAcross = 2, NichesDown = 2 },
+        new("Front counter", 2000, 1050, 500, 900, 150, [], "#8C5B0D", GlassStyle.Box),
+        new("Drawer unit", 1950, 900, 500, 850, 0, [], "#6E4A2E", GlassStyle.Box) { Drawers = 3 },
+        new("High tower", 600, 2400, 600, 300, 1800, [450, 900, 1350], "#8E6C8A", GlassStyle.AllRound),
     ];
+
+    internal sealed record DefaultUnitType(string Name, int W, int H, int D, int Base, int Glass, int[] Shelves, string Colour, GlassStyle Style)
+    {
+        public int? FromFloorMm { get; init; }
+
+        public int Drawers { get; init; }
+
+        public int RailGapMm { get; init; }
+
+        public int NichesAcross { get; init; } = 1;
+
+        public int NichesDown { get; init; } = 1;
+    }
 
     internal static IReadOnlyList<string> Charges { get; } = ["Design charge", "Transport", "Installation", "Packing", "Site visit"];
 
@@ -89,6 +103,9 @@ public static class DesignLibraryDefaults
             {
                 var type = new UnitType(company, u.Name, u.W, u.H, u.D, u.Base, u.Glass, u.Shelves, u.Colour);
                 type.SetGlass(u.Style);
+                type.SetStart(UnitTopShape.Flat, u.FromFloorMm);
+                type.SetFittings(false, false, u.Drawers);
+                type.SetRailsAndNiches(u.RailGapMm, u.NichesAcross, u.NichesDown);
                 return type;
             }));
         }

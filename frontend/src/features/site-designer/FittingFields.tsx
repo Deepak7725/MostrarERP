@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { UseFormRegisterReturn } from 'react-hook-form'
 import { Checkbox, Field, Select } from '../../shared/ui'
-import { CORNER_SIDES, DECK_STYLES, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_STEPS, MIN_DRAWER_BASE_MM, type DeckStyle } from './scene/geometry'
+import { CORNER_SIDES, DECK_STYLES, MAX_DECK_STEPS, MAX_DRAWERS, MAX_NICHES, MIN_DECK_STEPS, MIN_DRAWER_BASE_MM, type DeckStyle } from './scene/geometry'
 
 /**
  * Task D.14: drawers under the display, lit shelves and a mirror back, in the unit type box (Design library) and the
@@ -28,6 +28,35 @@ export function FittingFields({ drawers, drawerError, lit, mirror, spotlight }: 
       <Checkbox label="Lit shelves" {...lit} />
       {mirror && <Checkbox label="Mirror back" {...mirror} />}
       {spotlight && <Checkbox label="Top spotlight" {...spotlight} />}
+    </>
+  )
+}
+
+/**
+ * Task E.6: a Dikko board's rails (`rails`, a LengthField the caller builds; 0 = none) and a niche panel's openings across ×
+ * down, each with its glass and spotlight. Wall-type units only; openings only on a flat front.
+ */
+export function FaceFields({ rails, across, down, error, flat }: {
+  rails: ReactNode
+  across: UseFormRegisterReturn
+  down: UseFormRegisterReturn
+  error?: string
+  flat: boolean
+}) {
+  const counts = Array.from({ length: MAX_NICHES }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)
+  return (
+    <>
+      {rails}
+      {flat && (
+        <>
+          <Field label="Openings across" hint="More than 1 opening makes a niche panel" error={error}>
+            <Select {...across}>{counts}</Select>
+          </Field>
+          <Field label="Openings down">
+            <Select {...down}>{counts}</Select>
+          </Field>
+        </>
+      )}
     </>
   )
 }

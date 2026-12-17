@@ -17,7 +17,7 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1419,11 +1419,20 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<int>("NichesAcross")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NichesDown")
+                        .HasColumnType("integer");
+
                     b.Property<int>("PillarAfterMm")
                         .HasColumnType("integer");
 
                     b.Property<long?>("PillarColourId")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("RailGapMm")
+                        .HasColumnType("integer");
 
                     b.Property<int>("RotationDegrees")
                         .HasColumnType("integer");
@@ -1659,10 +1668,19 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<int>("NichesAcross")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NichesDown")
+                        .HasColumnType("integer");
+
                     b.Property<string>("PlanColour")
                         .IsRequired()
                         .HasMaxLength(7)
                         .HasColumnType("character varying(7)");
+
+                    b.Property<int>("RailGapMm")
+                        .HasColumnType("integer");
 
                     b.Property<int>("Shape")
                         .HasColumnType("integer");

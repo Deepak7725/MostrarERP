@@ -33,7 +33,8 @@ public static class DesignLayout
     public sealed record UnitShape(int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm, IReadOnlyList<int> ShelfHeights,
         int BoardCount, int? BoardLengthMm, int? BoardWidthMm, int FromFloorMm = 0, UnitTopShape Shape = UnitTopShape.Flat,
         DeckStyle Deck = DeckStyle.Flat, int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
-        int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, CornerSide Corner = CornerSide.Left);
+        int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, CornerSide Corner = CornerSide.Left,
+        int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1);
 
     /// <summary>
     /// Task D.15: a deck rising from <see cref="Front"/> (z, its height 0) to <see cref="Back"/> (z, <see cref="Rise"/> mm higher):
@@ -406,6 +407,49 @@ public static class DesignLayout
         return hw - (hw / 2 * Math.Abs(y - ((y0 + y1) / 2)) / halfH);
     }
 
+    /// <summary>One niche opening, in mm in the unit's own frame: x from the centre, y up from the unit's bottom.</summary>
+    public readonly record struct Cell(double X0, double X1, double Y0, double Y1);
+
+    /// <summary>
+    /// Task E.6 (geometry.ts nicheCells): a niche panel's openings, row by row from the bottom, left to right; empty unless it is a
+    /// flat wall unit with more than one opening. A <see cref="ShopUnit.NicheFrameMm"/> frame runs round and between them above the base.
+    /// </summary>
+    public static IReadOnlyList<Cell> NicheCells(UnitShape u, GlassStyle glass)
+    {
+        ArgumentNullException.ThrowIfNull(u);
+        var (across, down, f) = (Math.Clamp(u.NichesAcross, 1, ShopUnit.MaxNiches), Math.Clamp(u.NichesDown, 1, ShopUnit.MaxNiches), ShopUnit.NicheFrameMm);
+        var b = Math.Min(u.BaseHeightMm, u.HeightMm);
+        var (cw, ch) = ((u.WidthMm - ((across + 1.0) * f)) / across, (u.HeightMm - b - ((down + 1.0) * f)) / down);
+        if (!IsWallType(glass) || u.Shape != UnitTopShape.Flat || across * down < 2 || cw <= 0 || ch <= 0)
+        {
+            return [];
+        }
+
+        return [.. Enumerable.Range(0, down).SelectMany(r => Enumerable.Range(0, across).Select(c =>
+        {
+            var (x0, y0) = ((-u.WidthMm / 2.0) + f + (c * (cw + f)), b + f + (r * (ch + f)));
+            return new Cell(x0, x0 + cw, y0, y0 + ch);
+        }))];
+    }
+
+    /// <summary>
+    /// Task E.6 (geometry.ts railHeights): a Dikko board's rails across the back panel, mm up from the unit's bottom, every
+    /// <see cref="UnitShape.RailGapMm"/> above the deck up to the top of the opening. None on a niche panel or a hexagon.
+    /// </summary>
+    public static IReadOnlyList<int> RailHeights(UnitShape u, GlassStyle glass)
+    {
+        ArgumentNullException.ThrowIfNull(u);
+        var b = Math.Min(u.BaseHeightMm, u.HeightMm);
+        var g = Math.Max(0, Math.Min(u.GlassHeightMm, u.HeightMm - b));
+        if (!IsWallType(glass) || u.Shape == UnitTopShape.Hexagon || u.RailGapMm < ShopUnit.MinRailGapMm || NicheCells(u, glass).Count > 0)
+        {
+            return [];
+        }
+
+        var top = (g > 0 ? b + g : u.HeightMm - Panel) - Shelf;
+        return [.. Enumerable.Range(1, ShopUnit.MaxRails).Select(k => b + (k * u.RailGapMm)).TakeWhile(y => y < top)];
+    }
+
     public static int InnerWidth(UnitShape u, GlassStyle glass) => u.WidthMm - (2 * (IsWallType(glass) ? Panel : Glass));
 
     /// <summary>Board centres across the width from the unit's centre, spread evenly (geometry.ts boardCentres).</summary>
@@ -440,6 +484,17 @@ public static class DesignLayout
         double top = g > 0 ? b + g : wall ? h - Panel : double.PositiveInfinity;
         var shelfTops = u.ShelfHeights.Where(s => s > 0 && b + s < h).Select(s => (double)(b + s)).ToList();
         double Ceiling(double y) => shelfTops.Select(s => s - (Shelf / 2.0)).Where(s => s > y).Append(top).Min() - y;
+
+        // Task E.6: a niche panel's rows are its levels (row 1 = Deck); a row's props spread across the panel so that one per
+        // opening stands in the middle of each. shortcut: no boards in niches; per-opening levels if fewer props than openings matter.
+        if (NicheCells(u, glass) is { Count: > 0 } cells)
+        {
+            var across = Math.Clamp(u.NichesAcross, 1, ShopUnit.MaxNiches);
+            var halfRow = (w - ShopUnit.NicheFrameMm) / 2.0;
+            var front = (d / 2.0) - (g > 0 ? Glass : 0);
+            return [.. cells.Where((_, i) => i % across == 0).Select((c, r) =>
+                new Level(r, 0, -halfRow, halfRow, (-d / 2.0) + Panel, front, c.Y0 + u.FromFloorMm, c.Y1 - c.Y0))];
+        }
 
         var deckY = b + 2.0;
         var deck = new Level(0, 0, -inner / 2.0, inner / 2.0,

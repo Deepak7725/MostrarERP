@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ExtrudeGeometry, Path, Shape, Vector2 } from 'three'
-import { archOf, archPaths, cornerReach, hasArea, hexHalfWidthAt, hexInner, hexPoints, holeOf, holesOf, outlineSlabs, panelGrid, placeFreeUnit, placeWallUnit, savedShape, slopeOf, unitLight, unitParts, unitSpot, wallPieces } from './geometry'
-import { levelsOf } from '../props/props'
+import { archOf, archPaths, cornerReach, hasArea, hexHalfWidthAt, hexInner, hexPoints, holeOf, holesOf, nicheCells, outlineSlabs, panelGrid, placeFreeUnit, placeWallUnit, railHeights, savedShape, slopeOf, unitLight, unitParts, unitSpot, wallPieces } from './geometry'
+import { arrange, levelsOf } from '../props/props'
 import { dimensionChain } from './elevation'
 import { fromValues, makeLook, unitFromType, type Library } from './look'
 import { toValues } from '../siteDesignSchema'
@@ -179,7 +179,7 @@ describe('arched tops (task D.10)', () => {
 })
 
 describe('unit preview from a unit type box (task D.12)', () => {
-  const box = { widthMm: '900', heightMm: '2100', depthMm: '450', baseHeightMm: '900', glassHeightMm: '1000', shelfHeights: '400, 800', shape: 'RoundArch' as const, onWall: false, fromFloorMm: '', mirrorBack: false, litShelves: false, topSpotlight: false, drawerCount: 0, deckStyle: 'Flat' as const, deckSteps: 3, deckRiseMm: '60', arm1DepthMm: '600', arm2DepthMm: '600', cornerSide: 'Left' as const }
+  const box = { widthMm: '900', heightMm: '2100', depthMm: '450', baseHeightMm: '900', glassHeightMm: '1000', shelfHeights: '400, 800', shape: 'RoundArch' as const, onWall: false, fromFloorMm: '', mirrorBack: false, litShelves: false, topSpotlight: false, drawerCount: 0, deckStyle: 'Flat' as const, deckSteps: 3, deckRiseMm: '60', arm1DepthMm: '600', arm2DepthMm: '600', cornerSide: 'Left' as const, railGapMm: '0', nichesAcross: 1, nichesDown: 1 }
 
   it('draws the typed sizes, shelves and shape, with no colours picked', () => {
     const u = unitFromType(box)
@@ -302,5 +302,38 @@ describe('holes squeezed to a point (crash while typing a size, 15 Dec 2026)', (
     }
     expect(() => build(true)).toThrow()
     expect(() => build(hasArea(point))).not.toThrow()
+  })
+})
+
+describe('niche panels and Dikko rails (task E.6, same cases as DesignLayoutTests)', () => {
+  const niche = { widthMm: 1200, heightMm: 1200, depthMm: 450, baseHeightMm: 0, glassHeightMm: 1200, shelfHeights: [], boardCount: 0, boardLengthMm: null, boardWidthMm: null, fromFloorMm: 900, nichesAcross: 2, nichesDown: 2 }
+
+  it('frames 2 x 2 openings 60 mm apart, rows are the levels, one prop per opening sits in its middle', () => {
+    expect(nicheCells(niche, 'Front')).toEqual([
+      { x0: -540, x1: -30, y0: 60, y1: 570 }, { x0: 30, x1: 540, y0: 60, y1: 570 },
+      { x0: -540, x1: -30, y0: 630, y1: 1140 }, { x0: 30, x1: 540, y0: 630, y1: 1140 },
+    ])
+    const rows = levelsOf(niche, 'Front')
+    expect(rows.map((l) => [l.shelf, l.y, l.clear])).toEqual([[0, 960, 510], [1, 1530, 510]])
+    expect(arrange(rows[1]!, { lengthMm: 100, widthMm: 100, heightMm: 100 }, 2).map((p) => p.x)).toEqual([-285, 285])
+    const parts = unitParts(niche, 'Front')
+    expect(parts.filter((p) => p.part === 'glass')).toHaveLength(4)
+    expect(parts.filter((p) => p.part === 'light')).toHaveLength(4)
+  })
+
+  it('has no openings on a shaped front, a counter or a single opening', () => {
+    expect(nicheCells({ ...niche, topShape: 'RoundArch' }, 'Front')).toEqual([])
+    expect(nicheCells(niche, 'Box')).toEqual([])
+    expect(nicheCells({ ...niche, nichesAcross: 1, nichesDown: 1 }, 'Front')).toEqual([])
+  })
+
+  it('puts rails every 50 mm from the deck to the top of the glass, only on wall units without openings', () => {
+    const dikko = { ...niche, widthMm: 1490, heightMm: 2225, depthMm: 600, baseHeightMm: 750, nichesAcross: 1, nichesDown: 1, railGapMm: 50 }
+    const rails = railHeights(dikko, 'Front')
+    expect([rails.length, rails[0], rails.at(-1)]).toEqual([23, 800, 1900])
+    expect(unitParts(dikko, 'Front').filter((p) => p.part === 'board')).toHaveLength(23)
+    expect(railHeights(dikko, 'Box')).toEqual([])
+    expect(railHeights({ ...dikko, railGapMm: 0 }, 'Front')).toEqual([])
+    expect(railHeights({ ...dikko, nichesAcross: 2 }, 'Front')).toEqual([])
   })
 })

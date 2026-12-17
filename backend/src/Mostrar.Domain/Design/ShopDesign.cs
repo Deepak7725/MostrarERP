@@ -516,6 +516,20 @@ public class ShopUnit : CompanyEntity
 
     public const int MinDrawerBaseMm = 150;
 
+    /// <summary>Task E.6: Dikko rails 20–300 mm apart (new Dikko boards start at 50); niche panels up to 6 × 6 openings, framed 60 mm.</summary>
+    public const int MinRailGapMm = 20;
+
+    public const int MaxRailGapMm = 300;
+
+    public const int DefaultRailGapMm = 50;
+
+    public const int MaxNiches = 6;
+
+    public const int NicheFrameMm = 60;
+
+    /// <summary>Task E.6: at most this many rails are drawn (a 10 m tall unit at 20 mm).</summary>
+    public const int MaxRails = 500;
+
     /// <summary>Task D.15: a stepped deck has 2 to 4 steps; a tilted or stepped deck rises 20 to 600 mm to the back.</summary>
     public const int MinDeckSteps = 2;
 
@@ -618,6 +632,14 @@ public class ShopUnit : CompanyEntity
     /// <summary>Task D.14: drawers in one row across the base (0 = none).</summary>
     public int DrawerCount { get; private set; }
 
+    /// <summary>Task E.6: a Dikko board's thin rails across the back panel, this many mm apart (0 = none; wall units only).</summary>
+    public int RailGapMm { get; private set; }
+
+    /// <summary>Task E.6: a niche panel's openings across and down, each with its own glass (1 × 1 = one plain opening; flat wall units only).</summary>
+    public int NichesAcross { get; private set; } = 1;
+
+    public int NichesDown { get; private set; } = 1;
+
     /// <summary>Task D.15: flat, tilted or stepped deck; a stepped one has <see cref="DeckSteps"/> steps; the back is <see cref="DeckRiseMm"/> higher.</summary>
     public DeckStyle DeckStyle { get; private set; }
 
@@ -719,6 +741,13 @@ public class ShopUnit : CompanyEntity
     public void SetFittings(bool mirrorBack, bool litShelves, int drawerCount, bool topSpotlight = false) =>
         (MirrorBack, LitShelves, DrawerCount, TopSpotlight) = (mirrorBack, litShelves, DesignRules.Drawers(drawerCount, BaseHeightMm, nameof(drawerCount)), topSpotlight);
 
+    /// <summary>Task E.6 (the service drops them on units that cannot have them).</summary>
+    public void SetRailsAndNiches(int railGapMm, int nichesAcross, int nichesDown)
+    {
+        DesignRules.RailsAndNiches(railGapMm, nichesAcross, nichesDown);
+        (RailGapMm, NichesAcross, NichesDown) = (railGapMm, nichesAcross, nichesDown);
+    }
+
     /// <summary>Hang a wall unit on the wall (task D.11); null = it stands on the floor. Free-standing units always stand.</summary>
     public void SetFromFloor(int? fromFloorMm)
     {
@@ -758,6 +787,7 @@ public class ShopUnit : CompanyEntity
         copy.SetFittings(MirrorBack, LitShelves, DrawerCount, TopSpotlight);
         copy.SetDeck(DeckStyle, DeckSteps, DeckRiseMm);
         copy.SetArms(Arm1DepthMm, Arm2DepthMm, CornerSide);
+        copy.SetRailsAndNiches(RailGapMm, NichesAcross, NichesDown);
         if (shopWallId is { } wallId)
         {
             copy.PlaceOnWall(wallId, FromLeftMm);

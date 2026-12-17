@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { TOP_SHAPES } from '../site-designer/siteDesignsApi'
 import { MATERIALS, parseShelves, SURFACES, THEME_SLOTS, type BackdropPricing, type BackdropSource, type Material, type Surface, type ThemeSlot } from './designLibraryApi'
-import { ARM_TOO_DEEP, CORNER_SIDES, MAX_ARM_MM, MIN_ARM_MM, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS } from '../site-designer/scene/geometry'
+import { ARM_TOO_DEEP, CORNER_SIDES, MAX_ARM_MM, MIN_ARM_MM, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS, MAX_NICHES, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE } from '../site-designer/scene/geometry'
 
 // Form rules of the Design library (task D.1). The server checks the same rules again.
 
@@ -63,6 +63,10 @@ export const unitTypeSchema = z
     arm1DepthMm: armMm,
     arm2DepthMm: armMm,
     cornerSide: z.enum(CORNER_SIDES),
+    /** Task E.6: the Dikko rails and niche openings a new unit starts with. */
+    railGapMm: z.string().trim().refine((s) => /^\d{1,3}$/.test(s) && (Number(s) === 0 || (Number(s) >= MIN_RAIL_GAP_MM && Number(s) <= MAX_RAIL_GAP_MM)), { error: RAIL_GAP_MESSAGE }),
+    nichesAcross: z.number().int().min(1).max(MAX_NICHES),
+    nichesDown: z.number().int().min(1).max(MAX_NICHES),
     isActive: z.boolean(),
   })
   .superRefine((v, ctx) => {

@@ -971,7 +971,7 @@ Press the **eye** button on any row to see it in 3D before you use it. Shapes (c
 
 ![Concept floor in 3D](images/design-13-concept-floor-3d.jpg)
 
-**Drawers, Lit shelves, Mirror back and Top spotlight** at the bottom of the unit type box give the starting values for new units of that type (see chapter 18, *Mirror back, lit shelves, top spotlight and drawers*). Mirror back and Top spotlight show only for wall-type units (glass Front or No glass). Changing them later does not change units already in designs.
+**Dikko rails every** and **Openings across / down** (wall-type units, see chapter 18, *Dikko rails and niche openings*) give the rails and niche openings new units start with. **Drawers, Lit shelves, Mirror back and Top spotlight** at the bottom of the unit type box give the starting values for new units of that type (see chapter 18, *Mirror back, lit shelves, top spotlight and drawers*). Mirror back and Top spotlight show only for wall-type units (glass Front or No glass). Changing them later does not change units already in designs.
 
 ![Drawers, Lit shelves and Mirror back in the unit type box (phone)](images/design-14-unit-type-phone.jpg)
 
@@ -1093,7 +1093,7 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 
 ![The Units tab](images/site-designs-4-units.jpg)
 
-- **Fill wall** (one button per wall) splits the wall into equal units. Pick the **unit type** (it starts with the type chosen beside **Add unit** under that wall), a **name** (for example *Vessels*), the **unit width** and the **pillar** between units (starts at 42 mm). The box shows at once how many units fit and the mm **left over**. Each free stretch between openings (an entrance, a waiting area) is filled on its own. There is no pillar at the ends of a stretch.
+- **Fill wall** (one button per wall) splits the wall into equal units. Pick the **unit type** (it starts with the type you last added to that wall), a **name** (for example *Vessels*), the **unit width** and the **pillar** between units (starts at 42 mm). The box shows at once how many units fit and the mm **left over**. Each free stretch between openings (an entrance, a waiting area) is filled on its own. There is no pillar at the ends of a stretch.
 - Example: wall A of 18,760 mm with 1,490 mm units and 42 mm pillars gives **12 units and 418 mm left over**.
 - The left-over stays on screen under the wall. To use it up, open a unit and make it wider (for example the last one 1,908 mm). When you change a unit's width or pillar, the units after it in the same stretch and at the same height move along with it. Moving a unit (changing its From left) moves only that unit.
 - Tapping **Fill wall** again on a wall that has units says in the box that it **replaces the 12 units now on the wall**. Click **Fill wall** (or press Enter) and the message that follows has **Undo**, which puts the old units back.
@@ -1101,12 +1101,27 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 
 ![Fill wall](images/site-designs-5-fill-wall.jpg)
 
-- **Quick fill** buttons at the top of the Fill wall box fill in the type and width for you: **Full showcase wall** (the *Wall showcase* type), **Niche run** (the *Niche* type) and **Showcases with corner towers** (showcases, plus a *Tower* in each corner with a pillar beside it). The buttons find the types by name; change the type, width or pillar after tapping if you like. A button is greyed out when no unit type of that name is switched on.
+- **Quick fill** buttons at the top of the Fill wall box fill in the type and width for you: **Full showcase wall** (the *Shelf showcase* type), **Niche run** (the *Niches* type) and **Showcases with corner towers** (showcases, plus a *High tower* in each corner with a pillar beside it). The buttons find the types by name; change the type, width or pillar after tapping if you like. A button is greyed out when no unit type of that name is switched on.
 - **A tower in each corner** can also be ticked by hand, with the **Tower type** to use. A corner taken by an opening (for example the entrance) gets no tower. Widening a showcase later moves the units after it along, the corner tower too.
 
 ![Quick fill: showcases with corner towers](images/site-designs-49-fill-presets.jpg)
 
-- **Add unit** (pick the type first) adds one unit after the last one on that wall.
+- **Add a unit with one tap.** Under each wall there is one big button per wall type: **Shelf showcase**, **Dikko board showcase**, **Niches** and **High tower**. Tapping one adds that unit, with Mostrar's usual sizes, after the last unit on that wall. Only unit types that are switched on show (see *Mostrar's main unit types* below).
+
+![One-tap buttons under a wall](images/design-e6-buttons.jpg)
+
+**Mostrar's main unit types** (owner's sketch, 17 Dec 2026). A new company starts with these six, already sized:
+
+| Type | Usual size (W × H × D) | What it is |
+|---|---|---|
+| Shelf showcase | 1490 × 2225 × 600 mm, 2 shelves | A wall showcase with a few shelves |
+| Dikko board showcase | 1490 × 2225 × 600 mm | The same box with thin rails across the back, 50 mm apart, for necks |
+| Niches | 1200 × 1200 × 450 mm, hung 900 mm from the floor | One panel with 2 × 2 openings, each with its own glass and spotlight |
+| Front counter | 2000 × 1050 × 500 mm | A counter with a glass box on top |
+| Drawer unit | 1950 × 900 × 500 mm, 3 drawers | Three 650 mm drawers, made to stand behind the front counter |
+| High tower | 600 × 2400 × 600 mm | Glass all round, on a wall or free-standing |
+
+The older types are **switched off**: they are hidden from the buttons and the unit box, but designs that already use them still open, draw and print. The Owner can switch any type back on in **Design library → Unit types** (tick **Active**).
 
 **Faster unit editing**
 
@@ -1140,7 +1155,7 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 
 ![The unit box in dark mode](images/site-designs-36-unit-preview-dark.jpg)
 - **Codes** are suggested as you add units: the first letter of the unit type (W for Wall showcase, N for Niche, C for Counter…) and the next number. Change or clear them as you like.
-- **Free-standing** units (counters, islands): pick the type and tap **Add free-standing unit**. It starts in the middle of the room. **Drag it on the plan** (it moves in 10 mm steps and turns with its gold handle, see *Moving units by dragging* above), or type **X** and **Y** (mm from the start of the first wall: X along the first wall, Y into the room) and the **Angle**. The turn buttons turn it 15° at a time.
+- **Free-standing** units (counters, islands): tap **Front counter**, **Drawer unit** or **High tower**. A counter or tower starts in the middle of the room. A **Drawer unit** goes straight **behind the last counter you added**, back to back, with its drawers facing the staff side: a front counter with its drawers takes two taps. **Drag it on the plan** (it moves in 10 mm steps and turns with its gold handle, see *Moving units by dragging* above), or type **X** and **Y** (mm from the start of the first wall: X along the first wall, Y into the room) and the **Angle**. The turn buttons turn it 15° at a time.
 - A unit that overlaps another unit, covers an opening (at the same height: a unit hung above a door or window is fine) or runs past the end of its wall gets a **red outline** on the plan and a red line under it. It is only a warning: you can still save.
 - Removing a wall that has units asks first, and removes its units too.
 - **New revision** copies the units as well, with their backdrop and colours.
@@ -1222,6 +1237,17 @@ The **Look** section (on the *Shop* tab when you edit a design) sets how the sho
 ![Top spotlight tick in the unit box (phone, dark mode)](images/design-21-spotlight-tick.jpg)
 
 ![Niches with top spotlights in Walk: lamp, pool on the back panel and the cone, on flat, circle, pill and hexagon niches](images/design-21-spotlights-walk.jpg)
+
+**Dikko rails and niche openings** (wall units only; the unit box and the unit type box):
+
+- **Dikko rails every** (mm; 0 = no rails, else 20 to 300): thin rails across the back panel from the deck up to the top of the glass, for neck displays. A new *Dikko board showcase* starts at 50 mm. Rows and props per row come with the next task (E.7).
+- **Openings across** and **Openings down** (1 to 6 each, flat front only): more than one opening turns the unit into a **niche panel**: a 60 mm frame in the cabinet colour runs round and between the openings, and each opening has its own glass and a small spotlight at its top. A new *Niches* unit starts at 2 × 2. A niche panel has no shelves or rails. Its rows are its levels for props: the bottom row is **Deck**, the next **Shelf 1**, and so on. Place as many props on a row as it has openings and each stands in the middle of an opening.
+
+![Dikko rails every and Openings across / down in the unit box (phone, dark mode)](images/design-e6-unit-box-phone-dark.jpg)
+
+![A niche panel and a Dikko board in 3D](images/design-e6-3d.jpg)
+
+![The same units in the wall front view](images/design-e6-elevation.jpg)
 
 The unit type (Design library → Unit types) gives the starting values; each unit can change them. They show in 3D, Walk, Elevation, the live unit picture and the wall elevation PDF. The 2D plan and the quotation do not change.
 

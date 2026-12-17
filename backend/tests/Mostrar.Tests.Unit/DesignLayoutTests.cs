@@ -130,6 +130,29 @@ public class DesignLayoutTests
     }
 
     [Fact]
+    public void Niche_panels_and_dikko_rails()
+    {
+        // Task E.6: the same cases as the screen's (scene.test.ts): a 2 x 2 niche panel framed 60 mm; one prop per opening sits in its middle.
+        var niche = new UnitShape(1200, 1200, 450, 0, 1200, [], 0, null, null, FromFloorMm: 900, NichesAcross: 2, NichesDown: 2);
+        var cells = NicheCells(niche, GlassStyle.Front);
+        Assert.Equal([new Cell(-540, -30, 60, 570), new Cell(30, 540, 60, 570), new Cell(-540, -30, 630, 1140), new Cell(30, 540, 630, 1140)], cells);
+        var rows = Levels(niche, GlassStyle.Front);
+        Assert.Equal([(0, 960d, 510d), (1, 1530d, 510d)], rows.Select(l => (l.ShelfNo, l.Y, l.Clear)).ToArray());
+        Assert.Equal([-285, 285], Arrange(rows[1], 100, 100, 2).Select(p => p.X).ToArray());
+        Assert.Empty(NicheCells(niche with { Shape = UnitTopShape.RoundArch }, GlassStyle.Front)); // flat wall units only
+        Assert.Empty(NicheCells(niche, GlassStyle.Box));
+        Assert.Empty(NicheCells(niche with { NichesAcross = 1, NichesDown = 1 }, GlassStyle.Front));
+
+        // Rails every 50 mm from the deck to the top of the glass (750 + 1200), none on counters or niche panels.
+        var dikko = new UnitShape(1490, 2225, 600, 750, 1200, [], 0, null, null, RailGapMm: 50);
+        var rails = RailHeights(dikko, GlassStyle.Front);
+        Assert.Equal((23, 800, 1900), (rails.Count, rails[0], rails[^1]));
+        Assert.Empty(RailHeights(dikko, GlassStyle.Box));
+        Assert.Empty(RailHeights(dikko with { RailGapMm = 0 }, GlassStyle.Front));
+        Assert.Empty(RailHeights(dikko with { NichesAcross = 2 }, GlassStyle.Front));
+    }
+
+    [Fact]
     public void Only_free_standing_counters_keep_an_outline()
     {
         Assert.Equal(UnitTopShape.Oval, SavedShape(UnitTopShape.Oval, GlassStyle.Box, freeStanding: true));

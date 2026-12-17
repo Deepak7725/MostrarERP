@@ -48,7 +48,8 @@ public sealed record UnitTypeDto(
     long Id, string Name, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
     IReadOnlyList<int> ShelfHeights, string PlanColour, bool IsActive, int Version, string Glass, string Shape = "Flat", int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
     string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
-    int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false);
+    int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false,
+    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1);
 
 /// <param name="Glass">A <see cref="GlassStyle"/> name; null = Front for a new type, unchanged otherwise.</param>
 /// <param name="Shape">Task D.11: a <see cref="UnitTopShape"/> name a new unit starts with; null = Flat for a new type, unchanged otherwise.</param>
@@ -58,7 +59,8 @@ public sealed record SaveUnitTypeRequest(
     string? Name, int WidthMm, int HeightMm, int DepthMm, int BaseHeightMm, int GlassHeightMm,
     IReadOnlyList<int>? ShelfHeights, string? PlanColour, bool IsActive, int? Version, string? Glass = null, string? Shape = null, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
     string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
-    int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false);
+    int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false,
+    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1);
 
 /// <param name="Source">"Own" or "Reference".</param>
 /// <param name="Pricing">"PerPiece", "PerSqFt" or "LumpSum".</param>
@@ -195,6 +197,9 @@ public sealed class SaveUnitTypeRequestValidator : AbstractValidator<SaveUnitTyp
         RuleFor(x => x.DrawerCount).InclusiveBetween(0, ShopUnit.MaxDrawers).WithMessage(ShopUnitRules.DrawersMessage)
             .Must((x, d) => ShopUnitRules.DrawersFit(d, x.BaseHeightMm)).WithMessage(ShopUnitRules.DrawerBaseMessage);
         RuleFor(x => x.DeckStyle).Must(ShopUnitRules.IsDeckStyle).WithMessage("Choose the deck.");
+        RuleFor(x => x.RailGapMm).Must(g => g == 0 || g is >= ShopUnit.MinRailGapMm and <= ShopUnit.MaxRailGapMm).WithMessage(ShopUnitRules.RailGapMessage); // task E.6
+        RuleFor(x => x.NichesAcross).InclusiveBetween(1, ShopUnit.MaxNiches).WithMessage(ShopUnitRules.NichesMessage);
+        RuleFor(x => x.NichesDown).InclusiveBetween(1, ShopUnit.MaxNiches).WithMessage(ShopUnitRules.NichesMessage);
         RuleFor(x => x.DeckSteps).InclusiveBetween(ShopUnit.MinDeckSteps, ShopUnit.MaxDeckSteps).WithMessage(ShopUnitRules.DeckStepsMessage);
         RuleFor(x => x.DeckRiseMm).InclusiveBetween(ShopUnit.MinDeckRiseMm, ShopUnit.MaxDeckRiseMm).WithMessage(ShopUnitRules.DeckRiseMessage)
             .Must((x, r) => ShopUnitRules.DeckFits(x.DeckStyle, r, x.HeightMm, x.BaseHeightMm)).WithMessage(ShopUnitRules.DeckTopMessage);

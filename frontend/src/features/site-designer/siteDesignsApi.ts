@@ -102,6 +102,10 @@ export interface ShopUnit {
   arm1DepthMm: number
   arm2DepthMm: number
   cornerSide: CornerSide
+  /** Task E.6: Dikko rails this many mm apart (0 = none); niche openings across and down (1 × 1 = one plain opening). Wall units only. */
+  railGapMm: number
+  nichesAcross: number
+  nichesDown: number
 }
 
 export type ShopUnitInput = Omit<ShopUnit, 'id'> & { id: number | null }
@@ -137,6 +141,10 @@ export interface UnitTypeOption {
   arm1DepthMm: number
   arm2DepthMm: number
   cornerSide: CornerSide
+  /** Task E.6: Dikko rails this many mm apart (0 = none); niche openings across and down (1 × 1 = one plain opening). Wall units only. */
+  railGapMm: number
+  nichesAcross: number
+  nichesDown: number
 }
 
 /** Task D.18: a fluted or panelled stretch of a wall, full wall height, in the wall's finish. */

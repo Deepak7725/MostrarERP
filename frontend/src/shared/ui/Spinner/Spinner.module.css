@@ -1,10 +1,23 @@
 .spinner {
   display: inline-flex;
-  animation: spin 0.8s linear infinite;
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+/* The mark's shape cut from the text colour, so it follows light, dark and button colours. */
+.mark {
+  display: inline-block;
+  background-color: currentColor;
+  mask: url('../../../assets/brand/mark-navy.png') center / contain no-repeat;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark {
+    animation-duration: 2.4s;
   }
 }

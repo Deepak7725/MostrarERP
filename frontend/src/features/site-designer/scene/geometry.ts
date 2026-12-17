@@ -156,6 +156,10 @@ export interface SceneUnitShape {
   arm1DepthMm?: number
   arm2DepthMm?: number
   cornerSide?: CornerSide
+  /** Task E.6: Dikko rails this many mm apart (missing or 0 = none); niche openings across and down (missing = 1). */
+  railGapMm?: number
+  nichesAcross?: number
+  nichesDown?: number
 }
 
 /** Task D.17 (same as the server's ShopUnit): an L counter's arms are 150 mm to 10 m deep, starting at 600 mm; arm 2 on the left or right. */
@@ -209,6 +213,49 @@ export const drawersFit = (drawers: number, baseHeightMm: number) => !(drawers >
 /** Gap round each drawer front, and how far a light strip sits under its shelf (mm), as on the PDF. */
 export const DRAWER_GAP = 8
 export const LIGHT_BELOW = 12
+
+/** Task E.6 (same as the server's ShopUnit): Dikko rails 20–300 mm apart (new boards start at 50); niche panels up to 6 × 6 openings, framed 60 mm. */
+export const [MIN_RAIL_GAP_MM, MAX_RAIL_GAP_MM, DEFAULT_RAIL_GAP_MM] = [20, 300, 50]
+export const [MAX_NICHES, NICHE_FRAME] = [6, 60]
+export const RAIL_GAP_MESSAGE = `Enter 0 (no rails) or ${MIN_RAIL_GAP_MM} to ${MAX_RAIL_GAP_MM} mm between rails.`
+const MAX_RAILS = 500
+/** A rail's height and how far it stands off the back panel (mm). */
+const [RAIL_H, RAIL_D] = [10, 16]
+
+/** One niche opening in mm in the unit's frame: x from the centre, y up from the unit's bottom. */
+export interface Cell {
+  x0: number
+  x1: number
+  y0: number
+  y1: number
+}
+
+const clampNiches = (n: number | undefined) => Math.min(MAX_NICHES, Math.max(1, Math.floor(n ?? 1)))
+
+/** Task E.6 (DesignLayout.NicheCells): a flat wall unit's openings, bottom row first, left to right; empty for one opening. */
+export function nicheCells(u: SceneUnitShape, glass: GlassStyle): Cell[] {
+  const [across, down, F] = [clampNiches(u.nichesAcross), clampNiches(u.nichesDown), NICHE_FRAME]
+  const B = Math.min(u.baseHeightMm, u.heightMm)
+  const [cw, ch] = [(u.widthMm - (across + 1) * F) / across, (u.heightMm - B - (down + 1) * F) / down]
+  if (!isWallType(glass) || (u.topShape ?? 'Flat') !== 'Flat' || across * down < 2 || !(cw > 0) || !(ch > 0)) return []
+  return Array.from({ length: down * across }, (_, i) => {
+    const [r, c] = [Math.floor(i / across), i % across]
+    const [x0, y0] = [-u.widthMm / 2 + F + c * (cw + F), B + F + r * (ch + F)]
+    return { x0, x1: x0 + cw, y0, y1: y0 + ch }
+  })
+}
+
+/** Task E.6 (DesignLayout.RailHeights): Dikko rails every railGapMm above the deck up to the top of the opening; none on niches or hexagons. */
+export function railHeights(u: SceneUnitShape, glass: GlassStyle): number[] {
+  const gap = u.railGapMm ?? 0
+  const B = Math.min(u.baseHeightMm, u.heightMm)
+  const G = Math.max(0, Math.min(u.glassHeightMm, u.heightMm - B))
+  if (!isWallType(glass) || u.topShape === 'Hexagon' || gap < MIN_RAIL_GAP_MM || nicheCells(u, glass).length > 0) return []
+  const top = (G > 0 ? B + G : u.heightMm - PANEL) - SHELF
+  const out: number[] = []
+  for (let k = 1; k <= MAX_RAILS && B + k * gap < top; k++) out.push(B + k * gap)
+  return out
+}
 
 /** Panel thickness (sides, back, top) and glass thickness, in mm. */
 export const PANEL = 18
@@ -282,7 +329,23 @@ export function unitParts(u: SceneUnitShape, glass: GlassStyle): PartBox[] {
     box('cabinet', W / 2 - PANEL / 2, (B + H) / 2, PANEL / 2, PANEL, H - B, D - PANEL)
     if (G > 0 && H - glassTop > PANEL) box('cabinet', 0, (glassTop + H) / 2, PANEL / 2, W - 2 * PANEL, H - glassTop, D - PANEL)
     else box('cabinet', 0, H - PANEL / 2, PANEL / 2, W - 2 * PANEL, PANEL, D - PANEL)
-    if (G > 0 && glass === 'Front') box('glass', 0, B + G / 2, D / 2 - GLASS / 2, W - 2 * PANEL, G, GLASS)
+    const cells = nicheCells(u, glass)
+    if (G > 0 && glass === 'Front' && !cells.length) box('glass', 0, B + G / 2, D / 2 - GLASS / 2, W - 2 * PANEL, G, GLASS)
+    // Task E.6: a niche panel: a 60 mm frame round and between the openings, each with its glass and a spotlight puck at its top.
+    if (cells.length) {
+      const across = clampNiches(u.nichesAcross)
+      const xs = [...cells.slice(0, across).map((c) => c.x0 - NICHE_FRAME / 2), W / 2 - NICHE_FRAME / 2]
+      const ys = [...cells.filter((_, i) => i % across === 0).map((c) => c.y0 - NICHE_FRAME / 2), H - NICHE_FRAME / 2]
+      for (const x of xs) box('cabinet', x, (B + H) / 2, PANEL / 2, NICHE_FRAME, H - B, D - PANEL)
+      for (const y of ys) box('cabinet', 0, y, PANEL / 2, W, NICHE_FRAME, D - PANEL)
+      for (const c of cells) {
+        const [cx, cw, ch] = [(c.x0 + c.x1) / 2, c.x1 - c.x0, c.y1 - c.y0]
+        if (G > 0) box('glass', cx, (c.y0 + c.y1) / 2, D / 2 - GLASS / 2, cw, ch, GLASS)
+        box('light', cx, c.y1 - 3, 0, Math.min(80, cw / 2), 6, Math.min(80, D / 3))
+      }
+    }
+    // Task E.6: Dikko rails across the back panel.
+    for (const y of railHeights(u, glass)) box('board', 0, y, -D / 2 + PANEL + RAIL_D / 2, W - 2 * PANEL, RAIL_H, RAIL_D)
   } else if (G > 0) {
     box('glass', 0, B + G / 2, D / 2 - GLASS / 2, W, G, GLASS)
     box('glass', 0, B + G / 2, -D / 2 + GLASS / 2, W, G, GLASS)
@@ -294,7 +357,7 @@ export function unitParts(u: SceneUnitShape, glass: GlassStyle): PartBox[] {
 
   const inner = wallType ? W - 2 * PANEL : W - 2 * GLASS
   const [shelfZ, shelfD] = [wallType ? PANEL / 2 : 0, D - (wallType ? PANEL : 2 * GLASS) - 40]
-  for (const h of u.shelfHeights) {
+  for (const h of nicheCells(u, glass).length ? [] : u.shelfHeights) {
     if (h > 0 && B + h < H) {
       box('shelf', 0, B + h, shelfZ, inner - 4, SHELF, shelfD)
       // Task D.14: a warm-white strip along the shelf's front edge (seen from above and below).

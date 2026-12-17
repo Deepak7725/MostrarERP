@@ -8,7 +8,7 @@ import {
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { dimensionChain } from './elevation'
 import {
-  archOf, archPaths, DRAWER_GAP, drawersFit, hexHalfWidthAt, hexInner, hexPoints, holeOf, innerWidth, isWallType, LIGHT_BELOW, MAX_DRAWERS, openingOf, outlinePath, PANEL,
+  archOf, archPaths, nicheCells, railHeights, DRAWER_GAP, drawersFit, hexHalfWidthAt, hexInner, hexPoints, holeOf, innerWidth, isWallType, LIGHT_BELOW, MAX_DRAWERS, openingOf, outlinePath, PANEL,
 } from './geometry'
 import type { Library, SceneUnit, SceneWall } from './look'
 import styles from './ElevationView.module.css'
@@ -101,6 +101,23 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
             <line className={styles.handle} x1={u.fromLeftMm + i * fw + (fw - hw) / 2} x2={u.fromLeftMm + i * fw + (fw + hw) / 2} y1={yu(hy)} y2={yu(hy)} />
           </g>
         ))}
+      </>
+    )
+  }
+  // Task E.6: Dikko rails across the back; a niche panel's frame filled round its openings, glass in each (as on the PDF).
+  const faceLines = (u: SceneUnit, yu: (up: number) => number) => {
+    const glass = glassOf(u)
+    const centre = u.fromLeftMm + u.widthMm / 2
+    const cells = nicheCells(u, glass)
+    const box = (x0: number, x1: number, y0: number, y1: number) => `M${x0},${yu(y0)} L${x1},${yu(y0)} L${x1},${yu(y1)} L${x0},${yu(y1)} Z`
+    return (
+      <>
+        {railHeights(u, glass).map((y) => <line key={`r${y}`} className={styles.drawer} x1={u.fromLeftMm + PANEL} x2={u.fromLeftMm + u.widthMm - PANEL} y1={yu(y)} y2={yu(y)} />)}
+        {cells.length > 0 && (
+          <path className={styles.archCorners} fillRule="evenodd"
+            d={[box(u.fromLeftMm, u.fromLeftMm + u.widthMm, u.baseHeightMm, u.heightMm), ...cells.map((c) => box(centre + c.x0, centre + c.x1, c.y0, c.y1))].join(' ')} />
+        )}
+        {u.glassHeightMm > 0 && cells.map((c, i) => <rect key={`n${i}`} className={styles.glass} x={centre + c.x0} y={yu(c.y1)} width={c.x1 - c.x0} height={c.y1 - c.y0} />)}
       </>
     )
   }
@@ -273,7 +290,7 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
                 ? <path className={styles.unit} d={outlinePath(hexPoints(u.widthMm / 2, 0, u.heightMm), centre, yu)} onPointerDown={() => setPiece(null)} />
                 : <rect className={styles.unit} x={u.fromLeftMm} y={yu(u.heightMm)} width={u.widthMm} height={u.heightMm} onPointerDown={() => setPiece(null)} />}
               {u.baseHeightMm > 0 && !hexagon && <line className={styles.base} x1={u.fromLeftMm} x2={end} y1={yu(u.baseHeightMm)} y2={yu(u.baseHeightMm)} />}
-              {u.glassHeightMm > 0 && !hexagon && (
+              {u.glassHeightMm > 0 && !hexagon && !nicheCells(u, glassOf(u)).length && (
                 <rect className={styles.glass} x={u.fromLeftMm + fs * 0.3} y={yu(u.baseHeightMm + u.glassHeightMm)} width={Math.max(0, u.widthMm - fs * 0.6)} height={u.glassHeightMm} />
               )}
               {mirrorMark(u, yu)}
@@ -281,6 +298,7 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
                 <line key={h} className={styles.shelf} x1={centre - shelfHalf(u.baseHeightMm + h)} x2={centre + shelfHalf(u.baseHeightMm + h)} y1={yu(u.baseHeightMm + h)} y2={yu(u.baseHeightMm + h)} />
               ))}
               {fittingLines(u, yu)}
+              {faceLines(u, yu)}
               {archLines(u, yu)}
               <text className={styles.label} x={u.fromLeftMm + u.widthMm / 2} y={yu(u.heightMm) - fs * 0.5} textAnchor="middle" textLength={label.length * fs * 0.55 > u.widthMm ? u.widthMm * 0.95 : undefined} lengthAdjust="spacingAndGlyphs">
                 {label}

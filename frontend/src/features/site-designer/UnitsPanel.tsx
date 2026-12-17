@@ -1,4 +1,4 @@
-import { ArmFields, DeckFields, FittingFields } from './FittingFields'
+import { ArmFields, DeckFields, FaceFields, FittingFields } from './FittingFields'
 import { useEffect, useRef, useState } from 'react'
 import { useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form'
 import { Copy, CopyPlus, Pencil, Plus, RotateCcw, RotateCw, Rows3, Trash2 } from 'lucide-react'
@@ -6,7 +6,7 @@ import { Button, Checkbox, Dialog, Field, Input, NumberInput, Select, useToast, 
 import { mm, tracePlan } from './plan/plan'
 import { LengthField, LengthInput, ShelfField } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
-import { codeLetter, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, freeStretches, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, type UnitBefore } from './plan/units'
+import { behind, codeLetter, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, freeStretches, freeTypes, isCounter, isDrawerUnit, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, wallTypes, type UnitBefore } from './plan/units'
 import { shapeChoices, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
 import { hasOutline, isWallType } from './scene/geometry'
@@ -49,17 +49,17 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
   const free = useFieldArray({ control: form.control, name: 'freeUnits', keyName: 'key' })
   const freeValues = useWatch({ control: form.control, name: 'freeUnits' }) ?? []
   const active = unitTypes.filter((t) => t.isActive)
-  const [freeType, setFreeType] = useState(() => String((active.find((t) => /counter/i.test(t.name)) ?? active[0])?.id ?? ''))
   const freeEditing = editing?.wall === -1 ? editing.index : null
   const toast = useToast()
 
   const usedCodes = () => [...form.getValues('walls').flatMap((w) => w.units.map((u) => u.code)), ...form.getValues('freeUnits').map((u) => u.code)]
-  const addFree = () => {
-    const type = active.find((t) => String(t.id) === freeType)
-    if (!type) return
-    // A new counter starts in the middle of the room's outline; drag it into place.
+  const addFree = (type: UnitTypeOption) => {
+    // Task E.6: a drawer unit goes flush behind the last counter, facing the staff side; anything else starts in the middle
+    // of the room's outline. Drag it into place.
+    const counter = isDrawerUnit(type) ? [...freeValues].reverse().find((u) => isCounter(unitTypes.find((t) => t.id === Number(u.unitTypeId)))) : undefined
     const xs = walls.length ? centreOf(walls) : { x: 2000, y: 2000 }
-    free.append(newUnit(type, nextCode(codeLetter(type.name), usedCodes()), { xMm: xs.x, yMm: xs.y }))
+    const place = counter ? behind(numeric(counter), type.depthMm) : { xMm: xs.x, yMm: xs.y }
+    free.append(newUnit(type, nextCode(codeLetter(type.name), usedCodes()), place))
   }
 
   const letterOf = (u: UnitValues) => codeLetter(unitTypes.find((t) => t.id === Number(u.unitTypeId))?.name ?? 'U')
@@ -118,7 +118,7 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
             })}
           </ul>
         )}
-        <AddUnit types={active} value={freeType} onChange={setFreeType} onAdd={addFree} label="Add free-standing unit" />
+        <AddButtons types={freeTypes(active)} onAdd={addFree} label="Add free-standing" />
       </section>
       {freeEditing !== null && freeValues[freeEditing] && (
         <UnitDialog form={form} path={`freeUnits.${freeEditing}`} unitTypes={unitTypes} library={library} free onClose={() => onEditing(null)} />
@@ -167,9 +167,8 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
     })
   }
 
-  const add = () => {
-    const type = active.find((t) => String(t.id) === addType)
-    if (!type) return
+  const add = (type: UnitTypeOption) => {
+    setAddType(String(type.id))
     const last = values[values.length - 1]
     const from = last ? last.fromLeftMm + last.widthMm + last.pillarAfterMm : (freeStretches(length, openings)[0]?.start ?? 0)
     units.append(newUnit(type, nextCode(codeLetter(type.name), usedCodes()), { fromLeftMm: from }))
@@ -241,7 +240,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
           {l.mm >= 0 ? `${mm(l.mm)} left over` : `the units run over by ${mm(-l.mm)}`}
         </p>
       ))}
-      <AddUnit types={active} value={addType} onChange={setAddType} onAdd={add} label="Add unit" />
+      <AddButtons types={wallTypes(active)} onAdd={add} label={`Add to ${wallName}`} />
       {filling && (
         <FillDialog
           wallName={wallName}
@@ -314,7 +313,7 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
   const lengthUnit = useLengthUnit()
   // Task E.4 wall presets find their unit type by name (the defaults are Wall showcase, Niche, Tower); the boxes stay changeable.
   const byName = (re: RegExp) => unitTypes.find((t) => re.test(t.name))
-  const showcase = byName(/showcase/i) ?? byName(/wall/i)
+  const showcase = byName(/(shelf|wall) showcase/i) ?? byName(/showcase/i) ?? byName(/wall/i) // task E.6: not the Dikko board
   const niche = byName(/niche/i)
   const firstTower = byName(/tower/i) ?? unitTypes.find((t) => t.glass === 'AllRound')
   const first = unitTypes.find((t) => String(t.id) === picked) ?? showcase ?? unitTypes[0]
@@ -558,6 +557,15 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
             lit={form.register(`${p}.litShelves`)}
             spotlight={wallType ? form.register(`${p}.topSpotlight`) : null}
           />
+          {wallType && unit?.topShape !== 'Hexagon' && (
+            <FaceFields
+              rails={<LengthField form={form} name={`${p}.railGapMm`} label="Dikko rails every" hint="0 = no rails" error={errors?.railGapMm?.message} />}
+              across={form.register(`${p}.nichesAcross`, num)}
+              down={form.register(`${p}.nichesDown`, num)}
+              error={errors?.nichesAcross?.message ?? errors?.nichesDown?.message}
+              flat={(unit?.topShape ?? 'Flat') === 'Flat'}
+            />
+          )}
           {!(unit?.topShape === 'Hexagon' && wallType) && !outline && (
             <DeckFields
               style={form.register(`${p}.deckStyle`)}
@@ -602,19 +610,16 @@ function UnitProblems({ warnings, hasError }: { warnings: string[]; hasError: bo
   )
 }
 
-function AddUnit({ types, value, onChange, onAdd, label }: {
-  types: UnitTypeOption[]
-  value: string
-  onChange: (value: string) => void
-  onAdd: () => void
-  label: string
-}) {
+/**
+ * Task E.6: one tap adds a unit: a big button per switched-on type that fits here (Mostrar's main types; switched-off types
+ * stay hidden, old designs still draw them).
+ */
+function AddButtons({ types, onAdd, label }: { types: UnitTypeOption[]; onAdd: (type: UnitTypeOption) => void; label: string }) {
   return (
-    <div className={styles.addUnit}>
-      <Select aria-label={`${label}: unit type`} value={value} onChange={(e) => onChange(e.target.value)}>
-        {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-      </Select>
-      <Button variant="ghost" size="sm" icon={<Plus />} onClick={onAdd} disabled={!value}>{label}</Button>
+    <div className={styles.addUnit} role="group" aria-label={label}>
+      {types.map((t) => (
+        <Button key={t.id} variant="secondary" icon={<Plus />} onClick={() => onAdd(t)}>{t.name}</Button>
+      ))}
     </div>
   )
 }

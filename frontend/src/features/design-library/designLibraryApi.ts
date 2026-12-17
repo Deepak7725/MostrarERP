@@ -90,6 +90,10 @@ export interface UnitType {
   arm1DepthMm: number
   arm2DepthMm: number
   cornerSide: CornerSide
+  /** Task E.6: Dikko rails this many mm apart (0 = none); niche openings across and down (1 × 1 = one plain opening). Wall units only. */
+  railGapMm: number
+  nichesAcross: number
+  nichesDown: number
 }
 
 export interface Backdrop {

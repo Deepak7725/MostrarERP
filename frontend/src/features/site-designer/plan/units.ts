@@ -403,3 +403,20 @@ export const turn = (degrees: number, by: number) => (((Math.round(degrees) + by
 /** Dragging on the plan moves in steps of this many mm. */
 export const DRAG_STEP_MM = 10
 export const snap = (value: number) => Math.round(value / DRAG_STEP_MM) * DRAG_STEP_MM
+
+type TypeKind = { name: string; glass: GlassStyle; glassHeightMm: number; drawerCount: number }
+
+/** Task E.6: a drawer unit is a no-glass counter-type with drawers; a counter is any other glass-box type. */
+export const isDrawerUnit = (t: TypeKind | undefined) => !!t && t.glass === 'Box' && t.glassHeightMm === 0 && t.drawerCount > 0
+export const isCounter = (t: TypeKind | undefined) => !!t && t.glass === 'Box' && !isDrawerUnit(t)
+
+/** Task E.6: the Add buttons: wall units (front glass, none, towers) on a wall; counters and towers free-standing. */
+export const wallTypes = <T extends TypeKind>(types: T[]) => types.filter((t) => t.glass !== 'Box')
+export const freeTypes = <T extends TypeKind>(types: T[]) => types.filter((t) => t.glass === 'Box' || t.glass === 'AllRound')
+
+/** Task E.6: where a unit `depthMm` deep stands flush behind a counter (its back to the counter's back, facing the other way). */
+export function behind(counter: { xMm: number; yMm: number; depthMm: number; rotationDegrees: number }, depthMm: number) {
+  const r = (counter.rotationDegrees * Math.PI) / 180
+  const d = (counter.depthMm + depthMm) / 2
+  return { xMm: Math.round(counter.xMm + Math.sin(r) * d), yMm: Math.round(counter.yMm - Math.cos(r) * d), rotationDegrees: (counter.rotationDegrees + 180) % 360 }
+}

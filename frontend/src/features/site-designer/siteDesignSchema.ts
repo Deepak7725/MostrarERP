@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ARM_TOO_DEEP, CORNER_SIDES, DEFAULT_ARM_MM, MAX_ARM_MM, MIN_ARM_MM, DECK_BOARDS_MESSAGE, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS, savedShape } from './scene/geometry'
+import { ARM_TOO_DEEP, CORNER_SIDES, DEFAULT_ARM_MM, MAX_ARM_MM, MIN_ARM_MM, DECK_BOARDS_MESSAGE, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS, MAX_NICHES, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE, savedShape } from './scene/geometry'
 import { OPENING_TYPES, PANEL_STYLES, TOP_SHAPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
 
 // The shop design editor (task D.2). Sizes are whole mm; the server checks again (and checks that openings fit their
@@ -80,6 +80,11 @@ const unitSchema = z
     arm1DepthMm: whole('arm depth', MIN_ARM_MM, MAX_ARM_MM),
     arm2DepthMm: whole('arm depth', MIN_ARM_MM, MAX_ARM_MM),
     cornerSide: z.enum(CORNER_SIDES),
+    /** Task E.6: Dikko rails (0 = none) and niche openings. */
+    railGapMm: z.number({ error: 'Enter the gap in mm (0 for none).' }).int({ error: 'Whole mm only.' })
+      .refine((g) => g === 0 || (g >= MIN_RAIL_GAP_MM && g <= MAX_RAIL_GAP_MM), { error: RAIL_GAP_MESSAGE }),
+    nichesAcross: whole('openings across', 1, MAX_NICHES),
+    nichesDown: whole('openings down', 1, MAX_NICHES),
   })
   .superRefine((u, ctx) => {
     if (u.onWall && u.fromFloorMm === null) ctx.addIssue({ code: 'custom', path: ['fromFloorMm'], message: 'Enter the mm above the floor.' })
@@ -159,9 +164,9 @@ export const NO_FINISHES = { backdropId: null, cabinetColourId: null, shelfColou
 export const DEFAULT_WALL_THICKNESS_MM = 230
 
 /** A new unit with the unit type's starting sizes (task D.16: a counter's outline only when free-standing; a round one as deep as wide). */
-export const newUnit = (type: UnitTypeOption, code: string, place: Partial<Pick<UnitValues, 'fromLeftMm' | 'widthMm' | 'pillarAfterMm' | 'xMm' | 'yMm' | 'name'>> = {}): UnitValues => newUnitShaped(type, code, place, savedShape(type.shape ?? 'Flat', type.glass, 'xMm' in place))
+export const newUnit = (type: UnitTypeOption, code: string, place: Partial<Pick<UnitValues, 'fromLeftMm' | 'widthMm' | 'pillarAfterMm' | 'xMm' | 'yMm' | 'rotationDegrees' | 'name'>> = {}): UnitValues => newUnitShaped(type, code, place, savedShape(type.shape ?? 'Flat', type.glass, 'xMm' in place))
 
-const newUnitShaped = (type: UnitTypeOption, code: string, place: Partial<Pick<UnitValues, 'fromLeftMm' | 'widthMm' | 'pillarAfterMm' | 'xMm' | 'yMm' | 'name'>>, topShape: UnitValues['topShape']): UnitValues => ({
+const newUnitShaped = (type: UnitTypeOption, code: string, place: Partial<Pick<UnitValues, 'fromLeftMm' | 'widthMm' | 'pillarAfterMm' | 'xMm' | 'yMm' | 'rotationDegrees' | 'name'>>, topShape: UnitValues['topShape']): UnitValues => ({
   id: null,
   unitTypeId: type.id,
   name: type.name,
@@ -195,6 +200,9 @@ const newUnitShaped = (type: UnitTypeOption, code: string, place: Partial<Pick<U
   arm1DepthMm: type.arm1DepthMm ?? DEFAULT_ARM_MM,
   arm2DepthMm: type.arm2DepthMm ?? DEFAULT_ARM_MM,
   cornerSide: type.cornerSide ?? 'Left',
+  railGapMm: type.railGapMm ?? 0,
+  nichesAcross: type.nichesAcross ?? 1,
+  nichesDown: type.nichesDown ?? 1,
   ...place,
 })
 

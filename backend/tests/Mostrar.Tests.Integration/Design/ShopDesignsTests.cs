@@ -207,8 +207,8 @@ public class ShopDesignsTests(DatabasesFixture databases)
         using var sales = await SignInAsync(api, company.Salesperson);
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var types = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!.UnitTypes;
-        var showcase = types.Single(t => t.Name == "Wall showcase");
-        var counter = types.Single(t => t.Name == "Counter");
+        var showcase = types.Single(t => t.Name == "Shelf showcase");
+        var counter = types.Single(t => t.Name == "Front counter");
 
         // Fill wall (done by the screen): 12 × 1490 with a 42 mm pillar between them, none after the last.
         var wallUnits = Enumerable.Range(0, 12)
@@ -259,6 +259,22 @@ public class ShopDesignsTests(DatabasesFixture databases)
             Save(created) with { FreeUnits = [Save(created).FreeUnits![0] with { DrawerCount = 7 }] }), "freeUnits[0].drawerCount");
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
             Save(created) with { FreeUnits = [Save(created).FreeUnits![0] with { BaseHeightMm = 100 }] }), "freeUnits[0].drawerCount");
+
+        // Task E.6: Dikko rails and niche openings are kept on wall units, dropped on counters; rails 0 or 20-300 mm, openings 1-6.
+        var faced = Save(created).Walls.ToList();
+        faced[0] = faced[0] with { Units = [.. faced[0].Units!.Select((u, i) => i switch { 0 => u with { RailGapMm = 60 }, 1 => u with { NichesAcross = 3, NichesDown = 2 }, _ => u })] };
+        saved = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}",
+            Save(created) with { Walls = faced, FreeUnits = [Save(created).FreeUnits![0] with { RailGapMm = 50, NichesAcross = 2 }] });
+        Assert.Equal((60, 1, 1), (saved.Walls[0].Units[0].RailGapMm, saved.Walls[0].Units[0].NichesAcross, saved.Walls[0].Units[0].NichesDown));
+        Assert.Equal((0, 3, 2), (saved.Walls[0].Units[1].RailGapMm, saved.Walls[0].Units[1].NichesAcross, saved.Walls[0].Units[1].NichesDown));
+        Assert.Equal((0, 1, 1), (saved.FreeUnits[0].RailGapMm, saved.FreeUnits[0].NichesAcross, saved.FreeUnits[0].NichesDown));
+        created = saved;
+        var badRails = Save(created).Walls.ToList();
+        badRails[0] = badRails[0] with { Units = [.. badRails[0].Units!.Select((u, i) => i == 0 ? u with { RailGapMm = 10 } : u)] };
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { Walls = badRails }), "walls[0].units[0].railGapMm");
+        var badNiches = Save(created).Walls.ToList();
+        badNiches[0] = badNiches[0] with { Units = [.. badNiches[0].Units!.Select((u, i) => i == 1 ? u with { NichesDown = 7 } : u)] };
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { Walls = badNiches }), "walls[0].units[1].nichesDown");
 
         // Task D.15: a stepped wall unit and a tilted counter are kept; steps 2-4; the rise stays below the top; a stepped deck takes no boards.
         var decked = Save(created).Walls.ToList();
@@ -386,9 +402,9 @@ public class ShopDesignsTests(DatabasesFixture databases)
         using var sales = await SignInAsync(api, company.Salesperson);
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
-        Assert.Equal(("Front", "Box", "AllRound", "None"), (
-            options.UnitTypes.Single(t => t.Name == "Wall showcase").Glass, options.UnitTypes.Single(t => t.Name == "Counter").Glass,
-            options.UnitTypes.Single(t => t.Name == "Tower").Glass, options.UnitTypes.Single(t => t.Name == "Other").Glass));
+        Assert.Equal(("Front", "Box", "AllRound", "Box"), (
+            options.UnitTypes.Single(t => t.Name == "Shelf showcase").Glass, options.UnitTypes.Single(t => t.Name == "Front counter").Glass,
+            options.UnitTypes.Single(t => t.Name == "High tower").Glass, options.UnitTypes.Single(t => t.Name == "Drawer unit").Glass));
         long ColourFor(string surface) => options.Colours.First(c => c.IsActive && c.UsedFor.Contains(surface)).Id;
         var floor = ColourFor("Floor");
         var wall = ColourFor("Wall");
@@ -396,7 +412,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var board = ColourFor("Board");
         var notForFloor = options.Colours.First(c => !c.UsedFor.Contains("Floor")).Id;
         var theme = await SendAsync<DesignThemeDto>(owner, HttpMethod.Post, "/api/design/themes", new SaveDesignThemeRequest("Gold and beige", null, null, true, null));
-        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
+        var showcase = options.UnitTypes.Single(t => t.Name == "Shelf showcase");
 
         var request = new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null,
             [Wall(null, "A", 6000) with { Units = [Unit(showcase, "W1", 1490, 0) with { CabinetColourId = cabinet, BoardColourId = board }], ColourId = wall }, Wall(null, "B", 4000), Wall(null, "C", 6000)],
@@ -506,7 +522,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
         Assert.Contains(options.Props, p => p.Id == propId && p.DefaultPerUnit == 24);
         Assert.Contains(options.PropTypes, t => t.Name == "Necklace");
-        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
+        var showcase = options.UnitTypes.Single(t => t.Name == "Shelf showcase");
         var body = options.Colours.First(c => c.IsActive && c.UsedFor.Contains("Prop")).Id;
 
         // W5: 72 busts on shelf 1 (Auto), one piece swapped to the other prop (Manual), 2 on a board.
@@ -612,7 +628,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         using var sales = await SignInAsync(api, company.Salesperson);
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
-        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
+        var showcase = options.UnitTypes.Single(t => t.Name == "Shelf showcase");
         var beige = options.Colours.First(c => c.IsActive && c.UsedFor.Contains("Prop"));
 
         // W5: 72 beige busts, 1 small bust, 2 plain busts on the board, a per-sq-ft backdrop. W6: 24 beige busts.
@@ -766,8 +782,8 @@ public class ShopDesignsTests(DatabasesFixture databases)
         using var accounts = await SignInAsync(api, company.Accounts);
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
-        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
-        var counter = options.UnitTypes.Single(t => t.Name == "Counter");
+        var showcase = options.UnitTypes.Single(t => t.Name == "Shelf showcase");
+        var counter = options.UnitTypes.Single(t => t.Name == "Front counter");
         string[] sections = ["VESSELS", "VESSELS", "KOLUSU", "KOLUSU", "SILVER", "IVANA", "IVANA", "GIFT", "RING", "RING", "CASH COUNTER", "CASH COUNTER"];
         var wallA = Enumerable.Range(0, 12).Select(i => Unit(showcase, $"W{i + 1}", 1490, i < 11 ? 42 : 0) with
         {
@@ -872,7 +888,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var unused = await AddBackdropAsync(sales, "Fluted beige", "Own");
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
-        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
+        var showcase = options.UnitTypes.Single(t => t.Name == "Shelf showcase");
         var w1 = Unit(showcase, "W1", 1490, 0) with { BackdropId = used.Id, Placements = [new SaveShopPlacementRequest(null, propId, 1, 0, 18)] };
         var design = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs",
             new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, "Owner gives 10% off if pushed",
@@ -979,7 +995,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
             u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId,
             [.. u.Placements.Select(p => new SaveShopPlacementRequest(p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions, p.BodyColourId, p.MetalColourId))],
             u.TopShape) with { MirrorBack = u.MirrorBack, LitShelves = u.LitShelves, DrawerCount = u.DrawerCount, TopSpotlight = u.TopSpotlight, DeckStyle = u.DeckStyle, DeckSteps = u.DeckSteps, DeckRiseMm = u.DeckRiseMm,
-                Arm1DepthMm = u.Arm1DepthMm, Arm2DepthMm = u.Arm2DepthMm, CornerSide = u.CornerSide };
+                Arm1DepthMm = u.Arm1DepthMm, Arm2DepthMm = u.Arm2DepthMm, CornerSide = u.CornerSide, RailGapMm = u.RailGapMm, NichesAcross = u.NichesAcross, NichesDown = u.NichesDown };
 
     private static SaveShopWallRequest Wall(long? id, string name, int length, params SaveShopOpeningRequest[] openings) =>
         new(id, name, length, 3000, 90, openings);

@@ -134,7 +134,7 @@ All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the 
 |---|---|
 | Name\* | Free text: Vessels, Kolusu, Bridal section… |
 | Code | Optional. The app suggests W1 / N1 / C1… |
-| Unit type\* | From Settings: Wall showcase, Niche, Counter, Island, Tower, Other |
+| Unit type\* | From the Design library. *Decided 17 Dec 2026 (task E.6, owner's sketch):* Mostrar's six main types are the one-tap Add buttons: Shelf showcase (1490 × 2225 × 600), Dikko board showcase (same box, **Dikko rails** every 50 mm across the back; 0 or 20–300 mm), Niches (1200 × 1200 × 450, hung at 900, **openings across × down** 1–6 each, start 2 × 2, 60 mm frame, glass and a spotlight puck in each; flat wall units only; rows are the prop levels), Front counter (2000 × 1050 × 500, 150 glass), Drawer unit (1950 × 900 × 500, base 850, 3 drawers; placed flush behind the last counter, facing the staff), High tower (600 × 2400 × 600). Sizes in cm on the sketch. Older types are switched off (kept for old designs; the Owner switches them on again in the library). Wall sections show wall types and towers, Free-standing shows glass-box types and towers. |
 | Placement\* | **On a wall** (wall + from-left) **or** **free-standing** (x, y, rotation on the floor plan) |
 | Width\*, Height\*, Depth\* | Starting values come from the unit type |
 | Base height, Glass height, Shelf heights | The 3D view uses these. Shelf heights are a list measured from the base. |

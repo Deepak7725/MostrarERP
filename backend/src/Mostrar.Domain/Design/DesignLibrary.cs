@@ -52,6 +52,20 @@ internal static partial class DesignRules
         value < min || value > MaxMm ? throw new ArgumentException($"Enter {min} to {MaxMm:N0} mm.", paramName) : value;
 
     /// <summary>Task D.11: a hanging unit's height above the floor, up to the tallest wall; null = stands on the floor.</summary>
+    /// <summary>Task E.6: Dikko rails 0 (none) or 20–300 mm apart; niche openings 1–6 across and down (1 × 1 = one plain opening).</summary>
+    public static void RailsAndNiches(int railGapMm, int nichesAcross, int nichesDown)
+    {
+        if (railGapMm != 0 && railGapMm is < ShopUnit.MinRailGapMm or > ShopUnit.MaxRailGapMm)
+        {
+            throw new ArgumentException($"Enter 0 (no rails) or {ShopUnit.MinRailGapMm} to {ShopUnit.MaxRailGapMm} mm between rails.", nameof(railGapMm));
+        }
+
+        if (nichesAcross is < 1 or > ShopUnit.MaxNiches || nichesDown is < 1 or > ShopUnit.MaxNiches)
+        {
+            throw new ArgumentException($"Enter 1 to {ShopUnit.MaxNiches} openings across and down.", nichesAcross is < 1 or > ShopUnit.MaxNiches ? nameof(nichesAcross) : nameof(nichesDown));
+        }
+    }
+
     public static int? FromFloor(int? value, string paramName) =>
         value is null or (>= 1 and <= ShopWall.MaxHeightMm)
             ? value
@@ -387,6 +401,13 @@ public class UnitType : CompanyEntity
 
     public CornerSide CornerSide { get; private set; }
 
+    /// <summary>Task E.6: new units start with Dikko rails this far apart (0 = none) and this many niche openings.</summary>
+    public int RailGapMm { get; private set; }
+
+    public int NichesAcross { get; private set; } = 1;
+
+    public int NichesDown { get; private set; } = 1;
+
     public bool IsActive { get; private set; } = true;
 
     private UnitType()
@@ -442,6 +463,13 @@ public class UnitType : CompanyEntity
     {
         DesignRules.Arms(Shape, arm1DepthMm, arm2DepthMm, side, WidthMm, DepthMm);
         (Arm1DepthMm, Arm2DepthMm, CornerSide) = (arm1DepthMm, arm2DepthMm, side);
+    }
+
+    /// <summary>Task E.6.</summary>
+    public void SetRailsAndNiches(int railGapMm, int nichesAcross, int nichesDown)
+    {
+        DesignRules.RailsAndNiches(railGapMm, nichesAcross, nichesDown);
+        (RailGapMm, NichesAcross, NichesDown) = (railGapMm, nichesAcross, nichesDown);
     }
 
     public void SetActive(bool isActive) => IsActive = isActive;

@@ -13,7 +13,7 @@ import { LibraryCard, SaveDialog, StatusBadge, Swatch } from './LibraryParts'
 import { useLibraryRights } from './libraryRights'
 import { shapeChoices, shapeName } from '../site-designer/siteDesignsApi'
 import { WithUnitPreview } from '../site-designer/scene/UnitPreviewBox'
-import { ArmFields, DeckFields, FittingFields } from '../site-designer/FittingFields'
+import { ArmFields, DeckFields, FaceFields, FittingFields } from '../site-designer/FittingFields'
 import { DEFAULT_ARM_MM, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, hasOutline, isWallType } from '../site-designer/scene/geometry'
 import { unitFromType, type Library } from '../site-designer/scene/look'
 import {
@@ -103,7 +103,7 @@ const typeValues = (u: UnitType) => ({
   ...u,
   widthMm: String(u.widthMm), heightMm: String(u.heightMm), depthMm: String(u.depthMm), baseHeightMm: String(u.baseHeightMm), glassHeightMm: String(u.glassHeightMm),
   shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, fromFloorMm: String(u.fromFloorMm ?? ''), deckRiseMm: String(u.deckRiseMm),
-  arm1DepthMm: String(u.arm1DepthMm), arm2DepthMm: String(u.arm2DepthMm),
+  arm1DepthMm: String(u.arm1DepthMm), arm2DepthMm: String(u.arm2DepthMm), railGapMm: String(u.railGapMm ?? 0),
 })
 
 function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; library: Library; onClose: () => void }) {
@@ -136,6 +136,9 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
       arm1DepthMm: String(unit?.arm1DepthMm ?? DEFAULT_ARM_MM),
       arm2DepthMm: String(unit?.arm2DepthMm ?? DEFAULT_ARM_MM),
       cornerSide: unit?.cornerSide ?? 'Left',
+      railGapMm: String(unit?.railGapMm ?? 0),
+      nichesAcross: unit?.nichesAcross ?? 1,
+      nichesDown: unit?.nichesDown ?? 1,
       isActive: unit?.isActive ?? true,
     },
   })
@@ -178,6 +181,9 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
         arm1DepthMm: Number(v.arm1DepthMm),
         arm2DepthMm: Number(v.arm2DepthMm),
         cornerSide: v.cornerSide,
+        railGapMm: isWallType(v.glass) ? Number(v.railGapMm) : 0,
+        nichesAcross: isWallType(v.glass) ? v.nichesAcross : 1,
+        nichesDown: isWallType(v.glass) ? v.nichesDown : 1,
         isActive: v.isActive,
         version: unit?.version ?? null,
       })
@@ -244,6 +250,15 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
             lit={form.register('litShelves')}
             spotlight={isWallType(values.glass) ? form.register('topSpotlight') : null}
           />
+          {isWallType(values.glass) && values.shape !== 'Hexagon' && (
+            <FaceFields
+              rails={<LengthField form={form} name="railGapMm" label="Dikko rails every" asText hint="0 = no rails" error={e.railGapMm?.message} />}
+              across={form.register('nichesAcross', { setValueAs: Number })}
+              down={form.register('nichesDown', { setValueAs: Number })}
+              error={e.nichesAcross?.message ?? e.nichesDown?.message}
+              flat={values.shape === 'Flat'}
+            />
+          )}
           {!(values.shape === 'Hexagon' && isWallType(values.glass)) && !outline && (
             <DeckFields
               style={form.register('deckStyle')}

@@ -1,0 +1,6 @@
+.loading {
+  display: grid;
+  place-items: center;
+  min-height: 40vh;
+  color: var(--ink); /* navy in light mode, cream in dark, like the two mark files */
+}
