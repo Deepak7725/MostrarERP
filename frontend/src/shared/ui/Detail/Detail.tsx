@@ -38,7 +38,9 @@ export function StatusSteps({ steps, current, stopped = false, label = 'Progress
   return (
     <ol className={styles.steps} aria-label={label}>
       {steps.map((step, i) => {
-        const state = i < current ? 'done' : i === current ? (stopped ? 'stopped' : 'current') : 'todo'
+        // The last step reached is the end of the road (Converted, Closed, Delivered…), so it is done, not in progress.
+        const finished = !stopped && current === steps.length - 1
+        const state = i < current || (finished && i === current) ? 'done' : i === current ? (stopped ? 'stopped' : 'current') : 'todo'
         return (
           <Fragment key={step}>
             {i > 0 && <li aria-hidden="true" className={cx(styles.stepLine, i <= current && styles.stepLineDone)} />}

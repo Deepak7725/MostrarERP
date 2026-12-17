@@ -36,7 +36,7 @@ internal static class JobCardPdf
     ];
 
     private static readonly string[] Signers = ["QC passed by", "Packed by", "Owner approval"];
-    private static readonly string[] ComponentHeads = ["#", "COMPONENT", "SIZE (CM)", "PCS", "MATERIAL", "FINISH", "DONE"];
+    private static readonly string[] ComponentHeads = ["#", "COMPONENT", "SIZE", "PCS", "MATERIAL", "FINISH", "DONE"];
     private static readonly string[] StageHeads = ["STAGE", "PLANNED DAYS", "STARTED", "DONE", "BY", "NOTE"];
 
     public static byte[] Render(JobCardPrint m)

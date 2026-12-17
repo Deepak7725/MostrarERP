@@ -352,7 +352,7 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 | Job card no.\*, Sales order\* | One order can have several job cards (for example one per counter) |
 | Title | For example "Counter 1, main showcase" |
 | Created on, Target date\* | Target defaults to the order's promised date minus packing time |
-| Components\* | Component name, product/variant (optional), L × W × H (cm), qty, material, finish, colour, notes. This follows their current job card format (for example Main base 86.4 × 40.4 × 1, qty 1). |
+| Components\* | Component name, product/variant (optional), size as text with its unit (L × W × H; copied sizes follow **Show sizes in**), qty, material, finish, colour, notes. This follows their current job card format (for example Main base 86.4 × 40.4 × 1, qty 1). |
 | Stages | From Settings: name, planned days, started on, done on, status (Waiting, In progress, Done), note |
 | Current stage | Read only |
 | QC | Result (Pass, Rework), note, photos; rework sends it back to a chosen stage |

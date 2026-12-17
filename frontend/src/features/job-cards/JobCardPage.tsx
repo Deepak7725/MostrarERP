@@ -172,7 +172,7 @@ function Components({ card }: { card: JobCard }) {
         <thead>
           <tr>
             <th>Component</th>
-            <th>Size (cm)</th>
+            <th>Size</th>
             <th className={styles.num}>Pcs</th>
             <th>Material</th>
             <th>Finish</th>
@@ -187,7 +187,7 @@ function Components({ card }: { card: JobCard }) {
                   {c.notes && <span className={styles.meta}>{c.notes}</span>}
                 </span>
               </td>
-              <td><span className={styles.cellLabel}>Size (cm)</span>{c.size ?? '—'}</td>
+              <td><span className={styles.cellLabel}>Size</span>{c.size ?? '—'}</td>
               <td className={styles.num}><span className={styles.cellLabel}>Pcs</span>{c.quantity}</td>
               <td><span className={styles.cellLabel}>Material</span>{c.material ?? '—'}</td>
               <td><span className={styles.cellLabel}>Finish</span>{c.finish ?? '—'}</td>

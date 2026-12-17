@@ -129,7 +129,7 @@ function JobCardForm({ card, orderId, orderNumber, customerName, copyLines, targ
                   <thead>
                     <tr>
                       <th>Component</th>
-                      <th>Size (cm)</th>
+                      <th>Size</th>
                       <th>Pcs</th>
                       <th>Material</th>
                       <th>Finish</th>
@@ -154,9 +154,9 @@ function JobCardForm({ card, orderId, orderNumber, customerName, copyLines, targ
                             </span>
                           </td>
                           <td>
-                            {label('Size (cm)')}
+                            {label('Size')}
                             <Field label={`Component ${i + 1} size`} hideLabel error={err?.size?.message}>
-                              <Input className={styles.sizeInput} placeholder="86.4 × 40.4 × 1" {...form.register(`components.${i}.size`)} />
+                              <Input className={styles.sizeInput} placeholder="86.4 × 40.4 × 1 cm" {...form.register(`components.${i}.size`)} />
                             </Field>
                           </td>
                           <td>
