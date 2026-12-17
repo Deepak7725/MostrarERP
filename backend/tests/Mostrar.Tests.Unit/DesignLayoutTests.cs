@@ -207,4 +207,17 @@ public class DesignLayoutTests
         Assert.Equal([-627, -209, 209, 627], Arrange(rows[1], 100, 100, 4, new(50, 50, null)).Select(q => q.X));
         Assert.DoesNotContain(Levels(dikko with { RailGapMm = 0 }, GlassStyle.Front), l => l.Hang);
     }
+
+    [Fact]
+    public void Bases_spread_across_the_deck_and_sub_bases_across_their_base()
+    {
+        var counter = Showcase with { GlassHeightMm = 300, ShelfHeights = [] };
+        BaseSize[] bases = [new(0, 600, 600, 150, 3, 60), new(1, 120, 120, 80, 1, 40), new(1, 150, 130, 60, 1, 40), new(0, 500, 300, 40, 1, 40)];
+        var tiers = BaseTiers(counter, GlassStyle.Box, bases);
+        Assert.Equal([1, 1, 1, 4, 2, 3], tiers.Select(t => t.BaseNo));
+        Assert.Equal([-264.7, -264.7, -264.7, 314.7, -354.7, -189.7], tiers.Select(t => Math.Round(t.X, 1)));
+        Assert.Equal([902d, 952, 1002, 902, 1052, 1052], tiers.Select(t => t.Bottom)); // tiers of 50 on the deck at 902
+        Assert.Equal([600d, 480, 360, 500, 120, 150], tiers.Select(t => t.WidthMm));
+        Assert.Empty(BaseTiers(counter, GlassStyle.Box, []));
+    }
 }

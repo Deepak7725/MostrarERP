@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ARM_TOO_DEEP, CORNER_SIDES, DEFAULT_ARM_MM, MAX_ARM_MM, MIN_ARM_MM, DECK_BOARDS_MESSAGE, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS, MAX_NICHES, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE, savedShape } from './scene/geometry'
+import { BASE_PRINTS, BASE_SHAPES, basesNotAllowed, MAX_BASE_HEIGHT_MM, MAX_BASE_MM, MAX_BASES, MAX_STEP_MM, MAX_TIERS, MIN_BASE_HEIGHT_MM, MIN_BASE_MM, MIN_STEP_MM, TOP_TOO_SMALL, topFits } from './scene/bases'
 import { OPENING_TYPES, PANEL_STYLES, TOP_SHAPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
 
 // The shop design editor (task D.2). Sizes are whole mm; the server checks again (and checks that openings fit their
@@ -43,6 +44,26 @@ const placementSchema = z.object({
   marginRightMm: spacing,
   gapMm: spacing,
 })
+
+/** Task E.8a: a base on the deck (onBase 0) or a sub-base on base number onBase. */
+const baseSchema = z
+  .object({
+    id: z.number().nullable(),
+    onBase: z.number().int().min(0),
+    shape: z.enum(BASE_SHAPES, { error: 'Choose the shape.' }),
+    widthMm: whole('width', MIN_BASE_MM, MAX_BASE_MM),
+    depthMm: whole('depth', MIN_BASE_MM, MAX_BASE_MM),
+    heightMm: whole('height', MIN_BASE_HEIGHT_MM, MAX_BASE_HEIGHT_MM),
+    tiers: z.number({ error: 'Enter the tiers.' }).int().min(1, { error: 'Enter 1 to 5 tiers.' }).max(MAX_TIERS, { error: 'Enter 1 to 5 tiers.' }),
+    stepMm: whole('step', MIN_STEP_MM, MAX_STEP_MM),
+    colourId: z.number().nullable(),
+    printBackdropId: z.number().nullable(),
+    printOn: z.enum(BASE_PRINTS),
+  })
+  .superRefine((b, ctx) => {
+    if (!topFits({ ...b, depthMm: b.shape === 'Round' ? b.widthMm : b.depthMm })) ctx.addIssue({ code: 'custom', path: ['stepMm'], message: TOP_TOO_SMALL })
+    if (b.printOn !== 'None' && b.printBackdropId === null) ctx.addIssue({ code: 'custom', path: ['printBackdropId'], message: 'Choose the printed design.' })
+  })
 
 const unitSchema = z
   .object({
@@ -91,8 +112,11 @@ const unitSchema = z
       .refine((g) => g === 0 || (g >= MIN_RAIL_GAP_MM && g <= MAX_RAIL_GAP_MM), { error: RAIL_GAP_MESSAGE }),
     nichesAcross: whole('openings across', 1, MAX_NICHES),
     nichesDown: whole('openings down', 1, MAX_NICHES),
+    bases: z.array(baseSchema).max(MAX_BASES, { error: `A unit holds at most ${MAX_BASES} bases.` }),
   })
   .superRefine((u, ctx) => {
+    const noBases = u.bases.length > 0 ? basesNotAllowed(u) : null
+    if (noBases) ctx.addIssue({ code: 'custom', path: ['bases'], message: noBases })
     if (u.onWall && u.fromFloorMm === null) ctx.addIssue({ code: 'custom', path: ['fromFloorMm'], message: 'Enter the mm above the floor.' })
     if (!drawersFit(u.drawerCount, u.baseHeightMm)) ctx.addIssue({ code: 'custom', path: ['drawerCount'], message: DRAWER_BASE_MESSAGE })
     if (!deckFits(u.deckStyle, u.deckRiseMm, u.heightMm, u.baseHeightMm)) ctx.addIssue({ code: 'custom', path: ['deckRiseMm'], message: DECK_TOP_MESSAGE })
@@ -209,10 +233,11 @@ const newUnitShaped = (type: UnitTypeOption, code: string, place: Partial<Pick<U
   railGapMm: type.railGapMm ?? 0,
   nichesAcross: type.nichesAcross ?? 1,
   nichesDown: type.nichesDown ?? 1,
+  bases: [],
   ...place,
 })
 
-const unitValues = (u: ShopUnit): UnitValues => ({ ...u, code: u.code ?? '', shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null })
+const unitValues = (u: ShopUnit): UnitValues => ({ ...u, code: u.code ?? '', shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, bases: u.bases ?? [] })
 
 const unitInput = ({ onWall, ...u }: UnitValues, free = false): ShopUnitInput => ({
   ...u,
@@ -222,6 +247,7 @@ const unitInput = ({ onWall, ...u }: UnitValues, free = false): ShopUnitInput =>
   shelfHeights: parseShelves(u.shelfHeights) ?? [],
   boardLengthMm: u.boardCount > 0 ? u.boardLengthMm : null,
   boardWidthMm: u.boardCount > 0 ? u.boardWidthMm : null,
+  bases: u.bases.map((b) => ({ ...b, depthMm: b.shape === 'Round' ? b.widthMm : b.depthMm, printBackdropId: b.printOn === 'None' ? null : b.printBackdropId })),
 })
 
 /** A, B, C… for the n-th wall (0 = A), the way Mostrar's drawings name them. */

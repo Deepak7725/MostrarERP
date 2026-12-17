@@ -51,7 +51,19 @@ public sealed record ShopUnitDto(
     IReadOnlyList<ShopPlacementDto> Placements, string TopShape, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
     string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
     int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false,
-    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1);
+    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1, IReadOnlyList<ShopBaseDto>? Bases = null);
+
+/// <summary>
+/// Task E.8a: a base on the deck (<see cref="OnBase"/> 0) or a sub-base on base number <see cref="OnBase"/> of the same unit.
+/// <see cref="Shape"/>: Rectangle, Rounded, Round, Oval, Hexagon; <see cref="PrintOn"/>: None, Top, Sides, TopAndSides.
+/// </summary>
+public sealed record ShopBaseDto(
+    long Id, int OnBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, long? ColourId, long? PrintBackdropId, string PrintOn);
+
+/// <summary><see cref="Id"/> null = a new base. Saved in the order sent; a sub-base comes after its base.</summary>
+public sealed record SaveShopBaseRequest(
+    long? Id, int OnBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers = 1, int StepMm = ShopBase.DefaultStepMm,
+    long? ColourId = null, long? PrintBackdropId = null, string PrintOn = "None");
 
 /// <summary>A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front.</summary>
 public sealed record PiecePositionDto(int X, int Z);
@@ -129,7 +141,7 @@ public sealed record SaveShopUnitRequest(
     IReadOnlyList<SaveShopPlacementRequest>? Placements = null, string? TopShape = null, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
     string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
     int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false,
-    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1);
+    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1, IReadOnlyList<SaveShopBaseRequest>? Bases = null);
 
 /// <summary><see cref="Id"/> null = a new wall. Walls are saved in the order sent. Removing a wall removes its units.</summary>
 public sealed record SaveShopWallRequest(
@@ -352,6 +364,20 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
             p.RuleFor(x => x.MarginLeftMm).InclusiveBetween(0, ShopPlacement.MaxSpacingMm).WithMessage(spacing);
             p.RuleFor(x => x.MarginRightMm).InclusiveBetween(0, ShopPlacement.MaxSpacingMm).WithMessage(spacing);
             p.RuleFor(x => x.GapMm).InclusiveBetween(0, ShopPlacement.MaxSpacingMm).WithMessage(spacing);
+        });
+        RuleFor(x => x.Bases).Must(b => b is null || b.Count <= ShopBase.MaxPerUnit)
+            .WithMessage($"A unit holds at most {ShopBase.MaxPerUnit} bases.");
+        RuleForEach(x => x.Bases).ChildRules(b => // task E.8a
+        {
+            var size = $"Enter {ShopBase.MinSizeMm} to {ShopBase.MaxSizeMm:N0} mm.";
+            b.RuleFor(x => x.Shape).IsEnumName(typeof(BaseShape)).WithMessage("Choose the shape.");
+            b.RuleFor(x => x.PrintOn).IsEnumName(typeof(BasePrint)).WithMessage("Choose where the design is printed.");
+            b.RuleFor(x => x.WidthMm).InclusiveBetween(ShopBase.MinSizeMm, ShopBase.MaxSizeMm).WithMessage(size);
+            b.RuleFor(x => x.DepthMm).InclusiveBetween(ShopBase.MinSizeMm, ShopBase.MaxSizeMm).WithMessage(size);
+            b.RuleFor(x => x.HeightMm).InclusiveBetween(ShopBase.MinHeightMm, ShopBase.MaxHeightMm).WithMessage($"Enter {ShopBase.MinHeightMm} to {ShopBase.MaxHeightMm:N0} mm.");
+            b.RuleFor(x => x.Tiers).InclusiveBetween(1, ShopBase.MaxTiers).WithMessage($"Enter 1 to {ShopBase.MaxTiers} tiers.");
+            b.RuleFor(x => x.StepMm).InclusiveBetween(ShopBase.MinStepMm, ShopBase.MaxStepMm).WithMessage($"Enter {ShopBase.MinStepMm} to {ShopBase.MaxStepMm} mm.");
+            b.RuleFor(x => x.PrintBackdropId).NotNull().When(x => x.PrintOn != nameof(BasePrint.None)).WithMessage("Choose the printed design.");
         });
     }
 

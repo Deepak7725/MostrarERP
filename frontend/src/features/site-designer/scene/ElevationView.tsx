@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { baseTiers } from './bases'
 import { Trash2 } from 'lucide-react'
 import { Button, Field, Select } from '../../../shared/ui'
 import { mm } from '../plan/plan'
@@ -300,6 +301,9 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
               {fittingLines(u, yu)}
               {faceLines(u, yu)}
               {archLines(u, yu)}
+              {baseTiers(u, glassOf(u), u.bases ?? []).map((t, i) => ( // task E.8a: bases from the front (level heights include the lift)
+                <rect key={`b${i}`} className={styles.deck} x={centre + t.x - t.widthMm / 2} y={y(t.bottom + t.heightMm)} width={t.widthMm} height={t.heightMm} />
+              ))}
               <text className={styles.label} x={u.fromLeftMm + u.widthMm / 2} y={yu(u.heightMm) - fs * 0.5} textAnchor="middle" textLength={label.length * fs * 0.55 > u.widthMm ? u.widthMm * 0.95 : undefined} lengthAdjust="spacingAndGlyphs">
                 {label}
               </text>

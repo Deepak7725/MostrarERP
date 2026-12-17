@@ -4,6 +4,7 @@ import { LayoutGrid, Plus, Trash2 } from 'lucide-react'
 import { Button, Field, NumberInput, Select } from '../../../shared/ui'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import { ColourField } from '../LookFields'
+import { BasesPanel } from './BasesPanel'
 import { unitFromValues, type Library } from '../scene/look'
 import { formatLength, formatSize, useLengthUnit } from '../../../shared/length/lengthUnit'
 import { LengthField, LengthInput } from '../../../shared/length/LengthField'
@@ -31,7 +32,6 @@ export function PropsPanel({ form, unitTypes, library, unit, onUnit }: {
   const picked = choices.find((c) => c.path === unit) ?? choices[0]
 
   if (choices.length === 0) return <p className={styles.meta}>Add units first (Units tab); then fill them with props here.</p>
-  if (library.props.length === 0) return <p className={styles.meta}>The prop library is empty. The Owner adds props in Design library → Props.</p>
 
   return (
     <div className={styles.unitsPanel}>
@@ -40,7 +40,10 @@ export function PropsPanel({ form, unitTypes, library, unit, onUnit }: {
           {choices.map((c) => <option key={c.path} value={c.path}>{c.label}</option>)}
         </Select>
       </Field>
-      <UnitProps key={picked!.path} form={form} path={picked!.path} unitTypes={unitTypes} library={library} />
+      <BasesPanel key={`b${picked!.path}`} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} />
+      {library.props.length === 0
+        ? <p className={styles.meta}>The prop library is empty. The Owner adds props in Design library → Props.</p>
+        : <UnitProps key={picked!.path} form={form} path={picked!.path} unitTypes={unitTypes} library={library} />}
     </div>
   )
 }

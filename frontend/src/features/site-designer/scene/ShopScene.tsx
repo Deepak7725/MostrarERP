@@ -14,6 +14,7 @@ import {
 } from './geometry'
 import { makeLook, type Library, type Look, type Paint, type SceneBackdrop, type SceneFiles, type SceneShop, type SceneUnit } from './look'
 import { markReference } from './watermark'
+import { baseOutline, baseTiers, type BaseTier, type SceneBase } from './bases'
 import { PropInstances } from './PropInstances'
 import { scenePieces } from '../props/props'
 import { WalkControls, WalkPad } from './WalkControls'
@@ -446,6 +447,7 @@ function Unit({ unit, at, look, material, unitTypes, lit = false, spotLit = fals
       {parts.map((p, k) => (
         <mesh key={k} geometry={CUBE} position={p.position} rotation={[p.tiltX ?? 0, 0, 0]} scale={p.size} material={partMaterial(p.part)} renderOrder={p.part === 'glass' ? 1 : 0} />
       ))}
+      <UnitBases unit={unit} glass={glass} look={look} material={material} />
       {archMeshes && (
         <>
           <mesh geometry={archMeshes.corners} position={[0, 0, (unit.depthMm / 2 - GLASS - TRIM_DEPTH - PANEL) * M]} scale={M} material={material(paints.cabinet)} />
@@ -454,6 +456,45 @@ function Unit({ unit, at, look, material, unitTypes, lit = false, spotLit = fals
       )}
     </group>
   )
+}
+
+/** Task E.8a: the unit's bases and sub-bases on its deck, in the unit's own frame (its group already stands at its hanging height). */
+function UnitBases({ unit, glass, look, material }: { unit: SceneUnit; glass: GlassStyle; look: Look; material: GetMaterial }) {
+  const tiers = useMemo(() => baseTiers(unit, glass, unit.bases ?? []), [unit, glass])
+  if (!tiers.length) return null
+  return (unit.bases ?? []).map((b, i) => (
+    <BaseBlock key={i} base={b} tiers={tiers.filter((t) => t.baseNo === i + 1)} lift={unit.fromFloorMm ?? 0} look={look} material={material} />
+  ))
+}
+
+/**
+ * One base: each tier extruded upwards from its outline like useSlabs (y flipped, then stood up). The printed design is
+ * stretched once over the top tier's face and once round the sides; the ledges of lower tiers keep the base colour.
+ */
+function BaseBlock({ base, tiers, lift, look, material }: { base: SceneBase; tiers: BaseTier[]; lift: number; look: Look; material: GetMaterial }) {
+  const printed = base.printOn !== 'None' && base.printBackdropId ? look.backdrop(base.printBackdropId) : null
+  const picture = useBackdrop(printed, look.files, base.widthMm, base.depthMm)
+  const key = `${base.shape}|${tiers.map((t) => `${t.widthMm}x${t.depthMm}x${t.heightMm}`).join(',')}`
+  const geometries = useMemo(() => tiers.map((t) => {
+    const g = new ExtrudeGeometry(new Shape(baseOutline(base.shape, t.widthMm, t.depthMm).map((p) => new Vector2(p.x, -p.y))), { bevelEnabled: false, curveSegments: 1, depth: t.heightMm })
+    // Extrude UVs are in mm: the top face takes the picture once across the tier, the sides once round it.
+    const [pos, uv] = [g.getAttribute('position'), g.getAttribute('uv')]
+    const caps = g.groups[0]
+    for (let i = 0; i < uv.count; i++) {
+      const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)]
+      if (caps && i >= caps.start && i < caps.start + caps.count) uv.setXY(i, x / t.widthMm + 0.5, y / t.depthMm + 0.5)
+      else uv.setXY(i, Math.atan2(y, x) / (2 * Math.PI) + 0.5, z / t.heightMm)
+    }
+    return g
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds every size the tiers use
+  }), [key])
+  useEffect(() => () => { for (const g of geometries) g.dispose() }, [geometries])
+  const paint = material(look.paint('board', base.colourId))
+  const top = picture && (base.printOn === 'Top' || base.printOn === 'TopAndSides') ? picture : paint
+  const sides = picture && (base.printOn === 'Sides' || base.printOn === 'TopAndSides') ? picture : paint
+  return tiers.map((t, k) => (
+    <mesh key={k} geometry={geometries[k]} position={[t.x * M, (t.bottom - lift) * M, t.z * M]} rotation={[-Math.PI / 2, 0, 0]} scale={M} material={[t.top ? top : paint, sides]} />
+  ))
 }
 
 const [DISC, BEAM_CONE, POOL_PLANE] = [new CylinderGeometry(1, 1, 1, 24), new ConeGeometry(1, 1, 32, 1, true), new PlaneGeometry(1, 1)]

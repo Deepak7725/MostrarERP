@@ -6,6 +6,7 @@ import type { Paged } from '../settings/settingsApi'
 import type { Backdrop, DesignProp, DesignTheme, GlassStyle, PaletteColour } from '../design-library/designLibraryApi'
 import type { Placement } from './props/props'
 import type { CornerSide, DeckStyle } from './scene/geometry'
+import type { SceneBase } from './scene/bases'
 
 // API types for shop designs (task D.2). Same shapes as Application/Design/ShopDesignContracts.cs.
 
@@ -106,9 +107,14 @@ export interface ShopUnit {
   railGapMm: number
   nichesAcross: number
   nichesDown: number
+  /** Task E.8a: bases and sub-bases on the deck. */
+  bases: ShopBase[]
 }
 
-export type ShopUnitInput = Omit<ShopUnit, 'id'> & { id: number | null }
+/** Task E.8a: a base on the deck (onBase 0) or a sub-base on base number onBase of the same unit. */
+export type ShopBase = SceneBase & { id: number }
+
+export type ShopUnitInput = Omit<ShopUnit, 'id' | 'bases'> & { id: number | null; bases: (SceneBase & { id: number | null })[] }
 
 /** Same shape as the Design library's unit type (starting sizes for a new unit). */
 export interface UnitTypeOption {

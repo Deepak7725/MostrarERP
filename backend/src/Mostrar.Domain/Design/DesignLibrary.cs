@@ -66,6 +66,41 @@ internal static partial class DesignRules
         }
     }
 
+    /// <summary>Task E.8a: a base's sizes; its top tier keeps at least <see cref="ShopBase.MinSizeMm"/> each way.</summary>
+    public static void Base(int widthMm, int depthMm, int heightMm, int tiers, int stepMm)
+    {
+        var size = $"Enter {ShopBase.MinSizeMm} to {ShopBase.MaxSizeMm:N0} mm.";
+        if (widthMm is < ShopBase.MinSizeMm or > ShopBase.MaxSizeMm)
+        {
+            throw new ArgumentException(size, nameof(widthMm));
+        }
+
+        if (depthMm is < ShopBase.MinSizeMm or > ShopBase.MaxSizeMm)
+        {
+            throw new ArgumentException(size, nameof(depthMm));
+        }
+
+        if (heightMm is < ShopBase.MinHeightMm or > ShopBase.MaxHeightMm)
+        {
+            throw new ArgumentException($"Enter {ShopBase.MinHeightMm} to {ShopBase.MaxHeightMm:N0} mm.", nameof(heightMm));
+        }
+
+        if (tiers is < 1 or > ShopBase.MaxTiers || heightMm / tiers < 1)
+        {
+            throw new ArgumentException($"Enter 1 to {ShopBase.MaxTiers} tiers.", nameof(tiers));
+        }
+
+        if (stepMm is < ShopBase.MinStepMm or > ShopBase.MaxStepMm)
+        {
+            throw new ArgumentException($"Enter {ShopBase.MinStepMm} to {ShopBase.MaxStepMm} mm.", nameof(stepMm));
+        }
+
+        if (Math.Min(widthMm, depthMm) - (2 * stepMm * (tiers - 1)) < ShopBase.MinSizeMm)
+        {
+            throw new ArgumentException(ShopBase.TopTooSmall, nameof(stepMm));
+        }
+    }
+
     public static int? FromFloor(int? value, string paramName) =>
         value is null or (>= 1 and <= ShopWall.MaxHeightMm)
             ? value

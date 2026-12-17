@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { baseOutline, basesNotAllowed, baseTiers, baseWarnings, withoutBase, withSubBase, type SceneBase } from './bases'
+import type { SceneUnitShape } from './geometry'
+
+// Task E.8a: same numbers as the server's DesignLayoutTests.Bases_spread_across_the_deck_and_sub_bases_across_their_base.
+const counter: SceneUnitShape = { widthMm: 1200, heightMm: 2100, depthMm: 600, baseHeightMm: 900, glassHeightMm: 300, shelfHeights: [], boardCount: 0, boardLengthMm: null, boardWidthMm: null }
+const base = (onBase: number, widthMm: number, depthMm: number, heightMm: number, tiers = 1, stepMm = 40): SceneBase =>
+  ({ onBase, shape: 'Rectangle', widthMm, depthMm, heightMm, tiers, stepMm, colourId: null, printBackdropId: null, printOn: 'None' })
+
+describe('bases', () => {
+  const bases = [base(0, 600, 500, 150, 3, 60), base(1, 120, 120, 80), base(1, 150, 130, 60), base(0, 500, 300, 40)]
+
+  it('spreads bases across the deck and sub-bases across their base, one block per tier', () => {
+    const tiers = baseTiers(counter, 'Box', bases)
+    expect(tiers.map((t) => t.baseNo)).toEqual([1, 1, 1, 4, 2, 3])
+    expect(tiers.map((t) => Math.round(t.x * 10) / 10)).toEqual([-264.7, -264.7, -264.7, 314.7, -354.7, -189.7])
+    expect(tiers.map((t) => t.bottom)).toEqual([902, 952, 1002, 902, 1052, 1052])
+    expect(tiers.map((t) => t.widthMm)).toEqual([600, 480, 360, 500, 120, 150])
+    expect(tiers.map((t) => t.top)).toEqual([false, false, true, true, true, true])
+  })
+
+  it('warns when the bases need more room than the deck or their base', () => {
+    expect(baseWarnings(counter, 'Box', bases)).toEqual([])
+    expect(baseWarnings(counter, 'Box', [base(0, 800, 300, 40), base(0, 500, 300, 40), base(1, 900, 100, 20)])).toEqual([
+      'The bases need 1300 mm across; the deck has 1188 mm.',
+      'The sub-bases on base 1 need more than its top (800 mm).',
+    ])
+    expect(baseWarnings({ ...counter, glassHeightMm: 150 }, 'Box', bases)).toEqual(['Base 1 with its sub-bases is 230 mm tall; the deck has 148 mm free.'])
+  })
+
+  it('needs a flat, open deck', () => {
+    expect(basesNotAllowed(counter)).toBeNull()
+    expect(basesNotAllowed({ ...counter, deckStyle: 'Stepped' })).toBe('Bases need a flat deck.')
+    expect(basesNotAllowed({ ...counter, boardCount: 2 })).toMatch(/boards or bases/)
+    expect(basesNotAllowed({ ...counter, nichesAcross: 2 })).toMatch(/niche/)
+  })
+
+  it('adds a sub-base after its base and removes a base with its sub-bases, keeping the others on their base', () => {
+    const list = [base(0, 600, 600, 150), base(1, 100, 100, 50), base(0, 500, 300, 40), base(3, 100, 100, 50)]
+    const added = withSubBase(list, 1, base(0, 80, 80, 30))
+    expect(added.map((b) => [b.onBase, b.widthMm])).toEqual([[0, 600], [1, 100], [1, 80], [0, 500], [4, 100]])
+    expect(withoutBase(added, 0).map((b) => [b.onBase, b.widthMm])).toEqual([[0, 500], [1, 100]])
+    expect(withoutBase(added, 1).map((b) => [b.onBase, b.widthMm])).toEqual([[0, 600], [1, 80], [0, 500], [3, 100]])
+  })
+
+  it('draws rounded corners and a hexagon of the given size', () => {
+    const rounded = baseOutline('Rounded', 400, 200)
+    expect(Math.max(...rounded.map((p) => p.x))).toBeCloseTo(200)
+    expect(Math.max(...rounded.map((p) => p.y))).toBeCloseTo(100)
+    expect(rounded.some((p) => Math.abs(p.x) > 199 && Math.abs(p.y) > 99)).toBe(false) // no square corner
+    expect(baseOutline('Hexagon', 300, 260)).toHaveLength(6)
+  })
+})

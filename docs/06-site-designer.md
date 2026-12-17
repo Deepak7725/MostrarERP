@@ -153,6 +153,19 @@ All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the 
 | Finish | Body and metal colours from the palette. The default comes from the theme (Prop body / Prop metal) and can be changed per placement. |
 | Spacing | *Task E.7:* left margin, right margin, gap between props (mm, each optional; Auto only). Blank = even. On a Dikko board the level can be a **row** on the rails. |
 
+**Base** (on a unit's deck; task E.8a, 17 Dec 2026, shop-visit points 4 and 13)
+
+| Field | Notes |
+|---|---|
+| Unit\*, On base | On base blank = it stands on the deck; a number = a **sub-base** on that base of the same unit (one level only: not on another sub-base). Removing a base removes its sub-bases. |
+| Shape\* | Rectangle, Rounded corners (15% of the shorter side), Round (as deep as it is wide), Oval, Hexagon |
+| Width\*, Depth\*, Height\* | 20–3,000 mm across; 10–1,000 mm high (all tiers together) |
+| Tiers\*, Step in | 1 = a plain block; 2–5 = stepped, each tier this many mm smaller all round (10–500, starts at 40); the top tier keeps at least 20 mm |
+| Colour | Palette (Board colours); blank = the theme's board colour |
+| Printed design | A backdrop picture printed on the **top**, the **sides** or **both** (blank = none) |
+
+Rules: only a unit with a **flat deck** holds bases (not a stepped or tilted deck, an L counter or a niche panel), and a unit holds **boards or bases, not both**; up to 20 per unit. Bases are spread evenly across the deck and centred front to back; sub-bases across the top tier of their base (moving them by hand comes with E.8b). Six one-tap presets from the reference pictures (counter slab 900 × 350 × 40 rounded, 3-tier round 450 × 90 (with a 50 mm sub-base it fits under the 150 mm glass of the usual 200 × 50 cm front counter), round riser 250 × 60, oval riser 400 × 250 × 50, hexagon riser 300 × 260 × 80, small block 120 × 120 × 100; Add sub-base gives a 120 × 120 × 50 block). Drawn in 3D, Walk, the wall elevation, the shared 3D link, and the wall elevation and prop layout PDFs (as front outlines). Copied to a new revision. *E.8b adds props on bases, rearranging, and bases in the prop count, the job card and Make quotation with their own prices.*
+
 **Extra charge line** (on the quotation, see §7).
 
 ## 5. Libraries (Owner; salespeople can add backdrops)

@@ -1379,6 +1379,27 @@ Open **Edit design** and the **Props** tab (beside *Units*). Props are what Most
 
 ![Spacing boxes on a phone (dark mode)](images/design-e7-props-phone-dark.jpg)
 
+**Bases and sub-bases (on a counter or showcase deck)**
+
+Bases are the velvet stands and risers that props stand on: a long slab on the counter, a round riser, a stepped round stand, small blocks. They sit at the top of the **Props** tab, under **Bases**, for the unit you picked.
+
+![Bases on a front counter: a 3-tier round stand with two sub-bases and a printed top](images/design-e8a-bases.jpg)
+
+- **Add a base** with one tap: **Counter slab**, **3-tier round**, **Round riser**, **Oval riser**, **Hexagon riser** or **Small block**. Each starts at a usual size (shown on the button), and you can change it afterwards.
+- For each base you can set:
+  - **Shape**: Rectangle, Rounded corners, Round, Oval or Hexagon.
+  - **Width**, **Depth** and **Height** (a round base has one size, **Across**).
+  - **Tiers**: 1 is a plain block. 2 to 5 makes a stepped stand, where each tier is smaller all round by **Step in** (it starts at 40 mm) and all the tiers share the height.
+  - **Colour**: from the palette. A blank colour uses the theme's board colour.
+  - **Printed design**: a picture from the backdrop library, printed **On the top**, **On the sides** or on the **Top and sides**.
+- **Add sub-base** (on a base) puts a small block on top of that base. You can then change it like any base. A sub-base stands only on a base, not on another sub-base. Removing a base removes its sub-bases too.
+- Bases are spread evenly across the deck and centred front to back. Sub-bases are spread across the top of their base. The 3D view, the wall front view and the printed sheets (wall elevation and prop layout) show them at once.
+- A warning shows when the bases need more room than the deck has (for example *The bases need 1,300 mm across; the deck has 1,188 mm*), when a base is deeper than the deck, or when a base with its sub-bases is taller than the room under the glass (for example *Base 1 with its sub-bases is 200 mm tall; the deck has 148 mm free*).
+- Only a unit with a **flat deck** can hold bases. A stepped or tilted deck, an L counter or a niche panel cannot. A unit holds **boards or bases, not both**.
+- *Coming next (E.8b):* props standing on the bases, moving bases by hand, and bases with their own prices on the quotation. Until then, bases are not counted or priced.
+
+![The Bases section on a phone (dark mode)](images/design-e8a-bases-phone-dark.jpg)
+
 ![Necks hanging on the rails in 3D](images/design-e7-3d.jpg)
 
 ![The prop layout PDF draws the rows and spacing the same way](images/design-e7-pdf.jpg)

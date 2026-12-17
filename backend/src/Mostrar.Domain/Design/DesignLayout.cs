@@ -480,6 +480,59 @@ public static class DesignLayout
         return [.. Enumerable.Range(0, n).Select(k => (-inner / 2.0) + gap + (l / 2.0) + (k * (l + gap)))];
     }
 
+    /// <summary>Task E.8a: a base's size as the layout needs it (<see cref="ShopBase"/>).</summary>
+    public sealed record BaseSize(int OnBase, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm);
+
+    /// <summary>Task E.8a: one tier of a placed base: centre (x across, z to the front, mm in the unit's frame), bottom above the floor, size.</summary>
+    public sealed record BaseTier(int BaseNo, double X, double Z, double Bottom, double WidthMm, double DepthMm, double HeightMm);
+
+    /// <summary>
+    /// Task E.8a (geometry.ts baseTiers): bases spread evenly across the deck, sub-bases across the top tier of their base,
+    /// each centred front to back; every tier as its own block, lowest first. Bases wider than the room simply overlap
+    /// (the screen warns).
+    /// </summary>
+    public static IReadOnlyList<BaseTier> BaseTiers(UnitShape u, GlassStyle glass, IReadOnlyList<BaseSize> bases)
+    {
+        ArgumentNullException.ThrowIfNull(bases);
+        if (bases.Count == 0 || Levels(u, glass) is not [var deck, ..])
+        {
+            return [];
+        }
+
+        var placed = new (double X, double Z, double Bottom)[bases.Count];
+        var tiers = new List<BaseTier>();
+        void Spread(int onBase, double x0, double x1, double z, double bottom)
+        {
+            var mine = Enumerable.Range(0, bases.Count).Where(i => bases[i].OnBase == onBase).ToList();
+            var gap = (x1 - x0 - mine.Sum(i => bases[i].WidthMm)) / (mine.Count + 1);
+            var at = x0 + gap;
+            foreach (var i in mine)
+            {
+                var b = bases[i];
+                placed[i] = (at + (b.WidthMm / 2.0), z, bottom);
+                at += b.WidthMm + gap;
+                var each = b.HeightMm / (double)b.Tiers;
+                for (var t = 0; t < b.Tiers; t++)
+                {
+                    tiers.Add(new(i + 1, placed[i].X, z, bottom + (t * each), b.WidthMm - (2.0 * b.StepMm * t), b.DepthMm - (2.0 * b.StepMm * t), each));
+                }
+            }
+        }
+
+        Spread(0, deck.X0, deck.X1, (deck.Z0 + deck.Z1) / 2, deck.Y);
+        for (var i = 0; i < bases.Count; i++)
+        {
+            if (bases[i].OnBase == 0)
+            {
+                var b = bases[i];
+                var top = b.WidthMm - (2.0 * b.StepMm * (b.Tiers - 1));
+                Spread(i + 1, placed[i].X - (top / 2), placed[i].X + (top / 2), placed[i].Z, placed[i].Bottom + b.HeightMm);
+            }
+        }
+
+        return tiers;
+    }
+
     /// <summary>The deck, each shelf, then each board, lowest first (props.ts levelsOf).</summary>
     public static IReadOnlyList<Level> Levels(UnitShape u, GlassStyle glass)
     {

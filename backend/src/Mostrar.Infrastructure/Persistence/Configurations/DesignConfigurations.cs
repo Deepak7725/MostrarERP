@@ -170,3 +170,14 @@ internal sealed class ShopPlacementConfiguration : IEntityTypeConfiguration<Shop
         builder.HasIndex(x => x.PropId);
     }
 }
+
+internal sealed class ShopBaseConfiguration : IEntityTypeConfiguration<ShopBase>
+{
+    public void Configure(EntityTypeBuilder<ShopBase> builder)
+    {
+        builder.HasOne<ShopUnit>().WithMany().HasForeignKey(x => x.ShopUnitId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.ColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Backdrop>().WithMany().HasForeignKey(x => x.PrintBackdropId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.ShopUnitId);
+    }
+}

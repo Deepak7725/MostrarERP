@@ -905,5 +905,126 @@ public class ShopPlacement : CompanyEntity
     }
 }
 
+/// <summary>Task E.8a: a base's outline seen from above. Stored as a number; travels as its name.</summary>
+public enum BaseShape
+{
+    Rectangle = 0,
+    Rounded = 1,
+    Round = 2,
+    Oval = 3,
+    Hexagon = 4,
+}
+
+/// <summary>Task E.8a: where a base carries its printed design (a backdrop picture). Stored as a number; travels as its name.</summary>
+public enum BasePrint
+{
+    None = 0,
+    Top = 1,
+    Sides = 2,
+    TopAndSides = 3,
+}
+
+/// <summary>
+/// Task E.8a (owner, 17 Dec 2026, shop-visit points 4 and 13): a base on a unit's flat deck, or a sub-base on one of those
+/// bases (<see cref="OnBase"/>, one level only). One shape, <see cref="Tiers"/> steps (1 = a plain block; each tier
+/// <see cref="StepMm"/> smaller all round than the one below, all tiers equally tall), a palette colour (blank = the
+/// theme's board colour) and an optional printed design. Bases are spread evenly across the deck and sub-bases across
+/// the top of their base (moving them by hand comes with E.8b).
+/// </summary>
+public class ShopBase : CompanyEntity
+{
+    public const int MaxPerUnit = 20;
+    public const int MinSizeMm = 20;
+    public const int MaxSizeMm = 3000;
+    public const int MinHeightMm = 10;
+    public const int MaxHeightMm = 1000;
+    public const int MaxTiers = 5;
+    public const int MinStepMm = 10;
+    public const int MaxStepMm = 500;
+    public const int DefaultStepMm = 40;
+
+    public const string TopTooSmall = "The top tier would be too small: use fewer tiers or a smaller step.";
+
+    /// <summary>Why a unit cannot hold bases (null = it can): they need its flat, open deck.</summary>
+    public static string? NotAllowedOn(DeckStyle deck, UnitTopShape shape, int boardCount, int nichesAcross, int nichesDown) =>
+        deck != DeckStyle.Flat ? "Bases need a flat deck."
+        : shape == UnitTopShape.LShape ? "An L counter cannot hold bases."
+        : nichesAcross * nichesDown > 1 ? "A niche panel cannot hold bases."
+        : boardCount > 0 ? "A unit holds boards or bases, not both: set the boards to 0."
+        : null;
+
+    public long ShopUnitId { get; private set; }
+
+    public int SortOrder { get; private set; }
+
+    /// <summary>0 = stands on the deck; n = stands on the unit's base number n (which itself stands on the deck).</summary>
+    public int OnBase { get; private set; }
+
+    public BaseShape Shape { get; private set; }
+
+    public int WidthMm { get; private set; }
+
+    /// <summary>A round base is as deep as it is wide.</summary>
+    public int DepthMm { get; private set; }
+
+    public int HeightMm { get; private set; }
+
+    public int Tiers { get; private set; } = 1;
+
+    public int StepMm { get; private set; } = DefaultStepMm;
+
+    public long? ColourId { get; private set; }
+
+    /// <summary>The printed design's picture (backdrop library); null when <see cref="PrintOn"/> is None.</summary>
+    public long? PrintBackdropId { get; private set; }
+
+    public BasePrint PrintOn { get; private set; }
+
+    private ShopBase()
+    {
+    }
+
+    public ShopBase(long shopUnitId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shopUnitId);
+        ShopUnitId = shopUnitId;
+    }
+
+    public void Set(int sortOrder, int onBase, BaseShape shape, int widthMm, int depthMm, int heightMm, int tiers, int stepMm, long? colourId, long? printBackdropId, BasePrint printOn)
+    {
+        if (!Enum.IsDefined(shape))
+        {
+            throw new ArgumentException("Choose the shape.", nameof(shape));
+        }
+
+        if (!Enum.IsDefined(printOn))
+        {
+            throw new ArgumentException("Choose where the design is printed.", nameof(printOn));
+        }
+
+        if (onBase < 0 || onBase >= sortOrder)
+        {
+            throw new ArgumentException("A sub-base stands on a base listed before it.", nameof(onBase));
+        }
+
+        depthMm = shape == BaseShape.Round ? widthMm : depthMm;
+        DesignRules.Base(widthMm, depthMm, heightMm, tiers, stepMm);
+        if (printOn != BasePrint.None && printBackdropId is null)
+        {
+            throw new ArgumentException("Choose the printed design.", nameof(printBackdropId));
+        }
+
+        (SortOrder, OnBase, Shape, WidthMm, DepthMm, HeightMm, Tiers, StepMm, ColourId) = (sortOrder, onBase, shape, widthMm, depthMm, heightMm, tiers, stepMm, colourId);
+        (PrintBackdropId, PrintOn) = printOn == BasePrint.None ? (null, BasePrint.None) : (printBackdropId, printOn);
+    }
+
+    public ShopBase CopyTo(long shopUnitId)
+    {
+        var copy = new ShopBase(shopUnitId);
+        copy.Set(SortOrder, OnBase, Shape, WidthMm, DepthMm, HeightMm, Tiers, StepMm, ColourId, PrintBackdropId, PrintOn);
+        return copy;
+    }
+}
+
 /// <summary>A unit's backdrop and finishes (task D.4); each blank = the theme's.</summary>
 public readonly record struct UnitFinishes(long? BackdropId, long? CabinetColourId, long? ShelfColourId, long? PillarColourId, long? GlassColourId, long? BoardColourId);

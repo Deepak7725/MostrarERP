@@ -83,6 +83,8 @@ internal sealed class SharedDesigns(AppDbContext db, IClock clock, IServiceScope
             var companyDb = sp.GetRequiredService<AppDbContext>();
             var themeIds = companyDb.ShopDesigns.Where(d => d.Id == link.DesignId).Select(d => d.ThemeId);
             var used = await companyDb.ShopUnits.AnyAsync(u => u.ShopDesignId == link.DesignId && u.BackdropId == backdropId, cancellationToken).ConfigureAwait(false)
+                || await companyDb.ShopBases.AnyAsync(b => b.PrintBackdropId == backdropId
+                    && companyDb.ShopUnits.Any(u => u.Id == b.ShopUnitId && u.ShopDesignId == link.DesignId), cancellationToken).ConfigureAwait(false) // task E.8a
                 || await companyDb.DesignThemes.AnyAsync(t => t.BackdropId == backdropId && themeIds.Contains(t.Id), cancellationToken).ConfigureAwait(false);
             return used ? await sp.GetRequiredService<IDesignLibraryService>().OpenBackdropImageAsync(backdropId, cancellationToken).ConfigureAwait(false) : null;
         }).ConfigureAwait(false);

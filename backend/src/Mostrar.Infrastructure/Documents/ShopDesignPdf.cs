@@ -590,6 +590,13 @@ internal static partial class ShopDesignPdf
                 }
             }
 
+            // Task E.8a: bases and sub-bases seen from the front, one block per tier (level heights include the lift).
+            var bases = (u.Bases ?? []).Select(x => new BaseSize(x.OnBase, x.WidthMm, x.DepthMm, x.HeightMm, x.Tiers, x.StepMm)).ToList();
+            foreach (var t in BaseTiers(shape, glass, bases))
+            {
+                svg.Rect(centre + t.X - (t.WidthMm / 2), floorY(t.Bottom + t.HeightMm), t.WidthMm, t.HeightMm, Pdf.GoldSoft, Pdf.GoldLine, fs * 0.04);
+            }
+
             if (u.PillarAfterMm > 0)
             {
                 svg.Rect(left + w, y(h), u.PillarAfterMm, h, Pdf.Line, Pdf.Ink2, fs * 0.04);

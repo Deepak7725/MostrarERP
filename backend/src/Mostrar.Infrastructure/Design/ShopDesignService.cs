@@ -242,6 +242,7 @@ internal sealed class ShopDesignService(
         var units = await db.ShopUnits.AsNoTracking().Where(u => u.ShopDesignId == id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var unitIds = units.Select(u => u.Id).ToList();
         var placements = await db.ShopPlacements.AsNoTracking().Where(p => unitIds.Contains(p.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var bases = await db.ShopBases.AsNoTracking().Where(b => unitIds.Contains(b.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
 
         await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -262,6 +263,7 @@ internal sealed class ShopDesignService(
             foreach (var (old, copy) in unitCopies)
             {
                 db.ShopPlacements.AddRange(placements.Where(p => p.ShopUnitId == old.Id).Select(p => p.CopyTo(copy.Id)));
+                db.ShopBases.AddRange(bases.Where(b => b.ShopUnitId == old.Id).Select(b => b.CopyTo(copy.Id)));
             }
 
             activity.Add(ShopDesign.RecordKey, next.Id, ActivityKind.Note, $"Rev {next.Revision} made from Rev {design.Revision}.");
@@ -302,6 +304,7 @@ internal sealed class ShopDesignService(
         var units = await db.ShopUnits.Where(u => u.ShopDesignId == id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var unitIds = units.Select(u => u.Id).ToList();
         db.ShopPlacements.RemoveRange(await db.ShopPlacements.Where(p => unitIds.Contains(p.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false));
+        db.ShopBases.RemoveRange(await db.ShopBases.Where(b => unitIds.Contains(b.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false));
         db.ShopUnits.RemoveRange(units);
         db.ShopWalls.RemoveRange(walls);
         db.ShopDesigns.Remove(design); // soft delete: hidden, never erased; the number and letter are not given again
@@ -378,6 +381,7 @@ internal sealed class ShopDesignService(
         var counterTypes = await db.UnitTypes.Where(t => t.Glass == GlassStyle.Box || t.Glass == GlassStyle.AllRound).Select(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var existingIds = existing.Select(u => u.Id).ToList();
         var placements = await db.ShopPlacements.Where(p => existingIds.Contains(p.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var bases = await db.ShopBases.Where(b => existingIds.Contains(b.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var activeProps = await db.DesignProps.Where(p => p.IsActive).Select(p => p.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var requested = walls
             .SelectMany((w, i) => (w.Request.Units ?? []).Select((u, j) => (Wall: (ShopWall?)w.Wall, Request: u, Order: j + 1, Field: $"walls[{i}].units[{j}]")))
@@ -432,6 +436,7 @@ internal sealed class ShopDesignService(
 
         var gone = existing.Where(u => !kept.Any(k => k.Unit == u)).ToList();
         db.ShopPlacements.RemoveRange(placements.Where(p => gone.Any(u => u.Id == p.ShopUnitId)));
+        db.ShopBases.RemoveRange(bases.Where(b => gone.Any(u => u.Id == b.ShopUnitId)));
         db.ShopUnits.RemoveRange(gone);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
@@ -462,9 +467,44 @@ internal sealed class ShopDesignService(
             }
 
             db.ShopPlacements.RemoveRange(mine.Where(x => !keptPlacements.Contains(x)));
+            SyncBases(unit, r.Bases ?? [], bases.Where(b => b.ShopUnitId == unit.Id).ToList(), look, field);
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Task E.8a: the bases on a unit, in the order sent (known ids updated, new ones added, the rest removed). Only a unit
+    /// with a flat, open deck holds them; a sub-base stands on a base listed before it that itself stands on the deck.
+    /// </summary>
+    private void SyncBases(ShopUnit unit, IReadOnlyList<SaveShopBaseRequest> list, List<ShopBase> mine, LookRules look, string field)
+    {
+        if (list.Count > 0 && ShopBase.NotAllowedOn(unit.DeckStyle, unit.TopShape, unit.BoardCount, unit.NichesAcross, unit.NichesDown) is { } why)
+        {
+            throw new InputValidationException($"{field}.bases", why);
+        }
+
+        var kept = new List<ShopBase>();
+        for (var i = 0; i < list.Count; i++)
+        {
+            var b = list[i];
+            var at = $"{field}.bases[{i}]";
+            if (b.OnBase < 0 || (b.OnBase != 0 && (b.OnBase > i || list[b.OnBase - 1].OnBase != 0)))
+            {
+                throw new InputValidationException($"{at}.onBase", "A sub-base stands on a base listed before it, not on another sub-base.");
+            }
+
+            var item = b.Id is { } baseId
+                ? mine.FirstOrDefault(x => x.Id == baseId) ?? throw new InputValidationException(at, "This base is no longer on the design. Reload and try again.")
+                : db.ShopBases.Add(new ShopBase(unit.Id)).Entity;
+            var colour = look.Colour(b.ColourId, item.ColourId, DesignSurface.Board, $"{at}.colourId");
+            var print = look.Backdrop(b.PrintBackdropId, item.PrintBackdropId, $"{at}.printBackdropId");
+            var order = i + 1;
+            DomainRules.Apply(() => item.Set(order, b.OnBase, Enum.Parse<BaseShape>(b.Shape), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, colour, print, Enum.Parse<BasePrint>(b.PrintOn)));
+            kept.Add(item);
+        }
+
+        db.ShopBases.RemoveRange(mine.Where(x => !kept.Contains(x)));
     }
 
     /// <summary>Process map §1 step 2: a lead's first shop design moves it from New or Contacted to Requirement taken.</summary>
@@ -496,7 +536,7 @@ internal sealed class ShopDesignService(
         return design;
     }
 
-    private static ShopUnitDto ToDto(ShopUnit u, ILookup<long, ShopPlacement> placements) => new(
+    private static ShopUnitDto ToDto(ShopUnit u, ILookup<long, ShopPlacement> placements, ILookup<long, ShopBase> bases) => new(
         u.Id, u.UnitTypeId, u.Name, u.Code, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.PillarAfterMm,
         u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
         u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId,
@@ -504,7 +544,9 @@ internal sealed class ShopDesignService(
             p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.PositionList?.Select(x => new PiecePositionDto(x.X, x.Z)).ToList(), p.BodyColourId, p.MetalColourId,
             p.MarginLeftMm, p.MarginRightMm, p.GapMm))],
         u.TopShape.ToString(), u.FromFloorMm, u.MirrorBack, u.LitShelves, u.DrawerCount, u.DeckStyle.ToString(), u.DeckSteps, u.DeckRiseMm,
-        u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString(), u.TopSpotlight, u.RailGapMm, u.NichesAcross, u.NichesDown);
+        u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString(), u.TopSpotlight, u.RailGapMm, u.NichesAcross, u.NichesDown,
+        [.. bases[u.Id].OrderBy(b => b.SortOrder).Select(b => new ShopBaseDto(
+            b.Id, b.OnBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn.ToString()))]);
 
     /// <summary>Theme, shop surfaces and wall thickness from the request (a blank thickness keeps the current one).</summary>
     private static void ApplyLook(ShopDesign design, SaveShopDesignRequest r, LookRules look)
@@ -567,6 +609,8 @@ internal sealed class ShopDesignService(
         var unitIds = units.Select(u => u.Id).ToList();
         var placements = (await db.ShopPlacements.AsNoTracking().Where(p => unitIds.Contains(p.ShopUnitId))
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(p => p.ShopUnitId);
+        var bases = (await db.ShopBases.AsNoTracking().Where(b => unitIds.Contains(b.ShopUnitId))
+            .ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(b => b.ShopUnitId);
 
         string partyName;
         string? partyCode;
@@ -628,10 +672,10 @@ internal sealed class ShopDesignService(
             [
                 .. walls.Select(w => new ShopWallDto(w.Id, w.Name, w.LengthMm, w.HeightMm, w.CornerDegrees,
                     [.. openings.Where(o => o.ShopWallId == w.Id).Select(o => new ShopOpeningDto(o.Id, o.Type.ToString(), o.Name, o.FromLeftMm, o.WidthMm, o.FromFloorMm, o.HeightMm))],
-                    [.. units.Where(u => u.ShopWallId == w.Id).Select(u => ToDto(u, placements))], w.ColourId,
+                    [.. units.Where(u => u.ShopWallId == w.Id).Select(u => ToDto(u, placements, bases))], w.ColourId,
                     w.PanelStyle.ToString(), w.PanelFromLeftMm, w.PanelWidthMm, w.PanelSizeMm)),
             ],
-            [.. units.Where(u => u.IsFree).Select(u => ToDto(u, placements))],
+            [.. units.Where(u => u.IsFree).Select(u => ToDto(u, placements, bases))],
             revisions,
             d.CreatedAtUtc,
             d.CreatedById is { } by ? people.GetValueOrDefault(by) : null,

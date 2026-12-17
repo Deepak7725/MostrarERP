@@ -2,6 +2,7 @@ import { backdropImageUrl, modelUrl, type Backdrop, type DesignTheme, type Mater
 import { parseShelves, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
 import type { ShopDesign, ShopFloor, ShopUnit, WallPanel } from '../siteDesignsApi'
 import type { Placement } from '../props/props'
+import type { SceneBase } from './bases'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import type { SceneOpening, SceneUnitShape } from './geometry'
 
@@ -101,6 +102,8 @@ export interface SceneUnit extends SceneUnitShape {
   glassColourId: number | null
   boardColourId: number | null
   placements: Placement[]
+  /** Task E.8a; missing = none. */
+  bases?: SceneBase[]
 }
 
 export interface SceneWall extends Partial<WallPanel> {
@@ -187,6 +190,7 @@ export function unitFromValues(u: UnitValues): SceneUnit {
     railGapMm: n(u.railGapMm),
     nichesAcross: n(u.nichesAcross) || 1,
     nichesDown: n(u.nichesDown) || 1,
+    bases: (u.bases ?? []).map((b) => ({ ...b, widthMm: n(b.widthMm), depthMm: b.shape === 'Round' ? n(b.widthMm) : n(b.depthMm), heightMm: n(b.heightMm), tiers: n(b.tiers) || 1, stepMm: n(b.stepMm) })),
   }
 }
 

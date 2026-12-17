@@ -39,7 +39,7 @@ const FREE_COPY_OFFSET_MM = 500
 
 /** Task D.22: a copy of a unit (sizes, finishes, lights, props) as a new unit: no saved ids, its own code. */
 const copyUnit = (u: UnitValues, code: string, place: Partial<UnitValues>): UnitValues =>
-  ({ ...structuredClone(u), id: null, code, placements: u.placements.map((p) => ({ ...structuredClone(p), id: null })), ...place })
+  ({ ...structuredClone(u), id: null, code, placements: u.placements.map((p) => ({ ...structuredClone(p), id: null })), bases: u.bases.map((b) => ({ ...structuredClone(b), id: null })), ...place })
 
 /**
  * The Units tab of the shop design editor (task D.3, docs/06 §3 step 4): per wall, Fill wall and the units on it;
@@ -544,7 +544,7 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
               )}
             </>
           )}
-          <Field label="Boards" hint="0 = none" error={errors?.boardCount?.message}>
+          <Field label="Boards" hint="0 = none" error={errors?.boardCount?.message ?? errors?.bases?.message}>
             <NumberInput inputMode="numeric" {...form.register(`${p}.boardCount`, num)} />
           </Field>
           {Number(unit?.boardCount) > 0 && (
@@ -572,7 +572,7 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
           {!(unit?.topShape === 'Hexagon' && wallType) && !outline && (
             <DeckFields
               style={form.register(`${p}.deckStyle`)}
-              styleError={errors?.deckStyle?.message}
+              styleError={errors?.deckStyle?.message ?? errors?.bases?.message}
               steps={form.register(`${p}.deckSteps`, num)}
               stepsError={errors?.deckSteps?.message}
               deck={unit?.deckStyle}
