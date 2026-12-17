@@ -43,6 +43,25 @@ internal static class Pdf
 
     public static void EnsureReady() => _ = Ready.Value;
 
+    /// <summary>Reads a saved picture for a PDF; a missing or damaged file gives null, so the PDF still prints without it.</summary>
+    public static async Task<byte[]?> ImageAsync(Application.Files.IFileStore files, string key, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var stream = files.OpenRead(key);
+            using var copy = new MemoryStream();
+            await stream.CopyToAsync(copy, cancellationToken).ConfigureAwait(false);
+            var bytes = copy.ToArray();
+            EnsureReady();
+            QuestPDF.Infrastructure.Image.FromBinaryData(bytes).Dispose();
+            return bytes;
+        }
+        catch (Exception e) when (e is IOException or Application.Errors.NotFoundException or QuestPDF.Drawing.Exceptions.DocumentComposeException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Ends a document (task 5.6): the closing block (totals, amount in words, terms…) and the signatures stay on one page,
     /// with the signatures at the bottom of the last page, so they never start a page on their own.

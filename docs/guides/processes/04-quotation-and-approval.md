@@ -64,7 +64,7 @@ If any line has more discount than your role allows, the **Send** buttons are hi
 
 ![Send on WhatsApp](../images/proc04-5-whatsapp.jpg)
 
-- **PDF** downloads the quotation for printing or attaching.
+- **PDF** downloads the quotation for printing or attaching. Each catalogue line shows the product's **main photo** left of its name (set it on the product page); typed lines and charges have no photo.
 - **Send on WhatsApp** opens a box with the customer's mobile and the message from Settings → Templates, filled in with the name, number, amount, valid-till date and the **link to the PDF**. Change the words if you like, then **Open WhatsApp** and press send in WhatsApp.
 - **Email** does the same with your own mail app.
 - **Mark as sent** if you handed it over another way.

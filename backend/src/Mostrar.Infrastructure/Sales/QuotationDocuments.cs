@@ -5,7 +5,9 @@ using Mostrar.Application.Abstractions;
 using Mostrar.Application.Authorization;
 using Mostrar.Application.Design;
 using Mostrar.Application.Errors;
+using Mostrar.Application.Files;
 using Mostrar.Application.Sales;
+using Mostrar.Domain.Catalogue;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Organisation;
 using Mostrar.Domain.Sales;
@@ -23,12 +25,13 @@ internal sealed class QuotationDocuments(
     ICurrentPermissions permissions,
     IClock clock,
     IServiceScopeFactory scopes,
+    IFileStore files,
     Files.DocumentCopies copies) : IQuotationDocuments
 {
     public async Task<QuotationFile> PdfAsync(long id, CancellationToken cancellationToken)
     {
         var quotation = await VisibleAsync(id, cancellationToken).ConfigureAwait(false);
-        var file = await RenderAsync(db, quotation, cancellationToken).ConfigureAwait(false);
+        var file = await RenderAsync(db, files, quotation, cancellationToken).ConfigureAwait(false);
         await KeepAsync(quotation, file).ConfigureAwait(false);
         return file;
     }
@@ -85,7 +88,7 @@ internal sealed class QuotationDocuments(
         var companyDb = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var companyName = await companyDb.Companies.AsNoTracking().Where(c => c.Id == found.CompanyId).Select(c => c.Name)
             .FirstAsync(cancellationToken).ConfigureAwait(false);
-        var file = state == QuotationLinkState.Open ? await RenderAsync(companyDb, found, cancellationToken).ConfigureAwait(false) : null;
+        var file = state == QuotationLinkState.Open ? await RenderAsync(companyDb, files, found, cancellationToken).ConfigureAwait(false) : null;
         if (file is not null)
         {
             await KeepAsync(found, file).ConfigureAwait(false);
@@ -151,13 +154,14 @@ internal sealed class QuotationDocuments(
     }
 
     /// <summary>Loads everything the PDF shows (as the company of <paramref name="db"/>'s current user) and draws it.</summary>
-    private static async Task<QuotationFile> RenderAsync(AppDbContext db, Quotation q, CancellationToken cancellationToken)
+    private static async Task<QuotationFile> RenderAsync(AppDbContext db, IFileStore files, Quotation q, CancellationToken cancellationToken)
     {
         var lines = await db.QuotationLines.AsNoTracking().Where(l => l.QuotationId == q.Id).OrderBy(l => l.SortOrder)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var itemIds = lines.SelectMany(l => new[] { l.FinishId, l.ColourId, l.UnitId }).OfType<long>().Distinct().ToList();
         var items = await db.MasterItems.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(m => itemIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken).ConfigureAwait(false);
+        var photos = await PhotosAsync(db, files, lines, cancellationToken).ConfigureAwait(false);
         var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == q.CompanyId, cancellationToken).ConfigureAwait(false);
         var branchGstin = await db.Branches.AsNoTracking().Where(b => b.Id == q.BranchId).Select(b => b.Gstin)
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
@@ -229,7 +233,7 @@ internal sealed class QuotationDocuments(
                 ("Place of supply", StateLabel(q.PlaceOfSupply)),
                 .. design is null ? Array.Empty<(string, string)>() : [("Design", $"Rev {design.Revision}" + (design.ApprovedOn is { } on ? $" · approved {Pdf.Date(on)}" : string.Empty))],
             ],
-            [.. lines.Select(l => PrintLineOf(l, items))],
+            [.. lines.Select(l => PrintLineOf(l, items, photos))],
             totals,
             "₹" + Pdf.Money(q.GrandTotal),
             advance > 0 ? new PrintTotal($"Advance ({Pdf.Percent(advance)})", Pdf.Money(Math.Round(q.GrandTotal * advance / 100m, 2, MidpointRounding.AwayFromZero))) : null,
@@ -245,7 +249,43 @@ internal sealed class QuotationDocuments(
         return new QuotationFile(QuotationPdf.Render(print), fileName);
     }
 
-    private static PrintLine PrintLineOf(QuotationLine l, Dictionary<long, string> items)
+    /// <summary>
+    /// Task E.2: each catalogue line's product main photo (else its oldest photo, as on the product page), by variant id.
+    /// Typed lines, charges and products without a readable photo get none.
+    /// </summary>
+    private static async Task<Dictionary<long, byte[]>> PhotosAsync(AppDbContext db, IFileStore files, List<QuotationLine> lines, CancellationToken cancellationToken)
+    {
+        var variantIds = lines.Select(l => l.ProductVariantId).OfType<long>().Distinct().ToList();
+        var keys = await (
+            from v in db.ProductVariants.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter])
+            join p in db.Products.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]) on v.ProductId equals p.Id
+            where variantIds.Contains(v.Id)
+            select new
+            {
+                v.Id,
+                Key = db.Attachments.Where(a => a.RecordType == Product.RecordKey && a.RecordId == p.Id && a.ContentType.StartsWith("image/"))
+                    .OrderBy(a => a.Id == p.MainPhotoId ? 0 : 1).ThenBy(a => a.Id).Select(a => a.StorageKey).FirstOrDefault(),
+            }).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        Dictionary<string, byte[]?> read = [];
+        Dictionary<long, byte[]> photos = [];
+        foreach (var (variantId, key) in keys.Where(k => k.Key is not null).Select(k => (k.Id, k.Key!)))
+        {
+            if (!read.TryGetValue(key, out var bytes))
+            {
+                read[key] = bytes = await Pdf.ImageAsync(files, key, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (bytes is not null)
+            {
+                photos[variantId] = bytes;
+            }
+        }
+
+        return photos;
+    }
+
+    private static PrintLine PrintLineOf(QuotationLine l, Dictionary<long, string> items, Dictionary<long, byte[]> photos)
     {
         var name = l.Description.Split('\n', 2, StringSplitOptions.TrimEntries);
         var extra = Join(" · ", name.Length > 1 ? name[1] : null, Item(items, l.FinishId), Item(items, l.ColourId));
@@ -257,7 +297,8 @@ internal sealed class QuotationDocuments(
             Pdf.Quantity(l.Quantity) + (unit is null ? string.Empty : " " + unit),
             Pdf.Money(l.Rate),
             l.DiscountPercent == 0 ? "—" : Pdf.Percent(l.DiscountPercent),
-            Pdf.Money(l.Taxable));
+            Pdf.Money(l.Taxable),
+            l.ProductVariantId is { } v ? photos.GetValueOrDefault(v) : null);
     }
 
     private static string? Item(Dictionary<long, string> items, long? id) => id is { } i ? items.GetValueOrDefault(i) : null;

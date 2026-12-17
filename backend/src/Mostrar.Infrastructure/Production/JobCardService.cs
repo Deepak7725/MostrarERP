@@ -473,25 +473,7 @@ internal sealed class JobCardService(
         var key = await db.Attachments.AsNoTracking()
             .Where(a => a.RecordType == Domain.Design.ShopDesign.RecordKey && a.RecordId == designId && a.FileName.StartsWith("Snapshot ") && a.ContentType == "image/png")
             .OrderByDescending(a => a.Id).Select(a => a.StorageKey).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        if (key is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            await using var stream = files.OpenRead(key);
-            using var copy = new MemoryStream();
-            await stream.CopyToAsync(copy, cancellationToken).ConfigureAwait(false);
-            var bytes = copy.ToArray();
-            Pdf.EnsureReady();
-            QuestPDF.Infrastructure.Image.FromBinaryData(bytes).Dispose();
-            return bytes;
-        }
-        catch (Exception e) when (e is IOException or QuestPDF.Drawing.Exceptions.DocumentComposeException)
-        {
-            return null;
-        }
+        return key is null ? null : await Pdf.ImageAsync(files, key, cancellationToken).ConfigureAwait(false);
     }
 
     private static string IndiaTimeText(DateTime utc) => (utc + IndiaTime.Offset).ToString("dd-MMM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);

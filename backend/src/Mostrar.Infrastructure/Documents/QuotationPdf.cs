@@ -8,7 +8,8 @@ namespace Mostrar.Infrastructure.Documents;
 /// <summary>A block of text lines with a bold first line (company, customer, showroom).</summary>
 internal sealed record PrintBlock(string Title, IReadOnlyList<string> Lines);
 
-internal sealed record PrintLine(string Title, string? Sub, string? Hsn, string Quantity, string Rate, string Discount, string Taxable);
+/// <summary><see cref="Photo"/>: the product's main photo (task E.2), printed left of the name; null = no picture, no gap.</summary>
+internal sealed record PrintLine(string Title, string? Sub, string? Hsn, string Quantity, string Rate, string Discount, string Taxable, byte[]? Photo = null);
 
 internal sealed record PrintTotal(string Label, string Amount);
 
@@ -278,13 +279,22 @@ internal static class QuotationPdf
             {
                 var line = m.Lines[i];
                 Cell(table).Text((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)).FontSize(8.8f).FontColor(Pdf.Ink3);
-                Cell(table).Column(item =>
+                Cell(table).Row(row =>
                 {
-                    item.Item().Text(line.Title).FontSize(8.8f);
-                    if (line.Sub is not null)
+                    if (line.Photo is not null)
                     {
-                        item.Item().PaddingTop(0.5f, Unit.Millimetre).Text(line.Sub).FontSize(7.5f).FontColor(Pdf.Ink3);
+                        row.ConstantItem(12, Unit.Millimetre).Height(12, Unit.Millimetre).AlignCenter().AlignMiddle().Image(line.Photo).FitArea();
+                        row.ConstantItem(2.5f, Unit.Millimetre);
                     }
+
+                    row.RelativeItem().Column(item =>
+                    {
+                        item.Item().Text(line.Title).FontSize(8.8f);
+                        if (line.Sub is not null)
+                        {
+                            item.Item().PaddingTop(0.5f, Unit.Millimetre).Text(line.Sub).FontSize(7.5f).FontColor(Pdf.Ink3);
+                        }
+                    });
                 });
                 Cell(table).Text(line.Hsn ?? string.Empty).FontFamily(Pdf.Mono).FontSize(8.8f);
                 Cell(table).AlignRight().Text(line.Quantity).FontSize(8.8f);

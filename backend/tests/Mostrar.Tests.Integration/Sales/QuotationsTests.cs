@@ -212,6 +212,51 @@ public class QuotationsTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.Forbidden, (await sales.GetAsync(Uri("/api/quotations/export"))).StatusCode);
     }
 
+    /// <summary>Task E.2: a product line prints its main photo left of the name; typed lines and damaged photos print none.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task The_pdf_shows_the_product_photo_beside_the_line(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        var bust = await ProductAsync(owner, s, "BUST-1", 3200m);
+        var lead = await LeadAsync(owner, "Ruby Jewels", "9847012345");
+        var q = await SendAsync<QuotationDto>(owner, HttpMethod.Post, "/api/quotations",
+            Request(s, null, lead.Id, "33", [ProductLine(bust.Variants[0].Id, 4, 0m), TypedLine(s, "Counter set", 1, 10000m, 0m)], []));
+
+        async Task<int> ImagesAsync() // picture objects in the PDF
+        {
+            using var pdf = await owner.GetAsync(Uri($"/api/quotations/{q.Id}/pdf"));
+            Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+            var text = System.Text.Encoding.Latin1.GetString(await pdf.Content.ReadAsByteArrayAsync());
+            return System.Text.RegularExpressions.Regex.Count(text, @"/Subtype\s*/Image");
+        }
+
+        async Task UploadAsync(byte[] content)
+        {
+            using var form = new MultipartFormDataContent();
+            form.Add(new ByteArrayContent(content), "file", "photo.png");
+            using var response = await owner.PostAsync(Uri($"/api/records/product/{bust.Id}/attachments"), form);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        var before = await ImagesAsync();
+
+        // A damaged photo (PNG head only) is the main photo: the PDF still prints, without a picture.
+        await UploadAsync([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 1, 2, 3]);
+        Assert.Equal(before, await ImagesAsync());
+
+        // A real photo chosen as main prints.
+        await UploadAsync(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="));
+        var photos = (await owner.GetFromJsonAsync<AttachmentListDto>(Uri($"/api/records/product/{bust.Id}/attachments")))!.Items;
+        using (var main = await owner.PutAsJsonAsync(Uri($"/api/products/{bust.Id}/main-photo"), new SetMainPhotoRequest(photos.Max(p => p.Id))))
+        {
+            Assert.Equal(HttpStatusCode.OK, main.StatusCode);
+        }
+
+        Assert.True(await ImagesAsync() > before); // a picture (a see-through PNG adds its mask too)
+    }
+
     /// <summary>Task 1.9: the PDF, the Send box texts, and the customer's link (opens once sent, stops after revise or Valid till).</summary>
     [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
     public async Task Pdf_share_texts_and_the_customer_link(DatabaseProvider provider)
