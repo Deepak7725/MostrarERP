@@ -18,6 +18,7 @@ public static class DbContextOptionsConfigurator
 
         // No automatic retry strategy: the save pipeline wraps each save and its audit rows in one transaction,
         // which EF's retrying execution strategies do not allow. Failed requests are retried by the caller instead.
+        builder.AddInterceptors(SoftDeleteGuard.Instance);
         return settings.Provider switch
         {
             DatabaseProvider.SqlServer => builder.UseSqlServer(

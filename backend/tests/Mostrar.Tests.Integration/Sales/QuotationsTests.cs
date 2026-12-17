@@ -186,6 +186,10 @@ public class QuotationsTests(DatabasesFixture databases)
         // Delete: only a Draft v1.
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.DeleteAsync(Uri($"/api/quotations/{v2.Id}"))).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(Uri($"/api/quotations/{mine.Id}"))).StatusCode);
+        // A deleted quotation leaves the list too, even though the list reads deleted customers' and leads' names (live bug 17 Dec 2026).
+        var listed = (await owner.GetFromJsonAsync<PagedResult<QuotationListItemDto>>(Uri("/api/quotations?status=all&pageSize=100")))!;
+        Assert.DoesNotContain(listed.Items, q => q.Id == mine.Id);
+        Assert.Equal(listed.Items.Count, listed.Total);
 
         // Expiry: a Sent quotation past Valid till becomes Expired by the hourly work; Approved ones stay.
         var old = await SendAsync<QuotationDto>(sales, HttpMethod.Post, "/api/quotations", Request(s, null, lead.Id, "33", [ProductLine(bust.Variants[0].Id, 1, 0m)], []));

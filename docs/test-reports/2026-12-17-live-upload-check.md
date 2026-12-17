@@ -4,7 +4,7 @@
 
 ## The short answer
 
-**Most of the upload works. One serious problem: no PDF can be made right now.** Quotations, invoices and job cards all show an error when you print them. Everything else that was uploaded works.
+**Everything uploaded works now.** After the upload no PDF could be made; the cause was one file damaged during the upload. You uploaded it again the same evening and every PDF works again (see "Fixed" below).
 
 | What was uploaded | What it does | Result |
 |---|---|---|
@@ -14,8 +14,8 @@
 | E.1 Job card | The column says "Size"; the last stage gets its tick | **Works** |
 | E.3 Phone keypad | Enter on a phone keypad moves to the next box | **Works** |
 | Swagger | A technical page listing the API, for developers | **Works** |
-| E.2 Photo in the quotation PDF | Product photo beside each line in the PDF | **Cannot be checked:** no PDF opens (see the problem below) |
-| All PDFs (quotation, invoice, job card) | Printing documents | **Broken since this upload** |
+| E.2 Photo in the quotation PDF | Product photo beside each line in the PDF | **Works** (after the fix): photos show beside product lines |
+| All PDFs (quotation, invoice, job card) | Printing documents | **Fixed the same evening**: all 15 documents open |
 
 ## The problem: PDFs give an error
 
@@ -91,9 +91,20 @@ These are left for you to look at. Delete them before go-live.
 - Shop design **SD/0015** "E4 live test - showroom" for customer **Abc** (CU/0006).
 - From the E.1 test (already there): QT/0009, SO/0005, JC/0004, DC/0004, INV/0004.
 
-## What I need from you
+## Fixed: PDFs work again (17 Dec 2026, evening)
 
-To fix the PDFs, please send me today's server log:
-1. Plesk → **Files** → `apimostrar.sabareeza.com` → `logs`.
-2. Download the newest file (its name ends in `20261217.log`).
-3. Save it in `E:\ClaudeWorkspace\MostrarERP\` and tell me.
+**Cause (from the server log):** the PDF engine's file `questpdf_skia.dll` (7.8 MB) on the server was damaged, most likely cut short during the upload. The copy on the developer PC was correct, so no code changed.
+
+**Fix:** the owner uploaded `questpdf_skia.dll` and `questpdf_qpdf.dll` again.
+
+**Checked on the live site after the fix:** QT/0001–0004 and QT/0007–0010, INV/0001–0004 and JC/0001–0004 all open. Product photos now show in the quotation PDF (E.2 works).
+
+![Quotation PDF on the live site after the fix, with product photos](images/2026-12-17-live/13-quotation-pdf-fixed.jpg)
+
+**Lesson for every upload:** after uploading, compare the sizes of the big files in Plesk with the ones on the PC (`questpdf_skia.dll` 7.78 MB, `questpdf_qpdf.dll` 4.23 MB).
+
+## Found while checking: two deleted quotations still in the list
+
+QT/0005 and QT/0006 show in the Quotations list, but clicking them says "Could not open the quotation". They were deleted earlier; the list does not hide deleted quotations, while the screen that opens them does. Not caused by this upload.
+
+**Fixed on the developer PC the same evening** for every list and search (quotations, customers, leads, shop designs, orders, purchase orders, receipts, the search box, dashboard and outstanding), with a test on both databases. It reaches the live site with the next API upload; after that QT/0005 and QT/0006 disappear from the list.
