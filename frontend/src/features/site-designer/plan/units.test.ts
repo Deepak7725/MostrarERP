@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { codeLetter, copyOnto, cornerClearance, duplicateAt, fillWall, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
+import { codeLetter, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
 
 describe('Fill wall (task D.3)', () => {
   it('fills CMR wall A with 12 units of 1490 and 42 mm pillars, 418 mm left over', () => {
@@ -208,5 +208,21 @@ describe('Duplicate and Copy units from (task D.22)', () => {
     expect(fit).toEqual([units[0]])
     expect(out).toEqual([units[1], units[2]])
     expect(copyOnto(5000, [], units, () => [500, 0]).out).toEqual([units[0]])
+  })
+})
+
+describe('fillWithTowers (task E.4)', () => {
+  it('puts a tower in each corner and fills between them with a pillar beside each tower', () => {
+    const units = fillWithTowers(6000, [], 1490, 42, 600, [0, 0])
+    expect(units.map((u) => [u.fromLeftMm, u.widthMm, u.pillarAfterMm, u.tower])).toEqual([
+      [0, 600, 42, true], [642, 1490, 42, false], [2174, 1490, 42, false], [3706, 1490, 42, false], [5400, 600, 0, true],
+    ])
+    expect(leftovers(6000, [], units).map((l) => l.mm)).toEqual([162])
+  })
+
+  it('leaves out a tower where an opening takes the corner, and keeps the corner clearance', () => {
+    const units = fillWithTowers(6000, [{ fromLeftMm: 5000, widthMm: 1000 }], 1490, 42, 600, [230, 0])
+    expect(units.filter((u) => u.tower).map((u) => u.fromLeftMm)).toEqual([230])
+    expect(units.every((u) => u.fromLeftMm + u.widthMm <= 5000)).toBe(true)
   })
 })

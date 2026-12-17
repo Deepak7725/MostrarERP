@@ -3,7 +3,7 @@ import { useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, LayoutTemplate, Plus, Trash2 } from 'lucide-react'
 import {
   Breadcrumbs, Button, Field, Input, LeaveGuard, Notice, NumberInput, PageHeader, SaveBar, Select, State, Tabs, TabsContent,
   TabsList, TabsTrigger, Textarea, useRememberedTab, useToast, Workspace, WorkspaceGroupHead,
@@ -23,6 +23,8 @@ import { planUnits } from './plan/units'
 import { UnitsPanel, type UnitRef } from './UnitsPanel'
 import { PropsPanel } from './props/PropsPanel'
 import { PropCount } from './props/PropCount'
+import { RoomTemplateDialog } from './RoomTemplateDialog'
+import type { RoomWall } from './plan/rooms'
 import {
   createSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, OPENING_TYPES, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
   updateSiteDesign, type ShopDesign, type ShopDesignOptions,
@@ -123,6 +125,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
   // Task D.22: the unit whose box is open (tap it on the plan or its pencil) and the wall being worked on (highlighted).
   const [editingUnit, setEditingUnit] = useState<UnitRef | null>(null)
   const [activeWall, setActiveWall] = useState<number | null>(null)
+  const [templating, setTemplating] = useState(false)
   const [propUnit, setPropUnit] = useState<`walls.${number}.units.${number}` | `freeUnits.${number}` | null>(null)
   const form = useForm<SiteDesignValues>({
     resolver: zodResolver(siteDesignSchema),
@@ -169,6 +172,24 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const freeUnits = (watchedFree ?? []).map(numeric)
   const { layout, shapes } = planUnits(plan.map((w, i) => ({ ...w, units: wallUnits[i]! })), freeUnits, options.unitTypes)
   const scene = fromValues(watchedAll as SiteDesignValues)
+  // Task E.4: a template replaces all walls at once; the toast's Undo puts the old ones back (nothing is saved until Save).
+  const applyTemplate = (room: RoomWall[], heightMm: number) => {
+    const before = form.getValues('walls')
+    walls.replace(room.map((r, k) => ({
+      ...newWall(k, undefined),
+      name: r.name,
+      lengthMm: r.lengthMm,
+      heightMm,
+      cornerDegrees: r.cornerDegrees,
+      openings: r.entrance ? [{ ...newOpening(), type: 'Entrance', name: 'Entrance', ...r.entrance }] : [],
+    })))
+    setTemplating(false)
+    setActiveWall(null)
+    if (before.length > 0) {
+      toast({ tone: 'info', title: `${before.length} walls replaced`, action: { label: 'Undo', onClick: () => walls.replace(before) } })
+    }
+  }
+
   // Removing a wall (with its units) happens at once; the toast's Undo puts it back (nothing is saved until Save).
   const removeWall = (i: number) => {
     const before = form.getValues(`walls.${i}`)
@@ -281,7 +302,14 @@ function DesignForm({ design, party, options, onChangeParty }: {
                     <Button variant="secondary" icon={<Plus />} onClick={() => walls.append(newWall(walls.fields.length, form.getValues(`walls.${walls.fields.length - 1}`)))}>
                       Add wall
                     </Button>
+                    <Button variant={walls.fields.length ? 'ghost' : 'primary'} icon={<LayoutTemplate />} onClick={() => setTemplating(true)}>
+                      Start from a template
+                    </Button>
                   </div>
+                  {templating && (
+                    <RoomTemplateDialog existing={walls.fields.length} heightMm={Number(form.getValues('walls.0.heightMm')) || null}
+                      onClose={() => setTemplating(false)} onUse={applyTemplate} />
+                  )}
                 </TabsContent>
                 <TabsContent value="units">
                   <UnitsPanel form={form} unitTypes={options.unitTypes} library={library} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }}

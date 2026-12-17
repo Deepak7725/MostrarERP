@@ -6,7 +6,7 @@ import { Button, Checkbox, Dialog, Field, Input, NumberInput, Select, useToast, 
 import { mm, tracePlan } from './plan/plan'
 import { LengthField, LengthInput, ShelfField } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
-import { codeLetter, copyOnto, cornerClearance, duplicateAt, fillWall, freeStretches, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, type UnitBefore } from './plan/units'
+import { codeLetter, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, freeStretches, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, type UnitBefore } from './plan/units'
 import { shapeChoices, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
 import { hasOutline, isWallType } from './scene/geometry'
@@ -252,14 +252,13 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
           existing={units.fields.length}
           clearance={(type, widthMm) => cornerClearance(shapeWalls(form.getValues('walls')), i, { widthMm, depthMm: type.depthMm, heightMm: type.heightMm, fromFloorMm: type.fromFloorMm })}
           onClose={() => setFilling(false)}
-          onFill={(type, name, filled) => {
+          onFill={(filled) => {
             undoableReplace()
             const used = usedCodes().filter((c) => !(wall?.units ?? []).some((u) => u.code === c))
-            const letter = codeLetter(type.name)
             units.replace(filled.map((f) => {
-              const code = nextCode(letter, used)
+              const code = nextCode(codeLetter(f.type.name), used)
               used.push(code)
-              return newUnit(type, code, { name, fromLeftMm: f.fromLeftMm, widthMm: f.widthMm, pillarAfterMm: f.pillarAfterMm })
+              return newUnit(f.type, code, { name: f.name, fromLeftMm: f.fromLeftMm, widthMm: f.widthMm, pillarAfterMm: f.pillarAfterMm })
             }))
             setFilling(false)
           }}
@@ -310,28 +309,53 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
   /** Task D.19: mm to keep free at each corner, where units on the next wall would overlap. */
   clearance: (type: UnitTypeOption, widthMm: number) => [number, number]
   onClose: () => void
-  onFill: (type: UnitTypeOption, name: string, filled: ReturnType<typeof fillWall>) => void
+  onFill: (filled: { type: UnitTypeOption; name: string; fromLeftMm: number; widthMm: number; pillarAfterMm: number }[]) => void
 }) {
   const lengthUnit = useLengthUnit()
-  const first = unitTypes.find((t) => String(t.id) === picked) ?? unitTypes.find((t) => /wall/i.test(t.name)) ?? unitTypes[0]
+  // Task E.4 wall presets find their unit type by name (the defaults are Wall showcase, Niche, Tower); the boxes stay changeable.
+  const byName = (re: RegExp) => unitTypes.find((t) => re.test(t.name))
+  const showcase = byName(/showcase/i) ?? byName(/wall/i)
+  const niche = byName(/niche/i)
+  const firstTower = byName(/tower/i) ?? unitTypes.find((t) => t.glass === 'AllRound')
+  const first = unitTypes.find((t) => String(t.id) === picked) ?? showcase ?? unitTypes[0]
   const [typeId, setTypeId] = useState(String(first?.id ?? ''))
   const type = unitTypes.find((t) => String(t.id) === typeId)
   const [name, setName] = useState(first?.name ?? '')
   const [width, setWidth] = useState<number | null>(first?.widthMm ?? null)
   const [pillar, setPillar] = useState<number | null>(DEFAULT_PILLAR_MM)
-  const [clearStart, clearEnd] = type && width && width > 0 ? clearance(type, width) : [0, 0]
+  const [towers, setTowers] = useState(false)
+  const [towerId, setTowerId] = useState(String(firstTower?.id ?? unitTypes[0]?.id ?? ''))
+  const towerType = unitTypes.find((t) => String(t.id) === towerId)
+  const pick = (t: UnitTypeOption) => {
+    setTypeId(String(t.id))
+    setWidth(t.widthMm)
+    setName(t.name)
+  }
+  const preset = (t: UnitTypeOption | undefined, withTowers: boolean) => {
+    if (t) pick(t)
+    setTowers(withTowers)
+  }
+  const sizesOk = !!width && width > 0 && pillar !== null && pillar >= 0
+  // With corner towers the corners to keep free are the towers'; else the filled units'.
+  const [clearStart, clearEnd] = towers ? (towerType ? clearance(towerType, towerType.widthMm) : [0, 0]) : type && width && width > 0 ? clearance(type, width) : [0, 0]
   // The corners to keep free are filled around like openings; the left-over still counts them (they are real free wall).
   const corners = [{ fromLeftMm: 0, widthMm: clearStart }, { fromLeftMm: lengthMm - clearEnd, widthMm: clearEnd }].filter((c) => c.widthMm > 0)
-  const filled = width && width > 0 && pillar !== null && pillar >= 0 ? fillWall(lengthMm, [...openings, ...corners], width, pillar) : []
+  const filled = !sizesOk || !type ? []
+    : towers ? (towerType ? fillWithTowers(lengthMm, openings, width, pillar, towerType.widthMm, [clearStart, clearEnd]) : [])
+    : fillWall(lengthMm, [...openings, ...corners], width, pillar).map((f) => ({ ...f, tower: false }))
   const left = leftovers(lengthMm, openings, filled)
+  const towerCount = filled.filter((f) => f.tower).length
   const ready = !!type && name.trim().length > 0 && filled.length > 0
+  const submit = () => ready && type && onFill(filled.map((f) => ({
+    type: f.tower ? towerType! : type, name: f.tower ? towerType!.name : name.trim(), fromLeftMm: f.fromLeftMm, widthMm: f.widthMm, pillarAfterMm: f.pillarAfterMm,
+  })))
 
   return (
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
       title={`Fill ${wallName}`}
-      onSubmit={() => ready && type && onFill(type, name.trim(), filled)}
+      onSubmit={submit}
       description={`${mm(lengthMm)} long. Each free stretch between openings is filled on its own, with a pillar between units.`}
       footer={
         <>
@@ -342,15 +366,16 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
         </>
       }
     >
+      <div className={styles.readySizes} role="group" aria-label="Quick fill">
+        <Button size="sm" variant="secondary" onClick={() => preset(showcase, false)} disabled={!showcase}>Full showcase wall</Button>
+        <Button size="sm" variant="secondary" onClick={() => preset(niche, false)} disabled={!niche}>Niche run</Button>
+        <Button size="sm" variant="secondary" onClick={() => preset(showcase, true)} disabled={!showcase || !firstTower}>Showcases with corner towers</Button>
+      </div>
       <div className={styles.formGrid}>
         <Field label="Unit type">
           <Select value={typeId} onChange={(e) => {
             const t = unitTypes.find((x) => String(x.id) === e.target.value)
-            setTypeId(e.target.value)
-            if (t) {
-              setWidth(t.widthMm)
-              setName(t.name)
-            }
+            if (t) pick(t)
           }}>
             {unitTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </Select>
@@ -364,10 +389,18 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
         <Field label={`Pillar between units (${lengthUnit})`}>
           <LengthInput unit={lengthUnit} valueMm={pillar} onChangeMm={setPillar} />
         </Field>
+        <Checkbox className={styles.full} label="A tower in each corner" checked={towers} onChange={(e) => setTowers(e.target.checked)} />
+        {towers && (
+          <Field label="Tower type">
+            <Select value={towerId} onChange={(e) => setTowerId(e.target.value)}>
+              {unitTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </Select>
+          </Field>
+        )}
       </div>
       <p className={styles.fillResult} role="status">
         {filled.length > 0
-          ? `${filled.length} units · ${left.map((l) => `${mm(l.mm)} left over`).join(', ')}${existing > 0 ? ` · replaces the ${existing} units now on the wall (Undo in the message after)` : ''}`
+          ? `${filled.length} units${towerCount ? ` (${towerCount} towers)` : ''} · ${left.map((l) => `${mm(l.mm)} left over`).join(', ')}${existing > 0 ? ` · replaces the ${existing} units now on the wall (Undo in the message after)` : ''}`
           : 'No unit fits. Check the width.'}
       </p>
     </Dialog>

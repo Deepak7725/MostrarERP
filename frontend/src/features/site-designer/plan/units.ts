@@ -73,6 +73,29 @@ export function fillWall(lengthMm: number, openings: { fromLeftMm: number; width
 }
 
 /**
+ * Task E.4 wall preset "Showcases with corner towers": a tower of `towerMm` in each corner (after the corner clearance,
+ * only where no opening is in the way), then Fill wall between them with a pillar beside each tower.
+ * The towers come back with `tower: true`; every unit has its pillar so the left-over is the real free mm.
+ */
+export function fillWithTowers(
+  lengthMm: number, openings: { fromLeftMm: number; widthMm: number }[], widthMm: number, pillarMm: number, towerMm: number, [clearStart, clearEnd]: [number, number],
+): (FilledUnit & { tower: boolean })[] {
+  if (!(towerMm > 0) || !(pillarMm >= 0)) return []
+  const stretches = freeStretches(lengthMm, openings)
+  const stretchOf = (from: number, to: number) => stretches.find((s) => from >= s.start && to <= s.end)
+  const left = clearStart
+  const right = lengthMm - clearEnd - towerMm
+  const towers = [left, right]
+    .filter((from, k) => (k === 0 || right >= left + towerMm) && stretchOf(from, from + towerMm))
+    .map((from) => ({ stretch: stretchOf(from, from + towerMm)!, fromLeftMm: from, widthMm: towerMm, pillarAfterMm: 0, tower: true }))
+  const blocks = towers.map((t) => (t.fromLeftMm === left ? { fromLeftMm: 0, widthMm: left + towerMm + pillarMm } : { fromLeftMm: t.fromLeftMm - pillarMm, widthMm: lengthMm - t.fromLeftMm + pillarMm }))
+  const between = fillWall(lengthMm, [...openings, ...blocks], widthMm, pillarMm).map((u) => ({ ...u, stretch: stretchOf(u.fromLeftMm, u.fromLeftMm + u.widthMm)!, tower: false }))
+  const all = [...towers, ...between].sort((a, b) => a.fromLeftMm - b.fromLeftMm)
+  // A pillar after every unit that has a neighbour in the same free stretch (fillWall leaves it off the last of its run).
+  return all.map((u, k) => (all[k + 1]?.stretch === u.stretch ? { ...u, pillarAfterMm: pillarMm } : u))
+}
+
+/**
  * The mm still free in each stretch that has units: its length less the units and the pillars between them
  * (a negative number = the units run over). Stretches without units are left out.
  */

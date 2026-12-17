@@ -1045,6 +1045,19 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 
 ![The design page with sizes in inches](images/site-designs-30-unit-inch.jpg)
 
+**Start from a template (the quick way)**
+- On **Walls & openings**, click **Start from a template**. Pick the **Shape**: *Rectangle*, *Shop front* (a rectangle with an entrance), *Corridor* (long and narrow, entrance on the short front end), *L-shape* or *U-shape*.
+- Tap a **ready size** (for example 5,000 × 4,000 mm) or type the **Width** and **Depth**, the **Wall height** (starts at 3,000 mm) and, for Shop front and Corridor, the **Entrance width** (starts at 1,200 mm, put in the middle of the front). Click **Draw walls**.
+- The walls appear in order round the room with their names (*Back, Right, Front, Left*; A, B, C… for L and U) and the plan shows the room at once. L-shape: the back-right quarter is cut out (half the width × half the depth). U-shape: the middle third of the front goes in by half the depth. Change any wall after, like a typed one.
+- If walls are already drawn, the box says it **replaces** them (with their units); the message after has **Undo**.
+- Odd rooms are still typed wall by wall, below.
+
+![Start from a template](images/site-designs-47-room-template.jpg)
+
+![The walls drawn from the template](images/site-designs-48-template-walls.jpg)
+
+![Start from a template on a phone, dark](images/site-designs-50-template-phone-dark.jpg)
+
 **Type the walls**
 - **Add wall** for each wall, **in order around the room**, and include the **shop front** as a wall too. Walls are named A, B, C… to start with; change them to anything you like.
 - For each wall: **Length** and **Height** (in the unit you chose, see below), and the **Corner** to the next wall: the angle inside the room. **90** is a normal corner (it starts at 90), **270** is a corner that sticks into the room, **135** a slanted one.
@@ -1084,6 +1097,11 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 - **Corners** (any angle, also slanted walls): Fill wall stops short of a corner where its units would run into units already on the next wall, so the two walls never overlap there. The first wall you fill runs into the corner; the next one leaves the room it needs. That gap counts in the **left over**. Units already on a wall never move.
 
 ![Fill wall](images/site-designs-5-fill-wall.jpg)
+
+- **Quick fill** buttons at the top of the Fill wall box fill in the type and width for you: **Full showcase wall** (the *Wall showcase* type), **Niche run** (the *Niche* type) and **Showcases with corner towers** (showcases, plus a *Tower* in each corner with a pillar beside it). The buttons find the types by name; change the type, width or pillar after tapping if you like. A button is greyed out when no unit type of that name is switched on.
+- **A tower in each corner** can also be ticked by hand, with the **Tower type** to use. A corner taken by an opening (for example the entrance) gets no tower. Widening a showcase later moves the units after it along, the corner tower too.
+
+![Quick fill: showcases with corner towers](images/site-designs-49-fill-presets.jpg)
 
 - **Add unit** (pick the type first) adds one unit after the last one on that wall.
 

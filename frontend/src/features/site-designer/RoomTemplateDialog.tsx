@@ -1,0 +1,84 @@
+import { useState } from 'react'
+import { Button, ChoiceChips, Dialog, Field } from '../../shared/ui'
+import { LengthInput } from '../../shared/length/LengthField'
+import { formatSize, useLengthUnit } from '../../shared/length/lengthUnit'
+import { DEFAULT_ENTRANCE_MM, DEFAULT_ROOM_HEIGHT_MM, hasEntrance, READY_SIZES, ROOM_LABELS, ROOM_TEMPLATES, roomWalls, type RoomTemplate, type RoomWall } from './plan/rooms'
+import styles from './SiteDesigns.module.css'
+
+/**
+ * Task E.4: Start from a template. Pick a shape, type the width and depth (or tap a ready size) and the walls appear;
+ * walls already drawn are replaced at once, with Undo in the message after (same as Fill wall).
+ */
+export function RoomTemplateDialog({ existing, heightMm: startHeight, onClose, onUse }: {
+  existing: number
+  heightMm: number | null
+  onClose: () => void
+  onUse: (walls: RoomWall[], heightMm: number) => void
+}) {
+  const lengthUnit = useLengthUnit()
+  const [template, setTemplate] = useState<RoomTemplate>('ShopFront')
+  const [width, setWidth] = useState<number | null>(5000)
+  const [depth, setDepth] = useState<number | null>(4000)
+  const [height, setHeight] = useState<number | null>(startHeight ?? DEFAULT_ROOM_HEIGHT_MM)
+  const [entrance, setEntrance] = useState<number | null>(DEFAULT_ENTRANCE_MM)
+  const withEntrance = hasEntrance(template)
+  const walls = width && depth ? roomWalls(template, width, depth, entrance ?? DEFAULT_ENTRANCE_MM) : []
+  const ready = walls.length > 0 && !!height && height >= 1 && height <= 20_000 && (!withEntrance || (!!entrance && entrance >= 1))
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title="Start from a template"
+      description="Pick the shape and type the size. The walls appear in order round the room; change any of them after."
+      onSubmit={() => ready && onUse(walls, height!)}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="primary" disabled={!ready}>Draw walls</Button>
+        </>
+      }
+    >
+      <Field label="Shape">
+        <ChoiceChips aria-label="Shape" options={ROOM_TEMPLATES.map((t) => ({ value: t, label: ROOM_LABELS[t] }))} value={template}
+          onChange={(t) => {
+            setTemplate(t)
+            // A corridor is long and narrow: moving to or from it starts at its first ready size; otherwise the typed size stays.
+            if (t === 'Corridor' || template === 'Corridor') {
+              const [w, d] = READY_SIZES[t][0]!
+              setWidth(w)
+              setDepth(d)
+            }
+          }} />
+      </Field>
+      <div className={styles.readySizes} role="group" aria-label="Ready sizes">
+        {READY_SIZES[template].map(([w, d]) => (
+          <Button key={`${w}x${d}`} size="sm" variant={w === width && d === depth ? 'primary' : 'secondary'} onClick={() => { setWidth(w); setDepth(d) }}>
+            {formatSize([w, d], lengthUnit)}
+          </Button>
+        ))}
+      </div>
+      <div className={styles.formGrid}>
+        <Field label={`Width (${lengthUnit})`} hint={template === 'Corridor' ? 'The long side' : 'Along the back wall'}>
+          <LengthInput unit={lengthUnit} valueMm={width} onChangeMm={setWidth} />
+        </Field>
+        <Field label={`Depth (${lengthUnit})`} hint={template === 'Corridor' ? 'Front to back is the short side' : 'Front to back'}>
+          <LengthInput unit={lengthUnit} valueMm={depth} onChangeMm={setDepth} />
+        </Field>
+        <Field label={`Wall height (${lengthUnit})`}>
+          <LengthInput unit={lengthUnit} valueMm={height} onChangeMm={setHeight} />
+        </Field>
+        {withEntrance && (
+          <Field label={`Entrance width (${lengthUnit})`} hint="In the middle of the front">
+            <LengthInput unit={lengthUnit} valueMm={entrance} onChangeMm={setEntrance} />
+          </Field>
+        )}
+      </div>
+      <p className={styles.fillResult} role="status">
+        {walls.length > 0
+          ? `${walls.length} walls${withEntrance ? ' · entrance on the Front' : ''}${existing > 0 ? ` · replaces the ${existing} walls now drawn, with their units (Undo in the message after)` : ''}`
+          : 'Type the width and depth.'}
+      </p>
+    </Dialog>
+  )
+}
