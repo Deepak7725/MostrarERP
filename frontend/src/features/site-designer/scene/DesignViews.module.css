@@ -49,6 +49,7 @@
 
 .full .stage {
   height: calc(100vh - 7rem);
+  height: calc(100dvh - 7rem); /* tablets: the browser's own bars are not counted */
 }
 
 @media (max-width: 760px) {

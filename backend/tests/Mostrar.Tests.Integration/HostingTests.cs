@@ -43,6 +43,8 @@ public class HostingTests(TestApiFactory factory) : IClassFixture<TestApiFactory
 
         using var get = await SendAsync(client, HttpMethod.Get, "/health", App);
         Assert.Equal("Content-Disposition", get.Headers.GetValues("Access-Control-Expose-Headers").Single());
+        using var plain = await SendAsync(client, HttpMethod.Get, "/health", null); // an <img> load: cached apart from CORS loads
+        Assert.Contains("Origin", plain.Headers.Vary);
 
         // Change requests: the app passes (401 = not signed in), a sibling site is refused before anything runs.
         using var fromApp = await SendAsync(client, HttpMethod.Post, "/api/no-such-thing", App);

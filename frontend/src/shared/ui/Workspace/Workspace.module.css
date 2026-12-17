@@ -47,6 +47,12 @@
   background: var(--bg);
 }
 
+/* A full-screen view inside the sticky preview: the preview's layer must rise above the top bar, or the bar hides the
+   view's "Exit full screen" button (phones and tablets, 16 Dec 2026). */
+.preview:has([data-full]) {
+  z-index: 120;
+}
+
 @media (min-width: 900px) {
   .workspace {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);

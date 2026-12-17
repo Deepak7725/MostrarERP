@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Net.Http.Headers;
 using Mostrar.Api.Auth;
 using Mostrar.Api.Controllers;
 using Mostrar.Api.Errors;
@@ -135,21 +136,32 @@ var spaFiles = new StaticFileOptions
     OnPrepareResponse = file => file.Context.Response.Headers.CacheControl =
         file.Context.Request.Path.StartsWithSegments("/assets") ? "public,max-age=31536000,immutable" : "no-cache",
 };
+app.UseSwaggerUI(o => { o.SwaggerEndpoint("/openapi/v1.json", "Mostrar API"); o.DocumentTitle = "Mostrar API"; }); // /swagger, before the React fallback
 app.UseDefaultFiles(); // "/" itself serves index.html; the fallback route below never matches an empty path
 app.UseStaticFiles(spaFiles);
 // Routing after static files: otherwise the index.html fallback is chosen first and /assets files are never served.
 app.UseRouting();
 app.UseCors(); // before the rate limit, so a browser's pre-check (OPTIONS) doesn't use up an enquiry
+if (Hosting.AppOrigin(app.Configuration) is not null)
+{
+    // Split hosting: a picture first loaded by a plain <img> (no CORS headers) must not be reused from the browser cache
+    // by the 3D view's CORS request, or the backdrop stays blank (16 Dec 2026). One allowed origin means CORS adds no Vary.
+    app.Use((context, next) =>
+    {
+        context.Response.Headers.Append(HeaderNames.Vary, "Origin");
+        return next(context);
+    });
+}
+
 app.UseOriginCheck(Hosting.AppOrigin(app.Configuration));
 app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
 
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi().AllowAnonymous();
-}
+// Owner's choice (16 Dec 2026): the API description and the Swagger page are on in every environment, live too.
+// They only list the endpoints; using one still needs a signed-in user with the permission.
+app.MapOpenApi().AllowAnonymous();
 
 app.MapControllers();
 

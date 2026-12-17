@@ -90,6 +90,8 @@ After setup, every page except `/setup` and `/login` needs a signed-in user. Sig
 | http://localhost:5173/ui | Component showcase (every button, field, table…; not in the menu) |
 | http://localhost:5080/health | API is running ("Healthy") |
 | http://localhost:5080/health/ready | API and database are ready ("Healthy"; "Degraded" = setup not done) |
+| http://localhost:5080/swagger | Swagger: every API endpoint, to read and try out (also live at https://mostrarapi.sabareeza.com/swagger). To try a protected one, first run `POST /api/auth/sign-in` on the same page; the sign-in cookie is then sent with the others. |
+| http://localhost:5080/openapi/v1.json | The API description the Swagger page reads |
 
 ## 6. Run the checks
 

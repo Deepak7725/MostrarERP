@@ -66,7 +66,7 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, eyeH
   }, [full])
 
   return (
-    <Card className={cx(fill && styles.fill, full && styles.full)}>
+    <Card className={cx(fill && styles.fill, full && styles.full)} data-full={full || undefined}>
       <CardBody className={fill ? styles.fillBody : undefined}>
         <Tabs value={view} onValueChange={(v) => setView(v as DesignView)} className={styles.tabs}>
           <div className={styles.head}>
