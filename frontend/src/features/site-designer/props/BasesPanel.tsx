@@ -1,12 +1,13 @@
 import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
 import { Layers, Plus, Trash2 } from 'lucide-react'
-import { Button, Field, NumberInput, Select } from '../../../shared/ui'
+import { Button, Field, MoneyInput, NumberInput, Select } from '../../../shared/ui'
+import type { BaseType } from '../../design-library/designLibraryApi'
 import { formatSize, useLengthUnit } from '../../../shared/length/lengthUnit'
 import { LengthField } from '../../../shared/length/LengthField'
 import { ColourField } from '../LookFields'
 import { unitFromValues, type Library } from '../scene/look'
 import {
-  BASE_PRESETS, BASE_PRINT_NAMES, BASE_PRINTS, BASE_SHAPE_NAMES, BASE_SHAPES, baseWarnings, basesNotAllowed, DEFAULT_STEP_MM, MAX_BASES, withoutBase, withSubBase, type SceneBase,
+  BASE_PRINT_NAMES, BASE_PRINTS, BASE_SHAPE_NAMES, BASE_SHAPES, baseWarnings, basesNotAllowed, DEFAULT_STEP_MM, MAX_BASES, withoutBase, withSubBase, type SceneBase,
 } from '../scene/bases'
 import { toNumber, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
@@ -14,11 +15,14 @@ import styles from '../SiteDesigns.module.css'
 
 type BaseValues = UnitValues['bases'][number]
 
-/** A new sub-base: a small block, the size of the reference pictures' risers. */
+/** A sub-base when the library has no sub-base type (a small block, unpriced). */
 const SUB_BASE = { shape: 'Rectangle', widthMm: 120, depthMm: 120, heightMm: 50, tiers: 1, stepMm: DEFAULT_STEP_MM } as const
 
-const fresh = (b: Omit<SceneBase, 'onBase' | 'colourId' | 'printBackdropId' | 'printOn'>, onBase = 0): BaseValues =>
-  ({ id: null, onBase, colourId: null, printBackdropId: null, printOn: 'None', ...b })
+/** A new base from a library base type (task E.8b: its size and its price). */
+const fresh = (t: Pick<SceneBase, 'shape' | 'widthMm' | 'depthMm' | 'heightMm' | 'tiers' | 'stepMm'> & { id?: number; rate?: number }, onBase = 0): BaseValues => ({
+  id: null, onBase, colourId: null, printBackdropId: null, printOn: 'None',
+  shape: t.shape, widthMm: t.widthMm, depthMm: t.depthMm, heightMm: t.heightMm, tiers: t.tiers, stepMm: t.stepMm, baseTypeId: t.id ?? null, rate: t.rate ?? 0,
+})
 
 /**
  * Task E.8a (owner, 17 Dec 2026): the bases on the picked unit's deck, at the top of the Props tab. One tap adds a
@@ -45,6 +49,9 @@ export function BasesPanel({ form, path, unitTypes, library }: {
     : form.formState.errors.freeUnits?.[Number(path.split('.')[1])])?.bases
   const replace = (next: BaseValues[]) => array.replace(next)
   const full = bases.length >= MAX_BASES
+  const types = (library.baseTypes ?? []).filter((t) => t.isActive)
+  const subTypes = types.filter((t) => t.isSubBase)
+  const typeName = (id: number | null | undefined) => library.baseTypes?.find((t) => t.id === id)?.name
 
   return (
     <section className={styles.wall} aria-label="Bases">
@@ -58,19 +65,20 @@ export function BasesPanel({ form, path, unitTypes, library }: {
         <ul className={styles.unitList}>
           {array.fields.map((f, k) => (
             <BaseRow key={f.key} form={form} path={`${path}.bases.${k}`} index={k} library={library} lengthUnit={lengthUnit} canAdd={!full}
-              fieldErrors={errors?.[k] as FieldErrors | undefined}
-              onSubBase={() => replace(withSubBase(bases, k + 1, fresh(SUB_BASE)))}
+              fieldErrors={errors?.[k] as FieldErrors | undefined} typeName={typeName} subTypes={subTypes}
+              onSubBase={(t) => replace(withSubBase(bases, k + 1, fresh(t ?? SUB_BASE)))}
               onRemove={() => replace(withoutBase(bases, k))} />
           ))}
         </ul>
       )}
       {!why && !full && (
         <div className={styles.addUnit} role="group" aria-label="Add a base">
-          {BASE_PRESETS.map((p) => (
-            <Button key={p.name} variant="secondary" size="sm" icon={<Plus />} onClick={() => replace([...bases, fresh(p.base)])}>
-              {p.name} <span className={styles.meta}>{formatSize([p.base.widthMm, p.base.depthMm, p.base.heightMm], lengthUnit)}</span>
+          {types.filter((t) => !t.isSubBase).map((t) => (
+            <Button key={t.id} variant="secondary" size="sm" icon={<Plus />} onClick={() => replace([...bases, fresh(t)])}>
+              {t.name} <span className={styles.meta}>{formatSize([t.widthMm, t.depthMm, t.heightMm], lengthUnit)}</span>
             </Button>
           ))}
+          {types.every((t) => t.isSubBase) && <p className={styles.meta}>No base types are on. The Owner adds them in Design library → Base types.</p>}
         </div>
       )}
       {warnings.length > 0 && <p className={styles.rowError}>{warnings.join(' ')}</p>}
@@ -80,7 +88,7 @@ export function BasesPanel({ form, path, unitTypes, library }: {
 
 type FieldErrors = Partial<Record<keyof BaseValues, { message?: string }>>
 
-function BaseRow({ form, path, index, library, lengthUnit, canAdd, fieldErrors: e, onSubBase, onRemove }: {
+function BaseRow({ form, path, index, library, lengthUnit, canAdd, fieldErrors: e, typeName, subTypes, onSubBase, onRemove }: {
   form: UseFormReturn<SiteDesignValues>
   path: `freeUnits.${number}.bases.${number}`
   index: number
@@ -88,22 +96,32 @@ function BaseRow({ form, path, index, library, lengthUnit, canAdd, fieldErrors: 
   lengthUnit: ReturnType<typeof useLengthUnit>
   canAdd: boolean
   fieldErrors: FieldErrors | undefined
-  onSubBase: () => void
+  typeName: (id: number | null | undefined) => string | undefined
+  subTypes: BaseType[]
+  onSubBase: (type: BaseType | undefined) => void
   onRemove: () => void
 }) {
   const b = useWatch({ control: form.control, name: path })
   if (!b) return null
   const name = b.onBase > 0 ? `Sub-base ${index + 1} · on base ${b.onBase}` : `Base ${index + 1}`
+  const type = typeName(b.baseTypeId)
   const designs = library.backdrops.filter((x) => x.isActive || x.id === b.printBackdropId)
   const set = <K extends keyof BaseValues>(key: K, value: BaseValues[K]) => form.setValue(`${path}.${key}` as FieldPath<SiteDesignValues>, value as never, { shouldDirty: true })
   return (
     <li className={styles.unitRow}>
       <span className={styles.unitSummary}>
         <strong>{name}</strong>
-        <span className={styles.meta}>{BASE_SHAPE_NAMES[b.shape]}{Number(b.tiers) > 1 ? ` · ${b.tiers} tiers` : ''} · {formatSize([Number(b.widthMm), b.shape === 'Round' ? Number(b.widthMm) : Number(b.depthMm), Number(b.heightMm)], lengthUnit)}</span>
+        <span className={styles.meta}>{type ? `${type} · ` : ''}{BASE_SHAPE_NAMES[b.shape]}{Number(b.tiers) > 1 ? ` · ${b.tiers} tiers` : ''} · {formatSize([Number(b.widthMm), b.shape === 'Round' ? Number(b.widthMm) : Number(b.depthMm), Number(b.heightMm)], lengthUnit)}</span>
       </span>
       <span className={styles.wallActions}>
-        {b.onBase === 0 && canAdd && <Button variant="ghost" size="sm" icon={<Layers />} onClick={onSubBase}>Add sub-base</Button>}
+        {b.onBase === 0 && canAdd && (subTypes.length > 1
+          ? (
+            <Select aria-label={`Add a sub-base on ${name}`} value="" onChange={(ev) => onSubBase(subTypes.find((t) => t.id === Number(ev.target.value)))}>
+              <option value="">Add sub-base…</option>
+              {subTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </Select>
+          )
+          : <Button variant="ghost" size="sm" icon={<Layers />} onClick={() => onSubBase(subTypes[0])}>Add sub-base</Button>)}
         <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={onRemove} />
       </span>
       <div className={styles.propColours}>
@@ -119,6 +137,9 @@ function BaseRow({ form, path, index, library, lengthUnit, canAdd, fieldErrors: 
           <NumberInput inputMode="numeric" {...form.register(`${path}.tiers`, { setValueAs: toNumber })} />
         </Field>
         {Number(b.tiers) > 1 && <LengthField form={form} name={`${path}.stepMm`} label="Step in" hint="Each tier smaller all round" error={e?.stepMm?.message} />}
+        <Field label="Price (₹)" hint={type ? `From ${type}; goes on the quotation` : 'Goes on the quotation'} error={e?.rate?.message}>
+          <MoneyInput {...form.register(`${path}.rate`, { setValueAs: toNumber })} />
+        </Field>
       </div>
       <div className={styles.propColours}>
         <ColourField form={form} name={`${path}.colourId` as FieldPath<SiteDesignValues>} label="Colour" surface="Board" part="board" library={library} />

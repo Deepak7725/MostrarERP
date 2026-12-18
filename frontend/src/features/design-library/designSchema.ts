@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { BASE_SHAPES, MAX_BASE_HEIGHT_MM, MAX_BASE_MM, MAX_STEP_MM, MAX_TIERS, MIN_BASE_HEIGHT_MM, MIN_BASE_MM, MIN_STEP_MM, TOP_TOO_SMALL, topFits } from '../site-designer/scene/bases'
 import { TOP_SHAPES } from '../site-designer/siteDesignsApi'
 import { MATERIALS, parseShelves, SURFACES, THEME_SLOTS, type BackdropPricing, type BackdropSource, type Material, type Surface, type ThemeSlot } from './designLibraryApi'
 import { ARM_TOO_DEEP, CORNER_SIDES, MAX_ARM_MM, MIN_ARM_MM, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS, MAX_NICHES, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE } from '../site-designer/scene/geometry'
@@ -132,6 +133,28 @@ export const chargeSchema = z
     if (!ok) ctx.addIssue({ code: 'custom', path: ['value'], message: v.kind === 'amount' ? 'Enter an amount with at most two decimals.' : 'Enter a % from 0 to 100.' })
   })
 export type ChargeValues = z.infer<typeof chargeSchema>
+
+/** Task E.8b: a one-tap base and its price (sizes as text, like the unit types). */
+const baseMm = (min: number, max: number) =>
+  z.string().trim().regex(/^\d{1,4}$/, `Enter ${min} to ${max.toLocaleString('en-IN')} mm.`).refine((v) => Number(v) >= min && Number(v) <= max, `Enter ${min} to ${max.toLocaleString('en-IN')} mm.`)
+export const baseTypeSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Enter a name.').max(60),
+    isSubBase: z.boolean(),
+    shape: z.enum(BASE_SHAPES),
+    widthMm: baseMm(MIN_BASE_MM, MAX_BASE_MM),
+    depthMm: baseMm(MIN_BASE_MM, MAX_BASE_MM),
+    heightMm: baseMm(MIN_BASE_HEIGHT_MM, MAX_BASE_HEIGHT_MM),
+    tiers: z.string().trim().regex(/^[1-5]$/, `Enter 1 to ${MAX_TIERS} tiers.`),
+    stepMm: baseMm(MIN_STEP_MM, MAX_STEP_MM),
+    rate: money,
+    isActive: z.boolean(),
+  })
+  .superRefine((v, ctx) => {
+    const size = { widthMm: Number(v.widthMm), depthMm: v.shape === 'Round' ? Number(v.widthMm) : Number(v.depthMm), tiers: Number(v.tiers), stepMm: Number(v.stepMm) }
+    if (!topFits(size)) ctx.addIssue({ code: 'custom', path: ['stepMm'], message: TOP_TOO_SMALL })
+  })
+export type BaseTypeValues = z.infer<typeof baseTypeSchema>
 
 /** Theme picks as the form holds them (text ids, '' = blank) → as the API takes them. */
 export function picksInput(picks: Record<string, string>): Partial<Record<ThemeSlot, number | null>> {

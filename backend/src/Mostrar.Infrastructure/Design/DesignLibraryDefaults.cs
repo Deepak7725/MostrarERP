@@ -75,6 +75,18 @@ public static class DesignLibraryDefaults
 
     internal static IReadOnlyList<string> Charges { get; } = ["Design charge", "Transport", "Installation", "Packing", "Site visit"];
 
+    /// <summary>Task E.8b: the one-tap bases (sizes fit Mostrar's usual 200 × 50 cm front counter); prices 0 until the Owner sets them.</summary>
+    internal static IReadOnlyList<(string Name, bool Sub, BaseShape Shape, int W, int D, int H, int Tiers)> BaseTypes { get; } =
+    [
+        ("Counter slab", false, BaseShape.Rounded, 900, 350, 40, 1),
+        ("3-tier round", false, BaseShape.Round, 450, 450, 90, 3),
+        ("Round riser", false, BaseShape.Round, 250, 250, 60, 1),
+        ("Oval riser", false, BaseShape.Oval, 400, 250, 50, 1),
+        ("Hexagon riser", false, BaseShape.Hexagon, 300, 260, 80, 1),
+        ("Small block", false, BaseShape.Rectangle, 120, 120, 100, 1),
+        ("Sub-base block", true, BaseShape.Rectangle, 120, 120, 50, 1),
+    ];
+
     internal static IReadOnlyList<string> PropTypes { get; } = ["Necklace", "Earring", "Jumka", "Kada", "Bracelet", "Bangle", "Ring", "Chain", "Other"];
 
     public static async Task EnsureAsync(AppDbContext db, CancellationToken cancellationToken, long? companyId = null)
@@ -87,7 +99,8 @@ public static class DesignLibraryDefaults
         var hasUnits = await All(db.UnitTypes).AnyAsync(u => u.CompanyId == company, cancellationToken).ConfigureAwait(false);
         var hasCharges = await All(db.ExtraCharges).AnyAsync(c => c.CompanyId == company, cancellationToken).ConfigureAwait(false);
         var hasPropTypes = await All(db.MasterItems).AnyAsync(i => i.CompanyId == company && i.List == MasterList.PropType, cancellationToken).ConfigureAwait(false);
-        if (hasColours && hasUnits && hasCharges && hasPropTypes)
+        var hasBaseTypes = await All(db.BaseTypes).AnyAsync(b => b.CompanyId == company, cancellationToken).ConfigureAwait(false);
+        if (hasColours && hasUnits && hasCharges && hasPropTypes && hasBaseTypes)
         {
             return;
         }
@@ -120,6 +133,11 @@ public static class DesignLibraryDefaults
             {
                 db.ExtraCharges.AddRange(Charges.Select(c => new ExtraCharge(company, c, 0m, null, rateId, null)));
             }
+        }
+
+        if (!hasBaseTypes)
+        {
+            db.BaseTypes.AddRange(BaseTypes.Select(b => new BaseType(company, b.Name, b.Sub, b.Shape, b.W, b.D, b.H, b.Tiers, ShopBase.DefaultStepMm, 0m)));
         }
 
         if (!hasPropTypes)

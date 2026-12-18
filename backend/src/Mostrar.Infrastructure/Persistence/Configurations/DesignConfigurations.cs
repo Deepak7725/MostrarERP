@@ -178,6 +178,17 @@ internal sealed class ShopBaseConfiguration : IEntityTypeConfiguration<ShopBase>
         builder.HasOne<ShopUnit>().WithMany().HasForeignKey(x => x.ShopUnitId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.ColourId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Backdrop>().WithMany().HasForeignKey(x => x.PrintBackdropId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<BaseType>().WithMany().HasForeignKey(x => x.BaseTypeId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(x => x.Rate).HasPrecision(18, 2);
         builder.HasIndex(x => x.ShopUnitId);
+    }
+}
+
+internal sealed class BaseTypeConfiguration : IEntityTypeConfiguration<BaseType>
+{
+    public void Configure(EntityTypeBuilder<BaseType> builder)
+    {
+        builder.Property(x => x.Name).HasMaxLength(BaseType.NameMaxLength).IsRequired();
+        builder.Property(x => x.Rate).HasPrecision(18, 2);
     }
 }

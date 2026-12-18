@@ -27,6 +27,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         var unitTypes = await db.UnitTypes.AsNoTracking().OrderBy(u => u.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var backdrops = await db.Backdrops.AsNoTracking().OrderByDescending(b => b.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var charges = await db.ExtraCharges.AsNoTracking().OrderBy(c => c.Name).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var baseTypes = await db.BaseTypes.AsNoTracking().OrderBy(b => b.IsSubBase).ThenBy(b => b.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var props = await PropRows(db.DesignProps.AsNoTracking()).ToListAsync(cancellationToken).ConfigureAwait(false);
 
         var usedColours = ThemeColourIds(themes);
@@ -60,7 +61,8 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
                 rates,
                 hsn),
             new WalkSettingsDto(await db.WorkflowSettings.AsNoTracking().Select(s => (int?)s.WalkEyeHeightMm).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
-                ?? WorkflowSettings.DefaultWalkEyeHeightMm));
+                ?? WorkflowSettings.DefaultWalkEyeHeightMm),
+            [.. baseTypes.Select(ToDto)]);
     }
 
     public async Task<WalkSettingsDto> SaveWalkAsync(WalkSettingsDto request, CancellationToken cancellationToken)
@@ -481,6 +483,50 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    // ----- Base types (task E.8b) -----
+
+    public async Task<BaseTypeDto> SaveBaseTypeAsync(long? id, SaveBaseTypeRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var type = id is { } existingId
+            ? await db.BaseTypes.SingleOrDefaultAsync(b => b.Id == existingId, cancellationToken).ConfigureAwait(false) ?? throw NotFound("base type")
+            : null;
+        if (type is not null)
+        {
+            Concurrency.Expect(db, type, request.Version);
+        }
+
+        var name = request.Name?.Trim() ?? string.Empty;
+        if (await db.BaseTypes.AnyAsync(b => b.Name == name && b.Id != id, cancellationToken).ConfigureAwait(false))
+        {
+            throw new InputValidationException("name", $"There is already a base type called \"{name}\".");
+        }
+
+        var shape = Enum.Parse<BaseShape>(request.Shape);
+        if (type is null)
+        {
+            type = DomainRules.Apply(() => new BaseType(0, name, request.IsSubBase, shape, request.WidthMm, request.DepthMm, request.HeightMm, request.Tiers, request.StepMm, request.Rate));
+            db.BaseTypes.Add(type);
+        }
+        else
+        {
+            var target = type;
+            DomainRules.Apply(() => target.Update(name, request.IsSubBase, shape, request.WidthMm, request.DepthMm, request.HeightMm, request.Tiers, request.StepMm, request.Rate));
+        }
+
+        type.SetActive(request.IsActive);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return ToDto(type);
+    }
+
+    public async Task DeleteBaseTypeAsync(long id, CancellationToken cancellationToken)
+    {
+        // Designs copy the size and price; a deleted type still names the bases picked from it (soft delete).
+        var type = await db.BaseTypes.SingleOrDefaultAsync(b => b.Id == id, cancellationToken).ConfigureAwait(false) ?? throw NotFound("base type");
+        db.BaseTypes.Remove(type);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     // ----- Helpers -----
 
     private static NotFoundException NotFound(string what) => new($"That {what} was not found.");
@@ -600,6 +646,9 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
     private static BackdropDto ToDto(Backdrop b, bool inUse, Dictionary<long, string> names) => new(
         b.Id, b.Name, b.Tags, b.RepeatWidthMm, b.RepeatHeightMm, b.Source.ToString(), b.SourceLink, b.Pricing.ToString(), b.Rate,
         b.IsActive, inUse, b.CreatedById is { } by ? names.GetValueOrDefault(by, "Someone") : "System", b.CreatedAtUtc, b.Version);
+
+    private static BaseTypeDto ToDto(BaseType b) => new(
+        b.Id, b.Name, b.IsSubBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.Rate, b.IsActive, b.Version);
 
     private static ExtraChargeDto ToDto(ExtraCharge c) => new(
         c.Id, c.Name, c.DefaultAmount, c.DefaultPercent, c.TaxRateId, c.HsnCodeId, c.IsActive, c.Version);

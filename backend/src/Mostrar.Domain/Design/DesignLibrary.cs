@@ -799,3 +799,67 @@ public class ExtraCharge : CompanyEntity
 
     public void SetActive(bool isActive) => IsActive = isActive;
 }
+
+/// <summary>
+/// A base the Site designer offers in one tap (task E.8b, docs/06 §5): its usual shape and size and its selling price.
+/// A sub-base type is offered by "Add sub-base". Designs copy the size and price, so changing a type changes no design.
+/// </summary>
+public class BaseType : CompanyEntity
+{
+    public const int NameMaxLength = 60;
+
+    public string Name { get; private set; } = string.Empty;
+
+    public bool IsSubBase { get; private set; }
+
+    public BaseShape Shape { get; private set; }
+
+    public int WidthMm { get; private set; }
+
+    public int DepthMm { get; private set; }
+
+    public int HeightMm { get; private set; }
+
+    public int Tiers { get; private set; } = 1;
+
+    public int StepMm { get; private set; } = ShopBase.DefaultStepMm;
+
+    /// <summary>Selling price of one, ₹ (0 until the Owner sets it).</summary>
+    public decimal Rate { get; private set; }
+
+    public bool IsActive { get; private set; } = true;
+
+    private BaseType()
+    {
+    }
+
+    public BaseType(long companyId, string name, bool isSubBase, BaseShape shape, int widthMm, int depthMm, int heightMm, int tiers, int stepMm, decimal rate)
+    {
+        CompanyId = companyId;
+        Update(name, isSubBase, shape, widthMm, depthMm, heightMm, tiers, stepMm, rate);
+    }
+
+    public void Update(string name, bool isSubBase, BaseShape shape, int widthMm, int depthMm, int heightMm, int tiers, int stepMm, decimal rate)
+    {
+        if (!Enum.IsDefined(shape))
+        {
+            throw new ArgumentException("Choose the shape.", nameof(shape));
+        }
+
+        depthMm = shape == BaseShape.Round ? widthMm : depthMm;
+        DesignRules.Base(widthMm, depthMm, heightMm, tiers, stepMm);
+        CheckRate(rate);
+        Name = TextRules.Required(name, NameMaxLength, nameof(name));
+        (IsSubBase, Shape, WidthMm, DepthMm, HeightMm, Tiers, StepMm, Rate) = (isSubBase, shape, widthMm, depthMm, heightMm, tiers, tiers > 1 ? stepMm : ShopBase.DefaultStepMm, rate);
+    }
+
+    public void SetActive(bool isActive) => IsActive = isActive;
+
+    public static void CheckRate(decimal rate)
+    {
+        if (rate < 0m || rate > ExtraCharge.MaxAmount || decimal.Round(rate, 2) != rate)
+        {
+            throw new ArgumentException("Enter a price from 0 with at most two decimals.", nameof(rate));
+        }
+    }
+}

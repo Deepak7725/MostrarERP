@@ -30,6 +30,7 @@ import {
   updateSiteDesign, type ShopDesign, type ShopDesignOptions,
 } from './siteDesignsApi'
 import { formPath, newOpening, newWall, numeric, PANEL_SIZE, siteDesignSchema, toInput, toNumber, toValues, type SiteDesignValues } from './siteDesignSchema'
+import { useNoStickOut } from './stickOut'
 import styles from './SiteDesigns.module.css'
 
 interface Party {
@@ -135,12 +136,15 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const watched = useWatch({ control: form.control, name: 'walls' })
   const watchedFree = useWatch({ control: form.control, name: 'freeUnits' })
   const watchedAll = useWatch({ control: form.control })
-  const library: Library = { colours: options.colours, themes: options.themes, backdrops: options.backdrops, props: options.props }
+  const library: Library = { colours: options.colours, themes: options.themes, backdrops: options.backdrops, props: options.props, baseTypes: options.baseTypes }
+  const { check: keepsInside, stillSticksOut } = useNoStickOut(form, options.unitTypes, options.props)
   const e = form.formState.errors
   const dirty = form.formState.isDirty
 
   async function save(v: SiteDesignValues) {
-    setProblem(null)
+    const sticking = stillSticksOut(v)
+    setProblem(sticking)
+    if (sticking) return
     try {
       const input = toInput(v, { customerId: party.customerId, leadId: party.leadId }, design?.version ?? null)
       const saved = design ? await updateSiteDesign(design.id, input) : await createSiteDesign(input)
@@ -199,6 +203,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
   }
   const endUnitDrag = (u: FloorPlanUnit) => {
     const before = dragBefore.current
+    if (!keepsInside()) return // task E.12: refused, so nothing to undo
     const now = placeOf(u)
     if (!before || (Object.keys(now) as (keyof typeof now)[]).every((k) => now[k] === before[k])) return
     const path = unitPath(u)
@@ -337,7 +342,8 @@ function DesignForm({ design, party, options, onChangeParty }: {
                 </TabsContent>
                 <TabsContent value="props" className={styles.formCards}>
                   <PropsPanel form={form} unitTypes={options.unitTypes} library={library} unit={propUnit} onUnit={setPropUnit} />
-                  <PropCount placements={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.placements)} library={library} themeId={scene.themeId} />
+                  <PropCount placements={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.placements)} library={library} themeId={scene.themeId}
+                    bases={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.bases ?? [])} />
                 </TabsContent>
               </>
             }

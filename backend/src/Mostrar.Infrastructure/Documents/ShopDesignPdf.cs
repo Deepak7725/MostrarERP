@@ -239,10 +239,10 @@ internal static partial class ShopDesignPdf
         col.Item().Height(150, Unit.Millimetre).Svg(d.FloorPlan()).FitArea();
 
         var totals = d.PropTotals();
-        col.Item().PaddingTop(8, Unit.Millimetre).Element(Heading).Text("PROPS");
+        col.Item().PaddingTop(8, Unit.Millimetre).Element(Heading).Text("PROPS AND BASES");
         if (totals.Count == 0)
         {
-            col.Item().Text("No props placed yet.").FontColor(Pdf.Ink3);
+            col.Item().Text("No props or bases placed yet.").FontColor(Pdf.Ink3);
             return;
         }
 
@@ -831,8 +831,17 @@ internal static partial class ShopDesignPdf
                         : $"Body {Colour(g.Key.BodyColourId)} · metal {Colour(g.Key.MetalColourId)}";
                     return (prop is null ? "Prop no longer in the library" : $"{prop.ProductName} · {prop.VariantLabel}", colours, g.Sum(p => p.Quantity));
                 })
-                .OrderByDescending(r => r.Item3).ThenBy(r => r.Item1, StringComparer.OrdinalIgnoreCase)];
+                .OrderByDescending(r => r.Item3).ThenBy(r => r.Item1, StringComparer.OrdinalIgnoreCase)
+                .Concat(BaseTotals(Colour))]; // task E.8b: bases after the props, the way the quotation counts them
         }
+
+        private IEnumerable<(string Prop, string Colours, int Count)> BaseTotals(Func<long?, string> colour) =>
+            Walls.SelectMany(w => w.Units).Concat(Print.Design.FreeUnits).SelectMany(u => u.Bases ?? [])
+                .GroupBy(b => (b.Shape, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.ColourId))
+                .Select(g => (
+                    string.Create(CultureInfo.InvariantCulture, $"Base · {(g.Key.Shape == "Rounded" ? "Rounded corners" : g.Key.Shape)} {g.Key.WidthMm} × {g.Key.DepthMm} × {g.Key.HeightMm} mm{(g.Key.Tiers > 1 ? $", {g.Key.Tiers} tiers" : "")}"),
+                    g.Key.ColourId is null ? "Theme colour" : colour(g.Key.ColourId),
+                    g.Count()));
     }
 
     /// <summary>"C12–C28, W4, W5": runs of three or more consecutive codes with the same letters are joined.</summary>

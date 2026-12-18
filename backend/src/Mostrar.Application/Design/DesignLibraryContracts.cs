@@ -17,7 +17,8 @@ public sealed record DesignLibraryDto(
     IReadOnlyList<DesignPropDto> Props,
     IReadOnlyList<ExtraChargeDto> Charges,
     DesignLibraryOptionsDto Options,
-    WalkSettingsDto Walk);
+    WalkSettingsDto Walk,
+    IReadOnlyList<BaseTypeDto> BaseTypes);
 
 /// <summary>Walk mode (task D.6): the eye height in mm, 1,000 to 2,000 (default 1,600).</summary>
 public sealed record WalkSettingsDto(int EyeHeightMm);
@@ -93,6 +94,13 @@ public sealed record ExtraChargeDto(
 public sealed record SaveExtraChargeRequest(
     string? Name, decimal? DefaultAmount, decimal? DefaultPercent, long TaxRateId, long? HsnCodeId, bool IsActive, int? Version);
 
+/// <summary>Task E.8b: a one-tap base and its price. <see cref="Shape"/>: Rectangle, Rounded, Round, Oval, Hexagon.</summary>
+public sealed record BaseTypeDto(
+    long Id, string Name, bool IsSubBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, decimal Rate, bool IsActive, int Version);
+
+public sealed record SaveBaseTypeRequest(
+    string? Name, bool IsSubBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, decimal Rate, bool IsActive, int? Version);
+
 /// <summary>A stored picture or model file.</summary>
 public sealed record DesignFileContent(string ContentType, string FileName, Stream Content);
 
@@ -141,6 +149,10 @@ public interface IDesignLibraryService
     Task<ExtraChargeDto> SaveChargeAsync(long? id, SaveExtraChargeRequest request, CancellationToken cancellationToken);
 
     Task DeleteChargeAsync(long id, CancellationToken cancellationToken);
+
+    Task<BaseTypeDto> SaveBaseTypeAsync(long? id, SaveBaseTypeRequest request, CancellationToken cancellationToken);
+
+    Task DeleteBaseTypeAsync(long id, CancellationToken cancellationToken);
 
     /// <summary>Walk mode eye height (task D.6); the libraries Edit right.</summary>
     Task<WalkSettingsDto> SaveWalkAsync(WalkSettingsDto request, CancellationToken cancellationToken);
@@ -254,6 +266,22 @@ public sealed class SaveExtraChargeRequestValidator : AbstractValidator<SaveExtr
         RuleFor(x => x.DefaultPercent).InclusiveBetween(0m, 100m).Must(p => p is null || decimal.Round(p.Value, 2) == p)
             .WithMessage("Enter a % from 0 to 100 with at most two decimals.");
         RuleFor(x => x.TaxRateId).GreaterThan(0).WithMessage("Choose the GST rate.");
+    }
+}
+
+public sealed class SaveBaseTypeRequestValidator : AbstractValidator<SaveBaseTypeRequest>
+{
+    public SaveBaseTypeRequestValidator()
+    {
+        var size = $"Enter {ShopBase.MinSizeMm} to {ShopBase.MaxSizeMm:N0} mm.";
+        RuleFor(x => x.Name).NotEmpty().WithMessage("Enter a name.").MaximumLength(BaseType.NameMaxLength);
+        RuleFor(x => x.Shape).IsEnumName(typeof(BaseShape)).WithMessage("Choose the shape.");
+        RuleFor(x => x.WidthMm).InclusiveBetween(ShopBase.MinSizeMm, ShopBase.MaxSizeMm).WithMessage(size);
+        RuleFor(x => x.DepthMm).InclusiveBetween(ShopBase.MinSizeMm, ShopBase.MaxSizeMm).WithMessage(size);
+        RuleFor(x => x.HeightMm).InclusiveBetween(ShopBase.MinHeightMm, ShopBase.MaxHeightMm).WithMessage($"Enter {ShopBase.MinHeightMm} to {ShopBase.MaxHeightMm:N0} mm.");
+        RuleFor(x => x.Tiers).InclusiveBetween(1, ShopBase.MaxTiers).WithMessage($"Enter 1 to {ShopBase.MaxTiers} tiers.");
+        RuleFor(x => x.StepMm).InclusiveBetween(ShopBase.MinStepMm, ShopBase.MaxStepMm).WithMessage($"Enter {ShopBase.MinStepMm} to {ShopBase.MaxStepMm} mm.");
+        RuleFor(x => x.Rate).InclusiveBetween(0m, ExtraCharge.MaxAmount).Must(a => decimal.Round(a, 2) == a).WithMessage("Enter a price from 0 with at most two decimals.");
     }
 }
 

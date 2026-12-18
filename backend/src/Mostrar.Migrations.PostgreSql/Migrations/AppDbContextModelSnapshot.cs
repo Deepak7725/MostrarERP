@@ -711,6 +711,82 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.ToTable("Backdrops");
                 });
 
+            modelBuilder.Entity("Mostrar.Domain.Design.BaseType", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("CreatedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("DeletedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("DepthMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("HeightMm")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsSubBase")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("Shape")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StepMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Tiers")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("UpdatedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WidthMm")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.ToTable("BaseTypes");
+                });
+
             modelBuilder.Entity("Mostrar.Domain.Design.DesignProp", b =>
                 {
                     b.Property<long>("Id")
@@ -1051,6 +1127,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<long?>("BaseTypeId")
+                        .HasColumnType("bigint");
+
                     b.Property<long?>("ColourId")
                         .HasColumnType("bigint");
 
@@ -1087,6 +1166,10 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("PrintOn")
                         .HasColumnType("integer");
 
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<int>("Shape")
                         .HasColumnType("integer");
 
@@ -1116,6 +1199,8 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BaseTypeId");
 
                     b.HasIndex("ColourId");
 
@@ -6703,6 +6788,15 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Mostrar.Domain.Design.BaseType", b =>
+                {
+                    b.HasOne("Mostrar.Domain.Organisation.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Mostrar.Domain.Design.DesignProp", b =>
                 {
                     b.HasOne("Mostrar.Domain.Organisation.Company", null)
@@ -6829,6 +6923,11 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
             modelBuilder.Entity("Mostrar.Domain.Design.ShopBase", b =>
                 {
+                    b.HasOne("Mostrar.Domain.Design.BaseType", null)
+                        .WithMany()
+                        .HasForeignKey("BaseTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
                         .WithMany()
                         .HasForeignKey("ColourId")

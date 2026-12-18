@@ -249,6 +249,32 @@ public sealed class DesignLibraryController(IDesignLibraryService library) : Con
         return NoContent();
     }
 
+    // ----- Base types (task E.8b) -----
+
+    [HttpPost("base-types")]
+    [HasPermission(Permissions.SiteDesignLibraries, PermissionActions.Create)]
+    public async Task<BaseTypeDto> AddBaseType(SaveBaseTypeRequest request, [FromServices] IValidator<SaveBaseTypeRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await library.SaveBaseTypeAsync(null, request, cancellationToken);
+    }
+
+    [HttpPut("base-types/{id:long}")]
+    [HasPermission(Permissions.SiteDesignLibraries, PermissionActions.Edit)]
+    public async Task<BaseTypeDto> UpdateBaseType(long id, SaveBaseTypeRequest request, [FromServices] IValidator<SaveBaseTypeRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await library.SaveBaseTypeAsync(id, request, cancellationToken);
+    }
+
+    [HttpDelete("base-types/{id:long}")]
+    [HasPermission(Permissions.SiteDesignLibraries, PermissionActions.Delete)]
+    public async Task<IActionResult> DeleteBaseType(long id, CancellationToken cancellationToken)
+    {
+        await library.DeleteBaseTypeAsync(id, cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>Pictures and models are private to signed-in users; the browser may keep them for an hour.</summary>
     private FileStreamResult Send(DesignFileContent file)
     {

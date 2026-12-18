@@ -164,7 +164,9 @@ All sizes are whole **mm** (`int`). Positions on the floor plan are mm from the 
 | Colour | Palette (Board colours); blank = the theme's board colour |
 | Printed design | A backdrop picture printed on the **top**, the **sides** or **both** (blank = none) |
 
-Rules: only a unit with a **flat deck** holds bases (not a stepped or tilted deck, an L counter or a niche panel), and a unit holds **boards or bases, not both**; up to 20 per unit. Bases are spread evenly across the deck and centred front to back; sub-bases across the top tier of their base (moving them by hand comes with E.8b). Six one-tap presets from the reference pictures (counter slab 900 × 350 × 40 rounded, 3-tier round 450 × 90 (with a 50 mm sub-base it fits under the 150 mm glass of the usual 200 × 50 cm front counter), round riser 250 × 60, oval riser 400 × 250 × 50, hexagon riser 300 × 260 × 80, small block 120 × 120 × 100; Add sub-base gives a 120 × 120 × 50 block). Drawn in 3D, Walk, the wall elevation, the shared 3D link, and the wall elevation and prop layout PDFs (as front outlines). Copied to a new revision. *E.8b adds props on bases, rearranging, and bases in the prop count, the job card and Make quotation with their own prices.*
+Rules: only a unit with a **flat deck** holds bases (not a stepped or tilted deck, an L counter or a niche panel), and a unit holds **boards or bases, not both**; up to 20 per unit. Bases are spread evenly across the deck and centred front to back; sub-bases across the top tier of their base (moving them by hand comes with E.8b). Six one-tap presets from the reference pictures (counter slab 900 × 350 × 40 rounded, 3-tier round 450 × 90 (with a 50 mm sub-base it fits under the 150 mm glass of the usual 200 × 50 cm front counter), round riser 250 × 60, oval riser 400 × 250 × 50, hexagon riser 300 × 260 × 80, small block 120 × 120 × 100; Add sub-base gives a 120 × 120 × 50 block). Drawn in 3D, Walk, the wall elevation, the shared 3D link, and the wall elevation and prop layout PDFs (as front outlines). Copied to a new revision. **Prices (E.8b, done 18 Dec 2026):** the one-tap buttons come from the **Base types** library (§5.6); each base keeps its base type and its own **price** (starts from the type's, editable on the base, ₹0 to the extra-charge maximum, two decimals). The Prop count lists them (Base count) and Make / Update quotation groups identical bases (type, shape, size, tiers, step, colour (blank = the theme's board colour), print, price) into one Nos line "Base: <type> – <shape> W × D × H mm, n tiers, colour, printed …" at the price; it is part of the design fingerprint, so changing a base shows Design changed. *E.8c adds props on bases and rearranging by hand.*
+
+**Nothing may stick out (task E.12, 18 Dec 2026).** After each change in the editor (a box left, a drag let go, a tap) the whole design is checked; a change that brings a new problem is refused, the old values come back and an alert names it. Checked: wall units past their wall, over an opening, taller than the wall or overlapping; counters through a wall or overlapping; props that do not fit their level; bases past the deck or their base, or too tall. Problems an old design already has stay until fixed, but Save refuses while any remain. The check is in the screen only; the server still accepts such designs, so old designs keep opening.
 
 **Extra charge line** (on the quotation, see §7).
 
@@ -231,6 +233,9 @@ One shared palette that **every surface in the design picks from**: props, backd
 - The palette is the single source for colours. Free hex picking is not allowed in a design, so every colour can be made in the workshop.
 - The first palette is drawn up by us and checked by Mostrar before D.1 is finished (see build plan).
 
+### 5.6 Base types (task E.8b)
+Owner-managed list (Design library → Base types, like extra charges): name, kind (base or sub-base), shape, usual width/depth/height, tiers and step, **price of one** (₹, starts at 0), active. Starts with the six presets and a 120 × 120 × 50 Sub-base block. Designs copy the size and price, so changing a type changes no design; a deleted type (soft delete) still names the bases picked from it.
+
 ## 6. The 3D view
 
 | Topic | Rule |
@@ -254,10 +259,11 @@ Pricing is **per prop, plus extra charges**.
 
 1. **Make quotation** groups every placement by product + variant + finish and counts it. Example: "UVI Neck bust, H 300, beige: 192 Nos".
 2. Each group becomes a quotation line with the price list rate (spec §5). The salesperson's discount limit still applies.
-3. Backdrops become lines too, using their **pricing method** (per piece, per sq ft from the unit's backdrop area, or lump sum) and rate. The method and rate can be changed on the line.
-4. **Extra charges** are added from a list in Settings, for example Design charge, Transport, Installation, Packing or Site visit. Each has a default amount or %, a GST rate and an HSN/SAC code. **The amount is edited on each quotation**, because it varies by customer.
-5. The quotation keeps a link to the **design revision**. If the design changes after the quotation was made, the quotation shows "Design changed after this quotation" with a **Update quotation** button. That button counts the design lines again (a sent quotation becomes the next version first; see the D.7 decisions in §3).
-6. Cabinets, glass and lighting are drawn for context only and are **never** priced (answer 5).
+3. Bases and sub-bases become lines too (task E.8b, §4): one Nos line per identical group, at the base's price.
+4. Backdrops become lines too, using their **pricing method** (per piece, per sq ft from the unit's backdrop area, or lump sum) and rate. The method and rate can be changed on the line.
+5. **Extra charges** are added from a list in Settings, for example Design charge, Transport, Installation, Packing or Site visit. Each has a default amount or %, a GST rate and an HSN/SAC code. **The amount is edited on each quotation**, because it varies by customer.
+6. The quotation keeps a link to the **design revision**. If the design changes after the quotation was made, the quotation shows "Design changed after this quotation" with a **Update quotation** button. That button counts the design lines again (a sent quotation becomes the next version first; see the D.7 decisions in §3).
+7. Cabinets, glass and lighting are drawn for context only and are **never** priced (answer 5).
 
 ## 8. Printed sheets (PDF)
 

@@ -147,7 +147,7 @@ internal sealed class ShopDesignService(
             .ToList();
         // The library's own read (it makes sure the starting rows exist); the screen needs its unit types, palette, themes and backdrops.
         var lib = await library.GetAsync(cancellationToken).ConfigureAwait(false);
-        return new ShopDesignOptionsDto(people, statuses, CanAssign(me), lib.UnitTypes, lib.Colours, lib.Themes, lib.Backdrops, lib.Props, lib.Options.PropTypes, lib.Walk.EyeHeightMm);
+        return new ShopDesignOptionsDto(people, statuses, CanAssign(me), lib.UnitTypes, lib.Colours, lib.Themes, lib.Backdrops, lib.Props, lib.Options.PropTypes, lib.Walk.EyeHeightMm, lib.BaseTypes);
     }
 
     public async Task<ShopDesignDto> GetAsync(long id, CancellationToken cancellationToken)
@@ -382,6 +382,7 @@ internal sealed class ShopDesignService(
         var existingIds = existing.Select(u => u.Id).ToList();
         var placements = await db.ShopPlacements.Where(p => existingIds.Contains(p.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var bases = await db.ShopBases.Where(b => existingIds.Contains(b.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var baseTypes = (await db.BaseTypes.Where(t => t.IsActive).Select(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
         var activeProps = await db.DesignProps.Where(p => p.IsActive).Select(p => p.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var requested = walls
             .SelectMany((w, i) => (w.Request.Units ?? []).Select((u, j) => (Wall: (ShopWall?)w.Wall, Request: u, Order: j + 1, Field: $"walls[{i}].units[{j}]")))
@@ -467,7 +468,7 @@ internal sealed class ShopDesignService(
             }
 
             db.ShopPlacements.RemoveRange(mine.Where(x => !keptPlacements.Contains(x)));
-            SyncBases(unit, r.Bases ?? [], bases.Where(b => b.ShopUnitId == unit.Id).ToList(), look, field);
+            SyncBases(unit, r.Bases ?? [], bases.Where(b => b.ShopUnitId == unit.Id).ToList(), look, baseTypes, field);
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -477,7 +478,7 @@ internal sealed class ShopDesignService(
     /// Task E.8a: the bases on a unit, in the order sent (known ids updated, new ones added, the rest removed). Only a unit
     /// with a flat, open deck holds them; a sub-base stands on a base listed before it that itself stands on the deck.
     /// </summary>
-    private void SyncBases(ShopUnit unit, IReadOnlyList<SaveShopBaseRequest> list, List<ShopBase> mine, LookRules look, string field)
+    private void SyncBases(ShopUnit unit, IReadOnlyList<SaveShopBaseRequest> list, List<ShopBase> mine, LookRules look, HashSet<long> baseTypes, string field)
     {
         if (list.Count > 0 && ShopBase.NotAllowedOn(unit.DeckStyle, unit.TopShape, unit.BoardCount, unit.NichesAcross, unit.NichesDown) is { } why)
         {
@@ -501,6 +502,12 @@ internal sealed class ShopDesignService(
             var print = look.Backdrop(b.PrintBackdropId, item.PrintBackdropId, $"{at}.printBackdropId");
             var order = i + 1;
             DomainRules.Apply(() => item.Set(order, b.OnBase, Enum.Parse<BaseShape>(b.Shape), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, colour, print, Enum.Parse<BasePrint>(b.PrintOn)));
+            if (b.BaseTypeId is { } typeId && typeId != item.BaseTypeId && !baseTypes.Contains(typeId))
+            {
+                throw new InputValidationException($"{at}.baseTypeId", "Choose a base type that is on.");
+            }
+
+            DomainRules.Apply(() => item.SetPrice(b.BaseTypeId, b.Rate)); // task E.8b
             kept.Add(item);
         }
 
@@ -546,7 +553,7 @@ internal sealed class ShopDesignService(
         u.TopShape.ToString(), u.FromFloorMm, u.MirrorBack, u.LitShelves, u.DrawerCount, u.DeckStyle.ToString(), u.DeckSteps, u.DeckRiseMm,
         u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString(), u.TopSpotlight, u.RailGapMm, u.NichesAcross, u.NichesDown,
         [.. bases[u.Id].OrderBy(b => b.SortOrder).Select(b => new ShopBaseDto(
-            b.Id, b.OnBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn.ToString()))]);
+            b.Id, b.OnBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn.ToString(), b.BaseTypeId, b.Rate))]);
 
     /// <summary>Theme, shop surfaces and wall thickness from the request (a blank thickness keeps the current one).</summary>
     private static void ApplyLook(ShopDesign design, SaveShopDesignRequest r, LookRules look)

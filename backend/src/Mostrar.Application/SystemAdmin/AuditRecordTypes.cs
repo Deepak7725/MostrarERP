@@ -81,6 +81,7 @@ public static class AuditRecordTypes
         ("Backdrop", "Backdrop", "Design library"),
         ("DesignProp", "3D prop", "Design library"),
         ("ExtraCharge", "Extra charge", "Design library"),
+        ("BaseType", "Base type", "Design library"),
         ("ShopDesign", "Shop design", "Site designs"),
         ("ShopWall", "Shop wall", "Site designs"),
         ("ShopOpening", "Wall opening", "Site designs"),

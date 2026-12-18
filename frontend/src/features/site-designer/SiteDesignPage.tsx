@@ -157,7 +157,7 @@ export function SiteDesignPage() {
     { id: 'corner', header: 'Corner', align: 'end', cell: (w) => <span className={styles.num}>{w.cornerDegrees}°</span> },
   ]
 
-  const library: Library = { colours: options?.colours ?? [], themes: options?.themes ?? [], backdrops: options?.backdrops ?? [], props: options?.props ?? [] }
+  const library: Library = { colours: options?.colours ?? [], themes: options?.themes ?? [], backdrops: options?.backdrops ?? [], props: options?.props ?? [], baseTypes: options?.baseTypes ?? [] }
   const unitTypes = options?.unitTypes ?? []
   const { layout, shapes } = planUnits(d.walls, d.freeUnits, unitTypes)
   const unitRows = [
@@ -240,7 +240,8 @@ export function SiteDesignPage() {
                 eyeHeightMm={options?.eyeHeightMm ?? 1600}
                 onSnapshot={d.canRevise ? saveSnapshot : undefined}
               />
-              <PropCount placements={[...d.walls.flatMap((w) => w.units), ...d.freeUnits].flatMap((u) => u.placements)} library={library} themeId={d.themeId} />
+              <PropCount placements={[...d.walls.flatMap((w) => w.units), ...d.freeUnits].flatMap((u) => u.placements)} library={library} themeId={d.themeId}
+                bases={[...d.walls.flatMap((w) => w.units), ...d.freeUnits].flatMap((u) => u.bases ?? [])} />
               <Card>
                 <CardHeader title="Walls" />
                 <CardBody>

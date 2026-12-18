@@ -59,6 +59,9 @@ const baseSchema = z
     colourId: z.number().nullable(),
     printBackdropId: z.number().nullable(),
     printOn: z.enum(BASE_PRINTS),
+    baseTypeId: z.number().nullable(),
+    rate: z.number({ error: 'Enter the price.' }).min(0, { error: 'Enter the price.' }).max(99_999_999, { error: 'Too high.' })
+      .refine((r) => Math.round(r * 100) === r * 100, { error: 'At most two decimals.' }),
   })
   .superRefine((b, ctx) => {
     if (!topFits({ ...b, depthMm: b.shape === 'Round' ? b.widthMm : b.depthMm })) ctx.addIssue({ code: 'custom', path: ['stepMm'], message: TOP_TOO_SMALL })
@@ -237,7 +240,7 @@ const newUnitShaped = (type: UnitTypeOption, code: string, place: Partial<Pick<U
   ...place,
 })
 
-const unitValues = (u: ShopUnit): UnitValues => ({ ...u, code: u.code ?? '', shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, bases: u.bases ?? [] })
+const unitValues = (u: ShopUnit): UnitValues => ({ ...u, code: u.code ?? '', shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, bases: (u.bases ?? []).map((b) => ({ ...b, baseTypeId: b.baseTypeId ?? null, rate: b.rate ?? 0 })) })
 
 const unitInput = ({ onWall, ...u }: UnitValues, free = false): ShopUnitInput => ({
   ...u,

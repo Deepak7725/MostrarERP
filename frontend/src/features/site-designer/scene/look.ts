@@ -3,7 +3,7 @@ import { parseShelves, type SiteDesignValues, type UnitValues } from '../siteDes
 import type { ShopDesign, ShopFloor, ShopUnit, WallPanel } from '../siteDesignsApi'
 import type { Placement } from '../props/props'
 import type { SceneBase } from './bases'
-import type { DesignProp } from '../../design-library/designLibraryApi'
+import type { DesignProp, BaseType } from '../../design-library/designLibraryApi'
 import type { SceneOpening, SceneUnitShape } from './geometry'
 
 // What the 3D view draws and with which colours (task D.4). Decided 27 Nov 2026: plain palette colours with the look of
@@ -56,6 +56,8 @@ export interface Library {
   backdrops: SceneBackdrop[]
   /** The prop library (task D.5); sizes and models for the props on units. */
   props: DesignProp[]
+  /** Task E.8b: the one-tap bases and their prices (signed-in screens only). */
+  baseTypes?: BaseType[]
   /** Leave out for the signed-in screens. */
   files?: SceneFiles
 }

@@ -2,6 +2,7 @@ import { formatSize, type LengthUnit } from '../../shared/length/lengthUnit'
 import { apiFetch, apiUrl } from '../../shared/api/http'
 import type { HsnOption, ListOption } from '../catalogue/productsApi'
 import type { CornerSide, DeckStyle } from '../site-designer/scene/geometry'
+import type { BaseShape } from '../site-designer/scene/bases'
 import type { TopShape } from '../site-designer/siteDesignsApi'
 
 // The Design library (task D.1, docs/06 §5). Same shapes as Application/Design/DesignLibraryContracts.cs.
@@ -154,6 +155,22 @@ export interface ExtraCharge {
   version: number
 }
 
+/** Task E.8b: a one-tap base for the Site designer and its selling price (₹ per piece). */
+export interface BaseType {
+  id: number
+  name: string
+  isSubBase: boolean
+  shape: BaseShape
+  widthMm: number
+  depthMm: number
+  heightMm: number
+  tiers: number
+  stepMm: number
+  rate: number
+  isActive: boolean
+  version: number
+}
+
 export interface DesignLibrary {
   colours: PaletteColour[]
   themes: DesignTheme[]
@@ -161,6 +178,7 @@ export interface DesignLibrary {
   backdrops: Backdrop[]
   props: DesignProp[]
   charges: ExtraCharge[]
+  baseTypes: BaseType[]
   options: {
     propTypes: ListOption[]
     /** Finishes and Colours list items, named "Finish: Velvet" / "Colour: Gold". */
@@ -246,6 +264,9 @@ export const modelUrl = (p: Pick<DesignProp, 'id' | 'version'>) => apiUrl(`/api/
 export type ChargeInput = Omit<ExtraCharge, 'id' | 'version'> & { version: number | null }
 export const saveCharge = (id: number | null, input: ChargeInput) => save<ExtraCharge>('charges', id, input)
 export const deleteCharge = (id: number) => remove('charges', id)
+export type BaseTypeInput = Omit<BaseType, 'id' | 'version'> & { version: number | null }
+export const saveBaseType = (id: number | null, input: BaseTypeInput) => save<BaseType>('base-types', id, input)
+export const deleteBaseType = (id: number) => remove('base-types', id)
 
 // ----- Small rules shared by the forms (and tested) -----
 

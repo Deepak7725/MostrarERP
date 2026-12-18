@@ -3,7 +3,7 @@ import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
 import type { Option } from '../crm/leadsApi'
 import type { Paged } from '../settings/settingsApi'
-import type { Backdrop, DesignProp, DesignTheme, GlassStyle, PaletteColour } from '../design-library/designLibraryApi'
+import type { Backdrop, BaseType, DesignProp, DesignTheme, GlassStyle, PaletteColour } from '../design-library/designLibraryApi'
 import type { Placement } from './props/props'
 import type { CornerSide, DeckStyle } from './scene/geometry'
 import type { SceneBase } from './scene/bases'
@@ -274,6 +274,8 @@ export interface ShopDesignOptions {
   propTypes: { id: number; name: string; isActive: boolean }[]
   /** Walk mode eye height in mm (task D.6). */
   eyeHeightMm: number
+  /** Task E.8b: the one-tap bases and their prices (switched-off ones too). */
+  baseTypes: BaseType[]
 }
 
 export interface ShopDesignListQuery {

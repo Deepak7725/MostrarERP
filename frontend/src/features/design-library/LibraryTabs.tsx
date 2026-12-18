@@ -4,7 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { Eye, Plus, Trash2 } from 'lucide-react'
 import { LengthField, LengthUnitSelect, ShelfField } from '../../shared/length/LengthField'
-import { mmToUnit, useLengthUnit } from '../../shared/length/lengthUnit'
+import { formatSize, mmToUnit, useLengthUnit } from '../../shared/length/lengthUnit'
+import { BASE_SHAPE_NAMES, BASE_SHAPES, DEFAULT_STEP_MM } from '../site-designer/scene/bases'
 import { Button, Checkbox, ChoiceChips, DataTable, Dialog, Field, Input, MoneyInput, NumberInput, Select, State, useToast, type Column } from '../../shared/ui'
 import { formatINR } from '../../shared/lib/format'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
@@ -17,9 +18,9 @@ import { ArmFields, DeckFields, FaceFields, FittingFields } from '../site-design
 import { DEFAULT_ARM_MM, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, hasOutline, isWallType } from '../site-designer/scene/geometry'
 import { unitFromType, type Library } from '../site-designer/scene/look'
 import {
-  deleteCharge, deleteUnitType, GLASS_LABELS, LIBRARY_KEY, parseShelves, saveCharge, saveUnitType, saveWalk, type DesignLibrary, type ExtraCharge, type GlassStyle, type UnitType,
+  deleteBaseType, deleteCharge, deleteUnitType, GLASS_LABELS, LIBRARY_KEY, parseShelves, saveBaseType, saveCharge, saveUnitType, saveWalk, type BaseType, type DesignLibrary, type ExtraCharge, type GlassStyle, type UnitType,
 } from './designLibraryApi'
-import { chargeSchema, unitTypeSchema, walkSchema, type ChargeValues, type UnitTypeValues, type WalkValues } from './designSchema'
+import { baseTypeSchema, chargeSchema, unitTypeSchema, walkSchema, type BaseTypeValues, type ChargeValues, type UnitTypeValues, type WalkValues } from './designSchema'
 import styles from './DesignLibrary.module.css'
 
 // ----- Unit types -----
@@ -406,6 +407,128 @@ function ChargeDialog({ library, charge, onClose }: { library: DesignLibrary; ch
         </Field>
       </div>
       <Checkbox label="Active" hint="Switched-off charges are not offered on new quotations." {...form.register('isActive')} />
+    </SaveDialog>
+  )
+}
+
+// ----- Base types (task E.8b) -----
+
+/** The bases the Site designer adds in one tap, with their selling price; a sub-base type is offered by "Add sub-base". */
+export function BaseTypesTab({ library }: { library: DesignLibrary | undefined }) {
+  const { canCreate, canEdit, canDelete } = useLibraryRights()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const lengthUnit = useLengthUnit()
+  const [editing, setEditing] = useState<BaseType | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<BaseType | null>(null)
+
+  const columns: Column<BaseType>[] = [
+    {
+      id: 'name', header: 'Base type', primary: true,
+      cell: (t) => (canEdit ? <button type="button" className={styles.linkButton} onClick={() => setEditing(t)}>{t.name}</button> : t.name),
+    },
+    { id: 'kind', header: 'Kind', value: (t) => (t.isSubBase ? 'Sub-base' : 'Base') },
+    { id: 'size', header: 'Size', value: (t) => `${BASE_SHAPE_NAMES[t.shape]} · ${formatSize([t.widthMm, t.depthMm, t.heightMm], lengthUnit)}${t.tiers > 1 ? ` · ${t.tiers} tiers` : ''}` },
+    { id: 'rate', header: 'Price', align: 'end', mono: true, value: (t) => formatINR(t.rate) },
+    { id: 'status', header: 'Status', cell: (t) => <StatusBadge active={t.isActive} /> },
+    {
+      id: 'actions', header: 'Actions', align: 'end',
+      cell: (t) => canDelete && <Button size="sm" variant="ghost" iconOnly icon={<Trash2 />} aria-label={`Delete ${t.name}`} onClick={() => setDeleting(t)} />,
+    },
+  ]
+
+  return (
+    <LibraryCard
+      title="Base types"
+      description="Offered in one tap on the Site designer's Props tab. The price of one goes on the quotation; it can be changed on each base."
+      action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add base type</Button>}
+    >
+      <DataTable caption="Base types" columns={columns} data={library?.baseTypes ?? []} getRowId={(t) => String(t.id)} loading={!library} empty={<State title="No base types yet" />} />
+      {editing && <BaseTypeDialog type={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <ConfirmDelete
+          title={`Delete ${deleting.name}?`}
+          description="Designs that already have this base keep it, with its size and price."
+          action="Delete base type"
+          onClose={() => setDeleting(null)}
+          onConfirm={async () => {
+            await deleteBaseType(deleting.id)
+            await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
+            await queryClient.invalidateQueries({ queryKey: ['site-designs', 'options'] })
+            toast({ tone: 'success', title: `${deleting.name} deleted` })
+          }}
+        />
+      )}
+    </LibraryCard>
+  )
+}
+
+function BaseTypeDialog({ type, onClose }: { type: BaseType | null; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [problem, setProblem] = useState<string | null>(null)
+  const form = useForm<BaseTypeValues>({
+    resolver: zodResolver(baseTypeSchema),
+    defaultValues: {
+      name: type?.name ?? '',
+      isSubBase: type?.isSubBase ?? false,
+      shape: type?.shape ?? 'Rectangle',
+      widthMm: String(type?.widthMm ?? 300),
+      depthMm: String(type?.depthMm ?? 300),
+      heightMm: String(type?.heightMm ?? 60),
+      tiers: String(type?.tiers ?? 1),
+      stepMm: String(type?.stepMm ?? DEFAULT_STEP_MM),
+      rate: String(type?.rate ?? 0),
+      isActive: type?.isActive ?? true,
+    },
+  })
+  const e = form.formState.errors
+  const shape = useWatch({ control: form.control, name: 'shape' })
+  const tiers = useWatch({ control: form.control, name: 'tiers' })
+
+  const submit = form.handleSubmit(async (v) => {
+    setProblem(null)
+    try {
+      await saveBaseType(type?.id ?? null, {
+        name: v.name.trim(), isSubBase: v.isSubBase, shape: v.shape,
+        widthMm: Number(v.widthMm), depthMm: v.shape === 'Round' ? Number(v.widthMm) : Number(v.depthMm), heightMm: Number(v.heightMm),
+        tiers: Number(v.tiers), stepMm: Number(v.stepMm), rate: Number(v.rate), isActive: v.isActive, version: type?.version ?? null,
+      })
+      await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
+      await queryClient.invalidateQueries({ queryKey: ['site-designs', 'options'] })
+      toast({ tone: 'success', title: type ? 'Saved' : 'Base type added' })
+      onClose()
+    } catch (err) {
+      const { fields, message } = saveProblem(err, 'base type')
+      for (const k of ['name', 'widthMm', 'depthMm', 'heightMm', 'tiers', 'stepMm', 'rate'] as const) if (fields[k]) form.setError(k, { message: fields[k] })
+      setProblem(message)
+    }
+  })
+
+  return (
+    <SaveDialog title={type ? `Edit ${type.name}` : 'Add base type'} busy={form.formState.isSubmitting} problem={problem} onSave={() => void submit()} onClose={onClose}>
+      <Field label="Name" required error={e.name?.message}>
+        <Input autoFocus maxLength={60} placeholder="3-tier round" {...form.register('name')} />
+      </Field>
+      <Checkbox label="Sub-base" hint="Offered by “Add sub-base”, to stand on another base." {...form.register('isSubBase')} />
+      <div className={styles.grid}>
+        <Field label="Shape">
+          <Select {...form.register('shape')}>
+            {BASE_SHAPES.map((s) => <option key={s} value={s}>{BASE_SHAPE_NAMES[s]}</option>)}
+          </Select>
+        </Field>
+        <LengthField form={form} name="widthMm" label={shape === 'Round' ? 'Across' : 'Width'} asText error={e.widthMm?.message} />
+        {shape !== 'Round' && <LengthField form={form} name="depthMm" label="Depth" asText error={e.depthMm?.message} />}
+        <LengthField form={form} name="heightMm" label="Height" asText hint="All tiers together" error={e.heightMm?.message} />
+        <Field label="Tiers" hint="1 = a plain block" error={e.tiers?.message}>
+          <NumberInput inputMode="numeric" {...form.register('tiers')} />
+        </Field>
+        {Number(tiers) > 1 && <LengthField form={form} name="stepMm" label="Step in" asText hint="Each tier smaller all round" error={e.stepMm?.message} />}
+      </div>
+      <Field label="Price of one (₹)" hint="Changed on each base or quotation if needed." error={e.rate?.message}>
+        <MoneyInput {...form.register('rate')} />
+      </Field>
+      <Checkbox label="Active" hint="Switched-off base types are not offered on the Props tab." {...form.register('isActive')} />
     </SaveDialog>
   )
 }

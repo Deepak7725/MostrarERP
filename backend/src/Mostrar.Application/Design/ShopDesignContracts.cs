@@ -58,12 +58,13 @@ public sealed record ShopUnitDto(
 /// <see cref="Shape"/>: Rectangle, Rounded, Round, Oval, Hexagon; <see cref="PrintOn"/>: None, Top, Sides, TopAndSides.
 /// </summary>
 public sealed record ShopBaseDto(
-    long Id, int OnBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, long? ColourId, long? PrintBackdropId, string PrintOn);
+    long Id, int OnBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, long? ColourId, long? PrintBackdropId, string PrintOn,
+    long? BaseTypeId = null, decimal Rate = 0m);
 
 /// <summary><see cref="Id"/> null = a new base. Saved in the order sent; a sub-base comes after its base.</summary>
 public sealed record SaveShopBaseRequest(
     long? Id, int OnBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers = 1, int StepMm = ShopBase.DefaultStepMm,
-    long? ColourId = null, long? PrintBackdropId = null, string PrintOn = "None");
+    long? ColourId = null, long? PrintBackdropId = null, string PrintOn = "None", long? BaseTypeId = null, decimal Rate = 0m);
 
 /// <summary>A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front.</summary>
 public sealed record PiecePositionDto(int X, int Z);
@@ -179,7 +180,8 @@ public sealed record ShopDesignActionRequest(int? Version);
 public sealed record ShopDesignOptionsDto(
     IReadOnlyList<OptionDto> People, IReadOnlyList<StatusOptionDto> Statuses, bool CanAssign, IReadOnlyList<UnitTypeDto> UnitTypes,
     IReadOnlyList<PaletteColourDto> Colours, IReadOnlyList<DesignThemeDto> Themes, IReadOnlyList<BackdropDto> Backdrops,
-    IReadOnlyList<DesignPropDto> Props, IReadOnlyList<ListOptionDto> PropTypes, int EyeHeightMm);
+    IReadOnlyList<DesignPropDto> Props, IReadOnlyList<ListOptionDto> PropTypes, int EyeHeightMm,
+    IReadOnlyList<BaseTypeDto>? BaseTypes = null);
 
 public interface IShopDesignService
 {
@@ -378,6 +380,7 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
             b.RuleFor(x => x.Tiers).InclusiveBetween(1, ShopBase.MaxTiers).WithMessage($"Enter 1 to {ShopBase.MaxTiers} tiers.");
             b.RuleFor(x => x.StepMm).InclusiveBetween(ShopBase.MinStepMm, ShopBase.MaxStepMm).WithMessage($"Enter {ShopBase.MinStepMm} to {ShopBase.MaxStepMm} mm.");
             b.RuleFor(x => x.PrintBackdropId).NotNull().When(x => x.PrintOn != nameof(BasePrint.None)).WithMessage("Choose the printed design.");
+            b.RuleFor(x => x.Rate).InclusiveBetween(0m, ExtraCharge.MaxAmount).Must(a => decimal.Round(a, 2) == a).WithMessage("Enter a price from 0 with at most two decimals."); // task E.8b
         });
     }
 

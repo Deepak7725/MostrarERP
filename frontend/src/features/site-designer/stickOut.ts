@@ -1,0 +1,90 @@
+// Task E.12 (owner, 18 Dec 2026): nothing may stick out. After each change (a field left, a drag let go, a tap) the whole
+// design is checked; a change that brings a new problem is refused: the old values come back and an alert says why.
+// Problems an old design already has may stay (it can still be opened and fixed), but it cannot be saved with them.
+import { useEffect, useRef } from 'react'
+import type { UseFormReturn } from 'react-hook-form'
+import { useToast } from '../../shared/ui'
+import type { GlassStyle } from '../design-library/designLibraryApi'
+import { tracePlan } from './plan/plan'
+import { freeUnitParts, shapesOverlap, unitLayout } from './plan/units'
+import { fitWarnings, levelsOf, type PropSize } from './props/props'
+import { baseWarnings } from './scene/bases'
+import { fromValues, type SceneShop, type SceneUnit } from './scene/look'
+import type { SiteDesignValues } from './siteDesignSchema'
+
+type Types = { id: number; glass: GlassStyle }[]
+type Props = (PropSize & { id: number })[]
+
+/** Every way the design sticks out, one line each: "Wall 2 · A3: Runs 120 mm past the end of the wall." */
+export function stickOuts(shop: SceneShop, unitTypes: Types, props: Props): string[] {
+  const glassOf = (u: SceneUnit) => unitTypes.find((t) => t.id === u.unitTypeId)?.glass ?? 'Front'
+  const free = shop.freeUnits.map((u) => ({ ...u, glass: glassOf(u) }))
+  const layout = unitLayout(shop.walls, free)
+  const points = tracePlan(shop.walls).points
+  const out = new Set<string>()
+  const unitProblems = (label: string, u: SceneUnit, own: string[]) => {
+    const levels = levelsOf(u, glassOf(u))
+    for (const text of [...own, ...u.placements.flatMap((p) => fitWarnings(p, levels, props.find((x) => x.id === p.propId))), ...baseWarnings(u, glassOf(u), u.bases ?? [])]) {
+      out.add(`${label}: ${text}`)
+    }
+  }
+  shop.walls.forEach((w, i) => w.units.forEach((u, j) => {
+    const top = (u.fromFloorMm ?? 0) + u.heightMm
+    const tall = w.heightMm > 0 && top > w.heightMm ? [`Reaches ${top} mm; the wall is ${w.heightMm} mm high.`] : []
+    unitProblems(`${w.name || `Wall ${i + 1}`} · ${u.code || u.name}`, u, [...layout.wallWarnings[i]![j]!, ...tall])
+  }))
+  free.forEach((u, j) => {
+    const parts = freeUnitParts(u)
+    const through = shop.walls.flatMap((w, i) => (parts.some((p) => shapesOverlap(p, [points[i]!, points[i + 1]!])) ? [`Goes through ${w.name || `Wall ${i + 1}`}.`] : []))
+    unitProblems(u.code || u.name, shop.freeUnits[j]!, [...layout.freeWarnings[j]!, ...through])
+  })
+  return [...out]
+}
+
+/**
+ * Watches the editor: after each change it refuses one that sticks out (old values back, alert). Returns the check (a drag
+ * runs it before its Undo toast) and, for Save, what still sticks out (null when nothing does).
+ */
+export function useNoStickOut(form: UseFormReturn<SiteDesignValues>, unitTypes: Types, props: Props) {
+  const toast = useToast()
+  const problemsOf = (v: SiteDesignValues) => stickOuts(fromValues(v), unitTypes, props)
+  const snapshot = () => {
+    const values = structuredClone(form.getValues())
+    return { values, problems: new Set(problemsOf(values)) }
+  }
+  const good = useRef<ReturnType<typeof snapshot> | null>(null)
+  /** Checks now: false when the change was refused (old values back, alert shown). */
+  const check = () => {
+    good.current ??= snapshot()
+    const now = form.getValues()
+    const fresh = problemsOf(now).filter((p) => !good.current!.problems.has(p))
+    if (fresh.length === 0) {
+      good.current = snapshot()
+      return true
+    }
+    form.reset(structuredClone(good.current.values), { keepDefaultValues: true, keepErrors: true })
+    toast({ tone: 'error', title: 'Not changed: it would stick out', description: fresh.join(' ') })
+    return false
+  }
+  useEffect(() => {
+    good.current ??= snapshot() // the values the editor opened with, problems and all
+    let timer = 0
+    // Typing in a box is checked when the box is left (change), not at every key, so 2500 is not refused on its way at 25.
+    const later = (ev: Event) => {
+      if (ev.type !== 'change' && ev.target instanceof HTMLElement && ev.target.closest('input, textarea, select')) return
+      window.clearTimeout(timer)
+      timer = window.setTimeout(check, 0)
+    }
+    const kinds = ['change', 'click', 'pointerup', 'keyup'] as const
+    kinds.forEach((k) => document.addEventListener(k, later, true))
+    return () => {
+      window.clearTimeout(timer)
+      kinds.forEach((k) => document.removeEventListener(k, later, true))
+    }
+  })
+  const stillSticksOut = (v: SiteDesignValues) => {
+    const left = problemsOf(v)
+    return left.length ? `Nothing may stick out. Fix these first: ${left.join(' ')}` : null
+  }
+  return { check, stillSticksOut }
+}

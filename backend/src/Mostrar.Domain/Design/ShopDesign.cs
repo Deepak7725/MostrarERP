@@ -980,6 +980,12 @@ public class ShopBase : CompanyEntity
 
     public BasePrint PrintOn { get; private set; }
 
+    /// <summary>The Design library base type it was picked from (blank on bases made before task E.8b): names the quotation line.</summary>
+    public long? BaseTypeId { get; private set; }
+
+    /// <summary>The selling price of one base, ₹ (starts from the base type's price; the quotation line's rate).</summary>
+    public decimal Rate { get; private set; }
+
     private ShopBase()
     {
     }
@@ -1018,10 +1024,17 @@ public class ShopBase : CompanyEntity
         (PrintBackdropId, PrintOn) = printOn == BasePrint.None ? (null, BasePrint.None) : (printBackdropId, printOn);
     }
 
+    public void SetPrice(long? baseTypeId, decimal rate)
+    {
+        BaseType.CheckRate(rate);
+        (BaseTypeId, Rate) = (baseTypeId, rate);
+    }
+
     public ShopBase CopyTo(long shopUnitId)
     {
         var copy = new ShopBase(shopUnitId);
         copy.Set(SortOrder, OnBase, Shape, WidthMm, DepthMm, HeightMm, Tiers, StepMm, ColourId, PrintBackdropId, PrintOn);
+        copy.SetPrice(BaseTypeId, Rate);
         return copy;
     }
 }

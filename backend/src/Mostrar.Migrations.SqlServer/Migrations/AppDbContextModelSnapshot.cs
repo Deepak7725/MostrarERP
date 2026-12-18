@@ -711,6 +711,82 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.ToTable("Backdrops");
                 });
 
+            modelBuilder.Entity("Mostrar.Domain.Design.BaseType", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("CreatedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("DeletedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("DepthMm")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HeightMm")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSubBase")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Shape")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StepMm")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Tiers")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("UpdatedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<int>("WidthMm")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.ToTable("BaseTypes");
+                });
+
             modelBuilder.Entity("Mostrar.Domain.Design.DesignProp", b =>
                 {
                     b.Property<long>("Id")
@@ -1051,6 +1127,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<long?>("BaseTypeId")
+                        .HasColumnType("bigint");
+
                     b.Property<long?>("ColourId")
                         .HasColumnType("bigint");
 
@@ -1087,6 +1166,10 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<int>("PrintOn")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("Shape")
                         .HasColumnType("int");
 
@@ -1116,6 +1199,8 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BaseTypeId");
 
                     b.HasIndex("ColourId");
 
@@ -6706,6 +6791,15 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Mostrar.Domain.Design.BaseType", b =>
+                {
+                    b.HasOne("Mostrar.Domain.Organisation.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Mostrar.Domain.Design.DesignProp", b =>
                 {
                     b.HasOne("Mostrar.Domain.Organisation.Company", null)
@@ -6832,6 +6926,11 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
             modelBuilder.Entity("Mostrar.Domain.Design.ShopBase", b =>
                 {
+                    b.HasOne("Mostrar.Domain.Design.BaseType", null)
+                        .WithMany()
+                        .HasForeignKey("BaseTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Mostrar.Domain.Design.PaletteColour", null)
                         .WithMany()
                         .HasForeignKey("ColourId")

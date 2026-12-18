@@ -288,7 +288,7 @@ internal sealed class QuotationService(
         var (counted, fingerprint) = await DesignQuoteLines.CountAsync(db, design, cancellationToken).ConfigureAwait(false);
         if (counted.Count == 0)
         {
-            throw new BusinessRuleException("This design has no props or backdrops to price yet. Fill the units with props first.");
+            throw new BusinessRuleException("This design has no props, bases or backdrops to price yet. Fill the units with props first.");
         }
 
         // A lead that became a customer since the design was made: quote the customer.
@@ -364,7 +364,7 @@ internal sealed class QuotationService(
 
         if (counted.Count == 0)
         {
-            throw new BusinessRuleException($"Rev {newest.Revision} has no props or backdrops to price yet.");
+            throw new BusinessRuleException($"Rev {newest.Revision} has no props, bases or backdrops to price yet.");
         }
 
         var taxRateId = await BackdropTaxRateAsync(cancellationToken).ConfigureAwait(false);

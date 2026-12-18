@@ -17,7 +17,7 @@ internal sealed record DesignLine(long? VariantId, string Description, decimal Q
 /// <summary>
 /// Counts a shop design into quotation lines (docs/06 §7, decided 27 Nov 2026 with the owner):
 /// props grouped by catalogue size + body colour + metal colour (a blank colour is the theme's), colours named in the
-/// line text; one line per backdrop (a unit's own, else the theme's): per piece = units using it, per sq ft = width ×
+/// line text; bases grouped by type, size, colour, print and price (task E.8b); one line per backdrop (a unit's own, else the theme's): per piece = units using it, per sq ft = width ×
 /// (height − base) of those units, lump sum = 1. Cabinets, glass and lighting are never priced.
 /// The fingerprint is a hash of what was counted (ids and counts, not names or rates), so renaming a colour or changing
 /// a price does not show "Design changed".
@@ -80,6 +80,48 @@ internal static class DesignQuoteLines
             keys.Add(Invariant($"p:{g.Key.VariantId}|{g.Key.Body}|{g.Key.Metal}|{count}"));
         }
 
+        // Bases (task E.8b): the same base type, size, colour, print and price = one line; a blank colour is the theme's board.
+        var unitItems = await db.MasterItems.AsNoTracking().Where(m => m.List == MasterList.Unit && m.IsActive).OrderBy(m => m.SortOrder)
+            .Select(m => new { m.Id, m.Code }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        long? UnitFor(string code) => (unitItems.FirstOrDefault(m => string.Equals(m.Code, code, StringComparison.OrdinalIgnoreCase)) ?? unitItems.FirstOrDefault())?.Id;
+        var bases = (await db.ShopBases.AsNoTracking().Where(b => unitIds.Contains(b.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .OrderBy(b => order[b.ShopUnitId]).ThenBy(b => b.SortOrder).ToList();
+        if (bases.Count > 0)
+        {
+            var typeIds = bases.Select(b => b.BaseTypeId).OfType<long>().Distinct().ToList();
+            var typeNames = await db.BaseTypes.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(t => typeIds.Contains(t.Id))
+                .ToDictionaryAsync(t => t.Id, t => t.Name, cancellationToken).ConfigureAwait(false);
+            var printIds = bases.Select(b => b.PrintBackdropId).OfType<long>().Distinct().ToList();
+            var prints = await db.Backdrops.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(b => printIds.Contains(b.Id))
+                .ToDictionaryAsync(b => b.Id, b => b.Name, cancellationToken).ConfigureAwait(false);
+            var boardColour = design.ThemeId is { } tId
+                ? await db.DesignThemes.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(t => t.Id == tId).Select(t => t.BoardId).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+                : null;
+            foreach (var g in bases.GroupBy(b => (b.BaseTypeId, b.Shape, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, Colour: b.ColourId ?? boardColour, b.PrintBackdropId, b.PrintOn, b.Rate)))
+            {
+                var k = g.Key;
+                var parts = new List<string> { Invariant($"{ShapeName(k.Shape)} {k.WidthMm} × {k.DepthMm} × {k.HeightMm} mm") };
+                if (k.Tiers > 1)
+                {
+                    parts.Add(Invariant($"{k.Tiers} tiers"));
+                }
+
+                if (k.Colour is { } c && colours.TryGetValue(c, out var colourName))
+                {
+                    parts.Add(colourName);
+                }
+
+                if (k.PrintBackdropId is { } pr && prints.TryGetValue(pr, out var printName))
+                {
+                    parts.Add($"printed {PrintName(k.PrintOn)}: {printName}");
+                }
+
+                var name = k.BaseTypeId is { } t && typeNames.TryGetValue(t, out var typeName) ? typeName : "Base";
+                lines.Add(new DesignLine(null, $"Base: {name} – {string.Join(", ", parts)}", g.Count(), UnitFor("NOS"), k.Rate));
+                keys.Add(Invariant($"s:{k.BaseTypeId}|{k.Shape}|{k.WidthMm}|{k.DepthMm}|{k.HeightMm}|{k.Tiers}|{k.StepMm}|{k.Colour}|{k.PrintBackdropId}|{k.PrintOn}|{k.Rate}|{g.Count()}"));
+            }
+        }
+
         // Backdrops.
         var withBackdrop = units.Select(u => (Unit: u, BackdropId: u.BackdropId ?? theme?.BackdropId)).Where(x => x.BackdropId is not null).ToList();
         if (withBackdrop.Count > 0)
@@ -87,10 +129,6 @@ internal static class DesignQuoteLines
             var backdropIds = withBackdrop.Select(x => x.BackdropId!.Value).Distinct().ToList();
             var backdrops = await db.Backdrops.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(b => backdropIds.Contains(b.Id))
                 .ToDictionaryAsync(b => b.Id, cancellationToken).ConfigureAwait(false);
-            var unitItems = await db.MasterItems.AsNoTracking().Where(m => m.List == MasterList.Unit && m.IsActive).OrderBy(m => m.SortOrder)
-                .Select(m => new { m.Id, m.Code }).ToListAsync(cancellationToken).ConfigureAwait(false);
-            long? UnitFor(string code) => (unitItems.FirstOrDefault(m => string.Equals(m.Code, code, StringComparison.OrdinalIgnoreCase)) ?? unitItems.FirstOrDefault())?.Id;
-
             foreach (var g in withBackdrop.GroupBy(x => x.BackdropId!.Value))
             {
                 var b = backdrops[g.Key];
@@ -117,6 +155,15 @@ internal static class DesignQuoteLines
         var sqft = Math.Max(0.01m, Math.Round(squareMm / SqMmPerSqFt, 2, MidpointRounding.AwayFromZero));
         return (sqft, "SQFT", $"per sq ft, {Units(unitCount)}");
     }
+
+    private static string ShapeName(BaseShape shape) => shape == BaseShape.Rounded ? "Rounded corners" : shape.ToString();
+
+    private static string PrintName(BasePrint on) => on switch
+    {
+        BasePrint.Top => "on the top",
+        BasePrint.Sides => "on the sides",
+        _ => "top and sides",
+    };
 
     private static string Units(int count) => count == 1 ? "1 unit" : $"{count} units";
 

@@ -75,7 +75,7 @@ Turn to the best view and tap **Take snapshot**. The picture is saved in the des
 
 ## 6. Make the quotation
 
-Click **Make quotation**. The app makes a Draft quotation with one line per unit and prop, with the prices from the catalogue and the extra charges from the Design library. Continue with Process 4 (Quotation and approval).
+Click **Make quotation**. The app makes a Draft quotation with one line per unit and prop, with the prices from the catalogue, one line per kind of **base** at its price (Design library → Base types, or the price typed on the base), and the extra charges from the Design library. Continue with Process 4 (Quotation and approval).
 
 When the design changes later, use **Update quotation** on the design: the Draft quotation's lines are replaced from the design.
 

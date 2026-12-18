@@ -186,7 +186,7 @@ export function QuotationPage() {
               </Button>
             )}
           >
-            Shop design {q.shopDesign.number} Rev {q.shopDesign.newestRevision} now counts other props or backdrops.
+            Shop design {q.shopDesign.number} Rev {q.shopDesign.newestRevision} now counts other props, bases or backdrops.
             {q.shopDesign.canUpdate && (q.status === 'Draft'
               ? ' Update quotation counts the design lines again; your typed lines and charges stay.'
               : ' Update quotation makes the next version with the new counts; your typed lines and charges stay.')}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baseOutline, basesNotAllowed, baseTiers, baseWarnings, withoutBase, withSubBase, type SceneBase } from './bases'
+import { baseOutline, basesNotAllowed, baseTiers, baseWarnings, countBases, withoutBase, withSubBase, type SceneBase } from './bases'
 import type { SceneUnitShape } from './geometry'
 
 // Task E.8a: same numbers as the server's DesignLayoutTests.Bases_spread_across_the_deck_and_sub_bases_across_their_base.
@@ -49,5 +49,13 @@ describe('bases', () => {
     expect(Math.max(...rounded.map((p) => p.y))).toBeCloseTo(100)
     expect(rounded.some((p) => Math.abs(p.x) > 199 && Math.abs(p.y) > 99)).toBe(false) // no square corner
     expect(baseOutline('Hexagon', 300, 260)).toHaveLength(6)
+  })
+})
+
+describe('countBases (task E.8b)', () => {
+  it('groups the same type, size, colour, print and price, the way the quotation does', () => {
+    const sub = { ...base(1, 120, 120, 50), baseTypeId: 7, rate: 100 }
+    const rows = countBases([{ ...base(0, 450, 450, 90, 3), baseTypeId: 2, rate: 750 }, sub, { ...sub }, { ...sub, rate: 120 }])
+    expect(rows.map((r) => [r.base.baseTypeId, r.base.rate, r.count])).toEqual([[2, 750, 1], [7, 100, 2], [7, 120, 1]])
   })
 })

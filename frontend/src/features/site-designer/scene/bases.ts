@@ -30,6 +30,9 @@ export interface SceneBase {
   colourId: number | null
   printBackdropId: number | null
   printOn: BasePrint
+  /** Task E.8b: the Design library base type it came from (names the quotation line) and its price, ₹ per piece. */
+  baseTypeId?: number | null
+  rate?: number
 }
 
 /** One tier of a placed base: centre (x across, z to the front, mm in the unit's frame), bottom above the floor, size. */
@@ -122,14 +125,17 @@ export function baseOutline(shape: BaseShape, widthMm: number, depthMm: number):
 }
 
 /** Ready-made bases (the owner's reference pictures), sizes in mm; the person changes any of them afterwards. */
-export const BASE_PRESETS: { name: string; base: Omit<SceneBase, 'onBase' | 'colourId' | 'printBackdropId' | 'printOn'> }[] = [
-  { name: 'Counter slab', base: { shape: 'Rounded', widthMm: 900, depthMm: 350, heightMm: 40, tiers: 1, stepMm: DEFAULT_STEP_MM } },
-  { name: '3-tier round', base: { shape: 'Round', widthMm: 450, depthMm: 450, heightMm: 90, tiers: 3, stepMm: DEFAULT_STEP_MM } },
-  { name: 'Round riser', base: { shape: 'Round', widthMm: 250, depthMm: 250, heightMm: 60, tiers: 1, stepMm: DEFAULT_STEP_MM } },
-  { name: 'Oval riser', base: { shape: 'Oval', widthMm: 400, depthMm: 250, heightMm: 50, tiers: 1, stepMm: DEFAULT_STEP_MM } },
-  { name: 'Hexagon riser', base: { shape: 'Hexagon', widthMm: 300, depthMm: 260, heightMm: 80, tiers: 1, stepMm: DEFAULT_STEP_MM } },
-  { name: 'Small block', base: { shape: 'Rectangle', widthMm: 120, depthMm: 120, heightMm: 100, tiers: 1, stepMm: DEFAULT_STEP_MM } },
-]
+/** Task E.8b: bases with the same type, size, colour, print and price are one quotation line (as the server counts them). */
+export function countBases<T extends SceneBase>(bases: T[]): { base: T; count: number }[] {
+  const rows = new Map<string, { base: T; count: number }>()
+  for (const b of bases) {
+    const key = [b.baseTypeId ?? '', b.shape, b.widthMm, b.shape === 'Round' ? b.widthMm : b.depthMm, b.heightMm, b.tiers, b.tiers > 1 ? b.stepMm : '', b.colourId ?? '', b.printOn === 'None' ? '' : b.printBackdropId, b.printOn, b.rate ?? 0].join('|')
+    const row = rows.get(key)
+    if (row) row.count++
+    else rows.set(key, { base: b, count: 1 })
+  }
+  return [...rows.values()]
+}
 
 /** Adds a sub-base on base number `parent` (1…), after that base's other sub-bases; later sub-bases keep pointing at their base. */
 export function withSubBase<T extends Pick<SceneBase, 'onBase'>>(list: T[], parent: number, sub: T): T[] {

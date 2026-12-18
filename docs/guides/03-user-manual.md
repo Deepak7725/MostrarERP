@@ -1016,6 +1016,13 @@ A **prop** is a product size from **Products** that the designer places in units
 ### Extra charges
 Design charge, Transport, Installation, Packing and Site visit start at ₹0 with GST 18%: set your usual amounts. A charge can be a fixed **amount** or a **% of the items**. They are offered by **Add from list…** in the quotation editor (chapter 16), where the amount can still be changed for each customer. Each charge also has an **HSN/SAC** code (the accountant confirms the codes once here: for example design 998391, transport 996511, packing 998540, installation 998739); the code is copied onto the quotation, order and invoice.
 
+### Base types
+The bases a salesperson adds in **one tap** on the Props tab (see *Bases and sub-bases* in chapter 18). It starts with the six usual bases (**Counter slab**, **3-tier round**, **Round riser**, **Oval riser**, **Hexagon riser**, **Small block**) and a **Sub-base block**. Each has a name, a kind (**Base**, or **Sub-base** when it is offered by *Add sub-base*), a shape, its usual size and tiers, and the **price of one**. **All prices start at ₹0: type your selling prices once here.** Add, change, switch off or delete them as for extra charges; bases already in a design keep the type's name even after it is deleted. Changing a type's size or price changes no design that already has it.
+
+![Base types](images/design-e8b-base-types.jpg)
+
+![Base types on a phone (dark mode)](images/design-e8b-base-types-phone-dark.jpg)
+
 ### Walk mode
 **Eye height** is how high the eyes are when someone walks through a shop design in 3D (see *Walking through the shop* in chapter 18). It starts at **1,600 mm**; type 1,000 to 2,000 and tap **Save**. It is one number for every design. Only the Owner (or anyone with the libraries' Edit right) can change it.
 
@@ -1385,18 +1392,22 @@ Bases are the velvet stands and risers that props stand on: a long slab on the c
 
 ![Bases on a front counter: a 3-tier round stand with two sub-bases and a printed top](images/design-e8a-bases.jpg)
 
-- **Add a base** with one tap: **Counter slab**, **3-tier round**, **Round riser**, **Oval riser**, **Hexagon riser** or **Small block**. Each starts at a usual size (shown on the button), and you can change it afterwards.
+- **Add a base** with one tap: one button per base type in **Design library → Base types** (at first **Counter slab**, **3-tier round**, **Round riser**, **Oval riser**, **Hexagon riser** and **Small block**). Each starts at its usual size (shown on the button) and its **price**, and you can change both afterwards.
 - For each base you can set:
   - **Shape**: Rectangle, Rounded corners, Round, Oval or Hexagon.
   - **Width**, **Depth** and **Height** (a round base has one size, **Across**).
   - **Tiers**: 1 is a plain block. 2 to 5 makes a stepped stand, where each tier is smaller all round by **Step in** (it starts at 40 mm) and all the tiers share the height.
   - **Colour**: from the palette. A blank colour uses the theme's board colour.
   - **Printed design**: a picture from the backdrop library, printed **On the top**, **On the sides** or on the **Top and sides**.
-- **Add sub-base** (on a base) puts a small block on top of that base. You can then change it like any base. A sub-base stands only on a base, not on another sub-base. Removing a base removes its sub-bases too.
+  - **Price (₹)**: the price of one, for the quotation. It starts at the base type's price; change it here for this customer.
+- **Add sub-base** (on a base) puts the **Sub-base block** type on top of that base (when there are several sub-base types, pick one from the list). You can then change it like any base. A sub-base stands only on a base, not on another sub-base. Removing a base removes its sub-bases too.
 - Bases are spread evenly across the deck and centred front to back. Sub-bases are spread across the top of their base. The 3D view, the wall front view and the printed sheets (wall elevation and prop layout) show them at once.
-- A warning shows when the bases need more room than the deck has (for example *The bases need 1,300 mm across; the deck has 1,188 mm*), when a base is deeper than the deck, or when a base with its sub-bases is taller than the room under the glass (for example *Base 1 with its sub-bases is 200 mm tall; the deck has 148 mm free*).
+- A base may not stick out: a change that makes the bases need more room than the deck has (for example *The bases need 1,300 mm across; the deck has 1,188 mm*), makes a base deeper than the deck, or makes a base with its sub-bases taller than the room under the glass (for example *Base 1 with its sub-bases is 200 mm tall; the deck has 148 mm free*) is refused (see *Nothing may stick out* below).
 - Only a unit with a **flat deck** can hold bases. A stepped or tilted deck, an L counter or a niche panel cannot. A unit holds **boards or bases, not both**.
-- *Coming next (E.8b):* props standing on the bases, moving bases by hand, and bases with their own prices on the quotation. Until then, bases are not counted or priced.
+- Bases are **counted and priced**: the Prop count card lists them, and **Make quotation** / **Update quotation** puts them on the quotation (see *Prop count* below).
+- *Coming next (E.8c):* props standing on the bases and moving bases by hand.
+
+![A base's price box](images/design-e8b-base-price.jpg)
 
 ![The Bases section on a phone (dark mode)](images/design-e8a-bases-phone-dark.jpg)
 
@@ -1425,6 +1436,20 @@ On the **Elevation** view (beside the editor), each prop is drawn on its shelf.
 The **Prop count** card (at the bottom of the editor's **Props** tab, and on the design page) adds up every prop in the design, one line per prop and colours, for example *UVI neck bust · H 30 cm, Plain / Plain: 70*. It changes as you type; **Save draft** keeps it. A new revision copies the props too.
 
 ![The prop count](images/site-designs-14-prop-count.jpg)
+
+Below it, the **Base count** lists the bases and sub-bases the same way the quotation counts them: the same base type, size, colour, printed design and price make one row, for example *3-tier round · Round 450 × 450 × 90 mm, 3 tiers · ₹750.00 · 1*. On the quotation each row becomes a line such as *Base: 3-tier round – Round 450 × 450 × 90 mm, 3 tiers, Bottle green velvet*, in Nos, at that price; the line can still be changed on the quotation, and goes on to the order and the job card like any line. Changing a base after quoting shows **Design changed** on the quotation. The design sheet PDF's table is called **Props and bases**.
+
+**Nothing may stick out**
+
+The editor checks the whole design after each change: when you leave a box, let go of a drag or tap a button. A change that would make something stick out is **refused**: the old value comes back at once, and a red alert says what would have gone wrong, for example *Not changed: it would stick out. A · W1: Runs 500 mm past the end of the wall.* It refuses:
+- a wall unit running past the end of its wall, covering a door or window, taller than the wall, or overlapping another unit;
+- a counter going through a wall or into another unit (dragging it into a wall puts it back where it was);
+- more props than fit on a level, props too tall for it, or props standing off it;
+- bases wider or deeper than the deck (or sub-bases than their base), or too tall for the room under the glass.
+
+Close the alert with its **×**. Change something else first (for example make the next unit narrower, then widen this one). A design saved before this check may already have something sticking out: it opens as usual and shows the problem in red, but **Save draft** refuses until it is fixed and lists what still sticks out.
+
+![A change that would stick out is refused](images/design-e12-refused.jpg)
 
 **Walking through the shop**
 

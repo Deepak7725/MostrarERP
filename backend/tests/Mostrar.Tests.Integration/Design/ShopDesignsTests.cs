@@ -860,6 +860,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
             var backdrop = new Backdrop("Marble print", null, null, null, BackdropSource.Own, null, BackdropPricing.PerPiece, 500m);
             SetCompany(backdrop, company.CompanyId);
             db.Backdrops.Add(backdrop);
+            db.TaxRates.Add(new TaxRate(company.CompanyId, 18m, 1, true));
             await db.SaveChangesAsync();
             printId = backdrop.Id;
         }
@@ -921,6 +922,44 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var trimmed = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revB.Id}",
             Save(revB) with { FreeUnits = [ToSave(revB.FreeUnits[0]) with { Bases = [kept[0], kept[1]] }] });
         Assert.Equal([revB.FreeUnits[0].Bases![0].Id, revB.FreeUnits[0].Bases![1].Id], trimmed.FreeUnits[0].Bases!.Select(b => b.Id));
+
+        // Task E.8b: the Owner prices the base types; bases are counted and priced on the quotation (same ones grouped).
+        var library = (await owner.GetFromJsonAsync<DesignLibraryDto>(Uri("/api/design/library")))!;
+        Assert.Equal(7, library.BaseTypes.Count);
+        Assert.All(library.BaseTypes, t => Assert.Equal(0m, t.Rate));
+        Assert.True(library.BaseTypes.Single(t => t.Name == "Sub-base block").IsSubBase);
+        var tier = library.BaseTypes.Single(t => t.Name == "3-tier round");
+        SaveBaseTypeRequest Type(BaseTypeDto t, decimal rate) => new(t.Name, t.IsSubBase, t.Shape, t.WidthMm, t.DepthMm, t.HeightMm, t.Tiers, t.StepMm, rate, t.IsActive, t.Version);
+        await ExpectFieldErrorAsync(owner.PutAsJsonAsync(Uri($"/api/design/base-types/{tier.Id}"), Type(tier, -1m)), "rate");
+        using (var forbidden = await sales.PutAsJsonAsync(Uri($"/api/design/base-types/{tier.Id}"), Type(tier, 750m)))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        }
+
+        Assert.Equal(750m, (await SendAsync<BaseTypeDto>(owner, HttpMethod.Put, $"/api/design/base-types/{tier.Id}", Type(tier, 750m))).Rate);
+        var priced = ToSave(trimmed.FreeUnits[0]).Bases!;
+        var withPrices = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revB.Id}",
+            Save(trimmed) with
+            {
+                FreeUnits = [ToSave(trimmed.FreeUnits[0]) with
+                {
+                    Bases = [priced[0] with { BaseTypeId = tier.Id, Rate = 750m }, priced[1] with { Rate = 100m }, priced[1] with { Id = null, Rate = 100m }, new SaveShopBaseRequest(null, 0, "Oval", 500, 300, 40)],
+                }],
+            });
+        Assert.Equal([(tier.Id, 750m), (null, 100m), (null, 100m), (null, 0m)], withPrices.FreeUnits[0].Bases!.Select(b => (b.BaseTypeId, b.Rate)));
+        using (var sheet = await sales.GetAsync(Uri($"/api/site-designs/{revB.Id}/sheets/DesignSheet")))
+        {
+            Assert.Equal(HttpStatusCode.OK, sheet.StatusCode);
+        }
+
+        var quote = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/from-design/{revB.Id}", new { });
+        var boardName = options.Colours.Single(c => c.Id == board).Name;
+        Assert.Equal(
+            [($"Base: 3-tier round – Round 600 × 600 × 150 mm, 3 tiers, {boardName}, printed on the top: Marble print", 1m, 750m),
+             ("Base: Base – Rectangle 120 × 120 × 80 mm", 2m, 100m),
+             ("Base: Base – Oval 500 × 300 × 40 mm", 1m, 0m)],
+            quote.Lines.Select(l => (l.Description, l.Quantity, l.Rate)));
+        Assert.All(quote.Lines, l => Assert.True(l.FromDesign));
     }
 
     /// <summary>
@@ -1078,7 +1117,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
             [.. u.Placements.Select(p => new SaveShopPlacementRequest(p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions, p.BodyColourId, p.MetalColourId, p.MarginLeftMm, p.MarginRightMm, p.GapMm))],
             u.TopShape) with { MirrorBack = u.MirrorBack, LitShelves = u.LitShelves, DrawerCount = u.DrawerCount, TopSpotlight = u.TopSpotlight, DeckStyle = u.DeckStyle, DeckSteps = u.DeckSteps, DeckRiseMm = u.DeckRiseMm,
                 Arm1DepthMm = u.Arm1DepthMm, Arm2DepthMm = u.Arm2DepthMm, CornerSide = u.CornerSide, RailGapMm = u.RailGapMm, NichesAcross = u.NichesAcross, NichesDown = u.NichesDown,
-                Bases = [.. (u.Bases ?? []).Select(b => new SaveShopBaseRequest(b.Id, b.OnBase, b.Shape, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn))] };
+                Bases = [.. (u.Bases ?? []).Select(b => new SaveShopBaseRequest(b.Id, b.OnBase, b.Shape, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn, b.BaseTypeId, b.Rate))] };
 
     private static SaveShopWallRequest Wall(long? id, string name, int length, params SaveShopOpeningRequest[] openings) =>
         new(id, name, length, 3000, 90, openings);
