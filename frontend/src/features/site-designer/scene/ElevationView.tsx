@@ -13,6 +13,7 @@ import {
   archOf, archPaths, nicheCells, railHeights, DRAWER_GAP, drawersFit, hexHalfWidthAt, hexInner, hexPoints, holeOf, innerWidth, isWallType, LIGHT_BELOW, MAX_DRAWERS, openingOf, outlinePath, PANEL,
 } from './geometry'
 import type { Library, SceneUnit, SceneWall } from './look'
+import { useTouchDrag } from '../plan/touchDrag'
 import styles from './ElevationView.module.css'
 
 /** Arrow keys move a picked piece this much (mm). */
@@ -49,6 +50,7 @@ export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveB
   const svg = useRef<SVGSVGElement>(null)
   const index = Math.min(picked, Math.max(0, walls.length - 1))
   const wall = walls[index]
+  useTouchDrag(svg, !!wall && wall.lengthMm > 0 && wall.heightMm > 0)
   if (!wall || !(wall.lengthMm > 0) || !(wall.heightMm > 0)) {
     return <p className={styles.empty}>Add a wall with its length and height to see its elevation.</p>
   }

@@ -1176,6 +1176,7 @@ The older types are **switched off**: they are hidden from the buttons and the u
 - **Turn a counter:** tap it, then drag the round **gold handle** beside it. It turns 15° at a time (type the **Angle** for any other angle).
 - **Under the plan** you see the sizes while you drag: for a wall unit the distance from the left end of the wall and the free space on each side; for a counter X, Y, the angle and the gap to the nearest unit or wall (handy for walking space).
 - **Undo:** each move or turn shows a message with **Undo**, which puts the unit back. The 3D view follows the move straight away. Nothing is saved until **Save draft**.
+- **On a tablet or phone:** press **one finger** on the unit (or base, prop or gold handle) and drag. The page does not scroll while that finger moves. To scroll or zoom the page, start the finger on an empty part of the plan or outside it. Bases and props on the **Elevation** drag the same way.
 
 ![Dragging a wall unit: the sizes under the plan](images/site-designs-52-drag-wall-unit.jpg)
 

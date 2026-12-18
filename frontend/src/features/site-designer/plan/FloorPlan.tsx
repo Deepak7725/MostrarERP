@@ -3,6 +3,7 @@ import { Notice } from '../../../shared/ui'
 import { along, floorPattern, mm, outward, tracePlan, type Point } from './plan'
 import { snap, turn, TURN_STEP } from './units'
 import { pictureCorners, pictureTransform, type PlanPicture } from './trace'
+import { useTouchDrag } from './touchDrag'
 import styles from './FloorPlan.module.css'
 
 export interface FloorPlanWall {
@@ -76,6 +77,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   const pressed = useRef<{ x: number; y: number; dragged: boolean } | null>(null)
   const plan = tracePlan(walls)
   const shownPicture = picture?.place.shown ? picture : null
+  useTouchDrag(svg, walls.length > 0 || !!shownPicture)
   if (walls.length === 0 && !shownPicture) return <>{toolbar}<p className={styles.empty}>Add the walls to see the plan.</p></>
 
   // Task E.10: the drawing fits the walls and the picture together, so every corner of the picture can be tapped.
