@@ -31,6 +31,20 @@
   aspect-ratio: 3 / 4;
 }
 
+/* Task F.7: a whole shop needs a wider, landscape picture than one unit. */
+.layout.shop {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+}
+
+.layout .shopStage {
+  aspect-ratio: 4 / 3;
+}
+
+/* The shop scene fits the box (it has its own 320 px minimum for the editor). */
+.stage.shopStage > * {
+  min-height: 0;
+}
+
 .note {
   position: absolute;
   inset: 0;
@@ -44,7 +58,8 @@
 }
 
 @media (max-width: 640px) {
-  .layout {
+  .layout,
+  .layout.shop {
     grid-template-columns: minmax(0, 1fr);
   }
 

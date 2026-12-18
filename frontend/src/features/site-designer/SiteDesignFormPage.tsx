@@ -157,7 +157,9 @@ function DesignForm({ design, party, options, onChangeParty }: {
       queryClient.setQueryData(siteDesignKey(saved.id), saved)
       await Promise.all([queryClient.invalidateQueries({ queryKey: SITE_DESIGNS_KEY }), queryClient.invalidateQueries({ queryKey: LEADS_KEY })])
       toast({ tone: 'success', title: design ? 'Shop design saved' : `Shop design ${saved.number} made` })
-      void navigate(`/site-designs/${saved.id}`)
+      // Task F.7: Save draft keeps the editor open. A saved design comes back with its new version, which reopens the form
+      // with the server's rows (ids, so the next save does not add them again); a new design moves to its own edit page.
+      if (!design) void navigate(`/site-designs/${saved.id}/edit`, { replace: true })
     } catch (err) {
       const { fields, message } = saveProblem(err, 'shop design')
       const other: string[] = []
@@ -182,16 +184,17 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const { layout, shapes, canPlace } = planUnits(plan.map((w, i) => ({ ...w, units: wallUnits[i]! })), freeUnits, options.unitTypes)
   const scene = fromValues(watchedAll as SiteDesignValues)
   // Task E.4: a template replaces all walls at once; the toast's Undo puts the old ones back (nothing is saved until Save).
+  const templateWalls = (room: RoomWall[], heightMm: number) => room.map((r, k) => ({
+    ...newWall(k, undefined),
+    name: r.name,
+    lengthMm: r.lengthMm,
+    heightMm,
+    cornerDegrees: r.cornerDegrees,
+    openings: r.entrance ? [{ ...newOpening(), type: 'Entrance' as const, name: 'Entrance', ...r.entrance }] : [],
+  }))
   const applyTemplate = (room: RoomWall[], heightMm: number) => {
     const before = form.getValues('walls')
-    walls.replace(room.map((r, k) => ({
-      ...newWall(k, undefined),
-      name: r.name,
-      lengthMm: r.lengthMm,
-      heightMm,
-      cornerDegrees: r.cornerDegrees,
-      openings: r.entrance ? [{ ...newOpening(), type: 'Entrance', name: 'Entrance', ...r.entrance }] : [],
-    })))
+    walls.replace(templateWalls(room, heightMm))
     setTemplating(false)
     setActiveWall(null)
     if (before.length > 0) {
@@ -351,7 +354,9 @@ function DesignForm({ design, party, options, onChangeParty }: {
                   </div>
                   {templating && (
                     <RoomTemplateDialog existing={walls.fields.length} heightMm={Number(form.getValues('walls.0.heightMm')) || null}
-                      onClose={() => setTemplating(false)} onUse={applyTemplate} />
+                      onClose={() => setTemplating(false)} onUse={applyTemplate}
+                      preview={(room, heightMm) => fromValues({ ...form.getValues(), walls: templateWalls(room, heightMm) })}
+                      library={library} unitTypes={options.unitTypes} />
                   )}
                 </TabsContent>
                 <TabsContent value="units">

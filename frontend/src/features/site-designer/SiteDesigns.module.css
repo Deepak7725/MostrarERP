@@ -489,6 +489,8 @@
 
 .templatePreview {
   grid-area: preview;
+  display: grid;
+  gap: var(--space-3);
 }
 
 .templatePreview svg {

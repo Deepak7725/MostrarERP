@@ -11,9 +11,9 @@ import { shapeChoices, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
 import { hasOutline, isWallType, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE, railHeights } from './scene/geometry'
 import { evenRows, FIRST_ROW_MM, MAX_ROWS, ROW_GAP_MM } from './props/props'
-import { unitFromValues, type Library } from './scene/look'
+import { fromValues, unitFromValues, type Library, type SceneShop } from './scene/look'
 import { copyUnit, duplicateUnit } from './duplicateUnit'
-import { WithUnitPreview } from './scene/UnitPreviewBox'
+import { WithShopPreview, WithUnitPreview } from './scene/UnitPreviewBox'
 import { fillBlanks, newUnit, numeric, parseShelves, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
 import styles from './SiteDesigns.module.css'
 
@@ -159,6 +159,16 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
     })
   }
 
+  // The units Fill wall puts on this wall, with new codes (the wall's own old codes may be used again).
+  const filledUnits = (filled: Filled[]) => {
+    const used = usedCodes().filter((c) => !(wall?.units ?? []).some((u) => u.code === c))
+    return filled.map((f) => {
+      const code = nextCode(codeLetter(f.type.name), used)
+      used.push(code)
+      return newUnit(f.type, code, { name: f.name, fromLeftMm: f.fromLeftMm, widthMm: f.widthMm, pillarAfterMm: f.pillarAfterMm })
+    })
+  }
+
   const add = (type: UnitTypeOption) => {
     setAddType(String(type.id))
     const last = values[values.length - 1]
@@ -230,14 +240,15 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
           existing={units.fields.length}
           clearance={(type, widthMm) => cornerClearance(shapeWalls(form.getValues('walls')), i, { widthMm, depthMm: type.depthMm, heightMm: type.heightMm, fromFloorMm: type.fromFloorMm })}
           onClose={() => setFilling(false)}
+          preview={(filled) => {
+            const all = form.getValues()
+            return fromValues({ ...all, walls: all.walls.map((w, k) => (k === i ? { ...w, units: filledUnits(filled) } : w)) })
+          }}
+          library={library}
+          allTypes={unitTypes}
           onFill={(filled) => {
             undoableReplace()
-            const used = usedCodes().filter((c) => !(wall?.units ?? []).some((u) => u.code === c))
-            units.replace(filled.map((f) => {
-              const code = nextCode(codeLetter(f.type.name), used)
-              used.push(code)
-              return newUnit(f.type, code, { name: f.name, fromLeftMm: f.fromLeftMm, widthMm: f.widthMm, pillarAfterMm: f.pillarAfterMm })
-            }))
+            units.replace(filledUnits(filled))
             setFilling(false)
           }}
         />
@@ -276,7 +287,9 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
 }
 
 /** Fill wall: unit type, name, width and pillar, with a live count and left-over; replacing units can be undone from the toast. */
-function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, existing, clearance, onClose, onFill }: {
+type Filled = { type: UnitTypeOption; name: string; fromLeftMm: number; widthMm: number; pillarAfterMm: number }
+
+function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, existing, clearance, preview, library, allTypes, onClose, onFill }: {
   wallName: string
   lengthMm: number
   openings: { fromLeftMm: number; widthMm: number }[]
@@ -286,8 +299,13 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
   existing: number
   /** Task D.19: mm to keep free at each corner, where units on the next wall would overlap. */
   clearance: (type: UnitTypeOption, widthMm: number) => [number, number]
+  /** Task F.7: the shop as it would be with these units, for the live 3D picture (nothing changes until Fill wall). */
+  preview: (filled: Filled[]) => SceneShop
+  library: Library
+  /** Every unit type, switched off ones too: units already in the design may use them. */
+  allTypes: UnitTypeOption[]
   onClose: () => void
-  onFill: (filled: { type: UnitTypeOption; name: string; fromLeftMm: number; widthMm: number; pillarAfterMm: number }[]) => void
+  onFill: (filled: Filled[]) => void
 }) {
   const lengthUnit = useLengthUnit()
   // Task E.4 wall presets find their unit type by name (the defaults are Wall showcase, Niche, Tower); the boxes stay changeable.
@@ -325,13 +343,15 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
   const left = leftovers(lengthMm, openings, filled)
   const towerCount = filled.filter((f) => f.tower).length
   const ready = !!type && name.trim().length > 0 && filled.length > 0
-  const submit = () => ready && type && onFill(filled.map((f) => ({
+  const units: Filled[] = !type ? [] : filled.map((f) => ({
     type: f.tower ? towerType! : type, name: f.tower ? towerType!.name : name.trim(), fromLeftMm: f.fromLeftMm, widthMm: f.widthMm, pillarAfterMm: f.pillarAfterMm,
-  })))
+  }))
+  const submit = () => ready && onFill(units)
 
   return (
     <Dialog
       open
+      wide
       onOpenChange={(open) => !open && onClose()}
       title={`Fill ${wallName}`}
       onSubmit={submit}
@@ -345,6 +365,7 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
         </>
       }
     >
+      <WithShopPreview shop={preview(units)} library={library} unitTypes={allTypes}>
       <div className={styles.readySizes} role="group" aria-label="Quick fill">
         <Button size="sm" variant="secondary" onClick={() => preset(showcase, false)} disabled={!showcase}>Full showcase wall</Button>
         <Button size="sm" variant="secondary" onClick={() => preset(niche, false)} disabled={!niche}>Niche run</Button>
@@ -382,6 +403,7 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
           ? `${filled.length} units${towerCount ? ` (${towerCount} towers)` : ''} · ${left.map((l) => `${mm(l.mm)} left over`).join(', ')}${existing > 0 ? ` · replaces the ${existing} units now on the wall (Undo in the message after)` : ''}`
           : tooNarrow ? 'Make the units wider.' : 'No unit fits. Check the width.'}
       </p>
+      </WithShopPreview>
     </Dialog>
   )
 }

@@ -5,15 +5,22 @@ import { formatSize, useLengthUnit } from '../../shared/length/lengthUnit'
 import { FloorPlan } from './plan/FloorPlan'
 import { mm, tracePlan } from './plan/plan'
 import { DEFAULT_ENTRANCE_MM, DEFAULT_ROOM_HEIGHT_MM, hasEntrance, MIN_ROOM_MM, READY_SIZES, ROOM_LABELS, ROOM_TEMPLATES, roomWalls, type RoomTemplate, type RoomWall } from './plan/rooms'
+import { WithShopPreview } from './scene/UnitPreviewBox'
+import type { Library, SceneShop } from './scene/look'
+import type { UnitTypeOption } from './siteDesignsApi'
 import styles from './SiteDesigns.module.css'
 
 /**
  * Task E.4: Start from a template. Pick a shape, type the width and depth (or tap a ready size) and the walls appear;
  * walls already drawn are replaced at once, with Undo in the message after (same as Fill wall).
  */
-export function RoomTemplateDialog({ existing, heightMm: startHeight, onClose, onUse }: {
+export function RoomTemplateDialog({ existing, heightMm: startHeight, preview, library, unitTypes, onClose, onUse }: {
   existing: number
   heightMm: number | null
+  /** Task F.7: the shop with these walls, for the live 3D picture (nothing changes until Draw walls). */
+  preview: (walls: RoomWall[], heightMm: number) => SceneShop
+  library: Library
+  unitTypes: UnitTypeOption[]
   onClose: () => void
   onUse: (walls: RoomWall[], heightMm: number) => void
 }) {
@@ -23,6 +30,7 @@ export function RoomTemplateDialog({ existing, heightMm: startHeight, onClose, o
   const [depth, setDepth] = useState<number | null>(4000)
   const [height, setHeight] = useState<number | null>(startHeight ?? DEFAULT_ROOM_HEIGHT_MM)
   const [entrance, setEntrance] = useState<number | null>(DEFAULT_ENTRANCE_MM)
+  const [view, setView] = useState<'3d' | '2d'>('3d')
   const withEntrance = hasEntrance(template)
   const tooSmall = (v: number | null) => (v && v < MIN_ROOM_MM ? `At least ${mm(MIN_ROOM_MM)}.` : undefined)
   const sizeOk = !!width && !!depth && !tooSmall(width) && !tooSmall(depth)
@@ -46,11 +54,15 @@ export function RoomTemplateDialog({ existing, heightMm: startHeight, onClose, o
     >
       <div className={styles.templateLayout}>
       {/* The room being picked, drawn like the editor's plan, so the salesperson sees it before the walls are drawn (owner, 17 Dec 2026). */}
+      {/* Task F.7: 3D first, the flat plan one tap away. */}
       <div className={styles.templatePreview}>
-        <FloorPlan preview walls={walls.map((w) => ({
-          name: w.name, lengthMm: w.lengthMm, cornerDegrees: w.cornerDegrees,
-          openings: w.entrance ? [{ type: 'Entrance', name: 'Entrance', ...w.entrance }] : [],
-        }))} />
+        <ChoiceChips aria-label="Picture" options={[{ value: '3d', label: '3D' }, { value: '2d', label: '2D plan' }]} value={view} onChange={setView} />
+        {view === '3d'
+          ? <WithShopPreview shop={preview(walls, height || DEFAULT_ROOM_HEIGHT_MM)} library={library} unitTypes={unitTypes} />
+          : <FloorPlan preview walls={walls.map((w) => ({
+              name: w.name, lengthMm: w.lengthMm, cornerDegrees: w.cornerDegrees,
+              openings: w.entrance ? [{ type: 'Entrance', name: 'Entrance', ...w.entrance }] : [],
+            }))} />}
       </div>
       <div className={styles.templateChoices}>
       <Field label="Shape">

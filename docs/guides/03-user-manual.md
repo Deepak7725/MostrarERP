@@ -1062,7 +1062,7 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 
 **Start from a template (the quick way)**
 - On **Walls & openings**, click **Start from a template**. Pick the **Shape**: *Rectangle*, *Shop front* (a rectangle with an entrance), *Corridor* (long and narrow, entrance on the short front end), *L-shape* or *U-shape*.
-- **The picture in the box shows the room you are about to draw**, with the wall names, their lengths and the entrance in gold, and changes as you pick a shape or type a size. Each shape button has a small picture of its shape. On a phone the picture is at the top of the box.
+- **The picture in the box shows the room you are about to draw in 3D**, with your shop's colours, and changes as you pick a shape or type a size. Turn it with a finger or the mouse; pinch or scroll to zoom. Tap **2D plan** above it for the flat plan with the wall names, their lengths and the entrance in gold. Each shape button has a small picture of its shape. On a phone the picture is at the top of the box. Nothing changes in the design until you click **Draw walls**.
 - Tap a **ready size** (for example 5,000 × 4,000 mm) or type the **Width** and **Depth**, the **Wall height** (starts at 3,000 mm) and, for Shop front and Corridor, the **Entrance width** (starts at 1,200 mm, put in the middle of the front). Click **Draw walls**. A width or depth under **1,500 mm** is refused with a red message under the box, and **Draw walls** stays grey.
 
 ![A 300 mm room is refused](images/design-f8-template-too-small.jpg)
@@ -1078,6 +1078,8 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 ![U-shape: the picture follows the shape](images/site-designs-51-template-u-shape.jpg)
 
 ![Start from a template on a phone, dark](images/site-designs-50-template-phone-dark.jpg)
+
+![Start from a template: the room in 3D](images/design-f7-template-3d.jpg)
 
 **Trace a plan the customer sent (PDF or photo)**
 - On **Walls & openings**, in the **Plan picture** box, click **Upload plan PDF or photo** and pick the file (a PDF, or a JPG, PNG or WebP photo). A PDF with more pages asks **Which page is the plan?** A big PDF can take up to half a minute to read.
@@ -1126,7 +1128,7 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 **The plan**
 - The first wall starts at the black dot and runs to the right; the room is drawn going round clockwise. Wall names are in gold, lengths in mm, openings as gold marks, with a scale bar.
 - If the last wall does not end where the first one starts, the plan says **"The room does not close"** with the gap in mm and draws it as a red dashed line. Tape measurements are never exact, so a gap of up to **50 mm** still counts as closed. It is only a warning: you can save and fix it later.
-- **Save draft** keeps everything. You can come back from the office and continue.
+- **Save draft** keeps everything and **leaves the editor open** on the same tab, so you can carry on. A new design moves to its own edit page after the first save. To see the design page, click **Cancel** (nothing is lost once saved). You can come back from the office and continue.
 
 ![A shop design](images/site-designs-3-design-page.jpg)
 
@@ -1136,7 +1138,7 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 
 ![The Units tab](images/site-designs-4-units.jpg)
 
-- **Fill wall** (one button per wall) splits the wall into equal units. Pick the **unit type** (it starts with the type you last added to that wall), a **name** (for example *Vessels*), the **unit width** and the **pillar** between units (starts at 42 mm). The box shows at once how many units fit and the mm **left over**. Each free stretch between openings (an entrance, a waiting area) is filled on its own. There is no pillar at the ends of a stretch.
+- **Fill wall** (one button per wall) splits the wall into equal units. Pick the **unit type** (it starts with the type you last added to that wall), a **name** (for example *Vessels*), the **unit width** and the **pillar** between units (starts at 42 mm). The box shows at once how many units fit and the mm **left over**, and a **3D picture of the shop with those units on the wall** changes as you type (on a phone it is at the top of the box). Nothing changes in the design until you click **Fill wall**. Each free stretch between openings (an entrance, a waiting area) is filled on its own. There is no pillar at the ends of a stretch.
 - Example: wall A of 18,760 mm with 1,490 mm units and 42 mm pillars gives **12 units and 418 mm left over**.
 - The left-over stays on screen under the wall. To use it up, open a unit and make it wider (for example the last one 1,908 mm). When you change a unit's width or pillar, the units after it in the same stretch and at the same height move along with it. Moving a unit (changing its From left) moves only that unit.
 - A unit narrower than **300 mm** is refused: the box says *A unit must be at least 300 mm wide* and **Fill wall** stays grey until you fix it.
@@ -1147,6 +1149,10 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 - **Corners** (any angle, also slanted walls): Fill wall stops short of a corner where its units would run into units already on the next wall, so the two walls never overlap there. The first wall you fill runs into the corner; the next one leaves the room it needs. That gap counts in the **left over**. Units already on a wall never move.
 
 ![Fill wall](images/site-designs-5-fill-wall.jpg)
+
+![Fill wall with the live 3D picture](images/design-f7-fill-3d.jpg)
+
+![Fill wall on a phone, dark](images/design-f7-fill-phone-dark.jpg)
 
 - **Quick fill** buttons at the top of the Fill wall box fill in the type and width for you: **Full showcase wall** (the *Wall showcase* type), **Niche run** (the *Niche* type) and **Showcases with corner towers** (showcases, plus a *High tower* in each corner with a pillar beside it). The buttons find the types by name; change the type, width or pillar after tapping if you like. A button is greyed out when no unit type of that name is switched on.
 - **A tower in each corner** can also be ticked by hand, with the **Tower type** to use. A corner taken by an opening (for example the entrance) gets no tower. Widening a showcase later moves the units after it along, the corner tower too.

@@ -29,7 +29,7 @@ The plan / 3D card on the right stays in place while you work: on a computer or 
 
 All sizes are in **millimetres**. Go round the shop in one direction (clockwise) starting from a corner.
 
-1. On **Walls & openings**, click **Start from a template** for a rectangle, shop front, corridor, L or U room (type the width and depth, or tap a ready size), or click **Add wall** for each wall of an odd room. Got the customer's plan as a PDF or photo? Use **Plan picture**: upload it, set the scale from one known length, then **Trace walls** by tapping the corners (user manual §18). No plan yet? **Download the sample plan (PDF)** from the same box and send it to the customer or architect; its page 2 is the measuring sheet for the shop visit.
+1. On **Walls & openings**, click **Start from a template** for a rectangle, shop front, corridor, L or U room (type the width and depth, or tap a ready size; the box shows the room in 3D as you type), or click **Add wall** for each wall of an odd room. Got the customer's plan as a PDF or photo? Use **Plan picture**: upload it, set the scale from one known length, then **Trace walls** by tapping the corners (user manual §18). No plan yet? **Download the sample plan (PDF)** from the same box and send it to the customer or architect; its page 2 is the measuring sheet for the shop visit.
 2. For each wall type the **Length** and **Height**, and the **Corner** to the next wall (90° for a square corner).
 3. Add **Openings** on a wall: doors, windows, pillars or gaps, with their width, height, distance from the wall's start and sill height.
 4. The **2D plan** on the right redraws as you type. A red dashed line means the walls do not close yet: check the last wall's length.
@@ -43,12 +43,13 @@ All sizes are in **millimetres**. Go round the shop in one direction (clockwise)
 - **Copy a unit in one tap:** tap it on the 2D plan, then **Duplicate**. The copy goes next to it (same type and sizes); tap Duplicate again for a row. **Undo** on the message takes it back. **Edit** beside it opens its box.
 - A unit box asks only for the **name** and **width**; the other sizes come from the unit type and sit under **More options** (closed). Leave a box there empty to use the type's size.
 - Each unit box (and each unit type in the Design library) shows a **live 3D picture** of the unit, so the customer sees the shape before it is placed.
+- The **Fill wall** box shows the **whole shop in 3D** with the new units on the wall while you pick the type, width and pillar; nothing changes until you click **Fill wall**.
 
 ![Live 3D picture in the unit box](../images/site-designs-35-unit-preview.jpg)
 - **Props** tab: fill the shelves with busts, trays and stands. **Auto-fill** puts the usual number of each prop type on every shelf; change the counts where needed. On a **Dikko board**, set the rows on the Units tab (how many, first row, gap between rows), (a new Dikko board starts with 3), then **Every empty row** on the Props tab fills them all at once (for example 4 necks on each of 3 rows) and **All rows** changes the count and spacing of every row in one go. **Left margin**, **Right margin** and **Between props** set the spacing on any level. On a counter or showcase with a flat deck, **Bases** (top of the Props tab) adds stands and risers in one tap (counter slab, 3-tier round, round, oval and hexagon risers, small block), each with its shape, tiers, size, colour and an optional printed design, plus **sub-bases** on top. The top of each base and sub-base is a level of its own: fill it with props like a shelf. Move a base with **From left** or by dragging it on the Elevation view (its sub-bases and props go with it); **Spread evenly** puts them back. **Trays** (below the Bases) adds ring boxes, earring trays and pendant trays in one tap on the deck or a shelf, as many as fit (**Fill**), with pads, lid, tray and pad colours and a price; a level with trays holds only trays.
 - **Backdrops**: the picture or fabric behind the props (from the Design library).
 
-Click **Save shop design** often.
+Click **Save shop design** (later **Save draft**) often: the editor stays open, so you can keep working.
 
 ## 4. Show it to the customer
 
