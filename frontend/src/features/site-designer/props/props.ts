@@ -11,6 +11,7 @@ import type { SiteDesignValues } from '../siteDesignSchema'
 import { tracePlan } from '../plan/plan'
 import { BOARD, boardCentres, RAIL_D, railHeights, deckDepthRange, DEFAULT_ARM_MM, GLASS, hasOutline, hexHalfWidthAt, innerWidth, isWallType, lArms, M, MAX_NICHES, NICHE_FRAME, nicheCells, outlineBox, PANEL, placeFreeUnit, placeWallUnit, SHELF, slopeOf, slopeRise, type ArmArea, type DeckSlope, type SceneUnitShape } from '../scene/geometry'
 import type { SceneShop, SceneUnit } from '../scene/look'
+import { baseLevels, type SceneBase } from '../scene/bases'
 
 export interface PiecePosition {
   x: number
@@ -29,6 +30,8 @@ export interface Placement {
   positions: PiecePosition[] | null
   bodyColourId: number | null
   metalColourId: number | null
+  /** Task E.8c: 1… = on the top of that base or sub-base (shelf and board 0); 0 or missing = not on a base. */
+  onBase?: number
   /** Task E.7: the spacing across the level (Auto only); blank = automatic. */
   marginLeftMm?: number | null
   marginRightMm?: number | null
@@ -63,6 +66,8 @@ export interface Level {
   arm2?: ArmArea | null
   /** Task E.7: a Dikko board's row: its props hang on the rails in one line against the back. */
   hang?: boolean
+  /** Task E.8c: the top of that base or sub-base. */
+  onBase?: number
 }
 
 /** Task D.15: the surface's height above the level's own y at z (0 on a flat level). */
@@ -80,16 +85,24 @@ export const [FIRST_ROW_MM, ROW_GAP_MM, MAX_ROWS] = [150, 350, 12]
 /** Task E.7: n row heights from the first one, the same gap apart. */
 export const evenRows = (n: number, first: number, gap: number) => Array.from({ length: n }, (_, k) => first + k * gap)
 
-export const levelKey = (p: { shelf: number; board: number }) => (p.board > 0 ? `b${p.board}` : `s${p.shelf}`)
+type LevelRef = { shelf: number; board: number; onBase?: number }
 
-export const levelLabel = (p: { shelf: number; board: number }) => (p.board > 0 ? `Board ${p.board}` : p.shelf > 0 ? `Shelf ${p.shelf}` : 'Deck')
+export const levelKey = (p: LevelRef) => (p.onBase ? `a${p.onBase}` : p.board > 0 ? `b${p.board}` : `s${p.shelf}`)
+
+export const levelLabel = (p: LevelRef) => (p.onBase ? `Base ${p.onBase}` : p.board > 0 ? `Board ${p.board}` : p.shelf > 0 ? `Shelf ${p.shelf}` : 'Deck')
+
+/** Every level of a unit: its own (unitLevels), then the top of each base and sub-base (task E.8c). */
+export function levelsOf(u: SceneUnitShape & { bases?: SceneBase[] }, glass: GlassStyle): Level[] {
+  const own = unitLevels(u, glass)
+  return u.bases?.length ? [...own, ...baseLevels(u, glass, u.bases)] : own
+}
 
 /**
  * The levels of a unit, lowest first: the deck (top of the base), each shelf, then each board. Boards on wall-type units
  * stand against the back, so their props stand on the deck in front of the board, across the board's length (a shortcut:
  * they share the deck's area); boards on counters lie on the deck and their props stand on the board.
  */
-export function levelsOf(u: SceneUnitShape, glass: GlassStyle): Level[] {
+export function unitLevels(u: SceneUnitShape, glass: GlassStyle): Level[] {
   const [W, H, D, B] = [u.widthMm, u.heightMm, u.depthMm, Math.min(u.baseHeightMm, u.heightMm)]
   if (!(W > 0 && H > 0 && D > 0)) return []
   const wall = isWallType(glass)
@@ -367,8 +380,9 @@ type PropList = (PropSize & { id: number })[]
 const sizeOf = (props: PropList, id: number) => props.find((x) => x.id === id)
 
 /** The level a piece dropped at height y lands on: the highest deck or shelf at or just below it; the same height keeps its own level (boards). */
-export function levelAt(levels: Level[], y: number, current: Level): Level {
-  const below = levels.filter((l) => l.board === 0 && l.y <= y + 30).sort((a, b) => b.y - a.y)[0] ?? levels[0] ?? current
+export function levelAt(levels: Level[], y: number, current: Level, x?: number): Level {
+  const onTop = (l: Level) => !l.onBase || (x !== undefined && x >= l.x0 && x <= l.x1) // task E.8c: a base top only right above it
+  const below = levels.filter((l) => l.board === 0 && onTop(l) && l.y <= y + 30).sort((a, b) => b.y - a.y)[0] ?? levels[0] ?? current
   return below.y === current.y ? current : below
 }
 
@@ -387,7 +401,7 @@ function addPiece(list: Placement[], levels: Level[], props: PropList, level: Le
     const pieces = piecesOf(list[i]!, levels, sizeOf(props, like.propId))
     return list.map((x, k) => (k === i ? { ...x, quantity: pieces.length + 1, positions: [...pieces, piece] } : x))
   }
-  return [...list, { id: null, ...like, shelf: level.shelf, board: level.board, quantity: 1, positions: [piece] }]
+  return [...list, { id: null, ...like, shelf: level.shelf, board: level.board, onBase: level.onBase ?? 0, quantity: 1, positions: [piece] }]
 }
 
 /** Moves a piece to x (mm from the unit's centre) on a level: along its own level, or onto another one at the front. */

@@ -1,7 +1,7 @@
 // Task E.12 (owner, 18 Dec 2026): nothing may stick out. After each change (a field left, a drag let go, a tap) the whole
 // design is checked; a change that brings a new problem is refused: the old values come back and an alert says why.
 // Problems an old design already has may stay (it can still be opened and fixed), but it cannot be saved with them.
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import { useToast } from '../../shared/ui'
 import type { GlassStyle } from '../design-library/designLibraryApi'
@@ -66,14 +66,17 @@ export function useNoStickOut(form: UseFormReturn<SiteDesignValues>, unitTypes: 
     toast({ tone: 'error', title: 'Not changed: it would stick out', description: fresh.join(' ') })
     return false
   }
+  const checkLater = useEffectEvent(() => { check() }) // always the latest check, from inside the listeners
+  const start = useEffectEvent(() => { good.current ??= snapshot() }) // the values the editor opened with, problems and all
   useEffect(() => {
-    good.current ??= snapshot() // the values the editor opened with, problems and all
+    start()
+    // Listen once: re-subscribing on every render cleared the timer a tap had just set (Fill re-renders), so that tap went unchecked.
     let timer = 0
     // Typing in a box is checked when the box is left (change), not at every key, so 2500 is not refused on its way at 25.
     const later = (ev: Event) => {
       if (ev.type !== 'change' && ev.target instanceof HTMLElement && ev.target.closest('input, textarea, select')) return
       window.clearTimeout(timer)
-      timer = window.setTimeout(check, 0)
+      timer = window.setTimeout(checkLater, 0)
     }
     const kinds = ['change', 'click', 'pointerup', 'keyup'] as const
     kinds.forEach((k) => document.addEventListener(k, later, true))
@@ -81,7 +84,7 @@ export function useNoStickOut(form: UseFormReturn<SiteDesignValues>, unitTypes: 
       window.clearTimeout(timer)
       kinds.forEach((k) => document.removeEventListener(k, later, true))
     }
-  })
+  }, [])
   const stillSticksOut = (v: SiteDesignValues) => {
     const left = problemsOf(v)
     return left.length ? `Nothing may stick out. Fix these first: ${left.join(' ')}` : null

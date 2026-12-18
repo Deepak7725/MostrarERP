@@ -43,6 +43,7 @@ const placementSchema = z.object({
   marginLeftMm: spacing,
   marginRightMm: spacing,
   gapMm: spacing,
+  onBase: z.number().int().min(0).optional(), // task E.8c
 })
 
 /** Task E.8a: a base on the deck (onBase 0) or a sub-base on base number onBase. */
@@ -50,6 +51,7 @@ const baseSchema = z
   .object({
     id: z.number().nullable(),
     onBase: z.number().int().min(0),
+    fromLeftMm: z.number({ error: 'Enter the mm from the left end, or leave it blank.' }).int({ error: 'Whole mm only.' }).min(0, { error: 'Enter 0 or more.' }).nullable().optional(), // task E.8c
     shape: z.enum(BASE_SHAPES, { error: 'Choose the shape.' }),
     widthMm: whole('width', MIN_BASE_MM, MAX_BASE_MM),
     depthMm: whole('depth', MIN_BASE_MM, MAX_BASE_MM),

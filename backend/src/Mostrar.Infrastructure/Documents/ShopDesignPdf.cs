@@ -591,7 +591,7 @@ internal static partial class ShopDesignPdf
             }
 
             // Task E.8a: bases and sub-bases seen from the front, one block per tier (level heights include the lift).
-            var bases = (u.Bases ?? []).Select(x => new BaseSize(x.OnBase, x.WidthMm, x.DepthMm, x.HeightMm, x.Tiers, x.StepMm)).ToList();
+            var bases = (u.Bases ?? []).Select(x => new BaseSize(x.OnBase, x.WidthMm, x.DepthMm, x.HeightMm, x.Tiers, x.StepMm, x.FromLeftMm)).ToList();
             foreach (var t in BaseTiers(shape, glass, bases))
             {
                 svg.Rect(centre + t.X - (t.WidthMm / 2), floorY(t.Bottom + t.HeightMm), t.WidthMm, t.HeightMm, Pdf.GoldSoft, Pdf.GoldLine, fs * 0.04);
@@ -622,11 +622,11 @@ internal static partial class ShopDesignPdf
             }
 
             // Prop layout: the props as outlines, back rows first so the front ones cover them.
-            var levels = Levels(shape, glass);
+            var levels = Levels(shape, glass, bases);
             var pieces = u.Placements.SelectMany(p =>
             {
                 var prop = Prop(p.PropId);
-                var level = levels.FirstOrDefault(l => l.Matches(p.Shelf, p.Board));
+                var level = levels.FirstOrDefault(l => l.Matches(p.Shelf, p.Board, p.OnBase));
                 if (prop is null || level is null)
                 {
                     return [];

@@ -837,6 +837,9 @@ public class ShopPlacement : CompanyEntity
 
     public long? MetalColourId { get; private set; }
 
+    /// <summary>Task E.8c: 0 = not on a base; n = on the top of the unit's base (or sub-base) number n (then on the deck: shelf and board 0).</summary>
+    public int OnBase { get; private set; }
+
     /// <summary>Task E.7: mm from the level's left edge to the first prop; null = automatic.</summary>
     public int? MarginLeftMm { get; private set; }
 
@@ -891,6 +894,17 @@ public class ShopPlacement : CompanyEntity
         (MarginLeftMm, MarginRightMm, GapMm) = (marginLeftMm, marginRightMm, gapMm);
     }
 
+    /// <summary>Task E.8c: the props stand on the top of base number <paramref name="onBase"/> (0 = not on a base).</summary>
+    public void SetOnBase(int onBase)
+    {
+        if (onBase is < 0 or > ShopBase.MaxPerUnit || (onBase > 0 && (Shelf > 0 || Board > 0)))
+        {
+            throw new ArgumentException("Choose the deck, a shelf, a board or a base.", nameof(onBase));
+        }
+
+        OnBase = onBase;
+    }
+
     public IReadOnlyList<(int X, int Z)>? PositionList => Positions is null
         ? null
         : [.. Positions.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split(',')).Select(p =>
@@ -901,6 +915,7 @@ public class ShopPlacement : CompanyEntity
         var copy = new ShopPlacement(shopUnitId);
         copy.Set(SortOrder, PropId, Shelf, Board, Quantity, PositionList, BodyColourId, MetalColourId);
         copy.SetSpacing(MarginLeftMm, MarginRightMm, GapMm);
+        copy.SetOnBase(OnBase);
         return copy;
     }
 }
@@ -929,7 +944,7 @@ public enum BasePrint
 /// bases (<see cref="OnBase"/>, one level only). One shape, <see cref="Tiers"/> steps (1 = a plain block; each tier
 /// <see cref="StepMm"/> smaller all round than the one below, all tiers equally tall), a palette colour (blank = the
 /// theme's board colour) and an optional printed design. Bases are spread evenly across the deck and sub-bases across
-/// the top of their base (moving them by hand comes with E.8b).
+/// the top of their base, unless moved by hand (task E.8c, <see cref="FromLeftMm"/>).
 /// </summary>
 public class ShopBase : CompanyEntity
 {
@@ -986,6 +1001,12 @@ public class ShopBase : CompanyEntity
     /// <summary>The selling price of one base, ₹ (starts from the base type's price; the quotation line's rate).</summary>
     public decimal Rate { get; private set; }
 
+    /// <summary>
+    /// Task E.8c: moved by hand: mm from the left end of what it stands on (the deck, or its base's top tier) to its own left
+    /// edge; null = spread evenly. A sub-base moves with its base.
+    /// </summary>
+    public int? FromLeftMm { get; private set; }
+
     private ShopBase()
     {
     }
@@ -1030,11 +1051,23 @@ public class ShopBase : CompanyEntity
         (BaseTypeId, Rate) = (baseTypeId, rate);
     }
 
+    /// <summary>Task E.8c: moved by hand (<see cref="FromLeftMm"/>); null = spread evenly.</summary>
+    public void SetPosition(int? fromLeftMm)
+    {
+        if (fromLeftMm is < 0 or > DesignRules.MaxMm)
+        {
+            throw new ArgumentException("Enter the mm from the left end.", nameof(fromLeftMm));
+        }
+
+        FromLeftMm = fromLeftMm;
+    }
+
     public ShopBase CopyTo(long shopUnitId)
     {
         var copy = new ShopBase(shopUnitId);
         copy.Set(SortOrder, OnBase, Shape, WidthMm, DepthMm, HeightMm, Tiers, StepMm, ColourId, PrintBackdropId, PrintOn);
         copy.SetPrice(BaseTypeId, Rate);
+        copy.SetPosition(FromLeftMm);
         return copy;
     }
 }

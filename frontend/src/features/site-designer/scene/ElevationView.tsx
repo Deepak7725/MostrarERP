@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { baseTiers } from './bases'
+import { baseTiers, fromLeftOf, propsAfterMove } from './bases'
 import { Trash2 } from 'lucide-react'
 import { Button, Field, Select } from '../../../shared/ui'
 import { mm } from '../plan/plan'
@@ -29,18 +29,22 @@ interface Picked {
  * Decided 27 Nov 2026: one wall at a time, picked from a list.
  *
  * Props (task D.5): every piece is drawn on its level. In the editor (onPlacements given) a piece can be tapped to swap or
- * remove it, dragged along its level or onto another shelf, or moved with the arrow keys once picked.
+ * remove it, dragged along its level or onto another shelf, or moved with the arrow keys once picked. Task E.8c: a base can
+ * be dragged along the deck (a sub-base along its base's top; props on it go with it), and a prop dropped on a base's top.
  */
-export function ElevationView({ walls, library, unitTypes, onPlacements }: {
+export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveBase }: {
   walls: SceneWall[]
   library: Library
   unitTypes: UnitTypeOption[]
   /** The editor: new placements for unit `unit` of wall `wall`. Leave out for a read-only drawing. */
   onPlacements?: (wall: number, unit: number, next: Placement[]) => void
+  /** Task E.8c: base `base` (0…) of a unit moved by hand to `fromLeftMm`, with the unit's props after the move. */
+  onMoveBase?: (wall: number, unit: number, base: number, fromLeftMm: number, placements: Placement[]) => void
 }) {
   const [picked, setPicked] = useState(0)
   const [piece, setPiece] = useState<Picked | null>(null)
   const [drag, setDrag] = useState<{ x: number; y: number; moved: boolean } | null>(null)
+  const [baseDrag, setBaseDrag] = useState<{ unit: number; base: number; from: number; dx: number } | null>(null)
   const svg = useRef<SVGSVGElement>(null)
   const index = Math.min(picked, Math.max(0, walls.length - 1))
   const wall = walls[index]
@@ -172,7 +176,7 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
     const from = u.placements[p.ref.placement]
     const current = levels.find((l) => from && levelKey(l) === levelKey(from))
     if (!current) return
-    const target = levelAt(levels, up, current)
+    const target = levelAt(levels, up, current, x - u.fromLeftMm - u.widthMm / 2)
     const same = levelKey(target) === levelKey(current)
     change(p.unit, movePiece(u.placements, levels, library.props, p.ref, target, x - u.fromLeftMm - u.widthMm / 2), same ? p : null)
   }
@@ -184,7 +188,9 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
       return
     }
     if (!piece || piece.unit !== p.unit || piece.ref.placement !== p.ref.placement || piece.ref.piece !== p.ref.piece) return
-    const shelves = levelsOfUnit(wall.units[p.unit]!).filter((l) => l.board === 0).sort((a, b) => a.y - b.y)
+    const u = wall.units[p.unit]!
+    const ux = at.x - u.fromLeftMm - u.widthMm / 2
+    const shelves = levelsOfUnit(u).filter((l) => l.board === 0 && (!l.onBase || (ux >= l.x0 && ux <= l.x1))).sort((a, b) => a.y - b.y)
     const k = shelves.findIndex((l) => l.y === at.level.y)
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') moveTo(p, at.x + (e.key === 'ArrowLeft' ? -KEY_STEP : KEY_STEP), at.level.y)
     else if (e.key === 'ArrowUp' && shelves[k + 1]) moveTo(p, at.x, shelves[k + 1]!.y)
@@ -301,9 +307,39 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
               {fittingLines(u, yu)}
               {faceLines(u, yu)}
               {archLines(u, yu)}
-              {baseTiers(u, glassOf(u), u.bases ?? []).map((t, i) => ( // task E.8a: bases from the front (level heights include the lift)
-                <rect key={`b${i}`} className={styles.deck} x={centre + t.x - t.widthMm / 2} y={y(t.bottom + t.heightMm)} width={t.widthMm} height={t.heightMm} />
-              ))}
+              {baseTiers(u, glassOf(u), u.bases ?? []).map((t, i) => { // task E.8a: bases from the front (level heights include the lift)
+                const bases = u.bases ?? []
+                const base = t.baseNo - 1 // the base this tier belongs to (0…)
+                const moving = baseDrag?.unit === k && (baseDrag.base === base || bases[base]?.onBase === baseDrag.base + 1) // task E.8c: its sub-bases go along
+                const dx = moving ? baseDrag!.dx : 0
+                const canMove = editable && !!onMoveBase
+                return (
+                  <rect key={`b${i}`} className={styles.deck} x={centre + t.x + dx - t.widthMm / 2} y={y(t.bottom + t.heightMm)} width={t.widthMm} height={t.heightMm}
+                    style={canMove ? { cursor: 'ew-resize', touchAction: 'none' } : undefined}
+                    onPointerDown={canMove ? (e) => {
+                      e.stopPropagation()
+                      e.currentTarget.setPointerCapture(e.pointerId)
+                      setPiece(null)
+                      const p = toMm(e)
+                      if (p) setBaseDrag({ unit: k, base, from: p.x, dx: 0 })
+                    } : undefined}
+                    onPointerMove={canMove ? (e) => {
+                      const p = baseDrag?.unit === k && baseDrag.base === base ? toMm(e) : null
+                      if (p) setBaseDrag({ ...baseDrag!, dx: Math.round((p.x - baseDrag!.from) / 10) * 10 })
+                    } : undefined}
+                    onPointerUp={canMove ? () => {
+                      if (baseDrag?.unit === k && baseDrag.base === base && baseDrag.dx !== 0) {
+                        const fromLeftMm = Math.max(0, fromLeftOf(u, glassOf(u), bases, base) + baseDrag.dx)
+                        const next = bases.map((b, j) => (j === base ? { ...b, fromLeftMm } : b))
+                        onMoveBase!(index, k, base, fromLeftMm, propsAfterMove(u, glassOf(u), bases, next, u.placements))
+                      }
+                      setBaseDrag(null)
+                    } : undefined}
+                    onPointerCancel={canMove ? () => setBaseDrag(null) : undefined}>
+                    {canMove && <title>{`${bases[base]?.onBase ? 'Sub-base' : 'Base'} ${base + 1}: drag to move it`}</title>}
+                  </rect>
+                )
+              })}
               <text className={styles.label} x={u.fromLeftMm + u.widthMm / 2} y={yu(u.heightMm) - fs * 0.5} textAnchor="middle" textLength={label.length * fs * 0.55 > u.widthMm ? u.widthMm * 0.95 : undefined} lengthAdjust="spacingAndGlyphs">
                 {label}
               </text>
@@ -347,7 +383,7 @@ export function ElevationView({ walls, library, unitTypes, onPlacements }: {
           </Button>
         </div>
       )}
-      {editable && <p className={styles.empty}>Tap a prop to swap or remove it; drag it along its shelf or onto another one (arrow keys once picked).</p>}
+      {editable && <p className={styles.empty}>Tap a prop to swap or remove it; drag it along its shelf or onto another one, or onto a base (arrow keys once picked). Drag a base to move it.</p>}
     </div>
   )
 }

@@ -390,6 +390,10 @@ function DesignForm({ design, party, options, onChangeParty }: {
                 unitTypes={options.unitTypes}
                 eyeHeightMm={options.eyeHeightMm}
                 onPlacements={(i, k, next) => form.setValue(`walls.${i}.units.${k}.placements`, next, { shouldDirty: true })}
+                onMoveBase={(i, k, b, fromLeftMm, next) => { // task E.8c
+                  form.setValue(`walls.${i}.units.${k}.bases.${b}.fromLeftMm`, fromLeftMm, { shouldDirty: true })
+                  form.setValue(`walls.${i}.units.${k}.placements`, next, { shouldDirty: true })
+                }}
               />
             }
           />

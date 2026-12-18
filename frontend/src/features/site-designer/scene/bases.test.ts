@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { baseOutline, basesNotAllowed, baseTiers, baseWarnings, countBases, withoutBase, withSubBase, type SceneBase } from './bases'
+import { baseLevels, baseOutline, basesNotAllowed, baseTiers, baseWarnings, countBases, fromLeftOf, numbersAfterRemoving, propsAfterMove, propsRenumbered, withoutBase, withSubBase, type SceneBase } from './bases'
+import { levelAt, levelKey, levelsOf, type Placement } from '../props/props'
 import type { SceneUnitShape } from './geometry'
 
 // Task E.8a: same numbers as the server's DesignLayoutTests.Bases_spread_across_the_deck_and_sub_bases_across_their_base.
@@ -57,5 +58,46 @@ describe('countBases (task E.8b)', () => {
     const sub = { ...base(1, 120, 120, 50), baseTypeId: 7, rate: 100 }
     const rows = countBases([{ ...base(0, 450, 450, 90, 3), baseTypeId: 2, rate: 750 }, sub, { ...sub }, { ...sub, rate: 120 }])
     expect(rows.map((r) => [r.base.baseTypeId, r.base.rate, r.count])).toEqual([[2, 750, 1], [7, 100, 2], [7, 120, 1]])
+  })
+
+  // Task E.8c: props on bases, bases moved by hand.
+  describe('by hand', () => {
+    const moved = [{ ...base(0, 400, 300, 100), fromLeftMm: 0 }, base(1, 100, 100, 50)]
+    const prop = (onBase: number, x: number): Placement => ({ id: null, propId: 1, shelf: 0, board: 0, onBase, quantity: 1, positions: [{ x, z: 0 }], bodyColourId: null, metalColourId: null })
+
+    it('keeps a moved base where it was put; its sub-base goes with it', () => {
+      expect(baseTiers(counter, 'Box', moved).map((t) => t.x)).toEqual([-394, -394])
+      expect(fromLeftOf(counter, 'Box', moved, 0)).toBe(0)
+      expect(fromLeftOf(counter, 'Box', moved, 1)).toBe(150) // spread evenly on its base's 400 mm top
+    })
+
+    it('makes each base top a level with the room left above it', () => {
+      const tops = baseLevels(counter, 'Box', moved)
+      expect(tops.map((l) => [l.label, l.onBase, l.x0, l.x1, l.y, l.clear])).toEqual([['Base 1', 1, -594, -194, 1002, 198], ['Sub-base 2', 2, -444, -344, 1052, 148]])
+      const all = levelsOf({ ...counter, bases: moved }, 'Box')
+      expect(all.map(levelKey)).toEqual(['s0', 'a1', 'a2'])
+      // A prop dropped at base height lands on the base only right above it.
+      expect(levelAt(all, 1010, all[0]!, -300).onBase).toBe(1)
+      expect(levelAt(all, 1010, all[0]!, 300).onBase).toBeUndefined()
+    })
+
+    it('carries props placed by hand along with their base', () => {
+      const next = [{ ...moved[0]!, fromLeftMm: 100 }, moved[1]!]
+      const after = propsAfterMove(counter, 'Box', moved, next, [prop(1, -394), prop(2, -394), prop(0, 0)])
+      expect(after.map((p) => p.positions![0]!.x)).toEqual([-294, -294, 0])
+    })
+
+    it('sends props on a removed base back to the deck and renumbers the rest', () => {
+      const list = [base(0, 300, 300, 50), base(1, 100, 100, 50), base(0, 300, 300, 50), base(3, 100, 100, 50)]
+      const to = numbersAfterRemoving(list, 0)
+      expect([1, 2, 3, 4].map(to)).toEqual([0, 0, 1, 2])
+      const after = propsRenumbered([prop(1, 5), prop(4, 5), prop(0, 5)], to)
+      expect(after.map((p) => [p.onBase, p.positions])).toEqual([[0, null], [2, [{ x: 5, z: 0 }]], [0, [{ x: 5, z: 0 }]]])
+    })
+
+    it('warns when a moved base runs past the deck or onto another base', () => {
+      expect(baseWarnings(counter, 'Box', [{ ...base(0, 400, 300, 40), fromLeftMm: 900 }])).toEqual(['Base 1 runs past the deck.'])
+      expect(baseWarnings(counter, 'Box', [{ ...base(0, 400, 300, 40), fromLeftMm: 0 }, { ...base(0, 400, 300, 40), fromLeftMm: 100 }])).toEqual(['Base 1 and base 2 overlap.'])
+    })
   })
 })

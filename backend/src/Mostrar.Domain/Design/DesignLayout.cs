@@ -19,10 +19,11 @@ public static class DesignLayout
     /// <param name="Slope">Task D.15: the deck's slope or steps (null = flat); boards on a tilted deck share it.</param>
     /// <param name="Arm2">Task D.17: on an L counter, arm 2's area of the same level (X0–Z1 is arm 1's).</param>
     /// <param name="Hang">Task E.7: a Dikko board's row: its props hang on the rails in one line against the back.</param>
+    /// <param name="BaseNo">Task E.8c: the top of the unit's base (or sub-base) number n; 0 = not a base.</param>
     public sealed record Level(int ShelfNo, int BoardNo, double X0, double X1, double Z0, double Z1, double Y, double Clear, DeckSlope? Slope = null, ArmArea? Arm2 = null,
-        bool Hang = false)
+        bool Hang = false, int BaseNo = 0)
     {
-        public bool Matches(int shelf, int board) => board > 0 ? BoardNo == board : BoardNo == 0 && ShelfNo == shelf;
+        public bool Matches(int shelf, int board, int onBase = 0) => onBase > 0 ? BaseNo == onBase : BaseNo == 0 && (board > 0 ? BoardNo == board : BoardNo == 0 && ShelfNo == shelf);
     }
 
     /// <summary>
@@ -481,7 +482,8 @@ public static class DesignLayout
     }
 
     /// <summary>Task E.8a: a base's size as the layout needs it (<see cref="ShopBase"/>).</summary>
-    public sealed record BaseSize(int OnBase, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm);
+    /// <param name="FromLeftMm">Task E.8c: moved by hand: mm from the left end of the deck (or its base's top) to its left edge; null = spread evenly.</param>
+    public sealed record BaseSize(int OnBase, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, int? FromLeftMm = null);
 
     /// <summary>Task E.8a: one tier of a placed base: centre (x across, z to the front, mm in the unit's frame), bottom above the floor, size.</summary>
     public sealed record BaseTier(int BaseNo, double X, double Z, double Bottom, double WidthMm, double DepthMm, double HeightMm);
@@ -509,7 +511,7 @@ public static class DesignLayout
             foreach (var i in mine)
             {
                 var b = bases[i];
-                placed[i] = (at + (b.WidthMm / 2.0), z, bottom);
+                placed[i] = ((b.FromLeftMm is { } left ? x0 + left : at) + (b.WidthMm / 2.0), z, bottom); // task E.8c: a base moved by hand keeps its place
                 at += b.WidthMm + gap;
                 var each = b.HeightMm / (double)b.Tiers;
                 for (var t = 0; t < b.Tiers; t++)
@@ -531,6 +533,25 @@ public static class DesignLayout
         }
 
         return tiers;
+    }
+
+    /// <summary>
+    /// Task E.8c (props.ts levelsOf): the unit's levels, then the top of each base and sub-base (<see cref="Level.BaseNo"/>):
+    /// its top tier's box, with the room left above it. shortcut: a round, oval or hexagon top is used as its box; the screen
+    /// warns about props past the edge only by that box.
+    /// </summary>
+    public static IReadOnlyList<Level> Levels(UnitShape u, GlassStyle glass, IReadOnlyList<BaseSize> bases)
+    {
+        var levels = Levels(u, glass);
+        if (bases is not { Count: > 0 } || levels is not [var deck, ..])
+        {
+            return levels;
+        }
+
+        var tops = BaseTiers(u, glass, bases).GroupBy(t => t.BaseNo).Select(g => g.Last()).Select(t => new Level(0, 0,
+            t.X - (t.WidthMm / 2), t.X + (t.WidthMm / 2), t.Z - (t.DepthMm / 2), t.Z + (t.DepthMm / 2), t.Bottom + t.HeightMm,
+            deck.Clear - (t.Bottom + t.HeightMm - deck.Y), BaseNo: t.BaseNo));
+        return [.. levels, .. tops];
     }
 
     /// <summary>The deck, each shelf, then each board, lowest first (props.ts levelsOf).</summary>

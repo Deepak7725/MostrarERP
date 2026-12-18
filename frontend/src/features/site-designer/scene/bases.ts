@@ -1,5 +1,5 @@
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { levelsOf } from '../props/props'
+import { unitLevels, type Level, type Placement } from '../props/props'
 import type { Point } from '../plan/plan'
 import { outlineOf, type SceneUnitShape } from './geometry'
 
@@ -33,6 +33,8 @@ export interface SceneBase {
   /** Task E.8b: the Design library base type it came from (names the quotation line) and its price, ₹ per piece. */
   baseTypeId?: number | null
   rate?: number
+  /** Task E.8c: moved by hand: mm from the left end of the deck (or of its base's top) to its left edge; null = spread evenly. */
+  fromLeftMm?: number | null
 }
 
 /** One tier of a placed base: centre (x across, z to the front, mm in the unit's frame), bottom above the floor, size. */
@@ -68,7 +70,7 @@ export const topFits = (b: Pick<SceneBase, 'widthMm' | 'depthMm' | 'tiers' | 'st
  * tier as its own block, lowest first. Bases wider than the room simply overlap (baseWarnings says so).
  */
 export function baseTiers(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[]): BaseTier[] {
-  const deck = levelsOf(u, glass)[0]
+  const deck = unitLevels(u, glass)[0]
   if (!bases.length || !deck) return []
   const placed: { x: number; z: number; bottom: number }[] = []
   const tiers: BaseTier[] = []
@@ -77,7 +79,7 @@ export function baseTiers(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase
     const gap = (x1 - x0 - mine.reduce((s, { b }) => s + b.widthMm, 0)) / (mine.length + 1)
     let at = x0 + gap
     for (const { b, i } of mine) {
-      placed[i] = { x: at + b.widthMm / 2, z, bottom }
+      placed[i] = { x: (b.fromLeftMm != null ? x0 + b.fromLeftMm : at) + b.widthMm / 2, z, bottom } // task E.8c: moved by hand
       at += b.widthMm + gap
       const each = b.heightMm / b.tiers
       for (let t = 0; t < b.tiers; t++) {
@@ -95,7 +97,7 @@ export function baseTiers(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase
 
 /** Warnings for a unit's bases: more width than the deck (or the base below) has, deeper than it, or taller than the room above it. */
 export function baseWarnings(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[]): string[] {
-  const deck = levelsOf(u, glass)[0]
+  const deck = unitLevels(u, glass)[0]
   if (!bases.length || !deck) return []
   const out: string[] = []
   const onDeck = bases.filter((b) => b.onBase === 0)
@@ -110,8 +112,79 @@ export function baseWarnings(u: SceneUnitShape, glass: GlassStyle, bases: SceneB
     const tall = b.heightMm + Math.max(0, ...subs.map((x) => x.heightMm))
     if (Number.isFinite(deck.clear) && tall > deck.clear) out.push(`Base ${i + 1}${subs.length ? ' with its sub-bases' : ''} is ${tall} mm tall; the deck has ${Math.floor(deck.clear)} mm free.`)
   })
-  return out
+  // Task E.8c: a base moved by hand must stay on what it stands on and off its neighbours.
+  const tiers = baseTiers(u, glass, bases)
+  const foot = (no: number) => tiers.find((t) => t.baseNo === no)!
+  bases.forEach((b, i) => {
+    if (b.fromLeftMm == null) return
+    const [lo, hi] = areaOf(u, glass, bases, tiers, b.onBase)
+    const t = foot(i + 1)
+    if (t.x - t.widthMm / 2 < lo - 0.5 || t.x + t.widthMm / 2 > hi + 0.5) out.push(`${baseName(bases, i)} runs past ${b.onBase ? `the top of base ${b.onBase}` : 'the deck'}.`)
+    bases.forEach((o, j) => {
+      if (j === i || o.onBase !== b.onBase) return
+      const q = foot(j + 1)
+      if (Math.abs(t.x - q.x) < (t.widthMm + q.widthMm) / 2 - 0.5) out.push(`${baseName(bases, Math.min(i, j))} and ${baseName(bases, Math.max(i, j)).toLowerCase()} overlap.`)
+    })
+  })
+  return [...new Set(out)]
 }
+
+const baseName = (bases: Pick<SceneBase, 'onBase'>[], i: number) => `${bases[i]?.onBase ? 'Sub-base' : 'Base'} ${i + 1}`
+
+/** Left and right ends of what bases with this onBase stand on: the deck (0) or base n's top tier. */
+function areaOf(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[], tiers: BaseTier[], onBase: number): [number, number] {
+  if (onBase === 0) {
+    const deck = unitLevels(u, glass)[0]!
+    return [deck.x0, deck.x1]
+  }
+  const top = tiers.filter((t) => t.baseNo === onBase).at(-1)
+  const half = top ? top.widthMm / 2 : topWidth(bases[onBase - 1]!) / 2
+  return [(top?.x ?? 0) - half, (top?.x ?? 0) + half]
+}
+
+/** Task E.8c: where base `index` (0…) stands now, as mm from the left end of the deck or its base's top (as typed in From left). */
+export function fromLeftOf(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[], index: number): number {
+  const tiers = baseTiers(u, glass, bases)
+  const t = tiers.find((x) => x.baseNo === index + 1)
+  return t ? Math.round(t.x - t.widthMm / 2 - areaOf(u, glass, bases, tiers, bases[index]!.onBase)[0]) : 0
+}
+
+/**
+ * Task E.8c: the top of each base and sub-base as a level props stand on ("Base 2", "Sub-base 3"): its top tier's box, with
+ * the room left above it. shortcut: a round, oval or hexagon top is used as its box; the stick-out check only sees that box.
+ */
+export function baseLevels(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[]): Level[] {
+  const deck = unitLevels(u, glass)[0]
+  if (!deck || !bases.length) return []
+  const tiers = baseTiers(u, glass, bases)
+  return bases.flatMap((_, i) => {
+    const t = tiers.filter((x) => x.baseNo === i + 1).at(-1)
+    if (!t) return []
+    const y = t.bottom + t.heightMm
+    return [{ shelf: 0, board: 0, onBase: i + 1, label: baseName(bases, i), x0: t.x - t.widthMm / 2, x1: t.x + t.widthMm / 2, z0: t.z - t.depthMm / 2, z1: t.z + t.depthMm / 2, y, clear: deck.clear - (y - deck.y) }]
+  })
+}
+
+/**
+ * Task E.8c: the unit's bases changed to `next` (moved by hand, spread again; same list otherwise): props placed by hand on a
+ * base that moved move with it, so they stay on it.
+ */
+export function propsAfterMove(u: SceneUnitShape, glass: GlassStyle, before: SceneBase[], next: SceneBase[], placements: Placement[]): Placement[] {
+  const centre = (bases: SceneBase[]) => baseLevels(u, glass, bases).map((l) => (l.x0 + l.x1) / 2)
+  const [a, b] = [centre(before), centre(next)]
+  return placements.map((p) => {
+    const dx = p.onBase ? Math.round((b[p.onBase - 1] ?? 0) - (a[p.onBase - 1] ?? 0)) : 0
+    return dx && p.positions ? { ...p, positions: p.positions.map((q) => ({ ...q, x: q.x + dx })) } : p
+  })
+}
+
+/** Task E.8c: props after the bases were renumbered (`to`: old number → new, 0 = gone): props on a gone base go back to the deck, spread evenly. */
+export const propsRenumbered = (placements: Placement[], to: (no: number) => number): Placement[] =>
+  placements.map((p) => {
+    if (!p.onBase) return p
+    const no = to(p.onBase)
+    return no ? (no === p.onBase ? p : { ...p, onBase: no }) : { ...p, onBase: 0, positions: null }
+  })
 
 /** A tier's outline seen from above, centred (y to the front): rounded corners are 15% of the shorter side. */
 export function baseOutline(shape: BaseShape, widthMm: number, depthMm: number): Point[] {
@@ -139,10 +212,22 @@ export function countBases<T extends SceneBase>(bases: T[]): { base: T; count: n
 
 /** Adds a sub-base on base number `parent` (1…), after that base's other sub-bases; later sub-bases keep pointing at their base. */
 export function withSubBase<T extends Pick<SceneBase, 'onBase'>>(list: T[], parent: number, sub: T): T[] {
-  let at = parent // index just after the parent…
-  while (at < list.length && list[at]!.onBase === parent) at++ // …and its sub-bases
+  const at = subBaseAt(list, parent)
   const shifted = list.map((b) => (b.onBase > at ? { ...b, onBase: b.onBase + 1 } : b))
   return [...shifted.slice(0, at), { ...sub, onBase: parent }, ...shifted.slice(at)]
+}
+
+/** Where withSubBase puts a new sub-base of base `parent`: just after the parent and its sub-bases. Numbers above it go up by one. */
+export function subBaseAt(list: Pick<SceneBase, 'onBase'>[], parent: number): number {
+  let at = parent
+  while (at < list.length && list[at]!.onBase === parent) at++
+  return at
+}
+
+/** Task E.8c: the numbers after withoutBase(list, index): old number → new, 0 = removed. */
+export function numbersAfterRemoving(list: Pick<SceneBase, 'onBase'>[], index: number): (no: number) => number {
+  const gone = list.map((b, i) => i === index || (list[index]?.onBase === 0 && b.onBase === index + 1)).flatMap((g, i) => (g ? [i + 1] : []))
+  return (no) => (gone.includes(no) ? 0 : no - gone.filter((g) => g < no).length)
 }
 
 /** Removes base `index` (0…) and, for a base on the deck, its sub-bases; the rest keep pointing at their base. */

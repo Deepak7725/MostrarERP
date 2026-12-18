@@ -63,7 +63,7 @@ function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<Sit
     : form.formState.errors.freeUnits?.[Number(path.split('.')[1])])?.placements
 
   const fill = (level: Level, propId: number, quantity: number) => placements.append({
-    id: null, propId, shelf: level.shelf, board: level.board, quantity, positions: null, bodyColourId: null, metalColourId: null,
+    id: null, propId, shelf: level.shelf, board: level.board, onBase: level.onBase ?? 0, quantity, positions: null, bodyColourId: null, metalColourId: null,
   })
   // Task E.7: a Dikko board's empty rows can be filled in one go (e.g. 4 necks on each of 3 rows).
   const emptyRows = levels.filter((l) => l.hang && !list.some(({ pl }) => levelKey(pl) === levelKey(l)))

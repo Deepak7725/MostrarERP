@@ -23,7 +23,7 @@ const VIEW_NAMES: Record<DesignView, string> = { plan: '2D plan', '3d': '3D', wa
  * showing the customer (Esc or the button closes it). Task D.6 adds Walk (first person at the eye height) and, on the design
  * page, "Take snapshot" in 3D and Walk.
  */
-export function DesignViews({ plan, shop, library, unitTypes, onPlacements, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false }: {
+export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false }: {
   /** The FloorPlan, drawn by the page (it may allow dragging counters); needed when the views include "plan". */
   plan?: ReactNode
   shop: SceneShop
@@ -31,6 +31,8 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, eyeH
   unitTypes: UnitTypeOption[]
   /** The editor: single props moved, swapped or removed on the elevation (task D.5). */
   onPlacements?: (wall: number, unit: number, next: Placement[]) => void
+  /** Task E.8c: a base dragged on the elevation. */
+  onMoveBase?: (wall: number, unit: number, base: number, fromLeftMm: number, placements: Placement[]) => void
   /** Walk mode eye height in mm (from the design options). */
   eyeHeightMm: number
   /** Saves a snapshot PNG to the design revision; without it there is no snapshot button. */
@@ -98,7 +100,7 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, eyeH
             </div>
           </TabsContent>
           <TabsContent value="elevation" className={styles.body}>
-            <ElevationView walls={shop.walls} library={library} unitTypes={unitTypes} onPlacements={onPlacements} />
+            <ElevationView walls={shop.walls} library={library} unitTypes={unitTypes} onPlacements={onPlacements} onMoveBase={onMoveBase} />
           </TabsContent>
         </Tabs>
       </CardBody>

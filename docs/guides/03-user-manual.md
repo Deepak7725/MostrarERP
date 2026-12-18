@@ -1402,10 +1402,16 @@ Bases are the velvet stands and risers that props stand on: a long slab on the c
   - **Price (₹)**: the price of one, for the quotation. It starts at the base type's price; change it here for this customer.
 - **Add sub-base** (on a base) puts the **Sub-base block** type on top of that base (when there are several sub-base types, pick one from the list). You can then change it like any base. A sub-base stands only on a base, not on another sub-base. Removing a base removes its sub-bases too.
 - Bases are spread evenly across the deck and centred front to back. Sub-bases are spread across the top of their base. The 3D view, the wall front view and the printed sheets (wall elevation and prop layout) show them at once.
+- **Move a base by hand**: type its **From left** (mm from the left end of the deck; for a sub-base, from the left end of its base's top). The grey number in the empty box is where it stands now. Or open the **Elevation** view and **drag the base** left or right (10 mm steps). Its sub-bases and the props on it move with it. **Spread evenly** (beside the Bases heading) puts every base back to the even spread. To swap two bases, drag one past the other.
+- **Props on a base**: below the Bases, the Props tab lists the **top of every base and sub-base** as a level of its own (*Base 1*, *Sub-base 2*…), with its size and the room above it (for example *290 × 290 mm · 58 mm high*). Fill it like a shelf: pick the prop, the count, **Fill**. On the Elevation view you can also drag a prop onto a base: it lands on the base only when it is right above it. A prop too tall for the room left under the glass is refused (*Too tall for Base 1: 60 mm, room for 58 mm*). On Mostrar's usual front counter (150 mm glass) a 3-tier round base leaves 58 mm, and a 50 mm sub-base on it leaves only 8 mm: use thin sub-bases (20 mm leaves 38 mm) or low props there.
+- Removing a base sends the props on it back to the deck, spread evenly; the props on other bases stay where they are.
+
+![Two sub-bases on a 3-tier round base, moved right of centre, with rings on each, on the printed prop layout](images/design-e8c-pdf-front.jpg)
+
+![Spread evenly beside the Bases heading, on a phone (dark mode)](images/design-e8c-bases-phone.jpg)
 - A base may not stick out: a change that makes the bases need more room than the deck has (for example *The bases need 1,300 mm across; the deck has 1,188 mm*), makes a base deeper than the deck, or makes a base with its sub-bases taller than the room under the glass (for example *Base 1 with its sub-bases is 200 mm tall; the deck has 148 mm free*) is refused (see *Nothing may stick out* below).
 - Only a unit with a **flat deck** can hold bases. A stepped or tilted deck, an L counter or a niche panel cannot. A unit holds **boards or bases, not both**.
 - Bases are **counted and priced**: the Prop count card lists them, and **Make quotation** / **Update quotation** puts them on the quotation (see *Prop count* below).
-- *Coming next (E.8c):* props standing on the bases and moving bases by hand.
 
 ![A base's price box](images/design-e8b-base-price.jpg)
 

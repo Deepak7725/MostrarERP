@@ -853,16 +853,38 @@ public class ShopDesignsTests(DatabasesFixture databases)
     public async Task Bases_on_a_counter(DatabaseProvider provider)
     {
         var company = await TestCompany.CreateAsync(databases, provider);
-        long printId;
+        long printId, propId;
         await using (var db = await databases.CreateContextAsync(provider))
         {
             MasterSeeder.AddStartingItems(db, company.CompanyId);
             var backdrop = new Backdrop("Marble print", null, null, null, BackdropSource.Own, null, BackdropPricing.PerPiece, 500m);
             SetCompany(backdrop, company.CompanyId);
             db.Backdrops.Add(backdrop);
-            db.TaxRates.Add(new TaxRate(company.CompanyId, 18m, 1, true));
+            var rate = new TaxRate(company.CompanyId, 18m, 1, true);
+            var hsn = new HsnCode(company.CompanyId, "9403", "Display fixtures", null);
+            db.TaxRates.Add(rate);
+            db.HsnCodes.Add(hsn);
             await db.SaveChangesAsync();
             printId = backdrop.Id;
+
+            // Task E.8c: a prop to stand on the bases.
+            var items = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == company.CompanyId).ToListAsync();
+            long Id(MasterList list, string name) => items.Single(m => m.List == list && m.Name == name).Id;
+            var product = new Product("RING-SQ", "Ring square", Id(MasterList.ProductCategory, "Necklace bust"), null, Id(MasterList.Unit, "Nos"), hsn.Id, rate.Id, null);
+            SetCompany(product, company.CompanyId);
+            db.Products.Add(product);
+            await db.SaveChangesAsync();
+            var variant = new ProductVariant(product.Id, "5 cm", 50, 50, 50, 100m, null, true);
+            SetCompany(variant, company.CompanyId);
+            db.ProductVariants.Add(variant);
+            await db.SaveChangesAsync();
+            await Infrastructure.Design.DesignLibraryDefaults.EnsureAsync(db, default, company.CompanyId);
+            var necklace = await db.MasterItems.IgnoreQueryFilters().SingleAsync(m => m.CompanyId == company.CompanyId && m.List == MasterList.PropType && m.Name == "Necklace");
+            var prop = new DesignProp(variant.Id, necklace.Id, null);
+            SetCompany(prop, company.CompanyId);
+            db.DesignProps.Add(prop);
+            await db.SaveChangesAsync();
+            propId = prop.Id;
         }
 
         await using var api = await StartApiAsync(provider);
@@ -879,7 +901,11 @@ public class ShopDesignsTests(DatabasesFixture databases)
                 new SaveShopBaseRequest(null, 0, "Round", 600, 999, 150, 3, 60, board, printId, "Top"),
                 new SaveShopBaseRequest(null, 1, "Rectangle", 120, 120, 80),
                 new SaveShopBaseRequest(null, 1, "Hexagon", 150, 130, 60),
-                new SaveShopBaseRequest(null, 0, "Oval", 500, 300, 40),
+                new SaveShopBaseRequest(null, 0, "Oval", 500, 300, 40, FromLeftMm: 1200), // task E.8c: moved by hand
+            ],
+            Placements = [ // task E.8c: props on base 1's top and on sub-base 3
+                new SaveShopPlacementRequest(null, propId, 0, 0, 2, OnBase: 1),
+                new SaveShopPlacementRequest(null, propId, 0, 0, 1, [new PiecePositionDto(-400, 0)], OnBase: 3),
             ],
         };
         var created = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null,
@@ -889,12 +915,20 @@ public class ShopDesignsTests(DatabasesFixture databases)
             bases.Select(b => (b.OnBase, b.Shape, b.WidthMm, b.DepthMm, b.Tiers))); // a round base is as deep as it is wide
         Assert.Equal((board, (long?)printId, "Top", 60), (bases[0].ColourId, bases[0].PrintBackdropId, bases[0].PrintOn, bases[0].StepMm));
         Assert.Equal(("None", (long?)null), (bases[1].PrintOn, bases[1].PrintBackdropId));
+        Assert.Equal([null, null, null, 1200], bases.Select(b => b.FromLeftMm));
+        Assert.Equal([1, 3], created.FreeUnits[0].Placements.Select(p => p.OnBase));
 
         // Refused: a sub-base on a sub-base, a printed design without its picture, boards and bases together, a top tier too small.
-        SaveShopDesignRequest With(params SaveShopBaseRequest[] list) => Save(created) with { FreeUnits = [ToSave(created.FreeUnits[0]) with { Bases = list }] };
+        SaveShopDesignRequest With(params SaveShopBaseRequest[] list) => Save(created) with { FreeUnits = [ToSave(created.FreeUnits[0]) with { Bases = list, Placements = [] }] };
         var saved = ToSave(created.FreeUnits[0]).Bases!;
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), With([.. saved, new SaveShopBaseRequest(null, 2, "Rectangle", 50, 50, 20)])), "freeUnits[0].bases[4].onBase");
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), With(saved[0] with { PrintBackdropId = null })), "freeUnits[0].bases[0].printBackdropId");
+        // Task E.8c: props on a base the unit does not have, or on a shelf and a base at once.
+        var onBases = ToSave(created.FreeUnits[0]).Placements!;
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
+            Save(created) with { FreeUnits = [ToSave(created.FreeUnits[0]) with { Placements = [onBases[0] with { OnBase = 5 }] }] }), "freeUnits[0].placements[0].onBase");
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
+            Save(created) with { FreeUnits = [ToSave(created.FreeUnits[0]) with { Placements = [onBases[0] with { Board = 1 }] }] }), "freeUnits[0].placements[0].onBase");
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
             Save(created) with { FreeUnits = [ToSave(created.FreeUnits[0]) with { BoardCount = 1, BoardLengthMm = 572, BoardWidthMm = 300 }] }), "freeUnits[0].bases");
         using (var tooSmall = await sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), With(saved[0] with { Tiers = 5, StepMm = 80 })))
@@ -917,10 +951,11 @@ public class ShopDesignsTests(DatabasesFixture databases)
 
         // A new revision copies them; leaving one out removes it (and a removed base takes nothing else with it).
         var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{created.Id}/new-revision", new ShopDesignActionRequest(created.Version));
-        Assert.Equal(bases.Select(b => (b.OnBase, b.Shape, b.HeightMm, b.PrintOn)), revB.FreeUnits[0].Bases!.Select(b => (b.OnBase, b.Shape, b.HeightMm, b.PrintOn)));
+        Assert.Equal(bases.Select(b => (b.OnBase, b.Shape, b.HeightMm, b.PrintOn, b.FromLeftMm)), revB.FreeUnits[0].Bases!.Select(b => (b.OnBase, b.Shape, b.HeightMm, b.PrintOn, b.FromLeftMm)));
+        Assert.Equal([1, 3], revB.FreeUnits[0].Placements.Select(p => p.OnBase));
         var kept = ToSave(revB.FreeUnits[0]).Bases!;
         var trimmed = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revB.Id}",
-            Save(revB) with { FreeUnits = [ToSave(revB.FreeUnits[0]) with { Bases = [kept[0], kept[1]] }] });
+            Save(revB) with { FreeUnits = [ToSave(revB.FreeUnits[0]) with { Bases = [kept[0], kept[1]], Placements = [ToSave(revB.FreeUnits[0]).Placements![0]] }] });
         Assert.Equal([revB.FreeUnits[0].Bases![0].Id, revB.FreeUnits[0].Bases![1].Id], trimmed.FreeUnits[0].Bases!.Select(b => b.Id));
 
         // Task E.8b: the Owner prices the base types; bases are counted and priced on the quotation (same ones grouped).
@@ -955,7 +990,8 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var quote = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/from-design/{revB.Id}", new { });
         var boardName = options.Colours.Single(c => c.Id == board).Name;
         Assert.Equal(
-            [($"Base: 3-tier round – Round 600 × 600 × 150 mm, 3 tiers, {boardName}, printed on the top: Marble print", 1m, 750m),
+            [("Ring square, 5 cm", 2m, 100m), // task E.8c: the props on base 1 count like any other
+                ($"Base: 3-tier round – Round 600 × 600 × 150 mm, 3 tiers, {boardName}, printed on the top: Marble print", 1m, 750m),
              ("Base: Base – Rectangle 120 × 120 × 80 mm", 2m, 100m),
              ("Base: Base – Oval 500 × 300 × 40 mm", 1m, 0m)],
             quote.Lines.Select(l => (l.Description, l.Quantity, l.Rate)));
@@ -1114,10 +1150,10 @@ public class ShopDesignsTests(DatabasesFixture databases)
         new SaveShopUnitRequest(u.Id, u.UnitTypeId, u.Name, u.Code, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.ShelfHeights, u.PillarAfterMm,
             u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
             u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId,
-            [.. u.Placements.Select(p => new SaveShopPlacementRequest(p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions, p.BodyColourId, p.MetalColourId, p.MarginLeftMm, p.MarginRightMm, p.GapMm))],
+            [.. u.Placements.Select(p => new SaveShopPlacementRequest(p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions, p.BodyColourId, p.MetalColourId, p.MarginLeftMm, p.MarginRightMm, p.GapMm, p.OnBase))],
             u.TopShape) with { MirrorBack = u.MirrorBack, LitShelves = u.LitShelves, DrawerCount = u.DrawerCount, TopSpotlight = u.TopSpotlight, DeckStyle = u.DeckStyle, DeckSteps = u.DeckSteps, DeckRiseMm = u.DeckRiseMm,
                 Arm1DepthMm = u.Arm1DepthMm, Arm2DepthMm = u.Arm2DepthMm, CornerSide = u.CornerSide, RailGapMm = u.RailGapMm, NichesAcross = u.NichesAcross, NichesDown = u.NichesDown,
-                Bases = [.. (u.Bases ?? []).Select(b => new SaveShopBaseRequest(b.Id, b.OnBase, b.Shape, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn, b.BaseTypeId, b.Rate))] };
+                Bases = [.. (u.Bases ?? []).Select(b => new SaveShopBaseRequest(b.Id, b.OnBase, b.Shape, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn, b.BaseTypeId, b.Rate, b.FromLeftMm))] };
 
     private static SaveShopWallRequest Wall(long? id, string name, int length, params SaveShopOpeningRequest[] openings) =>
         new(id, name, length, 3000, 90, openings);

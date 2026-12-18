@@ -1151,6 +1151,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<int>("DepthMm")
                         .HasColumnType("int");
 
+                    b.Property<int?>("FromLeftMm")
+                        .HasColumnType("int");
+
                     b.Property<int>("HeightMm")
                         .HasColumnType("int");
 
@@ -1453,6 +1456,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.Property<long?>("MetalColourId")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("OnBase")
+                        .HasColumnType("int");
 
                     b.Property<string>("Positions")
                         .HasColumnType("nvarchar(max)");

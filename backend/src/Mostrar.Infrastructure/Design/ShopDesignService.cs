@@ -464,6 +464,12 @@ internal sealed class ShopDesignService(
                 var order = i + 1;
                 DomainRules.Apply(() => placement.Set(order, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions?.Select(x => (x.X, x.Z)).ToList(), body, metal));
                 DomainRules.Apply(() => placement.SetSpacing(p.MarginLeftMm, p.MarginRightMm, p.GapMm));
+                if (p.OnBase > (r.Bases?.Count ?? 0))
+                {
+                    throw new InputValidationException($"{at}.onBase", "Choose a base of this unit."); // task E.8c
+                }
+
+                DomainRules.Apply(() => placement.SetOnBase(p.OnBase));
                 keptPlacements.Add(placement);
             }
 
@@ -508,6 +514,7 @@ internal sealed class ShopDesignService(
             }
 
             DomainRules.Apply(() => item.SetPrice(b.BaseTypeId, b.Rate)); // task E.8b
+            DomainRules.Apply(() => item.SetPosition(b.FromLeftMm)); // task E.8c
             kept.Add(item);
         }
 
@@ -549,11 +556,11 @@ internal sealed class ShopDesignService(
         u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId,
         [.. placements[u.Id].OrderBy(p => p.SortOrder).Select(p => new ShopPlacementDto(
             p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.PositionList?.Select(x => new PiecePositionDto(x.X, x.Z)).ToList(), p.BodyColourId, p.MetalColourId,
-            p.MarginLeftMm, p.MarginRightMm, p.GapMm))],
+            p.MarginLeftMm, p.MarginRightMm, p.GapMm, p.OnBase))],
         u.TopShape.ToString(), u.FromFloorMm, u.MirrorBack, u.LitShelves, u.DrawerCount, u.DeckStyle.ToString(), u.DeckSteps, u.DeckRiseMm,
         u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString(), u.TopSpotlight, u.RailGapMm, u.NichesAcross, u.NichesDown,
         [.. bases[u.Id].OrderBy(b => b.SortOrder).Select(b => new ShopBaseDto(
-            b.Id, b.OnBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn.ToString(), b.BaseTypeId, b.Rate))]);
+            b.Id, b.OnBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn.ToString(), b.BaseTypeId, b.Rate, b.FromLeftMm))]);
 
     /// <summary>Theme, shop surfaces and wall thickness from the request (a blank thickness keeps the current one).</summary>
     private static void ApplyLook(ShopDesign design, SaveShopDesignRequest r, LookRules look)

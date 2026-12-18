@@ -220,4 +220,18 @@ public class DesignLayoutTests
         Assert.Equal([600d, 480, 360, 500, 120, 150], tiers.Select(t => t.WidthMm));
         Assert.Empty(BaseTiers(counter, GlassStyle.Box, []));
     }
+
+    /// <summary>Task E.8c: same numbers as bases.test.ts "by hand".</summary>
+    [Fact]
+    public void Bases_moved_by_hand_and_their_tops_are_levels()
+    {
+        var counter = Showcase with { GlassHeightMm = 300, ShelfHeights = [] };
+        BaseSize[] bases = [new(0, 400, 300, 100, 1, 40, FromLeftMm: 0), new(1, 100, 100, 50, 1, 40)];
+        Assert.Equal([-394d, -394], BaseTiers(counter, GlassStyle.Box, bases).Select(t => t.X));
+        var levels = Levels(counter, GlassStyle.Box, bases);
+        var tops = levels.Where(l => l.BaseNo > 0).Select(l => (l.BaseNo, l.X0, l.X1, l.Y, l.Clear));
+        Assert.Equal([(1, -594d, -194d, 1002d, 198d), (2, -444d, -344d, 1052d, 148d)], tops);
+        Assert.Equal(2, levels.Single(l => l.Matches(0, 0, 2)).BaseNo);
+        Assert.Equal(0, levels.Single(l => l.Matches(0, 0)).BaseNo); // the deck, not a base top
+    }
 }

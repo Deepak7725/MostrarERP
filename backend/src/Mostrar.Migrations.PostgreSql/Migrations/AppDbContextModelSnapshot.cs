@@ -1151,6 +1151,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("DepthMm")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("FromLeftMm")
+                        .HasColumnType("integer");
+
                     b.Property<int>("HeightMm")
                         .HasColumnType("integer");
 
@@ -1453,6 +1456,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.Property<long?>("MetalColourId")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("OnBase")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Positions")
                         .HasColumnType("text");

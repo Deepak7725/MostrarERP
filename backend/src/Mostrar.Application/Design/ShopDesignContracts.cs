@@ -59,12 +59,12 @@ public sealed record ShopUnitDto(
 /// </summary>
 public sealed record ShopBaseDto(
     long Id, int OnBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, long? ColourId, long? PrintBackdropId, string PrintOn,
-    long? BaseTypeId = null, decimal Rate = 0m);
+    long? BaseTypeId = null, decimal Rate = 0m, int? FromLeftMm = null);
 
 /// <summary><see cref="Id"/> null = a new base. Saved in the order sent; a sub-base comes after its base.</summary>
 public sealed record SaveShopBaseRequest(
     long? Id, int OnBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers = 1, int StepMm = ShopBase.DefaultStepMm,
-    long? ColourId = null, long? PrintBackdropId = null, string PrintOn = "None", long? BaseTypeId = null, decimal Rate = 0m);
+    long? ColourId = null, long? PrintBackdropId = null, string PrintOn = "None", long? BaseTypeId = null, decimal Rate = 0m, int? FromLeftMm = null);
 
 /// <summary>A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front.</summary>
 public sealed record PiecePositionDto(int X, int Z);
@@ -72,15 +72,16 @@ public sealed record PiecePositionDto(int X, int Z);
 /// <summary>
 /// Props of one kind on one level of a unit (task D.5): <see cref="Shelf"/> 0 = the deck, 1… = a shelf; <see cref="Board"/> 1… = a board.
 /// <see cref="Positions"/> null = Auto (an even arrangement the screen works out), otherwise one per piece (Manual).
+/// Task E.8c: <see cref="OnBase"/> 1… = on the top of that base or sub-base of the unit (shelf and board 0).
 /// </summary>
 public sealed record ShopPlacementDto(
     long Id, long PropId, int Shelf, int Board, int Quantity, IReadOnlyList<PiecePositionDto>? Positions, long? BodyColourId, long? MetalColourId,
-    int? MarginLeftMm = null, int? MarginRightMm = null, int? GapMm = null);
+    int? MarginLeftMm = null, int? MarginRightMm = null, int? GapMm = null, int OnBase = 0);
 
 /// <summary><see cref="Id"/> null = a new placement. Saved in the order sent.</summary>
 public sealed record SaveShopPlacementRequest(
     long? Id, long PropId, int Shelf, int Board, int Quantity, IReadOnlyList<PiecePositionDto>? Positions = null, long? BodyColourId = null, long? MetalColourId = null,
-    int? MarginLeftMm = null, int? MarginRightMm = null, int? GapMm = null);
+    int? MarginLeftMm = null, int? MarginRightMm = null, int? GapMm = null, int OnBase = 0);
 
 /// <param name="ColourId">The wall's own finish; null = the shop's (task D.4).</param>
 public sealed record ShopWallDto(
@@ -366,6 +367,8 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
             p.RuleFor(x => x.MarginLeftMm).InclusiveBetween(0, ShopPlacement.MaxSpacingMm).WithMessage(spacing);
             p.RuleFor(x => x.MarginRightMm).InclusiveBetween(0, ShopPlacement.MaxSpacingMm).WithMessage(spacing);
             p.RuleFor(x => x.GapMm).InclusiveBetween(0, ShopPlacement.MaxSpacingMm).WithMessage(spacing);
+            p.RuleFor(x => x.OnBase).InclusiveBetween(0, ShopBase.MaxPerUnit).WithMessage("Choose a base of this unit."); // task E.8c
+            p.RuleFor(x => x.OnBase).Equal(0).When(x => x.Shelf > 0 || x.Board > 0).WithMessage("Choose a shelf, a board or a base, not two.");
         });
         RuleFor(x => x.Bases).Must(b => b is null || b.Count <= ShopBase.MaxPerUnit)
             .WithMessage($"A unit holds at most {ShopBase.MaxPerUnit} bases.");
@@ -380,6 +383,7 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
             b.RuleFor(x => x.Tiers).InclusiveBetween(1, ShopBase.MaxTiers).WithMessage($"Enter 1 to {ShopBase.MaxTiers} tiers.");
             b.RuleFor(x => x.StepMm).InclusiveBetween(ShopBase.MinStepMm, ShopBase.MaxStepMm).WithMessage($"Enter {ShopBase.MinStepMm} to {ShopBase.MaxStepMm} mm.");
             b.RuleFor(x => x.PrintBackdropId).NotNull().When(x => x.PrintOn != nameof(BasePrint.None)).WithMessage("Choose the printed design.");
+            b.RuleFor(x => x.FromLeftMm).InclusiveBetween(0, 100_000).WithMessage("Enter the mm from the left end, or leave it blank."); // task E.8c
             b.RuleFor(x => x.Rate).InclusiveBetween(0m, ExtraCharge.MaxAmount).Must(a => decimal.Round(a, 2) == a).WithMessage("Enter a price from 0 with at most two decimals."); // task E.8b
         });
     }

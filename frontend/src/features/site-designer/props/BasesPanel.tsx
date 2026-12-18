@@ -1,15 +1,17 @@
 import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
-import { Layers, Plus, Trash2 } from 'lucide-react'
+import { Layers, LayoutGrid, Plus, Trash2 } from 'lucide-react'
 import { Button, Field, MoneyInput, NumberInput, Select } from '../../../shared/ui'
 import type { BaseType } from '../../design-library/designLibraryApi'
-import { formatSize, useLengthUnit } from '../../../shared/length/lengthUnit'
-import { LengthField } from '../../../shared/length/LengthField'
+import { formatSize, mmToUnit, useLengthUnit } from '../../../shared/length/lengthUnit'
+import { LengthField, LengthInput } from '../../../shared/length/LengthField'
 import { ColourField } from '../LookFields'
 import { unitFromValues, type Library } from '../scene/look'
 import {
-  BASE_PRINT_NAMES, BASE_PRINTS, BASE_SHAPE_NAMES, BASE_SHAPES, baseWarnings, basesNotAllowed, DEFAULT_STEP_MM, MAX_BASES, withoutBase, withSubBase, type SceneBase,
+  BASE_PRINT_NAMES, BASE_PRINTS, BASE_SHAPE_NAMES, BASE_SHAPES, baseWarnings, basesNotAllowed, DEFAULT_STEP_MM, fromLeftOf, MAX_BASES, numbersAfterRemoving, propsAfterMove,
+  propsRenumbered, subBaseAt, withoutBase, withSubBase, type SceneBase,
 } from '../scene/bases'
 import { toNumber, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
+import type { Placement } from './props'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import styles from '../SiteDesigns.module.css'
 
@@ -27,7 +29,9 @@ const fresh = (t: Pick<SceneBase, 'shape' | 'widthMm' | 'depthMm' | 'heightMm' |
 /**
  * Task E.8a (owner, 17 Dec 2026): the bases on the picked unit's deck, at the top of the Props tab. One tap adds a
  * ready-made base (sizes from the reference pictures), then any size, shape, tiers, colour and printed design can be
- * changed. Bases spread evenly across the deck and sub-bases across their base; moving them by hand comes with E.8b.
+ * changed. Bases spread evenly across the deck and sub-bases across their base. Task E.8c: From left moves one by hand (props
+ * on it move with it; dragging it on the wall elevation does the same), Spread evenly puts them all back; props stand on
+ * base tops (the Props tab lists each top as a level).
  */
 export function BasesPanel({ form, path, unitTypes, library }: {
   form: UseFormReturn<SiteDesignValues>
@@ -52,12 +56,24 @@ export function BasesPanel({ form, path, unitTypes, library }: {
   const types = (library.baseTypes ?? []).filter((t) => t.isActive)
   const subTypes = types.filter((t) => t.isSubBase)
   const typeName = (id: number | null | undefined) => library.baseTypes?.find((t) => t.id === id)?.name
+  // Task E.8c: the props follow their base when bases are added, removed or moved.
+  const props = (unit.placements ?? []) as Placement[]
+  const setProps = (next: Placement[]) => form.setValue(`${path}.placements`, next as never, { shouldDirty: true })
+  const moved = (change: (b: SceneBase, k: number) => SceneBase) => {
+    const before = scene.bases ?? []
+    const next = before.map(change)
+    setProps(propsAfterMove(scene, glass, before, next, props))
+    next.forEach((b, k) => { if (b.fromLeftMm !== before[k]!.fromLeftMm) form.setValue(`${path}.bases.${k}.fromLeftMm`, b.fromLeftMm ?? null, { shouldDirty: true }) })
+  }
 
   return (
     <section className={styles.wall} aria-label="Bases">
       <div className={styles.unitsHead}>
         <h3 className={styles.unitsTitle}>Bases</h3>
         <span className={styles.meta}>{bases.length ? `${bases.filter((b) => b.onBase === 0).length} on the deck · ${bases.filter((b) => b.onBase > 0).length} sub-bases` : 'Stands and risers on the deck'}</span>
+        {bases.some((b) => b.fromLeftMm != null) && (
+          <Button variant="ghost" size="sm" icon={<LayoutGrid />} onClick={() => moved((b) => ({ ...b, fromLeftMm: null }))}>Spread evenly</Button>
+        )}
       </div>
       {why && (bases.length ? <p className={styles.rowError}>{why}</p> : <p className={styles.meta}>{why}</p>)}
       {typeof errors?.message === 'string' && errors.message !== why && <p className={styles.rowError}>{errors.message}</p>}
@@ -66,8 +82,18 @@ export function BasesPanel({ form, path, unitTypes, library }: {
           {array.fields.map((f, k) => (
             <BaseRow key={f.key} form={form} path={`${path}.bases.${k}`} index={k} library={library} lengthUnit={lengthUnit} canAdd={!full}
               fieldErrors={errors?.[k] as FieldErrors | undefined} typeName={typeName} subTypes={subTypes}
-              onSubBase={(t) => replace(withSubBase(bases, k + 1, fresh(t ?? SUB_BASE)))}
-              onRemove={() => replace(withoutBase(bases, k))} />
+              placedMm={why ? null : fromLeftOf(scene, glass, scene.bases ?? [], k)}
+              onMove={(mm) => moved((b, i) => (i === k ? { ...b, fromLeftMm: mm } : b))}
+              onSubBase={(t) => {
+                const at = subBaseAt(bases, k + 1)
+                replace(withSubBase(bases, k + 1, fresh(t ?? SUB_BASE)))
+                setProps(propsRenumbered(props, (no) => (no > at ? no + 1 : no)))
+              }}
+              onRemove={() => {
+                const to = numbersAfterRemoving(bases, k)
+                replace(withoutBase(bases, k))
+                setProps(propsRenumbered(props, to))
+              }} />
           ))}
         </ul>
       )}
@@ -88,7 +114,7 @@ export function BasesPanel({ form, path, unitTypes, library }: {
 
 type FieldErrors = Partial<Record<keyof BaseValues, { message?: string }>>
 
-function BaseRow({ form, path, index, library, lengthUnit, canAdd, fieldErrors: e, typeName, subTypes, onSubBase, onRemove }: {
+function BaseRow({ form, path, index, library, lengthUnit, canAdd, fieldErrors: e, typeName, subTypes, placedMm, onMove, onSubBase, onRemove }: {
   form: UseFormReturn<SiteDesignValues>
   path: `freeUnits.${number}.bases.${number}`
   index: number
@@ -98,6 +124,9 @@ function BaseRow({ form, path, index, library, lengthUnit, canAdd, fieldErrors: 
   fieldErrors: FieldErrors | undefined
   typeName: (id: number | null | undefined) => string | undefined
   subTypes: BaseType[]
+  /** Task E.8c: where it stands now (mm from the left end); null = it cannot stand here. */
+  placedMm: number | null
+  onMove: (fromLeftMm: number | null) => void
   onSubBase: (type: BaseType | undefined) => void
   onRemove: () => void
 }) {
@@ -137,6 +166,11 @@ function BaseRow({ form, path, index, library, lengthUnit, canAdd, fieldErrors: 
           <NumberInput inputMode="numeric" {...form.register(`${path}.tiers`, { setValueAs: toNumber })} />
         </Field>
         {Number(b.tiers) > 1 && <LengthField form={form} name={`${path}.stepMm`} label="Step in" hint="Each tier smaller all round" error={e?.stepMm?.message} />}
+        {placedMm !== null && (
+          <Field label={`From left (${lengthUnit})`} hint={b.fromLeftMm == null ? 'Blank = spread evenly' : `From the left end of ${b.onBase ? `base ${b.onBase}'s top` : 'the deck'}`} error={e?.fromLeftMm?.message}>
+            <LengthInput unit={lengthUnit} valueMm={b.fromLeftMm ?? null} placeholder={mmToUnit(placedMm, lengthUnit)} onChangeMm={onMove} />
+          </Field>
+        )}
         <Field label="Price (₹)" hint={type ? `From ${type}; goes on the quotation` : 'Goes on the quotation'} error={e?.rate?.message}>
           <MoneyInput {...form.register(`${path}.rate`, { setValueAs: toNumber })} />
         </Field>
