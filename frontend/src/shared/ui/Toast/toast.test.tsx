@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { ToastProvider, TOAST_MS } from './Toast'
+import { ERROR_TOAST_MS, ToastProvider, TOAST_MS } from './Toast'
 import { useToast, type ToastInput } from './toastContext'
 
 function Fire({ toasts }: { toasts: ToastInput[] }) {
@@ -23,11 +23,13 @@ describe('Toast (role test fix, 30 Nov 2026)', () => {
     expect(screen.queryByText('Four')).toBeNull()
   })
 
-  it('leaves errors until they are closed', () => {
+  it('keeps errors longer, then closes them too', () => {
     vi.useFakeTimers()
     render(<ToastProvider><Fire toasts={[{ tone: 'error', title: 'Could not save' }]} /></ToastProvider>)
     fireEvent.click(screen.getByRole('button', { name: 'Fire' }))
-    act(() => vi.advanceTimersByTime(TOAST_MS * 5))
+    act(() => vi.advanceTimersByTime(TOAST_MS + 50))
     expect(screen.getByText('Could not save')).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(ERROR_TOAST_MS))
+    expect(screen.queryByText('Could not save')).toBeNull()
   })
 })

@@ -53,7 +53,7 @@ Use the latest stable versions when scaffolding, then pin them (no floating vers
 ## Deployment shape (decided)
 - `backend/` and `frontend/` are **separate projects** and stay separate: no Razor pages and no React code inside the API project.
 - **Production, combined (default):** one address. `deploy/publish.ps1` copies `frontend/dist` into the API's `wwwroot`. The API serves `/api/*` and `/health`, and falls back to `index.html` for every other path (client-side routes).
-- **Production, split (decided 9 Dec 2026):** the app and the API on two addresses **under one parent domain** (same site), e.g. app `https://mostrar.sabareeza.com`, API `https://mostrarapi.sabareeza.com`.
+- **Production, split (decided 9 Dec 2026):** the app and the API on two addresses **under one parent domain** (same site), e.g. app `https://mostrar.sabareeza.com`, API `https://apimostrar.sabareeza.com`.
   - `publish.ps1 -Part Api -AppUrl …` builds the API without `wwwroot` and writes `Hosting__AppUrl` into `web.config`. `publish.ps1 -Part Web -ApiUrl …` builds static files with `deploy/web.static.config` (React routes fall back to index.html on IIS).
   - API: `Hosting:AppUrl` (empty = combined) is the **only** CORS origin, with credentials and no wildcard, and the base of the customer's 3D view link (`Api/Auth/Hosting.cs`).
   - Front end: `VITE_API_URL` at build time (empty = relative `/api`). Every API address goes through `apiUrl()` in `shared/api/http.ts`; fetch sends `credentials: 'include'`; the 3D loaders send cookies.

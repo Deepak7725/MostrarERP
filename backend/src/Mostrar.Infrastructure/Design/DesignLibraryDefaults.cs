@@ -47,18 +47,23 @@ public static class DesignLibraryDefaults
 
     /// <summary>
     /// Width × height × depth, base, glass, shelves (mm), plan colour, where the glass goes (decided 27 Nov 2026, task D.4).
-    /// Task E.6 (owner's sketch, 17 Dec 2026): Mostrar's six main types with their usual sizes. Shelf showcase from the CMR sheet;
-    /// task E.7: the Dikko board starts with 3 rows of necks (150, 500, 850 mm above the deck, on its 50 mm rails); front counter 200 × 50 cm; drawer unit 3 × 65 × 50 cm (a 50 mm top on its 850 mm drawer base), made to stand behind the front counter.
+    /// Task E.6 (owner's sketch, 17 Dec 2026): Mostrar's main types with their usual sizes. Wall showcase from the CMR sheet;
+    /// task E.7: the Dikko board starts with 3 rows of necks (150, 500, 850 mm above the deck, on its 50 mm rails); counter 200 × 50 cm; drawer unit 3 × 65 × 50 cm (a 50 mm top on its 850 mm drawer base), made to stand behind the counter.
+    /// Task F.6 (owner, 18 Dec 2026): five main types, one of each (a niche is one opening, a niche case 2 × 2); the drawer unit and high tower start switched off.
     /// </summary>
     internal static IReadOnlyList<DefaultUnitType> UnitTypes { get; } =
     [
-        new("Shelf showcase", 1490, 2225, 600, 750, 1200, [400, 800], "#C9A227", GlassStyle.Front),
-        new("Dikko board showcase", 1490, 2225, 600, 750, 1200, [150, 500, 850], "#B08D57", GlassStyle.Front) { RailGapMm = ShopUnit.DefaultRailGapMm },
-        new("Niches", 1200, 1200, 450, 0, 1200, [], "#7A8FA6", GlassStyle.Front) { FromFloorMm = 900, NichesAcross = 2, NichesDown = 2 },
-        new("Front counter", 2000, 1050, 500, 900, 150, [], "#8C5B0D", GlassStyle.Box),
-        new("Drawer unit", 1950, 900, 500, 850, 0, [], "#6E4A2E", GlassStyle.Box) { Drawers = 3 },
-        new("High tower", 600, 2400, 600, 300, 1800, [450, 900, 1350], "#8E6C8A", GlassStyle.AllRound),
+        new("Wall showcase", 1490, 2225, 600, 750, 1200, [400, 800], "#C9A227", GlassStyle.Front),
+        new("Dikko board", 1490, 2225, 600, 750, 1200, [150, 500, 850], "#B08D57", GlassStyle.Front) { RailGapMm = ShopUnit.DefaultRailGapMm },
+        new("Counter", 2000, 1050, 500, 900, 150, [], "#8C5B0D", GlassStyle.Box),
+        new("Niche", 600, 600, 450, 0, 600, [], "#7A8FA6", GlassStyle.Front) { FromFloorMm = 900 },
+        new("Niche case", 1200, 1200, 450, 0, 1200, [], "#5F7F9A", GlassStyle.Front) { FromFloorMm = 900, NichesAcross = 2, NichesDown = 2 },
+        new("Drawer unit", 1950, 900, 500, 850, 0, [], "#6E4A2E", GlassStyle.Box) { Drawers = 3, Active = false },
+        new("High tower", 600, 2400, 600, 300, 1800, [450, 900, 1350], "#8E6C8A", GlassStyle.AllRound) { Active = false },
     ];
+
+    /// <summary>Task F.6: the main types are in place once this one exists (deleted rows count), so the one-time switch never repeats.</summary>
+    internal const string MainTypesMarker = "Dikko board";
 
     internal sealed record DefaultUnitType(string Name, int W, int H, int D, int Base, int Glass, int[] Shelves, string Colour, GlassStyle Style)
     {
@@ -71,6 +76,18 @@ public static class DesignLibraryDefaults
         public int NichesAcross { get; init; } = 1;
 
         public int NichesDown { get; init; } = 1;
+
+        public bool Active { get; init; } = true;
+
+        public void ApplyTo(UnitType type)
+        {
+            type.Update(Name, W, H, D, Base, Glass, Shelves, Colour);
+            type.SetGlass(Style);
+            type.SetStart(UnitTopShape.Flat, FromFloorMm);
+            type.SetFittings(false, false, Drawers);
+            type.SetRailsAndNiches(RailGapMm, NichesAcross, NichesDown);
+            type.SetActive(Active);
+        }
     }
 
     internal static IReadOnlyList<string> Charges { get; } = ["Design charge", "Transport", "Installation", "Packing", "Site visit"];
@@ -109,11 +126,12 @@ public static class DesignLibraryDefaults
 
         var hasColours = await All(db.PaletteColours).AnyAsync(c => c.CompanyId == company, cancellationToken).ConfigureAwait(false);
         var hasUnits = await All(db.UnitTypes).AnyAsync(u => u.CompanyId == company, cancellationToken).ConfigureAwait(false);
+        var hasMainTypes = await All(db.UnitTypes).AnyAsync(u => u.CompanyId == company && u.Name == MainTypesMarker, cancellationToken).ConfigureAwait(false);
         var hasCharges = await All(db.ExtraCharges).AnyAsync(c => c.CompanyId == company, cancellationToken).ConfigureAwait(false);
         var hasPropTypes = await All(db.MasterItems).AnyAsync(i => i.CompanyId == company && i.List == MasterList.PropType, cancellationToken).ConfigureAwait(false);
         var hasBaseTypes = await All(db.BaseTypes).AnyAsync(b => b.CompanyId == company, cancellationToken).ConfigureAwait(false);
         var hasTrayTypes = await All(db.TrayTypes).AnyAsync(t => t.CompanyId == company, cancellationToken).ConfigureAwait(false);
-        if (hasColours && hasUnits && hasCharges && hasPropTypes && hasBaseTypes && hasTrayTypes)
+        if (hasColours && hasMainTypes && hasCharges && hasPropTypes && hasBaseTypes && hasTrayTypes)
         {
             return;
         }
@@ -128,12 +146,31 @@ public static class DesignLibraryDefaults
             db.UnitTypes.AddRange(UnitTypes.Select(u =>
             {
                 var type = new UnitType(company, u.Name, u.W, u.H, u.D, u.Base, u.Glass, u.Shelves, u.Colour);
-                type.SetGlass(u.Style);
-                type.SetStart(UnitTopShape.Flat, u.FromFloorMm);
-                type.SetFittings(false, false, u.Drawers);
-                type.SetRailsAndNiches(u.RailGapMm, u.NichesAcross, u.NichesDown);
+                u.ApplyTo(type);
                 return type;
             }));
+        }
+        else if (!hasMainTypes)
+        {
+            // Task F.6, once per older company (live): the main types reuse a row of the same name or are added; every other type is switched off.
+            // Old designs keep their own unit sizes, so they still open and draw.
+            var existing = await All(db.UnitTypes).Where(u => u.CompanyId == company && !u.IsDeleted).ToListAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var u in UnitTypes)
+            {
+                var type = existing.FirstOrDefault(t => string.Equals(t.Name, u.Name, StringComparison.OrdinalIgnoreCase));
+                if (type is null)
+                {
+                    type = new UnitType(company, u.Name, u.W, u.H, u.D, u.Base, u.Glass, u.Shelves, u.Colour);
+                    db.UnitTypes.Add(type);
+                }
+
+                u.ApplyTo(type);
+            }
+
+            foreach (var other in existing.Where(t => !UnitTypes.Any(u => string.Equals(t.Name, u.Name, StringComparison.OrdinalIgnoreCase))))
+            {
+                other.SetActive(false);
+            }
         }
 
         if (!hasCharges)

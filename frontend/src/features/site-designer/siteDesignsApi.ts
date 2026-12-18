@@ -325,6 +325,14 @@ export function uploadPlanPicture(id: number, version: number, image: Blob) {
 export const planPictureUrl = (d: Pick<ShopDesign, 'id' | 'version'>) => apiUrl(`/api/site-designs/${d.id}/plan-picture?v=${d.version}`)
 export const deleteSiteDesign = (id: number) => apiFetch<void>(`/api/site-designs/${id}`, { method: 'DELETE' })
 
+/** Task F.8: why a revision is locked, as the API says it (ShopDesign.LockedMessage). */
+export const LOCKED_REASON: Record<ShopDesignStatus, string> = {
+  Draft: '',
+  ShownToCustomer: 'The customer has seen it. Open the design and use New revision to make changes.',
+  Quoted: 'A quotation was made from it. Open the design and use New revision to make changes.',
+  Superseded: 'It is superseded by a newer revision. Open the newest one to change it.',
+}
+
 export const STATUS_BADGE: Record<ShopDesignStatus, BadgeVariant> = { Draft: 'neutral', Superseded: 'neutral', ShownToCustomer: 'accent', Quoted: 'ok' }
 
 /** The name Settings → Workflow gives a status (the key while the options load). */

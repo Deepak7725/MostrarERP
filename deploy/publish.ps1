@@ -3,7 +3,7 @@
   Release build (task 5.4). Run from any folder on the developer PC.
   -Part All (default): builds the React app, publishes the API, and copies the React app into the API's wwwroot,
   so one folder serves everything (CLAUDE.md "Deployment shape").
-  Split hosting (the app and the API on two addresses of one site, e.g. mostrar.sabareeza.com + mostrarapi.sabareeza.com):
+  Split hosting (the app and the API on two addresses of one site, e.g. mostrar.sabareeza.com + apimostrar.sabareeza.com):
   -Part Api: the API alone (no wwwroot); -AppUrl is the app's address, written into web.config as Hosting__AppUrl.
   -Part Web: the React app alone, as static files with deploy\web.static.config as web.config; -ApiUrl is the API's address.
 
@@ -17,7 +17,7 @@
 
 .EXAMPLE
   .\deploy\publish.ps1 -Output "C:\Temp\MostrarApi" -Plesk -Part Api -AppUrl https://mostrar.sabareeza.com
-  .\deploy\publish.ps1 -Output "C:\Temp\MostrarWeb" -Part Web -ApiUrl https://mostrarapi.sabareeza.com
+  .\deploy\publish.ps1 -Output "C:\Temp\MostrarWeb" -Part Web -ApiUrl https://apimostrar.sabareeza.com
 #>
 param(
     [string]$Output = (Join-Path $PSScriptRoot '..\release'),
@@ -29,7 +29,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 if ($Part -eq 'Api' -and $AppUrl -notmatch '^https?://[^/]+/?$') { throw '-Part Api needs -AppUrl, the app''s address, e.g. https://mostrar.sabareeza.com' }
-if ($Part -eq 'Web' -and $ApiUrl -notmatch '^https?://[^/]+/?$') { throw '-Part Web needs -ApiUrl, the API''s address, e.g. https://mostrarapi.sabareeza.com' }
+if ($Part -eq 'Web' -and $ApiUrl -notmatch '^https?://[^/]+/?$') { throw '-Part Web needs -ApiUrl, the API''s address, e.g. https://apimostrar.sabareeza.com' }
 
 if ($Part -ne 'Api') {
     Push-Location (Join-Path $root 'frontend')

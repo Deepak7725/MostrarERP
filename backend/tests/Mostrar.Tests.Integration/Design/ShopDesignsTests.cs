@@ -207,8 +207,8 @@ public class ShopDesignsTests(DatabasesFixture databases)
         using var sales = await SignInAsync(api, company.Salesperson);
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var types = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!.UnitTypes;
-        var showcase = types.Single(t => t.Name == "Shelf showcase");
-        var counter = types.Single(t => t.Name == "Front counter");
+        var showcase = types.Single(t => t.Name == "Wall showcase");
+        var counter = types.Single(t => t.Name == "Counter");
 
         // Fill wall (done by the screen): 12 × 1490 with a 42 mm pillar between them, none after the last.
         var wallUnits = Enumerable.Range(0, 12)
@@ -403,7 +403,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
         Assert.Equal(("Front", "Box", "AllRound", "Box"), (
-            options.UnitTypes.Single(t => t.Name == "Shelf showcase").Glass, options.UnitTypes.Single(t => t.Name == "Front counter").Glass,
+            options.UnitTypes.Single(t => t.Name == "Wall showcase").Glass, options.UnitTypes.Single(t => t.Name == "Counter").Glass,
             options.UnitTypes.Single(t => t.Name == "High tower").Glass, options.UnitTypes.Single(t => t.Name == "Drawer unit").Glass));
         long ColourFor(string surface) => options.Colours.First(c => c.IsActive && c.UsedFor.Contains(surface)).Id;
         var floor = ColourFor("Floor");
@@ -412,7 +412,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var board = ColourFor("Board");
         var notForFloor = options.Colours.First(c => !c.UsedFor.Contains("Floor")).Id;
         var theme = await SendAsync<DesignThemeDto>(owner, HttpMethod.Post, "/api/design/themes", new SaveDesignThemeRequest("Gold and beige", null, null, true, null));
-        var showcase = options.UnitTypes.Single(t => t.Name == "Shelf showcase");
+        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
 
         var request = new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null,
             [Wall(null, "A", 6000) with { Units = [Unit(showcase, "W1", 1490, 0) with { CabinetColourId = cabinet, BoardColourId = board }], ColourId = wall }, Wall(null, "B", 4000), Wall(null, "C", 6000)],
@@ -585,7 +585,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
         Assert.Contains(options.Props, p => p.Id == propId && p.DefaultPerUnit == 24);
         Assert.Contains(options.PropTypes, t => t.Name == "Necklace");
-        var showcase = options.UnitTypes.Single(t => t.Name == "Shelf showcase");
+        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
         var body = options.Colours.First(c => c.IsActive && c.UsedFor.Contains("Prop")).Id;
 
         // W5: 72 busts on shelf 1 (Auto), one piece swapped to the other prop (Manual), 2 on a board.
@@ -695,7 +695,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         using var sales = await SignInAsync(api, company.Salesperson);
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
-        var showcase = options.UnitTypes.Single(t => t.Name == "Shelf showcase");
+        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
         var beige = options.Colours.First(c => c.IsActive && c.UsedFor.Contains("Prop"));
 
         // W5: 72 beige busts, 1 small bust, 2 plain busts on the board, a per-sq-ft backdrop. W6: 24 beige busts.
@@ -849,8 +849,8 @@ public class ShopDesignsTests(DatabasesFixture databases)
         using var accounts = await SignInAsync(api, company.Accounts);
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
-        var showcase = options.UnitTypes.Single(t => t.Name == "Shelf showcase");
-        var counter = options.UnitTypes.Single(t => t.Name == "Front counter");
+        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
+        var counter = options.UnitTypes.Single(t => t.Name == "Counter");
         string[] sections = ["VESSELS", "VESSELS", "KOLUSU", "KOLUSU", "SILVER", "IVANA", "IVANA", "GIFT", "RING", "RING", "CASH COUNTER", "CASH COUNTER"];
         var wallA = Enumerable.Range(0, 12).Select(i => Unit(showcase, $"W{i + 1}", 1490, i < 11 ? 42 : 0) with
         {
@@ -956,7 +956,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         using var sales = await SignInAsync(api, company.Salesperson);
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
-        var counter = options.UnitTypes.Single(t => t.Name == "Front counter");
+        var counter = options.UnitTypes.Single(t => t.Name == "Counter");
         var board = options.Colours.First(c => c.IsActive && c.UsedFor.Contains("Board")).Id;
         var c1 = Unit(counter, "C1", 2000, 0) with
         {
@@ -1116,8 +1116,8 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
         Assert.Equal(4, options.TrayTypes!.Count);
-        var c1 = Unit(options.UnitTypes.Single(t => t.Name == "Front counter"), "C1", 2000, 0) with { XMm = 3000, YMm = 2000, Trays = [From(ring, 0, 4, 1200m)] };
-        var w1 = Unit(options.UnitTypes.Single(t => t.Name == "Shelf showcase"), "W1", 1490, 0) with { FromLeftMm = 100, Trays = [From(earring, 1, 2, 0m)] };
+        var c1 = Unit(options.UnitTypes.Single(t => t.Name == "Counter"), "C1", 2000, 0) with { XMm = 3000, YMm = 2000, Trays = [From(ring, 0, 4, 1200m)] };
+        var w1 = Unit(options.UnitTypes.Single(t => t.Name == "Wall showcase"), "W1", 1490, 0) with { FromLeftMm = 100, Trays = [From(earring, 1, 2, 0m)] };
         var created = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null,
             [Wall(null, "A", 6000) with { Units = [w1] }, Wall(null, "B", 4000), Wall(null, "C", 6000)], null, [c1]));
         Assert.Equal([(0, 4, "RingSlot", 4, 5, ring.Id, 1200m)], created.FreeUnits[0].Trays!.Select(t => (t.Shelf, t.Count, t.PadType, t.Rows, t.Columns, t.TrayTypeId ?? 0, t.Rate)));
@@ -1132,7 +1132,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
             WithCounter(counter with { Trays = [counter.Trays![0] with { Shelf = 3 }] })), "freeUnits[0].trays[0].shelf");
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
             WithCounter(counter with { BoardCount = 1, BoardLengthMm = 572, BoardWidthMm = 300 })), "freeUnits[0].trays[0].shelf");
-        var dikko = Unit(options.UnitTypes.Single(t => t.Name == "Dikko board showcase"), "W2", 1490, 0) with { FromLeftMm = 2000, RailGapMm = 50, Trays = [From(earring, 1, 1, 0m)] };
+        var dikko = Unit(options.UnitTypes.Single(t => t.Name == "Dikko board"), "W2", 1490, 0) with { FromLeftMm = 2000, RailGapMm = 50, Trays = [From(earring, 1, 1, 0m)] };
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
             Save(created) with { Walls = [Save(created).Walls[0] with { Units = [ToSave(created.Walls[0].Units[0]), dikko] }, .. Save(created).Walls.Skip(1)] }), "walls[0].units[1].trays[0].shelf");
 
@@ -1200,7 +1200,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var unused = await AddBackdropAsync(sales, "Fluted beige", "Own");
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
-        var showcase = options.UnitTypes.Single(t => t.Name == "Shelf showcase");
+        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
         var w1 = Unit(showcase, "W1", 1490, 0) with { BackdropId = used.Id, Placements = [new SaveShopPlacementRequest(null, propId, 1, 0, 18)] };
         var design = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs",
             new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, "Owner gives 10% off if pushed",

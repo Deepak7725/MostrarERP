@@ -9,13 +9,15 @@ import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { behind, codeLetter, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, freeStretches, freeTypes, isCounter, isDrawerUnit, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, wallTypes, type UnitBefore } from './plan/units'
 import { shapeChoices, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
-import { hasOutline, isWallType, railHeights } from './scene/geometry'
+import { hasOutline, isWallType, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE, railHeights } from './scene/geometry'
 import { evenRows, FIRST_ROW_MM, MAX_ROWS, ROW_GAP_MM } from './props/props'
 import { unitFromValues, type Library } from './scene/look'
 import { WithUnitPreview } from './scene/UnitPreviewBox'
 import { newUnit, numeric, parseShelves, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
 import styles from './SiteDesigns.module.css'
 
+/** Task F.8: Fill wall refuses units narrower than this (a 50 mm "unit" gave 88 units). */
+const MIN_FILL_UNIT_MM = 300
 /** Starting pillar width in Fill wall: the CMR sheet's 42 mm (can be changed in the dialog). */
 const DEFAULT_PILLAR_MM = 42
 
@@ -335,7 +337,8 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
     if (t) pick(t)
     setTowers(withTowers)
   }
-  const sizesOk = !!width && width > 0 && pillar !== null && pillar >= 0
+  const tooNarrow = !!width && width < MIN_FILL_UNIT_MM
+  const sizesOk = !!width && !tooNarrow && pillar !== null && pillar >= 0
   // With corner towers the corners to keep free are the towers'; else the filled units'.
   const [clearStart, clearEnd] = towers ? (towerType ? clearance(towerType, towerType.widthMm) : [0, 0]) : type && width && width > 0 ? clearance(type, width) : [0, 0]
   // The corners to keep free are filled around like openings; the left-over still counts them (they are real free wall).
@@ -383,7 +386,7 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
         <Field label="Name" hint="For example Vessels. Change single units later.">
           <Input value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label={`Unit width (${lengthUnit})`}>
+        <Field label={`Unit width (${lengthUnit})`} error={tooNarrow ? `A unit must be at least ${mm(MIN_FILL_UNIT_MM)} wide.` : undefined}>
           <LengthInput unit={lengthUnit} valueMm={width} onChangeMm={setWidth} />
         </Field>
         <Field label={`Pillar between units (${lengthUnit})`}>
@@ -401,7 +404,7 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
       <p className={styles.fillResult} role="status">
         {filled.length > 0
           ? `${filled.length} units${towerCount ? ` (${towerCount} towers)` : ''} · ${left.map((l) => `${mm(l.mm)} left over`).join(', ')}${existing > 0 ? ` · replaces the ${existing} units now on the wall (Undo in the message after)` : ''}`
-          : 'No unit fits. Check the width.'}
+          : tooNarrow ? 'Make the units wider.' : 'No unit fits. Check the width.'}
       </p>
     </Dialog>
   )
@@ -462,6 +465,9 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
     return free ? null : { from: u.fromLeftMm, end: u.fromLeftMm + u.widthMm, pillar: u.pillarAfterMm }
   })
   const unit = useWatch({ control: form.control, name: p })
+  // Task F.8: say at once when the rail gap is impossible (the 3D just drew no rails), not only on Save.
+  const railGap = Number(unit?.railGapMm)
+  const railWarning = railGap > 0 && (railGap < MIN_RAIL_GAP_MM || railGap > MAX_RAIL_GAP_MM) ? RAIL_GAP_MESSAGE : undefined
   const themeId = useWatch({ control: form.control, name: 'themeId' })
   const errors = (path.startsWith('walls')
     ? form.formState.errors.walls?.[Number(path.split('.')[1])]?.units?.[Number(path.split('.')[3])]
@@ -562,7 +568,7 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
           />
           {wallType && unit?.topShape !== 'Hexagon' && (
             <FaceFields
-              rails={<LengthField form={form} name={`${p}.railGapMm`} label="Dikko rails every" hint="0 = no rails" error={errors?.railGapMm?.message} />}
+              rails={<LengthField form={form} name={`${p}.railGapMm`} label="Dikko rails every" hint="0 = no rails" error={errors?.railGapMm?.message ?? railWarning} />}
               across={form.register(`${p}.nichesAcross`, num)}
               down={form.register(`${p}.nichesDown`, num)}
               error={errors?.nichesAcross?.message ?? errors?.nichesDown?.message}

@@ -74,13 +74,13 @@ describe('apiUrl (split hosting)', () => {
   })
 
   it('puts the API address in front, once, and sends the cookies', async () => {
-    vi.stubEnv('VITE_API_URL', 'https://mostrarapi.example.com/')
+    vi.stubEnv('VITE_API_URL', 'https://apimostrar.example.com/')
     const http = await import('./http')
-    expect(http.apiUrl('/health')).toBe('https://mostrarapi.example.com/health')
-    expect(http.apiUrl(http.apiUrl('/api/x'))).toBe('https://mostrarapi.example.com/api/x')
+    expect(http.apiUrl('/health')).toBe('https://apimostrar.example.com/health')
+    expect(http.apiUrl(http.apiUrl('/api/x'))).toBe('https://apimostrar.example.com/api/x')
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetchMock)
     await http.apiFetch('/api/leads')
-    expect(fetchMock).toHaveBeenCalledWith('https://mostrarapi.example.com/api/leads', expect.objectContaining({ credentials: 'include' }))
+    expect(fetchMock).toHaveBeenCalledWith('https://apimostrar.example.com/api/leads', expect.objectContaining({ credentials: 'include' }))
   })
 })

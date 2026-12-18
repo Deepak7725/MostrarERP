@@ -3,8 +3,8 @@ import { Button, ChoiceChips, Dialog, Field } from '../../shared/ui'
 import { LengthInput } from '../../shared/length/LengthField'
 import { formatSize, useLengthUnit } from '../../shared/length/lengthUnit'
 import { FloorPlan } from './plan/FloorPlan'
-import { tracePlan } from './plan/plan'
-import { DEFAULT_ENTRANCE_MM, DEFAULT_ROOM_HEIGHT_MM, hasEntrance, READY_SIZES, ROOM_LABELS, ROOM_TEMPLATES, roomWalls, type RoomTemplate, type RoomWall } from './plan/rooms'
+import { mm, tracePlan } from './plan/plan'
+import { DEFAULT_ENTRANCE_MM, DEFAULT_ROOM_HEIGHT_MM, hasEntrance, MIN_ROOM_MM, READY_SIZES, ROOM_LABELS, ROOM_TEMPLATES, roomWalls, type RoomTemplate, type RoomWall } from './plan/rooms'
 import styles from './SiteDesigns.module.css'
 
 /**
@@ -24,7 +24,9 @@ export function RoomTemplateDialog({ existing, heightMm: startHeight, onClose, o
   const [height, setHeight] = useState<number | null>(startHeight ?? DEFAULT_ROOM_HEIGHT_MM)
   const [entrance, setEntrance] = useState<number | null>(DEFAULT_ENTRANCE_MM)
   const withEntrance = hasEntrance(template)
-  const walls = width && depth ? roomWalls(template, width, depth, entrance ?? DEFAULT_ENTRANCE_MM) : []
+  const tooSmall = (v: number | null) => (v && v < MIN_ROOM_MM ? `At least ${mm(MIN_ROOM_MM)}.` : undefined)
+  const sizeOk = !!width && !!depth && !tooSmall(width) && !tooSmall(depth)
+  const walls = sizeOk && width && depth ? roomWalls(template, width, depth, entrance ?? DEFAULT_ENTRANCE_MM) : []
   const ready = walls.length > 0 && !!height && height >= 1 && height <= 20_000 && (!withEntrance || (!!entrance && entrance >= 1))
 
   return (
@@ -71,10 +73,10 @@ export function RoomTemplateDialog({ existing, heightMm: startHeight, onClose, o
         ))}
       </div>
       <div className={styles.formGrid}>
-        <Field label={`Width (${lengthUnit})`} hint={template === 'Corridor' ? 'The long side' : 'Along the back wall'}>
+        <Field label={`Width (${lengthUnit})`} hint={template === 'Corridor' ? 'The long side' : 'Along the back wall'} error={tooSmall(width)}>
           <LengthInput unit={lengthUnit} valueMm={width} onChangeMm={setWidth} />
         </Field>
-        <Field label={`Depth (${lengthUnit})`} hint={template === 'Corridor' ? 'Front to back is the short side' : 'Front to back'}>
+        <Field label={`Depth (${lengthUnit})`} hint={template === 'Corridor' ? 'Front to back is the short side' : 'Front to back'} error={tooSmall(depth)}>
           <LengthInput unit={lengthUnit} valueMm={depth} onChangeMm={setDepth} />
         </Field>
         <Field label={`Wall height (${lengthUnit})`}>
@@ -91,7 +93,7 @@ export function RoomTemplateDialog({ existing, heightMm: startHeight, onClose, o
       <p className={styles.fillResult} role="status">
         {walls.length > 0
           ? `${walls.length} walls${withEntrance ? ' · entrance on the Front' : ''}${existing > 0 ? ` · replaces the ${existing} walls now drawn, with their units (Undo in the message after)` : ''}`
-          : 'Type the width and depth.'}
+          : width && depth ? `A room must be at least ${mm(MIN_ROOM_MM)} on each side.` : 'Type the width and depth.'}
       </p>
     </Dialog>
   )

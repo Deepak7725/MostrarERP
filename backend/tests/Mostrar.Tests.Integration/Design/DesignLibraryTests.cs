@@ -37,17 +37,19 @@ public class DesignLibraryTests(DatabasesFixture databases)
         using var sales = await SignInAsync(api, s.Company.Salesperson);
         using var accounts = await SignInAsync(api, s.Company.Accounts);
 
-        // The starting rows appear on the first open of an older database: palette, 6 unit types, 5 charges, 9 prop types.
+        // The starting rows appear on the first open of an older database: palette, 7 unit types, 5 charges, 9 prop types.
         var library = (await owner.GetFromJsonAsync<DesignLibraryDto>(Uri("/api/design/library")))!;
         Assert.True(library.Colours.Count >= 24);
-        Assert.Equal(6, library.UnitTypes.Count);
-        Assert.Equal(1490, library.UnitTypes.Single(u => u.Name == "Shelf showcase").WidthMm);
-        // Task E.6: Mostrar's six main types with their usual sizes.
-        Assert.Equal(["Shelf showcase", "Dikko board showcase", "Niches", "Front counter", "Drawer unit", "High tower"], library.UnitTypes.Select(u => u.Name).ToArray());
-        Assert.Equal(50, library.UnitTypes.Single(u => u.Name == "Dikko board showcase").RailGapMm);
-        Assert.Equal([150, 500, 850], library.UnitTypes.Single(u => u.Name == "Dikko board showcase").ShelfHeights); // task E.7: 3 rows to start
-        Assert.Equal((2, 2, 900), library.UnitTypes.Single(u => u.Name == "Niches") is var n ? (n.NichesAcross, n.NichesDown, n.FromFloorMm!.Value) : default);
-        Assert.Equal((2000, 500, "Box"), library.UnitTypes.Single(u => u.Name == "Front counter") is var c ? (c.WidthMm, c.DepthMm, c.Glass) : default);
+        Assert.Equal(7, library.UnitTypes.Count);
+        Assert.Equal(1490, library.UnitTypes.Single(u => u.Name == "Wall showcase").WidthMm);
+        // Task E.6 / F.6: Mostrar's five main types switched on, one of each; the drawer unit and high tower are off.
+        Assert.Equal(["Wall showcase", "Dikko board", "Counter", "Niche", "Niche case"], library.UnitTypes.Where(u => u.IsActive).Select(u => u.Name).ToArray());
+        Assert.Equal(["Drawer unit", "High tower"], library.UnitTypes.Where(u => !u.IsActive).Select(u => u.Name).ToArray());
+        Assert.Equal((600, 1, 1, 900), library.UnitTypes.Single(u => u.Name == "Niche") is var one ? (one.WidthMm, one.NichesAcross, one.NichesDown, one.FromFloorMm!.Value) : default);
+        Assert.Equal(50, library.UnitTypes.Single(u => u.Name == "Dikko board").RailGapMm);
+        Assert.Equal([150, 500, 850], library.UnitTypes.Single(u => u.Name == "Dikko board").ShelfHeights); // task E.7: 3 rows to start
+        Assert.Equal((2, 2, 900), library.UnitTypes.Single(u => u.Name == "Niche case") is var n ? (n.NichesAcross, n.NichesDown, n.FromFloorMm!.Value) : default);
+        Assert.Equal((2000, 500, "Box"), library.UnitTypes.Single(u => u.Name == "Counter") is var c ? (c.WidthMm, c.DepthMm, c.Glass) : default);
         Assert.Equal((1950, 3, 0), library.UnitTypes.Single(u => u.Name == "Drawer unit") is var d ? (d.WidthMm, d.DrawerCount, d.GlassHeightMm) : default);
         Assert.Equal(5, library.Charges.Count);
         Assert.All(library.Charges, c => Assert.Equal((0m, s.Gst), (c.DefaultAmount!.Value, c.TaxRateId)));
@@ -178,6 +180,32 @@ public class DesignLibraryTests(DatabasesFixture databases)
         file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         form.Add(file, "image", "backdrop.png");
         return form;
+    }
+
+    /// <summary>Task F.6: an older company (live) gets the five main types once; same-named old types are reused, the rest switched off.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Older_company_gets_the_main_unit_types_once(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        await using var db = await databases.CreateContextAsync(provider);
+        var oldShowcase = new Mostrar.Domain.Design.UnitType(company.CompanyId, "Wall showcase", 1490, 2225, 600, 750, 1200, [400, 800], "#C9A227");
+        var island = new Mostrar.Domain.Design.UnitType(company.CompanyId, "Island", 1800, 1050, 900, 900, 150, [], "#5F7F5A");
+        db.UnitTypes.AddRange(oldShowcase, island);
+        await db.SaveChangesAsync();
+
+        await Infrastructure.Design.DesignLibraryDefaults.EnsureAsync(db, default, company.CompanyId);
+        var types = await db.UnitTypes.IgnoreQueryFilters().Where(u => u.CompanyId == company.CompanyId).AsNoTracking().ToListAsync();
+        Assert.Equal(["Counter", "Dikko board", "Niche", "Niche case", "Wall showcase"], types.Where(u => u.IsActive).Select(u => u.Name).Order().ToArray());
+        Assert.Equal(oldShowcase.Id, types.Single(u => u.Name == "Wall showcase").Id); // reused, not doubled
+        Assert.False(types.Single(u => u.Name == "Island").IsActive);
+
+        // The Owner switches Island back on; the next open leaves it alone.
+        var tracked = await db.UnitTypes.IgnoreQueryFilters().SingleAsync(u => u.Id == island.Id);
+        tracked.SetActive(true);
+        await db.SaveChangesAsync();
+        await Infrastructure.Design.DesignLibraryDefaults.EnsureAsync(db, default, company.CompanyId);
+        Assert.True((await db.UnitTypes.IgnoreQueryFilters().AsNoTracking().SingleAsync(u => u.Id == island.Id)).IsActive);
+        Assert.Equal(8, await db.UnitTypes.IgnoreQueryFilters().CountAsync(u => u.CompanyId == company.CompanyId));
     }
 
     private static async Task<HttpResponseMessage> UploadModelAsync(HttpClient client, long propId, byte[] bytes)

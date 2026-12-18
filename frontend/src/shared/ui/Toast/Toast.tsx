@@ -18,10 +18,12 @@ export const TOAST_MS = 3000
 export const MAX_TOASTS = 3
 /** A toast with a button (Undo) stays longer, so there is time to press it. */
 export const ACTION_TOAST_MS = 6000
+/** Task F.8 (owner, 18 Dec 2026): errors also go by themselves, after longer, so they never follow the person to the next page. */
+export const ERROR_TOAST_MS = 8000
 
 /**
  * Design system §4 Toast: bottom-right stack of at most three (the oldest leaves first); success and info go after 3 s,
- * errors stay until closed. Wrap the app once. Our own timer, not Radix's: Radix pauses on window blur, so toasts shown
+ * errors after 8 s (× closes any sooner). Wrap the app once. Our own timer, not Radix's: Radix pauses on window blur, so toasts shown
  * while the window was not focused never went away.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -30,7 +32,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback<ShowToast>((t) => {
     const id = nextId++
     setItems((list) => [...list, { ...t, id }].slice(-MAX_TOASTS))
-    if (t.tone !== 'error') setTimeout(() => remove(id), t.action ? ACTION_TOAST_MS : TOAST_MS)
+    setTimeout(() => remove(id), t.action ? ACTION_TOAST_MS : t.tone === 'error' ? ERROR_TOAST_MS : TOAST_MS)
   }, [remove])
 
   return (

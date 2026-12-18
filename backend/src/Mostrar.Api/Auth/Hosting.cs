@@ -2,7 +2,7 @@ namespace Mostrar.Api.Auth;
 
 /// <summary>
 /// Split hosting (CLAUDE.md "Deployment shape"): the React app may live on its own address, set in Hosting:AppUrl
-/// (e.g. https://mostrar.sabareeza.com while the API is https://mostrarapi.sabareeza.com). Empty = one address for both.
+/// (e.g. https://mostrar.sabareeza.com while the API is https://apimostrar.sabareeza.com). Empty = one address for both.
 /// Both addresses must share one site (same parent domain), so the SameSite=Strict sign-in cookies still travel.
 /// </summary>
 public static class Hosting

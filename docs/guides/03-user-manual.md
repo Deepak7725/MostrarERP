@@ -503,7 +503,7 @@ Every module works the same way.
 
 **Messages in the corner**
 
-Short messages such as "Company saved" show at the bottom right for **3 seconds**, at most three at a time (the oldest leaves first). Error messages stay until you close them with the ×. A message with an **Undo** button (for example after removing a wall in a shop design) stays for **6 seconds**. On a page with a Save bar, messages show just above it, so they never cover **Save**.
+Short messages such as "Company saved" show at the bottom right for **3 seconds**, at most three at a time (the oldest leaves first). Error messages stay for **8 seconds** (close them sooner with the ×), so they never follow you to the next page. A message with an **Undo** button (for example after removing a wall in a shop design) stays for **6 seconds**. On a page with a Save bar, messages show just above it, so they never cover **Save**.
 
 **Add and Edit pages need the right**
 
@@ -1063,7 +1063,10 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 **Start from a template (the quick way)**
 - On **Walls & openings**, click **Start from a template**. Pick the **Shape**: *Rectangle*, *Shop front* (a rectangle with an entrance), *Corridor* (long and narrow, entrance on the short front end), *L-shape* or *U-shape*.
 - **The picture in the box shows the room you are about to draw**, with the wall names, their lengths and the entrance in gold, and changes as you pick a shape or type a size. Each shape button has a small picture of its shape. On a phone the picture is at the top of the box.
-- Tap a **ready size** (for example 5,000 × 4,000 mm) or type the **Width** and **Depth**, the **Wall height** (starts at 3,000 mm) and, for Shop front and Corridor, the **Entrance width** (starts at 1,200 mm, put in the middle of the front). Click **Draw walls**.
+- Tap a **ready size** (for example 5,000 × 4,000 mm) or type the **Width** and **Depth**, the **Wall height** (starts at 3,000 mm) and, for Shop front and Corridor, the **Entrance width** (starts at 1,200 mm, put in the middle of the front). Click **Draw walls**. A width or depth under **1,500 mm** is refused with a red message under the box, and **Draw walls** stays grey.
+
+![A 300 mm room is refused](images/design-f8-template-too-small.jpg)
+
 - The walls appear in order round the room with their names (*Back, Right, Front, Left*; A, B, C… for L and U) and the plan shows the room at once. L-shape: the back-right quarter is cut out (half the width × half the depth). U-shape: the middle third of the front goes in by half the depth. Change any wall after, like a typed one.
 - If walls are already drawn, the box says it **replaces** them (with their units); the message after has **Undo**.
 - Odd rooms are still typed wall by wall, below.
@@ -1136,32 +1139,37 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 - **Fill wall** (one button per wall) splits the wall into equal units. Pick the **unit type** (it starts with the type you last added to that wall), a **name** (for example *Vessels*), the **unit width** and the **pillar** between units (starts at 42 mm). The box shows at once how many units fit and the mm **left over**. Each free stretch between openings (an entrance, a waiting area) is filled on its own. There is no pillar at the ends of a stretch.
 - Example: wall A of 18,760 mm with 1,490 mm units and 42 mm pillars gives **12 units and 418 mm left over**.
 - The left-over stays on screen under the wall. To use it up, open a unit and make it wider (for example the last one 1,908 mm). When you change a unit's width or pillar, the units after it in the same stretch and at the same height move along with it. Moving a unit (changing its From left) moves only that unit.
+- A unit narrower than **300 mm** is refused: the box says *A unit must be at least 300 mm wide* and **Fill wall** stays grey until you fix it.
+
+![Fill wall refuses a 50 mm unit](images/design-f8-fill-too-narrow.jpg)
+
 - Tapping **Fill wall** again on a wall that has units says in the box that it **replaces the 12 units now on the wall**. Click **Fill wall** (or press Enter) and the message that follows has **Undo**, which puts the old units back.
 - **Corners** (any angle, also slanted walls): Fill wall stops short of a corner where its units would run into units already on the next wall, so the two walls never overlap there. The first wall you fill runs into the corner; the next one leaves the room it needs. That gap counts in the **left over**. Units already on a wall never move.
 
 ![Fill wall](images/site-designs-5-fill-wall.jpg)
 
-- **Quick fill** buttons at the top of the Fill wall box fill in the type and width for you: **Full showcase wall** (the *Shelf showcase* type), **Niche run** (the *Niches* type) and **Showcases with corner towers** (showcases, plus a *High tower* in each corner with a pillar beside it). The buttons find the types by name; change the type, width or pillar after tapping if you like. A button is greyed out when no unit type of that name is switched on.
+- **Quick fill** buttons at the top of the Fill wall box fill in the type and width for you: **Full showcase wall** (the *Wall showcase* type), **Niche run** (the *Niche* type) and **Showcases with corner towers** (showcases, plus a *High tower* in each corner with a pillar beside it). The buttons find the types by name; change the type, width or pillar after tapping if you like. A button is greyed out when no unit type of that name is switched on.
 - **A tower in each corner** can also be ticked by hand, with the **Tower type** to use. A corner taken by an opening (for example the entrance) gets no tower. Widening a showcase later moves the units after it along, the corner tower too.
 
 ![Quick fill: showcases with corner towers](images/site-designs-49-fill-presets.jpg)
 
-- **Add a unit with one tap.** Under each wall there is one big button per wall type: **Shelf showcase**, **Dikko board showcase**, **Niches** and **High tower**. Tapping one adds that unit, with Mostrar's usual sizes, after the last unit on that wall. Only unit types that are switched on show (see *Mostrar's main unit types* below).
+- **Add a unit with one tap.** Under each wall there is one big button per wall type that is switched on: **Wall showcase**, **Dikko board**, **Niche** and **Niche case**. Tapping one adds that unit, with Mostrar's usual sizes, after the last unit on that wall. Only unit types that are switched on show (see *Mostrar's main unit types* below).
 
 ![One-tap buttons under a wall](images/design-e6-buttons.jpg)
 
-**Mostrar's main unit types** (owner's sketch, 17 Dec 2026). A new company starts with these six, already sized:
+**Mostrar's main unit types** (owner's sketch, 17 Dec 2026; one of each, 18 Dec 2026). Five are switched on, already sized; the last two are there but switched off:
 
 | Type | Usual size (W × H × D) | What it is |
 |---|---|---|
-| Shelf showcase | 1490 × 2225 × 600 mm, 2 shelves | A wall showcase with a few shelves |
-| Dikko board showcase | 1490 × 2225 × 600 mm | The same box with thin rails across the back, 50 mm apart, for necks |
-| Niches | 1200 × 1200 × 450 mm, hung 900 mm from the floor | One panel with 2 × 2 openings, each with its own glass and spotlight |
-| Front counter | 2000 × 1050 × 500 mm | A counter with a glass box on top |
-| Drawer unit | 1950 × 900 × 500 mm, 3 drawers | Three 650 mm drawers, made to stand behind the front counter |
-| High tower | 600 × 2400 × 600 mm | Glass all round, on a wall or free-standing |
+| Wall showcase | 1490 × 2225 × 600 mm, 2 shelves | A wall showcase with a few shelves |
+| Dikko board | 1490 × 2225 × 600 mm | The same box with thin rails across the back, 50 mm apart, for necks |
+| Counter | 2000 × 1050 × 500 mm | A counter with a glass box on top |
+| Niche | 600 × 600 × 450 mm, hung 900 mm from the floor | One opening in the wall, with its own glass |
+| Niche case | 1200 × 1200 × 450 mm, hung 900 mm from the floor | One panel with 2 × 2 openings, each with its own glass |
+| Drawer unit *(off)* | 1950 × 900 × 500 mm, 3 drawers | Three 650 mm drawers, made to stand behind the counter |
+| High tower *(off)* | 600 × 2400 × 600 mm | Glass all round, on a wall or free-standing |
 
-The older types are **switched off**: they are hidden from the buttons and the unit box, but designs that already use them still open, draw and print. The Owner can switch any type back on in **Design library → Unit types** (tick **Active**).
+Every other type is **switched off**: it is hidden from the buttons and the unit box, but designs that already use it still open, draw and print. The Owner can switch any type on or off in **Design library → Unit types** (tick or clear **Active**). A company set up before 18 Dec 2026 gets this list once, the first time its Design library or a design is opened after the update: its old *Wall showcase*, *Counter* and *Niche* take the new sizes (no doubles), the others are switched off. After that, nothing is changed again.
 
 **Faster unit editing**
 
@@ -1196,7 +1204,7 @@ The older types are **switched off**: they are hidden from the buttons and the u
 
 ![The unit box in dark mode](images/site-designs-36-unit-preview-dark.jpg)
 - **Codes** are suggested as you add units: the first letter of the unit type (W for Wall showcase, N for Niche, C for Counter…) and the next number. Change or clear them as you like.
-- **Free-standing** units (counters, islands): tap **Front counter**, **Drawer unit** or **High tower**. A counter or tower starts in the middle of the room. A **Drawer unit** goes straight **behind the last counter you added**, back to back, with its drawers facing the staff side: a front counter with its drawers takes two taps. **Drag it on the plan** (it moves in 10 mm steps and turns with its gold handle, see *Moving units by dragging* above), or type **X** and **Y** (mm from the start of the first wall: X along the first wall, Y into the room) and the **Angle**. The turn buttons turn it 15° at a time.
+- **Free-standing** units (counters, islands): tap **Counter** (or **Drawer unit** and **High tower** once switched on). A counter or tower starts in the middle of the room. A **Drawer unit** goes straight **behind the last counter you added**, back to back, with its drawers facing the staff side: a front counter with its drawers takes two taps. **Drag it on the plan** (it moves in 10 mm steps and turns with its gold handle, see *Moving units by dragging* above), or type **X** and **Y** (mm from the start of the first wall: X along the first wall, Y into the room) and the **Angle**. The turn buttons turn it 15° at a time.
 - A unit that overlaps another unit, covers an opening (at the same height: a unit hung above a door or window is fine) or runs past the end of its wall gets a **red outline** on the plan and a red line under it. It is only a warning: you can still save.
 - Removing a wall that has units asks first, and removes its units too.
 - **New revision** copies the units as well, with their backdrop and colours.
@@ -1281,7 +1289,10 @@ The **Look** section (on the *Shop* tab when you edit a design) sets how the sho
 
 **Dikko rails and niche openings** (wall units only; the unit box and the unit type box):
 
-- **Dikko rails every** (mm; 0 = no rails, else 20 to 300): thin rails across the back panel from the deck up to the top of the glass, for neck displays. A new *Dikko board showcase* starts at 50 mm.
+- **Dikko rails every** (mm; 0 = no rails, else 20 to 300; any other number shows the red message under the box at once, see the picture below): thin rails across the back panel from the deck up to the top of the glass, for neck displays. A new *Dikko board showcase* starts at 50 mm.
+
+![A 10 mm rail gap is refused at once (phone, dark)](images/design-f8-rail-gap-phone-dark.jpg)
+
 - **Rows** (Dikko boards only, in place of *Shelf heights*): the rows where neck stands hang on the rails. Pick how many **Rows** (up to 12), the **First row at** (height above the deck, starts at 150 mm) and the **Gap between rows** (starts at 350 mm); the rows move at once in 3D and the elevation. **Row heights** below shows the heights and can be typed one by one for uneven rows. A new *Dikko board showcase* starts with 3 rows (150, 500 and 850 mm); the Owner changes the starting rows in the Design library (the unit type's box says **Row heights** when it has rails). A Dikko board has no shelves: its rows are its levels on the Props tab (*Row 1*, *Row 2*…), and their props hang in one line against the back.
 - **Openings across** and **Openings down** (1 to 6 each, flat front only): more than one opening turns the unit into a **niche panel**: a 60 mm frame in the cabinet colour runs round and between the openings, and each opening has its own glass and a small spotlight at its top. A new *Niches* unit starts at 2 × 2. A niche panel has no shelves or rails. Its rows are its levels for props: the bottom row is **Deck**, the next **Shelf 1**, and so on. Place as many props on a row as it has openings and each stands in the middle of an opening.
 
@@ -1594,7 +1605,10 @@ Make the quotation from the design (**Make quotation**), then use the quotation'
 ![The 3D link on a phone](images/site-designs-23-shared-3d.jpg)
 
 **Revisions**
-- **New revision** copies the walls and openings into the next letter (Rev B, Rev C…) under the same number (SD/0001). The older revision is marked **Superseded** and can no longer be changed; the **Revisions** card links to each one. A revision can be copied while it is a Draft, after it was shown to the customer, or after it was quoted.
+- **New revision** copies the walls and openings into the next letter (Rev B, Rev C…) under the same number (SD/0001). The older revision is marked **Superseded** and can no longer be changed; the **Revisions** card links to each one. A revision can be copied while it is a Draft, after it was shown to the customer, or after it was quoted. Opening the edit page of a locked revision says why it is locked: the customer has seen it, a quotation was made from it, or a newer revision exists.
+
+![Why a revision is locked](images/design-f8-locked-reason.jpg)
+
 - The Site designs list shows the working revision of each design; pick **All revisions** to see the older ones too.
 - Only the Owner can **delete**, and only the newest revision. The one before it becomes the working revision again.
 - **Site photos** of the shop go in the **Files** tab (photos or PDF, as on other pages), next to the snapshots.

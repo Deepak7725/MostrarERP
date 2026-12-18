@@ -13,6 +13,9 @@ export const ROOM_LABELS: Record<RoomTemplate, string> = {
 }
 
 /** Ready sizes (width × depth, mm) offered per template; any size can be typed. */
+/** Task F.8: a template room is at least this wide and deep (a 300 mm shop drew 150 mm walls). */
+export const MIN_ROOM_MM = 1500
+
 export const READY_SIZES: Record<RoomTemplate, [number, number][]> = {
   Rectangle: [[3000, 3000], [4000, 3000], [5000, 4000], [6000, 4000], [8000, 5000]],
   ShopFront: [[3000, 3000], [4000, 3000], [5000, 4000], [6000, 4000], [8000, 5000]],

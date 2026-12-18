@@ -134,6 +134,22 @@ Goal: what Mostrar asked for on the jewellery-shop tour (owner's 14 points, 17 D
 
 **Phase 1E exit check:** with Mostrar, a salesperson re-creates the CMR Vizianagaram first floor on an iPad from its PDF, with Dikko boards, niches, front counters with bases and trays, mostly by dragging, and makes the quotation (with item photos) in one visit.
 
+## Phase 1F: After the live role test (added 18 Dec 2026)
+Goal: the fixes from the live role test of 18 Dec 2026 ([test-reports/2026-12-18-live-role-test.md](test-reports/2026-12-18-live-role-test.md)). Client's order: setup → leads → quotation first; the quotation stays as it is; the designer must be very simple (drag, drop, move, rotate by touch); 2D plan-picture import is on hold.
+
+| ✓ | ID | Task | Spec | Needs | Size | Done when |
+|---|---|---|---|---|---|---|
+| [x] | F.1 | **Quotation on a converted lead becomes an order**; the lead's quotations and designs move to the new customer. **Done 18 Dec 2026.** | Spec §5 | — | S | Convert to order works on a quotation made on a lead that is now a customer |
+| [x] | F.2 | **`.mjs` type** in `deploy/web.static.config`; upload steps use only the 64-bit QuestPDF files. **Done 18 Dec 2026.** | — | — | S | A plan PDF imports on live; every PDF prints |
+| [x] | F.3 | **Right API address in the docs**: `apimostrar.sabareeza.com` in the installation and developer guides, CLAUDE.md, `publish.ps1` and code comments (history lines keep the old name). **Done 18 Dec 2026.** | — | — | S | No instruction names mostrarapi |
+| [ ] | F.4 | **Copy and paste units in the 2D plan** (owner): select, Copy / Paste (Ctrl+C / Ctrl+V and a button on touch), the copy lands beside it. | SD §3 | — | M | A unit is copied and pasted by touch on a tablet |
+| [ ] | F.5 | **Simple unit box**: name and width up front, the rest from the type, "More options" (owner). | SD §3 | — | M | A unit is added by typing only name and width |
+| [x] | F.6 | **Main unit types on live** (one-time): five types switched on, one of each: **Wall showcase, Dikko board, Counter, Niche** (one opening, 600 × 600 × 450, 900 mm from the floor), **Niche case** (2 × 2 openings); Drawer unit and High tower added switched off. An older company gets them once, the first time its Design library is used: same-named old types are reused with the new sizes, every other type is switched off (the Owner can switch any back on); it never runs again once the Dikko board exists. New companies start the same way. **Done 18 Dec 2026.** | SD §2 | E.6 | S | Live shows the five main types; old designs still open and draw; switching a type back on stays |
+| [ ] | F.7 | **Live 3D in the Fill wall and template boxes**; Save draft keeps the editor open; the plan picture lines up after Turn 90°. | SD §3 | — | M | Each box shows the design in 3D as it changes |
+| [x] | F.8 | **Small polish**: red messages close after 8 s (× closes sooner); opening a locked design gives the real reason (shown to the customer, quoted or superseded); impossible sizes are refused at once: Fill wall units under 300 mm, template rooms under 1,500 mm a side, a Dikko rail gap outside 20–300 mm. **Done 18 Dec 2026.** | Design §4 | — | S | Each of the three sizes shows a plain message beside its box and the button stays off |
+| [ ] | F.10 | **Design without walls** (client's question, 18 Dec 2026). Today: the server already keeps free-standing units, but the screens need walls first (Units tab "Add the walls first", 2D plan "Add the walls to see the plan"). Options: **(a, recommended)** a "No walls" start: the 2D plan shows an open floor (a grid with the size typed), counters and free units are placed and dragged as now; walls can be added later; **(b)** draw four invisible walls from the floor size; **(c)** keep walls compulsory. [Confirm] | SD §3 | — | M | A counter-only design is made, saved, quoted and shown in 3D without any wall |
+
+
 ---
 
 ## Phase 2: Make

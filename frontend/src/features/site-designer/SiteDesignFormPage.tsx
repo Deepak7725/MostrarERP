@@ -28,7 +28,7 @@ import { RoomTemplateDialog } from './RoomTemplateDialog'
 import { usePlanPicture } from './PlanPictureCard'
 import { DEFAULT_ROOM_HEIGHT_MM, type RoomWall } from './plan/rooms'
 import {
-  createSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, OPENING_TYPES, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
+  createSiteDesign, designNo, getSiteDesign, LOCKED_REASON, getSiteDesignOptions, OPENING_TYPES, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
   updateSiteDesign, uploadPlanPicture, type ShopDesign, type ShopDesignOptions,
 } from './siteDesignsApi'
 import { formPath, newOpening, newWall, numeric, PANEL_SIZE, siteDesignSchema, toInput, toNumber, toValues, type SiteDesignValues } from './siteDesignSchema'
@@ -83,7 +83,7 @@ export function SiteDesignFormPage() {
   }
   if (!options || (designId !== null && !design)) return <PageSkeleton />
   if (design && !design.canEdit) {
-    return <State title="This revision can no longer be changed" description="It is superseded by a newer revision. Open the newest one to change it." />
+    return <State title="This revision can no longer be changed" description={LOCKED_REASON[design.status]} />
   }
   if (!target) {
     return (

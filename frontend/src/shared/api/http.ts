@@ -30,7 +30,7 @@ export class ApiError extends Error {
 
 /**
  * Split hosting (CLAUDE.md "Deployment shape"): the API's address, set at build time in VITE_API_URL
- * (e.g. https://mostrarapi.sabareeza.com). Empty = the app's own address (dev proxy, combined release).
+ * (e.g. https://apimostrar.sabareeza.com). Empty = the app's own address (dev proxy, combined release).
  */
 const API_BASE = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
 
