@@ -21,6 +21,12 @@
   text-underline-offset: 2px;
 }
 
+.linkIcon {
+  display: inline;
+  vertical-align: -2px;
+  margin-right: var(--space-1);
+}
+
 .link:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;

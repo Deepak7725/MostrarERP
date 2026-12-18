@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useWatch, type UseFormReturn } from 'react-hook-form'
-import { FileImage, RotateCw, Ruler, Spline, Trash2, Upload, Waypoints } from 'lucide-react'
+import { Download, FileImage, RotateCw, Ruler, Spline, Trash2, Upload, Waypoints } from 'lucide-react'
 import { Button, Checkbox, Dialog, Field, Input, Notice, Select, useToast } from '../../shared/ui'
 import { feetInchesToMm, formatLength, unitToMm, useLengthUnit } from '../../shared/length/lengthUnit'
 import { isPdf, pdfPageCount, planPictureFrom } from './plan/planFile'
@@ -157,6 +157,13 @@ export function usePlanPicture({ form, design, wall1Mm, wallCount, room, replace
         <Checkbox label="Show plan picture" checked={place.shown} onChange={(e) => setPlace({ ...place, shown: e.target.checked })}
           hint="Only for drawing here: never in 3D, on the PDF sheets or on the customer’s link." />
       )}
+      <p className={styles.meta}>
+        Need a plan from the customer?{' '}
+        {/* Static file from public/ (built by docs/guides/tools/plan_template.py); BASE_URL keeps it right under any app path. */}
+        <a className={styles.link} href={`${import.meta.env.BASE_URL}downloads/mostrar-shop-plan-template.pdf`} download>
+          <Download aria-hidden size={14} className={styles.linkIcon} /> Download the sample plan (PDF)
+        </a>{' '}to send them or their architect. Page 2 is the measuring sheet for the shop visit.
+      </p>
       {busy && <p className={styles.meta} role="status">Reading the plan… a big PDF can take half a minute.</p>}
       {problem && <Notice tone="bad">{problem}</Notice>}
       <div className={styles.addRow}>
