@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { behind, freeTypes, isDrawerUnit, wallTypes, codeLetter, planUnits, shapeGap, slideWallUnit, wallGaps, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
+import { besideSpots, behind, freeTypes, isDrawerUnit, wallTypes, codeLetter, planUnits, shapeGap, slideWallUnit, wallGaps, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
 
 describe('Fill wall (task D.3)', () => {
   it('fills CMR wall A with 12 units of 1490 and 42 mm pillars, 418 mm left over', () => {
@@ -195,6 +195,12 @@ describe('Duplicate and Copy units from (task D.22)', () => {
     expect(duplicateAt(2500, [], row, 0)).toBeNull()
     // A door from 2100: the gap after it fits, the stretch before it does not.
     expect(duplicateAt(5000, [{ fromLeftMm: 2100, widthMm: 1500, fromFloorMm: 0, heightMm: 2400 }], row, 1)).toBe(3600)
+  })
+
+  it('puts a free-standing copy touching it: right, left, back, front along its angle (task F.4)', () => {
+    const u = { xMm: 2000, yMm: 1000, widthMm: 1200, depthMm: 600, rotationDegrees: 0 }
+    expect(besideSpots(u)).toEqual([{ xMm: 3200, yMm: 1000 }, { xMm: 800, yMm: 1000 }, { xMm: 2000, yMm: 1600 }, { xMm: 2000, yMm: 400 }])
+    expect(besideSpots({ ...u, rotationDegrees: 90 })[0]).toEqual({ xMm: 2000, yMm: 2200 })
   })
 
   it('lets a hanging box go above a door', () => {

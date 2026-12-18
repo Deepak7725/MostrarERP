@@ -162,6 +162,19 @@ export function duplicateAt(lengthMm: number, openings: WallOpening[], units: Wa
 }
 
 /**
+ * Task F.4 (owner, 18 Dec 2026): where a copy of a free-standing unit can go, touching it along its own angle: on its right,
+ * left, back and front, in that order (whole mm). The caller keeps the first one where nothing sticks out.
+ */
+export function besideSpots(u: { xMm: number; yMm: number; widthMm: number; depthMm: number; rotationDegrees: number }): { xMm: number; yMm: number }[] {
+  const r = (u.rotationDegrees * Math.PI) / 180
+  const [cos, sin] = [Math.cos(r), Math.sin(r)]
+  return [[u.widthMm, 0], [-u.widthMm, 0], [0, u.depthMm], [0, -u.depthMm]].map(([x, y]) => ({
+    xMm: Math.round(u.xMm + x! * cos - y! * sin),
+    yMm: Math.round(u.yMm + x! * sin + y! * cos),
+  }))
+}
+
+/**
  * Task D.22: Copy units from another wall keeps each unit's From left; units past this wall's end, over one of its openings
  * or inside a corner's clearance (`clearance(u)` = mm to keep free at the start and end) are left out.
  */

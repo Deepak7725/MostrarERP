@@ -1,8 +1,28 @@
 /* The 2D floor plan (task D.2): print identity of design §5.9 (thin ink lines, gold names, mm in IBM Plex Mono). */
 
 .wrap {
+  position: relative;
   display: grid;
   gap: var(--space-3);
+}
+
+/* Task F.4: Edit and Duplicate just above a tapped unit (below it near the top edge); finger-sized buttons. */
+.unitBar {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+}
+
+.unitBarBelow {
+  transform: translate(-50%, 0);
 }
 
 .plan {

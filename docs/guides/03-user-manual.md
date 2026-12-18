@@ -1173,9 +1173,13 @@ Every other type is **switched off**: it is hidden from the buttons and the unit
 
 **Faster unit editing**
 
-- **Duplicate** (the double-square button between the pencil and the bin) copies a unit with everything on it: sizes, finishes, lights and props. The copy gets the next free code (W3 → W8) and goes **straight after the unit** if there is room there, otherwise into the **first free gap on that wall** that fits it (at its height, so a box hung above a door is fine). No other unit moves. If nothing fits, a message says **"No room on A for a copy of W3"** and nothing is added. A free-standing counter's copy appears **500 mm to the right**; drag it into place.
+- **Duplicate** (the double-square button between the pencil and the bin) copies a unit with everything on it: sizes, finishes, lights and props. The copy gets the next free code (W3 → W8) and goes **straight after the unit** if there is room there, otherwise into the **first free gap on that wall** that fits it (at its height, so a box hung above a door is fine). No other unit moves. If nothing fits, a message says **"No room on A for a copy of W3"** and nothing is added. A free-standing counter's copy goes **right beside it, touching**: on its right if there is room, else its left, back or front. If no side has room, a message says **"No room beside C1 for a copy"** and nothing is added. The message after a copy has **Undo**, which takes the copy away.
 - **Copy units from** (beside **Fill wall**) copies all the units of another wall onto this one, for example the same showcases on two facing walls. Pick the wall; the box says how many units fit. Each unit keeps its **distance from the wall's left end**; units that would run past the end, cover an opening or run into a corner are left out and named in the box. The copies get new codes. If this wall already has units, the box says they will be replaced; the message after copying has **Undo**.
-- **Tap a unit on the plan** to open its unit box, from any tab: the editor switches to **Units** by itself. A unit moves when you drag it; a tap without moving opens it.
+- **Tap a unit on the plan** (wall showcase, Dikko board, niche, counter): two buttons appear just above it, **Edit** and **Duplicate**. A unit moves when you drag it; a tap without moving shows the buttons. Tap an empty part of the plan to hide them.
+  - **Edit** opens its unit box, from any tab: the editor switches to **Units** by itself.
+  - **Duplicate** copies it in **one tap**, the same way as the Duplicate button in the list (above): same type, sizes, finishes, lights and props, placed next to it. The copy is then the tapped unit, so tap **Duplicate** again to make a row of them. **Undo** on the message takes each copy back.
+
+![Tap a unit on the plan: Edit and Duplicate](images/site-designs-60-plan-duplicate.jpg)
 
 **Moving units by dragging (tablet, phone or mouse)**
 

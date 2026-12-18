@@ -1,5 +1,6 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { Notice } from '../../../shared/ui'
+import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { CopyPlus, Pencil } from 'lucide-react'
+import { Button, Notice } from '../../../shared/ui'
 import { along, floorPattern, mm, outward, tracePlan, type Point } from './plan'
 import { snap, turn, TURN_STEP } from './units'
 import { pictureCorners, pictureTransform, type PlanPicture } from './trace'
@@ -43,9 +44,9 @@ export interface FloorPlanUnit {
  * Units (task D.3) are filled in their unit type's colour with their code; units with a warning get a red outline.
  * With `onMoveFree`, free-standing units can be dragged (10 mm steps; x, y and angle can also be typed); task E.5 adds
  * dragging wall units along their wall (`onMoveWall`), a turn handle on the last touched free unit (`onTurnFree`, 15° steps),
- * a sizes readout while dragging and `onDragEnd` (for Undo).
+ * a sizes readout while dragging and `onDragEnd` (for Undo). Task F.4: a tap on a unit shows Edit and Duplicate beside it.
  */
-export function FloorPlan({ walls, units = [], floor = {}, active = null, onMoveFree, onMoveWall, onTurnFree, onDragStart, onDragEnd, onOpenUnit, preview = false, picture, picks, onPick, toolbar }: {
+export function FloorPlan({ walls, units = [], floor = {}, active = null, onMoveFree, onMoveWall, onTurnFree, onDragStart, onDragEnd, onOpenUnit, onDuplicate, preview = false, picture, picks, onPick, toolbar }: {
   walls: FloorPlanWall[]
   units?: FloorPlanUnit[]
   /** Task D.19: the floor's border and centre inlay, drawn as thin outlines under the units. */
@@ -58,8 +59,10 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   onTurnFree?: (index: number, degrees: number) => void
   onDragStart?: (unit: FloorPlanUnit) => void
   onDragEnd?: (unit: FloorPlanUnit) => void
-  /** Task D.22: a tap on a unit (not a drag) opens its box. */
+  /** Task D.22: opens a unit's box (task F.4: from the Edit button beside a tapped unit). */
   onOpenUnit?: (unit: FloorPlanUnit) => void
+  /** Task F.4: copies a unit beside it; returns the copy's key (it becomes the tapped unit), or null when there was no room. */
+  onDuplicate?: (unit: FloorPlanUnit) => string | null
   /** Task E.4: a small picture (Start from a template): bigger labels so they read at that size, no "room closes" line. */
   preview?: boolean
   /** Task E.10: the plan picture, faint under everything (only when its Show switch is on). */
@@ -75,9 +78,36 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   const [drag, setDrag] = useState<{ key: string; turn?: boolean; dx: number; dy: number } | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const pressed = useRef<{ x: number; y: number; dragged: boolean } | null>(null)
-  const plan = tracePlan(walls)
+  const wrap = useRef<HTMLDivElement>(null)
   const shownPicture = picture?.place.shown ? picture : null
-  useTouchDrag(svg, walls.length > 0 || !!shownPicture)
+  const drawn = walls.length > 0 || !!shownPicture
+  useTouchDrag(svg, drawn)
+  // Task F.4: Edit and Duplicate sit beside the tapped unit, in screen pixels: measured after drawing and again when the plan
+  // changes size (tablet turned).
+  const tapped = !drag && !onPick && (onOpenUnit || onDuplicate) ? units.find((u) => u.key === selected) : undefined
+  const tappedAt = tapped?.corners.map((p) => `${p.x},${p.y}`).join(' ') ?? ''
+  // A counter's turn handle sits on the side its angle points to; when that is up, the bar goes below so it never covers it.
+  const handleUp = !!tapped?.at && !!onTurnFree && Math.cos(((tapped.rotation ?? 0) * Math.PI) / 180) > 0.3
+  const [barAt, setBarAt] = useState<{ left: number; top: number; below: boolean } | null>(null)
+  useLayoutEffect(() => {
+    const measure = () => {
+      const m = svg.current?.getScreenCTM()
+      const box = wrap.current?.getBoundingClientRect()
+      if (!tappedAt || !m || !box) return setBarAt(null)
+      const pts = tappedAt.split(' ').map((xy) => { const [x, y] = xy.split(',').map(Number); return new DOMPoint(x, y).matrixTransform(m) })
+      const top = Math.min(...pts.map((p) => p.y)) - box.top
+      const below = handleUp || top < BAR_PX + 8
+      const x = pts.reduce((s, p) => s + p.x, 0) / pts.length - box.left
+      setBarAt({ left: Math.min(Math.max(x, BAR_HALF_PX), box.width - BAR_HALF_PX), top: below ? Math.max(...pts.map((p) => p.y)) - box.top + 8 : top - 8, below })
+    }
+    measure()
+    if (!tappedAt || !svg.current || typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(measure)
+    watch.observe(svg.current)
+    return () => watch.disconnect()
+  }, [tappedAt, handleUp])
+  const plan = tracePlan(walls)
+
   if (walls.length === 0 && !shownPicture) return <>{toolbar}<p className={styles.empty}>Add the walls to see the plan.</p></>
 
   // Task E.10: the drawing fits the walls and the picture together, so every corner of the picture can be tapped.
@@ -141,7 +171,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   const centre = (c: Point[]) => ({ x: c.reduce((s, p) => s + p.x, 0) / c.length, y: c.reduce((s, p) => s + p.y, 0) / c.length })
 
   return (
-    <div className={styles.wrap}>
+    <div ref={wrap} className={styles.wrap}>
       <svg
         ref={svg}
         className={`${styles.plan} ${onPick ? styles.picking : ''}`}
@@ -157,6 +187,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
           } else if (u.freeIndex !== undefined) onMoveFree?.(u.freeIndex, snap(p.x - drag!.dx), snap(p.y - drag!.dy))
           else onMoveWall?.(u.wallIndex!, u.unitIndex!, alongWall(u.wallIndex!, p) - drag!.dx, MAGNET_PX / scale())
         }}
+        onPointerDown={(e) => { if (!(e.target as Element).closest('[data-unit]')) setSelected(null) }}
         onPointerUp={() => endDrag()}
         onPointerCancel={() => endDrag()}
         viewBox={viewBox}
@@ -199,16 +230,14 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
           return (
             <g key={u.key}>
               <polygon
-                className={`${styles.unit} ${u.warn ? styles.unitWarn : ''} ${movable ? styles.movable : onOpenUnit ? styles.tappable : ''}`}
+                data-unit
+                className={`${styles.unit} ${u.warn ? styles.unitWarn : ''} ${movable ? styles.movable : onOpenUnit || onDuplicate ? styles.tappable : ''}`}
                 points={u.corners.map((p) => `${p.x},${p.y}`).join(' ')}
                 style={{ fill: u.colour }}
                 onPointerDown={(e) => {
                   pressed.current = { x: e.clientX, y: e.clientY, dragged: false }
                   setSelected(u.key)
                   if (movable) startDrag(e, u)
-                }}
-                onClick={() => {
-                  if (onOpenUnit && !pressed.current?.dragged) onOpenUnit(u)
                 }}
               >
                 <title>{u.title}</title>
@@ -228,6 +257,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
               <line x1={c.x} y1={c.y} x2={h.x} y2={h.y} />
               <circle cx={h.x} cy={h.y} r={font * 0.55} />
               <circle
+                data-unit
                 className={styles.turnHit}
                 cx={h.x} cy={h.y} r={font * 1.3}
                 role="slider" aria-label={`Turn ${handleFor.label || 'unit'}`} aria-valuenow={handleFor.rotation ?? 0} aria-valuemin={0} aria-valuemax={359}
@@ -255,9 +285,15 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
           <text className={styles.size} x={bar.mm / 2} y={-font * 0.7} fontSize={font * 0.8}>{bar.label}</text>
         </g>
       </svg>
+      {tapped && barAt && (
+        <div className={`${styles.unitBar} ${barAt.below ? styles.unitBarBelow : ''}`} style={{ left: barAt.left, top: barAt.top }} role="toolbar" aria-label={`${tapped.label || 'Unit'} actions`}>
+          {onOpenUnit && <Button variant="secondary" icon={<Pencil />} onClick={() => onOpenUnit(tapped)}>Edit</Button>}
+          {onDuplicate && <Button icon={<CopyPlus />} onClick={() => { const key = onDuplicate(tapped); if (key) setSelected(key) }}>Duplicate</Button>}
+        </div>
+      )}
       {toolbar}
       {!toolbar && (onMoveWall || onMoveFree) && !preview && (
-        <p className={styles.readout} aria-live="polite">{dragged?.readout?.() ?? 'Drag a unit to move it, tap it to open it. A counter turns with its round handle.'}</p>
+        <p className={styles.readout} aria-live="polite">{dragged?.readout?.() ?? 'Drag a unit to move it; tap it for Edit and Duplicate. A counter turns with its round handle.'}</p>
       )}
       {walls.length >= 3 && !preview &&
         (plan.closes ? (
@@ -270,6 +306,10 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
     </div>
   )
 }
+
+/** Task F.4: the Edit / Duplicate bar's height and half its width, to keep it inside the plan. */
+const BAR_PX = 48
+const BAR_HALF_PX = 110
 
 /** A press that moves more than this is a drag, not a tap (task D.22). */
 const DRAG_SLOP_PX = 6

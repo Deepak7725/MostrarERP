@@ -6,12 +6,13 @@ import { Button, Checkbox, Dialog, Field, Input, NumberInput, Select, useToast, 
 import { mm, tracePlan } from './plan/plan'
 import { LengthField, LengthInput, ShelfField } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
-import { behind, codeLetter, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, freeStretches, freeTypes, isCounter, isDrawerUnit, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, wallTypes, type UnitBefore } from './plan/units'
+import { behind, codeLetter, copyOnto, cornerClearance, fillWall, fillWithTowers, freeStretches, freeTypes, isCounter, isDrawerUnit, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, wallTypes, type UnitBefore } from './plan/units'
 import { shapeChoices, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
 import { hasOutline, isWallType, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE, railHeights } from './scene/geometry'
 import { evenRows, FIRST_ROW_MM, MAX_ROWS, ROW_GAP_MM } from './props/props'
 import { unitFromValues, type Library } from './scene/look'
+import { copyUnit, duplicateUnit } from './duplicateUnit'
 import { WithUnitPreview } from './scene/UnitPreviewBox'
 import { newUnit, numeric, parseShelves, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
 import styles from './SiteDesigns.module.css'
@@ -36,13 +37,6 @@ interface UnitsPanelProps {
 
 export type UnitRef = { wall: number; index: number }
 
-/** Free-standing copies start this far to the right of the original (owner, 4 Dec 2026). */
-const FREE_COPY_OFFSET_MM = 500
-
-/** Task D.22: a copy of a unit (sizes, finishes, lights, props) as a new unit: no saved ids, its own code. */
-const copyUnit = (u: UnitValues, code: string, place: Partial<UnitValues>): UnitValues =>
-  ({ ...structuredClone(u), id: null, code, placements: u.placements.map((p) => ({ ...structuredClone(p), id: null })), bases: u.bases.map((b) => ({ ...structuredClone(b), id: null })), ...place })
-
 /**
  * The Units tab of the shop design editor (task D.3, docs/06 §3 step 4): per wall, Fill wall and the units on it;
  * below, the free-standing units (counters, islands) with x, y and angle. Each unit opens in a dialog for all its sizes.
@@ -66,11 +60,6 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
   }
 
   const letterOf = (u: UnitValues) => codeLetter(unitTypes.find((t) => t.id === Number(u.unitTypeId))?.name ?? 'U')
-  const duplicateFree = (j: number) => {
-    const u = form.getValues(`freeUnits.${j}`)
-    free.insert(j + 1, copyUnit(u, nextCode(letterOf(u), usedCodes()), { xMm: (Number(u.xMm) || 0) + FREE_COPY_OFFSET_MM }))
-    toast({ tone: 'info', title: `Copy of ${u.code || u.name} added ${mm(FREE_COPY_OFFSET_MM)} to the right` })
-  }
 
   if (walls.length === 0) return <p className={styles.meta}>Add the walls first; then fill them with units here.</p>
 
@@ -112,7 +101,7 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
                     <Button variant="ghost" size="sm" icon={<RotateCw />} aria-label={`Turn ${name} ${TURN_STEP}° right`}
                       onClick={() => form.setValue(`freeUnits.${j}.rotationDegrees`, turn(Number(u?.rotationDegrees) || 0, TURN_STEP), { shouldDirty: true })} />
                     <Button variant="ghost" size="sm" icon={<Pencil />} aria-label={`Edit ${name}`} onClick={() => onEditing({ wall: -1, index: j })} />
-                    <Button variant="ghost" size="sm" icon={<CopyPlus />} aria-label={`Duplicate ${name}`} onClick={() => duplicateFree(j)} />
+                    <Button variant="ghost" size="sm" icon={<CopyPlus />} aria-label={`Duplicate ${name}`} onClick={() => duplicateUnit(form, toast, unitTypes, library.props, { wall: -1, index: j })} />
                     <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={() => removeWithUndo(form, toast, 'freeUnits', j, name)} />
                   </span>
                   <UnitProblems warnings={warnings.free[j] ?? []} hasError={!!err} />
@@ -182,19 +171,6 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
     if (editing !== null) section.current?.scrollIntoView?.({ block: 'nearest' })
   }, [editing])
 
-  const duplicate = (j: number) => {
-    const u = form.getValues(`walls.${i}.units.${j}`)
-    const from = duplicateAt(length, openings, values, j)
-    const name = u.code || u.name
-    if (from === null) {
-      toast({ tone: 'info', title: `No room on ${wallName} for a copy of ${name}` })
-      return
-    }
-    const at = values.findIndex((v) => v.fromLeftMm > from)
-    units.insert(at < 0 ? values.length : at, copyUnit(u, nextCode(letterOf(u), usedCodes()), { fromLeftMm: from }))
-    toast({ tone: 'info', title: `Copy of ${name} added at ${mm(from)} from the left` })
-  }
-
   // Width or pillar changed in the dialog: the rest of the row in that stretch moves along (rowAfterEdit).
   const closeEditor = (before: UnitBefore | null) => {
     if (editing !== null && before) {
@@ -228,7 +204,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
                 <UnitSummary unit={u} unitTypes={unitTypes} detail={`from ${mm(Number(u?.fromLeftMm) || 0)} · pillar ${Number(u?.pillarAfterMm) || 0}`} />
                 <span className={styles.wallActions}>
                   <Button variant="ghost" size="sm" icon={<Pencil />} aria-label={`Edit ${name}`} onClick={() => onEditing(j)} />
-                  <Button variant="ghost" size="sm" icon={<CopyPlus />} aria-label={`Duplicate ${name}`} onClick={() => duplicate(j)} />
+                  <Button variant="ghost" size="sm" icon={<CopyPlus />} aria-label={`Duplicate ${name}`} onClick={() => duplicateUnit(form, toast, unitTypes, library.props, { wall: i, index: j })} />
                   <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={() => removeWithUndo(form, toast, `walls.${i}.units`, j, name)} />
                 </span>
                 <UnitProblems warnings={warnings[j] ?? []} hasError={!!form.formState.errors.walls?.[i]?.units?.[j]} />

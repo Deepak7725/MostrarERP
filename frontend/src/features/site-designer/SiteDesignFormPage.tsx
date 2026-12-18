@@ -22,6 +22,7 @@ import { DesignViews } from './scene/DesignViews'
 import { fromValues, type Library } from './scene/look'
 import { planUnits, slideWallUnit, snap } from './plan/units'
 import { UnitsPanel, type UnitRef } from './UnitsPanel'
+import { duplicateUnit } from './duplicateUnit'
 import { PropsPanel } from './props/PropsPanel'
 import { PropCount } from './props/PropCount'
 import { RoomTemplateDialog } from './RoomTemplateDialog'
@@ -379,6 +380,11 @@ function DesignForm({ design, party, options, onChangeParty }: {
                       setTab('units')
                       setEditingUnit(u.freeIndex !== undefined ? { wall: -1, index: u.freeIndex } : { wall: u.wallIndex!, index: u.unitIndex! })
                       if (u.wallIndex !== undefined) setActiveWall(u.wallIndex)
+                    }}
+                    onDuplicate={(u) => {
+                      const copy = duplicateUnit(form, toast, options.unitTypes, options.props, u.freeIndex !== undefined ? { wall: -1, index: u.freeIndex } : { wall: u.wallIndex!, index: u.unitIndex! })
+                      if (copy && copy.wall >= 0) setActiveWall(copy.wall)
+                      return copy && (copy.wall < 0 /* keys as planUnits makes them */ ? `f${copy.index}` : `w${copy.wall}-${copy.index}`)
                     }}
                     onMoveFree={(j, x, y) => {
                       // Task E.5: never onto another unit; when the spot is taken, go as far as is free, else slide along the free direction.
