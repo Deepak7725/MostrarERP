@@ -29,7 +29,7 @@ The plan / 3D card on the right stays in place while you work: on a computer or 
 
 All sizes are in **millimetres**. Go round the shop in one direction (clockwise) starting from a corner.
 
-1. On **Walls & openings**, click **Start from a template** for a rectangle, shop front, corridor, L or U room (type the width and depth, or tap a ready size), or click **Add wall** for each wall of an odd room.
+1. On **Walls & openings**, click **Start from a template** for a rectangle, shop front, corridor, L or U room (type the width and depth, or tap a ready size), or click **Add wall** for each wall of an odd room. Got the customer's plan as a PDF or photo? Use **Plan picture**: upload it, set the scale from one known length, then **Trace walls** by tapping the corners (user manual §18).
 2. For each wall type the **Length** and **Height**, and the **Corner** to the next wall (90° for a square corner).
 3. Add **Openings** on a wall: doors, windows, pillars or gaps, with their width, height, distance from the wall's start and sill height.
 4. The **2D plan** on the right redraws as you type. A red dashed line means the walls do not close yet: check the last wall's length.

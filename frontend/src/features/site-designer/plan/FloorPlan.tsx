@@ -1,7 +1,8 @@
-import { useRef, useState, type PointerEvent } from 'react'
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Notice } from '../../../shared/ui'
 import { along, floorPattern, mm, outward, tracePlan, type Point } from './plan'
 import { snap, turn, TURN_STEP } from './units'
+import { pictureCorners, pictureTransform, type PlanPicture } from './trace'
 import styles from './FloorPlan.module.css'
 
 export interface FloorPlanWall {
@@ -43,7 +44,7 @@ export interface FloorPlanUnit {
  * dragging wall units along their wall (`onMoveWall`), a turn handle on the last touched free unit (`onTurnFree`, 15° steps),
  * a sizes readout while dragging and `onDragEnd` (for Undo).
  */
-export function FloorPlan({ walls, units = [], floor = {}, active = null, onMoveFree, onMoveWall, onTurnFree, onDragStart, onDragEnd, onOpenUnit, preview = false }: {
+export function FloorPlan({ walls, units = [], floor = {}, active = null, onMoveFree, onMoveWall, onTurnFree, onDragStart, onDragEnd, onOpenUnit, preview = false, picture, picks, onPick, toolbar }: {
   walls: FloorPlanWall[]
   units?: FloorPlanUnit[]
   /** Task D.19: the floor's border and centre inlay, drawn as thin outlines under the units. */
@@ -60,15 +61,29 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   onOpenUnit?: (unit: FloorPlanUnit) => void
   /** Task E.4: a small picture (Start from a template): bigger labels so they read at that size, no "room closes" line. */
   preview?: boolean
+  /** Task E.10: the plan picture, faint under everything (only when its Show switch is on). */
+  picture?: { url: string; widthPx: number; heightPx: number; place: PlanPicture } | null
+  /** Task E.10: points marked so far (plan mm), joined by a gold line. */
+  picks?: Point[]
+  /** Task E.10: while marking, a tap reports its plan point (units cannot be moved); `magnetMm` = a fingertip in mm at this zoom. */
+  onPick?: (p: Point, magnetMm: number) => void
+  /** Task E.10: shown in place of the drag hint (the marking steps and their buttons). */
+  toolbar?: ReactNode
 }) {
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<{ key: string; turn?: boolean; dx: number; dy: number } | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const pressed = useRef<{ x: number; y: number; dragged: boolean } | null>(null)
   const plan = tracePlan(walls)
-  if (walls.length === 0) return <p className={styles.empty}>Add the walls to see the plan.</p>
+  const shownPicture = picture?.place.shown ? picture : null
+  if (walls.length === 0 && !shownPicture) return <>{toolbar}<p className={styles.empty}>Add the walls to see the plan.</p></>
 
-  const { minX, minY, maxX, maxY } = plan.bounds
+  // Task E.10: the drawing fits the walls and the picture together, so every corner of the picture can be tapped.
+  const around = shownPicture ? pictureCorners(shownPicture.place, shownPicture.widthPx, shownPicture.heightPx) : []
+  const minX = Math.min(plan.bounds.minX, ...around.map((p) => p.x))
+  const minY = Math.min(plan.bounds.minY, ...around.map((p) => p.y))
+  const maxX = Math.max(plan.bounds.maxX, ...around.map((p) => p.x))
+  const maxY = Math.max(plan.bounds.maxY, ...around.map((p) => p.y))
   const span = Math.max(maxX - minX, maxY - minY, 1000)
   const font = span / (preview ? 18 : 32)
   const pad = font * 6
@@ -99,7 +114,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
     const m = labels[i]!.box
     if (!preview || ![...shown].some((k) => { const o = labels[k]!.box; return m.x1 < o.x2 && o.x1 < m.x2 && m.y1 < o.y2 && o.y1 < m.y2 })) shown.add(i)
   }
-  const toPlan = (e: PointerEvent) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse())
+  const toPlan = (e: { clientX: number; clientY: number }) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse())
   const scale = () => { const m = svg.current!.getScreenCTM()!; return Math.hypot(m.a, m.b) || 1 }
   /** Task E.5: mm from wall `i`'s left end to the point, measured along the wall. */
   const alongWall = (i: number, p: Point) => {
@@ -127,7 +142,8 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
     <div className={styles.wrap}>
       <svg
         ref={svg}
-        className={styles.plan}
+        className={`${styles.plan} ${onPick ? styles.picking : ''}`}
+        onClick={onPick ? (e) => { const p = toPlan(e); onPick({ x: p.x, y: p.y }, MAGNET_PX * 2 / scale()) } : undefined}
         onPointerMove={(e) => {
           if (pressed.current && Math.hypot(e.clientX - pressed.current.x, e.clientY - pressed.current.y) > DRAG_SLOP_PX) pressed.current.dragged = true
           const u = drag && units.find((x) => x.key === drag.key)
@@ -145,6 +161,10 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
         role="img"
         aria-label={`Floor plan with ${walls.length} walls. ${plan.closes ? 'The room closes.' : `Gap of ${mm(plan.gapMm)}.`}`}
       >
+        {shownPicture && (
+          <image className={styles.picture} href={shownPicture.url} width={shownPicture.widthPx} height={shownPicture.heightPx}
+            transform={pictureTransform(shownPicture.place)} preserveAspectRatio="none" />
+        )}
         {pattern.border && <polygon className={styles.floorLine} points={pattern.border.map((p) => `${p.x},${p.y}`).join(' ')} strokeWidth={font * 0.08}><title>Floor border</title></polygon>}
         {pattern.inlay && <circle className={styles.floorLine} cx={pattern.inlay.x} cy={pattern.inlay.y} r={pattern.inlay.r} strokeWidth={font * 0.08}><title>Floor inlay</title></circle>}
         {walls.map((wall, i) => {
@@ -216,7 +236,13 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
             </g>
           )
         })()}
-        {!plan.closes && plan.gapMm > 0 && <line className={styles.gap} x1={last.x} y1={last.y} x2={first.x} y2={first.y} />}
+        {picks && picks.length > 0 && (
+          <g aria-hidden>
+            <polyline className={styles.pickLine} points={picks.map((p) => `${p.x},${p.y}`).join(' ')} />
+            {picks.map((p, k) => <circle key={k} className={styles.pick} cx={p.x} cy={p.y} r={font * (k === 0 ? 0.5 : 0.35)} />)}
+          </g>
+        )}
+        {walls.length > 0 && !plan.closes && plan.gapMm > 0 && <line className={styles.gap} x1={last.x} y1={last.y} x2={first.x} y2={first.y} />}
         <circle className={styles.start} cx={first.x} cy={first.y} r={font * 0.35}>
           <title>Start of the first wall</title>
         </circle>
@@ -227,7 +253,8 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
           <text className={styles.size} x={bar.mm / 2} y={-font * 0.7} fontSize={font * 0.8}>{bar.label}</text>
         </g>
       </svg>
-      {(onMoveWall || onMoveFree) && !preview && (
+      {toolbar}
+      {!toolbar && (onMoveWall || onMoveFree) && !preview && (
         <p className={styles.readout} aria-live="polite">{dragged?.readout?.() ?? 'Drag a unit to move it, tap it to open it. A counter turns with its round handle.'}</p>
       )}
       {walls.length >= 3 && !preview &&

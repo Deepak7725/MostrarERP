@@ -1,5 +1,5 @@
 import type { LengthUnit } from '../../shared/length/lengthUnit'
-import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
+import { apiFetch, apiUrl, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
 import type { Option } from '../crm/leadsApi'
 import type { Paged } from '../settings/settingsApi'
@@ -8,6 +8,7 @@ import type { Placement } from './props/props'
 import type { CornerSide, DeckStyle } from './scene/geometry'
 import type { SceneBase } from './scene/bases'
 import type { SceneTray } from './scene/trays'
+import type { PlanPicture } from './plan/trace'
 
 // API types for shop designs (task D.2). Same shapes as Application/Design/ShopDesignContracts.cs.
 
@@ -226,6 +227,8 @@ export interface ShopDesign extends ShopFloor {
   quotation: { id: number; number: string; versionNumber: number; status: string } | null
   /** Make quotation offered: no quotation yet, not superseded, and the Quotations Create right. */
   canMakeQuotation: boolean
+  /** Task E.10: the plan picture traced under the editor's 2D plan; null = none. */
+  planPicture: PlanPicture | null
 }
 
 export interface ShopOpeningInput {
@@ -264,6 +267,8 @@ export interface ShopDesignInput extends ShopFloor {
   ceilingColourId: number | null
   wallColourId: number | null
   wallThicknessMm: number
+  /** Task E.10: null removes the picture. */
+  planPicture: PlanPicture | null
 }
 
 export interface ShopDesignOptions {
@@ -310,6 +315,14 @@ export const createSiteDesign = (input: ShopDesignInput) => apiFetch<ShopDesign>
 export const updateSiteDesign = (id: number, input: ShopDesignInput) => apiFetch<ShopDesign>(`/api/site-designs/${id}`, { method: 'PUT', body: input })
 export const newSiteDesignRevision = (id: number, version: number) => apiFetch<ShopDesign>(`/api/site-designs/${id}/new-revision`, { body: { version } })
 export const markSiteDesignShown = (id: number, version: number) => apiFetch<ShopDesign>(`/api/site-designs/${id}/mark-shown`, { body: { version } })
+/** Task E.10: the plan picture (a JPG made by planFile.ts) for a saved design. */
+export function uploadPlanPicture(id: number, version: number, image: Blob) {
+  const form = new FormData()
+  form.append('image', image, 'plan.jpg')
+  form.append('version', String(version))
+  return apiFetch<ShopDesign>(`/api/site-designs/${id}/plan-picture`, { method: 'PUT', body: form })
+}
+export const planPictureUrl = (d: Pick<ShopDesign, 'id' | 'version'>) => apiUrl(`/api/site-designs/${d.id}/plan-picture?v=${d.version}`)
 export const deleteSiteDesign = (id: number) => apiFetch<void>(`/api/site-designs/${id}`, { method: 'DELETE' })
 
 export const STATUS_BADGE: Record<ShopDesignStatus, BadgeVariant> = { Draft: 'neutral', Superseded: 'neutral', ShownToCustomer: 'accent', Quoted: 'ok' }

@@ -93,6 +93,10 @@ internal sealed class ShopDesignConfiguration : IEntityTypeConfiguration<ShopDes
         builder.Property(x => x.Revision).HasMaxLength(ShopDesign.RevisionMaxLength).IsRequired();
         builder.Property(x => x.FloorName).HasMaxLength(ShopDesign.FloorNameMaxLength).IsRequired();
         builder.Property(x => x.Notes).HasMaxLength(ShopDesign.NotesMaxLength);
+        builder.Property(x => x.PlanPictureKey).HasMaxLength(Domain.Records.Attachment.StorageKeyMaxLength); // task E.10
+        builder.Property(x => x.PlanPictureType).HasMaxLength(30);
+        builder.Property(x => x.PlanPictureMmPerPx).HasPrecision(12, 6);
+        builder.Property(x => x.PlanPictureAngle).HasPrecision(9, 4);
 
         builder.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Lead>().WithMany().HasForeignKey(x => x.LeadId).OnDelete(DeleteBehavior.Restrict);

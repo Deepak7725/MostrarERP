@@ -139,7 +139,15 @@ public sealed record ShopDesignDto(
     int FloorTileMm = 0,
     int FloorBorderMm = 0,
     int FloorInlayMm = 0,
-    long? FloorAccentColourId = null);
+    long? FloorAccentColourId = null,
+    PlanPictureDto? PlanPicture = null);
+
+/// <summary>
+/// Task E.10: the plan picture's scale (mm per picture pixel, 0 = not set), where its top-left corner sits on the plan (mm),
+/// its turn (degrees clockwise on screen) and the Show switch. In the DTO only when the design has a picture; in a save,
+/// null removes the picture.
+/// </summary>
+public sealed record PlanPictureDto(decimal MmPerPx, int XMm, int YMm, decimal AngleDegrees, bool Shown);
 
 /// <summary>The quotation made from this revision (task D.7), when the person may see it.</summary>
 public sealed record ShopDesignQuotationDto(long Id, string Number, int VersionNumber, string Status);
@@ -182,7 +190,8 @@ public sealed record SaveShopDesignRequest(
     int FloorTileMm = 0,
     int FloorBorderMm = 0,
     int FloorInlayMm = 0,
-    long? FloorAccentColourId = null);
+    long? FloorAccentColourId = null,
+    PlanPictureDto? PlanPicture = null);
 
 public sealed record ShopDesignActionRequest(int? Version);
 
@@ -223,6 +232,12 @@ public interface IShopDesignService
 
     /// <summary>Only the newest revision while it is a Draft; the one before it becomes the Draft again.</summary>
     Task DeleteAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>Task E.10: stores a JPG, PNG or WebP plan picture on a Draft (its place and scale come with Save).</summary>
+    Task<ShopDesignDto> SetPlanPictureAsync(long id, int? version, long length, Stream image, CancellationToken cancellationToken);
+
+    /// <summary>Task E.10: the plan picture, for people who may see the design.</summary>
+    Task<DesignFileContent> OpenPlanPictureAsync(long id, CancellationToken cancellationToken);
 }
 
 public sealed class SaveShopDesignRequestValidator : AbstractValidator<SaveShopDesignRequest>
@@ -234,6 +249,10 @@ public sealed class SaveShopDesignRequestValidator : AbstractValidator<SaveShopD
         RuleFor(x => x.Notes).MaximumLength(ShopDesign.NotesMaxLength).WithMessage($"Keep it under {ShopDesign.NotesMaxLength} characters.");
         RuleFor(x => x.WallThicknessMm).InclusiveBetween(1, ShopDesign.MaxWallThicknessMm).When(x => x.WallThicknessMm is not null)
             .WithMessage($"Enter a wall thickness from 1 to {ShopDesign.MaxWallThicknessMm:N0} mm.");
+        RuleFor(x => x.PlanPicture!.MmPerPx).InclusiveBetween(0, ShopDesign.MaxPlanPictureMmPerPx).When(x => x.PlanPicture is not null)
+            .WithMessage("Set the plan picture's scale again.");
+        RuleFor(x => x.PlanPicture!.AngleDegrees).InclusiveBetween(-360, 360).When(x => x.PlanPicture is not null)
+            .WithMessage("Line up the plan picture again.");
         RuleFor(x => x.FloorTileMm).Must(d => d == 0 || d is >= ShopDesign.MinFloorTileMm and <= ShopDesign.MaxFloorTileMm)
             .WithMessage($"Enter a tile size from {ShopDesign.MinFloorTileMm} to {ShopDesign.MaxFloorTileMm:N0} mm, or 0 for a plain floor.");
         RuleFor(x => x.FloorBorderMm).Must(d => d == 0 || d is >= ShopDesign.MinFloorBorderMm and <= ShopDesign.MaxFloorBorderMm)

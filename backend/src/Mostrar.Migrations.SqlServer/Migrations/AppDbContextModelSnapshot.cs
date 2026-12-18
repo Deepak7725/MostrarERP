@@ -1286,6 +1286,31 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<decimal>("PlanPictureAngle")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<string>("PlanPictureKey")
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<decimal>("PlanPictureMmPerPx")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("decimal(12,6)");
+
+                    b.Property<bool>("PlanPictureShown")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PlanPictureType")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("PlanPictureXMm")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PlanPictureYMm")
+                        .HasColumnType("int");
+
                     b.Property<string>("Revision")
                         .IsRequired()
                         .HasMaxLength(3)

@@ -476,6 +476,69 @@ public class ShopDesignsTests(DatabasesFixture databases)
     }
 
     /// <summary>
+    /// Task E.10: a plan picture is stored on a Draft (pictures only; a PDF is turned into a picture by the screen), placed with
+    /// Save, read back only through the signed-in endpoint, copied to a new revision, refused on a locked revision, and removed by a save without it.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Plan_picture_to_trace_from(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            await db.SaveChangesAsync();
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var sales = await SignInAsync(api, company.Salesperson);
+        var lead = await LeadAsync(sales, "CMR Plan", "9847012399");
+        var created = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs",
+            new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null, [Wall(null, "A", 6000), Wall(null, "B", 4000), Wall(null, "C", 6000)], null)
+            with { PlanPicture = new PlanPictureDto(12.5m, -300, -200, 90m, true) });
+        Assert.Null(created.PlanPicture); // no file yet
+
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 1, 2, 3];
+        Assert.Equal(HttpStatusCode.BadRequest, await UploadPlanAsync(sales, created.Id, "%PDF-1.7 plan"u8.ToArray(), "plan.pdf"));
+        Assert.Equal(HttpStatusCode.OK, await UploadPlanAsync(sales, created.Id, png, "plan.png"));
+        var withPicture = (await sales.GetFromJsonAsync<ShopDesignDto>(Uri($"/api/site-designs/{created.Id}")))!;
+        Assert.Equal(new PlanPictureDto(12.5m, -300, -200, 90m, true), withPicture.PlanPicture);
+        Assert.Equal(png, await sales.GetByteArrayAsync(Uri($"/api/site-designs/{created.Id}/plan-picture")));
+
+        // Saved with its place; a scale out of range is refused beside the field.
+        var placed = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}",
+            Save(withPicture) with { PlanPicture = new PlanPictureDto(8.123456m, 100, 50, -12.5m, false) });
+        Assert.Equal(new PlanPictureDto(8.123456m, 100, 50, -12.5m, false), placed.PlanPicture);
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(placed) with { PlanPicture = new PlanPictureDto(5000m, 0, 0, 0, true) }), "planPicture.mmPerPx");
+
+        // A new revision keeps the picture; the old one is locked.
+        var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{created.Id}/new-revision", new ShopDesignActionRequest(placed.Version));
+        Assert.Equal(placed.PlanPicture, revB.PlanPicture);
+        Assert.Equal(png, await sales.GetByteArrayAsync(Uri($"/api/site-designs/{revB.Id}/plan-picture")));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, await UploadPlanAsync(sales, created.Id, png, "plan.png"));
+
+        // Saving without it removes it from that revision only.
+        var removed = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revB.Id}", Save(revB) with { PlanPicture = null });
+        Assert.Null(removed.PlanPicture);
+        using (var gone = await sales.GetAsync(Uri($"/api/site-designs/{revB.Id}/plan-picture")))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+        }
+
+        Assert.Equal(png, await sales.GetByteArrayAsync(Uri($"/api/site-designs/{created.Id}/plan-picture")));
+    }
+
+    private static async Task<HttpStatusCode> UploadPlanAsync(HttpClient client, long designId, byte[] bytes, string name)
+    {
+        var version = (await client.GetFromJsonAsync<ShopDesignDto>(Uri($"/api/site-designs/{designId}")))!.Version;
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(bytes);
+        form.Add(file, "image", name);
+        form.Add(new StringContent(version.ToString(System.Globalization.CultureInfo.InvariantCulture)), "version");
+        using var response = await client.PutAsync(Uri($"/api/site-designs/{designId}/plan-picture"), form);
+        return response.StatusCode;
+    }
+
+    /// <summary>
     /// Task D.5: props on a unit's levels are saved with the design (Auto and Manual), checked (one position per piece, an
     /// active prop for new ones), copied to a new revision, removed when left out, and keep their prop from being deleted.
     /// </summary>
@@ -1242,7 +1305,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
             d.Version,
             [.. d.FreeUnits.Select(ToSave)],
             d.ThemeId, d.FloorColourId, d.CeilingColourId, d.WallColourId, d.WallThicknessMm,
-            d.FloorTileMm, d.FloorBorderMm, d.FloorInlayMm, d.FloorAccentColourId);
+            d.FloorTileMm, d.FloorBorderMm, d.FloorInlayMm, d.FloorAccentColourId, d.PlanPicture);
 
     private static async Task<LeadDto> LeadAsync(HttpClient client, string name, string mobile)
     {

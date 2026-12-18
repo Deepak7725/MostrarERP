@@ -1286,6 +1286,31 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<decimal>("PlanPictureAngle")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)");
+
+                    b.Property<string>("PlanPictureKey")
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
+
+                    b.Property<decimal>("PlanPictureMmPerPx")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)");
+
+                    b.Property<bool>("PlanPictureShown")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("PlanPictureType")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int>("PlanPictureXMm")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PlanPictureYMm")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Revision")
                         .IsRequired()
                         .HasMaxLength(3)

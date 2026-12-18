@@ -203,6 +203,8 @@ export const siteDesignSchema = z.object({
   floorBorderMm: floorPart('border width', FLOOR_LIMITS.floorBorderMm),
   floorInlayMm: floorPart('inlay width', FLOOR_LIMITS.floorInlayMm),
   floorAccentColourId: z.number().nullable(),
+  /** Task E.10: set by the Plan picture card, not typed. */
+  planPicture: z.object({ mmPerPx: z.number(), xMm: z.number(), yMm: z.number(), angleDegrees: z.number(), shown: z.boolean() }).nullable(),
 }).superRefine((v, ctx) => {
   if (v.floorAccentColourId === null && v.floorTileMm + v.floorBorderMm + v.floorInlayMm > 0) ctx.addIssue({ code: 'custom', path: ['floorAccentColourId'], message: 'Choose the second floor colour.' })
 })
@@ -321,6 +323,7 @@ export function toValues(design: ShopDesign | null, showroomId: number | null, f
     floorBorderMm: design?.floorBorderMm ?? 0,
     floorInlayMm: design?.floorInlayMm ?? 0,
     floorAccentColourId: design?.floorAccentColourId ?? null,
+    planPicture: design?.planPicture ?? null,
   }
 }
 
@@ -343,6 +346,7 @@ export function toInput(v: SiteDesignValues, party: { customerId: number | null;
     floorBorderMm: v.floorBorderMm,
     floorInlayMm: v.floorInlayMm,
     floorAccentColourId: v.floorAccentColourId,
+    planPicture: v.planPicture,
   }
 }
 

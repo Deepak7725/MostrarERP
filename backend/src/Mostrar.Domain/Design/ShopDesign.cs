@@ -152,6 +152,31 @@ public class ShopDesign : BranchEntity, IAssignable
     public const int MinFloorInlayMm = 300;
     public const int MaxFloorInlayMm = 10000;
 
+    /// <summary>
+    /// Task E.10: a plan PDF (made a picture in the browser) or photo, drawn faintly under the editor's 2D plan to trace walls from.
+    /// Never shown in 3D, on the design page, on PDF sheets or on the customer's link. Revisions share the same file.
+    /// </summary>
+    public string? PlanPictureKey { get; private set; }
+
+    public string? PlanPictureType { get; private set; }
+
+    /// <summary>Task E.10: mm on the floor per picture pixel; 0 = the scale is not set yet.</summary>
+    public decimal PlanPictureMmPerPx { get; private set; }
+
+    /// <summary>Task E.10: where the picture's top-left corner sits on the plan, in mm.</summary>
+    public int PlanPictureXMm { get; private set; }
+
+    public int PlanPictureYMm { get; private set; }
+
+    /// <summary>Task E.10: how far the picture is turned on the plan, degrees clockwise on screen.</summary>
+    public decimal PlanPictureAngle { get; private set; }
+
+    /// <summary>Task E.10: the Show plan picture switch.</summary>
+    public bool PlanPictureShown { get; private set; }
+
+    public const decimal MaxPlanPictureMmPerPx = 1000m;
+    public const int MaxPlanPictureOffsetMm = 10_000_000;
+
     private ShopDesign()
     {
     }
@@ -266,6 +291,38 @@ public class ShopDesign : BranchEntity, IAssignable
         (FloorTileMm, FloorBorderMm, FloorInlayMm, FloorAccentColourId) = (tileMm, borderMm, inlayMm, accentColourId);
     }
 
+    /// <summary>Task E.10: a new plan picture (the file is already stored); its place and scale come with the design's Save.</summary>
+    public void SetPlanPicture(string key, string contentType)
+    {
+        EnsureEditable();
+        PlanPictureKey = TextRules.Required(key, Records.Attachment.StorageKeyMaxLength, nameof(key));
+        PlanPictureType = TextRules.Required(contentType, 30, nameof(contentType));
+    }
+
+    /// <summary>Task E.10: the picture's scale, place, turn and switch (kept even before the file arrives: a new design uploads it after its first save).</summary>
+    public void PlacePlanPicture(decimal mmPerPx, int xMm, int yMm, decimal angle, bool shown)
+    {
+        EnsureEditable();
+        if (mmPerPx is < 0 or > MaxPlanPictureMmPerPx)
+        {
+            throw new ArgumentException("Set the plan picture's scale again.", nameof(mmPerPx));
+        }
+
+        if (Math.Abs((long)xMm) > MaxPlanPictureOffsetMm || Math.Abs((long)yMm) > MaxPlanPictureOffsetMm || angle is < -360 or > 360)
+        {
+            throw new ArgumentException("Line up the plan picture again.", nameof(xMm));
+        }
+
+        (PlanPictureMmPerPx, PlanPictureXMm, PlanPictureYMm, PlanPictureAngle, PlanPictureShown) = (Math.Round(mmPerPx, 6), xMm, yMm, Math.Round(angle, 4), shown);
+    }
+
+    /// <summary>Task E.10: the design no longer has a plan picture (the file stays: older revisions may still use it).</summary>
+    public void RemovePlanPicture()
+    {
+        EnsureEditable();
+        (PlanPictureKey, PlanPictureType, PlanPictureMmPerPx, PlanPictureXMm, PlanPictureYMm, PlanPictureAngle, PlanPictureShown) = (null, null, 0, 0, 0, 0, false);
+    }
+
     /// <summary>A copy of the header as the next revision (a Draft); this one becomes Superseded. Walls are copied by the caller.</summary>
     public ShopDesign NewRevision(string revision)
     {
@@ -292,6 +349,13 @@ public class ShopDesign : BranchEntity, IAssignable
             FloorBorderMm = FloorBorderMm,
             FloorInlayMm = FloorInlayMm,
             FloorAccentColourId = FloorAccentColourId,
+            PlanPictureKey = PlanPictureKey,
+            PlanPictureType = PlanPictureType,
+            PlanPictureMmPerPx = PlanPictureMmPerPx,
+            PlanPictureXMm = PlanPictureXMm,
+            PlanPictureYMm = PlanPictureYMm,
+            PlanPictureAngle = PlanPictureAngle,
+            PlanPictureShown = PlanPictureShown,
         };
         Status = ShopDesignStatus.Superseded;
         return next;

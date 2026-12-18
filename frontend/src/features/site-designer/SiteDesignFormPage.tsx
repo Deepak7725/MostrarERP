@@ -14,6 +14,7 @@ import { getCustomer } from '../crm/customersApi'
 import { getLead, LEADS_KEY } from '../crm/leadsApi'
 import { PartyPicker } from '../quotations/QuotationFormPage'
 import { FloorPlan, type FloorPlanUnit } from './plan/FloorPlan'
+import { tracePlan } from './plan/plan'
 import { ColourField, FloorSection, LookSection } from './LookFields'
 import { LengthField, LengthUnitSelect } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
@@ -24,10 +25,11 @@ import { UnitsPanel, type UnitRef } from './UnitsPanel'
 import { PropsPanel } from './props/PropsPanel'
 import { PropCount } from './props/PropCount'
 import { RoomTemplateDialog } from './RoomTemplateDialog'
-import type { RoomWall } from './plan/rooms'
+import { usePlanPicture } from './PlanPictureCard'
+import { DEFAULT_ROOM_HEIGHT_MM, type RoomWall } from './plan/rooms'
 import {
   createSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, OPENING_TYPES, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
-  updateSiteDesign, type ShopDesign, type ShopDesignOptions,
+  updateSiteDesign, uploadPlanPicture, type ShopDesign, type ShopDesignOptions,
 } from './siteDesignsApi'
 import { formPath, newOpening, newWall, numeric, PANEL_SIZE, siteDesignSchema, toInput, toNumber, toValues, type SiteDesignValues } from './siteDesignSchema'
 import { useNoStickOut } from './stickOut'
@@ -147,7 +149,9 @@ function DesignForm({ design, party, options, onChangeParty }: {
     if (sticking) return
     try {
       const input = toInput(v, { customerId: party.customerId, leadId: party.leadId }, design?.version ?? null)
-      const saved = design ? await updateSiteDesign(design.id, input) : await createSiteDesign(input)
+      let saved = design ? await updateSiteDesign(design.id, input) : await createSiteDesign(input)
+      // Task E.10: a new plan picture goes up once the design (and its place for the picture) is saved.
+      if (picture.pendingBlob) saved = await uploadPlanPicture(saved.id, saved.version, picture.pendingBlob)
       form.reset(v)
       queryClient.setQueryData(siteDesignKey(saved.id), saved)
       await Promise.all([queryClient.invalidateQueries({ queryKey: SITE_DESIGNS_KEY }), queryClient.invalidateQueries({ queryKey: LEADS_KEY })])
@@ -193,6 +197,18 @@ function DesignForm({ design, party, options, onChangeParty }: {
       toast({ tone: 'info', title: `${before.length} walls replaced`, action: { label: 'Undo', onClick: () => walls.replace(before) } })
     }
   }
+
+  // Task E.10: walls traced on the plan picture replace the ones there (the hook's toast offers Undo).
+  const picture = usePlanPicture({
+    form, design, wall1Mm: plan[0]?.lengthMm ?? 0, wallCount: walls.fields.length, room: tracePlan(plan).bounds,
+    replaceWalls: (traced) => {
+      const before = form.getValues('walls')
+      const heightMm = Number(before[0]?.heightMm) || DEFAULT_ROOM_HEIGHT_MM
+      walls.replace(traced.map((t, k) => ({ ...newWall(k, undefined), ...t, heightMm })))
+      setActiveWall(null)
+      return () => walls.replace(before)
+    },
+  })
 
   // Task E.5: each drag on the plan can be undone from the toast (only the place and angle go back).
   const dragBefore = useRef<{ fromLeftMm: number; xMm: number; yMm: number; rotationDegrees: number } | null>(null)
@@ -308,6 +324,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
                     Go round the room in order, the shop front too. Corner = the angle inside the room to the next wall: 90 for a normal corner,
                     270 where it sticks into the room.
                   </p>
+                  {picture.card}
                   {typeof e.walls?.message === 'string' && <Notice tone="bad">{e.walls.message}</Notice>}
                   <ol className={styles.walls}>
                     {walls.fields.map((row, i) => (
@@ -351,6 +368,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
             preview={
               <DesignViews
                 fill
+                planNow={picture.marking}
                 plan={
                   <FloorPlan
                     walls={plan}
@@ -384,6 +402,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
                     }}
                     onDragStart={(u) => { dragBefore.current = placeOf(u) }}
                     onDragEnd={endUnitDrag}
+                    {...picture.plan}
                   />
                 }
                 shop={scene}

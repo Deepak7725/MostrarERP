@@ -14,6 +14,8 @@ namespace Mostrar.Api.Controllers;
 [Route("api/site-designs")]
 public sealed class ShopDesignsController(IShopDesignService designs) : ControllerBase
 {
+    private const long MaxImageRequestBytes = (Domain.Workflow.WorkflowSettings.MaxAttachmentMbLimit + 1) * 1024L * 1024L;
+
     /// <param name="status">A status key, "current" (default: all but Superseded) or "all".</param>
     [HttpGet]
     [HasPermission(Permissions.SiteDesigns, PermissionActions.View)]
@@ -90,6 +92,33 @@ public sealed class ShopDesignsController(IShopDesignService designs) : Controll
     {
         var file = await sheets.PdfAsync(id, sheet, unit, cancellationToken);
         return File(file.Content, ShopDesignSheetFile.ContentType, file.FileName);
+    }
+
+    /// <summary>Task E.10: a plan picture (JPG, PNG or WebP; the screen turns a PDF page into a picture first).</summary>
+    [HttpPut("{id:long}/plan-picture")]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.Edit)]
+    [RequestSizeLimit(MaxImageRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxImageRequestBytes)]
+    [Consumes("multipart/form-data")]
+    public async Task<ShopDesignDto> SetPlanPicture(long id, IFormFile image, [FromForm] int? version, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        var stream = image.OpenReadStream();
+        await using (stream.ConfigureAwait(false))
+        {
+            return await designs.SetPlanPictureAsync(id, version, image.Length, stream, cancellationToken);
+        }
+    }
+
+    /// <summary>Task E.10: private to signed-in people who may see the design; never on the customer's link.</summary>
+    [HttpGet("{id:long}/plan-picture")]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.View)]
+    public async Task<IActionResult> PlanPicture(long id, CancellationToken cancellationToken)
+    {
+        var file = await designs.OpenPlanPictureAsync(id, cancellationToken);
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.CacheControl = "private, max-age=3600";
+        return File(file.Content, file.ContentType, enableRangeProcessing: true);
     }
 
     [HttpDelete("{id:long}")]

@@ -27,6 +27,17 @@ export function unitToMm(text: string, unit: LengthUnit): number | null {
 }
 
 /** A size for reading, with the unit: 1000 → "1,000 mm" · "100 cm" · "39.37 inch". */
+/**
+ * Task E.10: a size as Indian drawings write it, feet and inches: 15'-1", 15' 1", 15'1, 11', 15ft 1in → whole mm.
+ * Null when the text is not written in feet (plain numbers go through unitToMm).
+ */
+export function feetInchesToMm(text: string): number | null {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*(?:'|ft|feet)\s*-?\s*(?:(\d+(?:\.\d+)?)\s*(?:"|''|in|inch(?:es)?)?)?\s*$/i.exec(text)
+  if (!m) return null
+  const mm = (Number(m[1]) * 12 + Number(m[2] ?? 0)) * 25.4
+  return mm > 0 ? Math.round(mm) : null
+}
+
 export function formatLength(mm: number, unit: LengthUnit): string {
   const text = Number(mmToUnit(mm, unit)).toLocaleString('en-IN', { maximumFractionDigits: DECIMALS[unit] })
   return `${text} ${unit}`

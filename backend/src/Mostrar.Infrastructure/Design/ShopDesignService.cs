@@ -7,6 +7,7 @@ using Mostrar.Application.Crm;
 using Mostrar.Application.Design;
 using Mostrar.Application.Errors;
 using Mostrar.Application.Exporting;
+using Mostrar.Application.Files;
 using Mostrar.Application.Numbering;
 using Mostrar.Application.Paging;
 using Mostrar.Application.Records;
@@ -38,7 +39,8 @@ internal sealed class ShopDesignService(
     IClock clock,
     ITextSearch search,
     IExcelExporter exporter,
-    IDesignLibraryService library) : IShopDesignService
+    IDesignLibraryService library,
+    IFileStore files) : IShopDesignService
 {
     private static readonly Dictionary<string, Expression<Func<ShopDesign, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -589,6 +591,35 @@ internal sealed class ShopDesignService(
             $"{names[from.ToString()]} → {names[nameof(LeadStatus.RequirementTaken)]} ({number} shop design made)");
     }
 
+    public async Task<ShopDesignDto> SetPlanPictureAsync(long id, int? version, long length, Stream image, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var design = await FindAsync(me, id, version, cancellationToken).ConfigureAwait(false);
+        var (key, type) = await DesignImages.SaveAsync(db, files, length, image, FileKeys.Folder("site-designs", design.Number, $"Rev-{design.Revision}"), "plan", cancellationToken).ConfigureAwait(false);
+        DomainRules.Apply(() => design.SetPlanPicture(key, type));
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            files.Delete(key);
+            throw;
+        }
+
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<DesignFileContent> OpenPlanPictureAsync(long id, CancellationToken cancellationToken)
+    {
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        var d = await Visible(me).AsNoTracking().Where(x => x.Id == id).Select(x => new { x.PlanPictureKey, x.PlanPictureType })
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return d?.PlanPictureKey is null
+            ? throw new NotFoundException("This design has no plan picture.")
+            : new DesignFileContent(d.PlanPictureType!, $"plan-{id}{AttachmentTypes.ExtensionFor(d.PlanPictureType!)}", files.OpenRead(d.PlanPictureKey));
+    }
+
     private async Task<ShopDesign> FindAsync(EffectivePermissions me, long id, int? version, CancellationToken cancellationToken, bool forRevision = false)
     {
         var design = await Visible(me).SingleOrDefaultAsync(d => d.Id == id, cancellationToken).ConfigureAwait(false)
@@ -625,6 +656,17 @@ internal sealed class ShopDesignService(
             look.Colour(r.CeilingColourId, design.CeilingColourId, DesignSurface.Ceiling, "ceilingColourId"),
             look.Colour(r.WallColourId, design.WallColourId, DesignSurface.Wall, "wallColourId"),
             r.WallThicknessMm ?? design.WallThicknessMm));
+        DomainRules.Apply(() =>
+        {
+            if (r.PlanPicture is { } p)
+            {
+                design.PlacePlanPicture(p.MmPerPx, p.XMm, p.YMm, p.AngleDegrees, p.Shown);
+            }
+            else
+            {
+                design.RemovePlanPicture();
+            }
+        });
         DomainRules.Apply(() => design.SetFloorPattern(r.FloorTileMm, r.FloorBorderMm, r.FloorInlayMm,
             look.Colour(r.FloorAccentColourId, design.FloorAccentColourId, DesignSurface.Floor, "floorAccentColourId")));
     }
@@ -757,7 +799,8 @@ internal sealed class ShopDesignService(
             canEdit,
             quotation,
             quotation is null && d.Status != ShopDesignStatus.Superseded && me.Can(Permissions.Quotations, PermissionActions.Create),
-            d.FloorTileMm, d.FloorBorderMm, d.FloorInlayMm, d.FloorAccentColourId);
+            d.FloorTileMm, d.FloorBorderMm, d.FloorInlayMm, d.FloorAccentColourId,
+            d.PlanPictureKey is null ? null : new PlanPictureDto(d.PlanPictureMmPerPx, d.PlanPictureXMm, d.PlanPictureYMm, d.PlanPictureAngle, d.PlanPictureShown));
     }
 }
 

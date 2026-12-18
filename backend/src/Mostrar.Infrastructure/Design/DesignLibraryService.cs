@@ -583,33 +583,10 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
     private async Task<DesignProp> FindPropAsync(long id, CancellationToken cancellationToken) =>
         await db.DesignProps.SingleOrDefaultAsync(p => p.Id == id, cancellationToken).ConfigureAwait(false) ?? throw NotFound("prop");
 
-    /// <summary>Checks the picture (type from its first bytes, size from Settings → Workflow), stores it and points the backdrop at it.</summary>
+    /// <summary>Checks and stores the picture (<see cref="DesignImages"/>) and points the backdrop at it.</summary>
     private async Task<string> SaveImageAsync(Backdrop backdrop, long length, Stream image, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(image);
-        var maxMb = await db.WorkflowSettings.AsNoTracking().Select(s => (int?)s.MaxAttachmentMb).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
-            ?? WorkflowSettings.DefaultMaxAttachmentMb;
-        if (length <= 0)
-        {
-            throw new InputValidationException("image", "Choose a picture.");
-        }
-
-        if (length > maxMb * 1024L * 1024L)
-        {
-            throw new InputValidationException("image", $"This picture is {length / 1024d / 1024d:0.#} MB. The largest allowed is {maxMb} MB.");
-        }
-
-        using var buffer = new MemoryStream();
-        await image.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
-        var head = buffer.GetBuffer().AsSpan(0, (int)Math.Min(buffer.Length, AttachmentTypes.SniffLength));
-        var type = AttachmentTypes.Detect(head);
-        if (type is null or AttachmentTypes.Pdf)
-        {
-            throw new InputValidationException("image", "Only JPG, PNG and WebP pictures can be backdrops.");
-        }
-
-        buffer.Position = 0;
-        var key = await files.SaveAsync(buffer, Files.FileFolders.Backdrops, backdrop.Name, AttachmentTypes.ExtensionFor(type), cancellationToken).ConfigureAwait(false);
+        var (key, type) = await DesignImages.SaveAsync(db, files, length, image, Files.FileFolders.Backdrops, backdrop.Name, cancellationToken).ConfigureAwait(false);
         backdrop.SetImage(key, type);
         return key;
     }

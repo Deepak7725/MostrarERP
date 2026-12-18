@@ -151,3 +151,33 @@
   cursor: grab;
   touch-action: none;
 }
+
+/* Task E.10: the plan picture, faint under the walls so the lines read on top; never printed. */
+.picture {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Task E.10: marking points on the picture: a cross-hair, units do not take the tap. */
+.picking {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.picking .unit {
+  pointer-events: none;
+}
+
+.pick {
+  fill: var(--gold);
+  stroke: var(--surface);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.pickLine {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}

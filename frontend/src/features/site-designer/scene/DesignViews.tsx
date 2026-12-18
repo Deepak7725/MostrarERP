@@ -23,7 +23,7 @@ const VIEW_NAMES: Record<DesignView, string> = { plan: '2D plan', '3d': '3D', wa
  * showing the customer (Esc or the button closes it). Task D.6 adds Walk (first person at the eye height) and, on the design
  * page, "Take snapshot" in 3D and Walk.
  */
-export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false }: {
+export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false, planNow = false }: {
   /** The FloorPlan, drawn by the page (it may allow dragging counters); needed when the views include "plan". */
   plan?: ReactNode
   shop: SceneShop
@@ -41,8 +41,11 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
   views?: DesignView[]
   /** Fills the height it is given (the editor's Workspace preview) instead of a fixed stage height. */
   fill?: boolean
+  /** Task E.10: points are being marked on the plan picture, so the 2D plan stays in front. */
+  planNow?: boolean
 }) {
-  const [view, setView] = useState<DesignView>(views[0])
+  const [picked, setView] = useState<DesignView>(views[0])
+  const view = planNow ? 'plan' : picked
   const [full, setFull] = useState(false)
   const [snapping, setSnapping] = useState(false)
   const snapshotRef = useRef<TakeSnapshot | null>(null)

@@ -1075,6 +1075,26 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 
 ![Start from a template on a phone, dark](images/site-designs-50-template-phone-dark.jpg)
 
+**Trace a plan the customer sent (PDF or photo)**
+- On **Walls & openings**, in the **Plan picture** box, click **Upload plan PDF or photo** and pick the file (a PDF, or a JPG, PNG or WebP photo). A PDF with more pages asks **Which page is the plan?** A big PDF can take up to half a minute to read.
+- The plan shows faintly under the 2D plan. **Full screen** gives the biggest picture for tapping. A photo taken sideways: tap **Turn 90°** until the writing reads the right way up.
+- **Photos:** hold the phone straight above the sheet, the whole sheet in the picture. A photo taken at an angle still works (see below), but the walls fit the picture less well.
+- **Set the scale:** tap one end of a length you know (best a long wall with its size on the plan), then the other end, type the real length in the box under the plan and press **Set scale**. Type it in the unit you chose, or in **feet and inches as the drawing writes it**, for example `15'-1"` or `11' 11"`.
+- **Trace walls** (starts by itself on a new design): tap the room's corners **in order round the room**, starting with the first wall's left end. Tap the **first corner again** to close the room (or **Finish here** for an open run; **Undo corner** takes back the last tap). The walls appear with their lengths rounded to 10 mm; corners close to square become exactly 90 or 270. When a photo was taken a little at an angle, opposite walls are evened out so the room closes. Walls you had are replaced; the message after has **Undo**.
+- Then check the lengths against the plan, add the units on the **Units** tab and drag them onto the picture's counters and showcases, as usual.
+- **Walls typed already?** Upload the picture and tap where **wall 1 starts** and where it **ends** on the picture (**Line up with wall 1**): the picture turns, moves and takes its scale from wall 1.
+- **Show plan picture** hides or shows it. **Replace** puts in a new file, **Remove** takes it off (message with **Undo**). The picture is saved with the design (a new revision keeps it). **It is only for drawing:** it never shows in 3D, on the design page, on the PDF sheets or on the customer's link.
+
+![The Plan picture box after saving](images/design-e10-card.jpg)
+
+![Set the scale: the length box under the plan (Full screen)](images/design-e10-scale.jpg)
+
+![The CMR first floor traced: four walls on the plan, the room closes](images/design-e10-traced.jpg)
+
+![The Plan picture box on a phone, dark](images/design-e10-phone-dark.jpg)
+
+![A sideways phone photo of a plan, turned, scaled from 23'-0" and traced](images/design-e10-photo-traced.jpg)
+
 **Type the walls**
 - **Add wall** for each wall, **in order around the room**, and include the **shop front** as a wall too. Walls are named A, B, C… to start with; change them to anything you like.
 - For each wall: **Length** and **Height** (in the unit you chose, see below), and the **Corner** to the next wall: the angle inside the room. **90** is a normal corner (it starts at 90), **270** is a corner that sticks into the room, **135** a slanted one.
