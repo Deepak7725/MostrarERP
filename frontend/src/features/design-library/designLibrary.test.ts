@@ -39,12 +39,11 @@ describe('design library rules (task D.1)', () => {
     expect(unitTypeSchema.safeParse({ ...ok, shape: 'LShape', arm1DepthMm: '400' }).success).toBe(true)
   })
 
-  it('needs both repeat sizes only when the backdrop repeats, and a web link', () => {
-    const base = { name: 'Arch', tags: '', fit: 'stretch' as const, repeatWidthMm: '', repeatHeightMm: '', source: 'Reference' as const, sourceLink: '', pricing: 'PerPiece' as const, rate: '0', hsnCodeId: '', isActive: true }
+  it('needs both repeat sizes only when the backdrop repeats, ', () => {
+    const base = { name: 'Arch', tags: '', fit: 'stretch' as const, repeatWidthMm: '', repeatHeightMm: '', pricing: 'PerPiece' as const, rate: '0', hsnCodeId: '', isActive: true }
     expect(backdropSchema.safeParse(base).success).toBe(true)
     expect(backdropSchema.safeParse({ ...base, fit: 'repeat' }).success).toBe(false)
     expect(backdropSchema.safeParse({ ...base, fit: 'repeat', repeatWidthMm: '600', repeatHeightMm: '600' }).success).toBe(true)
-    expect(backdropSchema.safeParse({ ...base, sourceLink: 'pinterest.com/pin/1' }).success).toBe(false)
   })
 
   it('takes a charge as an amount or a % up to 100', () => {

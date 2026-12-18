@@ -64,16 +64,15 @@ public sealed record SaveUnitTypeRequest(
     int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false,
     int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1);
 
-/// <param name="Source">"Own" or "Reference".</param>
 /// <param name="Pricing">"PerPiece", "PerSqFt" or "LumpSum".</param>
 /// <param name="InUse">The default backdrop of a theme, so it can only be switched off.</param>
 public sealed record BackdropDto(
-    long Id, string Name, string? Tags, int? RepeatWidthMm, int? RepeatHeightMm, string Source, string? SourceLink,
+    long Id, string Name, string? Tags, int? RepeatWidthMm, int? RepeatHeightMm,
     string Pricing, decimal Rate, bool IsActive, bool InUse, string AddedBy, DateTime AddedAtUtc, int Version, long? HsnCodeId);
 
 /// <summary>Sent as form fields (with the picture as "image" when adding).</summary>
 public sealed record SaveBackdropRequest(
-    string? Name, string? Tags, int? RepeatWidthMm, int? RepeatHeightMm, string? Source, string? SourceLink,
+    string? Name, string? Tags, int? RepeatWidthMm, int? RepeatHeightMm,
     string? Pricing, decimal Rate, bool IsActive, int? Version, long? HsnCodeId = null);
 
 /// <param name="PhotoId">The product's main photo (an attachment), shown on the card and beside the 3D view.</param>
@@ -248,10 +247,6 @@ public sealed class SaveBackdropRequestValidator : AbstractValidator<SaveBackdro
             .InclusiveBetween(1, 100_000).WithMessage("Enter 1 to 1,00,000 mm.");
         RuleFor(x => x.RepeatHeightMm).NotNull().When(x => x.RepeatWidthMm is not null).WithMessage("Enter both repeat sizes, or neither.")
             .InclusiveBetween(1, 100_000).WithMessage("Enter 1 to 1,00,000 mm.");
-        RuleFor(x => x.Source).Must(s => s is "Own" or "Reference").WithMessage("Choose Own design or Reference.");
-        RuleFor(x => x.SourceLink).MaximumLength(Backdrop.LinkMaxLength)
-            .Must(l => string.IsNullOrWhiteSpace(l) || (Uri.TryCreate(l.Trim(), UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)))
-            .WithMessage("Paste a web address starting with https://.");
         RuleFor(x => x.Pricing).Must(p => p is "PerPiece" or "PerSqFt" or "LumpSum").WithMessage("Choose how it is priced.");
         RuleFor(x => x.Rate).InclusiveBetween(0m, Backdrop.MaxRate).Must(r => decimal.Round(r, 2) == r).WithMessage("Enter a rate from 0 with at most two decimals.");
     }

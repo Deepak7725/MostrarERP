@@ -1,7 +1,7 @@
 import { ArmFields, DeckFields, FaceFields, FittingFields } from './FittingFields'
 import { useEffect, useRef, useState } from 'react'
 import { useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form'
-import { Copy, CopyPlus, Pencil, Plus, RotateCcw, RotateCw, Rows3, Trash2 } from 'lucide-react'
+import { ChevronDown, Copy, CopyPlus, Pencil, Plus, RotateCcw, RotateCw, Rows3, Trash2 } from 'lucide-react'
 import { Button, Checkbox, Dialog, Field, Input, NumberInput, Select, useToast, WorkspaceGroupHead } from '../../shared/ui'
 import { mm, tracePlan } from './plan/plan'
 import { LengthField, LengthInput, ShelfField } from '../../shared/length/LengthField'
@@ -14,7 +14,7 @@ import { evenRows, FIRST_ROW_MM, MAX_ROWS, ROW_GAP_MM } from './props/props'
 import { unitFromValues, type Library } from './scene/look'
 import { copyUnit, duplicateUnit } from './duplicateUnit'
 import { WithUnitPreview } from './scene/UnitPreviewBox'
-import { newUnit, numeric, parseShelves, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
+import { fillBlanks, newUnit, numeric, parseShelves, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
 import styles from './SiteDesigns.module.css'
 
 /** Task F.8: Fill wall refuses units narrower than this (a 50 mm "unit" gave 88 units). */
@@ -462,7 +462,15 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
     if (unit && !choices.some(([s]) => s === unit.topShape)) form.setValue(`${p}.topShape`, 'Flat', { shouldDirty: true })
     if (round && Number(unit?.depthMm) !== Number(unit?.widthMm)) form.setValue(`${p}.depthMm`, unit!.widthMm, { shouldDirty: true })
   })
-  const close = () => onClose(before)
+  // Task F.5: name and width up front; the rest is the type's and waits under More options (opened when a box there is wrong).
+  const hiddenError = Object.keys(errors ?? {}).some((k) => k !== 'name' && k !== 'widthMm')
+  const [more, setMore] = useState(false)
+  const type = unitTypes.find((t) => t.id === typeId)
+  const shown = unit && fillBlanks(unit, type) // the 3D shows the type's size while a box is empty
+  const close = () => {
+    form.setValue(p, fillBlanks(form.getValues(p), type), { shouldDirty: true })
+    onClose(before)
+  }
 
   return (
     <Dialog
@@ -475,7 +483,7 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
       footer={<Button type="submit" variant="primary">Done</Button>}
     >
       <WithUnitPreview
-        unit={free ? { ...unitFromValues(unit), fromFloorMm: null } : unitFromValues(unit)} // as fromValues: only wall units hang
+        unit={free ? { ...unitFromValues(shown), fromFloorMm: null } : unitFromValues(shown)} // as fromValues: only wall units hang
         glass={unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front'}
         library={library}
         themeId={themeId ? Number(themeId) : null}
@@ -484,6 +492,12 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
           <Field label="Name" required error={errors?.name?.message}>
             <Input {...form.register(`${p}.name`)} />
           </Field>
+          <LengthField form={form} name={`${p}.widthMm`} label={round ? 'Diameter' : ell ? 'Arm 1 length' : 'Width'} hint={ell ? 'Along the front' : undefined} error={errors?.widthMm?.message} />
+        </div>
+        <details className={styles.moreOptions} open={more || hiddenError} onToggle={(e) => setMore(e.currentTarget.open)}>
+          <summary><ChevronDown className={styles.moreIcon} aria-hidden />More options</summary>
+          <p className={styles.moreHint}>Filled from the unit type. Leave a box empty to use the type's size.</p>
+        <div className={styles.unitGrid}>
           <Field label="Code" hint="Optional" error={errors?.code?.message}>
             <Input {...form.register(`${p}.code`)} />
           </Field>
@@ -492,7 +506,6 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
               {unitTypes.filter((t) => t.isActive || t.id === typeId).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </Select>
           </Field>
-          <LengthField form={form} name={`${p}.widthMm`} label={round ? 'Diameter' : ell ? 'Arm 1 length' : 'Width'} hint={ell ? 'Along the front' : undefined} error={errors?.widthMm?.message} />
           <LengthField form={form} name={`${p}.heightMm`} label="Height" error={errors?.heightMm?.message} />
           {!round && <LengthField form={form} name={`${p}.depthMm`} label={ell ? 'Arm 2 length' : 'Depth'} hint={ell ? 'Front to back' : undefined} error={errors?.depthMm?.message} />}
           <LengthField form={form} name={`${p}.baseHeightMm`} label="Base height" error={errors?.baseHeightMm?.message} />
@@ -562,6 +575,7 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
             />
           )}
         </div>
+        </details>
         <UnitFinishFields form={form} path={path} library={library} />
       </WithUnitPreview>
     </Dialog>

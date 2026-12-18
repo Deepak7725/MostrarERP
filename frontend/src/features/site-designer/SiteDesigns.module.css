@@ -309,6 +309,44 @@
   gap: var(--space-4);
 }
 
+/* Task F.5: the unit box's closed "More options" row; a full-width tap target for tablets. */
+.moreOptions {
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.moreOptions > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.moreOptions > summary::-webkit-details-marker {
+  display: none;
+}
+
+.moreIcon {
+  width: 1.125rem;
+  height: 1.125rem;
+  transition: transform 150ms var(--ease);
+}
+
+.moreOptions[open] .moreIcon {
+  transform: rotate(180deg);
+}
+
+.moreHint {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
 .addUnit {
   display: flex;
   flex-wrap: wrap;

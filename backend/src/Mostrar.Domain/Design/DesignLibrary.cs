@@ -558,14 +558,6 @@ public enum GlassStyle
     AllRound = 3,
 }
 
-public enum BackdropSource
-{
-    Own = 1,
-
-    /// <summary>An idea from Pinterest or elsewhere; watermarked "Design reference" when shared (D.8/D.9).</summary>
-    Reference = 2,
-}
-
 public enum BackdropPricing
 {
     PerPiece = 1,
@@ -578,7 +570,6 @@ public class Backdrop : CompanyEntity
 {
     public const int NameMaxLength = 100;
     public const int TagsMaxLength = 200;
-    public const int LinkMaxLength = 500;
     public const decimal MaxRate = 99_999_999m;
 
     public string Name { get; private set; } = string.Empty;
@@ -594,10 +585,6 @@ public class Backdrop : CompanyEntity
     public int? RepeatWidthMm { get; private set; }
 
     public int? RepeatHeightMm { get; private set; }
-
-    public BackdropSource Source { get; private set; }
-
-    public string? SourceLink { get; private set; }
 
     public BackdropPricing Pricing { get; private set; }
 
@@ -615,12 +602,12 @@ public class Backdrop : CompanyEntity
     {
     }
 
-    public Backdrop(string name, string? tags, int? repeatWidthMm, int? repeatHeightMm, BackdropSource source, string? sourceLink, BackdropPricing pricing, decimal rate)
+    public Backdrop(string name, string? tags, int? repeatWidthMm, int? repeatHeightMm, BackdropPricing pricing, decimal rate)
     {
-        Update(name, tags, repeatWidthMm, repeatHeightMm, source, sourceLink, pricing, rate);
+        Update(name, tags, repeatWidthMm, repeatHeightMm, pricing, rate);
     }
 
-    public void Update(string name, string? tags, int? repeatWidthMm, int? repeatHeightMm, BackdropSource source, string? sourceLink, BackdropPricing pricing, decimal rate)
+    public void Update(string name, string? tags, int? repeatWidthMm, int? repeatHeightMm, BackdropPricing pricing, decimal rate)
     {
         if (repeatWidthMm is null != repeatHeightMm is null)
         {
@@ -633,9 +620,9 @@ public class Backdrop : CompanyEntity
             DesignRules.Mm(repeatHeightMm!.Value, 1, nameof(repeatHeightMm));
         }
 
-        if (!Enum.IsDefined(source) || !Enum.IsDefined(pricing))
+        if (!Enum.IsDefined(pricing))
         {
-            throw new ArgumentException("Choose the source and the pricing method.", nameof(source));
+            throw new ArgumentException("Choose the pricing method.", nameof(pricing));
         }
 
         if (rate < 0m || rate > MaxRate || decimal.Round(rate, 2) != rate)
@@ -643,18 +630,10 @@ public class Backdrop : CompanyEntity
             throw new ArgumentException("Enter a rate from 0 with at most two decimals.", nameof(rate));
         }
 
-        var link = TextRules.Optional(sourceLink, LinkMaxLength);
-        if (link is not null && !(Uri.TryCreate(link, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)))
-        {
-            throw new ArgumentException("Paste a web address starting with https://.", nameof(sourceLink));
-        }
-
         Name = TextRules.Required(name, NameMaxLength, nameof(name));
         Tags = TextRules.Optional(tags, TagsMaxLength);
         RepeatWidthMm = repeatWidthMm;
         RepeatHeightMm = repeatHeightMm;
-        Source = source;
-        SourceLink = link;
         Pricing = pricing;
         Rate = rate;
     }

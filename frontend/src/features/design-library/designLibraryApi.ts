@@ -11,7 +11,6 @@ import type { TopShape } from '../site-designer/siteDesignsApi'
 export type Material = 'Velvet' | 'Suede' | 'Leatherette' | 'Metal' | 'Acrylic' | 'Glass' | 'Wood' | 'Paint' | 'Marble' | 'Fabric' | 'Other'
 export type Surface = 'Prop' | 'Backdrop' | 'Board' | 'Cabinet' | 'Wall' | 'Floor' | 'Ceiling'
 export type ThemeSlot = 'PropBody' | 'PropMetal' | 'BackPanel' | 'Board' | 'Cabinet' | 'Shelf' | 'Pillar' | 'GlassTint' | 'Wall' | 'Floor' | 'Ceiling'
-export type BackdropSource = 'Own' | 'Reference'
 /** Where a unit type's glass goes in 3D (task D.4). */
 export type GlassStyle = 'None' | 'Front' | 'Box' | 'AllRound'
 export const GLASS_LABELS: Record<GlassStyle, string> = { Front: 'Front', Box: 'Box on top', AllRound: 'All round', None: 'No glass' }
@@ -104,8 +103,6 @@ export interface Backdrop {
   tags: string | null
   repeatWidthMm: number | null
   repeatHeightMm: number | null
-  source: BackdropSource
-  sourceLink: string | null
   pricing: BackdropPricing
   rate: number
   /** Task F.9: brought onto design quotation lines. */
@@ -242,8 +239,6 @@ export type BackdropInput = {
   tags: string | null
   repeatWidthMm: number | null
   repeatHeightMm: number | null
-  source: BackdropSource
-  sourceLink: string | null
   pricing: BackdropPricing
   rate: number
   hsnCodeId: number | null

@@ -48,7 +48,7 @@ internal sealed class SharedDesigns(AppDbContext db, IClock clock, IServiceScope
                 d.ThemeId, d.FloorColourId, d.CeilingColourId, d.WallColourId, d.WallThicknessMm,
                 d.Walls, d.FreeUnits, lib.UnitTypes, lib.Colours, themes,
                 [.. lib.Backdrops.Where(b => backdropIds.Contains(b.Id))
-                    .Select(b => new SharedBackdropDto(b.Id, b.Name, b.RepeatWidthMm, b.RepeatHeightMm, b.Source, b.IsActive, b.Version))],
+                    .Select(b => new SharedBackdropDto(b.Id, b.Name, b.RepeatWidthMm, b.RepeatHeightMm, b.IsActive, b.Version))],
                 [.. lib.Props.Where(p => propIds.Contains(p.Id))],
                 lib.Walk.EyeHeightMm,
                 d.FloorTileMm, d.FloorBorderMm, d.FloorInlayMm, d.FloorAccentColourId);

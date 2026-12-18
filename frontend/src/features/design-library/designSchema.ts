@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { BASE_SHAPES, MAX_BASE_HEIGHT_MM, MAX_BASE_MM, MAX_STEP_MM, MAX_TIERS, MIN_BASE_HEIGHT_MM, MIN_BASE_MM, MIN_STEP_MM, TOP_TOO_SMALL, topFits } from '../site-designer/scene/bases'
 import { TOP_SHAPES } from '../site-designer/siteDesignsApi'
 import { MAX_PADS, MAX_TRAY_HEIGHT_MM, MAX_TRAY_MM, MIN_TRAY_HEIGHT_MM, MIN_TRAY_MM, PAD_TYPES } from '../site-designer/scene/trays'
-import { MATERIALS, parseShelves, SURFACES, THEME_SLOTS, type BackdropPricing, type BackdropSource, type Material, type Surface, type ThemeSlot } from './designLibraryApi'
+import { MATERIALS, parseShelves, SURFACES, THEME_SLOTS, type BackdropPricing, type Material, type Surface, type ThemeSlot } from './designLibraryApi'
 import { ARM_TOO_DEEP, CORNER_SIDES, MAX_ARM_MM, MIN_ARM_MM, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS, MAX_NICHES, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE } from '../site-designer/scene/geometry'
 
 // Form rules of the Design library (task D.1). The server checks the same rules again.
@@ -95,8 +95,6 @@ export const backdropSchema = z
     fit: z.enum(['stretch', 'repeat']),
     repeatWidthMm: z.string().trim(),
     repeatHeightMm: z.string().trim(),
-    source: z.enum(['Own', 'Reference'] as [BackdropSource, BackdropSource]),
-    sourceLink: z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\/\S+$/i.test(v), 'Paste a web address starting with https://.'),
     pricing: z.enum(['PerPiece', 'PerSqFt', 'LumpSum'] as [BackdropPricing, ...BackdropPricing[]]),
     rate: money,
     hsnCodeId: z.string(),

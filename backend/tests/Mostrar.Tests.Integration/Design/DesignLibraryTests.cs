@@ -86,11 +86,10 @@ public class DesignLibraryTests(DatabasesFixture databases)
             "Teal & gold", new Dictionary<string, long?> { ["PropBody"] = teal.Id, ["PropMetal"] = gold.Id }, null, true, theme.Version)));
         Assert.Equal(("Teal & gold", 2), (renamed.Name, renamed.Picks.Count));
 
-        // The Salesperson adds a Pinterest backdrop: marked Reference, with the link and who added it.
+        // The Salesperson adds a backdrop picture, with who added it.
         var backdrop = await ReadAsync<BackdropDto>(await sales.PostAsync(Uri("/api/design/backdrops"), BackdropForm(
-            "Arch, gold line", "Reference", "https://www.pinterest.com/pin/123/", "PerSqFt", "450.50", [.. PngHead, 1, 2, 3])));
-        Assert.Equal(("Reference", "PerSqFt", 450.50m), (backdrop.Source, backdrop.Pricing, backdrop.Rate));
-        Assert.Equal("https://www.pinterest.com/pin/123/", backdrop.SourceLink);
+            "Arch, gold line", "PerSqFt", "450.50", [.. PngHead, 1, 2, 3])));
+        Assert.Equal(("PerSqFt", 450.50m), (backdrop.Pricing, backdrop.Rate));
         Assert.Equal(s.Company.Salesperson.FullName, backdrop.AddedBy);
         using (var image = await sales.GetAsync(Uri($"/api/design/backdrops/{backdrop.Id}/image")))
         {
@@ -98,7 +97,7 @@ public class DesignLibraryTests(DatabasesFixture databases)
         }
 
         // A PDF is not a backdrop; the Salesperson cannot change or delete backdrops (Owner only).
-        await ExpectFieldErrorAsync(sales.PostAsync(Uri("/api/design/backdrops"), BackdropForm("Doc", "Own", null, "LumpSum", "0", [.. "%PDF-1.4"u8.ToArray(), 1, 2])), "image");
+        await ExpectFieldErrorAsync(sales.PostAsync(Uri("/api/design/backdrops"), BackdropForm("Doc", "LumpSum", "0", [.. "%PDF-1.4"u8.ToArray(), 1, 2])), "image");
         Assert.Equal(HttpStatusCode.Forbidden, (await sales.DeleteAsync(Uri($"/api/design/backdrops/{backdrop.Id}"))).StatusCode);
 
         // Props: a size without H × L × D cannot be a prop; one with all three can, as a photo card.
@@ -161,21 +160,15 @@ public class DesignLibraryTests(DatabasesFixture databases)
         return file;
     }
 
-    private static MultipartFormDataContent BackdropForm(string name, string source, string? link, string pricing, string rate, byte[] image)
+    private static MultipartFormDataContent BackdropForm(string name, string pricing, string rate, byte[] image)
     {
         var form = new MultipartFormDataContent
         {
             { new StringContent(name), "name" },
-            { new StringContent(source), "source" },
             { new StringContent(pricing), "pricing" },
             { new StringContent(rate), "rate" },
             { new StringContent("true"), "isActive" },
         };
-        if (link is not null)
-        {
-            form.Add(new StringContent(link), "sourceLink");
-        }
-
         var file = new ByteArrayContent(image);
         file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         form.Add(file, "image", "backdrop.png");

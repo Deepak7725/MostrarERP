@@ -10,7 +10,7 @@ import styles from './SharedDesignPage.module.css'
 
 /**
  * The customer's 3D view (task D.9, decided 27 Nov 2026): opened from the WhatsApp or email link without signing in.
- * 3D and Walk only, view only, no prices; Reference backdrops carry "Design reference". The link follows its quotation:
+ * 3D and Walk only, view only, no prices. The link follows its quotation:
  * after Valid till, or once the quotation is revised, the page shows the server's message instead.
  */
 export function SharedDesignPage() {

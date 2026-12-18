@@ -41,6 +41,7 @@ All sizes are in **millimetres**. Go round the shop in one direction (clockwise)
 
 - **Units** tab: place wall showcases, counters and islands on each wall from the unit types in the Design library. Each has a size, shelves, cabinet and pillar colours, glass and a shape (flat, round arch, shallow arch, rounded rectangle, pill, circle or hexagon on wall units). A wall unit can hang **on the wall** at a height **from the floor**, with nothing under it, for rows of boxes or niches above a counter. Tick **Top spotlight** on a niche or wall showcase for a lamp in the top of the opening that lights the props from above (lamp, pool of light on the back panel and a faint cone in 3D and Walk). Add a unit with **one tap**: big buttons for Mostrar's main types (**Shelf showcase**, **Dikko board showcase**, **Niches**, **High tower** under each wall; **Front counter**, **Drawer unit**, **High tower** under Free-standing), already at the usual sizes. A **Drawer unit** goes straight behind the last front counter. A Dikko board has thin rails across the back (**Dikko rails every**, 50 mm to start); a Niches unit is one panel with **2 × 2 openings**, each with glass and a spotlight (change **Openings across / down**). To save time: **Duplicate** copies a unit into the next free space on its wall, **Copy units from** copies another wall's units onto this one, and tapping a unit on the plan opens it; the wall you are working on is highlighted in gold.
 - **Copy a unit in one tap:** tap it on the 2D plan, then **Duplicate**. The copy goes next to it (same type and sizes); tap Duplicate again for a row. **Undo** on the message takes it back. **Edit** beside it opens its box.
+- A unit box asks only for the **name** and **width**; the other sizes come from the unit type and sit under **More options** (closed). Leave a box there empty to use the type's size.
 - Each unit box (and each unit type in the Design library) shows a **live 3D picture** of the unit, so the customer sees the shape before it is placed.
 
 ![Live 3D picture in the unit box](../images/site-designs-35-unit-preview.jpg)
@@ -89,7 +90,7 @@ Once a design is quoted it is locked. When the customer wants a change, click **
 ## Rules to remember
 
 - Sizes are whole millimetres. Measure twice: the workshop builds from these numbers.
-- Only the Owner (or a role with the Design library rights) adds colours, unit types and props. A Salesperson can add **backdrops** (customer pictures).
+- Only the Owner (or a role with the Design library rights) adds colours, unit types and props. A Salesperson can add **backdrops** (pictures uploaded from the device).
 - A salesperson sees only their own designs.
 
 ## Common mistakes

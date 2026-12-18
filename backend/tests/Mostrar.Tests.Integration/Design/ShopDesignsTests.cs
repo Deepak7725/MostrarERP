@@ -681,7 +681,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
             var necklace = await db.MasterItems.IgnoreQueryFilters().SingleAsync(m => m.CompanyId == company.CompanyId && m.List == MasterList.PropType && m.Name == "Necklace");
             var prop = new DesignProp(bust.Id, necklace.Id, 24);
             var other = new DesignProp(small.Id, necklace.Id, null);
-            var backdrop = new Backdrop("Fluted beige", null, null, null, BackdropSource.Own, null, BackdropPricing.PerSqFt, 150m);
+            var backdrop = new Backdrop("Fluted beige", null, null, null, BackdropPricing.PerSqFt, 150m);
             SetCompany(prop, company.CompanyId);
             SetCompany(other, company.CompanyId);
             SetCompany(backdrop, company.CompanyId);
@@ -920,7 +920,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         await using (var db = await databases.CreateContextAsync(provider))
         {
             MasterSeeder.AddStartingItems(db, company.CompanyId);
-            var backdrop = new Backdrop("Marble print", null, null, null, BackdropSource.Own, null, BackdropPricing.PerPiece, 500m);
+            var backdrop = new Backdrop("Marble print", null, null, null, BackdropPricing.PerPiece, 500m);
             SetCompany(backdrop, company.CompanyId);
             db.Backdrops.Add(backdrop);
             var rate = new TaxRate(company.CompanyId, 18m, 1, true);
@@ -1196,8 +1196,8 @@ public class ShopDesignsTests(DatabasesFixture databases)
         await using var api = await StartApiAsync(provider);
         using var sales = await SignInAsync(api, company.Salesperson);
         using var anyone = api.CreateClient();
-        var used = await AddBackdropAsync(sales, "Arch, gold line", "Reference");
-        var unused = await AddBackdropAsync(sales, "Fluted beige", "Own");
+        var used = await AddBackdropAsync(sales, "Arch, gold line");
+        var unused = await AddBackdropAsync(sales, "Fluted beige");
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
         var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
@@ -1232,10 +1232,9 @@ public class ShopDesignsTests(DatabasesFixture databases)
             Assert.DoesNotContain("rate", json, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("1234", json, StringComparison.Ordinal);
             Assert.DoesNotContain("10% off", json, StringComparison.Ordinal);
-            Assert.DoesNotContain("pinterest", json, StringComparison.OrdinalIgnoreCase);
             var shared = (await opened.Content.ReadFromJsonAsync<SharedDesignDto>())!;
             Assert.Equal(("CMR Jewellery", "First floor", "A", quote.ValidTill), (shared.PartyName, shared.FloorName, shared.Revision, shared.ValidTill));
-            Assert.Equal([(used.Id, "Reference")], shared.Backdrops.Select(b => (b.Id, b.Source)));
+            Assert.Equal([used.Id], shared.Backdrops.Select(b => b.Id));
             Assert.Equal([propId], shared.Props.Select(p => p.Id));
             Assert.Equal(18, shared.Walls[0].Units[0].Placements[0].Quantity);
         }
@@ -1269,21 +1268,15 @@ public class ShopDesignsTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(Uri($"/{DesignLinks.PublicPath}{new string('x', 43)}"))).StatusCode);
     }
 
-    private static async Task<BackdropDto> AddBackdropAsync(HttpClient client, string name, string source)
+    private static async Task<BackdropDto> AddBackdropAsync(HttpClient client, string name)
     {
         using var form = new MultipartFormDataContent
         {
             { new StringContent(name), "name" },
-            { new StringContent(source), "source" },
             { new StringContent("PerPiece"), "pricing" },
             { new StringContent("2500"), "rate" },
             { new StringContent("true"), "isActive" },
         };
-        if (source == "Reference")
-        {
-            form.Add(new StringContent("https://www.pinterest.com/pin/123/"), "sourceLink");
-        }
-
         var png = new ByteArrayContent(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
         png.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
         form.Add(png, "image", "backdrop.png");

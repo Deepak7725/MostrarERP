@@ -686,13 +686,6 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<int?>("RepeatWidthMm")
                         .HasColumnType("int");
 
-                    b.Property<int>("Source")
-                        .HasColumnType("int");
-
-                    b.Property<string>("SourceLink")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
                     b.Property<string>("Tags")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");

@@ -53,7 +53,6 @@ internal sealed class BackdropConfiguration : IEntityTypeConfiguration<Backdrop>
     {
         builder.Property(x => x.Name).HasMaxLength(Backdrop.NameMaxLength).IsRequired();
         builder.Property(x => x.Tags).HasMaxLength(Backdrop.TagsMaxLength);
-        builder.Property(x => x.SourceLink).HasMaxLength(Backdrop.LinkMaxLength);
         builder.Property(x => x.ImageKey).HasMaxLength(Domain.Records.Attachment.StorageKeyMaxLength).IsRequired();
         builder.Property(x => x.ImageType).HasMaxLength(30).IsRequired();
         builder.Property(x => x.Rate).HasPrecision(18, 2);

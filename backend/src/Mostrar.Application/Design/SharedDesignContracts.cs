@@ -5,11 +5,10 @@ namespace Mostrar.Application.Design;
 // Share from the shop (task D.9, docs/06 §3 step 9 and §6). Decided 27 Nov 2026 with the owner: the quotation's own Send on
 // WhatsApp / Email box adds the design sheet and the 3D view links below the template text when the quotation was made from
 // a design. Both links use the quotation's link key, so they open, expire and say "replaced" exactly like the quotation PDF
-// link, and show the design revision on that quotation. The 3D page has 3D and Walk only, no prices and no editing;
-// Reference backdrops carry a "Design reference" mark there.
+// link, and show the design revision on that quotation. The 3D page has 3D and Walk only, no prices and no editing.
 
-/// <summary>A backdrop as the customer's 3D page needs it (no price, no source link).</summary>
-public sealed record SharedBackdropDto(long Id, string Name, int? RepeatWidthMm, int? RepeatHeightMm, string Source, bool IsActive, int Version);
+/// <summary>A backdrop as the customer's 3D page needs it (no price).</summary>
+public sealed record SharedBackdropDto(long Id, string Name, int? RepeatWidthMm, int? RepeatHeightMm, bool IsActive, int Version);
 
 /// <summary>Everything the customer's 3D page draws. Only the theme, backdrops and props this design uses are listed.</summary>
 /// <param name="Logo">The company logo as a data address, or null.</param>

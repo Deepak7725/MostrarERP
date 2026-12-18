@@ -686,13 +686,6 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int?>("RepeatWidthMm")
                         .HasColumnType("integer");
 
-                    b.Property<int>("Source")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("SourceLink")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
                     b.Property<string>("Tags")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");

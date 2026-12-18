@@ -278,7 +278,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         ArgumentNullException.ThrowIfNull(request);
         var backdrop = DomainRules.Apply(() => new Backdrop(
             request.Name!, request.Tags, request.RepeatWidthMm, request.RepeatHeightMm,
-            Enum.Parse<BackdropSource>(request.Source!), request.SourceLink, Enum.Parse<BackdropPricing>(request.Pricing!), request.Rate));
+            Enum.Parse<BackdropPricing>(request.Pricing!), request.Rate));
         backdrop.SetActive(request.IsActive);
         backdrop.SetHsn(await CheckHsnAsync(request.HsnCodeId, null, cancellationToken).ConfigureAwait(false));
         var key = await SaveImageAsync(backdrop, length, image, cancellationToken).ConfigureAwait(false);
@@ -294,7 +294,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         Concurrency.Expect(db, backdrop, request.Version);
         DomainRules.Apply(() => backdrop.Update(
             request.Name!, request.Tags, request.RepeatWidthMm, request.RepeatHeightMm,
-            Enum.Parse<BackdropSource>(request.Source!), request.SourceLink, Enum.Parse<BackdropPricing>(request.Pricing!), request.Rate));
+            Enum.Parse<BackdropPricing>(request.Pricing!), request.Rate));
         backdrop.SetActive(request.IsActive);
         backdrop.SetHsn(await CheckHsnAsync(request.HsnCodeId, backdrop.HsnCodeId, cancellationToken).ConfigureAwait(false));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -681,7 +681,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
     }
 
     private static BackdropDto ToDto(Backdrop b, bool inUse, Dictionary<long, string> names) => new(
-        b.Id, b.Name, b.Tags, b.RepeatWidthMm, b.RepeatHeightMm, b.Source.ToString(), b.SourceLink, b.Pricing.ToString(), b.Rate,
+        b.Id, b.Name, b.Tags, b.RepeatWidthMm, b.RepeatHeightMm, b.Pricing.ToString(), b.Rate,
         b.IsActive, inUse, b.CreatedById is { } by ? names.GetValueOrDefault(by, "Someone") : "System", b.CreatedAtUtc, b.Version, b.HsnCodeId);
 
     private static BaseTypeDto ToDto(BaseType b) => new(

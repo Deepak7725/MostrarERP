@@ -984,9 +984,9 @@ For a **counter** type (glass *Box on top* or *All round*) the **Shape** box off
 ![The unit type box on a phone, dark mode: picture on top](images/design-library-unit-preview-phone.jpg)
 
 ### Backdrops
-Pictures for the back of a unit. To use an idea from **Pinterest**: save the picture to your phone or computer, then **Add backdrop**, choose the picture, mark it **Reference (Pinterest)** and paste the Pinterest page link. The app never searches Pinterest itself. Reference pictures will be marked "Design reference" on shared links and PDFs, so it is clear they are ideas and not Mostrar's own work.
+Pictures for the back of a unit. **Add backdrop**, choose the picture from your phone or computer, give it a name and say how it sits on the unit and how it is priced.
 
-![Adding a Pinterest backdrop](images/design-3-backdrop.jpg)
+![Adding a backdrop](images/design-3-backdrop.jpg)
 
 - **On the unit**: stretch the picture to the unit, or repeat it every W × H mm.
 - **Priced**: per piece, per sq ft or lump sum, with a default rate (0 = price it on the quotation).
@@ -1201,7 +1201,12 @@ Every other type is **switched off**: it is hidden from the buttons and the unit
 ![Copy units from](images/site-designs-42-copy-units-from.jpg)
 
 ![The buttons on a phone, dark mode](images/site-designs-43-units-phone-dark.jpg)
-- The **pencil** opens a unit: name, code, type, width, height, depth, base height, glass height (0 = no glass), shelf heights (from the top of the base, for example *400, 800*), mm from the left end of the wall, pillar after it, and **boards** (how many and their size, for example 2 boards of 572 × 559 mm). The starting sizes come from the unit type in the Design library. The bin removes the unit (the message that follows has **Undo**, which puts it back in its place). Enter in the unit box is the same as **Done**.
+- The **pencil** opens a unit. The box shows only **Name** and **Width** at the top: type those two and tap **Done**, and the unit is ready. Everything else is already filled from the unit type in the Design library and waits under **More options** (closed; tap it to open): code, type, height, depth, base height, glass height (0 = no glass), shelf heights (from the top of the base, for example *400, 800*), mm from the left end of the wall, pillar after it, **boards** (how many and their size, for example 2 boards of 572 × 559 mm) and the rest. A box you leave **empty** there takes the unit type's size when you tap **Done** (the 3D picture shows that size meanwhile). If a box under More options has a mistake, More options opens by itself so you can see it.
+
+![The simple unit box: name and width, More options closed](images/site-designs-61-simple-unit-box.jpg)
+
+![More options open, on a phone in dark mode](images/site-designs-62-more-options-phone-dark.jpg)
+ The bin removes the unit (the message that follows has **Undo**, which puts it back in its place). Enter in the unit box is the same as **Done**.
 - The unit box shows a **live 3D picture** of the unit beside the fields (above them on a phone). It changes as you type sizes, shelves or the shape, or pick colours and a backdrop, and uses the design's theme. Drag to turn it.
 
 ![Live 3D picture in the unit box](images/site-designs-35-unit-preview.jpg)
@@ -1601,10 +1606,9 @@ Make the quotation from the design (**Make quotation**), then use the quotation'
 ![The Send box with the design links](images/site-designs-24-share-box.jpg)
 
 - The customer taps the 3D link and the shop opens on their phone, tablet or computer **without signing in**. They can turn it around (**3D**) and walk through it (**Walk**), and use **Full screen**. They cannot change anything, and **no prices** are shown.
-- Backdrops added as **Reference (Pinterest)** carry the words **Design reference** across the picture, so the customer knows they are ideas, not Mostrar's finished work. Own designs are shown plain.
 - The page shows the design revision on the quotation, and says how long the link works: until the quotation's **Valid till** day. After that, or once the quotation is **revised**, the page shows a short note instead (send the new version's links).
 - The design sheet link opens the same A4 design sheet as **Print → Design sheet**.
-- Snapshots on the design sheet are as they were taken, without the Design reference mark.
+- Snapshots on the design sheet are as they were taken.
 
 ![The 3D link on a phone](images/site-designs-23-shared-3d.jpg)
 

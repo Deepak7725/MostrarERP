@@ -266,6 +266,16 @@ const newUnitShaped = (type: UnitTypeOption, code: string, place: Partial<Pick<U
   ...place,
 })
 
+/** Task F.5: number boxes left empty in the unit box take the unit type's value. Width and position stay the person's (their errors show). */
+export function fillBlanks(unit: UnitValues, type: UnitTypeOption | undefined): UnitValues {
+  if (!type) return unit
+  const fresh = newUnitShaped(type, unit.code, {}, unit.topShape) as Record<string, unknown>
+  const own = new Set(['widthMm', 'fromLeftMm', 'xMm', 'yMm', 'rotationDegrees'])
+  const blank = (v: unknown) => v === null || v === undefined || (typeof v === 'number' && Number.isNaN(v))
+  const filled = Object.entries(unit).map(([k, v]) => [k, !own.has(k) && blank(v) && typeof fresh[k] === 'number' ? fresh[k] : v])
+  return Object.fromEntries(filled) as UnitValues
+}
+
 const unitValues = (u: ShopUnit): UnitValues => ({ ...u, code: u.code ?? '', shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, bases: (u.bases ?? []).map((b) => ({ ...b, baseTypeId: b.baseTypeId ?? null, rate: b.rate ?? 0 })),
   trays: (u.trays ?? []).map((t) => ({ ...t, trayTypeId: t.trayTypeId ?? null, rate: t.rate ?? 0 })) })
 

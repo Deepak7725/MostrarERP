@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { LengthField, LengthUnitSelect } from '../../shared/length/LengthField'
 import { formatSize, useLengthUnit } from '../../shared/length/lengthUnit'
-import { Badge, Button, Checkbox, ChoiceChips, Field, Input, MoneyInput, Notice, SearchInput, Select, Skeleton, State, Toolbar, useToast } from '../../shared/ui'
+import { Badge, Button, Checkbox, ChoiceChips, Field, Input, MoneyInput, SearchInput, Select, Skeleton, State, Toolbar, useToast } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { shrink } from '../catalogue/shrinkPhoto'
@@ -24,8 +24,8 @@ import styles from './DesignLibrary.module.css'
 const MAX_SIDE = 2048
 
 /**
- * Backdrops (docs/06 §5.3): pictures for the back of a unit. Salespeople may add them (saved from Pinterest and marked
- * Reference); only the Owner changes or deletes them. The app never searches Pinterest itself.
+ * Backdrops (docs/06 §5.3): pictures for the back of a unit, uploaded from the device. Salespeople may add them;
+ * only the Owner changes or deletes them.
  */
 export function BackdropsTab({ library }: { library: DesignLibrary | undefined }) {
   const unit = useLengthUnit()
@@ -34,34 +34,28 @@ export function BackdropsTab({ library }: { library: DesignLibrary | undefined }
   const queryClient = useQueryClient()
   const toast = useToast()
   const [search, setSearch] = useState('')
-  const [source, setSource] = useState('')
   const [editing, setEditing] = useState<Backdrop | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Backdrop | null>(null)
   const q = search.trim().toLowerCase()
   const rows = (library?.backdrops ?? []).filter(
-    (b) => (!source || b.source === source) && (!q || `${b.name} ${b.tags ?? ''}`.toLowerCase().includes(q)),
+    (b) => (!q || `${b.name} ${b.tags ?? ''}`.toLowerCase().includes(q)),
   )
 
   return (
     <LibraryCard
       title="Backdrops"
-      description="Pictures for the back of a unit. Save a Pinterest idea to your device, upload it here and mark it Reference: shared links and PDFs will say “Design reference”."
+      description="Pictures for the back of a unit. Upload them from your device."
       action={canAdd && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add backdrop</Button>}
       toolbar={
         <Toolbar>
           <SearchInput label="Search backdrops" placeholder="Name or tag" value={search} onChange={setSearch} />
-          <Select aria-label="Source" value={source} onChange={(ev) => setSource(ev.target.value)}>
-            <option value="">All sources</option>
-            <option value="Own">Own design</option>
-            <option value="Reference">Reference</option>
-          </Select>
         </Toolbar>
       }
     >
       {!library ? (
         <Skeleton />
       ) : rows.length === 0 ? (
-        <State title={q || source ? 'No backdrop matches' : 'No backdrops yet'} description={canAdd && !q ? 'Add the first backdrop picture.' : undefined} />
+        <State title={q ? 'No backdrop matches' : 'No backdrops yet'} description={canAdd && !q ? 'Add the first backdrop picture.' : undefined} />
       ) : (
         <ul className={styles.cards}>
           {rows.map((b) => (
@@ -72,7 +66,6 @@ export function BackdropsTab({ library }: { library: DesignLibrary | undefined }
               <div className={styles.cardBody}>
                 <h3 className={styles.cardTitle}>{b.name}</h3>
                 <span className={styles.badges}>
-                  <Badge variant={b.source === 'Reference' ? 'warn' : 'gold'}>{b.source === 'Reference' ? 'Reference' : 'Own design'}</Badge>
                   {!b.isActive && <Badge variant="neutral">Off</Badge>}
                 </span>
                 <span className={styles.meta}>
@@ -127,8 +120,6 @@ function BackdropDialog({ backdrop, library, onClose }: { backdrop: Backdrop | n
       fit: backdrop?.repeatWidthMm ? 'repeat' : 'stretch',
       repeatWidthMm: backdrop?.repeatWidthMm ? String(backdrop.repeatWidthMm) : '',
       repeatHeightMm: backdrop?.repeatHeightMm ? String(backdrop.repeatHeightMm) : '',
-      source: backdrop?.source ?? 'Reference',
-      sourceLink: backdrop?.sourceLink ?? '',
       pricing: backdrop?.pricing ?? 'PerPiece',
       rate: String(backdrop?.rate ?? '0'),
       hsnCodeId: backdrop?.hsnCodeId ? String(backdrop.hsnCodeId) : '',
@@ -136,7 +127,7 @@ function BackdropDialog({ backdrop, library, onClose }: { backdrop: Backdrop | n
     },
   })
   const e = form.formState.errors
-  const [fit, source] = useWatch({ control: form.control, name: ['fit', 'source'] })
+  const fit = useWatch({ control: form.control, name: 'fit' })
 
   const previewUrl = useMemo(() => (image ? URL.createObjectURL(image) : null), [image])
   useEffect(() => () => {
@@ -166,8 +157,6 @@ function BackdropDialog({ backdrop, library, onClose }: { backdrop: Backdrop | n
       tags: v.tags.trim() || null,
       repeatWidthMm: v.fit === 'repeat' ? Number(v.repeatWidthMm) : null,
       repeatHeightMm: v.fit === 'repeat' ? Number(v.repeatHeightMm) : null,
-      source: v.source,
-      sourceLink: v.sourceLink.trim() || null,
       pricing: v.pricing,
       rate: Number(v.rate),
       hsnCodeId: v.hsnCodeId ? Number(v.hsnCodeId) : null,
@@ -229,18 +218,6 @@ function BackdropDialog({ backdrop, library, onClose }: { backdrop: Backdrop | n
           <Input maxLength={200} placeholder="arch, gold, beige" {...form.register('tags')} />
         </Field>
       </div>
-      <Field label="Source">
-        <ChoiceChips
-          aria-label="Source"
-          value={source}
-          onChange={(s) => form.setValue('source', s, { shouldDirty: true })}
-          options={[{ value: 'Reference', label: 'Reference (Pinterest)' }, { value: 'Own', label: 'Own design' }]}
-        />
-      </Field>
-      {source === 'Reference' && <Notice tone="info">Reference pictures are ideas, not Mostrar's own work. Shared links and PDFs will mark them “Design reference”.</Notice>}
-      <Field label="Source link" hint="Optional: the Pinterest page the idea came from." error={e.sourceLink?.message}>
-        <Input inputMode="url" placeholder="https://www.pinterest.com/pin/…" {...form.register('sourceLink')} />
-      </Field>
       <Field label="On the unit">
         <ChoiceChips
           aria-label="On the unit"

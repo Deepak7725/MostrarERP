@@ -13,7 +13,6 @@ import {
   type Arch, type Placed, type SceneUnitShape, type UnitPart, type UnitSpot,
 } from './geometry'
 import { makeLook, type Library, type Look, type Paint, type SceneBackdrop, type SceneFiles, type SceneShop, type SceneUnit } from './look'
-import { markReference } from './watermark'
 import { baseOutline, baseTiers, type BaseTier, type SceneBase } from './bases'
 import { trayBoxes, trayPlaces, type SceneTray, type TrayBox } from './trays'
 import { PropInstances } from './PropInstances'
@@ -728,17 +727,13 @@ function useSlabs(u: SceneUnitShape, glass: GlassStyle) {
 /** A backdrop picture as the back panel's material: stretched to the panel, or repeated every W × H mm. Null until loaded or if it fails. */
 function useBackdrop(backdrop: SceneBackdrop | null, files: SceneFiles, panelWidthMm: number, panelHeightMm: number) {
   const url = backdrop ? files.backdrop(backdrop) : null
-  const mark = files.markReferences && backdrop?.source === 'Reference'
   const [texture, setTexture] = useState<{ url: string; tex: Texture } | null>(null)
   useEffect(() => {
     if (!url) return
     let alive = true
     let loaded: Texture | null = null
     new TextureLoader().setCrossOrigin('use-credentials').load(url, (picture) => {
-      // Shared links (task D.9): Reference backdrops carry "Design reference" across the picture.
-      const marked = mark ? markReference(picture.image as HTMLImageElement) : null
-      const tex = marked ? new CanvasTexture(marked) : picture
-      if (marked) picture.dispose()
+      const tex = picture
       loaded = tex
       tex.colorSpace = SRGBColorSpace
       if (alive) setTexture({ url, tex })
@@ -748,7 +743,7 @@ function useBackdrop(backdrop: SceneBackdrop | null, files: SceneFiles, panelWid
       alive = false
       loaded?.dispose()
     }
-  }, [url, mark])
+  }, [url])
 
   const [rw, rh] = [backdrop?.repeatWidthMm ?? null, backdrop?.repeatHeightMm ?? null]
   const made = useMemo(() => {

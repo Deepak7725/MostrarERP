@@ -39,17 +39,15 @@ const SLOT: Record<ScenePart, ThemeSlot> = {
 }
 
 /** What the scene needs of a backdrop (the customer's link sends no price, task D.9). */
-export type SceneBackdrop = Pick<Backdrop, 'id' | 'name' | 'version' | 'repeatWidthMm' | 'repeatHeightMm' | 'source' | 'isActive'>
+export type SceneBackdrop = Pick<Backdrop, 'id' | 'name' | 'version' | 'repeatWidthMm' | 'repeatHeightMm' | 'isActive'>
 
 /** Where the scene loads pictures and models from: the library's own addresses, or the customer's link (task D.9). */
 export interface SceneFiles {
   backdrop: (b: SceneBackdrop) => string
   model: (p: DesignProp) => string
-  /** Print "Design reference" across Reference (Pinterest) backdrops: on for shared links. */
-  markReferences: boolean
 }
 
-const LIBRARY_FILES: SceneFiles = { backdrop: backdropImageUrl, model: modelUrl, markReferences: false }
+const LIBRARY_FILES: SceneFiles = { backdrop: backdropImageUrl, model: modelUrl }
 
 export interface Library {
   colours: PaletteColour[]

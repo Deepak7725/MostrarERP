@@ -534,7 +534,7 @@ Rules in short:
 - Every colour comes from the shared **colour and material palette**; there is no free colour picking.
 - Props are 3D models (`.glb`) from Mostrar's Blender files, one per size (docs/06 §5.2; the prop builder was dropped on 26 Nov 2026).
 - Backdrops are priced per piece, per sq ft or lump sum, and can be edited on the quotation line.
-- Pinterest images are uploaded by hand as **Reference** backdrops and watermarked in shared output. The app never scrapes Pinterest.
+- Backdrops are pictures uploaded by hand (no Reference/Own choice and no source link since 18 Dec 2026). The app never scrapes Pinterest.
 - A design change after quoting asks to **Update quotation** (a new quotation version).
 - The shared 3D link is view-only, shows no prices, and expires.
 
