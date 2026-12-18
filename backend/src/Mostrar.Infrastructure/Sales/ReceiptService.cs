@@ -245,6 +245,12 @@ internal sealed class ReceiptService(
             receipt.SetNumber(await numbering.NextAsync(DocumentType.Receipt, order.BranchId, cancellationToken).ConfigureAwait(false));
             activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Receipt {receipt.Number}: ₹{Money(receipt.Amount)} received by {mode}.");
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            if (await SetAgainstRaisedInvoicesAsync(receipt, mode, cancellationToken).ConfigureAwait(false))
+            {
+                await OrderProgress.FollowAsync(db, activity, order.Id, "money", cancellationToken).ConfigureAwait(false);
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
 
@@ -326,6 +332,36 @@ internal sealed class ReceiptService(
         }
 
         return await GetAsync(receipt.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Task F.9: money taken on an order whose invoice is already raised goes against that invoice's balance (oldest first) as an
+    /// advance, the same way advances are used when an invoice is raised; any rest stays free for the next invoice.
+    /// </summary>
+    private async Task<bool> SetAgainstRaisedInvoicesAsync(Receipt receipt, string mode, CancellationToken cancellationToken)
+    {
+        var open = (await db.Invoices.Where(i => i.SalesOrderId == receipt.SalesOrderId
+                && (i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid)).OrderBy(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .Where(i => i.Balance > 0).ToList();
+        var left = receipt.Amount;
+        var names = open.Count > 0 ? await InvoiceService.StatusNamesAsync(db, cancellationToken).ConfigureAwait(false) : null;
+        foreach (var invoice in open)
+        {
+            if (left <= 0)
+            {
+                break;
+            }
+
+            var take = Math.Min(left, invoice.Balance);
+            var from = invoice.Status;
+            DomainRules.Apply(() => invoice.AddAdvance(take));
+            db.InvoiceAdvances.Add(new InvoiceAdvance(invoice.Id, receipt.Id, take));
+            activity.Add(Invoice.RecordKey, invoice.Id, ActivityKind.Note, $"Receipt {receipt.Number}: ₹{Money(take)} received on the order by {mode}."
+                + (from != invoice.Status ? $" {names![from.ToString()]} → {names![invoice.Status.ToString()]}." : string.Empty));
+            left -= take;
+        }
+
+        return left < receipt.Amount;
     }
 
     /// <summary>Date not in the future, an active payment mode, and a bank account unless the mode is Cash. Returns the mode's name.</summary>

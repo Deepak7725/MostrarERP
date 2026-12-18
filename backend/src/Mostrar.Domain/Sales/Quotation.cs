@@ -55,7 +55,7 @@ public class Quotation : BranchEntity, IAssignable
 
     public DateOnly ValidTill { get; private set; }
 
-    /// <summary>Exactly one of <see cref="CustomerId"/> and <see cref="LeadId"/> is set.</summary>
+    /// <summary>Made for a customer (<see cref="LeadId"/> null) or a lead; once that lead becomes a customer both are set (<see cref="LinkCustomer"/>).</summary>
     public long? CustomerId { get; private set; }
 
     public long? LeadId { get; private set; }
@@ -210,6 +210,18 @@ public class Quotation : BranchEntity, IAssignable
     }
 
     /// <summary>Links a Draft to the shop design revision its design lines were counted from.</summary>
+    /// <summary>Task F.1: the lead it was made for became this customer; the lead link stays as history. Any status.</summary>
+    public void LinkCustomer(long customerId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(customerId);
+        if (LeadId is null || CustomerId is not null)
+        {
+            throw new InvalidOperationException("Only a lead's record without a customer is linked.");
+        }
+
+        CustomerId = customerId;
+    }
+
     public void LinkDesign(long shopDesignId, string fingerprint)
     {
         EnsureEditable();

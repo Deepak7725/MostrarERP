@@ -280,6 +280,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
             request.Name!, request.Tags, request.RepeatWidthMm, request.RepeatHeightMm,
             Enum.Parse<BackdropSource>(request.Source!), request.SourceLink, Enum.Parse<BackdropPricing>(request.Pricing!), request.Rate));
         backdrop.SetActive(request.IsActive);
+        backdrop.SetHsn(await CheckHsnAsync(request.HsnCodeId, null, cancellationToken).ConfigureAwait(false));
         var key = await SaveImageAsync(backdrop, length, image, cancellationToken).ConfigureAwait(false);
         db.Backdrops.Add(backdrop);
         await SaveOrForgetAsync(key, cancellationToken).ConfigureAwait(false);
@@ -295,6 +296,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
             request.Name!, request.Tags, request.RepeatWidthMm, request.RepeatHeightMm,
             Enum.Parse<BackdropSource>(request.Source!), request.SourceLink, Enum.Parse<BackdropPricing>(request.Pricing!), request.Rate));
         backdrop.SetActive(request.IsActive);
+        backdrop.SetHsn(await CheckHsnAsync(request.HsnCodeId, backdrop.HsnCodeId, cancellationToken).ConfigureAwait(false));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await BackdropDtoAsync(backdrop, cancellationToken).ConfigureAwait(false);
     }
@@ -504,6 +506,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
             throw new InputValidationException("name", $"There is already a base type called \"{name}\".");
         }
 
+        var hsnBefore = type?.HsnCodeId;
         var shape = Enum.Parse<BaseShape>(request.Shape);
         if (type is null)
         {
@@ -517,6 +520,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         }
 
         type.SetActive(request.IsActive);
+        type.SetHsn(await CheckHsnAsync(request.HsnCodeId, hsnBefore, cancellationToken).ConfigureAwait(false));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ToDto(type);
     }
@@ -548,6 +552,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
             throw new InputValidationException("name", $"There is already a tray type called \"{name}\".");
         }
 
+        var hsnBefore = type?.HsnCodeId;
         var pad = Enum.Parse<PadType>(request.PadType);
         if (type is null)
         {
@@ -561,6 +566,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         }
 
         type.SetActive(request.IsActive);
+        type.SetHsn(await CheckHsnAsync(request.HsnCodeId, hsnBefore, cancellationToken).ConfigureAwait(false));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ToDto(type);
     }
@@ -576,6 +582,12 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
     // ----- Helpers -----
 
     private static NotFoundException NotFound(string what) => new($"That {what} was not found.");
+
+    /// <summary>An active HSN/SAC code, or the one the record already has (it may have been switched off since).</summary>
+    private async Task<long?> CheckHsnAsync(long? hsnCodeId, long? current, CancellationToken cancellationToken) =>
+        hsnCodeId is not { } id || id == current || await db.HsnCodes.AnyAsync(h => h.Id == id && h.IsActive, cancellationToken).ConfigureAwait(false)
+            ? hsnCodeId
+            : throw new InputValidationException("hsnCodeId", "Choose an active HSN/SAC code.");
 
     private async Task<Backdrop> FindBackdropAsync(long id, CancellationToken cancellationToken) =>
         await db.Backdrops.SingleOrDefaultAsync(b => b.Id == id, cancellationToken).ConfigureAwait(false) ?? throw NotFound("backdrop");
@@ -670,13 +682,13 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
 
     private static BackdropDto ToDto(Backdrop b, bool inUse, Dictionary<long, string> names) => new(
         b.Id, b.Name, b.Tags, b.RepeatWidthMm, b.RepeatHeightMm, b.Source.ToString(), b.SourceLink, b.Pricing.ToString(), b.Rate,
-        b.IsActive, inUse, b.CreatedById is { } by ? names.GetValueOrDefault(by, "Someone") : "System", b.CreatedAtUtc, b.Version);
+        b.IsActive, inUse, b.CreatedById is { } by ? names.GetValueOrDefault(by, "Someone") : "System", b.CreatedAtUtc, b.Version, b.HsnCodeId);
 
     private static BaseTypeDto ToDto(BaseType b) => new(
-        b.Id, b.Name, b.IsSubBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.Rate, b.IsActive, b.Version);
+        b.Id, b.Name, b.IsSubBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.Rate, b.IsActive, b.Version, b.HsnCodeId);
 
     private static TrayTypeDto ToDto(TrayType t) => new(
-        t.Id, t.Name, t.PadType.ToString(), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, t.Rate, t.IsActive, t.Version);
+        t.Id, t.Name, t.PadType.ToString(), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, t.Rate, t.IsActive, t.Version, t.HsnCodeId);
 
     private static ExtraChargeDto ToDto(ExtraCharge c) => new(
         c.Id, c.Name, c.DefaultAmount, c.DefaultPercent, c.TaxRateId, c.HsnCodeId, c.IsActive, c.Version);
@@ -704,7 +716,7 @@ internal sealed class DesignLibraryUsesListItems(AppDbContext db) : IUsageCheck<
     }
 }
 
-/// <summary>GST rates and HSN/SAC codes of extra charges cannot be deleted from Settings → Tax.</summary>
+/// <summary>GST rates and HSN/SAC codes of extra charges (and HSN/SAC codes of base, tray and backdrop types) cannot be deleted from Settings → Tax.</summary>
 internal sealed class ExtraChargesUseTax(AppDbContext db) : IUsageCheck<TaxRate>, IUsageCheck<HsnCode>
 {
     async Task<IReadOnlySet<long>> IUsageCheck<TaxRate>.FindUsedAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
@@ -714,7 +726,11 @@ internal sealed class ExtraChargesUseTax(AppDbContext db) : IUsageCheck<TaxRate>
     async Task<IReadOnlySet<long>> IUsageCheck<HsnCode>.FindUsedAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken)
     {
         long?[] wanted = [.. ids.Select(id => (long?)id)];
-        return (await db.ExtraCharges.AsNoTracking().Where(c => wanted.Contains(c.HsnCodeId)).Select(c => c.HsnCodeId!.Value)
-            .ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
+        var used = await db.ExtraCharges.AsNoTracking().Where(c => wanted.Contains(c.HsnCodeId)).Select(c => c.HsnCodeId!.Value)
+            .Concat(db.BaseTypes.AsNoTracking().Where(t => wanted.Contains(t.HsnCodeId)).Select(t => t.HsnCodeId!.Value))
+            .Concat(db.TrayTypes.AsNoTracking().Where(t => wanted.Contains(t.HsnCodeId)).Select(t => t.HsnCodeId!.Value))
+            .Concat(db.Backdrops.AsNoTracking().Where(b => wanted.Contains(b.HsnCodeId)).Select(b => b.HsnCodeId!.Value))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return used.ToHashSet();
     }
 }

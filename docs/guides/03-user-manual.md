@@ -719,7 +719,7 @@ Open the lead and click **Convert to customer**.
    - When you type a valid **GSTIN**, the **state is read from it** and the PAN is filled from it too. A wrong GSTIN (a mistyped character) is refused.
    - **Payment terms** are the days after the invoice date that payment is due. A new customer starts at **30**; type **0** for payment on delivery.
 3. The **first contact** is the person from the lead. The **first showroom** is ticked by default, with the lead's business name; leave its address blank to use the billing address, or type the shop's own.
-4. Click **Convert to customer**. The customer gets a code (CU/0001, CU/0002…), the lead becomes **Won**, and the customer opens.
+4. Click **Convert to customer**. The customer gets a code (CU/0001, CU/0002…), the lead becomes **Won**, and the customer opens. The lead's **shop designs** and **quotations** now belong to the customer too (they still show the lead in their history), so an approved quotation can go straight to **Convert to order**.
 
 **Already a customer?** If the mobile number or the GSTIN belongs to a customer you already have, the app asks before saving:
 
@@ -990,6 +990,7 @@ Pictures for the back of a unit. To use an idea from **Pinterest**: save the pic
 
 - **On the unit**: stretch the picture to the unit, or repeat it every W × H mm.
 - **Priced**: per piece, per sq ft or lump sum, with a default rate (0 = price it on the quotation).
+- **HSN/SAC** (optional): the code its quotation line brings, so the invoice needs none typed.
 - Large pictures are made smaller (2048 px) before they are uploaded.
 - Salespeople can add backdrops; only the Owner can change or delete them. A backdrop that a theme uses can only be switched off.
 
@@ -1017,14 +1018,14 @@ A **prop** is a product size from **Products** that the designer places in units
 Design charge, Transport, Installation, Packing and Site visit start at ₹0 with GST 18%: set your usual amounts. A charge can be a fixed **amount** or a **% of the items**. They are offered by **Add from list…** in the quotation editor (chapter 16), where the amount can still be changed for each customer. Each charge also has an **HSN/SAC** code (the accountant confirms the codes once here: for example design 998391, transport 996511, packing 998540, installation 998739); the code is copied onto the quotation, order and invoice.
 
 ### Base types
-The bases a salesperson adds in **one tap** on the Props tab (see *Bases and sub-bases* in chapter 18). It starts with the six usual bases (**Counter slab**, **3-tier round**, **Round riser**, **Oval riser**, **Hexagon riser**, **Small block**) and a **Sub-base block**. Each has a name, a kind (**Base**, or **Sub-base** when it is offered by *Add sub-base*), a shape, its usual size and tiers, and the **price of one**. **All prices start at ₹0: type your selling prices once here.** While you type, the box shows the base **in 3D** (drag to turn it), so you see the shape, tiers and step before you save. Add, change, switch off or delete them as for extra charges; bases already in a design keep the type's name even after it is deleted. Changing a type's size or price changes no design that already has it.
+The bases a salesperson adds in **one tap** on the Props tab (see *Bases and sub-bases* in chapter 18). It starts with the six usual bases (**Counter slab**, **3-tier round**, **Round riser**, **Oval riser**, **Hexagon riser**, **Small block**) and a **Sub-base block**. Each has a name, a kind (**Base**, or **Sub-base** when it is offered by *Add sub-base*), a shape, its usual size and tiers, and the **price of one**, and an optional **HSN/SAC** code. **All prices start at ₹0: type your selling prices once here.** Pick the HSN/SAC too: the quotation lines made from a design bring it, so the invoice can be raised without typing it on each base line. While you type, the box shows the base **in 3D** (drag to turn it), so you see the shape, tiers and step before you save. Add, change, switch off or delete them as for extra charges; bases already in a design keep the type's name even after it is deleted. Changing a type's size or price changes no design that already has it.
 
 ![Base types](images/design-e8b-base-types.jpg)
 
 ![Base types on a phone (dark mode)](images/design-e8b-base-types-phone-dark.jpg)
 
 ### Tray types
-The trays a salesperson adds in **one tap** on the Props tab (see *Trays and pads* in chapter 18): ring boxes, earring trays and pendant trays. It starts with **Ring tray 4 × 5** (350 × 250 × 40 mm, fits four in a row on the usual 200 × 50 cm front counter), **Ring box with lid 4 × 5**, **Earring tray 4 × 3** and **Pendant tray 2 × 3**. Each has a name, the **pads** (ring slots, earring pads or pendant pads), **rows** (front to back) × **columns** (across), the outer **width**, **depth** and **height**, a **lid** tick and the **price of one tray, pads included**. **All prices start at ₹0, and the starting sizes are our guess: check them with the workshop and type your own once here.** Add, change, switch off or delete them as for base types. While you type, the box shows the tray **in 3D**: change the pads, rows, columns, size or the lid and the picture changes at once (drag to turn it), so you see what you are making before you save.
+The trays a salesperson adds in **one tap** on the Props tab (see *Trays and pads* in chapter 18): ring boxes, earring trays and pendant trays. It starts with **Ring tray 4 × 5** (350 × 250 × 40 mm, fits four in a row on the usual 200 × 50 cm front counter), **Ring box with lid 4 × 5**, **Earring tray 4 × 3** and **Pendant tray 2 × 3**. Each has a name, the **pads** (ring slots, earring pads or pendant pads), **rows** (front to back) × **columns** (across), the outer **width**, **depth** and **height**, a **lid** tick, the **price of one tray, pads included**, and an optional **HSN/SAC** code (brought onto the quotation line, as for base types). **All prices start at ₹0, and the starting sizes are our guess: check them with the workshop and type your own once here.** Add, change, switch off or delete them as for base types. While you type, the box shows the tray **in 3D**: change the pads, rows, columns, size or the lid and the picture changes at once (drag to turn it), so you see what you are making before you save.
 
 ![Tray types](images/design-e9-tray-types.jpg)
 
@@ -1610,7 +1611,7 @@ An order is a confirmed sale. It is made from an **Approved** quotation, so ther
 
 ![Convert to order](images/orders-2-convert.jpg)
 
-The lines and totals are copied from the quotation and do not change afterwards. The order gets the next number (SO/0001…), the quotation becomes **Converted**, and you land on the order's page. A quotation made for a lead can be converted only after the lead has been turned into a customer: on such a quotation the **Convert to order** box says so and its button is **Convert lead to customer**, which opens the lead's conversion page (chapter 14). Then open the quotation again and convert it.
+The lines and totals are copied from the quotation and do not change afterwards. The order gets the next number (SO/0001…), the quotation becomes **Converted**, and you land on the order's page. A quotation made for a lead can be converted only after the lead has been turned into a customer: on such a quotation the **Convert to order** box says so and its button is **Convert lead to customer**, which opens the lead's conversion page (chapter 14). Converting the lead moves its quotations to the customer, so then open the quotation again and convert it.
 
 ### The orders list
 
@@ -1650,6 +1651,8 @@ A receipt records money received from a customer. This chapter covers the **adva
 ![Receive payment](images/receipts-3-receive.jpg)
 
 The total received on an order **cannot go above the order total**. The box tells you how much more can be received, and the order stops showing **Receive payment** once the order is fully paid, cancelled or closed.
+
+**After the invoice is raised**, money taken here goes against the order's open invoice straight away (the oldest first), so the invoice shows it as an advance taken off and **Outstanding** drops by the same amount. Anything left over waits as an advance for the order's next invoice.
 
 ### On the order
 

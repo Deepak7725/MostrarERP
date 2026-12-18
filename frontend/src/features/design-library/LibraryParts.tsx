@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
-import { Badge, Button, Card, CardBody, CardHeader, Dialog, Notice } from '../../shared/ui'
+import type { ComponentProps, ReactNode } from 'react'
+import { Badge, Button, Card, CardBody, CardHeader, Dialog, Field, Notice, Select } from '../../shared/ui'
+import type { HsnOption } from '../catalogue/productsApi'
 import styles from './DesignLibrary.module.css'
 
 // Small pieces shared by the Design library tabs (task D.1).
@@ -79,5 +80,17 @@ export function SaveDialog({ title, description, busy, problem, onSave, onClose,
         {children}
       </form>
     </Dialog>
+  )
+}
+
+/** Task F.9: the HSN/SAC code that quotation lines made from a design bring, so the invoice needs none typed. */
+export function HsnField({ codes, current, error, ...select }: { codes: HsnOption[]; current: number | null; error?: string } & ComponentProps<typeof Select>) {
+  return (
+    <Field label="HSN/SAC" hint="Optional; design quotations and invoices take it from here." error={error}>
+      <Select {...select}>
+        <option value="">None</option>
+        {codes.filter((h) => h.isActive || h.id === current).map((h) => <option key={h.id} value={h.id}>{`${h.code} ${h.description}`}</option>)}
+      </Select>
+    </Field>
   )
 }

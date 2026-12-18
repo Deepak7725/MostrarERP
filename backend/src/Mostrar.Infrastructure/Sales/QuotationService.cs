@@ -409,7 +409,7 @@ internal sealed class QuotationService(
     /// <summary>A counted line as an editor line: a prop size (rate from the catalogue) or a typed backdrop line.</summary>
     private static SaveQuotationLineRequest LineRequest(DesignLine d, decimal discountPercent, long taxRateId) => d.VariantId is { } v
         ? new SaveQuotationLineRequest(v, d.Description, null, null, d.Quantity, null, null, discountPercent, null, null, FromDesign: true)
-        : new SaveQuotationLineRequest(null, d.Description, null, null, d.Quantity, d.UnitId, d.Rate, discountPercent, taxRateId, null, FromDesign: true);
+        : new SaveQuotationLineRequest(null, d.Description, null, null, d.Quantity, d.UnitId, d.Rate, discountPercent, taxRateId, d.HsnCodeId, FromDesign: true);
 
     /// <summary>
     /// A line counted from the design fails the catalogue checks (a product size switched off, no unit in Settings…): tell

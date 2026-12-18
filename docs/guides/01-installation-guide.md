@@ -62,7 +62,7 @@ In setup Step 2 the **server** is `103.21.58.192` and the **port** `1433`.
 
    ![The folder after Remove](images/plesk-7-folder-empty.jpg)
 
-3. **Upload the files themselves, not a zip.** On this hosting **Extract Files** fails (whole zip and split parts alike), so: in `mostrar.sabareeza.com` click **Upload**, select **all files** of `C:\Temp\MostrarRelease` (Ctrl+A in the file box; folders are not picked up) and upload. Then make the folders with **New → Create Directory** and upload each folder's files into it: `wwwroot` (its `index.html` and `favicon.png`), then inside `wwwroot` the folders **`assets`** and **`draco`** with their files, and `deploy`. The language folders (`cs`, `de`, …) are not needed. `web.config`, `Mostrar.Api.dll` and the `wwwroot` folder must sit straight inside `mostrar.sabareeza.com`.
+3. **Upload the files themselves, not a zip.** On this hosting **Extract Files** fails (whole zip and split parts alike), so: in `mostrar.sabareeza.com` click **Upload**, select **all files** of `C:\Temp\MostrarRelease` (Ctrl+A in the file box; folders are not picked up) and upload. Then make the folders with **New → Create Directory** and upload each folder's files into it: `wwwroot` (its `index.html` and `favicon.png`), then inside `wwwroot` the folders **`assets`** and **`draco`** with their files, and `deploy`. The language folders (`cs`, `de`, …) are not needed. Check the QuestPDF sizes after the upload: `questpdf_skia.dll` 7.78 MB and `questpdf_qpdf.dll` 4.23 MB (64-bit; see *Updating the app*). `web.config`, `Mostrar.Api.dll` and the `wwwroot` folder must sit straight inside `mostrar.sabareeza.com`.
 4. Open `https://mostrar.sabareeza.com/setup`. The first start takes up to a minute. If it shows an error, see *Problems* (Plesk).
 
 **5. Setup wizard**
@@ -122,7 +122,7 @@ This is an option, not required. The app's screens stay at **`https://mostrar.sa
 
 **Going back** (if step 7 fails): in `mostrar.sabareeza.com`, remove the uploaded screen files, then **Extract** `combined-before-split.zip`. If Extract fails, upload the last combined release as in part 4. Open `https://mostrar.sabareeza.com`. The database was never changed, so nothing is lost. Leave `mostrarapi` as it is, or remove its files.
 
-**Updating the app after the split:** the same steps as *Updating the app*, in two places. Put the API files (`Mostrar.*.dll`) into `mostrarapi.sabareeza.com`, behind its own `app_offline.htm`. Put `index.html` and the new `assets` files into `mostrar.sabareeza.com`. Make both packages from the same version, API first. Never overwrite `App_Data`, `logs` or either `web.config`.
+**Updating the app after the split:** the same steps as *Updating the app*, in two places. Put the API files (`Mostrar.*.dll`) into `mostrarapi.sabareeza.com`, behind its own `app_offline.htm`. Put `index.html` and the new `assets` files into `mostrar.sabareeza.com`. Make both packages from the same version, API first. Never overwrite `App_Data`, `logs` or either `web.config`. Exception: when the release notes change `deploy/web.static.config`, upload the new screens `web.config` too (18 Dec 2026: it adds the `.mjs` type that the plan PDF import needs). The QuestPDF rule of *Updating the app* applies to the API files.
 
 ---
 
@@ -389,6 +389,7 @@ On a **new server**: do Part A steps 1–7 first (skip the setup wizard), then r
    - into `wwwroot`: **`index.html`**;
    - into `wwwroot\assets`: **all files** of `C:\Temp\MostrarRelease\wwwroot\assets` (new screens get new file names; old ones can stay).
    **Never touch `App_Data`, `logs` or `web.config`.** Upload other files only when the release notes say a package changed (then upload all root `.dll` files).
+   **QuestPDF files: 64-bit only.** If you upload `questpdf_skia.dll` or `questpdf_qpdf.dll`, take them from the root of the release folder (never from a `runtimes\win-x86` folder) and check the sizes in Plesk after the upload: `questpdf_skia.dll` **7.78 MB** (8,160,256 bytes) and `questpdf_qpdf.dll` **4.23 MB** (4,438,016 bytes). The 32-bit files (7.0 MB and 4.6 MB) make every PDF fail with an error 500.
 5. Delete `app_offline.htm`. Open the app: it updates its database by itself on the first start (up to a minute). Sign in to check. Press **Ctrl+F5** once so the browser loads the new screens.
 
 If it does not start, look at the newest file in `logs`. To go back: restore the backup from step 1.

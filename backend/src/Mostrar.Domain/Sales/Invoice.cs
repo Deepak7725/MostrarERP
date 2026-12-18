@@ -158,6 +158,9 @@ public class Invoice : BranchEntity, IAssignable
     /// <summary>A credit note's amount (positive), or taken back when the credit note is cancelled (negative).</summary>
     public void AddCredited(decimal amount) => Settle(0m, amount, 0m);
 
+    /// <summary>Task F.9: an order receipt taken after this invoice was raised is set against it.</summary>
+    public void AddAdvance(decimal amount) => Settle(0m, 0m, amount);
+
     /// <summary>A cancelled advance receipt no longer counts on the invoice.</summary>
     public void ReleaseAdvance(decimal amount) => Settle(0m, 0m, -amount);
 

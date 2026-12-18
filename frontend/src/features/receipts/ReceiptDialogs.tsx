@@ -3,14 +3,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Dialog, Field, Input, Notice, Select, Textarea, useToast } from '../../shared/ui'
 import { formatINR } from '../../shared/lib/format'
 import { todayIst } from '../crm/leadsApi'
-import { ORDERS_KEY } from '../orders/ordersApi'
+import { refreshMoney } from '../collections/collectionsApi'
 import { saveProblem } from '../settings/saveProblem'
 import styles from '../quotations/Quotations.module.css'
-import { cancelReceipt, createReceipt, getReceiptOptions, markReceiptRefunded, RECEIPT_OPTIONS_KEY, RECEIPTS_KEY, type Receipt } from './receiptsApi'
+import { cancelReceipt, createReceipt, getReceiptOptions, markReceiptRefunded, RECEIPT_OPTIONS_KEY, type Receipt } from './receiptsApi'
 
-async function refresh(queryClient: ReturnType<typeof useQueryClient>) {
-  await Promise.all([queryClient.invalidateQueries({ queryKey: RECEIPTS_KEY }), queryClient.invalidateQueries({ queryKey: ORDERS_KEY })])
-}
+// F.9: an order receipt can now pay a raised invoice, so invoices and Outstanding are fetched again too.
+const refresh = refreshMoney
 
 /** Receive payment (task 2.1): an advance against one order. The server stops a total above the order total. */
 export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { orderId: number; orderNumber: string; maxAmount: number; onClose: () => void }) {
@@ -57,7 +56,7 @@ export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { or
       open
       onOpenChange={(open) => !open && onClose()}
       title="Receive payment"
-      description={`Against order ${orderNumber}. You can receive up to ${formatINR(maxAmount)} more.`}
+      description={`Against order ${orderNumber}. You can receive up to ${formatINR(maxAmount)} more. If its invoice is raised, the money goes against the invoice.`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>

@@ -916,7 +916,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
     public async Task Bases_on_a_counter(DatabaseProvider provider)
     {
         var company = await TestCompany.CreateAsync(databases, provider);
-        long printId, propId;
+        long printId, propId, hsnId;
         await using (var db = await databases.CreateContextAsync(provider))
         {
             MasterSeeder.AddStartingItems(db, company.CompanyId);
@@ -929,6 +929,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
             db.HsnCodes.Add(hsn);
             await db.SaveChangesAsync();
             printId = backdrop.Id;
+            hsnId = hsn.Id;
 
             // Task E.8c: a prop to stand on the bases.
             var items = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == company.CompanyId).ToListAsync();
@@ -1027,14 +1028,16 @@ public class ShopDesignsTests(DatabasesFixture databases)
         Assert.All(library.BaseTypes, t => Assert.Equal(0m, t.Rate));
         Assert.True(library.BaseTypes.Single(t => t.Name == "Sub-base block").IsSubBase);
         var tier = library.BaseTypes.Single(t => t.Name == "3-tier round");
-        SaveBaseTypeRequest Type(BaseTypeDto t, decimal rate) => new(t.Name, t.IsSubBase, t.Shape, t.WidthMm, t.DepthMm, t.HeightMm, t.Tiers, t.StepMm, rate, t.IsActive, t.Version);
+        SaveBaseTypeRequest Type(BaseTypeDto t, decimal rate) => new(t.Name, t.IsSubBase, t.Shape, t.WidthMm, t.DepthMm, t.HeightMm, t.Tiers, t.StepMm, rate, t.IsActive, t.Version, hsnId);
         await ExpectFieldErrorAsync(owner.PutAsJsonAsync(Uri($"/api/design/base-types/{tier.Id}"), Type(tier, -1m)), "rate");
         using (var forbidden = await sales.PutAsJsonAsync(Uri($"/api/design/base-types/{tier.Id}"), Type(tier, 750m)))
         {
             Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         }
 
-        Assert.Equal(750m, (await SendAsync<BaseTypeDto>(owner, HttpMethod.Put, $"/api/design/base-types/{tier.Id}", Type(tier, 750m))).Rate);
+        var pricedTier = await SendAsync<BaseTypeDto>(owner, HttpMethod.Put, $"/api/design/base-types/{tier.Id}", Type(tier, 750m));
+        Assert.Equal((750m, (long?)hsnId), (pricedTier.Rate, pricedTier.HsnCodeId)); // task F.9: its HSN/SAC too
+        await ExpectFieldErrorAsync(owner.PutAsJsonAsync(Uri($"/api/design/base-types/{tier.Id}"), Type(pricedTier, 750m) with { HsnCodeId = 999_999 }), "hsnCodeId");
         var priced = ToSave(trimmed.FreeUnits[0]).Bases!;
         var withPrices = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revB.Id}",
             Save(trimmed) with
@@ -1059,6 +1062,20 @@ public class ShopDesignsTests(DatabasesFixture databases)
              ("Base: Base – Oval 500 × 300 × 40 mm", 1m, 0m)],
             quote.Lines.Select(l => (l.Description, l.Quantity, l.Rate)));
         Assert.All(quote.Lines, l => Assert.True(l.FromDesign));
+        Assert.Equal(["9403", "9403", null, null], quote.Lines.Select(l => l.HsnCode)); // task F.9: the prop's from the product, the 3-tier base's from its type
+
+        // Task F.1: turning the lead into a customer gives its designs and quotations the customer too; the lead link stays.
+        var leadNow = (await sales.GetFromJsonAsync<LeadDto>(Uri($"/api/leads/{lead.Id}")))!;
+        var customer = await SendAsync<ConvertLeadResultDto>(sales, HttpMethod.Post, $"/api/leads/{lead.Id}/convert", new ConvertLeadRequest(null,
+            new NewCustomerRequest(new SaveCustomerRequest("CMR Jewellery", null, null, "12 Main Road", null, "Coimbatore", null, "33", null, 30, null, true, null),
+                new SaveContactRequest("Mr Raju", "Owner", "9847012345", null, true, null), null), leadNow.Version));
+        var linkedQuote = (await sales.GetFromJsonAsync<QuotationDto>(Uri($"/api/quotations/{quote.Id}")))!;
+        Assert.Equal(((long?)customer.CustomerId, (long?)lead.Id, "CMR Jewellery"), (linkedQuote.CustomerId, linkedQuote.LeadId, linkedQuote.PartyName));
+        foreach (var id in new[] { created.Id, revB.Id })
+        {
+            var linkedDesign = (await sales.GetFromJsonAsync<ShopDesignDto>(Uri($"/api/site-designs/{id}")))!;
+            Assert.Equal(((long?)customer.CustomerId, (long?)lead.Id), (linkedDesign.CustomerId, linkedDesign.LeadId));
+        }
     }
 
     /// <summary>

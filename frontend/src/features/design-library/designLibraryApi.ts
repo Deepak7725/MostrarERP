@@ -108,6 +108,8 @@ export interface Backdrop {
   sourceLink: string | null
   pricing: BackdropPricing
   rate: number
+  /** Task F.9: brought onto design quotation lines. */
+  hsnCodeId: number | null
   isActive: boolean
   inUse: boolean
   addedBy: string
@@ -168,6 +170,8 @@ export interface BaseType {
   tiers: number
   stepMm: number
   rate: number
+  /** Task F.9: brought onto design quotation lines. */
+  hsnCodeId: number | null
   isActive: boolean
   version: number
 }
@@ -184,6 +188,8 @@ export interface TrayType {
   columns: number
   hasLid: boolean
   rate: number
+  /** Task F.9: brought onto design quotation lines. */
+  hsnCodeId: number | null
   isActive: boolean
   version: number
 }
@@ -240,6 +246,7 @@ export type BackdropInput = {
   sourceLink: string | null
   pricing: BackdropPricing
   rate: number
+  hsnCodeId: number | null
   isActive: boolean
   version: number | null
 }

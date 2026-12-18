@@ -98,6 +98,13 @@ public class InvoicesTests(DatabasesFixture databases)
         Assert.Equal("Raised", second.Status);
         Assert.Equal(11800m, second.Balance);
         Assert.False((await GetOrderAsync(owner, order.Id)).CanInvoice);
+
+        // Task F.9: money taken on the order after its invoice is raised goes against that invoice (live test, 18 Dec 2026).
+        var late = await SendAsync<ReceiptDto>(accounts, HttpMethod.Post, "/api/receipts", new CreateReceiptRequest(order.Id, Today, cash, null, null, 5000m));
+        raised = (await accounts.GetFromJsonAsync<InvoiceDto>(Uri($"/api/invoices/{raised.Id}")))!; // the oldest open invoice first
+        Assert.Equal(("PartPaid", 25000m, 11580m), (raised.Status, raised.AdvanceAdjusted, raised.Balance));
+        Assert.Equal([advance.Number, late.Number], raised.Advances.Select(a => a.ReceiptNumber));
+        Assert.Equal(11800m, (await accounts.GetFromJsonAsync<InvoiceDto>(Uri($"/api/invoices/{second.Id}")))!.Balance);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await accounts.PostAsJsonAsync(Uri("/api/invoices"), new CreateInvoiceRequest(order.Id))).StatusCode);
 
         // Under a raised invoice the order cannot be cancelled (a receipt can since task 4.2: see CollectionsTests).
@@ -120,7 +127,7 @@ public class InvoicesTests(DatabasesFixture databases)
         Assert.Empty(cancelled.Advances);
         var again = await SendAsync<InvoiceDto>(accounts, HttpMethod.Post, "/api/invoices", new CreateInvoiceRequest(order.Id));
         Assert.Equal([3m, 1m], again.Lines.Select(l => l.Quantity));
-        Assert.Equal(20000m, again.AdvanceAvailable);
+        Assert.Equal(25000m, again.AdvanceAvailable);
 
         // A Draft is deleted (no number used); the list shows the rest; a Salesperson sees only their own (none here).
         Assert.Equal(HttpStatusCode.NoContent, (await accounts.DeleteAsync(Uri($"/api/invoices/{again.Id}"))).StatusCode);

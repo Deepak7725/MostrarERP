@@ -97,9 +97,9 @@ Screens: mostrar.sabareeza.com. API: **apimostrar.sabareeza.com** (the real one)
 
 | Task | What | Size |
 |---|---|---|
-| F.1 | A quotation on a converted lead becomes an order (B1). Also link the lead's quotations and designs to the new customer | Small |
-| F.2 | Add the `.mjs` type to `deploy/web.static.config` (B3) and upload web.config. Add to the upload steps: use only the 64-bit QuestPDF files and check their sizes | Small |
-| F.9 | Payments taken on an order after its invoice is raised go against the invoice; HSN codes on base, tray and backdrop types | Medium |
+| F.1 | **Done 18 Dec 2026 (not yet uploaded).** A quotation on a converted lead becomes an order (B1). Also link the lead's quotations and designs to the new customer | Small |
+| F.2 | **Done 18 Dec 2026 (not yet uploaded).** Add the `.mjs` type to `deploy/web.static.config` (B3) and upload web.config. Add to the upload steps: use only the 64-bit QuestPDF files and check their sizes | Small |
+| F.9 | **Done 18 Dec 2026 (not yet uploaded).** Payments taken on an order after its invoice is raised go against the invoice; HSN codes on base, tray and backdrop types | Medium |
 | F.3 | Correct the API address in the docs (apimostrar) | Small |
 | F.4 | Copy and paste units in the 2D plan (owner) | Medium |
 | F.5 | Simple unit box: name and width only, the rest from the type, "More options" (owner) | Medium |

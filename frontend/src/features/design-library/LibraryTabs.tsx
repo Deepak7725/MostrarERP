@@ -11,7 +11,7 @@ import { Button, Checkbox, ChoiceChips, DataTable, Dialog, Field, Input, MoneyIn
 import { formatINR } from '../../shared/lib/format'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
-import { LibraryCard, SaveDialog, StatusBadge, Swatch } from './LibraryParts'
+import { HsnField, LibraryCard, SaveDialog, StatusBadge, Swatch } from './LibraryParts'
 import { useLibraryRights } from './libraryRights'
 import { shapeChoices, shapeName } from '../site-designer/siteDesignsApi'
 import { WithUnitPreview } from '../site-designer/scene/UnitPreviewBox'
@@ -464,7 +464,7 @@ export function BaseTypesTab({ library }: { library: DesignLibrary | undefined }
   )
 }
 
-function BaseTypeDialog({ type, library, onClose }: { type: BaseType | null; library: Library; onClose: () => void }) {
+function BaseTypeDialog({ type, library, onClose }: { type: BaseType | null; library: DesignLibrary; onClose: () => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [problem, setProblem] = useState<string | null>(null)
@@ -480,6 +480,7 @@ function BaseTypeDialog({ type, library, onClose }: { type: BaseType | null; lib
       tiers: String(type?.tiers ?? 1),
       stepMm: String(type?.stepMm ?? DEFAULT_STEP_MM),
       rate: String(type?.rate ?? 0),
+      hsnCodeId: type?.hsnCodeId ? String(type.hsnCodeId) : '',
       isActive: type?.isActive ?? true,
     },
   })
@@ -498,7 +499,7 @@ function BaseTypeDialog({ type, library, onClose }: { type: BaseType | null; lib
       await saveBaseType(type?.id ?? null, {
         name: v.name.trim(), isSubBase: v.isSubBase, shape: v.shape,
         widthMm: Number(v.widthMm), depthMm: v.shape === 'Round' ? Number(v.widthMm) : Number(v.depthMm), heightMm: Number(v.heightMm),
-        tiers: Number(v.tiers), stepMm: Number(v.stepMm), rate: Number(v.rate), isActive: v.isActive, version: type?.version ?? null,
+        tiers: Number(v.tiers), stepMm: Number(v.stepMm), rate: Number(v.rate), hsnCodeId: v.hsnCodeId ? Number(v.hsnCodeId) : null, isActive: v.isActive, version: type?.version ?? null,
       })
       await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
       await queryClient.invalidateQueries({ queryKey: ['site-designs', 'options'] })
@@ -506,7 +507,7 @@ function BaseTypeDialog({ type, library, onClose }: { type: BaseType | null; lib
       onClose()
     } catch (err) {
       const { fields, message } = saveProblem(err, 'base type')
-      for (const k of ['name', 'widthMm', 'depthMm', 'heightMm', 'tiers', 'stepMm', 'rate'] as const) if (fields[k]) form.setError(k, { message: fields[k] })
+      for (const k of ['name', 'widthMm', 'depthMm', 'heightMm', 'tiers', 'stepMm', 'rate', 'hsnCodeId'] as const) if (fields[k]) form.setError(k, { message: fields[k] })
       setProblem(message)
     }
   })
@@ -535,6 +536,7 @@ function BaseTypeDialog({ type, library, onClose }: { type: BaseType | null; lib
       <Field label="Price of one (₹)" hint="Changed on each base or quotation if needed." error={e.rate?.message}>
         <MoneyInput {...form.register('rate')} />
       </Field>
+      <HsnField codes={library.options.hsnCodes} current={type?.hsnCodeId ?? null} error={e.hsnCodeId?.message} {...form.register('hsnCodeId')} />
       <Checkbox label="Active" hint="Switched-off base types are not offered on the Props tab." {...form.register('isActive')} />
       </WithUnitPreview>
     </SaveDialog>
@@ -593,7 +595,7 @@ export function TrayTypesTab({ library }: { library: DesignLibrary | undefined }
   )
 }
 
-function TrayTypeDialog({ type, library, onClose }: { type: TrayType | null; library: Library; onClose: () => void }) {
+function TrayTypeDialog({ type, library, onClose }: { type: TrayType | null; library: DesignLibrary; onClose: () => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [problem, setProblem] = useState<string | null>(null)
@@ -609,6 +611,7 @@ function TrayTypeDialog({ type, library, onClose }: { type: TrayType | null; lib
       columns: String(type?.columns ?? 5),
       hasLid: type?.hasLid ?? false,
       rate: String(type?.rate ?? 0),
+      hsnCodeId: type?.hsnCodeId ? String(type.hsnCodeId) : '',
       isActive: type?.isActive ?? true,
     },
   })
@@ -625,7 +628,7 @@ function TrayTypeDialog({ type, library, onClose }: { type: TrayType | null; lib
     try {
       await saveTrayType(type?.id ?? null, {
         name: v.name.trim(), padType: v.padType, widthMm: Number(v.widthMm), depthMm: Number(v.depthMm), heightMm: Number(v.heightMm),
-        rows: Number(v.rows), columns: Number(v.columns), hasLid: v.hasLid, rate: Number(v.rate), isActive: v.isActive, version: type?.version ?? null,
+        rows: Number(v.rows), columns: Number(v.columns), hasLid: v.hasLid, rate: Number(v.rate), hsnCodeId: v.hsnCodeId ? Number(v.hsnCodeId) : null, isActive: v.isActive, version: type?.version ?? null,
       })
       await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
       await queryClient.invalidateQueries({ queryKey: ['site-designs', 'options'] })
@@ -633,7 +636,7 @@ function TrayTypeDialog({ type, library, onClose }: { type: TrayType | null; lib
       onClose()
     } catch (err) {
       const { fields, message } = saveProblem(err, 'tray type')
-      for (const k of ['name', 'widthMm', 'depthMm', 'heightMm', 'rows', 'columns', 'rate'] as const) if (fields[k]) form.setError(k, { message: fields[k] })
+      for (const k of ['name', 'widthMm', 'depthMm', 'heightMm', 'rows', 'columns', 'rate', 'hsnCodeId'] as const) if (fields[k]) form.setError(k, { message: fields[k] })
       setProblem(message)
     }
   })
@@ -664,6 +667,7 @@ function TrayTypeDialog({ type, library, onClose }: { type: TrayType | null; lib
       <Field label="Price of one tray (₹)" hint="Pads included. Changed on each design or quotation if needed." error={e.rate?.message}>
         <MoneyInput {...form.register('rate')} />
       </Field>
+      <HsnField codes={library.options.hsnCodes} current={type?.hsnCodeId ?? null} error={e.hsnCodeId?.message} {...form.register('hsnCodeId')} />
       <Checkbox label="Active" hint="Switched-off tray types are not offered on the Props tab." {...form.register('isActive')} />
       </WithUnitPreview>
     </SaveDialog>

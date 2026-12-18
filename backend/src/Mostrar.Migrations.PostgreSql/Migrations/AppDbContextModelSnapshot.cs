@@ -649,6 +649,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<long?>("DeletedById")
                         .HasColumnType("bigint");
 
+                    b.Property<long?>("HsnCodeId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("ImageKey")
                         .IsRequired()
                         .HasMaxLength(260)
@@ -708,6 +711,8 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.HasIndex("CompanyId");
 
+                    b.HasIndex("HsnCodeId");
+
                     b.ToTable("Backdrops");
                 });
 
@@ -739,6 +744,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.Property<int>("HeightMm")
                         .HasColumnType("integer");
+
+                    b.Property<long?>("HsnCodeId")
+                        .HasColumnType("bigint");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
@@ -783,6 +791,8 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId");
+
+                    b.HasIndex("HsnCodeId");
 
                     b.ToTable("BaseTypes");
                 });
@@ -1931,6 +1941,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("HeightMm")
                         .HasColumnType("integer");
 
+                    b.Property<long?>("HsnCodeId")
+                        .HasColumnType("bigint");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -1968,6 +1981,8 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId");
+
+                    b.HasIndex("HsnCodeId");
 
                     b.ToTable("TrayTypes");
                 });
@@ -6990,6 +7005,11 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Mostrar.Domain.Masters.HsnCode", null)
+                        .WithMany()
+                        .HasForeignKey("HsnCodeId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Mostrar.Domain.Design.BaseType", b =>
@@ -6999,6 +7019,11 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Mostrar.Domain.Masters.HsnCode", null)
+                        .WithMany()
+                        .HasForeignKey("HsnCodeId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Mostrar.Domain.Design.DesignProp", b =>
@@ -7373,6 +7398,11 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Mostrar.Domain.Masters.HsnCode", null)
+                        .WithMany()
+                        .HasForeignKey("HsnCodeId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Mostrar.Domain.Design.UnitType", b =>

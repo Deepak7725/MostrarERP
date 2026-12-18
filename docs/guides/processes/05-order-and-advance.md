@@ -67,6 +67,7 @@ If the advance received is less than required, **Start** on a job card is refuse
 | Mistake | Do this instead |
 |---|---|
 | Recording the advance as a general payment on the customer | Record it on the **order** (Receive payment on the order page) so production can start |
+| Worrying about money taken on the order after the invoice | It is fine: once the order's invoice is raised, **Receive payment** on the order sets the money against that invoice |
 | UPI receipt without a reference | Type the UPI reference; it is needed to match the bank statement |
 | Asking the Owner to "push" a job without the advance | Collect the advance; the rule cannot be bypassed |
 

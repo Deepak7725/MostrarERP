@@ -606,6 +606,11 @@ public class Backdrop : CompanyEntity
 
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>Task F.9: the HSN/SAC code its quotation lines bring (optional; inactive codes are left out).</summary>
+    public long? HsnCodeId { get; private set; }
+
+    public void SetHsn(long? hsnCodeId) => HsnCodeId = hsnCodeId;
+
     private Backdrop()
     {
     }
@@ -864,6 +869,11 @@ public class BaseType : CompanyEntity
 
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>Task F.9: the HSN/SAC code its quotation lines bring (optional; inactive codes are left out).</summary>
+    public long? HsnCodeId { get; private set; }
+
+    public void SetHsn(long? hsnCodeId) => HsnCodeId = hsnCodeId;
+
     private BaseType()
     {
     }
@@ -924,6 +934,11 @@ public class TrayType : CompanyEntity
     public decimal Rate { get; private set; }
 
     public bool IsActive { get; private set; } = true;
+
+    /// <summary>Task F.9: the HSN/SAC code its quotation lines bring (optional; inactive codes are left out).</summary>
+    public long? HsnCodeId { get; private set; }
+
+    public void SetHsn(long? hsnCodeId) => HsnCodeId = hsnCodeId;
 
     private TrayType()
     {

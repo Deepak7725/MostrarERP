@@ -20,7 +20,7 @@ Order ─► Make invoice (Draft) ─► check quantities and HSN ─► Raise (
 
 2. Check the **Invoice date** (today; it can be earlier, never later) and the **Place of supply** (from the order). Same state as yours gives **CGST + SGST**; another state gives **IGST**.
 3. To bill only part of the order, lower the **quantity** on a line (0 leaves it off). The rest stays to bill on a later invoice.
-4. Every line needs an **HSN/SAC** code. Type any missing one (charges such as Transport often need it: 996511).
+4. Every line needs an **HSN/SAC** code. Type any missing one (charges such as Transport often need it: 996511). Base, tray and backdrop lines bring the code set on their type in **Design library**, so set it there once.
 5. Click **Save draft**. A draft has no number yet and can be deleted.
 
 ![A draft invoice](../images/proc09-2-draft.jpg)

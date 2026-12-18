@@ -57,6 +57,7 @@ internal sealed class BackdropConfiguration : IEntityTypeConfiguration<Backdrop>
         builder.Property(x => x.ImageKey).HasMaxLength(Domain.Records.Attachment.StorageKeyMaxLength).IsRequired();
         builder.Property(x => x.ImageType).HasMaxLength(30).IsRequired();
         builder.Property(x => x.Rate).HasPrecision(18, 2);
+        builder.HasOne<HsnCode>().WithMany().HasForeignKey(x => x.HsnCodeId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -207,6 +208,7 @@ internal sealed class TrayTypeConfiguration : IEntityTypeConfiguration<TrayType>
     {
         builder.Property(x => x.Name).HasMaxLength(TrayType.NameMaxLength).IsRequired();
         builder.Property(x => x.Rate).HasPrecision(18, 2);
+        builder.HasOne<HsnCode>().WithMany().HasForeignKey(x => x.HsnCodeId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -216,5 +218,6 @@ internal sealed class BaseTypeConfiguration : IEntityTypeConfiguration<BaseType>
     {
         builder.Property(x => x.Name).HasMaxLength(BaseType.NameMaxLength).IsRequired();
         builder.Property(x => x.Rate).HasPrecision(18, 2);
+        builder.HasOne<HsnCode>().WithMany().HasForeignKey(x => x.HsnCodeId).OnDelete(DeleteBehavior.Restrict);
     }
 }

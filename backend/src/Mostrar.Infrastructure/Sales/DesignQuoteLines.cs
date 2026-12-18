@@ -12,7 +12,8 @@ namespace Mostrar.Infrastructure.Sales;
 /// A quotation line counted from a shop design (task D.7). A prop line has <see cref="VariantId"/> (rate, unit and GST
 /// come from the catalogue); a backdrop line has <see cref="UnitId"/> and <see cref="Rate"/> from the backdrop library.
 /// </summary>
-internal sealed record DesignLine(long? VariantId, string Description, decimal Quantity, long? UnitId, decimal Rate);
+/// <param name="HsnCodeId">Task F.9: the base, tray or backdrop type's HSN/SAC code, when it has an active one.</param>
+internal sealed record DesignLine(long? VariantId, string Description, decimal Quantity, long? UnitId, decimal Rate, long? HsnCodeId = null);
 
 /// <summary>
 /// Counts a shop design into quotation lines (docs/06 §7, decided 27 Nov 2026 with the owner):
@@ -84,6 +85,7 @@ internal static class DesignQuoteLines
         var unitItems = await db.MasterItems.AsNoTracking().Where(m => m.List == MasterList.Unit && m.IsActive).OrderBy(m => m.SortOrder)
             .Select(m => new { m.Id, m.Code }).ToListAsync(cancellationToken).ConfigureAwait(false);
         long? UnitFor(string code) => (unitItems.FirstOrDefault(m => string.Equals(m.Code, code, StringComparison.OrdinalIgnoreCase)) ?? unitItems.FirstOrDefault())?.Id;
+        var activeHsn = (await db.HsnCodes.AsNoTracking().Where(h => h.IsActive).Select(h => (long?)h.Id).ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
         var bases = (await db.ShopBases.AsNoTracking().Where(b => unitIds.Contains(b.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false))
             .OrderBy(b => order[b.ShopUnitId]).ThenBy(b => b.SortOrder).ToList();
         if (bases.Count > 0)
@@ -91,6 +93,8 @@ internal static class DesignQuoteLines
             var typeIds = bases.Select(b => b.BaseTypeId).OfType<long>().Distinct().ToList();
             var typeNames = await db.BaseTypes.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(t => typeIds.Contains(t.Id))
                 .ToDictionaryAsync(t => t.Id, t => t.Name, cancellationToken).ConfigureAwait(false);
+            var typeHsn = await db.BaseTypes.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(t => typeIds.Contains(t.Id))
+                .Where(t => activeHsn.Contains(t.HsnCodeId)).ToDictionaryAsync(t => t.Id, t => t.HsnCodeId, cancellationToken).ConfigureAwait(false);
             var printIds = bases.Select(b => b.PrintBackdropId).OfType<long>().Distinct().ToList();
             var prints = await db.Backdrops.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(b => printIds.Contains(b.Id))
                 .ToDictionaryAsync(b => b.Id, b => b.Name, cancellationToken).ConfigureAwait(false);
@@ -115,7 +119,7 @@ internal static class DesignQuoteLines
                 }
 
                 var name = k.BaseTypeId is { } t && typeNames.TryGetValue(t, out var typeName) ? typeName : "Base";
-                lines.Add(new DesignLine(null, $"Base: {name} – {string.Join(", ", parts)}", g.Count(), UnitFor("NOS"), k.Rate));
+                lines.Add(new DesignLine(null, $"Base: {name} – {string.Join(", ", parts)}", g.Count(), UnitFor("NOS"), k.Rate, k.BaseTypeId is { } h ? typeHsn.GetValueOrDefault(h) : null));
                 keys.Add(Invariant($"s:{k.BaseTypeId}|{k.Shape}|{k.WidthMm}|{k.DepthMm}|{k.HeightMm}|{k.Tiers}|{k.StepMm}|{k.Colour}|{k.PrintBackdropId}|{k.PrintOn}|{k.Rate}|{g.Count()}"));
             }
         }
@@ -128,6 +132,8 @@ internal static class DesignQuoteLines
             var typeIds = trays.Select(t => t.TrayTypeId).OfType<long>().Distinct().ToList();
             var typeNames = await db.TrayTypes.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(t => typeIds.Contains(t.Id))
                 .ToDictionaryAsync(t => t.Id, t => t.Name, cancellationToken).ConfigureAwait(false);
+            var typeHsn = await db.TrayTypes.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(t => typeIds.Contains(t.Id))
+                .Where(t => activeHsn.Contains(t.HsnCodeId)).ToDictionaryAsync(t => t.Id, t => t.HsnCodeId, cancellationToken).ConfigureAwait(false);
             foreach (var g in trays.GroupBy(t => (t.TrayTypeId, t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid,
                 Colour: t.ColourId ?? theme?.BoardId, Pads: t.PadColourId ?? theme?.PropBodyId, t.Rate)))
             {
@@ -150,7 +156,7 @@ internal static class DesignQuoteLines
 
                 var count = g.Sum(t => t.Count);
                 var name = k.TrayTypeId is { } t && typeNames.TryGetValue(t, out var typeName) ? typeName : "Tray";
-                lines.Add(new DesignLine(null, $"Tray: {name} – {string.Join(", ", parts)}", count, UnitFor("NOS"), k.Rate));
+                lines.Add(new DesignLine(null, $"Tray: {name} – {string.Join(", ", parts)}", count, UnitFor("NOS"), k.Rate, k.TrayTypeId is { } h ? typeHsn.GetValueOrDefault(h) : null));
                 keys.Add(Invariant($"t:{k.TrayTypeId}|{k.PadType}|{k.WidthMm}|{k.DepthMm}|{k.HeightMm}|{k.Rows}|{k.Columns}|{k.HasLid}|{k.Colour}|{k.Pads}|{k.Rate}|{count}"));
             }
         }
@@ -172,7 +178,7 @@ internal static class DesignQuoteLines
                     BackdropPricing.LumpSum => (1m, "NOS", $"lump sum, {Units(unitCount)}"),
                     _ => (unitCount, "NOS", "per piece"),
                 };
-                lines.Add(new DesignLine(null, $"Backdrop: {b.Name} ({detail})", quantity, UnitFor(unitCode), b.Rate));
+                lines.Add(new DesignLine(null, $"Backdrop: {b.Name} ({detail})", quantity, UnitFor(unitCode), b.Rate, activeHsn.Contains(b.HsnCodeId) ? b.HsnCodeId : null));
                 keys.Add(Invariant($"b:{g.Key}|{(int)b.Pricing}|{quantity}"));
             }
         }

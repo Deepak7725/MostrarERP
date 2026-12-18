@@ -40,7 +40,7 @@ describe('design library rules (task D.1)', () => {
   })
 
   it('needs both repeat sizes only when the backdrop repeats, and a web link', () => {
-    const base = { name: 'Arch', tags: '', fit: 'stretch' as const, repeatWidthMm: '', repeatHeightMm: '', source: 'Reference' as const, sourceLink: '', pricing: 'PerPiece' as const, rate: '0', isActive: true }
+    const base = { name: 'Arch', tags: '', fit: 'stretch' as const, repeatWidthMm: '', repeatHeightMm: '', source: 'Reference' as const, sourceLink: '', pricing: 'PerPiece' as const, rate: '0', hsnCodeId: '', isActive: true }
     expect(backdropSchema.safeParse(base).success).toBe(true)
     expect(backdropSchema.safeParse({ ...base, fit: 'repeat' }).success).toBe(false)
     expect(backdropSchema.safeParse({ ...base, fit: 'repeat', repeatWidthMm: '600', repeatHeightMm: '600' }).success).toBe(true)

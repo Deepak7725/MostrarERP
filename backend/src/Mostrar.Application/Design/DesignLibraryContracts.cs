@@ -69,12 +69,12 @@ public sealed record SaveUnitTypeRequest(
 /// <param name="InUse">The default backdrop of a theme, so it can only be switched off.</param>
 public sealed record BackdropDto(
     long Id, string Name, string? Tags, int? RepeatWidthMm, int? RepeatHeightMm, string Source, string? SourceLink,
-    string Pricing, decimal Rate, bool IsActive, bool InUse, string AddedBy, DateTime AddedAtUtc, int Version);
+    string Pricing, decimal Rate, bool IsActive, bool InUse, string AddedBy, DateTime AddedAtUtc, int Version, long? HsnCodeId);
 
 /// <summary>Sent as form fields (with the picture as "image" when adding).</summary>
 public sealed record SaveBackdropRequest(
     string? Name, string? Tags, int? RepeatWidthMm, int? RepeatHeightMm, string? Source, string? SourceLink,
-    string? Pricing, decimal Rate, bool IsActive, int? Version);
+    string? Pricing, decimal Rate, bool IsActive, int? Version, long? HsnCodeId = null);
 
 /// <param name="PhotoId">The product's main photo (an attachment), shown on the card and beside the 3D view.</param>
 /// <param name="Source">"PhotoCard" (no model yet: a grey block in the design) or "Uploaded".</param>
@@ -97,17 +97,17 @@ public sealed record SaveExtraChargeRequest(
 
 /// <summary>Task E.8b: a one-tap base and its price. <see cref="Shape"/>: Rectangle, Rounded, Round, Oval, Hexagon.</summary>
 public sealed record BaseTypeDto(
-    long Id, string Name, bool IsSubBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, decimal Rate, bool IsActive, int Version);
+    long Id, string Name, bool IsSubBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, decimal Rate, bool IsActive, int Version, long? HsnCodeId);
 
 public sealed record SaveBaseTypeRequest(
-    string? Name, bool IsSubBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, decimal Rate, bool IsActive, int? Version);
+    string? Name, bool IsSubBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, decimal Rate, bool IsActive, int? Version, long? HsnCodeId = null);
 
 /// <summary>Task E.9: a one-tap tray and its price. <see cref="PadType"/>: RingSlot, EarringPad, PendantPad.</summary>
 public sealed record TrayTypeDto(
-    long Id, string Name, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, bool HasLid, decimal Rate, bool IsActive, int Version);
+    long Id, string Name, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, bool HasLid, decimal Rate, bool IsActive, int Version, long? HsnCodeId);
 
 public sealed record SaveTrayTypeRequest(
-    string? Name, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, bool HasLid, decimal Rate, bool IsActive, int? Version);
+    string? Name, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, bool HasLid, decimal Rate, bool IsActive, int? Version, long? HsnCodeId = null);
 
 /// <summary>A stored picture or model file.</summary>
 public sealed record DesignFileContent(string ContentType, string FileName, Stream Content);

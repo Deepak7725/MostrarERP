@@ -100,7 +100,7 @@ public class ShopDesign : BranchEntity, IAssignable
     /// <summary>A, B, C… (see <c>QuotationDesign.LetterFor</c>).</summary>
     public string Revision { get; private set; } = string.Empty;
 
-    /// <summary>Exactly one of <see cref="CustomerId"/> and <see cref="LeadId"/> is set.</summary>
+    /// <summary>Made for a customer (<see cref="LeadId"/> null) or a lead; once that lead becomes a customer both are set (<see cref="LinkCustomer"/>).</summary>
     public long? CustomerId { get; private set; }
 
     public long? LeadId { get; private set; }
@@ -198,6 +198,18 @@ public class ShopDesign : BranchEntity, IAssignable
     public bool CanRevise => Status is ShopDesignStatus.Draft or ShopDesignStatus.ShownToCustomer or ShopDesignStatus.Quoted;
 
     /// <summary>A quotation was made from this revision (task D.7); from now on a change needs a new revision.</summary>
+    /// <summary>Task F.1: the lead it was made for became this customer; the lead link stays as history. Any status.</summary>
+    public void LinkCustomer(long customerId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(customerId);
+        if (LeadId is null || CustomerId is not null)
+        {
+            throw new InvalidOperationException("Only a lead's record without a customer is linked.");
+        }
+
+        CustomerId = customerId;
+    }
+
     public void MarkQuoted()
     {
         if (Status == ShopDesignStatus.Superseded)

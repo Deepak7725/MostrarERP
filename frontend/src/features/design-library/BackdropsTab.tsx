@@ -11,7 +11,7 @@ import { SCREENS, usePermission } from '../auth/permissions'
 import { shrink } from '../catalogue/shrinkPhoto'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
-import { LibraryCard, SaveDialog } from './LibraryParts'
+import { HsnField, LibraryCard, SaveDialog } from './LibraryParts'
 import { useLibraryRights } from './libraryRights'
 import {
   addBackdrop, backdropImageUrl, deleteBackdrop, LIBRARY_KEY, PRICING_LABELS, replaceBackdropImage, updateBackdrop,
@@ -95,7 +95,7 @@ export function BackdropsTab({ library }: { library: DesignLibrary | undefined }
           ))}
         </ul>
       )}
-      {editing && <BackdropDialog backdrop={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && library && <BackdropDialog backdrop={editing === 'new' ? null : editing} library={library} onClose={() => setEditing(null)} />}
       {deleting && (
         <ConfirmDelete
           title={`Delete ${deleting.name}?`}
@@ -113,7 +113,7 @@ export function BackdropsTab({ library }: { library: DesignLibrary | undefined }
   )
 }
 
-function BackdropDialog({ backdrop, onClose }: { backdrop: Backdrop | null; onClose: () => void }) {
+function BackdropDialog({ backdrop, library, onClose }: { backdrop: Backdrop | null; library: DesignLibrary; onClose: () => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [problem, setProblem] = useState<string | null>(null)
@@ -131,6 +131,7 @@ function BackdropDialog({ backdrop, onClose }: { backdrop: Backdrop | null; onCl
       sourceLink: backdrop?.sourceLink ?? '',
       pricing: backdrop?.pricing ?? 'PerPiece',
       rate: String(backdrop?.rate ?? '0'),
+      hsnCodeId: backdrop?.hsnCodeId ? String(backdrop.hsnCodeId) : '',
       isActive: backdrop?.isActive ?? true,
     },
   })
@@ -169,6 +170,7 @@ function BackdropDialog({ backdrop, onClose }: { backdrop: Backdrop | null; onCl
       sourceLink: v.sourceLink.trim() || null,
       pricing: v.pricing,
       rate: Number(v.rate),
+      hsnCodeId: v.hsnCodeId ? Number(v.hsnCodeId) : null,
       isActive: v.isActive,
       version: backdrop?.version ?? null,
     }
@@ -264,6 +266,7 @@ function BackdropDialog({ backdrop, onClose }: { backdrop: Backdrop | null; onCl
           <MoneyInput {...form.register('rate')} />
         </Field>
       </div>
+      <HsnField codes={library.options.hsnCodes} current={backdrop?.hsnCodeId ?? null} error={e.hsnCodeId?.message} {...form.register('hsnCodeId')} />
       <Checkbox label="Active" {...form.register('isActive')} />
     </SaveDialog>
   )

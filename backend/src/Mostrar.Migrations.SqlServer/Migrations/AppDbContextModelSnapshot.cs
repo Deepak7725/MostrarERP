@@ -649,6 +649,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<long?>("DeletedById")
                         .HasColumnType("bigint");
 
+                    b.Property<long?>("HsnCodeId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("ImageKey")
                         .IsRequired()
                         .HasMaxLength(260)
@@ -708,6 +711,8 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.HasIndex("CompanyId");
 
+                    b.HasIndex("HsnCodeId");
+
                     b.ToTable("Backdrops");
                 });
 
@@ -739,6 +744,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.Property<int>("HeightMm")
                         .HasColumnType("int");
+
+                    b.Property<long?>("HsnCodeId")
+                        .HasColumnType("bigint");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -783,6 +791,8 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId");
+
+                    b.HasIndex("HsnCodeId");
 
                     b.ToTable("BaseTypes");
                 });
@@ -1931,6 +1941,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<int>("HeightMm")
                         .HasColumnType("int");
 
+                    b.Property<long?>("HsnCodeId")
+                        .HasColumnType("bigint");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -1968,6 +1981,8 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId");
+
+                    b.HasIndex("HsnCodeId");
 
                     b.ToTable("TrayTypes");
                 });
@@ -6993,6 +7008,11 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Mostrar.Domain.Masters.HsnCode", null)
+                        .WithMany()
+                        .HasForeignKey("HsnCodeId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Mostrar.Domain.Design.BaseType", b =>
@@ -7002,6 +7022,11 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Mostrar.Domain.Masters.HsnCode", null)
+                        .WithMany()
+                        .HasForeignKey("HsnCodeId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Mostrar.Domain.Design.DesignProp", b =>
@@ -7376,6 +7401,11 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Mostrar.Domain.Masters.HsnCode", null)
+                        .WithMany()
+                        .HasForeignKey("HsnCodeId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Mostrar.Domain.Design.UnitType", b =>

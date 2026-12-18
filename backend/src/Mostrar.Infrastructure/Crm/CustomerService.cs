@@ -374,9 +374,15 @@ internal sealed class CustomerService(
         var from = names.GetValueOrDefault(lead.Status.ToString(), lead.Status.ToString());
         var won = names.GetValueOrDefault(nameof(LeadStatus.Won), nameof(LeadStatus.Won));
 
+        // F.1: the lead's quotations and shop designs go to the customer too, so an Approved one can become an order.
+        var quotations = await db.Quotations.Where(q => q.LeadId == lead.Id && q.CustomerId == null).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var designs = await db.ShopDesigns.Where(d => d.LeadId == lead.Id && d.CustomerId == null).ToListAsync(cancellationToken).ConfigureAwait(false);
+
         void LinkLead(Customer customer)
         {
             DomainRules.Apply(() => lead.ConvertTo(customer.Id, clock.UtcNow));
+            quotations.ForEach(q => q.LinkCustomer(customer.Id));
+            designs.ForEach(d => d.LinkCustomer(customer.Id));
             activity.Add(Lead.RecordKey, lead.Id, ActivityKind.StatusChange, $"{from} → {won} (customer {customer.Code}, {customer.BusinessName})");
             activity.Add(Customer.RecordKey, customer.Id, ActivityKind.StatusChange, $"Lead {lead.Number} converted to this customer");
         }

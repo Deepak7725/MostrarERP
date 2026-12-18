@@ -99,6 +99,7 @@ export const backdropSchema = z
     sourceLink: z.string().trim().max(500).refine((v) => v === '' || /^https?:\/\/\S+$/i.test(v), 'Paste a web address starting with https://.'),
     pricing: z.enum(['PerPiece', 'PerSqFt', 'LumpSum'] as [BackdropPricing, ...BackdropPricing[]]),
     rate: money,
+    hsnCodeId: z.string(),
     isActive: z.boolean(),
   })
   .superRefine((v, ctx) => {
@@ -149,6 +150,7 @@ export const baseTypeSchema = z
     tiers: z.string().trim().regex(/^[1-5]$/, `Enter 1 to ${MAX_TIERS} tiers.`),
     stepMm: baseMm(MIN_STEP_MM, MAX_STEP_MM),
     rate: money,
+    hsnCodeId: z.string(),
     isActive: z.boolean(),
   })
   .superRefine((v, ctx) => {
@@ -168,6 +170,7 @@ export const trayTypeSchema = z.object({
   columns: z.string().trim().regex(/^\d{1,2}$/, `Enter 1 to ${MAX_PADS}.`).refine((v) => Number(v) >= 1 && Number(v) <= MAX_PADS, `Enter 1 to ${MAX_PADS}.`),
   hasLid: z.boolean(),
   rate: money,
+  hsnCodeId: z.string(),
   isActive: z.boolean(),
 })
 export type TrayTypeValues = z.infer<typeof trayTypeSchema>
