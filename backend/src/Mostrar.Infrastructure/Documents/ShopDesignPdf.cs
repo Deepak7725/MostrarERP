@@ -239,10 +239,10 @@ internal static partial class ShopDesignPdf
         col.Item().Height(150, Unit.Millimetre).Svg(d.FloorPlan()).FitArea();
 
         var totals = d.PropTotals();
-        col.Item().PaddingTop(8, Unit.Millimetre).Element(Heading).Text("PROPS AND BASES");
+        col.Item().PaddingTop(8, Unit.Millimetre).Element(Heading).Text("PROPS, BASES AND TRAYS");
         if (totals.Count == 0)
         {
-            col.Item().Text("No props or bases placed yet.").FontColor(Pdf.Ink3);
+            col.Item().Text("No props, bases or trays placed yet.").FontColor(Pdf.Ink3);
             return;
         }
 
@@ -597,6 +597,21 @@ internal static partial class ShopDesignPdf
                 svg.Rect(centre + t.X - (t.WidthMm / 2), floorY(t.Bottom + t.HeightMm), t.WidthMm, t.HeightMm, Pdf.GoldSoft, Pdf.GoldLine, fs * 0.04);
             }
 
+            // Task E.9: trays seen from the front, laid out like Auto props (back rows first); an open lid stands up at the back.
+            var ownLevels = Levels(shape, glass);
+            var trays = (u.Trays ?? []).SelectMany(t => ownLevels.FirstOrDefault(l => l.Matches(t.Shelf, 0, 0)) is { } level
+                    ? Arrange(level, t.WidthMm, t.DepthMm, t.Count).Select(q => (q.X, q.Z, level.Y, Tray: t))
+                    : []).OrderBy(q => q.Z).ToList();
+            foreach (var (x, _, ly, t) in trays)
+            {
+                if (t.HasLid)
+                {
+                    svg.Rect(centre + x - (t.WidthMm / 2.0), floorY(ly + t.HeightMm + t.DepthMm), t.WidthMm, t.DepthMm, "#ffffff", Pdf.Ink3, fs * 0.03);
+                }
+
+                svg.Rect(centre + x - (t.WidthMm / 2.0), floorY(ly + t.HeightMm), t.WidthMm, t.HeightMm, Pdf.GoldSoft, Pdf.GoldLine, fs * 0.04);
+            }
+
             if (u.PillarAfterMm > 0)
             {
                 svg.Rect(left + w, y(h), u.PillarAfterMm, h, Pdf.Line, Pdf.Ink2, fs * 0.04);
@@ -832,8 +847,24 @@ internal static partial class ShopDesignPdf
                     return (prop is null ? "Prop no longer in the library" : $"{prop.ProductName} · {prop.VariantLabel}", colours, g.Sum(p => p.Quantity));
                 })
                 .OrderByDescending(r => r.Item3).ThenBy(r => r.Item1, StringComparer.OrdinalIgnoreCase)
-                .Concat(BaseTotals(Colour))]; // task E.8b: bases after the props, the way the quotation counts them
+                .Concat(BaseTotals(Colour)) // task E.8b: bases after the props, the way the quotation counts them
+                .Concat(TrayTotals(Colour))]; // task E.9
         }
+
+        private IEnumerable<(string Prop, string Colours, int Count)> TrayTotals(Func<long?, string> colour) =>
+            Walls.SelectMany(w => w.Units).Concat(Print.Design.FreeUnits).SelectMany(u => u.Trays ?? [])
+                .GroupBy(t => (t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, t.ColourId, t.PadColourId))
+                .Select(g => (
+                    string.Create(CultureInfo.InvariantCulture, $"Tray · {g.Key.Rows} × {g.Key.Columns} {PadName(g.Key.PadType)}, {g.Key.WidthMm} × {g.Key.DepthMm} × {g.Key.HeightMm} mm{(g.Key.HasLid ? ", with lid" : "")}"),
+                    g.Key.ColourId is null && g.Key.PadColourId is null ? "Theme colours" : $"Tray {colour(g.Key.ColourId)} · pads {colour(g.Key.PadColourId)}",
+                    g.Sum(t => t.Count)));
+
+        private static string PadName(string pad) => pad switch
+        {
+            "RingSlot" => "ring slots",
+            "EarringPad" => "earring pads",
+            _ => "pendant pads",
+        };
 
         private IEnumerable<(string Prop, string Colours, int Count)> BaseTotals(Func<long?, string> colour) =>
             Walls.SelectMany(w => w.Units).Concat(Print.Design.FreeUnits).SelectMany(u => u.Bases ?? [])

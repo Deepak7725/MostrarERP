@@ -5,6 +5,7 @@ import { Button, Field, NumberInput, Select } from '../../../shared/ui'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import { ColourField } from '../LookFields'
 import { BasesPanel } from './BasesPanel'
+import { TraysPanel } from './TraysPanel'
 import { unitFromValues, type Library } from '../scene/look'
 import { formatLength, formatSize, useLengthUnit } from '../../../shared/length/lengthUnit'
 import { LengthField, LengthInput } from '../../../shared/length/LengthField'
@@ -41,6 +42,7 @@ export function PropsPanel({ form, unitTypes, library, unit, onUnit }: {
         </Select>
       </Field>
       <BasesPanel key={`b${picked!.path}`} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} />
+      <TraysPanel key={`t${picked!.path}`} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} />
       {library.props.length === 0
         ? <p className={styles.meta}>The prop library is empty. The Owner adds props in Design library → Props.</p>
         : <UnitProps key={picked!.path} form={form} path={picked!.path} unitTypes={unitTypes} library={library} />}
@@ -116,7 +118,9 @@ function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<Sit
             </div>
             {here.length > 0
               ? <ul className={styles.unitList}>{here.map(({ k }) => row(k))}</ul>
-              : <FillRow level={level} props={library.props} onFill={(propId, quantity) => fill(level, propId, quantity)} />}
+              : level.board === 0 && !level.onBase && (unit.trays ?? []).some((t) => Number(t.shelf) === level.shelf)
+                ? <p className={styles.meta}>Holds trays (see Trays above).</p>
+                : <FillRow level={level} props={library.props} onFill={(propId, quantity) => fill(level, propId, quantity)} />}
           </section>
         )
       })}

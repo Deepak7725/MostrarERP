@@ -87,6 +87,18 @@ public static class DesignLibraryDefaults
         ("Sub-base block", true, BaseShape.Rectangle, 120, 120, 50, 1),
     ];
 
+    /// <summary>
+    /// Task E.9: the one-tap trays (like the ring box and earring tray pictures); a 350 × 250 ring tray fits four in a row on the
+    /// usual 200 × 50 cm front counter, under its 150 mm glass. Sizes and prices are the Owner's to change [Confirm with Mostrar].
+    /// </summary>
+    internal static IReadOnlyList<(string Name, PadType Pad, int W, int D, int H, int Rows, int Columns, bool Lid)> TrayTypes { get; } =
+    [
+        ("Ring tray 4 × 5", PadType.RingSlot, 350, 250, 40, 4, 5, false),
+        ("Ring box with lid 4 × 5", PadType.RingSlot, 350, 250, 50, 4, 5, true),
+        ("Earring tray 4 × 3", PadType.EarringPad, 300, 350, 30, 4, 3, false),
+        ("Pendant tray 2 × 3", PadType.PendantPad, 300, 250, 30, 2, 3, false),
+    ];
+
     internal static IReadOnlyList<string> PropTypes { get; } = ["Necklace", "Earring", "Jumka", "Kada", "Bracelet", "Bangle", "Ring", "Chain", "Other"];
 
     public static async Task EnsureAsync(AppDbContext db, CancellationToken cancellationToken, long? companyId = null)
@@ -100,7 +112,8 @@ public static class DesignLibraryDefaults
         var hasCharges = await All(db.ExtraCharges).AnyAsync(c => c.CompanyId == company, cancellationToken).ConfigureAwait(false);
         var hasPropTypes = await All(db.MasterItems).AnyAsync(i => i.CompanyId == company && i.List == MasterList.PropType, cancellationToken).ConfigureAwait(false);
         var hasBaseTypes = await All(db.BaseTypes).AnyAsync(b => b.CompanyId == company, cancellationToken).ConfigureAwait(false);
-        if (hasColours && hasUnits && hasCharges && hasPropTypes && hasBaseTypes)
+        var hasTrayTypes = await All(db.TrayTypes).AnyAsync(t => t.CompanyId == company, cancellationToken).ConfigureAwait(false);
+        if (hasColours && hasUnits && hasCharges && hasPropTypes && hasBaseTypes && hasTrayTypes)
         {
             return;
         }
@@ -138,6 +151,11 @@ public static class DesignLibraryDefaults
         if (!hasBaseTypes)
         {
             db.BaseTypes.AddRange(BaseTypes.Select(b => new BaseType(company, b.Name, b.Sub, b.Shape, b.W, b.D, b.H, b.Tiers, ShopBase.DefaultStepMm, 0m)));
+        }
+
+        if (!hasTrayTypes)
+        {
+            db.TrayTypes.AddRange(TrayTypes.Select(t => new TrayType(company, t.Name, t.Pad, t.W, t.D, t.H, t.Rows, t.Columns, t.Lid, 0m)));
         }
 
         if (!hasPropTypes)

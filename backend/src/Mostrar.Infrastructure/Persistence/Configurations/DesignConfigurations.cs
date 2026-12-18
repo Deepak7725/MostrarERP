@@ -184,6 +184,28 @@ internal sealed class ShopBaseConfiguration : IEntityTypeConfiguration<ShopBase>
     }
 }
 
+internal sealed class ShopTrayConfiguration : IEntityTypeConfiguration<ShopTray>
+{
+    public void Configure(EntityTypeBuilder<ShopTray> builder)
+    {
+        builder.HasOne<ShopUnit>().WithMany().HasForeignKey(x => x.ShopUnitId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.ColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.PadColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<TrayType>().WithMany().HasForeignKey(x => x.TrayTypeId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(x => x.Rate).HasPrecision(18, 2);
+        builder.HasIndex(x => x.ShopUnitId);
+    }
+}
+
+internal sealed class TrayTypeConfiguration : IEntityTypeConfiguration<TrayType>
+{
+    public void Configure(EntityTypeBuilder<TrayType> builder)
+    {
+        builder.Property(x => x.Name).HasMaxLength(TrayType.NameMaxLength).IsRequired();
+        builder.Property(x => x.Rate).HasPrecision(18, 2);
+    }
+}
+
 internal sealed class BaseTypeConfiguration : IEntityTypeConfiguration<BaseType>
 {
     public void Configure(EntityTypeBuilder<BaseType> builder)

@@ -3,7 +3,8 @@ import { parseShelves, type SiteDesignValues, type UnitValues } from '../siteDes
 import type { ShopDesign, ShopFloor, ShopUnit, WallPanel } from '../siteDesignsApi'
 import type { Placement } from '../props/props'
 import type { SceneBase } from './bases'
-import type { DesignProp, BaseType } from '../../design-library/designLibraryApi'
+import type { SceneTray } from './trays'
+import type { DesignProp, BaseType, TrayType } from '../../design-library/designLibraryApi'
 import type { SceneOpening, SceneUnitShape } from './geometry'
 
 // What the 3D view draws and with which colours (task D.4). Decided 27 Nov 2026: plain palette colours with the look of
@@ -58,6 +59,8 @@ export interface Library {
   props: DesignProp[]
   /** Task E.8b: the one-tap bases and their prices (signed-in screens only). */
   baseTypes?: BaseType[]
+  /** Task E.9: the one-tap trays and their prices (signed-in screens only). */
+  trayTypes?: TrayType[]
   /** Leave out for the signed-in screens. */
   files?: SceneFiles
 }
@@ -106,6 +109,8 @@ export interface SceneUnit extends SceneUnitShape {
   placements: Placement[]
   /** Task E.8a; missing = none. */
   bases?: SceneBase[]
+  /** Task E.9; missing = none. */
+  trays?: SceneTray[]
 }
 
 export interface SceneWall extends Partial<WallPanel> {
@@ -193,6 +198,7 @@ export function unitFromValues(u: UnitValues): SceneUnit {
     nichesAcross: n(u.nichesAcross) || 1,
     nichesDown: n(u.nichesDown) || 1,
     bases: (u.bases ?? []).map((b) => ({ ...b, widthMm: n(b.widthMm), depthMm: b.shape === 'Round' ? n(b.widthMm) : n(b.depthMm), heightMm: n(b.heightMm), tiers: n(b.tiers) || 1, stepMm: n(b.stepMm) })),
+    trays: (u.trays ?? []).map((t) => ({ ...t, shelf: n(t.shelf), count: n(t.count), widthMm: n(t.widthMm), depthMm: n(t.depthMm), heightMm: n(t.heightMm), rows: n(t.rows) || 1, columns: n(t.columns) || 1 })),
   }
 }
 

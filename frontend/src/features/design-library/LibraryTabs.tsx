@@ -6,6 +6,7 @@ import { Eye, Plus, Trash2 } from 'lucide-react'
 import { LengthField, LengthUnitSelect, ShelfField } from '../../shared/length/LengthField'
 import { formatSize, mmToUnit, useLengthUnit } from '../../shared/length/lengthUnit'
 import { BASE_SHAPE_NAMES, BASE_SHAPES, DEFAULT_STEP_MM } from '../site-designer/scene/bases'
+import { PAD_NAMES, PAD_TYPES, padText } from '../site-designer/scene/trays'
 import { Button, Checkbox, ChoiceChips, DataTable, Dialog, Field, Input, MoneyInput, NumberInput, Select, State, useToast, type Column } from '../../shared/ui'
 import { formatINR } from '../../shared/lib/format'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
@@ -18,9 +19,9 @@ import { ArmFields, DeckFields, FaceFields, FittingFields } from '../site-design
 import { DEFAULT_ARM_MM, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, hasOutline, isWallType } from '../site-designer/scene/geometry'
 import { unitFromType, type Library } from '../site-designer/scene/look'
 import {
-  deleteBaseType, deleteCharge, deleteUnitType, GLASS_LABELS, LIBRARY_KEY, parseShelves, saveBaseType, saveCharge, saveUnitType, saveWalk, type BaseType, type DesignLibrary, type ExtraCharge, type GlassStyle, type UnitType,
+  deleteBaseType, deleteCharge, deleteTrayType, saveTrayType, type TrayType, deleteUnitType, GLASS_LABELS, LIBRARY_KEY, parseShelves, saveBaseType, saveCharge, saveUnitType, saveWalk, type BaseType, type DesignLibrary, type ExtraCharge, type GlassStyle, type UnitType,
 } from './designLibraryApi'
-import { baseTypeSchema, chargeSchema, unitTypeSchema, walkSchema, type BaseTypeValues, type ChargeValues, type UnitTypeValues, type WalkValues } from './designSchema'
+import { baseTypeSchema, chargeSchema, trayTypeSchema, unitTypeSchema, walkSchema, type BaseTypeValues, type ChargeValues, type TrayTypeValues, type UnitTypeValues, type WalkValues } from './designSchema'
 import styles from './DesignLibrary.module.css'
 
 // ----- Unit types -----
@@ -444,7 +445,7 @@ export function BaseTypesTab({ library }: { library: DesignLibrary | undefined }
       action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add base type</Button>}
     >
       <DataTable caption="Base types" columns={columns} data={library?.baseTypes ?? []} getRowId={(t) => String(t.id)} loading={!library} empty={<State title="No base types yet" />} />
-      {editing && <BaseTypeDialog type={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && library && <BaseTypeDialog type={editing === 'new' ? null : editing} library={library} onClose={() => setEditing(null)} />}
       {deleting && (
         <ConfirmDelete
           title={`Delete ${deleting.name}?`}
@@ -463,7 +464,7 @@ export function BaseTypesTab({ library }: { library: DesignLibrary | undefined }
   )
 }
 
-function BaseTypeDialog({ type, onClose }: { type: BaseType | null; onClose: () => void }) {
+function BaseTypeDialog({ type, library, onClose }: { type: BaseType | null; library: Library; onClose: () => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [problem, setProblem] = useState<string | null>(null)
@@ -483,8 +484,13 @@ function BaseTypeDialog({ type, onClose }: { type: BaseType | null; onClose: () 
     },
   })
   const e = form.formState.errors
-  const shape = useWatch({ control: form.control, name: 'shape' })
-  const tiers = useWatch({ control: form.control, name: 'tiers' })
+  const live = useWatch({ control: form.control }) as BaseTypeValues
+  const { shape, tiers } = live
+  const n = (v: string) => Number(v) || 0
+  const piece = { base: {
+    onBase: 0, shape, widthMm: n(live.widthMm), depthMm: shape === 'Round' ? n(live.widthMm) : n(live.depthMm), heightMm: n(live.heightMm),
+    tiers: Math.min(n(tiers), 10), stepMm: n(live.stepMm), colourId: null, printBackdropId: null, printOn: 'None' as const,
+  } }
 
   const submit = form.handleSubmit(async (v) => {
     setProblem(null)
@@ -506,7 +512,8 @@ function BaseTypeDialog({ type, onClose }: { type: BaseType | null; onClose: () 
   })
 
   return (
-    <SaveDialog title={type ? `Edit ${type.name}` : 'Add base type'} busy={form.formState.isSubmitting} problem={problem} onSave={() => void submit()} onClose={onClose}>
+    <SaveDialog title={type ? `Edit ${type.name}` : 'Add base type'} busy={form.formState.isSubmitting} problem={problem} onSave={() => void submit()} onClose={onClose} wide>
+      <WithUnitPreview piece={piece} library={library}>
       <Field label="Name" required error={e.name?.message}>
         <Input autoFocus maxLength={60} placeholder="3-tier round" {...form.register('name')} />
       </Field>
@@ -529,6 +536,136 @@ function BaseTypeDialog({ type, onClose }: { type: BaseType | null; onClose: () 
         <MoneyInput {...form.register('rate')} />
       </Field>
       <Checkbox label="Active" hint="Switched-off base types are not offered on the Props tab." {...form.register('isActive')} />
+      </WithUnitPreview>
+    </SaveDialog>
+  )
+}
+
+// ----- Tray types (task E.9) -----
+
+/** The trays the Site designer adds in one tap (ring boxes, earring and pendant trays), with their selling price. */
+export function TrayTypesTab({ library }: { library: DesignLibrary | undefined }) {
+  const { canCreate, canEdit, canDelete } = useLibraryRights()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const lengthUnit = useLengthUnit()
+  const [editing, setEditing] = useState<TrayType | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<TrayType | null>(null)
+
+  const columns: Column<TrayType>[] = [
+    {
+      id: 'name', header: 'Tray type', primary: true,
+      cell: (t) => (canEdit ? <button type="button" className={styles.linkButton} onClick={() => setEditing(t)}>{t.name}</button> : t.name),
+    },
+    { id: 'pads', header: 'Pads', value: (t) => padText(t) },
+    { id: 'size', header: 'Size', value: (t) => `${formatSize([t.widthMm, t.depthMm, t.heightMm], lengthUnit)}${t.hasLid ? ' · lid' : ''}` },
+    { id: 'rate', header: 'Price', align: 'end', mono: true, value: (t) => formatINR(t.rate) },
+    { id: 'status', header: 'Status', cell: (t) => <StatusBadge active={t.isActive} /> },
+    {
+      id: 'actions', header: 'Actions', align: 'end',
+      cell: (t) => canDelete && <Button size="sm" variant="ghost" iconOnly icon={<Trash2 />} aria-label={`Delete ${t.name}`} onClick={() => setDeleting(t)} />,
+    },
+  ]
+
+  return (
+    <LibraryCard
+      title="Tray types"
+      description="Offered in one tap on the Site designer's Props tab. The price of one tray (pads included) goes on the quotation; it can be changed on each design."
+      action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add tray type</Button>}
+    >
+      <DataTable caption="Tray types" columns={columns} data={library?.trayTypes ?? []} getRowId={(t) => String(t.id)} loading={!library} empty={<State title="No tray types yet" />} />
+      {editing && library && <TrayTypeDialog type={editing === 'new' ? null : editing} library={library} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <ConfirmDelete
+          title={`Delete ${deleting.name}?`}
+          description="Designs that already have these trays keep them, with their size and price."
+          action="Delete tray type"
+          onClose={() => setDeleting(null)}
+          onConfirm={async () => {
+            await deleteTrayType(deleting.id)
+            await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
+            await queryClient.invalidateQueries({ queryKey: ['site-designs', 'options'] })
+            toast({ tone: 'success', title: `${deleting.name} deleted` })
+          }}
+        />
+      )}
+    </LibraryCard>
+  )
+}
+
+function TrayTypeDialog({ type, library, onClose }: { type: TrayType | null; library: Library; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [problem, setProblem] = useState<string | null>(null)
+  const form = useForm<TrayTypeValues>({
+    resolver: zodResolver(trayTypeSchema),
+    defaultValues: {
+      name: type?.name ?? '',
+      padType: type?.padType ?? 'RingSlot',
+      widthMm: String(type?.widthMm ?? 350),
+      depthMm: String(type?.depthMm ?? 250),
+      heightMm: String(type?.heightMm ?? 40),
+      rows: String(type?.rows ?? 4),
+      columns: String(type?.columns ?? 5),
+      hasLid: type?.hasLid ?? false,
+      rate: String(type?.rate ?? 0),
+      isActive: type?.isActive ?? true,
+    },
+  })
+  const e = form.formState.errors
+  const live = useWatch({ control: form.control }) as TrayTypeValues
+  const n = (v: string) => Number(v) || 0
+  const piece = { tray: {
+    shelf: 0, count: 1, padType: live.padType, widthMm: n(live.widthMm), depthMm: n(live.depthMm), heightMm: n(live.heightMm),
+    rows: Math.min(n(live.rows), 12), columns: Math.min(n(live.columns), 12), hasLid: live.hasLid, colourId: null, padColourId: null,
+  } }
+
+  const submit = form.handleSubmit(async (v) => {
+    setProblem(null)
+    try {
+      await saveTrayType(type?.id ?? null, {
+        name: v.name.trim(), padType: v.padType, widthMm: Number(v.widthMm), depthMm: Number(v.depthMm), heightMm: Number(v.heightMm),
+        rows: Number(v.rows), columns: Number(v.columns), hasLid: v.hasLid, rate: Number(v.rate), isActive: v.isActive, version: type?.version ?? null,
+      })
+      await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
+      await queryClient.invalidateQueries({ queryKey: ['site-designs', 'options'] })
+      toast({ tone: 'success', title: type ? 'Saved' : 'Tray type added' })
+      onClose()
+    } catch (err) {
+      const { fields, message } = saveProblem(err, 'tray type')
+      for (const k of ['name', 'widthMm', 'depthMm', 'heightMm', 'rows', 'columns', 'rate'] as const) if (fields[k]) form.setError(k, { message: fields[k] })
+      setProblem(message)
+    }
+  })
+
+  return (
+    <SaveDialog title={type ? `Edit ${type.name}` : 'Add tray type'} busy={form.formState.isSubmitting} problem={problem} onSave={() => void submit()} onClose={onClose} wide>
+      <WithUnitPreview piece={piece} library={library}>
+      <Field label="Name" required error={e.name?.message}>
+        <Input autoFocus maxLength={60} placeholder="Ring tray 4 × 5" {...form.register('name')} />
+      </Field>
+      <div className={styles.grid}>
+        <Field label="Pads">
+          <Select {...form.register('padType')}>
+            {PAD_TYPES.map((p) => <option key={p} value={p}>{PAD_NAMES[p]}</option>)}
+          </Select>
+        </Field>
+        <Field label="Rows" hint="Front to back" error={e.rows?.message}>
+          <NumberInput inputMode="numeric" {...form.register('rows')} />
+        </Field>
+        <Field label="Columns" hint="Across" error={e.columns?.message}>
+          <NumberInput inputMode="numeric" {...form.register('columns')} />
+        </Field>
+        <LengthField form={form} name="widthMm" label="Width" asText error={e.widthMm?.message} />
+        <LengthField form={form} name="depthMm" label="Depth" asText error={e.depthMm?.message} />
+        <LengthField form={form} name="heightMm" label="Height" asText error={e.heightMm?.message} />
+      </div>
+      <Checkbox label="Lid" hint="Drawn open, standing up at the back; it needs room above the tray." {...form.register('hasLid')} />
+      <Field label="Price of one tray (₹)" hint="Pads included. Changed on each design or quotation if needed." error={e.rate?.message}>
+        <MoneyInput {...form.register('rate')} />
+      </Field>
+      <Checkbox label="Active" hint="Switched-off tray types are not offered on the Props tab." {...form.register('isActive')} />
+      </WithUnitPreview>
     </SaveDialog>
   )
 }

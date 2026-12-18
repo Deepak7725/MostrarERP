@@ -147,7 +147,7 @@ internal sealed class ShopDesignService(
             .ToList();
         // The library's own read (it makes sure the starting rows exist); the screen needs its unit types, palette, themes and backdrops.
         var lib = await library.GetAsync(cancellationToken).ConfigureAwait(false);
-        return new ShopDesignOptionsDto(people, statuses, CanAssign(me), lib.UnitTypes, lib.Colours, lib.Themes, lib.Backdrops, lib.Props, lib.Options.PropTypes, lib.Walk.EyeHeightMm, lib.BaseTypes);
+        return new ShopDesignOptionsDto(people, statuses, CanAssign(me), lib.UnitTypes, lib.Colours, lib.Themes, lib.Backdrops, lib.Props, lib.Options.PropTypes, lib.Walk.EyeHeightMm, lib.BaseTypes, lib.TrayTypes);
     }
 
     public async Task<ShopDesignDto> GetAsync(long id, CancellationToken cancellationToken)
@@ -243,6 +243,7 @@ internal sealed class ShopDesignService(
         var unitIds = units.Select(u => u.Id).ToList();
         var placements = await db.ShopPlacements.AsNoTracking().Where(p => unitIds.Contains(p.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var bases = await db.ShopBases.AsNoTracking().Where(b => unitIds.Contains(b.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var trays = await db.ShopTrays.AsNoTracking().Where(t => unitIds.Contains(t.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
 
         await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -264,6 +265,7 @@ internal sealed class ShopDesignService(
             {
                 db.ShopPlacements.AddRange(placements.Where(p => p.ShopUnitId == old.Id).Select(p => p.CopyTo(copy.Id)));
                 db.ShopBases.AddRange(bases.Where(b => b.ShopUnitId == old.Id).Select(b => b.CopyTo(copy.Id)));
+                db.ShopTrays.AddRange(trays.Where(t => t.ShopUnitId == old.Id).Select(t => t.CopyTo(copy.Id)));
             }
 
             activity.Add(ShopDesign.RecordKey, next.Id, ActivityKind.Note, $"Rev {next.Revision} made from Rev {design.Revision}.");
@@ -305,6 +307,7 @@ internal sealed class ShopDesignService(
         var unitIds = units.Select(u => u.Id).ToList();
         db.ShopPlacements.RemoveRange(await db.ShopPlacements.Where(p => unitIds.Contains(p.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false));
         db.ShopBases.RemoveRange(await db.ShopBases.Where(b => unitIds.Contains(b.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false));
+        db.ShopTrays.RemoveRange(await db.ShopTrays.Where(t => unitIds.Contains(t.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false));
         db.ShopUnits.RemoveRange(units);
         db.ShopWalls.RemoveRange(walls);
         db.ShopDesigns.Remove(design); // soft delete: hidden, never erased; the number and letter are not given again
@@ -383,6 +386,8 @@ internal sealed class ShopDesignService(
         var placements = await db.ShopPlacements.Where(p => existingIds.Contains(p.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var bases = await db.ShopBases.Where(b => existingIds.Contains(b.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var baseTypes = (await db.BaseTypes.Where(t => t.IsActive).Select(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
+        var trays = await db.ShopTrays.Where(t => existingIds.Contains(t.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var trayTypes = (await db.TrayTypes.Where(t => t.IsActive).Select(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
         var activeProps = await db.DesignProps.Where(p => p.IsActive).Select(p => p.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var requested = walls
             .SelectMany((w, i) => (w.Request.Units ?? []).Select((u, j) => (Wall: (ShopWall?)w.Wall, Request: u, Order: j + 1, Field: $"walls[{i}].units[{j}]")))
@@ -438,6 +443,7 @@ internal sealed class ShopDesignService(
         var gone = existing.Where(u => !kept.Any(k => k.Unit == u)).ToList();
         db.ShopPlacements.RemoveRange(placements.Where(p => gone.Any(u => u.Id == p.ShopUnitId)));
         db.ShopBases.RemoveRange(bases.Where(b => gone.Any(u => u.Id == b.ShopUnitId)));
+        db.ShopTrays.RemoveRange(trays.Where(t => gone.Any(u => u.Id == t.ShopUnitId)));
         db.ShopUnits.RemoveRange(gone);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
@@ -475,6 +481,7 @@ internal sealed class ShopDesignService(
 
             db.ShopPlacements.RemoveRange(mine.Where(x => !keptPlacements.Contains(x)));
             SyncBases(unit, r.Bases ?? [], bases.Where(b => b.ShopUnitId == unit.Id).ToList(), look, baseTypes, field);
+            SyncTrays(unit, r, trays.Where(t => t.ShopUnitId == unit.Id).ToList(), look, trayTypes, field);
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -521,6 +528,51 @@ internal sealed class ShopDesignService(
         db.ShopBases.RemoveRange(mine.Where(x => !kept.Contains(x)));
     }
 
+    /// <summary>
+    /// Task E.9: the trays on a unit, in the order sent (known ids updated, new ones added, the rest removed). Trays stand on a
+    /// flat, open deck (like bases) or a shelf (not a Dikko board's rows, not a niche panel), and a level with trays holds
+    /// nothing else: no props, and on the deck no bases.
+    /// </summary>
+    private void SyncTrays(ShopUnit unit, SaveShopUnitRequest r, List<ShopTray> mine, LookRules look, HashSet<long> trayTypes, string field)
+    {
+        var list = r.Trays ?? [];
+        var kept = new List<ShopTray>();
+        for (var i = 0; i < list.Count; i++)
+        {
+            var t = list[i];
+            var at = $"{field}.trays[{i}]";
+            var level = t.Shelf == 0 ? "The deck" : $"Shelf {t.Shelf}";
+            var why = unit.NichesAcross * unit.NichesDown > 1 ? "A niche panel cannot hold trays."
+                : t.Shelf == 0 && ShopTray.NotOnDeck(unit.DeckStyle, unit.TopShape, unit.BoardCount) is { } deck ? deck
+                : t.Shelf > 0 && unit.RailGapMm > 0 ? "A Dikko board's rows cannot hold trays."
+                : t.Shelf > unit.Shelves.Count ? "Choose the deck or a shelf of this unit."
+                : t.Shelf == 0 && (r.Bases?.Count ?? 0) > 0 ? "The deck holds trays or bases, not both."
+                : (r.Placements ?? []).Any(p => p.Shelf == t.Shelf && p.Board == 0 && p.OnBase == 0) ? $"{level} holds trays: move the props to another level."
+                : null;
+            if (why is not null)
+            {
+                throw new InputValidationException($"{at}.shelf", why);
+            }
+
+            var item = t.Id is { } trayId
+                ? mine.FirstOrDefault(x => x.Id == trayId) ?? throw new InputValidationException(at, "These trays are no longer on the design. Reload and try again.")
+                : db.ShopTrays.Add(new ShopTray(unit.Id)).Entity;
+            var colour = look.Colour(t.ColourId, item.ColourId, DesignSurface.Board, $"{at}.colourId");
+            var pads = look.Colour(t.PadColourId, item.PadColourId, DesignSurface.Prop, $"{at}.padColourId");
+            if (t.TrayTypeId is { } typeId && typeId != item.TrayTypeId && !trayTypes.Contains(typeId))
+            {
+                throw new InputValidationException($"{at}.trayTypeId", "Choose a tray type that is on.");
+            }
+
+            var order = i + 1;
+            DomainRules.Apply(() => item.Set(order, t.Shelf, t.Count, Enum.Parse<PadType>(t.PadType), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, colour, pads));
+            DomainRules.Apply(() => item.SetPrice(t.TrayTypeId, t.Rate));
+            kept.Add(item);
+        }
+
+        db.ShopTrays.RemoveRange(mine.Where(x => !kept.Contains(x)));
+    }
+
     /// <summary>Process map §1 step 2: a lead's first shop design moves it from New or Contacted to Requirement taken.</summary>
     private async Task MarkLeadRequirementTakenAsync(long leadId, string number, CancellationToken cancellationToken)
     {
@@ -550,7 +602,7 @@ internal sealed class ShopDesignService(
         return design;
     }
 
-    private static ShopUnitDto ToDto(ShopUnit u, ILookup<long, ShopPlacement> placements, ILookup<long, ShopBase> bases) => new(
+    private static ShopUnitDto ToDto(ShopUnit u, ILookup<long, ShopPlacement> placements, ILookup<long, ShopBase> bases, ILookup<long, ShopTray> trays) => new(
         u.Id, u.UnitTypeId, u.Name, u.Code, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.PillarAfterMm,
         u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
         u.BackdropId, u.CabinetColourId, u.ShelfColourId, u.PillarColourId, u.GlassColourId, u.BoardColourId,
@@ -560,7 +612,9 @@ internal sealed class ShopDesignService(
         u.TopShape.ToString(), u.FromFloorMm, u.MirrorBack, u.LitShelves, u.DrawerCount, u.DeckStyle.ToString(), u.DeckSteps, u.DeckRiseMm,
         u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString(), u.TopSpotlight, u.RailGapMm, u.NichesAcross, u.NichesDown,
         [.. bases[u.Id].OrderBy(b => b.SortOrder).Select(b => new ShopBaseDto(
-            b.Id, b.OnBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn.ToString(), b.BaseTypeId, b.Rate, b.FromLeftMm))]);
+            b.Id, b.OnBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn.ToString(), b.BaseTypeId, b.Rate, b.FromLeftMm))],
+        [.. trays[u.Id].OrderBy(t => t.SortOrder).Select(t => new ShopTrayDto(
+            t.Id, t.Shelf, t.Count, t.PadType.ToString(), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, t.ColourId, t.PadColourId, t.TrayTypeId, t.Rate))]);
 
     /// <summary>Theme, shop surfaces and wall thickness from the request (a blank thickness keeps the current one).</summary>
     private static void ApplyLook(ShopDesign design, SaveShopDesignRequest r, LookRules look)
@@ -625,6 +679,8 @@ internal sealed class ShopDesignService(
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(p => p.ShopUnitId);
         var bases = (await db.ShopBases.AsNoTracking().Where(b => unitIds.Contains(b.ShopUnitId))
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(b => b.ShopUnitId);
+        var trays = (await db.ShopTrays.AsNoTracking().Where(t => unitIds.Contains(t.ShopUnitId))
+            .ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(t => t.ShopUnitId);
 
         string partyName;
         string? partyCode;
@@ -686,10 +742,10 @@ internal sealed class ShopDesignService(
             [
                 .. walls.Select(w => new ShopWallDto(w.Id, w.Name, w.LengthMm, w.HeightMm, w.CornerDegrees,
                     [.. openings.Where(o => o.ShopWallId == w.Id).Select(o => new ShopOpeningDto(o.Id, o.Type.ToString(), o.Name, o.FromLeftMm, o.WidthMm, o.FromFloorMm, o.HeightMm))],
-                    [.. units.Where(u => u.ShopWallId == w.Id).Select(u => ToDto(u, placements, bases))], w.ColourId,
+                    [.. units.Where(u => u.ShopWallId == w.Id).Select(u => ToDto(u, placements, bases, trays))], w.ColourId,
                     w.PanelStyle.ToString(), w.PanelFromLeftMm, w.PanelWidthMm, w.PanelSizeMm)),
             ],
-            [.. units.Where(u => u.IsFree).Select(u => ToDto(u, placements, bases))],
+            [.. units.Where(u => u.IsFree).Select(u => ToDto(u, placements, bases, trays))],
             revisions,
             d.CreatedAtUtc,
             d.CreatedById is { } by ? people.GetValueOrDefault(by) : null,

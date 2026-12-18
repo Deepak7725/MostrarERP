@@ -275,6 +275,32 @@ public sealed class DesignLibraryController(IDesignLibraryService library) : Con
         return NoContent();
     }
 
+    // ----- Tray types (task E.9) -----
+
+    [HttpPost("tray-types")]
+    [HasPermission(Permissions.SiteDesignLibraries, PermissionActions.Create)]
+    public async Task<TrayTypeDto> AddTrayType(SaveTrayTypeRequest request, [FromServices] IValidator<SaveTrayTypeRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await library.SaveTrayTypeAsync(null, request, cancellationToken);
+    }
+
+    [HttpPut("tray-types/{id:long}")]
+    [HasPermission(Permissions.SiteDesignLibraries, PermissionActions.Edit)]
+    public async Task<TrayTypeDto> UpdateTrayType(long id, SaveTrayTypeRequest request, [FromServices] IValidator<SaveTrayTypeRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await library.SaveTrayTypeAsync(id, request, cancellationToken);
+    }
+
+    [HttpDelete("tray-types/{id:long}")]
+    [HasPermission(Permissions.SiteDesignLibraries, PermissionActions.Delete)]
+    public async Task<IActionResult> DeleteTrayType(long id, CancellationToken cancellationToken)
+    {
+        await library.DeleteTrayTypeAsync(id, cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>Pictures and models are private to signed-in users; the browser may keep them for an hour.</summary>
     private FileStreamResult Send(DesignFileContent file)
     {

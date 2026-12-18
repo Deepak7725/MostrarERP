@@ -136,7 +136,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const watched = useWatch({ control: form.control, name: 'walls' })
   const watchedFree = useWatch({ control: form.control, name: 'freeUnits' })
   const watchedAll = useWatch({ control: form.control })
-  const library: Library = { colours: options.colours, themes: options.themes, backdrops: options.backdrops, props: options.props, baseTypes: options.baseTypes }
+  const library: Library = { colours: options.colours, themes: options.themes, backdrops: options.backdrops, props: options.props, baseTypes: options.baseTypes, trayTypes: options.trayTypes }
   const { check: keepsInside, stillSticksOut } = useNoStickOut(form, options.unitTypes, options.props)
   const e = form.formState.errors
   const dirty = form.formState.isDirty
@@ -343,7 +343,8 @@ function DesignForm({ design, party, options, onChangeParty }: {
                 <TabsContent value="props" className={styles.formCards}>
                   <PropsPanel form={form} unitTypes={options.unitTypes} library={library} unit={propUnit} onUnit={setPropUnit} />
                   <PropCount placements={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.placements)} library={library} themeId={scene.themeId}
-                    bases={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.bases ?? [])} />
+                    bases={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.bases ?? [])}
+                    trays={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.trays ?? [])} />
                 </TabsContent>
               </>
             }

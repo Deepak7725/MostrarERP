@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { baseTiers, fromLeftOf, propsAfterMove } from './bases'
+import { trayPlaces } from './trays'
 import { Trash2 } from 'lucide-react'
 import { Button, Field, Select } from '../../../shared/ui'
 import { mm } from '../plan/plan'
@@ -340,6 +341,10 @@ export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveB
                   </rect>
                 )
               })}
+              {(u.trays ?? []).flatMap((t, i) => trayPlaces(u, glassOf(u), t).flatMap((p, j) => [ // task E.9: trays from the front, an open lid behind
+                t.hasLid && <rect key={`tl${i}.${j}`} className={styles.glass} x={centre + p.x - t.widthMm / 2} y={y(p.y + t.heightMm + t.depthMm)} width={t.widthMm} height={t.depthMm} />,
+                <rect key={`t${i}.${j}`} className={styles.deck} x={centre + p.x - t.widthMm / 2} y={y(p.y + t.heightMm)} width={t.widthMm} height={t.heightMm} />,
+              ]))}
               <text className={styles.label} x={u.fromLeftMm + u.widthMm / 2} y={yu(u.heightMm) - fs * 0.5} textAnchor="middle" textLength={label.length * fs * 0.55 > u.widthMm ? u.widthMm * 0.95 : undefined} lengthAdjust="spacingAndGlyphs">
                 {label}
               </text>

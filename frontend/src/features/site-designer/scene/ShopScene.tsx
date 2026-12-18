@@ -15,6 +15,7 @@ import {
 import { makeLook, type Library, type Look, type Paint, type SceneBackdrop, type SceneFiles, type SceneShop, type SceneUnit } from './look'
 import { markReference } from './watermark'
 import { baseOutline, baseTiers, type BaseTier, type SceneBase } from './bases'
+import { trayBoxes, trayPlaces, type SceneTray, type TrayBox } from './trays'
 import { PropInstances } from './PropInstances'
 import { scenePieces } from '../props/props'
 import { WalkControls, WalkPad } from './WalkControls'
@@ -156,11 +157,11 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
  * Task D.12: one unit on its own, redrawn as its box changes (unit type box, list View, Site designer unit box).
  * Drawn by the same Unit as the shop, so every shape and glass style matches the design exactly.
  */
-export function UnitPreview({ unit, glass, library, themeId = null }: { unit: SceneUnit; glass: GlassStyle; library: Library; themeId?: number | null }) {
+export function UnitPreview({ unit, glass, library, themeId = null, piece }: { unit?: SceneUnit; glass?: GlassStyle; library: Library; themeId?: number | null; piece?: LonePiece }) {
   const look = useMemo(() => makeLook(library, themeId), [library, themeId])
   const material = useMaterials()
-  const types = useMemo(() => [{ id: unit.unitTypeId, glass }] as UnitTypeOption[], [unit.unitTypeId, glass])
-  const ok = unit.widthMm > 0 && unit.heightMm > 0 && unit.depthMm > 0
+  const types = useMemo(() => [{ id: unit?.unitTypeId, glass }] as UnitTypeOption[], [unit?.unitTypeId, glass])
+  const ok = !!unit && unit.widthMm > 0 && unit.heightMm > 0 && unit.depthMm > 0
   return (
     <Canvas role="img" aria-label="3D picture of the unit. Drag to turn, pinch or scroll to zoom." dpr={[1, 1.75]} camera={{ fov: 35, position: [1.6, 1.4, 3.2] }}>
       <color attach="background" args={[token('--sunken') || '#EEEEEE']} />
@@ -172,15 +173,40 @@ export function UnitPreview({ unit, glass, library, themeId = null }: { unit: Sc
         <Lightformer intensity={2} position={[0, 5, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[10, 10, 1]} />
         <Lightformer intensity={1} position={[0, 1, 5]} scale={[10, 2, 1]} />
       </Environment>
-      {/* Refits when the size changes; a blank or 0 size draws nothing until it is typed. */}
-      <Bounds fit clip observe margin={1.15}>
-        {ok && <Unit unit={unit} at={{ x: 0, z: 0, rotationY: 0 }} look={look} material={material} unitTypes={types} lit spotLit />}
+      {/* Refits when the size changes (a lone tray or base by a new key); a blank or 0 size draws nothing until it is typed. */}
+      <Bounds key={piece ? JSON.stringify(piece) : undefined} fit clip observe margin={1.15}>
+        {piece ? <Lone piece={piece} look={look} material={material} />
+          : ok && <Unit unit={unit!} at={{ x: 0, z: 0, rotationY: 0 }} look={look} material={material} unitTypes={types} lit spotLit />}
       </Bounds>
       {/* 10 cm squares, a stronger line every metre, on the floor. */}
       <Grid infiniteGrid cellSize={0.1} sectionSize={1} cellColor={token('--line')} sectionColor={token('--line-strong')} fadeDistance={12} />
       <OrbitControls makeDefault maxPolarAngle={Math.PI / 2 - 0.05} />
     </Canvas>
   )
+}
+
+/** A tray or a base on its own, for the Design library's tray and base type boxes (task E.9: live picture while typing). */
+export type LonePiece = { tray: SceneTray } | { base: SceneBase }
+
+function Lone({ piece, look, material }: { piece: LonePiece; look: Look; material: GetMaterial }) {
+  if ('tray' in piece) {
+    const t = piece.tray
+    if (!(t.widthMm > 0 && t.depthMm > 0 && t.heightMm > 0 && t.rows > 0 && t.columns > 0)) return null
+    const { body, pads } = trayBoxes(t)
+    return (
+      <>
+        <BoxInstances boxes={body} material={material(look.paint('board', t.colourId))} />
+        <BoxInstances boxes={pads} material={material(look.paint('propBody', t.padColourId))} />
+      </>
+    )
+  }
+  const b = piece.base
+  if (!(b.widthMm > 0 && b.depthMm > 0 && b.heightMm > 0 && b.tiers > 0)) return null
+  const each = b.heightMm / b.tiers
+  const tiers: BaseTier[] = Array.from({ length: b.tiers }, (_, t) => ({
+    baseNo: 1, x: 0, z: 0, bottom: t * each, widthMm: b.widthMm - 2 * b.stepMm * t, depthMm: b.depthMm - 2 * b.stepMm * t, heightMm: each, top: t === b.tiers - 1,
+  })).filter((t) => t.widthMm > 0 && t.depthMm > 0)
+  return <BaseBlock base={b} tiers={tiers} lift={0} look={look} material={material} />
 }
 
 /** Hands the page a function that draws one frame and reads it back as a PNG (the buffer is not kept between frames). */
@@ -448,6 +474,7 @@ function Unit({ unit, at, look, material, unitTypes, lit = false, spotLit = fals
         <mesh key={k} geometry={CUBE} position={p.position} rotation={[p.tiltX ?? 0, 0, 0]} scale={p.size} material={partMaterial(p.part)} renderOrder={p.part === 'glass' ? 1 : 0} />
       ))}
       <UnitBases unit={unit} glass={glass} look={look} material={material} />
+      <UnitTrays unit={unit} glass={glass} look={look} material={material} />
       {archMeshes && (
         <>
           <mesh geometry={archMeshes.corners} position={[0, 0, (unit.depthMm / 2 - GLASS - TRIM_DEPTH - PANEL) * M]} scale={M} material={material(paints.cabinet)} />
@@ -465,6 +492,46 @@ function UnitBases({ unit, glass, look, material }: { unit: SceneUnit; glass: Gl
   return (unit.bases ?? []).map((b, i) => (
     <BaseBlock key={i} base={b} tiers={tiers.filter((t) => t.baseNo === i + 1)} lift={unit.fromFloorMm ?? 0} look={look} material={material} />
   ))
+}
+
+/** Task E.9: the unit's trays, one group at a time, in the unit's own frame. */
+function UnitTrays({ unit, glass, look, material }: { unit: SceneUnit; glass: GlassStyle; look: Look; material: GetMaterial }) {
+  return (unit.trays ?? []).map((t, i) => <TrayGroup key={i} unit={unit} glass={glass} tray={t} lift={unit.fromFloorMm ?? 0} look={look} material={material} />)
+}
+
+/** One group of identical trays: every body box in the tray colour and every pad in the pad colour, each as one instanced mesh. */
+function TrayGroup({ unit, glass, tray, lift, look, material }: { unit: SceneUnit; glass: GlassStyle; tray: SceneTray; lift: number; look: Look; material: GetMaterial }) {
+  const [body, pads] = useMemo(() => {
+    const one = trayBoxes(tray)
+    const places = trayPlaces(unit, glass, tray)
+    const at = (list: TrayBox[]) => places.flatMap((p) => list.map((b) => ({ ...b, x: b.x + p.x, y: b.y + p.y - lift, z: b.z + p.z })))
+    return [at(one.body), at(one.pads)]
+  }, [unit, glass, tray, lift])
+  return (
+    <>
+      <BoxInstances boxes={body} material={material(look.paint('board', tray.colourId))} />
+      <BoxInstances boxes={pads} material={material(look.paint('propBody', tray.padColourId))} />
+    </>
+  )
+}
+
+/** Boxes in mm (unit frame) drawn as one instanced cube mesh. */
+function BoxInstances({ boxes, material }: { boxes: TrayBox[]; material: Material }) {
+  const place = useCallback((mesh: InstancedMesh | null) => {
+    if (!mesh) return
+    const [o] = [new Object3D()]
+    boxes.forEach((b, k) => {
+      o.position.set(b.x * M, b.y * M, b.z * M)
+      o.rotation.set(b.tilt ?? 0, 0, 0) // the front edge down, the back up
+      o.scale.set(b.w * M, b.h * M, b.d * M)
+      o.updateMatrix()
+      mesh.setMatrixAt(k, o.matrix)
+    })
+    mesh.instanceMatrix.needsUpdate = true
+    mesh.computeBoundingSphere()
+  }, [boxes])
+  if (!boxes.length) return null
+  return <instancedMesh key={boxes.length} ref={place} args={[CUBE, material, boxes.length]} />
 }
 
 /**

@@ -38,7 +38,7 @@ internal static class DesignQuoteLines
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var theme = design.ThemeId is { } themeId
             ? await db.DesignThemes.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(t => t.Id == themeId)
-                .Select(t => new { t.PropBodyId, t.PropMetalId, t.BackdropId }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+                .Select(t => new { t.PropBodyId, t.PropMetalId, t.BackdropId, t.BoardId }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             : null;
 
         var propIds = placements.Select(p => p.PropId).Distinct().ToList();
@@ -94,9 +94,7 @@ internal static class DesignQuoteLines
             var printIds = bases.Select(b => b.PrintBackdropId).OfType<long>().Distinct().ToList();
             var prints = await db.Backdrops.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(b => printIds.Contains(b.Id))
                 .ToDictionaryAsync(b => b.Id, b => b.Name, cancellationToken).ConfigureAwait(false);
-            var boardColour = design.ThemeId is { } tId
-                ? await db.DesignThemes.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(t => t.Id == tId).Select(t => t.BoardId).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
-                : null;
+            var boardColour = theme?.BoardId;
             foreach (var g in bases.GroupBy(b => (b.BaseTypeId, b.Shape, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, Colour: b.ColourId ?? boardColour, b.PrintBackdropId, b.PrintOn, b.Rate)))
             {
                 var k = g.Key;
@@ -119,6 +117,41 @@ internal static class DesignQuoteLines
                 var name = k.BaseTypeId is { } t && typeNames.TryGetValue(t, out var typeName) ? typeName : "Base";
                 lines.Add(new DesignLine(null, $"Base: {name} – {string.Join(", ", parts)}", g.Count(), UnitFor("NOS"), k.Rate));
                 keys.Add(Invariant($"s:{k.BaseTypeId}|{k.Shape}|{k.WidthMm}|{k.DepthMm}|{k.HeightMm}|{k.Tiers}|{k.StepMm}|{k.Colour}|{k.PrintBackdropId}|{k.PrintOn}|{k.Rate}|{g.Count()}"));
+            }
+        }
+
+        // Trays (task E.9): the same tray type, size, pads, lid, colours and price = one line; pads are priced in the tray.
+        var trays = (await db.ShopTrays.AsNoTracking().Where(t => unitIds.Contains(t.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .OrderBy(t => order[t.ShopUnitId]).ThenBy(t => t.SortOrder).ToList();
+        if (trays.Count > 0)
+        {
+            var typeIds = trays.Select(t => t.TrayTypeId).OfType<long>().Distinct().ToList();
+            var typeNames = await db.TrayTypes.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(t => typeIds.Contains(t.Id))
+                .ToDictionaryAsync(t => t.Id, t => t.Name, cancellationToken).ConfigureAwait(false);
+            foreach (var g in trays.GroupBy(t => (t.TrayTypeId, t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid,
+                Colour: t.ColourId ?? theme?.BoardId, Pads: t.PadColourId ?? theme?.PropBodyId, t.Rate)))
+            {
+                var k = g.Key;
+                var parts = new List<string> { Invariant($"{k.Rows} × {k.Columns} {PadName(k.PadType)}s"), Invariant($"{k.WidthMm} × {k.DepthMm} × {k.HeightMm} mm") };
+                if (k.HasLid)
+                {
+                    parts.Add("with lid");
+                }
+
+                if (k.Colour is { } c && colours.TryGetValue(c, out var colourName))
+                {
+                    parts.Add(colourName);
+                }
+
+                if (k.Pads is { } pc && colours.TryGetValue(pc, out var padName))
+                {
+                    parts.Add($"pads {padName}");
+                }
+
+                var count = g.Sum(t => t.Count);
+                var name = k.TrayTypeId is { } t && typeNames.TryGetValue(t, out var typeName) ? typeName : "Tray";
+                lines.Add(new DesignLine(null, $"Tray: {name} – {string.Join(", ", parts)}", count, UnitFor("NOS"), k.Rate));
+                keys.Add(Invariant($"t:{k.TrayTypeId}|{k.PadType}|{k.WidthMm}|{k.DepthMm}|{k.HeightMm}|{k.Rows}|{k.Columns}|{k.HasLid}|{k.Colour}|{k.Pads}|{k.Rate}|{count}"));
             }
         }
 
@@ -163,6 +196,13 @@ internal static class DesignQuoteLines
         BasePrint.Top => "on the top",
         BasePrint.Sides => "on the sides",
         _ => "top and sides",
+    };
+
+    private static string PadName(PadType pad) => pad switch
+    {
+        PadType.RingSlot => "ring slot",
+        PadType.EarringPad => "earring pad",
+        _ => "pendant pad",
     };
 
     private static string Units(int count) => count == 1 ? "1 unit" : $"{count} units";

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { ARM_TOO_DEEP, CORNER_SIDES, DEFAULT_ARM_MM, MAX_ARM_MM, MIN_ARM_MM, DECK_BOARDS_MESSAGE, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS, MAX_NICHES, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE, savedShape } from './scene/geometry'
 import { BASE_PRINTS, BASE_SHAPES, basesNotAllowed, MAX_BASE_HEIGHT_MM, MAX_BASE_MM, MAX_BASES, MAX_STEP_MM, MAX_TIERS, MIN_BASE_HEIGHT_MM, MIN_BASE_MM, MIN_STEP_MM, TOP_TOO_SMALL, topFits } from './scene/bases'
+import { MAX_PADS, MAX_TRAY_GROUPS, MAX_TRAY_HEIGHT_MM, MAX_TRAY_MM, MAX_TRAYS, MIN_TRAY_HEIGHT_MM, MIN_TRAY_MM, PAD_TYPES } from './scene/trays'
 import { OPENING_TYPES, PANEL_STYLES, TOP_SHAPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
 
 // The shop design editor (task D.2). Sizes are whole mm; the server checks again (and checks that openings fit their
@@ -70,6 +71,25 @@ const baseSchema = z
     if (b.printOn !== 'None' && b.printBackdropId === null) ctx.addIssue({ code: 'custom', path: ['printBackdropId'], message: 'Choose the printed design.' })
   })
 
+/** Task E.9: count identical trays on the deck (shelf 0) or a shelf. */
+const traySchema = z.object({
+  id: z.number().nullable(),
+  shelf: z.number().int().min(0),
+  count: whole('count', 1, MAX_TRAYS),
+  padType: z.enum(PAD_TYPES, { error: 'Choose the pad type.' }),
+  widthMm: whole('width', MIN_TRAY_MM, MAX_TRAY_MM),
+  depthMm: whole('depth', MIN_TRAY_MM, MAX_TRAY_MM),
+  heightMm: whole('height', MIN_TRAY_HEIGHT_MM, MAX_TRAY_HEIGHT_MM),
+  rows: whole('rows', 1, MAX_PADS),
+  columns: whole('columns', 1, MAX_PADS),
+  hasLid: z.boolean(),
+  colourId: z.number().nullable(),
+  padColourId: z.number().nullable(),
+  trayTypeId: z.number().nullable(),
+  rate: z.number({ error: 'Enter the price.' }).min(0, { error: 'Enter the price.' }).max(99_999_999, { error: 'Too high.' })
+    .refine((r) => Math.round(r * 100) === r * 100, { error: 'At most two decimals.' }),
+})
+
 const unitSchema = z
   .object({
     id: z.number().nullable(),
@@ -118,6 +138,7 @@ const unitSchema = z
     nichesAcross: whole('openings across', 1, MAX_NICHES),
     nichesDown: whole('openings down', 1, MAX_NICHES),
     bases: z.array(baseSchema).max(MAX_BASES, { error: `A unit holds at most ${MAX_BASES} bases.` }),
+    trays: z.array(traySchema).max(MAX_TRAY_GROUPS, { error: `A unit holds at most ${MAX_TRAY_GROUPS} groups of trays.` }),
   })
   .superRefine((u, ctx) => {
     const noBases = u.bases.length > 0 ? basesNotAllowed(u) : null
@@ -239,10 +260,12 @@ const newUnitShaped = (type: UnitTypeOption, code: string, place: Partial<Pick<U
   nichesAcross: type.nichesAcross ?? 1,
   nichesDown: type.nichesDown ?? 1,
   bases: [],
+  trays: [],
   ...place,
 })
 
-const unitValues = (u: ShopUnit): UnitValues => ({ ...u, code: u.code ?? '', shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, bases: (u.bases ?? []).map((b) => ({ ...b, baseTypeId: b.baseTypeId ?? null, rate: b.rate ?? 0 })) })
+const unitValues = (u: ShopUnit): UnitValues => ({ ...u, code: u.code ?? '', shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, bases: (u.bases ?? []).map((b) => ({ ...b, baseTypeId: b.baseTypeId ?? null, rate: b.rate ?? 0 })),
+  trays: (u.trays ?? []).map((t) => ({ ...t, trayTypeId: t.trayTypeId ?? null, rate: t.rate ?? 0 })) })
 
 const unitInput = ({ onWall, ...u }: UnitValues, free = false): ShopUnitInput => ({
   ...u,

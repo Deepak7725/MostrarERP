@@ -18,7 +18,8 @@ public sealed record DesignLibraryDto(
     IReadOnlyList<ExtraChargeDto> Charges,
     DesignLibraryOptionsDto Options,
     WalkSettingsDto Walk,
-    IReadOnlyList<BaseTypeDto> BaseTypes);
+    IReadOnlyList<BaseTypeDto> BaseTypes,
+    IReadOnlyList<TrayTypeDto> TrayTypes);
 
 /// <summary>Walk mode (task D.6): the eye height in mm, 1,000 to 2,000 (default 1,600).</summary>
 public sealed record WalkSettingsDto(int EyeHeightMm);
@@ -101,6 +102,13 @@ public sealed record BaseTypeDto(
 public sealed record SaveBaseTypeRequest(
     string? Name, bool IsSubBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, decimal Rate, bool IsActive, int? Version);
 
+/// <summary>Task E.9: a one-tap tray and its price. <see cref="PadType"/>: RingSlot, EarringPad, PendantPad.</summary>
+public sealed record TrayTypeDto(
+    long Id, string Name, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, bool HasLid, decimal Rate, bool IsActive, int Version);
+
+public sealed record SaveTrayTypeRequest(
+    string? Name, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, bool HasLid, decimal Rate, bool IsActive, int? Version);
+
 /// <summary>A stored picture or model file.</summary>
 public sealed record DesignFileContent(string ContentType, string FileName, Stream Content);
 
@@ -153,6 +161,10 @@ public interface IDesignLibraryService
     Task<BaseTypeDto> SaveBaseTypeAsync(long? id, SaveBaseTypeRequest request, CancellationToken cancellationToken);
 
     Task DeleteBaseTypeAsync(long id, CancellationToken cancellationToken);
+
+    Task<TrayTypeDto> SaveTrayTypeAsync(long? id, SaveTrayTypeRequest request, CancellationToken cancellationToken);
+
+    Task DeleteTrayTypeAsync(long id, CancellationToken cancellationToken);
 
     /// <summary>Walk mode eye height (task D.6); the libraries Edit right.</summary>
     Task<WalkSettingsDto> SaveWalkAsync(WalkSettingsDto request, CancellationToken cancellationToken);
@@ -282,6 +294,34 @@ public sealed class SaveBaseTypeRequestValidator : AbstractValidator<SaveBaseTyp
         RuleFor(x => x.Tiers).InclusiveBetween(1, ShopBase.MaxTiers).WithMessage($"Enter 1 to {ShopBase.MaxTiers} tiers.");
         RuleFor(x => x.StepMm).InclusiveBetween(ShopBase.MinStepMm, ShopBase.MaxStepMm).WithMessage($"Enter {ShopBase.MinStepMm} to {ShopBase.MaxStepMm} mm.");
         RuleFor(x => x.Rate).InclusiveBetween(0m, ExtraCharge.MaxAmount).Must(a => decimal.Round(a, 2) == a).WithMessage("Enter a price from 0 with at most two decimals.");
+    }
+}
+
+public sealed class SaveTrayTypeRequestValidator : AbstractValidator<SaveTrayTypeRequest>
+{
+    public SaveTrayTypeRequestValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().WithMessage("Enter a name.").MaximumLength(TrayType.NameMaxLength);
+        TrayRules.Apply(this, x => x.PadType, x => x.WidthMm, x => x.DepthMm, x => x.HeightMm, x => x.Rows, x => x.Columns);
+        RuleFor(x => x.Rate).InclusiveBetween(0m, ExtraCharge.MaxAmount).Must(a => decimal.Round(a, 2) == a).WithMessage("Enter a price from 0 with at most two decimals.");
+    }
+}
+
+/// <summary>Task E.9: the size and pad rules a tray type and a design's tray share.</summary>
+public static class TrayRules
+{
+    public static void Apply<T>(AbstractValidator<T> v, System.Linq.Expressions.Expression<Func<T, string>> pad, System.Linq.Expressions.Expression<Func<T, int>> width,
+        System.Linq.Expressions.Expression<Func<T, int>> depth, System.Linq.Expressions.Expression<Func<T, int>> height, System.Linq.Expressions.Expression<Func<T, int>> rows,
+        System.Linq.Expressions.Expression<Func<T, int>> columns)
+    {
+        ArgumentNullException.ThrowIfNull(v);
+        var size = $"Enter {ShopTray.MinSizeMm} to {ShopTray.MaxSizeMm:N0} mm.";
+        v.RuleFor(pad).IsEnumName(typeof(PadType)).WithMessage("Choose the pad type.");
+        v.RuleFor(width).InclusiveBetween(ShopTray.MinSizeMm, ShopTray.MaxSizeMm).WithMessage(size);
+        v.RuleFor(depth).InclusiveBetween(ShopTray.MinSizeMm, ShopTray.MaxSizeMm).WithMessage(size);
+        v.RuleFor(height).InclusiveBetween(ShopTray.MinHeightMm, ShopTray.MaxHeightMm).WithMessage($"Enter {ShopTray.MinHeightMm} to {ShopTray.MaxHeightMm} mm.");
+        v.RuleFor(rows).InclusiveBetween(1, ShopTray.MaxPads).WithMessage($"Enter 1 to {ShopTray.MaxPads} rows.");
+        v.RuleFor(columns).InclusiveBetween(1, ShopTray.MaxPads).WithMessage($"Enter 1 to {ShopTray.MaxPads} columns.");
     }
 }
 

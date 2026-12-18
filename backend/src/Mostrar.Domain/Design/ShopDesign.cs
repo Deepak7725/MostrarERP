@@ -1072,5 +1072,113 @@ public class ShopBase : CompanyEntity
     }
 }
 
+/// <summary>Task E.9: what a tray's pads hold. Stored as a number; travels as its name.</summary>
+public enum PadType
+{
+    RingSlot = 0,
+    EarringPad = 1,
+    PendantPad = 2,
+}
+
+/// <summary>
+/// Task E.9 (owner, 18 Dec 2026, shop-visit points 7 and 12): a group of identical trays (ring box, earring tray…) on a unit's
+/// deck or one shelf, laid out evenly like Auto props (a grid, front row first). Each tray has rows × columns of pads, a tray
+/// and a pad colour (blank = the theme's board / prop body colour) and an optional lid, drawn open at the back. A level with
+/// trays holds only trays.
+/// </summary>
+public class ShopTray : CompanyEntity
+{
+    public const int MaxPerUnit = 20;
+    public const int MaxCount = 50;
+    public const int MinSizeMm = 50;
+    public const int MaxSizeMm = 1500;
+    public const int MinHeightMm = 10;
+    public const int MaxHeightMm = 200;
+    public const int MaxPads = 12;
+
+    /// <summary>Why a unit's deck cannot hold trays (null = it can): like bases, they need its flat, open deck.</summary>
+    public static string? NotOnDeck(DeckStyle deck, UnitTopShape shape, int boardCount) =>
+        deck != DeckStyle.Flat ? "Trays need a flat deck."
+        : shape == UnitTopShape.LShape ? "An L counter cannot hold trays."
+        : boardCount > 0 ? "A deck holds boards or trays, not both: set the boards to 0."
+        : null;
+
+    public long ShopUnitId { get; private set; }
+
+    public int SortOrder { get; private set; }
+
+    /// <summary>0 = the deck, 1… = shelf number from the bottom.</summary>
+    public int Shelf { get; private set; }
+
+    public int Count { get; private set; } = 1;
+
+    public PadType PadType { get; private set; }
+
+    public int WidthMm { get; private set; }
+
+    public int DepthMm { get; private set; }
+
+    public int HeightMm { get; private set; }
+
+    public int Rows { get; private set; } = 1;
+
+    public int Columns { get; private set; } = 1;
+
+    public bool HasLid { get; private set; }
+
+    /// <summary>Palette (Board colours); blank = the theme's board colour.</summary>
+    public long? ColourId { get; private set; }
+
+    /// <summary>Palette (Prop colours); blank = the theme's prop body colour.</summary>
+    public long? PadColourId { get; private set; }
+
+    /// <summary>The Design library tray type it was picked from: names the quotation line.</summary>
+    public long? TrayTypeId { get; private set; }
+
+    /// <summary>The selling price of one tray with its pads, ₹ (starts from the tray type's price).</summary>
+    public decimal Rate { get; private set; }
+
+    private ShopTray()
+    {
+    }
+
+    public ShopTray(long shopUnitId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shopUnitId);
+        ShopUnitId = shopUnitId;
+    }
+
+    public void Set(int sortOrder, int shelf, int count, PadType padType, int widthMm, int depthMm, int heightMm, int rows, int columns, bool hasLid, long? colourId, long? padColourId)
+    {
+        if (shelf is < 0 or > UnitType.MaxShelves)
+        {
+            throw new ArgumentException("Choose the deck or a shelf.", nameof(shelf));
+        }
+
+        if (count is < 1 or > MaxCount)
+        {
+            throw new ArgumentException($"Enter 1 to {MaxCount} trays.", nameof(count));
+        }
+
+        DesignRules.Tray(padType, widthMm, depthMm, heightMm, rows, columns);
+        (SortOrder, Shelf, Count, PadType, WidthMm, DepthMm, HeightMm, Rows, Columns, HasLid, ColourId, PadColourId) =
+            (sortOrder, shelf, count, padType, widthMm, depthMm, heightMm, rows, columns, hasLid, colourId, padColourId);
+    }
+
+    public void SetPrice(long? trayTypeId, decimal rate)
+    {
+        BaseType.CheckRate(rate);
+        (TrayTypeId, Rate) = (trayTypeId, rate);
+    }
+
+    public ShopTray CopyTo(long shopUnitId)
+    {
+        var copy = new ShopTray(shopUnitId);
+        copy.Set(SortOrder, Shelf, Count, PadType, WidthMm, DepthMm, HeightMm, Rows, Columns, HasLid, ColourId, PadColourId);
+        copy.SetPrice(TrayTypeId, Rate);
+        return copy;
+    }
+}
+
 /// <summary>A unit's backdrop and finishes (task D.4); each blank = the theme's.</summary>
 public readonly record struct UnitFinishes(long? BackdropId, long? CabinetColourId, long? ShelfColourId, long? PillarColourId, long? GlassColourId, long? BoardColourId);

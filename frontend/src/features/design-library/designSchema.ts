@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { BASE_SHAPES, MAX_BASE_HEIGHT_MM, MAX_BASE_MM, MAX_STEP_MM, MAX_TIERS, MIN_BASE_HEIGHT_MM, MIN_BASE_MM, MIN_STEP_MM, TOP_TOO_SMALL, topFits } from '../site-designer/scene/bases'
 import { TOP_SHAPES } from '../site-designer/siteDesignsApi'
+import { MAX_PADS, MAX_TRAY_HEIGHT_MM, MAX_TRAY_MM, MIN_TRAY_HEIGHT_MM, MIN_TRAY_MM, PAD_TYPES } from '../site-designer/scene/trays'
 import { MATERIALS, parseShelves, SURFACES, THEME_SLOTS, type BackdropPricing, type BackdropSource, type Material, type Surface, type ThemeSlot } from './designLibraryApi'
 import { ARM_TOO_DEEP, CORNER_SIDES, MAX_ARM_MM, MIN_ARM_MM, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS, MAX_NICHES, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE } from '../site-designer/scene/geometry'
 
@@ -155,6 +156,21 @@ export const baseTypeSchema = z
     if (!topFits(size)) ctx.addIssue({ code: 'custom', path: ['stepMm'], message: TOP_TOO_SMALL })
   })
 export type BaseTypeValues = z.infer<typeof baseTypeSchema>
+
+/** Task E.9: a tray type (sizes as typed text, like the base type box). */
+export const trayTypeSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a name.').max(60),
+  padType: z.enum(PAD_TYPES),
+  widthMm: baseMm(MIN_TRAY_MM, MAX_TRAY_MM),
+  depthMm: baseMm(MIN_TRAY_MM, MAX_TRAY_MM),
+  heightMm: baseMm(MIN_TRAY_HEIGHT_MM, MAX_TRAY_HEIGHT_MM),
+  rows: z.string().trim().regex(/^\d{1,2}$/, `Enter 1 to ${MAX_PADS}.`).refine((v) => Number(v) >= 1 && Number(v) <= MAX_PADS, `Enter 1 to ${MAX_PADS}.`),
+  columns: z.string().trim().regex(/^\d{1,2}$/, `Enter 1 to ${MAX_PADS}.`).refine((v) => Number(v) >= 1 && Number(v) <= MAX_PADS, `Enter 1 to ${MAX_PADS}.`),
+  hasLid: z.boolean(),
+  rate: money,
+  isActive: z.boolean(),
+})
+export type TrayTypeValues = z.infer<typeof trayTypeSchema>
 
 /** Theme picks as the form holds them (text ids, '' = blank) → as the API takes them. */
 export function picksInput(picks: Record<string, string>): Partial<Record<ThemeSlot, number | null>> {

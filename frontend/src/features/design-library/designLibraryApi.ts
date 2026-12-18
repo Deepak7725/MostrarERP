@@ -3,6 +3,7 @@ import { apiFetch, apiUrl } from '../../shared/api/http'
 import type { HsnOption, ListOption } from '../catalogue/productsApi'
 import type { CornerSide, DeckStyle } from '../site-designer/scene/geometry'
 import type { BaseShape } from '../site-designer/scene/bases'
+import type { PadType } from '../site-designer/scene/trays'
 import type { TopShape } from '../site-designer/siteDesignsApi'
 
 // The Design library (task D.1, docs/06 §5). Same shapes as Application/Design/DesignLibraryContracts.cs.
@@ -171,6 +172,22 @@ export interface BaseType {
   version: number
 }
 
+/** Task E.9: a one-tap tray (ring box, earring tray…) and its selling price (₹ per tray with its pads). */
+export interface TrayType {
+  id: number
+  name: string
+  padType: PadType
+  widthMm: number
+  depthMm: number
+  heightMm: number
+  rows: number
+  columns: number
+  hasLid: boolean
+  rate: number
+  isActive: boolean
+  version: number
+}
+
 export interface DesignLibrary {
   colours: PaletteColour[]
   themes: DesignTheme[]
@@ -179,6 +196,7 @@ export interface DesignLibrary {
   props: DesignProp[]
   charges: ExtraCharge[]
   baseTypes: BaseType[]
+  trayTypes: TrayType[]
   options: {
     propTypes: ListOption[]
     /** Finishes and Colours list items, named "Finish: Velvet" / "Colour: Gold". */
@@ -267,6 +285,10 @@ export const deleteCharge = (id: number) => remove('charges', id)
 export type BaseTypeInput = Omit<BaseType, 'id' | 'version'> & { version: number | null }
 export const saveBaseType = (id: number | null, input: BaseTypeInput) => save<BaseType>('base-types', id, input)
 export const deleteBaseType = (id: number) => remove('base-types', id)
+
+export type TrayTypeInput = Omit<TrayType, 'id' | 'version'> & { version: number | null }
+export const saveTrayType = (id: number | null, input: TrayTypeInput) => save<TrayType>('tray-types', id, input)
+export const deleteTrayType = (id: number) => remove('tray-types', id)
 
 // ----- Small rules shared by the forms (and tested) -----
 

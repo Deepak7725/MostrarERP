@@ -2,6 +2,7 @@ import { Card, CardBody, CardHeader, DataTable, State, type Column } from '../..
 import { makeLook, type Library } from '../scene/look'
 import { formatINR } from '../../../shared/lib/format'
 import { BASE_SHAPE_NAMES, countBases, type SceneBase } from '../scene/bases'
+import { countTrays, padText, type SceneTray } from '../scene/trays'
 import { countProps, propName, type CountRow, type Placement } from './props'
 import styles from '../SiteDesigns.module.css'
 
@@ -9,7 +10,7 @@ import styles from '../SiteDesigns.module.css'
  * The live count of every prop in the design (task D.5, docs/06 §3 step 6): one row per prop and colours, the way the
  * quotation will count them (D.7). Shown on the Props tab and on the design page.
  */
-export function PropCount({ placements, library, themeId, bases = [] }: { placements: Placement[]; library: Library; themeId: number | null; bases?: SceneBase[] }) {
+export function PropCount({ placements, library, themeId, bases = [], trays = [] }: { placements: Placement[]; library: Library; themeId: number | null; bases?: SceneBase[]; trays?: SceneTray[] }) {
   const rows = countProps(placements)
   const total = rows.reduce((s, r) => s + r.count, 0)
   const look = makeLook(library, themeId)
@@ -33,6 +34,7 @@ export function PropCount({ placements, library, themeId, bases = [] }: { placem
         <DataTable caption="Prop count" columns={columns} data={rows} getRowId={(r) => `${r.propId}-${r.bodyColourId}-${r.metalColourId}`}
           empty={<State title="No props yet" description="Fill units with props on the Props tab." />} />
         {bases.length > 0 && <BaseCount bases={bases} library={library} colourName={(id) => (id ? library.colours.find((c) => c.id === id) : look.themeColour('board'))?.name ?? 'Plain'} />}
+        {trays.length > 0 && <TrayCount trays={trays} library={library} colourName={(id, part) => (id ? library.colours.find((c) => c.id === id) : look.themeColour(part))?.name ?? 'Plain'} />}
       </CardBody>
     </Card>
   )
@@ -59,5 +61,31 @@ function BaseCount({ bases, library, colourName }: { bases: SceneBase[]; library
   ]
   return (
     <DataTable caption={`Base count (${bases.length.toLocaleString('en-IN')})`} columns={columns} data={rows} getRowId={(r) => rows.indexOf(r).toString()} />
+  )
+}
+
+type TrayRow = ReturnType<typeof countTrays<SceneTray>>[number]
+
+/** Task E.9: trays counted the way the quotation counts them (same type, size, pads, lid, colours and price = one row). */
+function TrayCount({ trays, library, colourName }: { trays: SceneTray[]; library: Library; colourName: (id: number | null, part: 'board' | 'propBody') => string }) {
+  const rows = countTrays(trays)
+  const columns: Column<TrayRow>[] = [
+    {
+      id: 'tray', header: 'Tray', primary: true,
+      cell: ({ tray: t }) => (
+        <span>
+          <strong>{library.trayTypes?.find((x) => x.id === t.trayTypeId)?.name ?? 'Tray'}</strong>
+          <span className={styles.meta}> {padText(t)}, {t.widthMm} × {t.depthMm} × {t.heightMm} mm{t.hasLid ? ', with lid' : ''}</span>
+        </span>
+      ),
+    },
+    { id: 'colours', header: 'Tray / pads', value: ({ tray: t }) => `${colourName(t.colourId, 'board')} / ${colourName(t.padColourId, 'propBody')}` },
+    { id: 'price', header: 'Price', align: 'end', mono: true, value: ({ tray: t }) => formatINR(t.rate ?? 0) },
+    { id: 'count', header: 'Count', align: 'end', mono: true, value: (r) => r.count },
+  ]
+  const total = rows.reduce((n, r) => n + r.count, 0)
+  const pads = rows.reduce((n, r) => n + r.count * r.tray.rows * r.tray.columns, 0)
+  return (
+    <DataTable caption={`Tray count (${total.toLocaleString('en-IN')} trays, ${pads.toLocaleString('en-IN')} pads)`} columns={columns} data={rows} getRowId={(r) => rows.indexOf(r).toString()} />
   )
 }

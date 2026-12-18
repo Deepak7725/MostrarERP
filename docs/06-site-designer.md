@@ -168,6 +168,20 @@ Rules: only a unit with a **flat deck** holds bases (not a stepped or tilted dec
 
 **Nothing may stick out (task E.12, 18 Dec 2026).** After each change in the editor (a box left, a drag let go, a tap) the whole design is checked; a change that brings a new problem is refused, the old values come back and an alert names it. Checked: wall units past their wall, over an opening, taller than the wall or overlapping; counters through a wall or overlapping; props that do not fit their level; bases past the deck or their base, or too tall. Problems an old design already has stay until fixed, but Save refuses while any remain. The check is in the screen only; the server still accepts such designs, so old designs keep opening.
 
+**Tray** (on a unit's deck or a shelf; task E.9, 18 Dec 2026, shop-visit points 7 and 12)
+
+| Field | Notes |
+|---|---|
+| Unit\*, On\* | The deck (shelf 0) or a shelf number |
+| Count\* | 1–50 identical trays; **Fill** types the most that fit. Laid out like Auto props of the tray's size (rows, front row first) |
+| Pads\* | Ring slots, Earring pads or Pendant pads; **rows** (front to back) × **columns** (across), 1–12 each |
+| Width\*, Depth\*, Height\* | 50–1,500 mm across; 10–200 mm high |
+| Lid | Drawn open, standing up at the back; it needs the tray's depth of room above it |
+| Tray colour, Pad colour | Palette (Board / Prop colours); blank = the theme's board / prop body colour |
+| Tray type, Price | The Design library tray type it came from (§5.7) and the price of one tray, pads included |
+
+Rules: a level with trays holds only trays (no props there, and no bases on that deck); not on a stepped or tilted deck, an L counter, a niche panel, a Dikko board's rows or a deck with boards; up to 20 groups per unit. Drawn in 3D (pads instanced), Walk, the shared 3D link, the wall elevation and the PDFs (front outlines). Counted on the Props tab (Tray count), on the design sheet and on **Make quotation**: one Nos line per identical group, e.g. *Tray: Ring tray 4 × 5 – 4 × 5 ring slots, 350 × 250 × 40 mm* at the tray price; the order and job card follow the quotation. Copied to a new revision. Nothing may stick out (E.12) covers trays.
+
 **Extra charge line** (on the quotation, see §7).
 
 ## 5. Libraries (Owner; salespeople can add backdrops)
@@ -236,6 +250,9 @@ One shared palette that **every surface in the design picks from**: props, backd
 ### 5.6 Base types (task E.8b)
 Owner-managed list (Design library → Base types, like extra charges): name, kind (base or sub-base), shape, usual width/depth/height, tiers and step, **price of one** (₹, starts at 0), active. Starts with the six presets and a 120 × 120 × 50 Sub-base block. Designs copy the size and price, so changing a type changes no design; a deleted type (soft delete) still names the bases picked from it.
 
+### 5.7 Tray types (task E.9)
+Owner-managed list (Design library → Tray types, like base types): name, pads, rows × columns, width/depth/height, lid, **price of one tray with its pads** (₹, starts at 0), active. Starts with Ring tray 4 × 5 (350 × 250 × 40), Ring box with lid 4 × 5, Earring tray 4 × 3 (300 × 350 × 30) and Pendant tray 2 × 3 (300 × 250 × 30). **[Confirm]** sizes and prices with Mostrar. Designs copy the size and price. The tray and base type boxes show a **live 3D picture** of the one tray or base being typed (owner, 18 Dec 2026: every box that changes the design shows it live).
+
 ## 6. The 3D view
 
 | Topic | Rule |
@@ -259,7 +276,7 @@ Pricing is **per prop, plus extra charges**.
 
 1. **Make quotation** groups every placement by product + variant + finish and counts it. Example: "UVI Neck bust, H 300, beige: 192 Nos".
 2. Each group becomes a quotation line with the price list rate (spec §5). The salesperson's discount limit still applies.
-3. Bases and sub-bases become lines too (task E.8b, §4): one Nos line per identical group, at the base's price.
+3. Bases and sub-bases become lines too (task E.8b, §4): one Nos line per identical group, at the base's price. Trays too (task E.9): one Nos line per identical group, pads priced in the tray.
 4. Backdrops become lines too, using their **pricing method** (per piece, per sq ft from the unit's backdrop area, or lump sum) and rate. The method and rate can be changed on the line.
 5. **Extra charges** are added from a list in Settings, for example Design charge, Transport, Installation, Packing or Site visit. Each has a default amount or %, a GST rate and an HSN/SAC code. **The amount is edited on each quotation**, because it varies by customer.
 6. The quotation keeps a link to the **design revision**. If the design changes after the quotation was made, the quotation shows "Design changed after this quotation" with a **Update quotation** button. That button counts the design lines again (a sent quotation becomes the next version first; see the D.7 decisions in §3).

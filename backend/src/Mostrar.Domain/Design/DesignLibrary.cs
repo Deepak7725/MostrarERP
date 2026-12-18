@@ -101,6 +101,41 @@ internal static partial class DesignRules
         }
     }
 
+    /// <summary>Task E.9: a tray's sizes and its rows × columns of pads.</summary>
+    public static void Tray(PadType padType, int widthMm, int depthMm, int heightMm, int rows, int columns)
+    {
+        if (!Enum.IsDefined(padType))
+        {
+            throw new ArgumentException("Choose the pad type.", nameof(padType));
+        }
+
+        var size = $"Enter {ShopTray.MinSizeMm} to {ShopTray.MaxSizeMm:N0} mm.";
+        if (widthMm is < ShopTray.MinSizeMm or > ShopTray.MaxSizeMm)
+        {
+            throw new ArgumentException(size, nameof(widthMm));
+        }
+
+        if (depthMm is < ShopTray.MinSizeMm or > ShopTray.MaxSizeMm)
+        {
+            throw new ArgumentException(size, nameof(depthMm));
+        }
+
+        if (heightMm is < ShopTray.MinHeightMm or > ShopTray.MaxHeightMm)
+        {
+            throw new ArgumentException($"Enter {ShopTray.MinHeightMm} to {ShopTray.MaxHeightMm} mm.", nameof(heightMm));
+        }
+
+        if (rows is < 1 or > ShopTray.MaxPads)
+        {
+            throw new ArgumentException($"Enter 1 to {ShopTray.MaxPads} rows.", nameof(rows));
+        }
+
+        if (columns is < 1 or > ShopTray.MaxPads)
+        {
+            throw new ArgumentException($"Enter 1 to {ShopTray.MaxPads} columns.", nameof(columns));
+        }
+    }
+
     public static int? FromFloor(int? value, string paramName) =>
         value is null or (>= 1 and <= ShopWall.MaxHeightMm)
             ? value
@@ -862,4 +897,51 @@ public class BaseType : CompanyEntity
             throw new ArgumentException("Enter a price from 0 with at most two decimals.", nameof(rate));
         }
     }
+}
+
+/// <summary>Task E.9: an Owner-managed tray (ring box, earring tray…) with its price; designs copy the sizes and price.</summary>
+public class TrayType : CompanyEntity
+{
+    public const int NameMaxLength = 60;
+
+    public string Name { get; private set; } = string.Empty;
+
+    public PadType PadType { get; private set; }
+
+    public int WidthMm { get; private set; }
+
+    public int DepthMm { get; private set; }
+
+    public int HeightMm { get; private set; }
+
+    public int Rows { get; private set; } = 1;
+
+    public int Columns { get; private set; } = 1;
+
+    public bool HasLid { get; private set; }
+
+    /// <summary>Selling price of one tray with its pads, ₹ (0 until the Owner sets it).</summary>
+    public decimal Rate { get; private set; }
+
+    public bool IsActive { get; private set; } = true;
+
+    private TrayType()
+    {
+    }
+
+    public TrayType(long companyId, string name, PadType padType, int widthMm, int depthMm, int heightMm, int rows, int columns, bool hasLid, decimal rate)
+    {
+        CompanyId = companyId;
+        Update(name, padType, widthMm, depthMm, heightMm, rows, columns, hasLid, rate);
+    }
+
+    public void Update(string name, PadType padType, int widthMm, int depthMm, int heightMm, int rows, int columns, bool hasLid, decimal rate)
+    {
+        DesignRules.Tray(padType, widthMm, depthMm, heightMm, rows, columns);
+        BaseType.CheckRate(rate);
+        Name = TextRules.Required(name, NameMaxLength, nameof(name));
+        (PadType, WidthMm, DepthMm, HeightMm, Rows, Columns, HasLid, Rate) = (padType, widthMm, depthMm, heightMm, rows, columns, hasLid, rate);
+    }
+
+    public void SetActive(bool isActive) => IsActive = isActive;
 }

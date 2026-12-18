@@ -1017,11 +1017,18 @@ A **prop** is a product size from **Products** that the designer places in units
 Design charge, Transport, Installation, Packing and Site visit start at ₹0 with GST 18%: set your usual amounts. A charge can be a fixed **amount** or a **% of the items**. They are offered by **Add from list…** in the quotation editor (chapter 16), where the amount can still be changed for each customer. Each charge also has an **HSN/SAC** code (the accountant confirms the codes once here: for example design 998391, transport 996511, packing 998540, installation 998739); the code is copied onto the quotation, order and invoice.
 
 ### Base types
-The bases a salesperson adds in **one tap** on the Props tab (see *Bases and sub-bases* in chapter 18). It starts with the six usual bases (**Counter slab**, **3-tier round**, **Round riser**, **Oval riser**, **Hexagon riser**, **Small block**) and a **Sub-base block**. Each has a name, a kind (**Base**, or **Sub-base** when it is offered by *Add sub-base*), a shape, its usual size and tiers, and the **price of one**. **All prices start at ₹0: type your selling prices once here.** Add, change, switch off or delete them as for extra charges; bases already in a design keep the type's name even after it is deleted. Changing a type's size or price changes no design that already has it.
+The bases a salesperson adds in **one tap** on the Props tab (see *Bases and sub-bases* in chapter 18). It starts with the six usual bases (**Counter slab**, **3-tier round**, **Round riser**, **Oval riser**, **Hexagon riser**, **Small block**) and a **Sub-base block**. Each has a name, a kind (**Base**, or **Sub-base** when it is offered by *Add sub-base*), a shape, its usual size and tiers, and the **price of one**. **All prices start at ₹0: type your selling prices once here.** While you type, the box shows the base **in 3D** (drag to turn it), so you see the shape, tiers and step before you save. Add, change, switch off or delete them as for extra charges; bases already in a design keep the type's name even after it is deleted. Changing a type's size or price changes no design that already has it.
 
 ![Base types](images/design-e8b-base-types.jpg)
 
 ![Base types on a phone (dark mode)](images/design-e8b-base-types-phone-dark.jpg)
+
+### Tray types
+The trays a salesperson adds in **one tap** on the Props tab (see *Trays and pads* in chapter 18): ring boxes, earring trays and pendant trays. It starts with **Ring tray 4 × 5** (350 × 250 × 40 mm, fits four in a row on the usual 200 × 50 cm front counter), **Ring box with lid 4 × 5**, **Earring tray 4 × 3** and **Pendant tray 2 × 3**. Each has a name, the **pads** (ring slots, earring pads or pendant pads), **rows** (front to back) × **columns** (across), the outer **width**, **depth** and **height**, a **lid** tick and the **price of one tray, pads included**. **All prices start at ₹0, and the starting sizes are our guess: check them with the workshop and type your own once here.** Add, change, switch off or delete them as for base types. While you type, the box shows the tray **in 3D**: change the pads, rows, columns, size or the lid and the picture changes at once (drag to turn it), so you see what you are making before you save.
+
+![Tray types](images/design-e9-tray-types.jpg)
+
+![Editing a tray type: the 3D picture follows every change](images/design-e9-tray-type-preview.jpg)
 
 ### Walk mode
 **Eye height** is how high the eyes are when someone walks through a shop design in 3D (see *Walking through the shop* in chapter 18). It starts at **1,600 mm**; type 1,000 to 2,000 and tap **Save**. It is one number for every design. Only the Owner (or anyone with the libraries' Edit right) can change it.
@@ -1417,6 +1424,28 @@ Bases are the velvet stands and risers that props stand on: a long slab on the c
 
 ![The Bases section on a phone (dark mode)](images/design-e8a-bases-phone-dark.jpg)
 
+**Trays and pads (in a counter or on a showcase shelf)**
+
+Trays are the ring boxes and earring or pendant trays with their rows of pads. They sit on the **Props** tab under **Trays**, below the Bases, for the unit you picked.
+
+![Four ring trays inside a front counter and earring and pendant trays on the showcase shelves](images/design-e9-trays-3d.jpg)
+
+- **Add trays** with one tap: one button per tray type in **Design library → Tray types**. The trays go on the first level with room (the deck, else a shelf), **as many as fit** (four ring trays in a row on the usual front counter).
+- For each group of trays you can set:
+  - **On**: the deck or a shelf.
+  - **Trays**: how many. **Fill** types the most that fit on that level.
+  - **Price of one (₹)**: starts at the tray type's price, pads included.
+  - **Pads** (ring slots, earring pads, pendant pads), **Rows** and **Columns**.
+  - **Width**, **Depth** and **Height** of one tray.
+  - **Lid (shown open)**: the lid stands up at the back, so it needs room above the tray as tall as the tray is deep.
+  - **Tray colour** (blank = the theme's board colour) and **Pad colour** (blank = the theme's prop body colour).
+- Trays are laid out evenly in rows, front row first, like props. The 3D view, Walk, the wall front view and the printed sheets show them.
+- A level with trays holds **only trays**: no props on it, and no bases on that deck. The Props tab shows *Holds trays* on such a level.
+- Trays cannot go on a stepped or tilted deck, an L counter, a niche panel, a Dikko board's rows, or a deck with boards.
+- Nothing may stick out: a change that puts more trays on a level than fit, or trays (with an open lid) taller than the room, is refused with an alert, for example *Trays 2: too tall for Deck: 300 mm with the lid open, room for 148 mm*. So on the usual counter, with 150 mm of glass, use trays without a lid.
+
+![The Trays section on a phone (dark mode)](images/design-e9-trays-phone.jpg)
+
 ![Necks hanging on the rails in 3D](images/design-e7-3d.jpg)
 
 ![The prop layout PDF draws the rows and spacing the same way](images/design-e7-pdf.jpg)
@@ -1444,6 +1473,8 @@ The **Prop count** card (at the bottom of the editor's **Props** tab, and on the
 ![The prop count](images/site-designs-14-prop-count.jpg)
 
 Below it, the **Base count** lists the bases and sub-bases the same way the quotation counts them: the same base type, size, colour, printed design and price make one row, for example *3-tier round · Round 450 × 450 × 90 mm, 3 tiers · ₹750.00 · 1*. On the quotation each row becomes a line such as *Base: 3-tier round – Round 450 × 450 × 90 mm, 3 tiers, Bottle green velvet*, in Nos, at that price; the line can still be changed on the quotation, and goes on to the order and the job card like any line. Changing a base after quoting shows **Design changed** on the quotation. The design sheet PDF's table is called **Props and bases**.
+
+Below the bases, the **Tray count** lists the trays the same way: the same tray type, size, pads, lid, colours and price make one row, and its title gives the totals, for example *Tray count (12 trays, 152 pads)*. On the quotation each row is one line, for example *Tray: Ring tray 4 × 5 – 4 × 5 ring slots, 350 × 250 × 40 mm, Maroon velvet* × 4 at the tray price. The pads are part of the tray price. The order and the job card take the same lines from the quotation.
 
 **Nothing may stick out**
 

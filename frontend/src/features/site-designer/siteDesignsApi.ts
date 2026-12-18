@@ -3,10 +3,11 @@ import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
 import type { Option } from '../crm/leadsApi'
 import type { Paged } from '../settings/settingsApi'
-import type { Backdrop, BaseType, DesignProp, DesignTheme, GlassStyle, PaletteColour } from '../design-library/designLibraryApi'
+import type { Backdrop, BaseType, TrayType, DesignProp, DesignTheme, GlassStyle, PaletteColour } from '../design-library/designLibraryApi'
 import type { Placement } from './props/props'
 import type { CornerSide, DeckStyle } from './scene/geometry'
 import type { SceneBase } from './scene/bases'
+import type { SceneTray } from './scene/trays'
 
 // API types for shop designs (task D.2). Same shapes as Application/Design/ShopDesignContracts.cs.
 
@@ -109,12 +110,17 @@ export interface ShopUnit {
   nichesDown: number
   /** Task E.8a: bases and sub-bases on the deck. */
   bases: ShopBase[]
+  /** Task E.9: groups of trays on the deck or a shelf. */
+  trays: ShopTray[]
 }
+
+/** Task E.9: count identical trays on the deck (shelf 0) or a shelf. */
+export type ShopTray = SceneTray & { id: number }
 
 /** Task E.8a: a base on the deck (onBase 0) or a sub-base on base number onBase of the same unit. */
 export type ShopBase = SceneBase & { id: number }
 
-export type ShopUnitInput = Omit<ShopUnit, 'id' | 'bases'> & { id: number | null; bases: (SceneBase & { id: number | null })[] }
+export type ShopUnitInput = Omit<ShopUnit, 'id' | 'bases' | 'trays'> & { id: number | null; bases: (SceneBase & { id: number | null })[]; trays: (SceneTray & { id: number | null })[] }
 
 /** Same shape as the Design library's unit type (starting sizes for a new unit). */
 export interface UnitTypeOption {
@@ -276,6 +282,8 @@ export interface ShopDesignOptions {
   eyeHeightMm: number
   /** Task E.8b: the one-tap bases and their prices (switched-off ones too). */
   baseTypes: BaseType[]
+  /** Task E.9: the one-tap trays and their prices (switched-off ones too). */
+  trayTypes: TrayType[]
 }
 
 export interface ShopDesignListQuery {

@@ -14,7 +14,7 @@ import { useLibraryRights } from './libraryRights'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import { BackdropsTab } from './BackdropsTab'
-import { BaseTypesTab, ChargesTab, UnitTypesTab, WalkTab } from './LibraryTabs'
+import { BaseTypesTab, ChargesTab, TrayTypesTab, UnitTypesTab, WalkTab } from './LibraryTabs'
 import { PropsTab } from './PropsTab'
 import {
   deleteColour, deleteTheme, getLibrary, LIBRARY_KEY, MATERIALS, saveColour, saveTheme, SURFACES, THEME_SLOTS,
@@ -30,6 +30,7 @@ const TABS = [
   { slug: 'backdrops', label: 'Backdrops' },
   { slug: 'props', label: 'Props' },
   { slug: 'base-types', label: 'Base types' },
+  { slug: 'tray-types', label: 'Tray types' },
   { slug: 'charges', label: 'Extra charges' },
   { slug: 'walk', label: 'Walk mode' },
 ] as const
@@ -46,7 +47,7 @@ export function DesignLibraryPage() {
 
   return (
     <>
-      <PageHeader title="Design library" description="Colours, themes, unit types, backdrops, 3D props, base types, extra charges and walk mode used by the Site designer." actions={<LengthUnitSelect />} />
+      <PageHeader title="Design library" description="Colours, themes, unit types, backdrops, 3D props, base types, tray types, extra charges and walk mode used by the Site designer." actions={<LengthUnitSelect />} />
       {library.isError ? (
         <Card>
           <State kind="error" title="Could not load the design library" action={<Button onClick={() => void library.refetch()}>Try again</Button>} />
@@ -62,6 +63,7 @@ export function DesignLibraryPage() {
           <TabsContent value="backdrops"><BackdropsTab library={library.data} /></TabsContent>
           <TabsContent value="props"><PropsTab library={library.data} /></TabsContent>
           <TabsContent value="base-types"><BaseTypesTab library={library.data} /></TabsContent>
+          <TabsContent value="tray-types"><TrayTypesTab library={library.data} /></TabsContent>
           <TabsContent value="charges"><ChargesTab library={library.data} /></TabsContent>
           <TabsContent value="walk"><WalkTab library={library.data} /></TabsContent>
         </Tabs>

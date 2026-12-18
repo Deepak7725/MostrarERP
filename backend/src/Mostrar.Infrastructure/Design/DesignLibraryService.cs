@@ -28,6 +28,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         var backdrops = await db.Backdrops.AsNoTracking().OrderByDescending(b => b.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var charges = await db.ExtraCharges.AsNoTracking().OrderBy(c => c.Name).ToListAsync(cancellationToken).ConfigureAwait(false);
         var baseTypes = await db.BaseTypes.AsNoTracking().OrderBy(b => b.IsSubBase).ThenBy(b => b.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var trayTypes = await db.TrayTypes.AsNoTracking().OrderBy(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var props = await PropRows(db.DesignProps.AsNoTracking()).ToListAsync(cancellationToken).ConfigureAwait(false);
 
         var usedColours = ThemeColourIds(themes);
@@ -62,7 +63,8 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
                 hsn),
             new WalkSettingsDto(await db.WorkflowSettings.AsNoTracking().Select(s => (int?)s.WalkEyeHeightMm).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
                 ?? WorkflowSettings.DefaultWalkEyeHeightMm),
-            [.. baseTypes.Select(ToDto)]);
+            [.. baseTypes.Select(ToDto)],
+            [.. trayTypes.Select(ToDto)]);
     }
 
     public async Task<WalkSettingsDto> SaveWalkAsync(WalkSettingsDto request, CancellationToken cancellationToken)
@@ -527,6 +529,50 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    // ----- Tray types (task E.9) -----
+
+    public async Task<TrayTypeDto> SaveTrayTypeAsync(long? id, SaveTrayTypeRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var type = id is { } existingId
+            ? await db.TrayTypes.SingleOrDefaultAsync(t => t.Id == existingId, cancellationToken).ConfigureAwait(false) ?? throw NotFound("tray type")
+            : null;
+        if (type is not null)
+        {
+            Concurrency.Expect(db, type, request.Version);
+        }
+
+        var name = request.Name?.Trim() ?? string.Empty;
+        if (await db.TrayTypes.AnyAsync(t => t.Name == name && t.Id != id, cancellationToken).ConfigureAwait(false))
+        {
+            throw new InputValidationException("name", $"There is already a tray type called \"{name}\".");
+        }
+
+        var pad = Enum.Parse<PadType>(request.PadType);
+        if (type is null)
+        {
+            type = DomainRules.Apply(() => new TrayType(0, name, pad, request.WidthMm, request.DepthMm, request.HeightMm, request.Rows, request.Columns, request.HasLid, request.Rate));
+            db.TrayTypes.Add(type);
+        }
+        else
+        {
+            var target = type;
+            DomainRules.Apply(() => target.Update(name, pad, request.WidthMm, request.DepthMm, request.HeightMm, request.Rows, request.Columns, request.HasLid, request.Rate));
+        }
+
+        type.SetActive(request.IsActive);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return ToDto(type);
+    }
+
+    public async Task DeleteTrayTypeAsync(long id, CancellationToken cancellationToken)
+    {
+        // Like base types: designs copy the size and price; a deleted type still names the trays picked from it (soft delete).
+        var type = await db.TrayTypes.SingleOrDefaultAsync(t => t.Id == id, cancellationToken).ConfigureAwait(false) ?? throw NotFound("tray type");
+        db.TrayTypes.Remove(type);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     // ----- Helpers -----
 
     private static NotFoundException NotFound(string what) => new($"That {what} was not found.");
@@ -640,7 +686,9 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var bases = await db.ShopBases.Where(b => b.ColourId != null).Select(b => b.ColourId).Distinct()
             .ToListAsync(cancellationToken).ConfigureAwait(false); // task E.8a
-        return [.. designs.SelectMany(x => x).Concat(walls).Concat(units.SelectMany(x => x)).Concat(props.SelectMany(x => x)).Concat(bases).OfType<long>()];
+        var trays = await db.ShopTrays.Select(t => new[] { t.ColourId, t.PadColourId })
+            .ToListAsync(cancellationToken).ConfigureAwait(false); // task E.9
+        return [.. designs.SelectMany(x => x).Concat(walls).Concat(units.SelectMany(x => x)).Concat(props.SelectMany(x => x)).Concat(bases).Concat(trays.SelectMany(x => x)).OfType<long>()];
     }
 
     private static BackdropDto ToDto(Backdrop b, bool inUse, Dictionary<long, string> names) => new(
@@ -649,6 +697,9 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
 
     private static BaseTypeDto ToDto(BaseType b) => new(
         b.Id, b.Name, b.IsSubBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.Rate, b.IsActive, b.Version);
+
+    private static TrayTypeDto ToDto(TrayType t) => new(
+        t.Id, t.Name, t.PadType.ToString(), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, t.Rate, t.IsActive, t.Version);
 
     private static ExtraChargeDto ToDto(ExtraCharge c) => new(
         c.Id, c.Name, c.DefaultAmount, c.DefaultPercent, c.TaxRateId, c.HsnCodeId, c.IsActive, c.Version);
