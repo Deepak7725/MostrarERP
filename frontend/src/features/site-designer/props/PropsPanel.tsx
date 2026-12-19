@@ -106,12 +106,14 @@ function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<Sit
           <FillRow level={{ ...emptyRows[0]!, label: 'each row' }} props={library.props} onFill={(propId, quantity) => emptyRows.forEach((l) => fill(l, propId, quantity))} />
         </section>
       )}
-      {levels.map((level) => {
+      {/* With bases, their tops come first (props usually stand on them); the deck is what is left beside them. */}
+      {[...levels.filter((l) => l.onBase), ...levels.filter((l) => !l.onBase)].map((level) => {
         const here = list.filter(({ pl }) => levelKey(pl) === levelKey(level))
+        const label = !level.onBase && level.label === 'Deck' && levels.some((l) => l.onBase) ? 'Deck (beside the bases)' : level.label
         return (
-          <section key={levelKey(level)} className={styles.wall} aria-label={level.label}>
+          <section key={levelKey(level)} className={styles.wall} aria-label={label}>
             <div className={styles.unitsHead}>
-              <h3 className={styles.unitsTitle}>{level.label}</h3>
+              <h3 className={styles.unitsTitle}>{label}</h3>
               <span className={styles.meta}>
                 {formatSize([level.x1 - level.x0, level.z1 - level.z0], lengthUnit)}{Number.isFinite(level.clear) ? ` · ${formatLength(Math.floor(level.clear), lengthUnit)} high` : ''}
               </span>
