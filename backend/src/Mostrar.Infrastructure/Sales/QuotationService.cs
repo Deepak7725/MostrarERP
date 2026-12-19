@@ -60,12 +60,13 @@ internal sealed class QuotationService(
     /// <summary>A line before it is stored: what the request (or a stored line) resolves to.</summary>
     private sealed record Draft(
         bool IsCharge, long? VariantId, string Description, long? FinishId, long? ColourId, long? UnitId, string? Hsn,
-        decimal Quantity, decimal Rate, decimal DiscountPercent, long TaxRateId, decimal GstPercent, bool FromDesign = false)
+        decimal Quantity, decimal Rate, decimal DiscountPercent, long TaxRateId, decimal GstPercent, bool FromDesign = false,
+        int? LengthMm = null, int? WidthMm = null, int? HeightMm = null)
     {
         public GstLineInput Input => new(Quantity, Rate, DiscountPercent, GstPercent);
 
         public static Draft Of(QuotationLine l) => new(l.IsCharge, l.ProductVariantId, l.Description, l.FinishId, l.ColourId, l.UnitId,
-            l.HsnCode, l.Quantity, l.Rate, l.DiscountPercent, l.TaxRateId, l.GstPercent, l.FromDesign);
+            l.HsnCode, l.Quantity, l.Rate, l.DiscountPercent, l.TaxRateId, l.GstPercent, l.FromDesign, l.LengthMm, l.WidthMm, l.HeightMm);
     }
 
     private sealed record Row(
@@ -693,6 +694,7 @@ internal sealed class QuotationService(
             var d = drafts[i];
             DomainRules.Apply(() => line.Set(d.IsCharge, d.VariantId, d.Description, d.FinishId, d.ColourId, d.UnitId, d.Hsn, d.Quantity, d.Rate,
                 d.DiscountPercent, d.TaxRateId, d.GstPercent, d.FromDesign));
+            DomainRules.Apply(() => line.SetSize(d.LengthMm, d.WidthMm, d.HeightMm));
             line.SetResult(results[i]);
         }
 
@@ -724,8 +726,18 @@ internal sealed class QuotationService(
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var rates = await db.TaxRates.AsNoTracking().ToDictionaryAsync(r => r.Id, r => new { r.RatePercent, r.IsActive }, cancellationToken).ConfigureAwait(false);
         var hsn = await db.HsnCodes.AsNoTracking().ToDictionaryAsync(h => h.Id, h => new { h.Code, h.IsActive }, cancellationToken).ConfigureAwait(false);
-        var units = await db.MasterItems.AsNoTracking().Where(m => m.List == MasterList.Unit)
-            .ToDictionaryAsync(m => m.Id, m => m.IsActive, cancellationToken).ConfigureAwait(false);
+        var listItems = await db.MasterItems.AsNoTracking().Where(m => m.List == MasterList.Unit || m.List == MasterList.Finish || m.List == MasterList.Colour)
+            .ToDictionaryAsync(m => m.Id, m => new { m.List, m.IsActive }, cancellationToken).ConfigureAwait(false);
+        var units = listItems.Where(m => m.Value.List == MasterList.Unit).ToDictionary(m => m.Key, m => m.Value.IsActive);
+
+        // Task E.11: a typed line may take any finish or colour from the Settings lists.
+        void CheckListItem(long? itemId, MasterList list, string field, string message)
+        {
+            if (itemId is { } id && !(listItems.TryGetValue(id, out var item) && item.List == list && (item.IsActive || keep.Contains(id))))
+            {
+                throw new InputValidationException(field, message);
+            }
+        }
 
         decimal Rate(long? id, string field)
         {
@@ -778,8 +790,18 @@ internal sealed class QuotationService(
                         : throw new InputValidationException($"{field}.hsnCodeId", "Choose an HSN/SAC code from the list.");
                 }
 
-                drafts.Add(new Draft(false, null, (r.Description ?? string.Empty).Trim(), null, null, unitId, code, r.Quantity, r.Rate ?? 0m,
-                    r.DiscountPercent, r.TaxRateId!.Value, Rate(r.TaxRateId, $"{field}.taxRateId"), r.FromDesign));
+                CheckListItem(r.FinishId, MasterList.Finish, $"{field}.finishId", "Pick a finish from the list.");
+                CheckListItem(r.ColourId, MasterList.Colour, $"{field}.colourId", "Pick a colour from the list.");
+                foreach (var (size, name) in new[] { (r.LengthMm, "lengthMm"), (r.WidthMm, "widthMm"), (r.HeightMm, "heightMm") })
+                {
+                    if (size is < 1 or > ProductVariant.MaxSizeMm)
+                    {
+                        throw new InputValidationException($"{field}.{name}", $"Sizes are 1 to {ProductVariant.MaxSizeMm} mm.");
+                    }
+                }
+
+                drafts.Add(new Draft(false, null, (r.Description ?? string.Empty).Trim(), r.FinishId, r.ColourId, unitId, code, r.Quantity, r.Rate ?? 0m,
+                    r.DiscountPercent, r.TaxRateId!.Value, Rate(r.TaxRateId, $"{field}.taxRateId"), r.FromDesign, r.LengthMm, r.WidthMm, r.HeightMm));
             }
         }
 
@@ -887,7 +909,7 @@ internal sealed class QuotationService(
                     d.ColourId, d.ColourId is { } c ? items.GetValueOrDefault(c) : null,
                     d.UnitId, d.UnitId is { } u ? items.GetValueOrDefault(u) : null,
                     d.Hsn, d.Quantity, d.Rate, d.DiscountPercent, d.TaxRateId, d.GstPercent,
-                    r.Gross, r.Discount, r.Taxable, r.Cgst, r.Sgst, r.Igst, r.Amount, d.FromDesign);
+                    r.Gross, r.Discount, r.Taxable, r.Cgst, r.Sgst, r.Igst, r.Amount, d.FromDesign, d.LengthMm, d.WidthMm, d.HeightMm);
             }),
         ];
     }

@@ -50,6 +50,10 @@ export interface QuotationLine {
   amount: number
   /** Counted from the shop design (task D.7): Update quotation replaces these lines. */
   fromDesign: boolean
+  /** A typed line's own size in mm (task E.11). */
+  lengthMm?: number | null
+  widthMm?: number | null
+  heightMm?: number | null
 }
 
 export interface QuotationTotals {
@@ -145,6 +149,9 @@ export interface QuotationLineInput {
   taxRateId: number | null
   hsnCodeId: number | null
   fromDesign?: boolean
+  lengthMm?: number | null
+  widthMm?: number | null
+  heightMm?: number | null
 }
 
 export interface QuotationChargeInput {

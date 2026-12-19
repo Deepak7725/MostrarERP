@@ -20,6 +20,8 @@ import {
   actOnQuotation, deleteQuotation, docNo, downloadQuotationPdf, getQuotation, getQuotationOptions, QUOTATION_OPTIONS_KEY, quotationKey, QUOTATIONS_KEY, STATUS_BADGE,
   statusName, type Quotation, type QuotationAction, type QuotationLine, type QuotationTotals,
 } from './quotationsApi'
+import { sizeText } from '../catalogue/productSchema'
+import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { DesignPanel } from './DesignPanel'
 import { approvedDesign, designsKey, getDesigns } from './designsApi'
 import { SendDialog, type SendChannel } from './SendDialog'
@@ -309,6 +311,7 @@ export function QuotationPage() {
 
 /** The lines, charges and totals as they print (read-only). Also used under the editor for its live totals. */
 export function LinesView({ lines, charges, totals }: { lines: QuotationLine[]; charges: QuotationLine[]; totals: QuotationTotals }) {
+  const unit = useLengthUnit()
   return (
     <div className={styles.stack}>
       <div className={styles.tableWrap}>
@@ -334,7 +337,8 @@ export function LinesView({ lines, charges, totals }: { lines: QuotationLine[]; 
                   <span className={styles.itemText}>
                     <span>{l.description}</span>
                     <span className={styles.meta}>
-                      {[l.productCode, l.finish, l.colour, l.hsnCode && `HSN ${l.hsnCode}`].filter(Boolean).join(' · ')}
+                      {[l.productCode, sizeText({ lengthMm: l.lengthMm ?? null, widthMm: l.widthMm ?? null, heightMm: l.heightMm ?? null }, unit), l.finish, l.colour,
+                        l.hsnCode && `HSN ${l.hsnCode}`].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                 </span>

@@ -33,7 +33,9 @@ Draft ─► (discount above your limit?) ─► Pending approval ─► Owner a
 
 ![Adding a product](../images/proc04-3-editor.jpg)
 
-**Something not in the catalogue** (a counter made to size, installation): click **Add typed line** and type the description, HSN/SAC code, quantity, unit, rate and GST.
+**Something not in the catalogue** (a counter made to size, installation): click **Add typed line** and type the description, HSN/SAC code, quantity, unit, rate and GST. If the workshop needs it, also fill the **size** (L, W, H), **finish** and **colour** boxes under the description: they print on the quotation, order and invoice and reach the job card, so nobody has to read them out of the description.
+
+![A typed line's size, finish and colour on a phone (dark theme)](../images/proc04-11-typed-size-phone.jpg)
 
 **Discount:** type a % on any line. The highest discount on the quotation decides whether it needs approval (Salesperson limit 5%).
 

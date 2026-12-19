@@ -27,6 +27,10 @@ export const lineSchema = z
     discount,
     taxRateId: z.string(),
     hsnCodeId: z.string(),
+    /** A typed line's own L × W × H (task E.11): whole mm as text, "" = blank. */
+    lengthMm: z.string(),
+    widthMm: z.string(),
+    heightMm: z.string(),
     /** Counted from the shop design (task D.7); kept through edits so Update quotation knows which lines to replace. */
     fromDesign: z.boolean().optional(),
   })
@@ -36,6 +40,9 @@ export const lineSchema = z
     if (!l.unitId) ctx.addIssue({ code: 'custom', path: ['unitId'], message: 'Choose the unit.' })
     if (!money.test(l.rate)) ctx.addIssue({ code: 'custom', path: ['rate'], message: 'Enter the rate.' })
     if (!l.taxRateId) ctx.addIssue({ code: 'custom', path: ['taxRateId'], message: 'Choose the GST rate.' })
+    for (const key of ['lengthMm', 'widthMm', 'heightMm'] as const) {
+      if (l[key] !== '' && !(Number(l[key]) >= 1 && Number(l[key]) <= 100_000)) ctx.addIssue({ code: 'custom', path: [key], message: 'Sizes are 1 to 100,000 mm.' })
+    }
   })
 
 export const chargeSchema = z.object({
@@ -62,7 +69,7 @@ export type ChargeValues = z.infer<typeof chargeSchema>
 
 export const newTypedLine = (): LineValues => ({
   variantId: null, productId: null, label: '', photoId: null, description: '', finishId: '', finish: '', colourId: '', colour: '',
-  quantity: '1', unitId: '', rate: '', discount: '', taxRateId: '', hsnCodeId: '',
+  quantity: '1', unitId: '', rate: '', discount: '', taxRateId: '', hsnCodeId: '', lengthMm: '', widthMm: '', heightMm: '',
 })
 
 export const newCharge = (): ChargeValues => ({ name: '', amount: '', taxRateId: '', hsnCodeId: '' })
@@ -105,6 +112,9 @@ export function toValues(
       discount: l.discountPercent ? String(l.discountPercent) : '',
       taxRateId: id(l.taxRateId),
       hsnCodeId: id(hsnCodes.find((h) => h.code === l.hsnCode)?.id),
+      lengthMm: id(l.lengthMm),
+      widthMm: id(l.widthMm),
+      heightMm: id(l.heightMm),
       fromDesign: l.fromDesign,
     })),
     charges: q.charges.map((c) => ({ name: c.description, amount: String(c.rate), taxRateId: id(c.taxRateId), hsnCodeId: id(hsnCodes.find((h) => h.code === c.hsnCode)?.id) })),
@@ -120,8 +130,9 @@ export function toLineInputs(lines: LineValues[]): QuotationLineInput[] {
           fromDesign: l.fromDesign ?? false,
         }
       : {
-          productVariantId: null, description: l.description.trim(), finishId: null, colourId: null, quantity: Number(l.quantity),
+          productVariantId: null, description: l.description.trim(), finishId: num(l.finishId), colourId: num(l.colourId), quantity: Number(l.quantity),
           unitId: num(l.unitId), rate: num(l.rate), discountPercent: Number(l.discount || 0), taxRateId: num(l.taxRateId), hsnCodeId: num(l.hsnCodeId),
+          lengthMm: num(l.lengthMm), widthMm: num(l.widthMm), heightMm: num(l.heightMm),
           fromDesign: l.fromDesign ?? false,
         },
   )

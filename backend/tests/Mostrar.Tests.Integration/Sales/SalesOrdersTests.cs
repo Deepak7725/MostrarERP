@@ -57,6 +57,9 @@ public class SalesOrdersTests(DatabasesFixture databases)
         Assert.Equal(quotation.Number, order.QuotationNumber);
         Assert.Single(order.Lines);
         Assert.Equal("Counter set", order.Lines[0].Description);
+        // Task E.11: a typed line's own size, finish and colour go with it (the job card copies them from here).
+        Assert.Equal((2000, 500, 100), (order.Lines[0].LengthMm, order.Lines[0].WidthMm, order.Lines[0].HeightMm));
+        Assert.Equal(("Velvet E11", "Navy E11"), (order.Lines[0].Finish, order.Lines[0].Colour));
         Assert.Single(order.Charges);
         // 10,000 + 1,000 charge = 11,000 taxable; GST 18% = 1,980 (IGST: customer in Kerala, seller in Tamil Nadu).
         Assert.Equal(12980m, order.Totals.GrandTotal);
@@ -127,12 +130,12 @@ public class SalesOrdersTests(DatabasesFixture databases)
 
     // ---- helpers ----
 
-    private sealed record Setup(TestCompany Company, long Nos, long Gst);
+    private sealed record Setup(TestCompany Company, long Nos, long Gst, long Velvet, long Navy);
 
     private static async Task<QuotationDto> QuotationAsync(HttpClient client, Setup s, long customerId, bool approve)
     {
         var request = new SaveQuotationRequest(customerId, null, null, Today.AddDays(15), "32", null, "Terms", null,
-            [new SaveQuotationLineRequest(null, "Counter set", null, null, 1, s.Nos, 10000m, 0m, s.Gst, null)],
+            [new SaveQuotationLineRequest(null, "Counter set", s.Velvet, s.Navy, 1, s.Nos, 10000m, 0m, s.Gst, null, LengthMm: 2000, WidthMm: 500, HeightMm: 100)],
             [new SaveQuotationChargeRequest("Transport", 1000m, s.Gst)], null);
         var created = await SendAsync<QuotationDto>(client, HttpMethod.Post, "/api/quotations", request);
         return approve ? await ApproveAsync(client, created) : created;
@@ -179,9 +182,12 @@ public class SalesOrdersTests(DatabasesFixture databases)
         MasterSeeder.AddStartingItems(db, company.CompanyId);
         var rate = new TaxRate(company.CompanyId, 18m, 1, true);
         db.TaxRates.Add(rate);
+        var velvet = new MasterItem(company.CompanyId, MasterList.Finish, "Velvet E11", null, 90);
+        var navy = new MasterItem(company.CompanyId, MasterList.Colour, "Navy E11", null, 90);
+        db.MasterItems.AddRange(velvet, navy);
         await db.SaveChangesAsync();
         var nos = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == company.CompanyId && m.List == MasterList.Unit && m.Name == "Nos").Select(m => m.Id).SingleAsync();
-        return new Setup(company, nos, rate.Id);
+        return new Setup(company, nos, rate.Id, velvet.Id, navy.Id);
     }
 
     private async Task<WebApplicationFactory<Program>> StartApiAsync(DatabaseProvider provider)

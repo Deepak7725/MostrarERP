@@ -5893,6 +5893,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasPrecision(9, 4)
                         .HasColumnType("numeric(9,4)");
 
+                    b.Property<int?>("HeightMm")
+                        .HasColumnType("integer");
+
                     b.Property<string>("HsnCode")
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
@@ -5906,6 +5909,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
+
+                    b.Property<int?>("LengthMm")
+                        .HasColumnType("integer");
 
                     b.Property<long?>("ProductVariantId")
                         .HasColumnType("bigint");
@@ -5946,6 +5952,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("WidthMm")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
@@ -6276,6 +6285,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                         .HasPrecision(9, 4)
                         .HasColumnType("numeric(9,4)");
 
+                    b.Property<int?>("HeightMm")
+                        .HasColumnType("integer");
+
                     b.Property<string>("HsnCode")
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
@@ -6289,6 +6301,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
+
+                    b.Property<int?>("LengthMm")
+                        .HasColumnType("integer");
 
                     b.Property<long?>("ProductVariantId")
                         .HasColumnType("bigint");
@@ -6329,6 +6344,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("WidthMm")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");

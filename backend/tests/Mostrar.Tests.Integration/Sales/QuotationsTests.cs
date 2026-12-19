@@ -164,6 +164,9 @@ public class QuotationsTests(DatabasesFixture databases)
         await ExpectFieldErrorAsync(owner.PostAsJsonAsync(Uri("/api/quotations"), Request(s, null, null, "33", sample, [])), "customerId");
         await ExpectFieldErrorAsync(owner.PostAsJsonAsync(Uri("/api/quotations"), Request(s, customer.Id, null, "33", [], [])), "Lines");
         await ExpectFieldErrorAsync(owner.PostAsJsonAsync(Uri("/api/quotations"), Request(s, customer.Id, null, "33", [TypedLine(s, "X", 1, 0m, 0m) with { Rate = null }], [])), "Lines[0].Rate");
+        // Task E.11: a typed line's size is 1 to 100,000 mm, and its finish must come from the Finishes list.
+        await ExpectFieldErrorAsync(owner.PostAsJsonAsync(Uri("/api/quotations"), Request(s, customer.Id, null, "33", [TypedLine(s, "X", 1, 10m, 0m) with { WidthMm = 0 }], [])), "lines[0].widthMm");
+        await ExpectFieldErrorAsync(owner.PostAsJsonAsync(Uri("/api/quotations"), Request(s, customer.Id, null, "33", [TypedLine(s, "X", 1, 10m, 0m) with { FinishId = s.Nos }], [])), "lines[0].finishId");
         await ExpectFieldErrorAsync(owner.PostAsJsonAsync(Uri("/api/quotations"), Request(s, null, (await LeadAsync(owner, "X", "9847000001")).Id, "33", sample, []) with { ShowroomId = showroom[0] }), "showroomId");
 
         // Turn down needs a reason and sends it back to Draft with the reason.

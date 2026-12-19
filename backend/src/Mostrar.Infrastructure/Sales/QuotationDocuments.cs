@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Mostrar.Application;
@@ -288,7 +289,7 @@ internal sealed class QuotationDocuments(
     private static PrintLine PrintLineOf(QuotationLine l, Dictionary<long, string> items, Dictionary<long, byte[]> photos)
     {
         var name = l.Description.Split('\n', 2, StringSplitOptions.TrimEntries);
-        var extra = Join(" · ", name.Length > 1 ? name[1] : null, Item(items, l.FinishId), Item(items, l.ColourId));
+        var extra = Join(" · ", name.Length > 1 ? name[1] : null, SizeText(l.LengthMm, l.WidthMm, l.HeightMm), Item(items, l.FinishId), Item(items, l.ColourId));
         var unit = Item(items, l.UnitId);
         return new PrintLine(
             name[0],
@@ -315,6 +316,13 @@ internal sealed class QuotationDocuments(
 
     internal static string CityLine(string? city, string? pin, string? stateCode) =>
         Join(", ", Join(" ", city, pin), stateCode is null ? null : IndianStates.ByCode.GetValueOrDefault(stateCode));
+
+    /// <summary>A typed line's own size (task E.11), for example "2000 × 500 × 100 mm"; null when none is given.</summary>
+    internal static string? SizeText(int? lengthMm, int? widthMm, int? heightMm)
+    {
+        var parts = new[] { lengthMm, widthMm, heightMm }.OfType<int>().Select(n => n.ToString(CultureInfo.InvariantCulture)).ToList();
+        return parts.Count == 0 ? null : string.Join(" × ", parts) + " mm";
+    }
 
     internal static string Join(string separator, params string?[] parts) =>
         string.Join(separator, parts.Where(p => !string.IsNullOrWhiteSpace(p)));

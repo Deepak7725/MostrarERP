@@ -233,6 +233,28 @@
   font-size: var(--text-xs);
 }
 
+/* Task E.11: a typed line's size boxes, finish and colour. */
+.typedDetails {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-1);
+}
+
+.sizeCaption {
+  grid-column: 1 / -1;
+}
+
+.sizeBoxes {
+  display: flex;
+  gap: var(--space-1);
+  grid-column: 1 / -1;
+}
+
+.sizeBoxes > * {
+  flex: 1;
+  min-width: 0;
+}
+
 .lineActions {
   display: flex;
   gap: var(--space-1);

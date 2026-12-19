@@ -848,7 +848,7 @@ Click **New quotation** on the list, or **New quotation** on the **Quotations** 
 2. **Quote to**: for a customer, pick the **showroom** where the goods go. The **place of supply** is filled in from the showroom's state (else the customer's or lead's state); you can change it. Same state as ours = **CGST + SGST**; another state = **IGST**. **Valid till** starts at today + the days in Settings → Workflow (15); you can move it, but not before today. The **salesperson** starts as the customer’s (or lead’s) salesperson, so the quotation and its order show on their lists; the Owner can pick someone else.
 3. **Lines**:
    - **Add product** opens the product photos. Search or pick a category, tap a product, then choose the **size**, **finish**, **colour** and **quantity**, and click **Add line**. The **rate** comes from the price list and cannot be typed; give a lower price with the **Disc %** box. **Change** on a line opens the same box again.
-   - **Add typed line** is for a custom part: type the description, quantity, unit, rate, GST and (optionally) the HSN/SAC code.
+   - **Add typed line** is for a custom part: type the description, quantity, unit, rate, GST and (optionally) the HSN/SAC code. Under the description you can also give its **size** (L, W, H in your chosen unit: mm, cm or inch), **finish** and **colour** (from Settings → Finishes and Colours). All three are optional; when given, they print under the line on the quotation, order and invoice, and **Copy order lines** on the job card fills its Size and Finish boxes from them.
    - The trash button removes a line.
 4. **Other charges**: **Add from list…** picks a charge kept in the Design library (Design charge, Transport, Installation, Packing, Site visit…) and fills its name, GST and amount; a charge set as a % (for example 2.5% of the items) is worked out from the items entered so far. **Add charge** types one by hand. Each charge row has an **HSN/SAC** box (optional): *Add from list…* fills it from the Design library, and the code goes on to the order, the invoice and the printed quotation. The amount can always be changed. Charges are never discounted.
 
@@ -858,6 +858,8 @@ Click **New quotation** on the list, or **New quotation** on the **Quotations** 
 7. Click **Save quotation**. It is saved as a **Draft** and opens.
 
 ![The quotation editor](images/quotations-2-editor.jpg)
+
+![A typed line with its size, finish and colour](images/quotations-15-typed-size.jpg)
 
 ![Adding a product](images/quotations-3-picker.jpg)
 

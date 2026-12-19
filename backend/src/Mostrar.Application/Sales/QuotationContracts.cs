@@ -78,7 +78,10 @@ public sealed record QuotationLineDto(
     decimal Sgst,
     decimal Igst,
     decimal Amount,
-    bool FromDesign);
+    bool FromDesign,
+    int? LengthMm = null,
+    int? WidthMm = null,
+    int? HeightMm = null);
 
 public sealed record QuotationTotalsDto(
     bool IsInterState,
@@ -153,7 +156,7 @@ public sealed record QuotationDesignLinkDto(long Id, string Number, string Revis
 /// <summary>
 /// A product line has <see cref="ProductVariantId"/>: rate, unit, HSN and GST come from the catalogue (the rate cannot be
 /// changed, decided 25 Nov 2026). A typed line has none: <see cref="UnitId"/>, <see cref="Rate"/> and
-/// <see cref="TaxRateId"/> are required, <see cref="HsnCodeId"/> optional.
+/// <see cref="TaxRateId"/> are required, <see cref="HsnCodeId"/>, finish, colour and L × W × H in mm optional (task E.11).
 /// </summary>
 public sealed record SaveQuotationLineRequest(
     long? ProductVariantId,
@@ -166,7 +169,10 @@ public sealed record SaveQuotationLineRequest(
     decimal DiscountPercent,
     long? TaxRateId,
     long? HsnCodeId,
-    bool FromDesign = false);
+    bool FromDesign = false,
+    int? LengthMm = null,
+    int? WidthMm = null,
+    int? HeightMm = null);
 
 /// <summary>Transport, installation, packing…: a name, an amount and its own GST rate. Never discounted.</summary>
 public sealed record SaveQuotationChargeRequest(string? Name, decimal Amount, long? TaxRateId, long? HsnCodeId = null);

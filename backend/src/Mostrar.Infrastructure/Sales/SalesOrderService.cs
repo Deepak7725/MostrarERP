@@ -330,7 +330,7 @@ internal sealed class SalesOrderService(
             var v = l.ProductVariantId is { } id ? variants.GetValueOrDefault(id) : null;
             var gst = l.Cgst + l.Sgst + l.Igst;
             return new SalesOrderLineDto(l.IsCharge, v?.Code, v?.Label, l.Description, Item(l.FinishId), Item(l.ColourId), Item(l.UnitId), l.HsnCode,
-                l.Quantity, l.Rate, l.DiscountPercent, l.GstPercent, l.Taxable, gst, l.Taxable + gst, v?.LengthMm, v?.WidthMm, v?.HeightMm);
+                l.Quantity, l.Rate, l.DiscountPercent, l.GstPercent, l.Taxable, gst, l.Taxable + gst, v?.LengthMm ?? l.LengthMm, v?.WidthMm ?? l.WidthMm, v?.HeightMm ?? l.HeightMm);
         }).ToList();
 
         var c = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(x => x.Id == o.CustomerId)

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
+import { Controller, useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
@@ -11,6 +11,9 @@ import {
 import { formatINR } from '../../shared/lib/format'
 import { INDIAN_STATES } from '../../shared/lib/india'
 import { attachmentUrl } from '../../shared/records/recordsApi'
+import { LengthInput } from '../../shared/length/LengthField'
+import { useLengthUnit } from '../../shared/length/lengthUnit'
+import { getProductOptions, PRODUCT_OPTIONS_KEY } from '../catalogue/productsApi'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { saveProblem } from '../settings/saveProblem'
 import { getCustomer, getCustomers } from '../crm/customersApi'
@@ -476,6 +479,7 @@ function LineRow({ form, index: i, options, taxable, onChange, onRemove }: {
                 </Select>
               </Field>
             )}
+            {!isProduct && <TypedLineDetails form={form} index={i} />}
             <span className={styles.lineActions}>
               {isProduct && <Button variant="ghost" size="sm" onClick={onChange}>Change</Button>}
               <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove line ${i + 1}`} onClick={onRemove}>Remove</Button>
@@ -536,6 +540,53 @@ function LineRow({ form, index: i, options, taxable, onChange, onRemove }: {
         {taxable === undefined ? '—' : formatINR(taxable)}
       </td>
     </tr>
+  )
+}
+
+/** Task E.11: a typed line's optional L × W × H (in the chosen unit, stored in mm), finish and colour, like a product line. */
+function TypedLineDetails({ form, index: i }: { form: UseFormReturn<QuotationValues>; index: number }) {
+  const unit = useLengthUnit()
+  const { data: lists } = useQuery({ queryKey: PRODUCT_OPTIONS_KEY, queryFn: ({ signal }) => getProductOptions(signal) })
+  const line = useWatch({ control: form.control, name: `lines.${i}` })
+  const err = form.formState.errors.lines?.[i]
+  const sizes = [['lengthMm', 'L'], ['widthMm', 'W'], ['heightMm', 'H']] as const
+  return (
+    <span className={styles.typedDetails}>
+      <span className={`${styles.meta} ${styles.sizeCaption}`} aria-hidden="true">Size L × W × H ({unit}) · optional</span>
+      <span className={styles.sizeBoxes}>
+        {sizes.map(([key, short]) => (
+          <Field key={key} label={`Line ${i + 1} ${short} (${unit})`} hideLabel error={err?.[key]?.message}>
+            <Controller
+              control={form.control}
+              name={`lines.${i}.${key}`}
+              render={({ field }) => (
+                <LengthInput
+                  unit={unit} placeholder={`${short} (${unit})`} name={field.name} ref={field.ref} onBlur={field.onBlur}
+                  valueMm={field.value === '' ? null : Number(field.value)} onChangeMm={(mm) => field.onChange(mm === null ? '' : String(mm))}
+                />
+              )}
+            />
+          </Field>
+        ))}
+      </span>
+      {/* Drawn once the lists are in, so a saved finish or colour is selected when the box appears. */}
+      {lists && (
+        <>
+          <Field label={`Line ${i + 1} finish`} hideLabel error={err?.finishId?.message}>
+            <Select {...form.register(`lines.${i}.finishId`)}>
+              <option value="">Finish (optional)</option>
+              {active(lists.finishes, line.finishId).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+            </Select>
+          </Field>
+          <Field label={`Line ${i + 1} colour`} hideLabel error={err?.colourId?.message}>
+            <Select {...form.register(`lines.${i}.colourId`)}>
+              <option value="">Colour (optional)</option>
+              {active(lists.colours, line.colourId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </Select>
+          </Field>
+        </>
+      )}
+    </span>
   )
 }
 

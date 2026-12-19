@@ -260,6 +260,13 @@ public class SalesOrderLine : CompanyEntity
 
     public long? UnitId { get; private set; }
 
+    /// <summary>A typed line's own size (task E.11); a catalogue line reads its product size.</summary>
+    public int? LengthMm { get; private set; }
+
+    public int? WidthMm { get; private set; }
+
+    public int? HeightMm { get; private set; }
+
     public string? HsnCode { get; private set; }
 
     public decimal Quantity { get; private set; }
@@ -296,6 +303,9 @@ public class SalesOrderLine : CompanyEntity
         FinishId = line.FinishId;
         ColourId = line.ColourId;
         UnitId = line.UnitId;
+        LengthMm = line.LengthMm;
+        WidthMm = line.WidthMm;
+        HeightMm = line.HeightMm;
         HsnCode = line.HsnCode;
         Quantity = line.Quantity;
         Rate = line.Rate;

@@ -401,11 +401,18 @@ public class QuotationLine : CompanyEntity
     /// <summary>Item description, or the charge's name.</summary>
     public string Description { get; private set; } = string.Empty;
 
-    /// <summary>"Finishes" list item (catalogue lines only).</summary>
+    /// <summary>"Finishes" list item (catalogue and typed lines; task E.11).</summary>
     public long? FinishId { get; private set; }
 
-    /// <summary>"Colours" list item (catalogue lines only).</summary>
+    /// <summary>"Colours" list item (catalogue and typed lines; task E.11).</summary>
     public long? ColourId { get; private set; }
+
+    /// <summary>Typed lines only (task E.11): a catalogue line takes its size from the product size. Whole mm.</summary>
+    public int? LengthMm { get; private set; }
+
+    public int? WidthMm { get; private set; }
+
+    public int? HeightMm { get; private set; }
 
     /// <summary>"Units" list item; null for a charge.</summary>
     public long? UnitId { get; private set; }
@@ -492,6 +499,27 @@ public class QuotationLine : CompanyEntity
         GstPercent = gstPercent;
     }
 
+    /// <summary>Task E.11: L × W × H of a typed line (1 to 100,000 mm each, all optional). Call after <see cref="Set"/>.</summary>
+    public void SetSize(int? lengthMm, int? widthMm, int? heightMm)
+    {
+        if ((IsCharge || ProductVariantId is not null) && (lengthMm ?? widthMm ?? heightMm) is not null)
+        {
+            throw new ArgumentException("Only a typed line has its own size.", nameof(lengthMm));
+        }
+
+        foreach (var size in new[] { lengthMm, widthMm, heightMm })
+        {
+            if (size is < 1 or > Catalogue.ProductVariant.MaxSizeMm)
+            {
+                throw new ArgumentException($"Sizes are 1 to {Catalogue.ProductVariant.MaxSizeMm} mm.", nameof(lengthMm));
+            }
+        }
+
+        LengthMm = lengthMm;
+        WidthMm = widthMm;
+        HeightMm = heightMm;
+    }
+
     public void SetResult(GstLineResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -506,6 +534,7 @@ public class QuotationLine : CompanyEntity
     {
         var copy = new QuotationLine(quotationId, SortOrder);
         copy.Set(IsCharge, ProductVariantId, Description, FinishId, ColourId, UnitId, HsnCode, Quantity, Rate, DiscountPercent, TaxRateId, GstPercent, FromDesign);
+        copy.SetSize(LengthMm, WidthMm, HeightMm);
         copy.Taxable = Taxable;
         copy.Cgst = Cgst;
         copy.Sgst = Sgst;

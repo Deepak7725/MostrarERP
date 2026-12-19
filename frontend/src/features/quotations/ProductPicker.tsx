@@ -118,6 +118,7 @@ function ProductChoices({ productId, line, finishes, colours, onBack, onPick }: 
       discount: line?.discount ?? '',
       taxRateId: String(product.taxRateId),
       hsnCodeId: String(product.hsnCodeId),
+      lengthMm: '', widthMm: '', heightMm: '', // a product line takes its size from the product
     })
   }
 

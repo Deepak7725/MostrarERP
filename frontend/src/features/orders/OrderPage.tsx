@@ -21,6 +21,8 @@ import { ReceiptsPanel } from '../receipts/ReceiptsPanel'
 import { RECEIPTS_KEY } from '../receipts/receiptsApi'
 import { saveProblem } from '../settings/saveProblem'
 import { Totals } from '../quotations/QuotationPage'
+import { sizeText } from '../catalogue/productSchema'
+import { useLengthUnit } from '../../shared/length/lengthUnit'
 import quotationStyles from '../quotations/Quotations.module.css'
 import {
   actOnOrder, getOrder, getOrderOptions, ORDER_BADGE, ORDER_OPTIONS_KEY, orderKey, orderStatusName, ORDERS_KEY, updateOrder, type Order, type OrderAction,
@@ -249,12 +251,13 @@ export function OrderPage() {
 }
 
 function LinesView({ order: o }: { order: Order }) {
+  const unit = useLengthUnit()
   const row = (l: OrderLine, i: number) => (
     <tr key={`${l.isCharge}-${i}`}>
       <td className={styles.wide}>
         <span className={styles.itemText}>
           <span>{l.description}</span>
-          <span className={styles.meta}>{[l.productCode, l.finish, l.colour, l.hsnCode && `HSN ${l.hsnCode}`].filter(Boolean).join(' · ')}</span>
+          <span className={styles.meta}>{[l.productCode, !l.productCode && sizeText(l, unit), l.finish, l.colour, l.hsnCode && `HSN ${l.hsnCode}`].filter(Boolean).join(' · ')}</span>
         </span>
       </td>
       <td className={styles.num}><span className={styles.cellLabel}>Qty</span>{l.quantity} {l.unit}</td>

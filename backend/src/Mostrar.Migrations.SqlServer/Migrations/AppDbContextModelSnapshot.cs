@@ -5895,6 +5895,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasPrecision(9, 4)
                         .HasColumnType("decimal(9,4)");
 
+                    b.Property<int?>("HeightMm")
+                        .HasColumnType("int");
+
                     b.Property<string>("HsnCode")
                         .HasMaxLength(8)
                         .HasColumnType("nvarchar(8)");
@@ -5908,6 +5911,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<int?>("LengthMm")
+                        .HasColumnType("int");
 
                     b.Property<long?>("ProductVariantId")
                         .HasColumnType("bigint");
@@ -5948,6 +5954,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<int?>("WidthMm")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -6278,6 +6287,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasPrecision(9, 4)
                         .HasColumnType("decimal(9,4)");
 
+                    b.Property<int?>("HeightMm")
+                        .HasColumnType("int");
+
                     b.Property<string>("HsnCode")
                         .HasMaxLength(8)
                         .HasColumnType("nvarchar(8)");
@@ -6291,6 +6303,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<int?>("LengthMm")
+                        .HasColumnType("int");
 
                     b.Property<long?>("ProductVariantId")
                         .HasColumnType("bigint");
@@ -6331,6 +6346,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<int?>("WidthMm")
                         .HasColumnType("int");
 
                     b.HasKey("Id");

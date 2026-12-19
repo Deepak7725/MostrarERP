@@ -70,6 +70,20 @@ describe('quotation editor rules', () => {
   })
 })
 
+describe('typed line size, finish and colour (task E.11)', () => {
+  const base = { ...typedLine, lengthMm: '2000', widthMm: '500', heightMm: '', finishId: '11', colourId: '12' }
+
+  it('sends the size in mm with the finish and colour', () => {
+    const line = toInput(quotationSchema.parse(values([base])), { customerId: 1, leadId: null }, null).lines[0]
+    expect([line.lengthMm, line.widthMm, line.heightMm, line.finishId, line.colourId]).toEqual([2000, 500, null, 11, 12])
+  })
+
+  it('refuses a size of 0 or above 100,000 mm', () => {
+    expect(quotationSchema.safeParse(values([{ ...base, widthMm: '0' }])).success).toBe(false)
+    expect(quotationSchema.safeParse(values([{ ...base, heightMm: '100001' }])).success).toBe(false)
+  })
+})
+
 describe('send links (task 1.9)', () => {
   it('adds 91 (India) to a 10-digit mobile and keeps a number with its country code', () => {
     expect(whatsAppLink('98470 12345', 'Hi & bye')).toBe('https://wa.me/919847012345?text=Hi%20%26%20bye')

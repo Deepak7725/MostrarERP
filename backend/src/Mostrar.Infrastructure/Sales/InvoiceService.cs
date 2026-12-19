@@ -443,7 +443,8 @@ internal sealed class InvoiceService(
         {
             var row = rows.GetValueOrDefault(l.Id);
             var name = l.Description.Split('\n', 2, StringSplitOptions.TrimEntries);
-            var details = QuotationDocuments.Join(" · ", name.Length > 1 ? name[1] : null, Item(l.FinishId), Item(l.ColourId));
+            var details = QuotationDocuments.Join(" · ", name.Length > 1 ? name[1] : null,
+                QuotationDocuments.SizeText(l.LengthMm, l.WidthMm, l.HeightMm), Item(l.FinishId), Item(l.ColourId));
             var gst = row is null ? 0m : row.Cgst + row.Sgst + row.Igst;
             return new InvoiceLineDto(l.Id, l.IsCharge, name[0], details.Length == 0 ? null : details, Item(l.UnitId),
                 l.HsnCode ?? row?.HsnCode, l.HsnCode is not null, l.Quantity, l.Quantity - billed.GetValueOrDefault(l.Id),
