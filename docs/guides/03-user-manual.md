@@ -1161,7 +1161,7 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 
 ![Quick fill: showcases with corner towers](images/site-designs-49-fill-presets.jpg)
 
-- **Add a unit with one tap.** Under each wall there is one big button per wall type that is switched on: **Wall showcase**, **Dikko board**, **Niche** and **Niche case**. Tapping one adds that unit, with Mostrar's usual sizes, after the last unit on that wall. Only unit types that are switched on show (see *Mostrar's main unit types* below).
+- **Add a unit with one tap.** Under each wall there is one big button per wall type that is switched on: **Wall showcase**, **Dikko board**, **Niche** and **Niche case**. Tapping one adds that unit, with Mostrar's usual sizes, after the last unit on that wall. On an empty wall the first unit starts clear of a corner that a unit on the next wall already fills (as **Fill wall** does), so a niche case on a side wall does not hit the back wall's corner showcase. Only unit types that are switched on show (see *Mostrar's main unit types* below).
 
 ![One-tap buttons under a wall](images/design-e6-buttons.jpg)
 

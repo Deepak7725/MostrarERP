@@ -172,7 +172,10 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
   const add = (type: UnitTypeOption) => {
     setAddType(String(type.id))
     const last = values[values.length - 1]
-    const from = last ? last.fromLeftMm + last.widthMm + last.pillarAfterMm : (freeStretches(length, openings)[0]?.start ?? 0)
+    // An empty wall starts after the corner a unit on the next wall already fills, as Fill wall does.
+    const [clearStart, clearEnd] = cornerClearance(shapeWalls(form.getValues('walls')), i, { widthMm: type.widthMm, depthMm: type.depthMm, heightMm: type.heightMm, fromFloorMm: type.fromFloorMm })
+    const corners = [{ fromLeftMm: 0, widthMm: clearStart }, { fromLeftMm: length - clearEnd, widthMm: clearEnd }]
+    const from = last ? last.fromLeftMm + last.widthMm + last.pillarAfterMm : (freeStretches(length, [...openings, ...corners])[0]?.start ?? 0)
     units.append(newUnit(type, nextCode(codeLetter(type.name), usedCodes()), { fromLeftMm: from }))
   }
 
