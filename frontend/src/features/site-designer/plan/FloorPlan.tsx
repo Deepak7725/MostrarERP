@@ -89,6 +89,8 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   // A counter's turn handle sits on the side its angle points to; when that is up, the bar goes below so it never covers it.
   const handleUp = !!tapped?.at && !!onTurnFree && Math.cos(((tapped.rotation ?? 0) * Math.PI) / 180) > 0.3
   const [barAt, setBarAt] = useState<{ left: number; top: number; below: boolean } | null>(null)
+  const actionBar = useRef<HTMLDivElement>(null)
+  const barShown = !!barAt
   useLayoutEffect(() => {
     const measure = () => {
       const m = svg.current?.getScreenCTM()
@@ -98,14 +100,16 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
       const top = Math.min(...pts.map((p) => p.y)) - box.top
       const below = handleUp || top < BAR_PX + 8
       const x = pts.reduce((s, p) => s + p.x, 0) / pts.length - box.left
-      setBarAt({ left: Math.min(Math.max(x, BAR_HALF_PX), box.width - BAR_HALF_PX), top: below ? Math.max(...pts.map((p) => p.y)) - box.top + 8 : top - 8, below })
+      const half = (actionBar.current?.offsetWidth ?? 2 * BAR_HALF_PX) / 2 // its real width once drawn, so it never sticks out of the plan
+      setBarAt({ left: Math.min(Math.max(x, half), box.width - half), top: below ? Math.max(...pts.map((p) => p.y)) - box.top + 8 : top - 8, below })
     }
     measure()
     if (!tappedAt || !svg.current || typeof ResizeObserver === 'undefined') return
     const watch = new ResizeObserver(measure)
     watch.observe(svg.current)
+    if (wrap.current) watch.observe(wrap.current)
     return () => watch.disconnect()
-  }, [tappedAt, handleUp])
+  }, [tappedAt, handleUp, barShown])
   const plan = tracePlan(walls)
 
   if (walls.length === 0 && !shownPicture) return <>{toolbar}<p className={styles.empty}>Add the walls to see the plan.</p></>
@@ -286,7 +290,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
         </g>
       </svg>
       {tapped && barAt && (
-        <div className={`${styles.unitBar} ${barAt.below ? styles.unitBarBelow : ''}`} style={{ left: barAt.left, top: barAt.top }} role="toolbar" aria-label={`${tapped.label || 'Unit'} actions`}>
+        <div ref={actionBar} className={`${styles.unitBar} ${barAt.below ? styles.unitBarBelow : ''}`} style={{ left: barAt.left, top: barAt.top }} role="toolbar" aria-label={`${tapped.label || 'Unit'} actions`}>
           {onOpenUnit && <Button variant="secondary" icon={<Pencil />} onClick={() => onOpenUnit(tapped)}>Edit</Button>}
           {onDuplicate && <Button icon={<CopyPlus />} onClick={() => { const key = onDuplicate(tapped); if (key) setSelected(key) }}>Duplicate</Button>}
         </div>
