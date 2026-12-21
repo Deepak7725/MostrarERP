@@ -486,3 +486,17 @@ export function swapPiece(list: Placement[], levels: Level[], props: PropList, r
   if (!q || !level) return list
   return addPiece(removePiece(list, levels, props, ref), levels, props, level, q, { ...p, propId })
 }
+
+/**
+ * Task F.20: the Choose a prop list for one level. Active props that fit come first, grouped by prop type in the
+ * master list's order (types not in it go under Other); props too tall for the level come last, lowest first.
+ */
+export function propChoices(level: Pick<Level, 'clear'>, props: DesignProp[], propTypes: { id: number; name: string }[]) {
+  const active = props.filter((x) => x.isActive).sort((a, b) => propName(a).localeCompare(propName(b)))
+  const fits = (x: DesignProp) => (x.heightMm ?? 0) <= level.clear
+  const groups = [...propTypes, { id: 0, name: 'Other' }]
+    .map((t) => ({ name: t.name, props: active.filter((x) => fits(x) && (t.id ? x.propTypeId === t.id : !propTypes.some((p) => p.id === x.propTypeId))) }))
+    .filter((g) => g.props.length > 0)
+  const tooTall = active.filter((x) => !fits(x)).sort((a, b) => (a.heightMm ?? 0) - (b.heightMm ?? 0))
+  return { groups, tooTall }
+}

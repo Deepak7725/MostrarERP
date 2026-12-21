@@ -18,6 +18,7 @@ import { SamePropsDialog } from './SamePropsDialog'
 import { FillLevelsDialog } from './FillLevelsDialog'
 import { roomOn as roomBeside } from './fillLevels'
 import { unitAt } from './copyProps'
+import { PropChoice } from './PropChoice'
 import styles from '../SiteDesigns.module.css'
 
 /**
@@ -68,12 +69,12 @@ export function PropsPanel({ form, unitTypes, library, propTypes, unit, onUnit, 
       <TraysPanel key={`t${picked!.path}`} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} check={check} />
       {library.props.length === 0
         ? <p className={styles.meta}>The prop library is empty. The Owner adds props in Design library → Props.</p>
-        : <UnitProps key={picked!.path} form={form} path={picked!.path} unitTypes={unitTypes} library={library} check={check} />}
+        : <UnitProps key={picked!.path} form={form} path={picked!.path} unitTypes={unitTypes} library={library} propTypes={propTypes} check={check} />}
     </div>
   )
 }
 
-function UnitProps({ form, path, unitTypes, library, check }: { form: UseFormReturn<SiteDesignValues>; path: UnitPath; unitTypes: UnitTypeOption[]; library: Library; check: () => boolean }) {
+function UnitProps({ form, path, unitTypes, library, propTypes, check }: { form: UseFormReturn<SiteDesignValues>; path: UnitPath; unitTypes: UnitTypeOption[]; library: Library; propTypes: { id: number; name: string }[]; check: () => boolean }) {
   const lengthUnit = useLengthUnit()
   const p = path as `freeUnits.${number}`
   const placements = useFieldArray({ control: form.control, name: `${p}.placements`, keyName: 'key' })
@@ -134,7 +135,7 @@ function UnitProps({ form, path, unitTypes, library, check }: { form: UseFormRet
             <h3 className={styles.unitsTitle}>Every empty row</h3>
             <span className={styles.meta}>{emptyRows.length} rows · the same prop and count on each</span>
           </div>
-          <FillRow level={{ ...emptyRows[0]!, label: 'each row' }} props={library.props} onFill={(propId, quantity) => emptyRows.forEach((l) => fill(l, propId, quantity))} />
+          <FillRow level={{ ...emptyRows[0]!, label: 'each row' }} props={library.props} propTypes={propTypes} onFill={(propId, quantity) => emptyRows.forEach((l) => fill(l, propId, quantity))} />
         </section>
       )}
       {/* With bases, their tops come first (props usually stand on them); the deck is what is left beside them. */}
@@ -151,7 +152,7 @@ function UnitProps({ form, path, unitTypes, library, check }: { form: UseFormRet
             </div>
             {here.length > 0
               ? <ul className={styles.unitList}>{here.map(({ k }) => row(k))}</ul>
-              : <FillRow level={roomOn(level)} props={library.props} onFill={(propId, quantity) => fill(level, propId, quantity)} />}
+              : <FillRow level={roomOn(level)} props={library.props} propTypes={propTypes} onFill={(propId, quantity) => fill(level, propId, quantity)} />}
           </section>
         )
       })}
@@ -166,21 +167,12 @@ function UnitProps({ form, path, unitTypes, library, check }: { form: UseFormRet
 }
 
 /** An empty level: pick a prop and a count, then Fill. */
-function FillRow({ level, props, onFill }: { level: Level; props: DesignProp[]; onFill: (propId: number, quantity: number) => void }) {
-  const active = props.filter((x) => x.isActive)
-  const [propId, setPropId] = useState('')
+function FillRow({ level, props, propTypes, onFill }: { level: Level; props: DesignProp[]; propTypes: { id: number; name: string }[]; onFill: (propId: number, quantity: number) => void }) {
+  const [prop, setProp] = useState<DesignProp>()
   const [count, setCount] = useState<number | null>(null)
-  const prop = active.find((x) => String(x.id) === propId)
   return (
     <div className={styles.addUnit}>
-      <Select aria-label={`Prop for ${level.label}`} value={propId} onChange={(e) => {
-        setPropId(e.target.value)
-        const next = active.find((x) => String(x.id) === e.target.value)
-        setCount(next ? suggestedCount(level, next) : null)
-      }}>
-        <option value="">Choose a prop…</option>
-        {active.map((x) => <option key={x.id} value={x.id}>{propName(x)}</option>)}
-      </Select>
+      <PropChoice level={level} props={props} propTypes={propTypes} value={prop} onChange={(next) => { setProp(next); setCount(suggestedCount(level, next)) }} />
       <NumberInput aria-label={`How many on ${level.label}`} className={styles.countInput} inputMode="numeric" value={count ?? ''} onChange={(e) => setCount(toNumber(e.target.value))} />
       <Button variant="secondary" size="sm" icon={<Plus />} disabled={!prop || !count || count < 1 || count > 500} onClick={() => onFill(prop!.id, count!)}>Fill</Button>
       {prop && <span className={styles.meta}>Room for {maxFit(level, prop)}{'marginLeftMm' in level ? ' beside what is here' : ''}</span>}
