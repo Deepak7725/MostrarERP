@@ -218,9 +218,19 @@ export function maxFit(level: Level, prop: PropSize, spacing?: Spacing): number 
   return g.across * g.deep + (level.arm2 ? maxFit(turned(level, level.arm2), prop) : 0)
 }
 
-/** The count auto-fill suggests: the prop's default per unit, else the most that fit (at least 1). */
+/** One tidy row across the level, half a piece apart (both arms of an L); 0 when it does not fit. */
+export function oneRow(level: Level, prop: PropSize): number {
+  if ((prop.heightMm ?? 0) > level.clear) return 0
+  const g = grid(level, prop, { gapMm: (prop.lengthMm || 1) / 2 })
+  return (g.deep > 0 ? g.across : 0) + (level.arm2 ? oneRow(turned(level, level.arm2), prop) : 0)
+}
+
+/**
+ * The count Fill suggests: the prop's default per unit, else one tidy row (at least 1). Owner, 21 Dec 2026: newly uploaded
+ * props have no default, and "the most that fit" packed a shelf solid (88 busts).
+ */
 export const suggestedCount = (level: Level, prop: PropSize & { defaultPerUnit: number | null }) =>
-  prop.defaultPerUnit ?? Math.max(1, maxFit(level, prop))
+  prop.defaultPerUnit ?? Math.max(1, oneRow(level, prop))
 
 /**
  * An even arrangement: as few rows as needed (front row first), each row's pieces spaced evenly across the level.

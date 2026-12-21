@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { unitParts, type SceneUnitShape } from '../scene/geometry'
-import { arrange, boxOf, countProps, placeOf, placeProps, shiftPieces, evenRows, fitWarnings, levelAt, levelsOf, maxFit, movePiece, piecesOf, removePiece, riseAt, suggestedCount, swapPiece, withoutPiece, type Placement } from './props'
+import { arrange, boxOf, oneRow, countProps, placeOf, placeProps, shiftPieces, evenRows, fitWarnings, levelAt, levelsOf, maxFit, movePiece, piecesOf, removePiece, riseAt, suggestedCount, swapPiece, withoutPiece, type Placement } from './props'
 
 const showcase: SceneUnitShape = {
   widthMm: 1200, heightMm: 2100, depthMm: 600, baseHeightMm: 900, glassHeightMm: 900, shelfHeights: [450],
@@ -44,7 +44,13 @@ describe('props on units', () => {
     expect(maxFit(shelf, bust)).toBe(20)
     expect(maxFit(shelf, { ...bust, heightMm: 500 })).toBe(0)
     expect(suggestedCount(shelf, { ...bust, defaultPerUnit: 24 })).toBe(24)
-    expect(suggestedCount(shelf, { ...bust, defaultPerUnit: null })).toBe(20)
+    // No default: one tidy row, half a piece apart, not the shelf packed solid.
+    const row = suggestedCount(shelf, { ...bust, defaultPerUnit: null })
+    expect(row).toBe(oneRow(shelf, bust))
+    expect(row).toBeGreaterThan(1)
+    expect(row).toBeLessThan(maxFit(shelf, bust) / 4 + 1)
+    expect(new Set(arrange(shelf, bust, row).map((q) => q.z)).size).toBe(1)
+    expect(oneRow(shelf, { ...bust, heightMm: 500 })).toBe(0)
   })
 
   it('spreads pieces evenly, front row first', () => {

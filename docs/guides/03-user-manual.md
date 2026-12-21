@@ -1433,7 +1433,7 @@ Open **Edit design** and the **Props** tab (beside *Units*). Props are what Most
 ![The Props tab](images/site-designs-11-props.jpg)
 
 - Pick the **Unit** at the top. Its **levels** are listed from the bottom: the **Deck** (the top of the base), each **Shelf** and each **Board**, with the space each one has (width × depth and the height free above it).
-- **Fill a level**: choose a prop, check the count, tap **Fill**. The count starts at the prop's *Default per unit* from the Design library; if that is blank, at the most that fit (shown as *Room for 28*). The props are spread evenly, front row first.
+- **Fill a level**: choose a prop, check the count, tap **Fill**. The count starts at the prop's *Default per unit* from the Design library; if that is blank, at **one neat row** across the level, half a piece apart (for example 6 neck busts on a 1.3 m shelf). *Room for 28* still shows the most that fit; type a bigger number if you want more rows. The props are spread evenly, front row first.
 - **One prop per level.** For busts on one shelf and earring stands on the next, fill each shelf on its own.
 - **Every empty row** (Dikko boards with two or more empty rows): choose the prop and how many **on each row**, tap **Fill**. For example a neck stand and 4 on a board with 3 rows places 12 necks, 4 evenly on each row.
 - **All rows** (Dikko boards with two or more filled rows): **On each row**, **Left margin**, **Right margin** and **Between props**, then **Apply to all rows**: every row gets that count and spacing at once (for example 5 necks, 20 mm apart, on all 3 rows). Blank *On each row* keeps each row's count; blank spacing means even. Rows whose props were moved by hand are left as they are.
