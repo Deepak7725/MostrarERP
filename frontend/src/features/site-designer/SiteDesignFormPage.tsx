@@ -19,6 +19,7 @@ import { ColourField, FloorSection, LookSection } from './LookFields'
 import { LengthField, LengthUnitSelect } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { DesignViews } from './scene/DesignViews'
+import { useGroupDrag } from './props/useGroupDrag'
 import { fromValues, type Library } from './scene/look'
 import { planUnits, slideWallUnit, snap } from './plan/units'
 import { UnitsPanel, type UnitRef } from './UnitsPanel'
@@ -141,6 +142,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const watchedAll = useWatch({ control: form.control })
   const library: Library = { colours: options.colours, themes: options.themes, backdrops: options.backdrops, props: options.props, baseTypes: options.baseTypes, trayTypes: options.trayTypes }
   const { check: keepsInside, stillSticksOut } = useNoStickOut(form, options.unitTypes, options.props)
+  const groupDrag = useGroupDrag(form, options.unitTypes, options.props, keepsInside) // task F.15: drag trays and props in 3D
   const e = form.formState.errors
   const dirty = form.formState.isDirty
 
@@ -417,6 +419,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
                   />
                 }
                 shop={scene}
+                onDrag={groupDrag}
                 library={library}
                 unitTypes={options.unitTypes}
                 eyeHeightMm={options.eyeHeightMm}

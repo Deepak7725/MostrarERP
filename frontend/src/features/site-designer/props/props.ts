@@ -12,6 +12,7 @@ import { tracePlan } from '../plan/plan'
 import { BOARD, boardCentres, RAIL_D, railHeights, deckDepthRange, DEFAULT_ARM_MM, GLASS, hasOutline, hexHalfWidthAt, innerWidth, isWallType, lArms, M, MAX_NICHES, NICHE_FRAME, nicheCells, outlineBox, PANEL, placeFreeUnit, placeWallUnit, SHELF, slopeOf, slopeRise, type ArmArea, type DeckSlope, type SceneUnitShape } from '../scene/geometry'
 import type { SceneShop, SceneUnit } from '../scene/look'
 import { baseLevels, type SceneBase } from '../scene/bases'
+import type { GroupHit } from '../scene/drag'
 
 export interface PiecePosition {
   x: number
@@ -361,30 +362,33 @@ export interface ScenePiece {
   metalColourId: number | null
   position: [number, number, number]
   rotationY: number
+  /** Task F.15: its unit and placement, for dragging the group in the editor's 3D view. */
+  hit: GroupHit
 }
 
 /** Every prop piece of the shop, placed in the scene (metres). Units turn with their wall or angle; pieces face the unit's front. */
 export function scenePieces(shop: SceneShop, unitTypes: { id: number; glass: GlassStyle }[], props: (PropSize & { id: number })[]): ScenePiece[] {
   const plan = tracePlan(shop.walls)
   const out: ScenePiece[] = []
-  const add = (u: SceneUnit, at: { x: number; z: number; rotationY: number }) => {
+  const add = (u: SceneUnit, at: { x: number; z: number; rotationY: number }, unit: GroupHit['unit']) => {
     if (u.placements.length === 0) return
     const levels = levelsOf(u, unitTypes.find((t) => t.id === u.unitTypeId)?.glass ?? 'Front')
     const [c, s] = [Math.cos(at.rotationY), Math.sin(at.rotationY)]
-    for (const p of u.placements) {
+    u.placements.forEach((p, placement) => {
       const level = levels.find((l) => levelKey(l) === levelKey(p))
-      if (!level) continue
+      if (!level) return
       for (const q of piecesOf(p, levels, props.find((x) => x.id === p.propId))) {
         out.push({
           // Task D.17: pieces on an L's arm 2 face its outer side.
           propId: p.propId, bodyColourId: p.bodyColourId, metalColourId: p.metalColourId, rotationY: at.rotationY + (onArm2(level, q) ? (level.arm2!.facing * Math.PI) / 2 : 0),
           position: [at.x + (q.x * c + q.z * s) * M, (level.y + riseAt(level, q.z)) * M, at.z + (-q.x * s + q.z * c) * M],
+          hit: { unit, placement, rotationY: at.rotationY },
         })
       }
-    }
+    })
   }
-  shop.walls.forEach((w, i) => w.units.forEach((u) => add(u, placeWallUnit(plan.points[i]!, plan.points[i + 1]!, u.fromLeftMm, u.widthMm, u.depthMm))))
-  shop.freeUnits.forEach((u) => add(u, placeFreeUnit(u.xMm, u.yMm, u.rotationDegrees)))
+  shop.walls.forEach((w, i) => w.units.forEach((u, j) => add(u, placeWallUnit(plan.points[i]!, plan.points[i + 1]!, u.fromLeftMm, u.widthMm, u.depthMm), `walls.${i}.units.${j}`)))
+  shop.freeUnits.forEach((u, j) => add(u, placeFreeUnit(u.xMm, u.yMm, u.rotationDegrees), `freeUnits.${j}`))
   return out
 }
 

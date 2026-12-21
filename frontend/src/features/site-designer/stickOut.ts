@@ -55,8 +55,8 @@ export function useNoStickOut(form: UseFormReturn<SiteDesignValues>, unitTypes: 
     return { values, problems: new Set(problemsOf(values)) }
   }
   const good = useRef<ReturnType<typeof snapshot> | null>(null)
-  /** Checks now: false when the change was refused (old values back, alert shown). */
-  const check = () => {
+  /** Checks now: false when the change was refused (old values back, alert shown unless quiet: a 3D drag's steps, task F.15). */
+  const check = (opts?: { quiet?: boolean }) => {
     good.current ??= snapshot()
     const now = form.getValues()
     const fresh = problemsOf(now).filter((p) => !good.current!.problems.has(p))
@@ -65,7 +65,7 @@ export function useNoStickOut(form: UseFormReturn<SiteDesignValues>, unitTypes: 
       return true
     }
     form.reset(structuredClone(good.current.values), { keepDefaultValues: true, keepErrors: true })
-    toast({ tone: 'error', title: 'Not changed: it would stick out', description: fresh.join(' ') })
+    if (!opts?.quiet) toast({ tone: 'error', title: 'Not changed: it would stick out', description: fresh.join(' ') })
     return false
   }
   const checkLater = useEffectEvent(() => { check() }) // always the latest check, from inside the listeners

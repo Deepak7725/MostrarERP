@@ -1518,6 +1518,21 @@ Counters have no front view to drag in, so every tray group, and every group of 
 
 ![Place and Move on a prop group on a base top, on a phone (dark mode)](images/design-prop-place-phone.jpg)
 
+**Dragging trays and props in the 3D view**
+
+You can also move a group straight in the editor's **3D** view (the hand pointer shows what can be dragged):
+
+- **Press on a tray or a prop and slide your finger** (or hold the mouse button and move). The **whole group** moves together, 10 mm at a time, and stays on its own level (deck, shelf or base top). It never jumps to another level or unit.
+- Press **anywhere else** to turn the camera as before.
+- Each 10 mm step is checked like the arrows. When the next spot would stick out or overlap, the group **stops at the last spot that fits** and can still slide the other way along what is in its way.
+- When you let go, one message says *Trays 1 moved* (or the prop's name), with *Stopped at the last spot that fits* when it was blocked. **Undo** puts the group back where it was.
+- Standing trays slide left and right only (they stay against the back).
+- Dragging works in the editor only: not in **Walk**, on the design page or on the customer's link. Small props (rings) are easier to move with the arrows on the Props tab.
+
+![A tray group dragged on a counter in the 3D view, with its message and Undo (desktop, full screen)](images/design-3d-drag-desktop.jpg)
+
+![A showcase's trays dragged on a phone (dark mode)](images/design-3d-drag-phone.jpg)
+
 **Mixing bases, trays and props**
 
 Real counters mix them: a deck with ring trays on the left, a base with a bust in the middle and props on the right. Every unit (counters, showcases, niches, Dikko decks) can hold them together. The Props tab keeps them apart for you: Fill uses the widest free stretch on the level, a new base or tray takes the first free gap, and **From left**, **Place** and the **Move** arrows move one by hand. If two of them would sit on the same spot, the change is refused, for example *Base 1 and Trays 1 overlap: move one (From left, the margins or the elevation).* In a niche unit, a tray or base must fit inside one opening.

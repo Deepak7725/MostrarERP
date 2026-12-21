@@ -1,0 +1,61 @@
+import { M } from './geometry'
+
+// Task F.15 (owner, 21 Dec 2026): a tray group or a prop group dragged in the editor's 3D view moves in the same 10 mm steps
+// as the F.14 arrows, each one checked by the stick-out guard, so it stops at the last spot that fits.
+
+/** Which group was pressed: the unit's form path, then the tray group or the prop placement, and the unit's turn (radians). */
+export interface GroupHit {
+  unit: `walls.${number}.units.${number}` | `freeUnits.${number}`
+  tray?: number
+  placement?: number
+  rotationY: number
+}
+
+/** The editor's side of a drag: canDrag says whether this group may be dragged; onMove gets the total mm from the press. */
+export interface GroupDrag {
+  canDrag: (hit: GroupHit) => boolean
+  onStart: (hit: GroupHit) => void
+  onMove: (dxMm: number, dzMm: number) => void
+  onEnd: () => void
+}
+
+export const STEP_MM = 10
+
+/** A move across the floor (world metres) as mm on the unit: dx to its right, dz to its front, rounded to 10 mm steps. */
+export function toUnitMm(dX: number, dZ: number, rotationY: number): { dx: number; dz: number } {
+  const [c, s] = [Math.cos(rotationY), Math.sin(rotationY)]
+  const snap = (v: number) => Math.round(v / M / STEP_MM) * STEP_MM || 0 // || 0: no -0
+  return { dx: snap(dX * c - dZ * s), dz: snap(dX * s + dZ * c) }
+}
+
+/** How far the group has gone, and the way it was refused on each axis (+1 / -1; 0 = free). */
+export interface DragState {
+  x: number
+  z: number
+  blockX: number
+  blockZ: number
+}
+
+/** The next 10 mm step towards the finger (left-right first), or null when it is there or only blocked ways are left. */
+export function nextStep(target: { dx: number; dz: number }, s: DragState): { dx: number; dz: number } | null {
+  const sx = Math.sign(target.dx - s.x)
+  if (sx !== 0 && sx !== s.blockX) return { dx: sx * STEP_MM, dz: 0 }
+  const sz = Math.sign(target.dz - s.z)
+  if (sz !== 0 && sz !== s.blockZ) return { dx: 0, dz: sz * STEP_MM }
+  return null
+}
+
+/**
+ * Walks the group towards the finger one step at a time: `step` moves it and runs the guard (false = refused and undone).
+ * A refused way stays shut until a step on the other axis (sliding past what was in the way) or back the other way succeeds.
+ */
+export function dragTo(target: { dx: number; dz: number }, s: DragState, step: (dx: number, dz: number) => boolean): DragState {
+  let next = { ...s }
+  for (let n = 0; n < 1000; n++) { // never more than the level is long; a stop for safety
+    const d = nextStep(target, next)
+    if (!d) break
+    if (step(d.dx, d.dz)) next = { x: next.x + d.dx, z: next.z + d.dz, blockX: 0, blockZ: 0 } // any step that went opens both ways again
+    else next = d.dx ? { ...next, blockX: Math.sign(d.dx) } : { ...next, blockZ: Math.sign(d.dz) }
+  }
+  return next
+}

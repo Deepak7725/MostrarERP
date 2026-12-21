@@ -21,6 +21,8 @@ interface Group {
   metal: Paint
   /** Where each piece stands (its base centre) and which way it faces. */
   matrices: Matrix4[]
+  /** Task F.15: each piece's group, in the same order (read from the pressed instance when dragging). */
+  hits: ScenePiece['hit'][]
 }
 
 export function PropInstances({ pieces, props, look }: { pieces: ScenePiece[]; props: DesignProp[]; look: Look }) {
@@ -33,8 +35,9 @@ export function PropInstances({ pieces, props, look }: { pieces: ScenePiece[]; p
       const body = look.paint('propBody', p.bodyColourId)
       const metal = look.paint('propMetal', p.metalColourId)
       const key = `${prop.id}|${prop.version}|${body.hex}|${body.material}|${metal.hex}|${metal.material}`
-      const g = map.get(key) ?? { key, prop, body, metal, matrices: [] }
+      const g = map.get(key) ?? { key, prop, body, metal, matrices: [], hits: [] }
       g.matrices.push(new Matrix4().compose(new Vector3(...p.position), new Quaternion().setFromAxisAngle(up, p.rotationY), new Vector3(1, 1, 1)))
+      g.hits.push(p.hit)
       map.set(key, g)
     }
     return [...map.values()]
@@ -60,7 +63,7 @@ function Block({ group }: { group: Group }) {
   const part = useMemo(() => new Matrix4().compose(
     new Vector3(0, (heightMm ?? 100) / 2000, 0), new Quaternion(),
     new Vector3((lengthMm ?? 100) / 1000, (heightMm ?? 100) / 1000, (widthMm ?? 100) / 1000)), [lengthMm, widthMm, heightMm])
-  return <Instances geometry={CUBE} material={BLOCK} matrices={group.matrices} part={part} />
+  return <Instances geometry={CUBE} material={BLOCK} matrices={group.matrices} part={part} hits={group.hits} />
 }
 
 /** The prop's model, scaled evenly to its catalogue height; parts named body / metal take the colours. */
@@ -93,11 +96,11 @@ function Model({ group, url }: { group: Group; url: string }) {
     return { out, paints }
   }, [scene, body, metal, prop.heightMm])
   useLayoutEffect(() => () => parts.paints.forEach((m) => m.dispose()), [parts])
-  return parts.out.map((p, k) => <Instances key={k} geometry={p.geometry} material={p.material} matrices={group.matrices} part={p.part} />)
+  return parts.out.map((p, k) => <Instances key={k} geometry={p.geometry} material={p.material} matrices={group.matrices} part={p.part} hits={group.hits} />)
 }
 
 /** One instanced mesh: each piece's spot × the part's own place in the model. */
-function Instances({ geometry, material, matrices, part }: { geometry: BufferGeometry; material: Material; matrices: Matrix4[]; part: Matrix4 }) {
+function Instances({ geometry, material, matrices, part, hits }: { geometry: BufferGeometry; material: Material; matrices: Matrix4[]; part: Matrix4; hits: ScenePiece['hit'][] }) {
   const ref = useRef<InstancedMesh>(null)
   useLayoutEffect(() => {
     const mesh = ref.current
@@ -108,7 +111,7 @@ function Instances({ geometry, material, matrices, part }: { geometry: BufferGeo
     mesh.computeBoundingSphere()
   }, [matrices, part])
   // A new mesh when the count changes (an instanced mesh's size is fixed).
-  return <instancedMesh key={matrices.length} ref={ref} args={[geometry, material, matrices.length]} />
+  return <instancedMesh key={matrices.length} ref={ref} args={[geometry, material, matrices.length]} userData={{ grab: hits }} />
 }
 
 /** A model that fails to load shows the grey block instead of breaking the 3D view. */

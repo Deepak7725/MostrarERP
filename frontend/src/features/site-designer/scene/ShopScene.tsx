@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Bounds, CameraControls, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei'
-import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, MeshStandardMaterial, NearestFilter, Path, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2 } from 'three'
+import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, MeshStandardMaterial, NearestFilter, Path, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
 import type { GlassStyle } from '../../design-library/designLibraryApi'
 import { House, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
@@ -19,6 +19,7 @@ import { PropInstances } from './PropInstances'
 import { scenePieces } from '../props/props'
 import { WalkControls, WalkPad } from './WalkControls'
 import { useWalkInput } from './useWalkInput'
+import { toUnitMm, type GroupDrag, type GroupHit } from './drag'
 import styles from './ShopScene.module.css'
 
 // The 3D view of a shop design (task D.4, docs/06 §6). Loaded lazily (its own chunk with Three.js). Everything is
@@ -39,6 +40,8 @@ export interface ShopSceneProps {
   eyeHeightMm?: number
   /** Filled with a function that takes a snapshot of this view. */
   snapshotRef?: RefObject<TakeSnapshot | null>
+  /** Task F.15: the editor's 3D view lets trays and props be dragged (not Walk, the design page or the customer's link). */
+  drag?: GroupDrag
 }
 
 /** Walls facing the camera are cut down to this height (mm). */
@@ -59,7 +62,7 @@ const token = (name: string) => getComputedStyle(document.documentElement).getPr
 
 type GetMaterial = (paint: Paint, back?: boolean) => Material
 
-export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef }: ShopSceneProps) {
+export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef, drag }: ShopSceneProps) {
   const walking = mode === 'walk'
   const walk = useWalkInput()
   const look = useMemo(() => makeLook(library, shop.themeId), [library, shop.themeId])
@@ -117,13 +120,14 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
         <Floor shop={shop} look={look} material={material} />
         {walking && <Floor shop={shop} look={look} material={material} ceiling />}
         <Walls shop={shop} look={look} material={material} cut={!walking} />
+        <Grabbable drag={walking ? undefined : drag} controls={controls}>
         {shop.walls.map((w, i) =>
           w.units.map((u, j) => {
             const p = placeWallUnit(plan.points[i]!, plan.points[i + 1]!, u.fromLeftMm, u.widthMm, u.depthMm)
             const pillar = u.pillarAfterMm > 0 ? placeWallUnit(plan.points[i]!, plan.points[i + 1]!, u.fromLeftMm + u.widthMm, u.pillarAfterMm, u.depthMm) : null
             return (
               <group key={`w${i}-${j}`}>
-                <Unit unit={u} at={p} look={look} material={material} unitTypes={unitTypes} lit={litKeys.has(`w${i}-${j}`)} spotLit={litKeys.has(`w${i}-${j}s`)} />
+                <Unit unit={u} at={p} path={`walls.${i}.units.${j}`} look={look} material={material} unitTypes={unitTypes} lit={litKeys.has(`w${i}-${j}`)} spotLit={litKeys.has(`w${i}-${j}s`)} />
                 {pillar && (
                   <mesh geometry={CUBE} position={[pillar.x, (u.heightMm * M) / 2, pillar.z]} rotation={[0, pillar.rotationY, 0]}
                     scale={[u.pillarAfterMm * M, u.heightMm * M, u.depthMm * M]} material={material(look.paint('pillar', u.pillarColourId))} />
@@ -133,9 +137,10 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
           }),
         )}
         {shop.freeUnits.map((u, j) => (
-          <Unit key={`f${j}`} unit={u} at={placeFreeUnit(u.xMm, u.yMm, u.rotationDegrees)} look={look} material={material} unitTypes={unitTypes} lit={litKeys.has(`f${j}`)} spotLit={litKeys.has(`f${j}s`)} />
+          <Unit key={`f${j}`} unit={u} at={placeFreeUnit(u.xMm, u.yMm, u.rotationDegrees)} path={`freeUnits.${j}`} look={look} material={material} unitTypes={unitTypes} lit={litKeys.has(`f${j}`)} spotLit={litKeys.has(`f${j}s`)} />
         ))}
         <PropInstances pieces={pieces} props={library.props} look={look} />
+        </Grabbable>
         {walking
           ? <WalkControls walls={shop.walls} eyeHeightMm={eyeHeightMm} inputRef={walk.inputRef} />
           : <CameraControls ref={attach} makeDefault minDistance={0.5} maxDistance={span * 4} maxPolarAngle={Math.PI / 2 - 0.05} dollyToCursor />}
@@ -206,6 +211,70 @@ function Lone({ piece, look, material }: { piece: LonePiece; look: Look; materia
     baseNo: 1, x: 0, z: 0, bottom: t * each, widthMm: b.widthMm - 2 * b.stepMm * t, depthMm: b.depthMm - 2 * b.stepMm * t, heightMm: each, top: t === b.tiers - 1,
   })).filter((t) => t.widthMm > 0 && t.depthMm > 0)
   return <BaseBlock base={b} tiers={tiers} lift={0} look={look} material={material} />
+}
+
+const setCursor = (el: HTMLElement, cursor: string) => void (el.style.cursor = cursor)
+const holdCamera = (c: CameraControls | null, hold: boolean) => void (c && (c.enabled = !hold))
+
+/**
+ * Task F.15 (owner, 21 Dec 2026): a press on a tray or a prop the editor may move starts dragging its whole group, flat at the
+ * height pressed; a press anywhere else turns the camera as before (finger and mouse the same). The camera is held still
+ * while dragging. Without `drag` it only draws its children.
+ */
+function Grabbable({ drag, controls, children }: { drag?: GroupDrag; controls: RefObject<CameraControls | null>; children: ReactNode }) {
+  const { camera, gl } = useThree()
+  const dragging = useRef(false)
+  if (!drag) return children
+  const el = gl.domElement
+  const hitOf = (e: ThreeEvent<PointerEvent>) => {
+    const g = e.object.userData.grab as GroupHit | GroupHit[] | undefined // a tray's meshes: one group; a prop's: one per piece
+    const hit = Array.isArray(g) ? g[e.instanceId ?? -1] : g
+    return hit && drag.canDrag(hit) ? hit : null
+  }
+  const down = (e: ThreeEvent<PointerEvent>) => {
+    const hit = e.button === 0 ? hitOf(e) : null
+    if (!hit) return // glass or a unit in front: the next thing under the finger is tried, then the camera turns
+    e.stopPropagation()
+    const [id, start, plane, ray, at] = [e.pointerId, e.point.clone(), new Plane(new Vector3(0, 1, 0), -e.point.y), new Raycaster(), new Vector3()]
+    holdCamera(controls.current, true) // stops the turn the camera began on the same press
+    el.setPointerCapture(id)
+    setCursor(el, 'grabbing')
+    dragging.current = true
+    drag.onStart(hit)
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return
+      const r = el.getBoundingClientRect()
+      ray.setFromCamera(new Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera)
+      if (!ray.ray.intersectPlane(plane, at)) return // pointed above the horizon
+      const { dx, dz } = toUnitMm(at.x - start.x, at.z - start.z, hit.rotationY)
+      drag.onMove(dx, dz)
+    }
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', up)
+      holdCamera(controls.current, false)
+      setCursor(el, '')
+      dragging.current = false
+      drag.onEnd()
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
+  }
+  // A hand over what can be dragged (mouse); the nearest such thing wins, like a press.
+  const hover = (e: ThreeEvent<PointerEvent>) => {
+    if (dragging.current) return
+    const hit = hitOf(e)
+    if (hit) e.stopPropagation()
+    setCursor(el, hit ? 'grab' : '')
+  }
+  return (
+    <group onPointerDown={down} onPointerMove={hover} onPointerOut={() => { if (!dragging.current) setCursor(el, '') }}>
+      {children}
+    </group>
+  )
 }
 
 /** Hands the page a function that draws one frame and reads it back as a PNG (the buffer is not kept between frames). */
@@ -408,9 +477,11 @@ function WallFinish({ wall, a, b, topMm, paint }: { wall: SceneShop['walls'][num
   )
 }
 
-function Unit({ unit, at, look, material, unitTypes, lit = false, spotLit = false }: {
+function Unit({ unit, at, path, look, material, unitTypes, lit = false, spotLit = false }: {
   unit: SceneUnit
   at: { x: number; z: number; rotationY: number }
+  /** Its form path in the shop (task F.15: its trays may be dragged); none in a lone unit picture. */
+  path?: GroupHit['unit']
   look: Look
   material: GetMaterial
   unitTypes: UnitTypeOption[]
@@ -473,7 +544,7 @@ function Unit({ unit, at, look, material, unitTypes, lit = false, spotLit = fals
         <mesh key={k} geometry={CUBE} position={p.position} rotation={[p.tiltX ?? 0, 0, 0]} scale={p.size} material={partMaterial(p.part)} renderOrder={p.part === 'glass' ? 1 : 0} />
       ))}
       <UnitBases unit={unit} glass={glass} look={look} material={material} />
-      <UnitTrays unit={unit} glass={glass} look={look} material={material} />
+      <UnitTrays unit={unit} glass={glass} look={look} material={material} hit={path && ((tray) => ({ unit: path, tray, rotationY: at.rotationY }))} />
       {archMeshes && (
         <>
           <mesh geometry={archMeshes.corners} position={[0, 0, (unit.depthMm / 2 - GLASS - TRIM_DEPTH - PANEL) * M]} scale={M} material={material(paints.cabinet)} />
@@ -494,12 +565,12 @@ function UnitBases({ unit, glass, look, material }: { unit: SceneUnit; glass: Gl
 }
 
 /** Task E.9: the unit's trays, one group at a time, in the unit's own frame. */
-function UnitTrays({ unit, glass, look, material }: { unit: SceneUnit; glass: GlassStyle; look: Look; material: GetMaterial }) {
-  return (unit.trays ?? []).map((t, i) => <TrayGroup key={i} unit={unit} glass={glass} tray={t} lift={unit.fromFloorMm ?? 0} look={look} material={material} />)
+function UnitTrays({ unit, glass, look, material, hit }: { unit: SceneUnit; glass: GlassStyle; look: Look; material: GetMaterial; hit?: (tray: number) => GroupHit }) {
+  return (unit.trays ?? []).map((t, i) => <TrayGroup key={i} unit={unit} glass={glass} tray={t} lift={unit.fromFloorMm ?? 0} look={look} material={material} hit={hit?.(i)} />)
 }
 
 /** One group of identical trays: every body box in the tray colour and every pad in the pad colour, each as one instanced mesh. */
-function TrayGroup({ unit, glass, tray, lift, look, material }: { unit: SceneUnit; glass: GlassStyle; tray: SceneTray; lift: number; look: Look; material: GetMaterial }) {
+function TrayGroup({ unit, glass, tray, lift, look, material, hit }: { unit: SceneUnit; glass: GlassStyle; tray: SceneTray; lift: number; look: Look; material: GetMaterial; hit?: GroupHit }) {
   const [body, pads] = useMemo(() => {
     const one = trayBoxes(tray)
     const places = trayPlaces(unit, glass, tray)
@@ -508,14 +579,14 @@ function TrayGroup({ unit, glass, tray, lift, look, material }: { unit: SceneUni
   }, [unit, glass, tray, lift])
   return (
     <>
-      <BoxInstances boxes={body} material={material(look.paint('board', tray.colourId))} />
-      <BoxInstances boxes={pads} material={material(look.paint('propBody', tray.padColourId))} />
+      <BoxInstances boxes={body} material={material(look.paint('board', tray.colourId))} hit={hit} />
+      <BoxInstances boxes={pads} material={material(look.paint('propBody', tray.padColourId))} hit={hit} />
     </>
   )
 }
 
 /** Boxes in mm (unit frame) drawn as one instanced cube mesh. */
-function BoxInstances({ boxes, material }: { boxes: TrayBox[]; material: Material }) {
+function BoxInstances({ boxes, material, hit }: { boxes: TrayBox[]; material: Material; hit?: GroupHit }) {
   const place = useCallback((mesh: InstancedMesh | null) => {
     if (!mesh) return
     const [o] = [new Object3D()]
@@ -530,7 +601,7 @@ function BoxInstances({ boxes, material }: { boxes: TrayBox[]; material: Materia
     mesh.computeBoundingSphere()
   }, [boxes])
   if (!boxes.length) return null
-  return <instancedMesh key={boxes.length} ref={place} args={[CUBE, material, boxes.length]} />
+  return <instancedMesh key={boxes.length} ref={place} args={[CUBE, material, boxes.length]} userData={{ grab: hit }} />
 }
 
 /**

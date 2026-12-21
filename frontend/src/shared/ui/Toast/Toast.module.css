@@ -1,6 +1,6 @@
 .viewport {
   position: fixed;
-  z-index: 60;
+  z-index: 130; /* above everything, full-screen design views too (task F.15) */
   right: var(--space-5);
   bottom: var(--space-5);
   display: flex;
