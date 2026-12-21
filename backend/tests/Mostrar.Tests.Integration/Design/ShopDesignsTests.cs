@@ -1097,10 +1097,10 @@ public class ShopDesignsTests(DatabasesFixture databases)
 
         // The Owner prices the tray types; a salesperson cannot change them.
         var library = (await owner.GetFromJsonAsync<DesignLibraryDto>(Uri("/api/design/library")))!;
-        Assert.Equal(["Ring tray 4 × 5", "Ring box with lid 4 × 5", "Earring tray 4 × 3", "Pendant tray 2 × 3"], library.TrayTypes.Select(t => t.Name));
+        Assert.Equal(["Ring tray 4 × 5", "Earring tray 4 × 3", "Pendant tray 2 × 3"], library.TrayTypes.Select(t => t.Name));
         var ring = library.TrayTypes[0];
-        var earring = library.TrayTypes[2];
-        SaveTrayTypeRequest Type(TrayTypeDto t, decimal rate) => new(t.Name, t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, rate, t.IsActive, t.Version);
+        var earring = library.TrayTypes[1];
+        SaveTrayTypeRequest Type(TrayTypeDto t, decimal rate) => new(t.Name, t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, rate, t.IsActive, t.Version);
         using (var forbidden = await sales.PutAsJsonAsync(Uri($"/api/design/tray-types/{ring.Id}"), Type(ring, 1200m)))
         {
             Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
@@ -1110,10 +1110,10 @@ public class ShopDesignsTests(DatabasesFixture databases)
         Assert.Equal(1200m, (await SendAsync<TrayTypeDto>(owner, HttpMethod.Put, $"/api/design/tray-types/{ring.Id}", Type(ring, 1200m))).Rate);
 
         SaveShopTrayRequest From(TrayTypeDto t, int shelf, int count, decimal rate) =>
-            new(null, shelf, count, t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, TrayTypeId: t.Id, Rate: rate);
+            new(null, shelf, count, t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, TrayTypeId: t.Id, Rate: rate);
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
-        Assert.Equal(4, options.TrayTypes!.Count);
+        Assert.Equal(3, options.TrayTypes!.Count);
         var c1 = Unit(options.UnitTypes.Single(t => t.Name == "Counter"), "C1", 2000, 0) with { XMm = 3000, YMm = 2000, Trays = [From(ring, 0, 4, 1200m)] };
         var w1 = Unit(options.UnitTypes.Single(t => t.Name == "Wall showcase"), "W1", 1490, 0) with { FromLeftMm = 100, Trays = [From(earring, 1, 2, 0m)] };
         var created = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null,
@@ -1134,13 +1134,24 @@ public class ShopDesignsTests(DatabasesFixture databases)
         created = mixed;
         counter = ToSave(created.FreeUnits[0]);
 
-        // Refused: a shelf the unit does not have, a Dikko board's rows, a standing tray on a counter (no back panel) or with a lid.
+        // 21 Dec 2026: trays lie flat on a base's top, like props; standing there or on a base the unit does not have is refused.
+        var onBase = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}",
+            WithCounter(counter with { Trays = [.. counter.Trays!, From(earring, 0, 1, 0m) with { OnBase = 1 }] }));
+        Assert.Equal([0, 1], onBase.FreeUnits[0].Trays!.Select(t => t.OnBase));
+        created = onBase;
+        counter = ToSave(created.FreeUnits[0]);
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
+            WithCounter(counter with { Trays = [counter.Trays![0] with { OnBase = 2 }] })), "freeUnits[0].trays[0].onBase");
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
+            WithCounter(counter with { Trays = [counter.Trays![0] with { OnBase = 1, Shelf = 1 }] })), "freeUnits[0].trays[0].onBase");
+
+        // Refused: a shelf the unit does not have, a Dikko board's rows, a standing tray on a counter (no back panel) or on a base.
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
             WithCounter(counter with { Trays = [counter.Trays![0] with { Shelf = 3 }] })), "freeUnits[0].trays[0].shelf");
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
             WithCounter(counter with { Trays = [counter.Trays![0] with { Standing = true }] })), "freeUnits[0].trays[0].standing");
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
-            WithCounter(counter with { Trays = [counter.Trays![0] with { HasLid = true, Standing = true }] })), "freeUnits[0].trays[0].standing");
+            WithCounter(counter with { Trays = [counter.Trays![1] with { Standing = true }] })), "freeUnits[0].trays[0].standing");
         var dikko = Unit(options.UnitTypes.Single(t => t.Name == "Dikko board"), "W2", 1490, 0) with { FromLeftMm = 2000, RailGapMm = 50, Trays = [From(earring, 1, 1, 0m)] };
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
             Save(created) with { Walls = [Save(created).Walls[0] with { Units = [ToSave(created.Walls[0].Units[0]), dikko] }, .. Save(created).Walls.Skip(1)] }), "walls[0].units[1].trays[0].shelf");
@@ -1154,11 +1165,11 @@ public class ShopDesignsTests(DatabasesFixture databases)
 
         // A new revision copies them; the quotation lists one line per tray kind (pads priced in the tray).
         var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{created.Id}/new-revision", new ShopDesignActionRequest(created.Version));
-        Assert.Equal(created.FreeUnits[0].Trays!.Select(t => (t.Shelf, t.Count, t.Rate, t.HasLid)), revB.FreeUnits[0].Trays!.Select(t => (t.Shelf, t.Count, t.Rate, t.HasLid)));
+        Assert.Equal(created.FreeUnits[0].Trays!.Select(t => (t.Shelf, t.Count, t.Rate, t.OnBase)), revB.FreeUnits[0].Trays!.Select(t => (t.Shelf, t.Count, t.Rate, t.OnBase)));
         Assert.Equal([(true, (int?)100)], revB.Walls[0].Units[0].Trays!.Select(t => (t.Standing, t.FromLeftMm)));
         var quote = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/from-design/{revB.Id}", new { });
         var trayLines = quote.Lines.Where(l => l.Description.StartsWith("Tray:", StringComparison.Ordinal)).ToList(); // a standing tray counts the same
-        Assert.Equal([(2m, 0m), (4m, 1200m)], trayLines.Select(l => (l.Quantity, l.Rate))); // wall units first, then the counters
+        Assert.Equal([(3m, 0m), (4m, 1200m)], trayLines.Select(l => (l.Quantity, l.Rate))); // wall units first, then the counters
         Assert.StartsWith("Tray: Earring tray 4 × 3 – 4 × 3 earring pads, 300 × 350 × 30 mm", trayLines[0].Description, StringComparison.Ordinal);
         Assert.StartsWith("Tray: Ring tray 4 × 5 – 4 × 5 ring slots, 350 × 250 × 40 mm", trayLines[1].Description, StringComparison.Ordinal);
     }
@@ -1312,7 +1323,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
             u.TopShape) with { MirrorBack = u.MirrorBack, LitShelves = u.LitShelves, DrawerCount = u.DrawerCount, TopSpotlight = u.TopSpotlight, DeckStyle = u.DeckStyle, DeckSteps = u.DeckSteps, DeckRiseMm = u.DeckRiseMm,
                 Arm1DepthMm = u.Arm1DepthMm, Arm2DepthMm = u.Arm2DepthMm, CornerSide = u.CornerSide, RailGapMm = u.RailGapMm, NichesAcross = u.NichesAcross, NichesDown = u.NichesDown,
                 Bases = [.. (u.Bases ?? []).Select(b => new SaveShopBaseRequest(b.Id, b.OnBase, b.Shape, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn, b.BaseTypeId, b.Rate, b.FromLeftMm))],
-                Trays = [.. (u.Trays ?? []).Select(t => new SaveShopTrayRequest(t.Id, t.Shelf, t.Count, t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, t.ColourId, t.PadColourId, t.TrayTypeId, t.Rate, t.Standing, t.FromLeftMm))] };
+                Trays = [.. (u.Trays ?? []).Select(t => new SaveShopTrayRequest(t.Id, t.Shelf, t.Count, t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.ColourId, t.PadColourId, t.TrayTypeId, t.Rate, t.Standing, t.FromLeftMm, t.OnBase))] };
 
     private static SaveShopWallRequest Wall(long? id, string name, int length, params SaveShopOpeningRequest[] openings) =>
         new(id, name, length, 3000, 90, openings);

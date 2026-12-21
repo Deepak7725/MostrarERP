@@ -186,7 +186,7 @@ Click the **Props** tab. At the top, the **Unit** box chooses which unit you are
 
 ![Trays on a counter](../images/first-13-trays.jpg)
 
-**Step 24.** Do the same for **C3, C5, C7, C9, C11, C13, C15**. Mix them: **Ring box with lid**, **Pendant tray 2 × 3**, **Earring tray**, **Ring tray**. To change how many go on one counter, type a number in **Trays**, or click **Fill** for "as many as fit".
+**Step 24.** Do the same for **C3, C5, C7, C9, C11, C13, C15**. Mix them: **Pendant tray 2 × 3**, **Earring tray**, **Ring tray**. To change how many go on one counter, type a number in **Trays**, or click **Fill** for "as many as fit".
 
 ### Base counters (C2, C4, C6 … C16)
 
@@ -198,11 +198,11 @@ Click the **Props** tab. At the top, the **Unit** box chooses which unit you are
 
 Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Price**. Leave them as they are for now.
 
-**Step 27.** Do the same for **C4, C6, C8, C10, C12, C14, C16**.
+**Step 27.** Do the same for **C4, C6, C8, C10, C12, C14, C16**. A base top can also hold trays: add a tray group and set its **On** to **Base 1** (it lies flat and must fit on the top).
 
 ### Fill the showcases too
 
-**Step 28.** In **Unit**, pick **W1 · Gold showcase** and click **Ring box with lid**. Repeat for every **Gold showcase** (not the Dikko boards). In a showcase a tray without a lid can also stand up against the back: set **Lies** to **Standing (against the back)**. Now both walls look full, like a real shop.
+**Step 28.** In **Unit**, pick **W1 · Gold showcase** and click **Ring tray 4 × 5**. Repeat for every **Gold showcase** (not the Dikko boards). In a showcase a tray can also stand up against the back: set **Lies** to **Standing (against the back)**. Now both walls look full, like a real shop.
 
 > **Busts and necklace stands (props):** when the Owner has added Mostrar's props in **Design library → Props**, this tab also shows them. Use **Auto-fill** to put busts on every shelf, and **Every empty row** to hang necklaces on all the Dikko rows at once. Our example leaves this out.
 

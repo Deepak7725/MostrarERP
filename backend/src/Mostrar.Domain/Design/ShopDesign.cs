@@ -1157,8 +1157,8 @@ public enum PadType
 /// <summary>
 /// Task E.9 (owner, 18 Dec 2026, shop-visit points 7 and 12): a group of identical trays (ring box, earring tray…) on a unit's
 /// deck or one shelf, laid out evenly like Auto props (a grid, front row first). Each tray has rows × columns of pads, a tray
-/// and a pad colour (blank = the theme's board / prop body colour) and an optional lid, drawn open at the back. A level with
-/// trays holds only trays.
+/// and a pad colour (blank = the theme's board / prop body colour). Since 21 Dec 2026 trays have no lid and may lie flat on
+/// the top of a base or sub-base (<see cref="OnBase"/>).
 /// </summary>
 public class ShopTray : CompanyEntity
 {
@@ -1173,7 +1173,7 @@ public class ShopTray : CompanyEntity
     /// <summary>Why a unit's deck cannot hold trays (null = it can): like bases, they need a flat deck.</summary>
     public static string? NotOnDeck(DeckStyle deck) => deck != DeckStyle.Flat ? "Trays need a flat deck." : null;
 
-    public const string LidLiesFlat = "A tray with a lid lies flat: untick the lid or choose Flat.";
+    public const string FlatOnBase = "Trays on a base lie flat: choose Flat.";
     public const string NeedsBackPanel = "Standing trays lean on a back panel: choose Flat on a counter.";
 
     public long ShopUnitId { get; private set; }
@@ -1197,7 +1197,8 @@ public class ShopTray : CompanyEntity
 
     public int Columns { get; private set; } = 1;
 
-    public bool HasLid { get; private set; }
+    /// <summary>21 Dec 2026: on the top of the unit's base or sub-base number n (shelf 0); 0 = the deck or a shelf.</summary>
+    public int OnBase { get; private set; }
 
     /// <summary>Palette (Board colours); blank = the theme's board colour.</summary>
     public long? ColourId { get; private set; }
@@ -1227,7 +1228,7 @@ public class ShopTray : CompanyEntity
         ShopUnitId = shopUnitId;
     }
 
-    public void Set(int sortOrder, int shelf, int count, PadType padType, int widthMm, int depthMm, int heightMm, int rows, int columns, bool hasLid, long? colourId, long? padColourId)
+    public void Set(int sortOrder, int shelf, int count, PadType padType, int widthMm, int depthMm, int heightMm, int rows, int columns, int onBase, long? colourId, long? padColourId)
     {
         if (shelf is < 0 or > UnitType.MaxShelves)
         {
@@ -1239,9 +1240,14 @@ public class ShopTray : CompanyEntity
             throw new ArgumentException($"Enter 1 to {MaxCount} trays.", nameof(count));
         }
 
+        if (onBase is < 0 or > ShopBase.MaxPerUnit || (onBase > 0 && shelf > 0))
+        {
+            throw new ArgumentException("Choose the deck, a shelf or a base.", nameof(onBase));
+        }
+
         DesignRules.Tray(padType, widthMm, depthMm, heightMm, rows, columns);
-        (SortOrder, Shelf, Count, PadType, WidthMm, DepthMm, HeightMm, Rows, Columns, HasLid, ColourId, PadColourId) =
-            (sortOrder, shelf, count, padType, widthMm, depthMm, heightMm, rows, columns, hasLid, colourId, padColourId);
+        (SortOrder, Shelf, Count, PadType, WidthMm, DepthMm, HeightMm, Rows, Columns, OnBase, ColourId, PadColourId) =
+            (sortOrder, shelf, count, padType, widthMm, depthMm, heightMm, rows, columns, onBase, colourId, padColourId);
     }
 
     public void SetPrice(long? trayTypeId, decimal rate)
@@ -1252,9 +1258,9 @@ public class ShopTray : CompanyEntity
 
     public void SetPlace(bool standing, int? fromLeftMm)
     {
-        if (standing && HasLid)
+        if (standing && OnBase > 0)
         {
-            throw new ArgumentException(LidLiesFlat, nameof(standing));
+            throw new ArgumentException(FlatOnBase, nameof(standing));
         }
 
         if (fromLeftMm is < 0 or > DesignRules.MaxMm)
@@ -1268,7 +1274,7 @@ public class ShopTray : CompanyEntity
     public ShopTray CopyTo(long shopUnitId)
     {
         var copy = new ShopTray(shopUnitId);
-        copy.Set(SortOrder, Shelf, Count, PadType, WidthMm, DepthMm, HeightMm, Rows, Columns, HasLid, ColourId, PadColourId);
+        copy.Set(SortOrder, Shelf, Count, PadType, WidthMm, DepthMm, HeightMm, Rows, Columns, OnBase, ColourId, PadColourId);
         copy.SetPrice(TrayTypeId, Rate);
         copy.SetPlace(Standing, FromLeftMm);
         return copy;

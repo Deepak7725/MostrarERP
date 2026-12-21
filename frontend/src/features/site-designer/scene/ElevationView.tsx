@@ -343,11 +343,10 @@ export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveB
                   </rect>
                 )
               })}
-              {(u.trays ?? []).flatMap((t, i) => trayPlaces(u, glassOf(u), t).flatMap((p, j) => { // task E.9: trays from the front, an open lid behind
+              {(u.trays ?? []).flatMap((t, i) => trayPlaces(u, glassOf(u), t).flatMap((p, j) => { // task E.9: trays from the front
                 const h = t.standing ? traySize(t).heightMm : t.heightMm // 21 Dec 2026: a standing tray shows its face, as tall as it stands
                 return [
-                  t.hasLid && !t.standing && <rect key={`tl${i}.${j}`} className={styles.glass} x={centre + p.x - t.widthMm / 2} y={y(p.y + t.heightMm + t.depthMm)} width={t.widthMm} height={t.depthMm} />,
-                  <rect key={`t${i}.${j}`} className={styles.deck} x={centre + p.x - t.widthMm / 2} y={y(p.y + h)} width={t.widthMm} height={h} />,
+                                    <rect key={`t${i}.${j}`} className={styles.deck} x={centre + p.x - t.widthMm / 2} y={y(p.y + h)} width={t.widthMm} height={h} />,
                 ]
               }))}
               <text className={styles.label} x={u.fromLeftMm + u.widthMm / 2} y={yu(u.heightMm) - fs * 0.5} textAnchor="middle" textLength={label.length * fs * 0.55 > u.widthMm ? u.widthMm * 0.95 : undefined} lengthAdjust="spacingAndGlyphs">

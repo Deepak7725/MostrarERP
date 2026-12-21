@@ -1569,14 +1569,14 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int?>("FromLeftMm")
                         .HasColumnType("integer");
 
-                    b.Property<bool>("HasLid")
-                        .HasColumnType("boolean");
-
                     b.Property<int>("HeightMm")
                         .HasColumnType("integer");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
+
+                    b.Property<int>("OnBase")
+                        .HasColumnType("integer");
 
                     b.Property<long?>("PadColourId")
                         .HasColumnType("bigint");
@@ -1933,9 +1933,6 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.Property<int>("DepthMm")
                         .HasColumnType("integer");
-
-                    b.Property<bool>("HasLid")
-                        .HasColumnType("boolean");
 
                     b.Property<int>("HeightMm")
                         .HasColumnType("integer");

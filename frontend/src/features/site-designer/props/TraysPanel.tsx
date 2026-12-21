@@ -1,32 +1,34 @@
 import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
 import { Maximize2, Plus, Trash2 } from 'lucide-react'
-import { Button, Checkbox, Field, MoneyInput, NumberInput, Select } from '../../../shared/ui'
+import { Button, Field, MoneyInput, NumberInput, Select } from '../../../shared/ui'
 import { isWallType } from '../scene/geometry'
-import { footprints, freeStretches } from '../scene/overlaps'
+import { footprints, freeStretches, surfaceOf } from '../scene/overlaps'
+import { levelKey, type Level } from './props'
 import type { TrayType } from '../../design-library/designLibraryApi'
 import { formatSize, useLengthUnit } from '../../../shared/length/lengthUnit'
 import { LengthField } from '../../../shared/length/LengthField'
 import { ColourField } from '../LookFields'
 import { unitFromValues, type Library } from '../scene/look'
-import { MAX_TRAY_GROUPS, PAD_NAMES, PAD_TYPES, padText, trayFill, trayLevels, trayNotAllowed, trayWarnings } from '../scene/trays'
+import { levelOfTray, MAX_TRAY_GROUPS, PAD_NAMES, PAD_TYPES, padText, trayFill, trayLevels, trayNotAllowed, trayWarnings } from '../scene/trays'
 import { toNumber, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import styles from '../SiteDesigns.module.css'
 
 type TrayValues = UnitValues['trays'][number]
 
-/** New trays from a library tray type: its size, pads, lid and price, as many as fit (at least 1), lying flat. */
-const fresh = (t: TrayType, shelf: number, count: number, fromLeftMm: number | null): TrayValues => ({
-  id: null, shelf, count: Math.max(1, count), padType: t.padType, widthMm: t.widthMm, depthMm: t.depthMm, heightMm: t.heightMm,
-  rows: t.rows, columns: t.columns, hasLid: t.hasLid, colourId: null, padColourId: null, trayTypeId: t.id, rate: t.rate, standing: false, fromLeftMm,
+/** New trays from a library tray type on a level (deck, shelf or base top): its size, pads and price, as many as fit (at least 1), lying flat. */
+const fresh = (t: TrayType, at: Pick<Level, 'shelf' | 'onBase'>, count: number, fromLeftMm: number | null): TrayValues => ({
+  id: null, shelf: at.shelf, onBase: at.onBase ?? 0, count: Math.max(1, count), padType: t.padType, widthMm: t.widthMm, depthMm: t.depthMm, heightMm: t.heightMm,
+  rows: t.rows, columns: t.columns, colourId: null, padColourId: null, trayTypeId: t.id, rate: t.rate, standing: false, fromLeftMm,
 })
 
 /**
  * Task E.9 (owner, 18 Dec 2026): the trays on the picked unit, below its bases on the Props tab. One tap adds a tray type
  * from the library to the first free level (the deck, else a shelf), as many as fit; then the level, count (Fill = as many
- * as fit), pads, sizes, lid, colours and price can be changed. Shop visits 21 Dec 2026: a level also holds props and bases, so
+ * as fit), pads, sizes, colours and price can be changed. Shop visits 21 Dec 2026: a level also holds props and bases, so
  * new trays are packed from the left (From left set), or into the first free gap beside what already stands there, so
- * bases, props and more trays fit beside them; on a showcase they may stand up.
+ * bases, props and more trays fit beside them; on a showcase they may stand up. Owner, 21 Dec 2026: no lids, and trays may
+ * lie flat on a base's top (On: Base 1, Sub-base 2), checked like everything else on that top.
  */
 export function TraysPanel({ form, path, unitTypes, library }: {
   form: UseFormReturn<SiteDesignValues>
@@ -41,7 +43,7 @@ export function TraysPanel({ form, path, unitTypes, library }: {
   const trays = unit.trays ?? []
   const glass = unitTypes.find((t) => t.id === Number(unit.unitTypeId))?.glass ?? 'Front'
   const scene = unitFromValues(unit)
-  const levels = trayLevels(scene, glass).filter((l) => !trayNotAllowed(scene, l.shelf) || trays.some((t) => Number(t.shelf) === l.shelf))
+  const levels = trayLevels(scene, glass).filter((l) => !trayNotAllowed(scene, l.shelf) || (scene.trays ?? []).some((t) => levelOfTray([l], t)))
   const types = (library.trayTypes ?? []).filter((t) => t.isActive)
   if (!types.length && !trays.length) return null
   const warnings = trayWarnings(scene, glass, scene.trays ?? [])
@@ -50,33 +52,32 @@ export function TraysPanel({ form, path, unitTypes, library }: {
   const errors = (path.startsWith('walls')
     ? form.formState.errors.walls?.[Number(path.split('.')[1])]?.units?.[Number(path.split('.')[3])]
     : form.formState.errors.freeUnits?.[Number(path.split('.')[1])])?.trays
-  // What already stands on a tray level (deck = s0, shelf n = sn), leaving out one group of trays.
+  // What already stands on a tray level (deck = s0, shelf n = sn, base n's top = an), leaving out one group of trays.
   const taken = footprints(scene, glass, library.props)
-  const others = (shelf: number, but?: number) => taken.filter((f) => f.surface === `s${shelf}` && f.owner !== `Trays ${(but ?? -1) + 1}`)
+  const others = (level: Level, but?: number) => taken.filter((f) => f.surface === surfaceOf(level, glass) && f.owner !== `Trays ${(but ?? -1) + 1}`)
   /** Where a group of trays of this width can start on that level (packed from the left, leaving room beside it), and up to where. */
-  const gapFor = (shelf: number, widthMm: number, but?: number): { fromLeftMm: number | null; end?: number } | null => {
-    const level = levels.find((l) => l.shelf === shelf)
-    const boxes = others(shelf, but)
-    if (!level || !boxes.length) return { fromLeftMm: level ? 0 : null }
+  const gapFor = (level: Level, widthMm: number, but?: number): { fromLeftMm: number | null; end?: number } | null => {
+    const boxes = others(level, but)
+    if (!boxes.length) return { fromLeftMm: 0 }
     const gap = freeStretches(boxes, level.x0, level.x1).find(([a, b]) => b - a >= widthMm)
     return gap ? { fromLeftMm: Math.round(gap[0] - level.x0), end: gap[1] } : null
   }
   const add = (t: TrayType) => {
     // The first level with room for it beside what is there, else the first level (the stick-out check then says why).
     for (const l of levels) {
-      const gap = gapFor(l.shelf, t.widthMm)
-      const count = gap ? trayFill(scene, glass, { ...t, shelf: l.shelf, fromLeftMm: gap.fromLeftMm }, gap.end) : 0
-      if (gap && count > 0) return array.append(fresh(t, l.shelf, count, gap.fromLeftMm))
+      const gap = gapFor(l, t.widthMm)
+      const count = gap ? trayFill(scene, glass, { ...t, shelf: l.shelf, onBase: l.onBase, fromLeftMm: gap.fromLeftMm }, gap.end) : 0
+      if (gap && count > 0) return array.append(fresh(t, l, count, gap.fromLeftMm))
     }
-    array.append(fresh(t, levels[0]?.shelf ?? 0, 1, null))
+    array.append(fresh(t, levels[0] ?? { shelf: 0 }, 1, null))
   }
   /** Fill: as many as fit, from where the group starts up to the next thing on the level (a spread group first moves into the first gap). */
   const fill = (k: number) => {
     const t = scene.trays![k]!
-    const level = levels.find((l) => l.shelf === t.shelf)
+    const level = levelOfTray(levels, t)
     const count = (fromLeftMm: number | null | undefined, end?: number) =>
       form.setValue(`${path}.trays.${k}.count`, Math.max(1, trayFill(scene, glass, { ...t, fromLeftMm }, end)), { shouldDirty: true })
-    const boxes = others(t.shelf, k)
+    const boxes = level ? others(level, k) : []
     if (!level || !boxes.length) return count(t.fromLeftMm)
     const free = freeStretches(boxes, level.x0, level.x1)
     const start = t.fromLeftMm != null ? level.x0 + t.fromLeftMm : free.find(([a, b]) => b - a >= t.widthMm)?.[0]
@@ -98,7 +99,7 @@ export function TraysPanel({ form, path, unitTypes, library }: {
         <ul className={styles.unitList}>
           {array.fields.map((f, k) => (
             <TrayRow key={f.key} form={form} path={`${path}.trays.${k}`} index={k} library={library} lengthUnit={lengthUnit}
-              levels={trayLevels(scene, glass).map((l) => ({ shelf: l.shelf, label: l.label }))} typeName={typeName}
+              levels={trayLevels(scene, glass).map((l) => ({ key: levelKey(l), label: l.label }))} typeName={typeName}
               fieldErrors={errors?.[k] as FieldErrors | undefined} canStand={isWallType(glass)}
               onFill={() => fill(k)}
               onRemove={() => array.remove(k)} />
@@ -128,7 +129,7 @@ function TrayRow({ form, path, index, library, lengthUnit, levels, typeName, fie
   index: number
   library: Library
   lengthUnit: ReturnType<typeof useLengthUnit>
-  levels: { shelf: number; label: string }[]
+  levels: { key: string; label: string }[]
   typeName: (id: number | null | undefined) => string | undefined
   fieldErrors: FieldErrors | undefined
   /** The unit has a back panel to lean on (not a counter). */
@@ -141,13 +142,21 @@ function TrayRow({ form, path, index, library, lengthUnit, levels, typeName, fie
   const name = `Trays ${index + 1}`
   const type = typeName(t.trayTypeId)
   const set = <K extends keyof TrayValues>(key: K, value: TrayValues[K]) => form.setValue(`${path}.${key}` as FieldPath<SiteDesignValues>, value as never, { shouldDirty: true })
-  const level = levels.find((l) => l.shelf === Number(t.shelf))
+  const key = levelKey({ shelf: Number(t.shelf), board: 0, onBase: Number(t.onBase) || 0 })
+  const level = levels.find((l) => l.key === key)
+  /** Deck, shelf n (s…) or base n's top (a…); a tray moved onto a base lies flat. */
+  const moveTo = (to: string) => {
+    const base = to.startsWith('a') ? Number(to.slice(1)) : 0
+    set('onBase', base)
+    set('shelf', base ? 0 : Number(to.slice(1)))
+    if (base) set('standing', false)
+  }
   return (
     <li className={styles.unitRow}>
       <span className={styles.unitSummary}>
         <strong>{name}</strong>
         <span className={styles.meta}>
-          {t.count} × {type ?? 'Tray'} · {padText({ rows: Number(t.rows), columns: Number(t.columns), padType: t.padType })} · {formatSize([Number(t.widthMm), Number(t.depthMm), Number(t.heightMm)], lengthUnit)}{t.hasLid ? ' · lid' : ''}{t.standing ? ' · standing' : ''}
+          {t.count} × {type ?? 'Tray'} · {padText({ rows: Number(t.rows), columns: Number(t.columns), padType: t.padType })} · {formatSize([Number(t.widthMm), Number(t.depthMm), Number(t.heightMm)], lengthUnit)}{t.standing ? ' · standing' : ''}
         </span>
       </span>
       <span className={styles.wallActions}>
@@ -155,20 +164,20 @@ function TrayRow({ form, path, index, library, lengthUnit, levels, typeName, fie
       </span>
       <div className={styles.propColours}>
         <Field label="On" error={e?.shelf?.message}>
-          <Select value={t.shelf} onChange={(ev) => set('shelf', Number(ev.target.value))}>
-            {!level && <option value={t.shelf}>{t.shelf > 0 ? `Shelf ${t.shelf} (gone)` : 'Deck (gone)'}</option>}
-            {levels.map((l) => <option key={l.shelf} value={l.shelf}>{l.label}</option>)}
+          <Select value={key} onChange={(ev) => moveTo(ev.target.value)}>
+            {!level && <option value={key}>{t.onBase ? `Base ${t.onBase} (gone)` : t.shelf > 0 ? `Shelf ${t.shelf} (gone)` : 'Deck (gone)'}</option>}
+            {levels.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
           </Select>
         </Field>
         <Field label="Trays" className={styles.countField} error={e?.count?.message}>
           <NumberInput inputMode="numeric" {...form.register(`${path}.count`, { setValueAs: toNumber })} />
         </Field>
         <Button variant="ghost" size="sm" icon={<Maximize2 />} onClick={onFill}>Fill</Button>
-        {(canStand || t.standing) && (
+        {((canStand && !t.onBase) || t.standing) && (
           <Field label="Lies" error={e?.standing?.message}>
             <Select value={t.standing ? 'Standing' : 'Flat'} onChange={(ev) => set('standing', ev.target.value === 'Standing')}>
               <option value="Flat">Flat</option>
-              <option value="Standing" disabled={t.hasLid}>Standing (against the back)</option>
+              <option value="Standing">Standing (against the back)</option>
             </Select>
           </Field>
         )}
@@ -192,7 +201,6 @@ function TrayRow({ form, path, index, library, lengthUnit, levels, typeName, fie
         <LengthField form={form} name={`${path}.widthMm`} label="Width" error={e?.widthMm?.message} />
         <LengthField form={form} name={`${path}.depthMm`} label="Depth" error={e?.depthMm?.message} />
         <LengthField form={form} name={`${path}.heightMm`} label="Height" error={e?.heightMm?.message} />
-        <Checkbox label="Lid (shown open)" {...form.register(`${path}.hasLid`)} />
       </div>
       <div className={styles.propColours}>
         <ColourField form={form} name={`${path}.colourId` as FieldPath<SiteDesignValues>} label="Tray colour" surface="Board" part="board" library={library} />

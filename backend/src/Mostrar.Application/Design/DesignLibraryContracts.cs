@@ -103,10 +103,10 @@ public sealed record SaveBaseTypeRequest(
 
 /// <summary>Task E.9: a one-tap tray and its price. <see cref="PadType"/>: RingSlot, EarringPad, PendantPad.</summary>
 public sealed record TrayTypeDto(
-    long Id, string Name, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, bool HasLid, decimal Rate, bool IsActive, int Version, long? HsnCodeId);
+    long Id, string Name, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, decimal Rate, bool IsActive, int Version, long? HsnCodeId);
 
 public sealed record SaveTrayTypeRequest(
-    string? Name, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, bool HasLid, decimal Rate, bool IsActive, int? Version, long? HsnCodeId = null);
+    string? Name, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, decimal Rate, bool IsActive, int? Version, long? HsnCodeId = null);
 
 /// <summary>A stored picture or model file.</summary>
 public sealed record DesignFileContent(string ContentType, string FileName, Stream Content);

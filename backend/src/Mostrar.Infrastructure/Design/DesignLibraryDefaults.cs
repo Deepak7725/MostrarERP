@@ -108,12 +108,11 @@ public static class DesignLibraryDefaults
     /// Task E.9: the one-tap trays (like the ring box and earring tray pictures); a 350 × 250 ring tray fits four in a row on the
     /// usual 200 × 50 cm front counter, under its 150 mm glass. Sizes and prices are the Owner's to change [Confirm with Mostrar].
     /// </summary>
-    internal static IReadOnlyList<(string Name, PadType Pad, int W, int D, int H, int Rows, int Columns, bool Lid)> TrayTypes { get; } =
+    internal static IReadOnlyList<(string Name, PadType Pad, int W, int D, int H, int Rows, int Columns)> TrayTypes { get; } =
     [
-        ("Ring tray 4 × 5", PadType.RingSlot, 350, 250, 40, 4, 5, false),
-        ("Ring box with lid 4 × 5", PadType.RingSlot, 350, 250, 50, 4, 5, true),
-        ("Earring tray 4 × 3", PadType.EarringPad, 300, 350, 30, 4, 3, false),
-        ("Pendant tray 2 × 3", PadType.PendantPad, 300, 250, 30, 2, 3, false),
+        ("Ring tray 4 × 5", PadType.RingSlot, 350, 250, 40, 4, 5),
+        ("Earring tray 4 × 3", PadType.EarringPad, 300, 350, 30, 4, 3),
+        ("Pendant tray 2 × 3", PadType.PendantPad, 300, 250, 30, 2, 3),
     ];
 
     internal static IReadOnlyList<string> PropTypes { get; } = ["Necklace", "Earring", "Jumka", "Kada", "Bracelet", "Bangle", "Ring", "Chain", "Other"];
@@ -192,7 +191,7 @@ public static class DesignLibraryDefaults
 
         if (!hasTrayTypes)
         {
-            db.TrayTypes.AddRange(TrayTypes.Select(t => new TrayType(company, t.Name, t.Pad, t.W, t.D, t.H, t.Rows, t.Columns, t.Lid, 0m)));
+            db.TrayTypes.AddRange(TrayTypes.Select(t => new TrayType(company, t.Name, t.Pad, t.W, t.D, t.H, t.Rows, t.Columns, 0m)));
         }
 
         if (!hasPropTypes)

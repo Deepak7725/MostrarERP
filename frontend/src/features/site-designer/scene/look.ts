@@ -196,7 +196,7 @@ export function unitFromValues(u: UnitValues): SceneUnit {
     nichesAcross: n(u.nichesAcross) || 1,
     nichesDown: n(u.nichesDown) || 1,
     bases: (u.bases ?? []).map((b) => ({ ...b, widthMm: n(b.widthMm), depthMm: b.shape === 'Round' ? n(b.widthMm) : n(b.depthMm), heightMm: n(b.heightMm), tiers: n(b.tiers) || 1, stepMm: n(b.stepMm) })),
-    trays: (u.trays ?? []).map((t) => ({ ...t, shelf: n(t.shelf), count: n(t.count), widthMm: n(t.widthMm), depthMm: n(t.depthMm), heightMm: n(t.heightMm), rows: n(t.rows) || 1, columns: n(t.columns) || 1 })),
+    trays: (u.trays ?? []).map((t) => ({ ...t, onBase: n(t.onBase), shelf: n(t.shelf), count: n(t.count), widthMm: n(t.widthMm), depthMm: n(t.depthMm), heightMm: n(t.heightMm), rows: n(t.rows) || 1, columns: n(t.columns) || 1 })),
   }
 }
 

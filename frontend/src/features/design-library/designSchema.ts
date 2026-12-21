@@ -166,7 +166,6 @@ export const trayTypeSchema = z.object({
   heightMm: baseMm(MIN_TRAY_HEIGHT_MM, MAX_TRAY_HEIGHT_MM),
   rows: z.string().trim().regex(/^\d{1,2}$/, `Enter 1 to ${MAX_PADS}.`).refine((v) => Number(v) >= 1 && Number(v) <= MAX_PADS, `Enter 1 to ${MAX_PADS}.`),
   columns: z.string().trim().regex(/^\d{1,2}$/, `Enter 1 to ${MAX_PADS}.`).refine((v) => Number(v) >= 1 && Number(v) <= MAX_PADS, `Enter 1 to ${MAX_PADS}.`),
-  hasLid: z.boolean(),
   rate: money,
   hsnCodeId: z.string(),
   isActive: z.boolean(),

@@ -907,8 +907,6 @@ public class TrayType : CompanyEntity
 
     public int Columns { get; private set; } = 1;
 
-    public bool HasLid { get; private set; }
-
     /// <summary>Selling price of one tray with its pads, ₹ (0 until the Owner sets it).</summary>
     public decimal Rate { get; private set; }
 
@@ -923,18 +921,18 @@ public class TrayType : CompanyEntity
     {
     }
 
-    public TrayType(long companyId, string name, PadType padType, int widthMm, int depthMm, int heightMm, int rows, int columns, bool hasLid, decimal rate)
+    public TrayType(long companyId, string name, PadType padType, int widthMm, int depthMm, int heightMm, int rows, int columns, decimal rate)
     {
         CompanyId = companyId;
-        Update(name, padType, widthMm, depthMm, heightMm, rows, columns, hasLid, rate);
+        Update(name, padType, widthMm, depthMm, heightMm, rows, columns, rate);
     }
 
-    public void Update(string name, PadType padType, int widthMm, int depthMm, int heightMm, int rows, int columns, bool hasLid, decimal rate)
+    public void Update(string name, PadType padType, int widthMm, int depthMm, int heightMm, int rows, int columns, decimal rate)
     {
         DesignRules.Tray(padType, widthMm, depthMm, heightMm, rows, columns);
         BaseType.CheckRate(rate);
         Name = TextRules.Required(name, NameMaxLength, nameof(name));
-        (PadType, WidthMm, DepthMm, HeightMm, Rows, Columns, HasLid, Rate) = (padType, widthMm, depthMm, heightMm, rows, columns, hasLid, rate);
+        (PadType, WidthMm, DepthMm, HeightMm, Rows, Columns, Rate) = (padType, widthMm, depthMm, heightMm, rows, columns, rate);
     }
 
     public void SetActive(bool isActive) => IsActive = isActive;

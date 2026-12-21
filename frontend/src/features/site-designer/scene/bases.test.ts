@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baseLevels, baseOutline, basesNotAllowed, baseTiers, baseWarnings, countBases, fromLeftOf, numbersAfterRemoving, propsAfterMove, propsRenumbered, withoutBase, withSubBase, type SceneBase } from './bases'
+import { baseLevels, baseOutline, basesNotAllowed, baseTiers, baseWarnings, countBases, fromLeftOf, numbersAfterRemoving, propsAfterMove, propsRenumbered, traysRenumbered, withoutBase, withSubBase, type SceneBase } from './bases'
 import { levelAt, levelKey, levelsOf, type Placement } from '../props/props'
 import type { SceneUnitShape } from './geometry'
 
@@ -91,6 +91,8 @@ describe('countBases (task E.8b)', () => {
       expect([1, 2, 3, 4].map(to)).toEqual([0, 0, 1, 2])
       const after = propsRenumbered([prop(1, 5), prop(4, 5), prop(0, 5)], to)
       expect(after.map((p) => [p.onBase, p.positions])).toEqual([[0, null], [2, [{ x: 5, z: 0 }]], [0, [{ x: 5, z: 0 }]]])
+      // 21 Dec 2026: trays on a base follow it the same way (back to the deck, spread, when it goes).
+      expect(traysRenumbered([{ onBase: 1, fromLeftMm: 10 }, { onBase: 4, fromLeftMm: 10 }], to)).toEqual([{ onBase: 0, fromLeftMm: null }, { onBase: 2, fromLeftMm: 10 }])
     })
 
     it('warns when a moved base runs past the deck or onto another base', () => {

@@ -556,13 +556,13 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         var pad = Enum.Parse<PadType>(request.PadType);
         if (type is null)
         {
-            type = DomainRules.Apply(() => new TrayType(0, name, pad, request.WidthMm, request.DepthMm, request.HeightMm, request.Rows, request.Columns, request.HasLid, request.Rate));
+            type = DomainRules.Apply(() => new TrayType(0, name, pad, request.WidthMm, request.DepthMm, request.HeightMm, request.Rows, request.Columns, request.Rate));
             db.TrayTypes.Add(type);
         }
         else
         {
             var target = type;
-            DomainRules.Apply(() => target.Update(name, pad, request.WidthMm, request.DepthMm, request.HeightMm, request.Rows, request.Columns, request.HasLid, request.Rate));
+            DomainRules.Apply(() => target.Update(name, pad, request.WidthMm, request.DepthMm, request.HeightMm, request.Rows, request.Columns, request.Rate));
         }
 
         type.SetActive(request.IsActive);
@@ -688,7 +688,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         b.Id, b.Name, b.IsSubBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.Rate, b.IsActive, b.Version, b.HsnCodeId);
 
     private static TrayTypeDto ToDto(TrayType t) => new(
-        t.Id, t.Name, t.PadType.ToString(), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, t.Rate, t.IsActive, t.Version, t.HsnCodeId);
+        t.Id, t.Name, t.PadType.ToString(), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.Rate, t.IsActive, t.Version, t.HsnCodeId);
 
     private static ExtraChargeDto ToDto(ExtraCharge c) => new(
         c.Id, c.Name, c.DefaultAmount, c.DefaultPercent, c.TaxRateId, c.HsnCodeId, c.IsActive, c.Version);

@@ -40,7 +40,7 @@ export function footprints(u: Unit, glass: GlassStyle, props: Props): Footprint[
   })
   ;(u.trays ?? []).forEach((t, i) => {
     const { lengthMm, widthMm } = traySize(t)
-    for (const q of trayPlaces(u, glass, t)) out.push(box(`s${t.shelf}`, `Trays ${i + 1}`, 'tray', q.x, q.z, lengthMm, widthMm))
+    for (const q of trayPlaces(u, glass, t)) out.push(box(t.onBase ? `a${t.onBase}` : `s${t.shelf}`, `Trays ${i + 1}`, 'tray', q.x, q.z, lengthMm, widthMm))
   })
   const own = unitLevels(u, glass)
   for (const l of own.filter((x) => x.board > 0)) {

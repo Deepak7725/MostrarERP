@@ -1569,14 +1569,14 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<int?>("FromLeftMm")
                         .HasColumnType("int");
 
-                    b.Property<bool>("HasLid")
-                        .HasColumnType("bit");
-
                     b.Property<int>("HeightMm")
                         .HasColumnType("int");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<int>("OnBase")
+                        .HasColumnType("int");
 
                     b.Property<long?>("PadColourId")
                         .HasColumnType("bigint");
@@ -1933,9 +1933,6 @@ namespace Mostrar.Migrations.SqlServer.Migrations
 
                     b.Property<int>("DepthMm")
                         .HasColumnType("int");
-
-                    b.Property<bool>("HasLid")
-                        .HasColumnType("bit");
 
                     b.Property<int>("HeightMm")
                         .HasColumnType("int");

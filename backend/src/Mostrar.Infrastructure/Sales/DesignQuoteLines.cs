@@ -124,7 +124,7 @@ internal static class DesignQuoteLines
             }
         }
 
-        // Trays (task E.9): the same tray type, size, pads, lid, colours and price = one line; pads are priced in the tray.
+        // Trays (task E.9): the same tray type, size, pads, colours and price = one line; pads are priced in the tray.
         var trays = (await db.ShopTrays.AsNoTracking().Where(t => unitIds.Contains(t.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false))
             .OrderBy(t => order[t.ShopUnitId]).ThenBy(t => t.SortOrder).ToList();
         if (trays.Count > 0)
@@ -134,16 +134,11 @@ internal static class DesignQuoteLines
                 .ToDictionaryAsync(t => t.Id, t => t.Name, cancellationToken).ConfigureAwait(false);
             var typeHsn = await db.TrayTypes.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(t => typeIds.Contains(t.Id))
                 .Where(t => activeHsn.Contains(t.HsnCodeId)).ToDictionaryAsync(t => t.Id, t => t.HsnCodeId, cancellationToken).ConfigureAwait(false);
-            foreach (var g in trays.GroupBy(t => (t.TrayTypeId, t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid,
+            foreach (var g in trays.GroupBy(t => (t.TrayTypeId, t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns,
                 Colour: t.ColourId ?? theme?.BoardId, Pads: t.PadColourId ?? theme?.PropBodyId, t.Rate)))
             {
                 var k = g.Key;
                 var parts = new List<string> { Invariant($"{k.Rows} × {k.Columns} {PadName(k.PadType)}s"), Invariant($"{k.WidthMm} × {k.DepthMm} × {k.HeightMm} mm") };
-                if (k.HasLid)
-                {
-                    parts.Add("with lid");
-                }
-
                 if (k.Colour is { } c && colours.TryGetValue(c, out var colourName))
                 {
                     parts.Add(colourName);
@@ -157,7 +152,7 @@ internal static class DesignQuoteLines
                 var count = g.Sum(t => t.Count);
                 var name = k.TrayTypeId is { } t && typeNames.TryGetValue(t, out var typeName) ? typeName : "Tray";
                 lines.Add(new DesignLine(null, $"Tray: {name} – {string.Join(", ", parts)}", count, UnitFor("NOS"), k.Rate, k.TrayTypeId is { } h ? typeHsn.GetValueOrDefault(h) : null));
-                keys.Add(Invariant($"t:{k.TrayTypeId}|{k.PadType}|{k.WidthMm}|{k.DepthMm}|{k.HeightMm}|{k.Rows}|{k.Columns}|{k.HasLid}|{k.Colour}|{k.Pads}|{k.Rate}|{count}"));
+                keys.Add(Invariant($"t:{k.TrayTypeId}|{k.PadType}|{k.WidthMm}|{k.DepthMm}|{k.HeightMm}|{k.Rows}|{k.Columns}|False|{k.Colour}|{k.Pads}|{k.Rate}|{count}"));
             }
         }
 

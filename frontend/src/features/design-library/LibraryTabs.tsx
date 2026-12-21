@@ -560,7 +560,7 @@ export function TrayTypesTab({ library }: { library: DesignLibrary | undefined }
       cell: (t) => (canEdit ? <button type="button" className={styles.linkButton} onClick={() => setEditing(t)}>{t.name}</button> : t.name),
     },
     { id: 'pads', header: 'Pads', value: (t) => padText(t) },
-    { id: 'size', header: 'Size', value: (t) => `${formatSize([t.widthMm, t.depthMm, t.heightMm], lengthUnit)}${t.hasLid ? ' · lid' : ''}` },
+    { id: 'size', header: 'Size', value: (t) => `${formatSize([t.widthMm, t.depthMm, t.heightMm], lengthUnit)}` },
     { id: 'rate', header: 'Price', align: 'end', mono: true, value: (t) => formatINR(t.rate) },
     { id: 'status', header: 'Status', cell: (t) => <StatusBadge active={t.isActive} /> },
     {
@@ -609,7 +609,6 @@ function TrayTypeDialog({ type, library, onClose }: { type: TrayType | null; lib
       heightMm: String(type?.heightMm ?? 40),
       rows: String(type?.rows ?? 4),
       columns: String(type?.columns ?? 5),
-      hasLid: type?.hasLid ?? false,
       rate: String(type?.rate ?? 0),
       hsnCodeId: type?.hsnCodeId ? String(type.hsnCodeId) : '',
       isActive: type?.isActive ?? true,
@@ -620,7 +619,7 @@ function TrayTypeDialog({ type, library, onClose }: { type: TrayType | null; lib
   const n = (v: string) => Number(v) || 0
   const piece = { tray: {
     shelf: 0, count: 1, padType: live.padType, widthMm: n(live.widthMm), depthMm: n(live.depthMm), heightMm: n(live.heightMm),
-    rows: Math.min(n(live.rows), 12), columns: Math.min(n(live.columns), 12), hasLid: live.hasLid, colourId: null, padColourId: null,
+    rows: Math.min(n(live.rows), 12), columns: Math.min(n(live.columns), 12), colourId: null, padColourId: null,
   } }
 
   const submit = form.handleSubmit(async (v) => {
@@ -628,7 +627,7 @@ function TrayTypeDialog({ type, library, onClose }: { type: TrayType | null; lib
     try {
       await saveTrayType(type?.id ?? null, {
         name: v.name.trim(), padType: v.padType, widthMm: Number(v.widthMm), depthMm: Number(v.depthMm), heightMm: Number(v.heightMm),
-        rows: Number(v.rows), columns: Number(v.columns), hasLid: v.hasLid, rate: Number(v.rate), hsnCodeId: v.hsnCodeId ? Number(v.hsnCodeId) : null, isActive: v.isActive, version: type?.version ?? null,
+        rows: Number(v.rows), columns: Number(v.columns), rate: Number(v.rate), hsnCodeId: v.hsnCodeId ? Number(v.hsnCodeId) : null, isActive: v.isActive, version: type?.version ?? null,
       })
       await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
       await queryClient.invalidateQueries({ queryKey: ['site-designs', 'options'] })
@@ -663,7 +662,6 @@ function TrayTypeDialog({ type, library, onClose }: { type: TrayType | null; lib
         <LengthField form={form} name="depthMm" label="Depth" asText error={e.depthMm?.message} />
         <LengthField form={form} name="heightMm" label="Height" asText error={e.heightMm?.message} />
       </div>
-      <Checkbox label="Lid" hint="Drawn open, standing up at the back; it needs room above the tray." {...form.register('hasLid')} />
       <Field label="Price of one tray (₹)" hint="Pads included. Changed on each design or quotation if needed." error={e.rate?.message}>
         <MoneyInput {...form.register('rate')} />
       </Field>

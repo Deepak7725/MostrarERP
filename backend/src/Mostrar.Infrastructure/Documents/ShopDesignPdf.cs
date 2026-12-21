@@ -597,19 +597,14 @@ internal static partial class ShopDesignPdf
                 svg.Rect(centre + t.X - (t.WidthMm / 2), floorY(t.Bottom + t.HeightMm), t.WidthMm, t.HeightMm, Pdf.GoldSoft, Pdf.GoldLine, fs * 0.04);
             }
 
-            // Task E.9: trays seen from the front (back rows first); an open lid stands up at the back. 21 Dec 2026: a standing
-            // tray is drawn as tall as it stands; a group with From left is packed from there.
-            var ownLevels = Levels(shape, glass);
-            var trays = (u.Trays ?? []).SelectMany(t => ownLevels.FirstOrDefault(l => l.Matches(t.Shelf, 0, 0)) is { } level
+            // Task E.9: trays seen from the front (back rows first). 21 Dec 2026: a standing tray is drawn as tall as it stands; a
+            // group with From left is packed from there; trays may lie on a base's top.
+            var trayLevels = Levels(shape, glass, bases);
+            var trays = (u.Trays ?? []).SelectMany(t => trayLevels.FirstOrDefault(l => l.Matches(t.Shelf, 0, t.OnBase)) is { } level
                     ? TrayPlaces(level, t.WidthMm, t.DepthMm, t.HeightMm, t.Standing, t.FromLeftMm, t.Count).Select(q => (q.X, q.Z, level.Y, q.HeightMm, Tray: t))
                     : []).OrderBy(q => q.Z).ToList();
             foreach (var (x, _, ly, th, t) in trays)
             {
-                if (t.HasLid && !t.Standing)
-                {
-                    svg.Rect(centre + x - (t.WidthMm / 2.0), floorY(ly + t.HeightMm + t.DepthMm), t.WidthMm, t.DepthMm, "#ffffff", Pdf.Ink3, fs * 0.03);
-                }
-
                 svg.Rect(centre + x - (t.WidthMm / 2.0), floorY(ly + th), t.WidthMm, th, Pdf.GoldSoft, Pdf.GoldLine, fs * 0.04);
             }
 
@@ -854,9 +849,9 @@ internal static partial class ShopDesignPdf
 
         private IEnumerable<(string Prop, string Colours, int Count)> TrayTotals(Func<long?, string> colour) =>
             Walls.SelectMany(w => w.Units).Concat(Print.Design.FreeUnits).SelectMany(u => u.Trays ?? [])
-                .GroupBy(t => (t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, t.ColourId, t.PadColourId))
+                .GroupBy(t => (t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.ColourId, t.PadColourId))
                 .Select(g => (
-                    string.Create(CultureInfo.InvariantCulture, $"Tray · {g.Key.Rows} × {g.Key.Columns} {PadName(g.Key.PadType)}, {g.Key.WidthMm} × {g.Key.DepthMm} × {g.Key.HeightMm} mm{(g.Key.HasLid ? ", with lid" : "")}"),
+                    string.Create(CultureInfo.InvariantCulture, $"Tray · {g.Key.Rows} × {g.Key.Columns} {PadName(g.Key.PadType)}, {g.Key.WidthMm} × {g.Key.DepthMm} × {g.Key.HeightMm} mm"),
                     g.Key.ColourId is null && g.Key.PadColourId is null ? "Theme colours" : $"Tray {colour(g.Key.ColourId)} · pads {colour(g.Key.PadColourId)}",
                     g.Sum(t => t.Count)));
 

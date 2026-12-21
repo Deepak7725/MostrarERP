@@ -180,6 +180,14 @@ export const propsRenumbered = (placements: Placement[], to: (no: number) => num
     return no ? (no === p.onBase ? p : { ...p, onBase: no }) : { ...p, onBase: 0, positions: null }
   })
 
+/** 21 Dec 2026: trays after the bases were renumbered, like propsRenumbered: trays on a gone base go back to the deck, spread. */
+export const traysRenumbered = <T extends { onBase?: number; fromLeftMm?: number | null }>(trays: T[], to: (no: number) => number): T[] =>
+  trays.map((t) => {
+    if (!t.onBase) return t
+    const no = to(t.onBase)
+    return no ? (no === t.onBase ? t : { ...t, onBase: no }) : { ...t, onBase: 0, fromLeftMm: null }
+  })
+
 /** A tier's outline seen from above, centred (y to the front): rounded corners are 15% of the shorter side. */
 export function baseOutline(shape: BaseShape, widthMm: number, depthMm: number): Point[] {
   if (shape !== 'Rounded') return outlineOf(shape === 'Round' ? 'Circle' : shape === 'Oval' ? 'Oval' : shape === 'Hexagon' ? 'Hexagon' : 'Flat', widthMm, depthMm)

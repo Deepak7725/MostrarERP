@@ -183,7 +183,6 @@ export interface TrayType {
   heightMm: number
   rows: number
   columns: number
-  hasLid: boolean
   rate: number
   /** Task F.9: brought onto design quotation lines. */
   hsnCodeId: number | null

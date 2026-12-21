@@ -9,7 +9,7 @@ import { unitFromValues, type Library } from '../scene/look'
 import { footprints, freeStretches } from '../scene/overlaps'
 import {
   BASE_PRINT_NAMES, BASE_PRINTS, BASE_SHAPE_NAMES, BASE_SHAPES, baseWarnings, basesNotAllowed, DEFAULT_STEP_MM, fromLeftOf, MAX_BASES, numbersAfterRemoving, propsAfterMove,
-  propsRenumbered, subBaseAt, withoutBase, withSubBase, type SceneBase,
+  propsRenumbered, subBaseAt, traysRenumbered, withoutBase, withSubBase, type SceneBase,
 } from '../scene/bases'
 import { toNumber, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
 import { unitLevels, type Placement } from './props'
@@ -67,6 +67,7 @@ export function BasesPanel({ form, path, unitTypes, library }: {
   // Task E.8c: the props follow their base when bases are added, removed or moved.
   const props = (unit.placements ?? []) as Placement[]
   const setProps = (next: Placement[]) => form.setValue(`${path}.placements`, next as never, { shouldDirty: true })
+  const renumberTrays = (to: (no: number) => number) => form.setValue(`${path}.trays`, traysRenumbered(unit.trays ?? [], to), { shouldDirty: true })
   const moved = (change: (b: SceneBase, k: number) => SceneBase) => {
     const before = scene.bases ?? []
     const next = before.map(change)
@@ -96,11 +97,13 @@ export function BasesPanel({ form, path, unitTypes, library }: {
                 const at = subBaseAt(bases, k + 1)
                 replace(withSubBase(bases, k + 1, fresh(t ?? SUB_BASE)))
                 setProps(propsRenumbered(props, (no) => (no > at ? no + 1 : no)))
+                renumberTrays((no) => (no > at ? no + 1 : no))
               }}
               onRemove={() => {
                 const to = numbersAfterRemoving(bases, k)
                 replace(withoutBase(bases, k))
                 setProps(propsRenumbered(props, to))
+                renumberTrays(to)
               }} />
           ))}
         </ul>

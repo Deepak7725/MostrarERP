@@ -533,7 +533,8 @@ internal sealed class ShopDesignService(
     /// <summary>
     /// Task E.9: the trays on a unit, in the order sent (known ids updated, new ones added, the rest removed). Trays stand on a
     /// flat deck or a shelf (not a Dikko board's rows). Since 21 Dec 2026 they share a level with props and bases (the screen
-    /// checks that nothing overlaps), and a tray without a lid may stand against a back panel (not on a counter).
+    /// checks that nothing overlaps), and a tray may stand against a back panel (not on a counter). Trays have no lid and may
+    /// lie flat on the top of a base or sub-base (<see cref="ShopTray.OnBase"/>, like props).
     /// </summary>
     private void SyncTrays(ShopUnit unit, SaveShopUnitRequest r, List<ShopTray> mine, LookRules look, HashSet<long> trayTypes, string field, bool counter)
     {
@@ -547,6 +548,11 @@ internal sealed class ShopDesignService(
                 : t.Shelf > 0 && unit.RailGapMm > 0 ? "A Dikko board's rows cannot hold trays."
                 : t.Shelf > unit.Shelves.Count ? "Choose the deck or a shelf of this unit."
                 : null;
+            if (t.OnBase > (r.Bases?.Count ?? 0))
+            {
+                throw new InputValidationException($"{at}.onBase", "Choose a base of this unit.");
+            }
+
             if (why is not null)
             {
                 throw new InputValidationException($"{at}.shelf", why);
@@ -568,7 +574,7 @@ internal sealed class ShopDesignService(
             }
 
             var order = i + 1;
-            DomainRules.Apply(() => item.Set(order, t.Shelf, t.Count, Enum.Parse<PadType>(t.PadType), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, colour, pads));
+            DomainRules.Apply(() => item.Set(order, t.Shelf, t.Count, Enum.Parse<PadType>(t.PadType), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.OnBase, colour, pads));
             DomainRules.Apply(() => item.SetPrice(t.TrayTypeId, t.Rate));
             DomainRules.Apply(() => item.SetPlace(t.Standing, t.FromLeftMm));
             kept.Add(item);
@@ -647,7 +653,7 @@ internal sealed class ShopDesignService(
         [.. bases[u.Id].OrderBy(b => b.SortOrder).Select(b => new ShopBaseDto(
             b.Id, b.OnBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn.ToString(), b.BaseTypeId, b.Rate, b.FromLeftMm))],
         [.. trays[u.Id].OrderBy(t => t.SortOrder).Select(t => new ShopTrayDto(
-            t.Id, t.Shelf, t.Count, t.PadType.ToString(), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, t.ColourId, t.PadColourId, t.TrayTypeId, t.Rate, t.Standing, t.FromLeftMm))]);
+            t.Id, t.Shelf, t.Count, t.PadType.ToString(), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.ColourId, t.PadColourId, t.TrayTypeId, t.Rate, t.Standing, t.FromLeftMm, t.OnBase))]);
 
     /// <summary>Theme, shop surfaces and wall thickness from the request (a blank thickness keeps the current one).</summary>
     private static void ApplyLook(ShopDesign design, SaveShopDesignRequest r, LookRules look)

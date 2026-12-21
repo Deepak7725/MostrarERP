@@ -1,12 +1,14 @@
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { arrange, levelLabel, maxFit, unitLevels, type Level } from '../props/props'
+import { arrange, levelKey, levelLabel, levelsOf, maxFit, type Level } from '../props/props'
+import type { SceneBase } from './bases'
 import { isWallType, type SceneUnitShape } from './geometry'
 
 // Task E.9 (owner, 18 Dec 2026, shop-visit points 7 and 12): trays (ring box, earring tray…) on a unit's deck or a shelf.
 // A group of identical trays is laid out like Auto props of the tray's size (props.ts arrange: a grid, front row first), so
 // "as many as fit" is maxFit. Same rules as the server's ShopTray and ShopDesignService.SyncTrays.
 // Shop visits 21 Dec 2026: trays share a level with props and bases (overlaps.ts checks nothing overlaps); a group may be
-// packed from a From left, and a tray without a lid may stand on its front edge against the back panel, leaning back 15°.
+// packed from a From left, and a tray may stand on its front edge against the back panel, leaning back 15°. Owner, 21 Dec
+// 2026 (after testing on Render): trays have no lid, and a group may lie flat on the top of a base or sub-base, like props.
 
 export const PAD_TYPES = ['RingSlot', 'EarringPad', 'PendantPad'] as const
 export type PadType = (typeof PAD_TYPES)[number]
@@ -14,7 +16,7 @@ export const PAD_NAMES: Record<PadType, string> = { RingSlot: 'Ring slots', Earr
 
 export const [MAX_TRAY_GROUPS, MAX_TRAYS, MIN_TRAY_MM, MAX_TRAY_MM, MIN_TRAY_HEIGHT_MM, MAX_TRAY_HEIGHT_MM, MAX_PADS] = [20, 50, 50, 1500, 10, 200, 12]
 
-/** count identical trays on the deck (shelf 0) or shelf n. */
+/** count identical trays on the deck (shelf 0), shelf n or the top of base onBase. */
 export interface SceneTray {
   shelf: number
   count: number
@@ -24,7 +26,8 @@ export interface SceneTray {
   heightMm: number
   rows: number
   columns: number
-  hasLid: boolean
+  /** On the top of the unit's base or sub-base number n (shelf 0); 0 or blank = the deck or a shelf. */
+  onBase?: number
   /** Tray colour (palette, Board); blank = the theme's board colour. */
   colourId: number | null
   /** Pad colour (palette, Prop); blank = the theme's prop body colour. */
@@ -39,7 +42,7 @@ export interface SceneTray {
 }
 
 export const TRAY_LEAN_DEGREES = 15
-export const LID_LIES_FLAT = 'A tray with a lid lies flat: untick the lid or choose Flat.'
+export const FLAT_ON_BASE = 'Trays on a base lie flat: choose Flat.'
 export const NEEDS_BACK_PANEL = 'Standing trays lean on a back panel: choose Flat on a counter.'
 
 /** A standing tray's depth (front to back) and height, mm (DesignLayout.StandingSize). */
@@ -49,6 +52,7 @@ export function standingSize(depthMm: number, heightMm: number) {
 }
 
 type TrayUnit = Pick<SceneUnitShape, 'deckStyle' | 'railGapMm'>
+type WithBases = SceneUnitShape & { bases?: SceneBase[] }
 
 /** Why this unit cannot hold trays on that level (null = it can); ShopDesignService.SyncTrays. */
 export function trayNotAllowed(u: TrayUnit, shelf: number): string | null {
@@ -56,29 +60,32 @@ export function trayNotAllowed(u: TrayUnit, shelf: number): string | null {
   return (u.railGapMm ?? 0) > 0 ? "A Dikko board's rows cannot hold trays." : null
 }
 
-/** The levels trays may use: the deck and the shelves (not boards, not base tops, not a Dikko board's rows). */
-export const trayLevels = (u: SceneUnitShape, glass: GlassStyle): Level[] => unitLevels(u, glass).filter((l) => l.board === 0 && !l.hang)
+/** The levels trays may use: the deck, the shelves and the base tops (not boards, not a Dikko board's rows). */
+export const trayLevels = (u: WithBases, glass: GlassStyle): Level[] => levelsOf(u, glass).filter((l) => l.board === 0 && !l.hang)
 
-type Sized = Pick<SceneTray, 'widthMm' | 'depthMm' | 'heightMm' | 'hasLid' | 'standing'>
+/** The level a group of trays is on. */
+export const levelOfTray = (levels: Level[], t: Pick<SceneTray, 'shelf' | 'onBase'>) => levels.find((l) => levelKey(l) === levelKey({ shelf: t.shelf, board: 0, onBase: t.onBase }))
 
-/** A tray as a prop for arrange / maxFit: an open lid stands up at the back, so it needs the tray's depth above it; a standing tray takes its leaning size. */
+type Sized = Pick<SceneTray, 'widthMm' | 'depthMm' | 'heightMm' | 'standing'>
+
+/** A tray as a prop for arrange / maxFit: a standing tray takes its leaning size. */
 export const traySize = (t: Sized) => (t.standing
   ? (({ depthMm, heightMm }) => ({ lengthMm: t.widthMm, widthMm: depthMm, heightMm }))(standingSize(t.depthMm, t.heightMm))
-  : { lengthMm: t.widthMm, widthMm: t.depthMm, heightMm: t.heightMm + (t.hasLid ? t.depthMm : 0) })
+  : { lengthMm: t.widthMm, widthMm: t.depthMm, heightMm: t.heightMm })
 
 /** The part of the level a group may use: standing trays in one line against the back; from From left to `end` (default the level's end). */
 const room = (level: Level, t: Pick<SceneTray, 'standing' | 'fromLeftMm'>, end?: number): Level =>
   ({ ...level, ...(t.standing ? { hang: true, arm2: null } : {}), ...(t.fromLeftMm != null ? { x0: level.x0 + t.fromLeftMm, arm2: null } : {}), x1: end ?? level.x1 })
 
 /** How many of these trays fit on that level ("as many as fit"), from its From left up to `end`; 0 when the level is gone or too low. */
-export function trayFill(u: SceneUnitShape, glass: GlassStyle, t: Sized & Pick<SceneTray, 'shelf' | 'fromLeftMm'>, end?: number): number {
-  const level = trayLevels(u, glass).find((l) => l.shelf === t.shelf)
+export function trayFill(u: WithBases, glass: GlassStyle, t: Sized & Pick<SceneTray, 'shelf' | 'onBase' | 'fromLeftMm'>, end?: number): number {
+  const level = levelOfTray(trayLevels(u, glass), t)
   return level ? maxFit(room(level, t, end), traySize(t)) : 0
 }
 
 /** Where each tray of a group stands: centre x, z (unit frame) and the level's y (mm from the floor, lift included); DesignLayout.TrayPlaces. */
-export function trayPlaces(u: SceneUnitShape, glass: GlassStyle, t: SceneTray): { x: number; z: number; y: number }[] {
-  const level = trayLevels(u, glass).find((l) => l.shelf === t.shelf)
+export function trayPlaces(u: WithBases, glass: GlassStyle, t: SceneTray): { x: number; z: number; y: number }[] {
+  const level = levelOfTray(trayLevels(u, glass), t)
   if (!level) return []
   let area = room(level, t)
   if (t.fromLeftMm != null) { // packed side by side from From left
@@ -89,16 +96,16 @@ export function trayPlaces(u: SceneUnitShape, glass: GlassStyle, t: SceneTray): 
 }
 
 /** Warnings for a unit's trays: not allowed there, the level is gone, too tall, or more than fit. */
-export function trayWarnings(u: SceneUnitShape, glass: GlassStyle, trays: SceneTray[]): string[] {
+export function trayWarnings(u: WithBases, glass: GlassStyle, trays: SceneTray[]): string[] {
   const levels = trayLevels(u, glass)
   return trays.flatMap((t, i) => {
     const name = `Trays ${i + 1}`
-    const why = trayNotAllowed(u, t.shelf) ?? (t.standing && t.hasLid ? LID_LIES_FLAT : t.standing && !isWallType(glass) ? NEEDS_BACK_PANEL : null)
+    const why = trayNotAllowed(u, t.shelf) ?? (t.standing && t.onBase ? FLAT_ON_BASE : t.standing && !isWallType(glass) ? NEEDS_BACK_PANEL : null)
     if (why) return [`${name}: ${why}`]
-    const level = levels.find((l) => l.shelf === t.shelf)
-    if (!level) return [`${name}: ${levelLabel({ shelf: t.shelf, board: 0 })} is not on this unit any more.`]
+    const level = levelOfTray(levels, t)
+    if (!level) return [`${name}: ${levelLabel({ shelf: t.shelf, board: 0, onBase: t.onBase })} is not on this unit any more.`]
     const tall = traySize(t).heightMm
-    if (tall > level.clear) return [`${name}: too tall for ${level.label}: ${tall} mm${t.standing ? ' standing' : t.hasLid ? ' with the lid open' : ''}, room for ${Math.floor(level.clear)} mm.`]
+    if (tall > level.clear) return [`${name}: too tall for ${level.label}: ${tall} mm${t.standing ? ' standing' : ''}, room for ${Math.floor(level.clear)} mm.`]
     const most = maxFit(room(level, t), traySize(t))
     return t.count > most ? [`${name}: does not fit: ${t.count} on ${level.label}, room for ${most}.`] : []
   })
@@ -115,14 +122,13 @@ export interface TrayBox {
   tilt?: number
 }
 
-const [WALL, FLOOR, LID] = [10, 6, 8]
+const [WALL, FLOOR] = [10, 6]
 
 /**
- * One tray drawn from boxes, centred on 0, 0 with its bottom at 0: the body (floor, four rims and an open lid standing up
- * at the back) and the pads, rows from the back, columns left to right. Ring slots are two rolls with a slit between;
+ * One tray drawn from boxes, centred on 0, 0 with its bottom at 0: the body (floor and four rims) and the pads, rows from the back, columns left to right. Ring slots are two rolls with a slit between;
  * earring pads lean back a little; pendant pads lie flat.
  */
-export function trayBoxes(t: Pick<SceneTray, 'padType' | 'widthMm' | 'depthMm' | 'heightMm' | 'rows' | 'columns' | 'hasLid' | 'standing'>): { body: TrayBox[]; pads: TrayBox[] } {
+export function trayBoxes(t: Pick<SceneTray, 'padType' | 'widthMm' | 'depthMm' | 'heightMm' | 'rows' | 'columns' | 'standing'>): { body: TrayBox[]; pads: TrayBox[] } {
   const flat = flatBoxes(t)
   if (!t.standing) return flat
   // Stood on its front edge, pads to the front, leaning back: turned about x by 90° less the lean, then set on the level and
@@ -133,7 +139,7 @@ export function trayBoxes(t: Pick<SceneTray, 'padType' | 'widthMm' | 'depthMm' |
   return { body: flat.body.map(turn), pads: flat.pads.map(turn) }
 }
 
-function flatBoxes(t: Pick<SceneTray, 'padType' | 'widthMm' | 'depthMm' | 'heightMm' | 'rows' | 'columns' | 'hasLid'>): { body: TrayBox[]; pads: TrayBox[] } {
+function flatBoxes(t: Pick<SceneTray, 'padType' | 'widthMm' | 'depthMm' | 'heightMm' | 'rows' | 'columns'>): { body: TrayBox[]; pads: TrayBox[] } {
   const [W, D, H] = [t.widthMm, t.depthMm, t.heightMm]
   const body: TrayBox[] = [
     { x: 0, y: FLOOR / 2, z: 0, w: W, h: FLOOR, d: D },
@@ -142,7 +148,6 @@ function flatBoxes(t: Pick<SceneTray, 'padType' | 'widthMm' | 'depthMm' | 'heigh
     { x: -(W - WALL) / 2, y: H / 2, z: 0, w: WALL, h: H, d: D - 2 * WALL },
     { x: (W - WALL) / 2, y: H / 2, z: 0, w: WALL, h: H, d: D - 2 * WALL },
   ]
-  if (t.hasLid) body.push({ x: 0, y: H + D / 2, z: -D / 2 - LID / 2, w: W, h: D, d: LID })
   const [cw, cd] = [(W - 2 * WALL) / t.columns, (D - 2 * WALL) / t.rows]
   const room = Math.max(4, H - FLOOR - 2)
   const pads: TrayBox[] = []
@@ -161,11 +166,11 @@ function flatBoxes(t: Pick<SceneTray, 'padType' | 'widthMm' | 'depthMm' | 'heigh
   return { body, pads }
 }
 
-/** Trays counted by kind (type, size, pads, lid, colours, price), most first, the way the quotation groups them. */
+/** Trays counted by kind (type, size, pads, colours, price), most first, the way the quotation groups them. */
 export function countTrays<T extends SceneTray>(trays: T[]): { tray: T; count: number }[] {
   const groups = new Map<string, { tray: T; count: number }>()
   for (const t of trays) {
-    const key = [t.trayTypeId ?? '', t.padType, t.widthMm, t.depthMm, t.heightMm, t.rows, t.columns, t.hasLid, t.colourId ?? '', t.padColourId ?? '', t.rate ?? 0].join('|')
+    const key = [t.trayTypeId ?? '', t.padType, t.widthMm, t.depthMm, t.heightMm, t.rows, t.columns, t.colourId ?? '', t.padColourId ?? '', t.rate ?? 0].join('|')
     const g = groups.get(key)
     if (g) g.count += t.count
     else groups.set(key, { tray: t, count: t.count })

@@ -67,17 +67,17 @@ public sealed record SaveShopBaseRequest(
     long? ColourId = null, long? PrintBackdropId = null, string PrintOn = "None", long? BaseTypeId = null, decimal Rate = 0m, int? FromLeftMm = null);
 
 /// <summary>
-/// Task E.9: <see cref="Count"/> identical trays on the deck (<see cref="Shelf"/> 0) or a shelf, each <see cref="Rows"/> ×
+/// Task E.9: <see cref="Count"/> identical trays on the deck (<see cref="Shelf"/> 0), a shelf or (21 Dec 2026) the top of base <see cref="OnBase"/>, each <see cref="Rows"/> ×
 /// <see cref="Columns"/> pads. <see cref="PadType"/>: RingSlot, EarringPad, PendantPad.
 /// </summary>
 public sealed record ShopTrayDto(
-    long Id, int Shelf, int Count, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, bool HasLid,
-    long? ColourId, long? PadColourId, long? TrayTypeId, decimal Rate, bool Standing = false, int? FromLeftMm = null);
+    long Id, int Shelf, int Count, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns,
+    long? ColourId, long? PadColourId, long? TrayTypeId, decimal Rate, bool Standing = false, int? FromLeftMm = null, int OnBase = 0);
 
 /// <summary><see cref="Id"/> null = a new group of trays.</summary>
 public sealed record SaveShopTrayRequest(
-    long? Id, int Shelf, int Count, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, bool HasLid = false,
-    long? ColourId = null, long? PadColourId = null, long? TrayTypeId = null, decimal Rate = 0m, bool Standing = false, int? FromLeftMm = null);
+    long? Id, int Shelf, int Count, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns,
+    long? ColourId = null, long? PadColourId = null, long? TrayTypeId = null, decimal Rate = 0m, bool Standing = false, int? FromLeftMm = null, int OnBase = 0);
 
 /// <summary>A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front.</summary>
 public sealed record PiecePositionDto(int X, int Z);
@@ -426,7 +426,9 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
             t.RuleFor(x => x.Count).InclusiveBetween(1, ShopTray.MaxCount).WithMessage($"Enter 1 to {ShopTray.MaxCount} trays.");
             TrayRules.Apply(t, x => x.PadType, x => x.WidthMm, x => x.DepthMm, x => x.HeightMm, x => x.Rows, x => x.Columns);
             t.RuleFor(x => x.Rate).InclusiveBetween(0m, ExtraCharge.MaxAmount).Must(a => decimal.Round(a, 2) == a).WithMessage("Enter a price from 0 with at most two decimals.");
-            t.RuleFor(x => x.Standing).Must((x, standing) => !standing || !x.HasLid).WithMessage(ShopTray.LidLiesFlat);
+            t.RuleFor(x => x.OnBase).InclusiveBetween(0, ShopBase.MaxPerUnit).WithMessage("Choose a base of this unit.");
+            t.RuleFor(x => x.OnBase).Equal(0).When(x => x.Shelf > 0).WithMessage("Choose a shelf or a base, not both.");
+            t.RuleFor(x => x.Standing).Must((x, standing) => !standing || x.OnBase == 0).WithMessage(ShopTray.FlatOnBase);
             t.RuleFor(x => x.FromLeftMm).InclusiveBetween(0, 100_000).WithMessage("Enter the mm from the left end, or leave it blank.");
         });
     }

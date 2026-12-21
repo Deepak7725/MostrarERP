@@ -66,7 +66,7 @@ function BaseCount({ bases, library, colourName }: { bases: SceneBase[]; library
 
 type TrayRow = ReturnType<typeof countTrays<SceneTray>>[number]
 
-/** Task E.9: trays counted the way the quotation counts them (same type, size, pads, lid, colours and price = one row). */
+/** Task E.9: trays counted the way the quotation counts them (same type, size, pads, colours and price = one row). */
 function TrayCount({ trays, library, colourName }: { trays: SceneTray[]; library: Library; colourName: (id: number | null, part: 'board' | 'propBody') => string }) {
   const rows = countTrays(trays)
   const columns: Column<TrayRow>[] = [
@@ -75,7 +75,7 @@ function TrayCount({ trays, library, colourName }: { trays: SceneTray[]; library
       cell: ({ tray: t }) => (
         <span>
           <strong>{library.trayTypes?.find((x) => x.id === t.trayTypeId)?.name ?? 'Tray'}</strong>
-          <span className={styles.meta}> {padText(t)}, {t.widthMm} × {t.depthMm} × {t.heightMm} mm{t.hasLid ? ', with lid' : ''}</span>
+          <span className={styles.meta}> {padText(t)}, {t.widthMm} × {t.depthMm} × {t.heightMm} mm</span>
         </span>
       ),
     },
