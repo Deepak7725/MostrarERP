@@ -198,7 +198,7 @@ Click the **Props** tab. At the top, the **Unit** box chooses which unit you are
 
 Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Price**. Leave them as they are for now.
 
-**Step 27.** Do the same for **C4, C6, C8, C10, C12, C14, C16**. A base top can also hold trays: add a tray group and set its **On** to **Base 1** (it lies flat and must fit on the top).
+**Step 27.** Do the same for **C4, C6, C8, C10, C12, C14, C16**. A base top can also hold trays: add a tray group and set its **On** to **Base 1** (it lies flat and must fit on the top). Then tap **Place: Centre** to put the trays in the middle of the base, or use the **Move** arrows (10 mm a tap, hold to keep moving) to nudge them.
 
 ### Fill the showcases too
 
@@ -247,7 +247,8 @@ Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Pr
 |---|---|
 | A red dashed line on the plan | The walls do not close. On **Walls & openings**, check each length. |
 | "Not changed: it would stick out" or "Overlaps another unit" | There is no room there. Make the unit narrower, or move it with **From left**. |
-| A counter takes no trays | It already has bases. Remove the bases (bin button) or use another counter. |
+| A counter takes no more trays | There is no free gap left on that level. Lower **Trays**, or move what is there with **Place** or the **Move** arrows. |
+| An arrow or **Centre** does nothing but show *Not changed: it would stick out* | The spot is taken or off the edge (the alert says what). Move the other piece first, or pick another Place. |
 | The 3D looks plain grey | Pick a **Theme** on the **Shop** tab. |
 | You closed the page without saving | Only what you saved with **Save draft** is kept. Save often. |
 | You removed something by mistake | Click **Undo** in the message at the bottom (it shows for 6 seconds). |

@@ -1136,8 +1136,9 @@ public class ShopDesignsTests(DatabasesFixture databases)
 
         // 21 Dec 2026: trays lie flat on a base's top, like props; standing there or on a base the unit does not have is refused.
         var onBase = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}",
-            WithCounter(counter with { Trays = [.. counter.Trays!, From(earring, 0, 1, 0m) with { OnBase = 1 }] }));
+            WithCounter(counter with { Trays = [.. counter.Trays!, From(earring, 0, 1, 0m) with { OnBase = 1, FromLeftMm = 0, FromFrontMm = 10 }] }));
         Assert.Equal([0, 1], onBase.FreeUnits[0].Trays!.Select(t => t.OnBase));
+        Assert.Equal((int?)10, onBase.FreeUnits[0].Trays![1].FromFrontMm); // task F.14: placed front to back
         created = onBase;
         counter = ToSave(created.FreeUnits[0]);
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
@@ -1152,6 +1153,9 @@ public class ShopDesignsTests(DatabasesFixture databases)
             WithCounter(counter with { Trays = [counter.Trays![0] with { Standing = true }] })), "freeUnits[0].trays[0].standing");
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
             WithCounter(counter with { Trays = [counter.Trays![1] with { Standing = true }] })), "freeUnits[0].trays[0].standing");
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
+            Save(created) with { Walls = [Save(created).Walls[0] with { Units = [ToSave(created.Walls[0].Units[0]) with { Trays = [ToSave(created.Walls[0].Units[0]).Trays![0] with { FromFrontMm = 10 }] }] }, .. Save(created).Walls.Skip(1)] }),
+            "walls[0].units[0].trays[0].fromFrontMm"); // task F.14: a standing tray stays against the back
         var dikko = Unit(options.UnitTypes.Single(t => t.Name == "Dikko board"), "W2", 1490, 0) with { FromLeftMm = 2000, RailGapMm = 50, Trays = [From(earring, 1, 1, 0m)] };
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"),
             Save(created) with { Walls = [Save(created).Walls[0] with { Units = [ToSave(created.Walls[0].Units[0]), dikko] }, .. Save(created).Walls.Skip(1)] }), "walls[0].units[1].trays[0].shelf");
@@ -1165,7 +1169,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
 
         // A new revision copies them; the quotation lists one line per tray kind (pads priced in the tray).
         var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{created.Id}/new-revision", new ShopDesignActionRequest(created.Version));
-        Assert.Equal(created.FreeUnits[0].Trays!.Select(t => (t.Shelf, t.Count, t.Rate, t.OnBase)), revB.FreeUnits[0].Trays!.Select(t => (t.Shelf, t.Count, t.Rate, t.OnBase)));
+        Assert.Equal(created.FreeUnits[0].Trays!.Select(t => (t.Shelf, t.Count, t.Rate, t.OnBase, t.FromFrontMm)), revB.FreeUnits[0].Trays!.Select(t => (t.Shelf, t.Count, t.Rate, t.OnBase, t.FromFrontMm)));
         Assert.Equal([(true, (int?)100)], revB.Walls[0].Units[0].Trays!.Select(t => (t.Standing, t.FromLeftMm)));
         var quote = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/from-design/{revB.Id}", new { });
         var trayLines = quote.Lines.Where(l => l.Description.StartsWith("Tray:", StringComparison.Ordinal)).ToList(); // a standing tray counts the same

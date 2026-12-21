@@ -765,18 +765,26 @@ public static class DesignLayout
     /// <summary>
     /// Task E.9 + 21 Dec 2026 (trays.ts trayPlaces): where each tray of a group stands on its level (centre x, z) and how tall it
     /// is drawn. Flat trays are laid out like Auto props; standing ones in one line against the back. With From left the group
-    /// is packed side by side from there.
+    /// is packed side by side from there; with From front (task F.14) its rows are packed going back from there.
     /// </summary>
-    public static IReadOnlyList<(int X, int Z, int HeightMm)> TrayPlaces(Level level, int widthMm, int depthMm, int heightMm, bool standing, int? fromLeftMm, int count)
+    public static IReadOnlyList<(int X, int Z, int HeightMm)> TrayPlaces(Level level, int widthMm, int depthMm, int heightMm, bool standing, int? fromLeftMm, int count, int? fromFrontMm = null)
     {
         ArgumentNullException.ThrowIfNull(level);
         var (d, h) = standing ? StandingSize(depthMm, heightMm) : (depthMm, heightMm);
         var area = standing ? level with { Hang = true, Arm2 = null } : level;
+        var across = Math.Max(1, Math.Min(count, (int)Math.Floor((level.X1 - level.X0) / widthMm)));
         if (fromLeftMm is { } from)
         {
             var x0 = level.X0 + from;
-            var across = Math.Max(1, Math.Min(count, (int)Math.Floor((level.X1 - x0) / widthMm)));
+            across = Math.Max(1, Math.Min(count, (int)Math.Floor((level.X1 - x0) / widthMm)));
             area = area with { X0 = x0, X1 = x0 + (across * widthMm), Arm2 = null };
+        }
+
+        if (fromFrontMm is { } front && !standing)
+        {
+            // Task F.14: rows packed going back from From front.
+            var z1 = level.Z1 - front;
+            area = area with { Z1 = z1, Z0 = z1 - ((int)Math.Ceiling(count / (double)across) * d), Arm2 = null };
         }
 
         return [.. Arrange(area, widthMm, d, count).Select(q => (q.X, q.Z, h))];

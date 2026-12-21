@@ -12,7 +12,8 @@ import { formatLength, formatSize, useLengthUnit } from '../../../shared/length/
 import { LengthField, LengthInput } from '../../../shared/length/LengthField'
 import { toNumber, type SiteDesignValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
-import { fitWarnings, unitChoices, levelKey, levelLabel, levelsOf, maxFit, propName, suggestedCount, type Level, type UnitPath } from './props'
+import { boxOf, fitWarnings, unitChoices, levelKey, levelLabel, levelsOf, maxFit, piecesOf, placeOf, placeProps, propName, shiftPieces, suggestedCount, type Level, type PiecePosition, type UnitPath } from './props'
+import { PlaceControls } from './PlaceControls'
 import styles from '../SiteDesigns.module.css'
 
 /**
@@ -21,13 +22,15 @@ import styles from '../SiteDesigns.module.css'
  * else the most that fit. Each level's props can be counted, recoloured, swapped or removed; single pieces are moved,
  * swapped or removed on the elevation.
  */
-export function PropsPanel({ form, unitTypes, library, unit, onUnit }: {
+export function PropsPanel({ form, unitTypes, library, unit, onUnit, check }: {
   form: UseFormReturn<SiteDesignValues>
   unitTypes: UnitTypeOption[]
   library: Library
   /** The unit picked (shared with the elevation, which shows its wall). */
   unit: UnitPath | null
   onUnit: (path: UnitPath) => void
+  /** Task F.14: the stick-out guard, run after each nudge. */
+  check: () => boolean
 }) {
   const values = useWatch({ control: form.control }) as SiteDesignValues
   const choices = unitChoices(values)
@@ -43,15 +46,15 @@ export function PropsPanel({ form, unitTypes, library, unit, onUnit }: {
         </Select>
       </Field>
       <BasesPanel key={`b${picked!.path}`} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} />
-      <TraysPanel key={`t${picked!.path}`} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} />
+      <TraysPanel key={`t${picked!.path}`} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} check={check} />
       {library.props.length === 0
         ? <p className={styles.meta}>The prop library is empty. The Owner adds props in Design library → Props.</p>
-        : <UnitProps key={picked!.path} form={form} path={picked!.path} unitTypes={unitTypes} library={library} />}
+        : <UnitProps key={picked!.path} form={form} path={picked!.path} unitTypes={unitTypes} library={library} check={check} />}
     </div>
   )
 }
 
-function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<SiteDesignValues>; path: UnitPath; unitTypes: UnitTypeOption[]; library: Library }) {
+function UnitProps({ form, path, unitTypes, library, check }: { form: UseFormReturn<SiteDesignValues>; path: UnitPath; unitTypes: UnitTypeOption[]; library: Library; check: () => boolean }) {
   const lengthUnit = useLengthUnit()
   const p = path as `freeUnits.${number}`
   const placements = useFieldArray({ control: form.control, name: `${p}.placements`, keyName: 'key' })
@@ -95,7 +98,7 @@ function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<Sit
 
   const row = (k: number) => (
     <PlacementRow key={placements.fields[k]?.key ?? k} form={form} path={`${p}.placements.${k}`} library={library} levels={levels}
-      error={errors?.[k] ? 'Check these props.' : null} onRemove={() => placements.remove(k)} />
+      error={errors?.[k] ? 'Check these props.' : null} onRemove={() => placements.remove(k)} check={check} />
   )
 
   return (
@@ -172,13 +175,14 @@ function FillRow({ level, props, onFill }: { level: Level; props: DesignProp[]; 
 }
 
 /** One group of props on a level: count (or "moved by hand"), colours, swap and remove, with its warnings. */
-function PlacementRow({ form, path, library, levels, error, onRemove }: {
+function PlacementRow({ form, path, library, levels, error, onRemove, check }: {
   form: UseFormReturn<SiteDesignValues>
   path: `freeUnits.${number}.placements.${number}`
   library: Library
   levels: Level[]
   error: string | null
   onRemove: () => void
+  check: () => boolean
 }) {
   const lengthUnit = useLengthUnit()
   const pl = useWatch({ control: form.control, name: path })
@@ -189,6 +193,10 @@ function PlacementRow({ form, path, library, levels, error, onRemove }: {
   const warnings = fitWarnings(placement, levels, prop)
   const level = levels.find((l) => levelKey(l) === levelKey(pl))
   const swapTo = library.props.filter((x) => x.isActive || x.id === pl.propId)
+  // Task F.14: Place and nudge on a flat level (not a Dikko row, not an L counter's two arms); props then stand where placed.
+  const placeable = !!level && !level.arm2 && !level.hang && !!prop?.lengthMm && !!prop.widthMm
+  const pieces = () => piecesOf(form.getValues(path), levels, prop)
+  const setPositions = (positions: PiecePosition[] | null) => form.setValue(`${path}.positions`, positions, { shouldDirty: true })
   return (
     <li className={styles.unitRow}>
       <span className={styles.unitSummary}>
@@ -201,7 +209,7 @@ function PlacementRow({ form, path, library, levels, error, onRemove }: {
         ? (
           <span className={styles.addUnit}>
             <span className={styles.meta}>{pl.positions.length} placed by hand</span>
-            <Button variant="ghost" size="sm" icon={<LayoutGrid />} onClick={() => form.setValue(`${path}.positions`, null, { shouldDirty: true })}>Arrange evenly</Button>
+            {!placeable && <Button variant="ghost" size="sm" icon={<LayoutGrid />} onClick={() => setPositions(null)}>Arrange evenly</Button>}
           </span>
         )
         : (
@@ -224,6 +232,12 @@ function PlacementRow({ form, path, library, levels, error, onRemove }: {
           <LengthField form={form} name={`${path}.marginRightMm`} label="Right margin" hint="Blank = even" />
           <LengthField form={form} name={`${path}.gapMm`} label="Between props" hint="Blank = even" />
         </div>
+      )}
+      {placeable && (
+        <PlaceControls name={name} frontBack check={check}
+          place={placeOf(level, boxOf(piecesOf(placement, levels, prop), prop.lengthMm!, prop.widthMm!), !pl.positions)}
+          onPlace={(to) => setPositions(placeProps(level, pieces(), prop, to))}
+          onNudge={(dx, dz) => setPositions(shiftPieces(pieces(), dx, dz))} />
       )}
       <div className={styles.propColours}>
         <ColourField form={form} name={`${path}.bodyColourId` as FieldPath<SiteDesignValues>} label="Body" surface="Prop" part="propBody" library={library} />

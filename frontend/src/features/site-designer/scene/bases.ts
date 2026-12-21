@@ -181,11 +181,11 @@ export const propsRenumbered = (placements: Placement[], to: (no: number) => num
   })
 
 /** 21 Dec 2026: trays after the bases were renumbered, like propsRenumbered: trays on a gone base go back to the deck, spread. */
-export const traysRenumbered = <T extends { onBase?: number; fromLeftMm?: number | null }>(trays: T[], to: (no: number) => number): T[] =>
+export const traysRenumbered = <T extends { onBase?: number; fromLeftMm?: number | null; fromFrontMm?: number | null }>(trays: T[], to: (no: number) => number): T[] =>
   trays.map((t) => {
     if (!t.onBase) return t
     const no = to(t.onBase)
-    return no ? (no === t.onBase ? t : { ...t, onBase: no }) : { ...t, onBase: 0, fromLeftMm: null }
+    return no ? (no === t.onBase ? t : { ...t, onBase: no }) : { ...t, onBase: 0, fromLeftMm: null, fromFrontMm: null }
   })
 
 /** A tier's outline seen from above, centred (y to the front): rounded corners are 15% of the shorter side. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { unitParts, type SceneUnitShape } from '../scene/geometry'
-import { arrange, countProps, evenRows, fitWarnings, levelAt, levelsOf, maxFit, movePiece, piecesOf, removePiece, riseAt, suggestedCount, swapPiece, withoutPiece, type Placement } from './props'
+import { arrange, boxOf, countProps, placeOf, placeProps, shiftPieces, evenRows, fitWarnings, levelAt, levelsOf, maxFit, movePiece, piecesOf, removePiece, riseAt, suggestedCount, swapPiece, withoutPiece, type Placement } from './props'
 
 const showcase: SceneUnitShape = {
   widthMm: 1200, heightMm: 2100, depthMm: 600, baseHeightMm: 900, glassHeightMm: 900, shelfHeights: [450],
@@ -167,5 +167,20 @@ describe('Dikko board rows (task E.7, as DesignLayoutTests)', () => {
   it('uses the same spacing on a shelf and a deck', () => {
     const [deck] = levelsOf(showcase, 'Front')
     expect(arrange(deck!, bust, 2, { marginLeftMm: 0, marginRightMm: 0 }).map((q) => q.x)).toEqual([-482, 482])
+  })
+
+  it('places props Left, Centre or Right and nudges them (task F.14)', () => {
+    const riser = { shelf: 0, board: 0, onBase: 1, label: 'Base 1', x0: -400, x1: 0, z0: -150, z1: 150, y: 950, clear: 500 }
+    const pieces = arrange(riser, bust, 1)
+    const centred = placeProps(riser, pieces, bust, 'Centre')!
+    expect(centred).toEqual([{ x: -200, z: 0 }])
+    expect(placeOf(riser, boxOf(centred, 200, 120), false)).toBe('Centre')
+    expect(placeProps(riser, centred, bust, 'Left')).toEqual([{ x: -300, z: 0 }])
+    expect(placeProps(riser, centred, bust, 'Right')).toEqual([{ x: -100, z: 0 }])
+    expect(placeProps(riser, centred, bust, 'Spread')).toBeNull()
+    const moved = shiftPieces(centred, 10, -10)
+    expect(moved).toEqual([{ x: -190, z: -10 }])
+    expect(placeOf(riser, boxOf(moved, 200, 120), false)).toBeNull() // moved by hand
+    expect(fitWarnings(place({ onBase: 1, positions: shiftPieces(centred, 110, 0) }), [riser], bust)).toEqual(['Some props stand off Base 1.'])
   })
 })

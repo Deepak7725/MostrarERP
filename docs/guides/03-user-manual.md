@@ -1490,6 +1490,9 @@ Trays are the ring boxes and earring or pendant trays with their rows of pads. T
   - **On**: the deck, a shelf, or the top of a base or sub-base (**Base 1**, **Sub-base 2**, also a counter slab), like props. Trays on a base lie flat and must fit on its top.
   - **Lies**: **Flat** (as usual) or **Standing (against the back)**: the trays stand on their front edge against the back panel, leaning back 15°, like the trays in a showcase. Standing is offered only in units with a back panel (showcases, wall units, niche rows), not on a counter and not on a base.
   - **From left**: mm from the left end of the level. Blank spreads the trays across the level; a number packs them side by side from there, so other trays, bases or props can use the rest.
+  - **From front**: mm from the front edge of the level (or base top) to the front of the trays. Blank = in the middle, front to back. Not for standing trays (they stay against the back).
+  - **Place**: one tap puts the group **Left**, in the **Centre** (the middle of the level or base top, across and front to back), on the **Right**, or **Spread** across the level as before. It fills in From left and From front for you. When you have moved the group with the arrows, Place shows *Moved by hand*.
+  - **Move** ◀ ▶ ▲ ▼: moves the group **10 mm** a tap; **hold** an arrow to keep moving (made for tablets). ▲ moves it towards the back, ▼ towards the front. Each step is checked like everything else: a step that would stick out of the level or base top, or land on another tray, base or prop, is refused with an alert and the moving stops. Standing trays have ◀ ▶ only.
   - **Trays**: how many. **Fill** types the most that fit on that level.
   - **Price of one (₹)**: starts at the tray type's price, pads included.
   - **Pads** (ring slots, earring pads, pendant pads), **Rows** and **Columns**.
@@ -1501,9 +1504,23 @@ Trays are the ring boxes and earring or pendant trays with their rows of pads. T
 - Trays need a **flat deck**, a shelf or a base top. A Dikko board's rows take props only (its deck takes all three).
 - A standing tray is drawn standing in the 3D view, Walk, the wall front view and the printed sheets; it takes less depth but more height (a 350 × 250 × 40 mm tray stands about 255 mm tall). The 2D plan shows units only, as before. The quotation counts standing and flat trays the same.
 
+**Placing and moving a group by hand (Place and the arrows)**
+
+Counters have no front view to drag in, so every tray group, and every group of props on a flat level (deck, shelf or base top), has **Place** and **Move** on the Props tab:
+
+- **Place**: **Left**, **Centre**, **Right** or **Spread**. *Centre* puts three ring trays in the middle of Base 1, or a bust in the middle of its riser.
+- **Move** ◀ ▶ ▲ ▼: 10 mm a tap; hold to keep moving. ▲ = towards the back, ▼ = towards the front.
+- Props placed with Place or the arrows become *placed by hand* (their count is then fixed; **Spread** arranges them evenly again and gives the count back).
+- Every step is checked: *Not changed: it would stick out — C2: Sub-base 3 and the props on Base 2 overlap: move one* means that spot is taken (here a sub-base sits in the middle of Base 2, so the props cannot be centred there).
+- Not on a Dikko board's rows or an L counter's two arms (those keep the even layout and the Elevation view).
+
+![Place and Move on a tray group on Base 4 (desktop)](images/design-tray-place-desktop.jpg)
+
+![Place and Move on a prop group on a base top, on a phone (dark mode)](images/design-prop-place-phone.jpg)
+
 **Mixing bases, trays and props**
 
-Real counters mix them: a deck with ring trays on the left, a base with a bust in the middle and props on the right. Every unit (counters, showcases, niches, Dikko decks) can hold them together. The Props tab keeps them apart for you: Fill uses the widest free stretch on the level, a new base or tray takes the first free gap, and **From left** moves one by hand. If two of them would sit on the same spot, the change is refused, for example *Base 1 and Trays 1 overlap: move one (From left, the margins or the elevation).* In a niche unit, a tray or base must fit inside one opening.
+Real counters mix them: a deck with ring trays on the left, a base with a bust in the middle and props on the right. Every unit (counters, showcases, niches, Dikko decks) can hold them together. The Props tab keeps them apart for you: Fill uses the widest free stretch on the level, a new base or tray takes the first free gap, and **From left**, **Place** and the **Move** arrows move one by hand. If two of them would sit on the same spot, the change is refused, for example *Base 1 and Trays 1 overlap: move one (From left, the margins or the elevation).* In a niche unit, a tray or base must fit inside one opening.
 
 ![Lies (Flat or Standing) and From left on a tray group, on a phone (dark mode)](images/design-mix-standing-phone.jpg)
 

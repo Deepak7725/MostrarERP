@@ -1566,6 +1566,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<int>("DepthMm")
                         .HasColumnType("int");
 
+                    b.Property<int?>("FromFrontMm")
+                        .HasColumnType("int");
+
                     b.Property<int?>("FromLeftMm")
                         .HasColumnType("int");
 

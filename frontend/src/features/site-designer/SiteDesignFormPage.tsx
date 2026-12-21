@@ -364,7 +364,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
                     editing={editingUnit} onEditing={setEditingUnit} onActiveWall={setActiveWall} />
                 </TabsContent>
                 <TabsContent value="props" className={styles.formCards}>
-                  <PropsPanel form={form} unitTypes={options.unitTypes} library={library} unit={propUnit} onUnit={setPropUnit} />
+                  <PropsPanel form={form} unitTypes={options.unitTypes} library={library} unit={propUnit} onUnit={setPropUnit} check={keepsInside} />
                   <PropCount placements={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.placements)} library={library} themeId={scene.themeId}
                     bases={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.bases ?? [])}
                     trays={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.trays ?? [])} />

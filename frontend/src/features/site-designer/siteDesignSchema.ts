@@ -92,6 +92,8 @@ const traySchema = z.object({
   /** 21 Dec 2026: standing against the back panel; packed from From left (null = spread across the level). */
   standing: z.boolean(),
   fromLeftMm: z.number({ error: 'Enter the mm from the left end, or leave it blank.' }).int({ error: 'Whole mm only.' }).min(0, { error: 'Enter 0 or more.' }).nullable().optional(),
+  /** Task F.14: packed going back from the front edge (null = the middle). */
+  fromFrontMm: z.number({ error: 'Enter the mm from the front edge, or leave it blank.' }).int({ error: 'Whole mm only.' }).min(0, { error: 'Enter 0 or more.' }).nullable().optional(),
 }).refine((t) => !(t.standing && t.onBase > 0), { path: ['standing'], error: FLAT_ON_BASE })
 
 const unitSchema = z
@@ -281,7 +283,7 @@ export function fillBlanks(unit: UnitValues, type: UnitTypeOption | undefined): 
 }
 
 const unitValues = (u: ShopUnit): UnitValues => ({ ...u, code: u.code ?? '', shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, bases: (u.bases ?? []).map((b) => ({ ...b, baseTypeId: b.baseTypeId ?? null, rate: b.rate ?? 0 })),
-  trays: (u.trays ?? []).map((t) => ({ ...t, trayTypeId: t.trayTypeId ?? null, rate: t.rate ?? 0, standing: t.standing ?? false, fromLeftMm: t.fromLeftMm ?? null, onBase: t.onBase ?? 0 })) })
+  trays: (u.trays ?? []).map((t) => ({ ...t, trayTypeId: t.trayTypeId ?? null, rate: t.rate ?? 0, standing: t.standing ?? false, fromLeftMm: t.fromLeftMm ?? null, fromFrontMm: t.fromFrontMm ?? null, onBase: t.onBase ?? 0 })) })
 
 const unitInput = ({ onWall, ...u }: UnitValues, free = false): ShopUnitInput => ({
   ...u,

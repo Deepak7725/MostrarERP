@@ -1218,6 +1218,9 @@ public class ShopTray : CompanyEntity
     /// <summary>21 Dec 2026: mm from the level's left end to the group's left edge (packed side by side); null = spread across the level.</summary>
     public int? FromLeftMm { get; private set; }
 
+    /// <summary>Task F.14: mm from the level's front edge to the group's front edge (rows packed going back); null = the middle, as before. Flat trays only.</summary>
+    public int? FromFrontMm { get; private set; }
+
     private ShopTray()
     {
     }
@@ -1256,7 +1259,7 @@ public class ShopTray : CompanyEntity
         (TrayTypeId, Rate) = (trayTypeId, rate);
     }
 
-    public void SetPlace(bool standing, int? fromLeftMm)
+    public void SetPlace(bool standing, int? fromLeftMm, int? fromFrontMm = null)
     {
         if (standing && OnBase > 0)
         {
@@ -1268,7 +1271,12 @@ public class ShopTray : CompanyEntity
             throw new ArgumentException("Enter the mm from the left end.", nameof(fromLeftMm));
         }
 
-        (Standing, FromLeftMm) = (standing, fromLeftMm);
+        if (fromFrontMm is < 0 or > DesignRules.MaxMm || (standing && fromFrontMm is not null))
+        {
+            throw new ArgumentException(standing ? "Standing trays stand against the back: leave From front blank." : "Enter the mm from the front edge.", nameof(fromFrontMm));
+        }
+
+        (Standing, FromLeftMm, FromFrontMm) = (standing, fromLeftMm, fromFrontMm);
     }
 
     public ShopTray CopyTo(long shopUnitId)
@@ -1276,7 +1284,7 @@ public class ShopTray : CompanyEntity
         var copy = new ShopTray(shopUnitId);
         copy.Set(SortOrder, Shelf, Count, PadType, WidthMm, DepthMm, HeightMm, Rows, Columns, OnBase, ColourId, PadColourId);
         copy.SetPrice(TrayTypeId, Rate);
-        copy.SetPlace(Standing, FromLeftMm);
+        copy.SetPlace(Standing, FromLeftMm, FromFrontMm);
         return copy;
     }
 }

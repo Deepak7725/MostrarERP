@@ -72,12 +72,12 @@ public sealed record SaveShopBaseRequest(
 /// </summary>
 public sealed record ShopTrayDto(
     long Id, int Shelf, int Count, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns,
-    long? ColourId, long? PadColourId, long? TrayTypeId, decimal Rate, bool Standing = false, int? FromLeftMm = null, int OnBase = 0);
+    long? ColourId, long? PadColourId, long? TrayTypeId, decimal Rate, bool Standing = false, int? FromLeftMm = null, int OnBase = 0, int? FromFrontMm = null);
 
 /// <summary><see cref="Id"/> null = a new group of trays.</summary>
 public sealed record SaveShopTrayRequest(
     long? Id, int Shelf, int Count, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns,
-    long? ColourId = null, long? PadColourId = null, long? TrayTypeId = null, decimal Rate = 0m, bool Standing = false, int? FromLeftMm = null, int OnBase = 0);
+    long? ColourId = null, long? PadColourId = null, long? TrayTypeId = null, decimal Rate = 0m, bool Standing = false, int? FromLeftMm = null, int OnBase = 0, int? FromFrontMm = null);
 
 /// <summary>A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front.</summary>
 public sealed record PiecePositionDto(int X, int Z);

@@ -1566,6 +1566,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("DepthMm")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("FromFrontMm")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("FromLeftMm")
                         .HasColumnType("integer");
 

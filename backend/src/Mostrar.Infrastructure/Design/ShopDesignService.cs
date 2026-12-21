@@ -563,6 +563,11 @@ internal sealed class ShopDesignService(
                 throw new InputValidationException($"{at}.standing", ShopTray.NeedsBackPanel);
             }
 
+            if (t.Standing && t.FromFrontMm is not null)
+            {
+                throw new InputValidationException($"{at}.fromFrontMm", "Standing trays stand against the back: leave From front blank."); // task F.14
+            }
+
             var item = t.Id is { } trayId
                 ? mine.FirstOrDefault(x => x.Id == trayId) ?? throw new InputValidationException(at, "These trays are no longer on the design. Reload and try again.")
                 : db.ShopTrays.Add(new ShopTray(unit.Id)).Entity;
@@ -576,7 +581,7 @@ internal sealed class ShopDesignService(
             var order = i + 1;
             DomainRules.Apply(() => item.Set(order, t.Shelf, t.Count, Enum.Parse<PadType>(t.PadType), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.OnBase, colour, pads));
             DomainRules.Apply(() => item.SetPrice(t.TrayTypeId, t.Rate));
-            DomainRules.Apply(() => item.SetPlace(t.Standing, t.FromLeftMm));
+            DomainRules.Apply(() => item.SetPlace(t.Standing, t.FromLeftMm, t.FromFrontMm));
             kept.Add(item);
         }
 
@@ -653,7 +658,7 @@ internal sealed class ShopDesignService(
         [.. bases[u.Id].OrderBy(b => b.SortOrder).Select(b => new ShopBaseDto(
             b.Id, b.OnBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn.ToString(), b.BaseTypeId, b.Rate, b.FromLeftMm))],
         [.. trays[u.Id].OrderBy(t => t.SortOrder).Select(t => new ShopTrayDto(
-            t.Id, t.Shelf, t.Count, t.PadType.ToString(), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.ColourId, t.PadColourId, t.TrayTypeId, t.Rate, t.Standing, t.FromLeftMm, t.OnBase))]);
+            t.Id, t.Shelf, t.Count, t.PadType.ToString(), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.ColourId, t.PadColourId, t.TrayTypeId, t.Rate, t.Standing, t.FromLeftMm, t.OnBase, t.FromFrontMm))]);
 
     /// <summary>Theme, shop surfaces and wall thickness from the request (a blank thickness keeps the current one).</summary>
     private static void ApplyLook(ShopDesign design, SaveShopDesignRequest r, LookRules look)

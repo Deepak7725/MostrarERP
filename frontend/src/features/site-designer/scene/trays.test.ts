@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { countTrays, padText, trayBoxes, trayFill, trayNotAllowed, trayPlaces, trayWarnings, type SceneTray } from './trays'
+import { countTrays, nudgeTrays, padText, placeTrays, trayBoxes, trayFill, trayGroup, trayNotAllowed, trayPlaces, trayWarnings, type SceneTray } from './trays'
+import { placeOf } from '../props/props'
 import type { SceneUnitShape } from './geometry'
 
 // Mostrar's usual front counter (200 × 50 cm, 150 mm glass) and shelf showcase (shelves at 400 and 800 above the base).
@@ -61,6 +62,26 @@ describe('trays', () => {
     expect(trayWarnings(u, 'Box', [ring(3, { onBase: 1 })])).toEqual(['Trays 1: does not fit: 3 on Base 1, room for 2.'])
     expect(trayWarnings(u, 'Box', [ring(1, { onBase: 1, standing: true })])).toEqual(['Trays 1: Trays on a base lie flat: choose Flat.'])
     expect(trayWarnings(u, 'Box', [ring(1, { onBase: 2 })])).toEqual(['Trays 1: Base 2 is not on this unit any more.'])
+  })
+
+  it('centres and nudges a group on a base top (task F.14)', () => {
+    const u = { ...counter, bases: [{ onBase: 0, shape: 'Rectangle' as const, widthMm: 800, depthMm: 400, heightMm: 50, tiers: 1, stepMm: 40, colourId: null, printBackdropId: null, printOn: 'None' as const, fromLeftMm: 0 }] }
+    const one = ring(1, { onBase: 1 })
+    expect(placeTrays(u, 'Box', one, 'Centre')).toEqual({ fromLeftMm: 225, fromFrontMm: 75 }) // (800 − 350) / 2, (400 − 250) / 2
+    const centred = { ...one, ...placeTrays(u, 'Box', one, 'Centre') }
+    const g = trayGroup(u, 'Box', centred)!
+    expect(g.box.x0 + g.box.x1).toBe(g.level.x0 + g.level.x1)
+    expect(g.box.z0 + g.box.z1).toBe(g.level.z0 + g.level.z1)
+    expect(placeOf(g.level, g.box, false)).toBe('Centre')
+    expect(placeTrays(u, 'Box', one, 'Right')).toEqual({ fromLeftMm: 450, fromFrontMm: null })
+    expect(placeTrays(u, 'Box', centred, 'Spread')).toEqual({ fromLeftMm: null, fromFrontMm: null })
+    // ▶ 10 mm and ▼ 10 mm (to the front); never past the left or front edge.
+    expect(nudgeTrays(u, 'Box', centred, 10, 10)).toEqual({ fromLeftMm: 235, fromFrontMm: 65 })
+    expect(nudgeTrays(u, 'Box', { ...centred, fromLeftMm: 0, fromFrontMm: 0 }, -10, 10)).toEqual({ fromLeftMm: 0, fromFrontMm: 0 })
+    // Pushed off the back of the base: the fit check refuses it.
+    expect(trayWarnings(u, 'Box', [{ ...centred, fromFrontMm: 160 }])).toEqual(['Trays 1: does not fit: 1 on Base 1, room for 0.'])
+    // Standing trays stay against the back.
+    expect(placeTrays(showcase, 'Front', ring(1, { standing: true }), 'Centre').fromFrontMm).toBeNull()
   })
 
   it('packs a group from From left', () => {

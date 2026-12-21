@@ -271,6 +271,48 @@ export function piecesOf(p: Placement, levels: Level[], prop: PropSize | undefin
   return p.positions ?? (prop ? arrange(level, prop, p.quantity, level.arm2 ? undefined : p) : [])
 }
 
+/** Task F.14: an outer box seen from above, mm in the unit frame. */
+export interface Box {
+  x0: number
+  x1: number
+  z0: number
+  z1: number
+}
+
+/** Task F.14: where a group goes on its level: packed to a side or the middle, or spread across (as before). */
+export const PLACES = ['Left', 'Centre', 'Right', 'Spread'] as const
+export type Place = (typeof PLACES)[number]
+
+/** The box round pieces of one size (length across, width front to back); null when there are none. */
+export function boxOf(pieces: PiecePosition[], lengthMm: number, widthMm: number): Box | null {
+  if (!pieces.length) return null
+  const [xs, zs] = [pieces.map((q) => q.x), pieces.map((q) => q.z)]
+  return { x0: Math.min(...xs) - lengthMm / 2, x1: Math.max(...xs) + lengthMm / 2, z0: Math.min(...zs) - widthMm / 2, z1: Math.max(...zs) + widthMm / 2 }
+}
+
+/** Task F.14: the Place a group is at now (within 1 mm); null = moved by hand. Spread when it is spread (nothing typed). */
+export function placeOf(level: Box, box: Box | null, spread: boolean): Place | null {
+  if (spread) return 'Spread'
+  if (!box) return null
+  const near = (a: number, b: number) => Math.abs(a - b) <= 1
+  if (near(box.x0 + box.x1, level.x0 + level.x1) && near(box.z0 + box.z1, level.z0 + level.z1)) return 'Centre'
+  return near(box.x0, level.x0) ? 'Left' : near(box.x1, level.x1) ? 'Right' : null
+}
+
+/** Task F.14: the pieces moved by dx (to the right) and dz (to the front), mm. */
+export const shiftPieces = (pieces: PiecePosition[], dx: number, dz: number) => pieces.map((q) => ({ x: Math.round(q.x + dx), z: Math.round(q.z + dz) }))
+
+/**
+ * Task F.14: props placed Left, Right or Centre (Centre also in the middle front to back) keep their even arrangement, moved as
+ * one block, and become placed by hand; Spread (null) arranges them evenly again.
+ */
+export function placeProps(level: Level, pieces: PiecePosition[], prop: PropSize, place: Place): PiecePosition[] | null {
+  const box = boxOf(pieces, prop.lengthMm ?? 0, prop.widthMm ?? 0)
+  if (place === 'Spread' || !box) return null
+  const dx = place === 'Left' ? level.x0 - box.x0 : place === 'Right' ? level.x1 - box.x1 : (level.x0 + level.x1 - box.x0 - box.x1) / 2
+  return shiftPieces(pieces, dx, place === 'Centre' ? (level.z0 + level.z1 - box.z0 - box.z1) / 2 : 0)
+}
+
 /** Warnings for one placement: its level is gone, the prop is too tall, there are more than fit, or a piece stands off the level. */
 export function fitWarnings(p: Placement, levels: Level[], prop: PropSize | undefined): string[] {
   const level = levels.find((l) => levelKey(l) === levelKey(p))

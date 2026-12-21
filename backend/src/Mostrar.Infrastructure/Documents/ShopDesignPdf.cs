@@ -601,7 +601,7 @@ internal static partial class ShopDesignPdf
             // group with From left is packed from there; trays may lie on a base's top.
             var trayLevels = Levels(shape, glass, bases);
             var trays = (u.Trays ?? []).SelectMany(t => trayLevels.FirstOrDefault(l => l.Matches(t.Shelf, 0, t.OnBase)) is { } level
-                    ? TrayPlaces(level, t.WidthMm, t.DepthMm, t.HeightMm, t.Standing, t.FromLeftMm, t.Count).Select(q => (q.X, q.Z, level.Y, q.HeightMm, Tray: t))
+                    ? TrayPlaces(level, t.WidthMm, t.DepthMm, t.HeightMm, t.Standing, t.FromLeftMm, t.Count, t.FromFrontMm).Select(q => (q.X, q.Z, level.Y, q.HeightMm, Tray: t))
                     : []).OrderBy(q => q.Z).ToList();
             foreach (var (x, _, ly, th, t) in trays)
             {

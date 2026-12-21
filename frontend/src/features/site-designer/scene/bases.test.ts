@@ -92,7 +92,7 @@ describe('countBases (task E.8b)', () => {
       const after = propsRenumbered([prop(1, 5), prop(4, 5), prop(0, 5)], to)
       expect(after.map((p) => [p.onBase, p.positions])).toEqual([[0, null], [2, [{ x: 5, z: 0 }]], [0, [{ x: 5, z: 0 }]]])
       // 21 Dec 2026: trays on a base follow it the same way (back to the deck, spread, when it goes).
-      expect(traysRenumbered([{ onBase: 1, fromLeftMm: 10 }, { onBase: 4, fromLeftMm: 10 }], to)).toEqual([{ onBase: 0, fromLeftMm: null }, { onBase: 2, fromLeftMm: 10 }])
+      expect(traysRenumbered([{ onBase: 1, fromLeftMm: 10 }, { onBase: 4, fromLeftMm: 10 }], to)).toEqual([{ onBase: 0, fromLeftMm: null, fromFrontMm: null }, { onBase: 2, fromLeftMm: 10 }])
     })
 
     it('warns when a moved base runs past the deck or onto another base', () => {
