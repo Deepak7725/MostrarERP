@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
-import { LayoutGrid, Plus, Trash2 } from 'lucide-react'
+import { Copy, LayoutGrid, Plus, Trash2 } from 'lucide-react'
 import { Button, Field, NumberInput, Select } from '../../../shared/ui'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import { ColourField } from '../LookFields'
@@ -14,6 +14,8 @@ import { toNumber, type SiteDesignValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { boxOf, fitWarnings, unitChoices, levelKey, levelLabel, levelsOf, maxFit, piecesOf, placeOf, placeProps, propName, shiftPieces, suggestedCount, type Level, type PiecePosition, type UnitPath } from './props'
 import { PlaceControls } from './PlaceControls'
+import { SamePropsDialog } from './SamePropsDialog'
+import { unitAt } from './copyProps'
 import styles from '../SiteDesigns.module.css'
 
 /**
@@ -35,6 +37,7 @@ export function PropsPanel({ form, unitTypes, library, unit, onUnit, check }: {
   const values = useWatch({ control: form.control }) as SiteDesignValues
   const choices = unitChoices(values)
   const picked = choices.find((c) => c.path === unit) ?? choices[0]
+  const [copying, setCopying] = useState(false)
 
   if (choices.length === 0) return <p className={styles.meta}>Add units first (Units tab); then fill them with props here.</p>
 
@@ -45,6 +48,12 @@ export function PropsPanel({ form, unitTypes, library, unit, onUnit, check }: {
           {choices.map((c) => <option key={c.path} value={c.path}>{c.label}</option>)}
         </Select>
       </Field>
+      {/* Task F.17: copy this unit's props to other units in one go. */}
+      {choices.length > 1 && library.props.length > 0 && (
+        <Button variant="secondary" size="sm" icon={<Copy />} disabled={!unitAt(values, picked!.path)?.placements?.length}
+          onClick={() => setCopying(true)}>Same props on…</Button>
+      )}
+      {copying && <SamePropsDialog form={form} from={picked!.path} unitTypes={unitTypes} library={library} onClose={() => setCopying(false)} />}
       <BasesPanel key={`b${picked!.path}`} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} />
       <TraysPanel key={`t${picked!.path}`} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} check={check} />
       {library.props.length === 0
