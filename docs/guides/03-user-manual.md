@@ -1434,7 +1434,7 @@ Open **Edit design** and the **Props** tab (beside *Units*). Props are what Most
 
 - **Tap a unit in 3D** (the 3D view beside the editor): a quick tap on a showcase or counter opens the **Props** tab with that unit picked, and draws a **gold box** round it. Tap **Look at this unit** (the last button under the 3D view) to turn and zoom to it: a wall unit from its front, a counter from the side you are looking from. Dragging still turns the camera, and dragging a tray or prop still moves it; only a tap picks.
 
-  ![A tap on W18 in 3D picks it on the Props tab, outlined in gold](images/props-tap-unit-3d.jpg)
+  ![A tap on W15 in 3D picks it on the Props tab, outlined in gold](images/props-tap-unit-3d.jpg)
 
   ![Look at this unit on a phone (dark): counter C5 framed](images/props-look-at-unit-phone.jpg)
 - Pick the **Unit** at the top (or tap it in 3D, above). Its **levels** are listed from the bottom: the **Deck** (the top of the base), each **Shelf** and each **Board**, with the space each one has (width × depth and the height free above it).

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { Bounds, CameraControls, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei'
-import { AdditiveBlending, BackSide, BoxGeometry, EdgesGeometry, LineBasicMaterial, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, MeshStandardMaterial, NearestFilter, Path, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
+import { Bounds, CameraControls, Edges, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei'
+import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, MeshStandardMaterial, NearestFilter, Path, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
 import type { GlassStyle } from '../../design-library/designLibraryApi'
 import { Focus, House, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
@@ -59,9 +59,8 @@ const TURN = Math.PI / 8
 
 /** One shared 1 m cube, scaled per box. */
 const CUBE = new BoxGeometry(1, 1, 1)
-/** Task F.18: the picked unit's outline (the cube's edges), drawn over everything so glass and units in front never hide it. */
-const EDGES = new EdgesGeometry(CUBE)
-const OUTLINE = new LineBasicMaterial({ color: new Color('#C9A24A'), depthTest: false, transparent: true })
+/** Task F.18: the picked unit's outline, in screen px (plain WebGL lines are always 1 px: too thin on a tablet). */
+const OUTLINE_PX = 4
 const noRaycast = () => undefined
 /** Task D.14: one shared mirror (a shiny silver that picks up the room's light, not a true reflection) and one warm-white light strip. */
 const MIRROR = new MeshStandardMaterial({ color: new Color('#F2F5F7'), metalness: 1, roughness: 0.02 })
@@ -334,7 +333,7 @@ function unitAt(shop: SceneShop, points: Point[], path: UnitPath) {
 /** Task F.18: a gold box round the picked unit, 20 mm clear of it; never in the way of a tap or a drag. */
 function PickedOutline({ unit, at }: { unit: SceneUnit; at: { x: number; z: number; rotationY: number } }) {
   return (
-    <lineSegments geometry={EDGES} material={OUTLINE} raycast={noRaycast} renderOrder={2} rotation={[0, at.rotationY, 0]}
+    <Edges geometry={CUBE} lineWidth={OUTLINE_PX} color="#C9A24A" depthTest={false} transparent raycast={noRaycast} renderOrder={2} rotation={[0, at.rotationY, 0]}
       position={[at.x, ((unit.fromFloorMm ?? 0) + unit.heightMm / 2) * M, at.z]} scale={[(unit.widthMm + 40) * M, (unit.heightMm + 40) * M, (unit.depthMm + 40) * M]} />
   )
 }
