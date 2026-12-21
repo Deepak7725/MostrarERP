@@ -1548,15 +1548,18 @@ Counters have no front view to drag in, so every tray group, and every group of 
 You can also move a group straight in the editor's **3D** view (the hand pointer shows what can be dragged):
 
 - **Press on a tray or a prop and slide your finger** (or hold the mouse button and move). The **whole group** moves together, 10 mm at a time, and stays on its own level (deck, shelf or base top). It never jumps to another level or unit.
-- Press **anywhere else** to turn the camera as before.
+- **On a tablet or phone you need not hit it exactly:** a press just beside a small prop or tray (within about 5 mm of it on the glass) grabs it too. The nearest one wins. With a mouse, point right on it.
+- Press **further away** to turn the camera as before.
 - Each 10 mm step is checked like the arrows. When the next spot would stick out or overlap, the group **stops at the last spot that fits** and can still slide the other way along what is in its way.
 - When you let go, one message says *Trays 1 moved* (or the prop's name), with *Stopped at the last spot that fits* when it was blocked. **Undo** puts the group back where it was.
 - Standing trays slide left and right only (they stay against the back).
-- Dragging works in the editor only: not in **Walk**, on the design page or on the customer's link. Small props (rings) are easier to move with the arrows on the Props tab.
+- Dragging works in the editor only: not in **Walk**, on the design page or on the customer's link. If two small props sit close together and the wrong one moves, tap **Undo** and press closer to the one you want, zoom in with **+**, or use the arrows on the Props tab.
 
 ![A tray group dragged on a counter in the 3D view, with its message and Undo (desktop, full screen)](images/design-3d-drag-desktop.jpg)
 
 ![A showcase's trays dragged on a phone (dark mode)](images/design-3d-drag-phone.jpg)
+
+![A press on the counter just below a tray still grabbed it: the tray moved and the camera stayed still](images/design-3d-near-grab.jpg)
 
 **Mixing bases, trays and props**
 

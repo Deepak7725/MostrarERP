@@ -51,6 +51,9 @@ export interface ShopSceneProps {
 type UnitPath = GroupHit['unit']
 /** Task F.18: a press that moves less than this (screen px) before it lifts is a tap, not a turn or a drag. */
 const TAP_PX = 6
+/** Task F.21: a finger or pen press this near (screen px, about 5 mm on an iPad) to a prop or tray grabs it; tune on a real tablet. */
+const FINGER_REACH_PX = 24
+const REACH_STEP_PX = 8
 
 /** Walls facing the camera are cut down to this height (mm). */
 const CUT_MM = 120
@@ -154,10 +157,11 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
           <Lightformer intensity={1} position={[0, 1, -5]} scale={[10, 2, 1]} />
           <Lightformer intensity={1} position={[-5, 1, 0]} rotation={[0, Math.PI / 2, 0]} scale={[10, 2, 1]} />
         </Environment>
-        <Floor shop={shop} look={look} material={material} />
         {walking && <Floor shop={shop} look={look} material={material} ceiling />}
-        <Walls shop={shop} look={look} material={material} cut={!walking} />
         <Grabbable drag={walking ? undefined : drag} controls={controls}>
+        {/* Inside, so a finger on the floor or a wall just beside a prop still grabs it (task F.21). */}
+        <Floor shop={shop} look={look} material={material} />
+        <Walls shop={shop} look={look} material={material} cut={!walking} />
         <group onClick={pickable ? tap : undefined}>
         {shop.walls.map((w, i) =>
           w.units.map((u, j) => {
@@ -265,18 +269,43 @@ const holdCamera = (c: CameraControls | null, hold: boolean) => void (c && (c.en
 function Grabbable({ drag, controls, children }: { drag?: GroupDrag; controls: RefObject<CameraControls | null>; children: ReactNode }) {
   const { camera, gl } = useThree()
   const dragging = useRef(false)
+  const pressed = useRef<Event | null>(null)
+  const root = useRef<Group>(null)
   if (!drag) return children
   const el = gl.domElement
-  const hitOf = (e: ThreeEvent<PointerEvent>) => {
-    const g = e.object.userData.grab as GroupHit | GroupHit[] | undefined // a tray's meshes: one group; a prop's: one per piece
-    const hit = Array.isArray(g) ? g[e.instanceId ?? -1] : g
+  const hitOf = (object: Object3D, instanceId?: number) => {
+    const g = object.userData.grab as GroupHit | GroupHit[] | undefined // a tray's meshes: one group; a prop's: one per piece
+    const hit = Array.isArray(g) ? g[instanceId ?? -1] : g
     return hit && drag.canDrag(hit) ? hit : null
   }
+  const firstHit = (list: { object: Object3D; instanceId?: number; point: Vector3 }[]) => {
+    for (const i of list) { const hit = hitOf(i.object, i.instanceId); if (hit) return { hit, point: i.point } }
+    return null
+  }
+  // Task F.21: a finger just beside a small prop or tray still grabs it: rays in rings round the press, nearest ring first.
+  const nearHit = (x: number, y: number) => {
+    const grabs: Object3D[] = []
+    root.current?.traverse((o) => void (o.userData.grab && grabs.push(o)))
+    const [r, ray, ndc] = [el.getBoundingClientRect(), new Raycaster(), new Vector2()]
+    for (let d = REACH_STEP_PX; d <= FINGER_REACH_PX; d += REACH_STEP_PX)
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4
+        ndc.set(((x + d * Math.cos(a) - r.left) / r.width) * 2 - 1, -((y + d * Math.sin(a) - r.top) / r.height) * 2 + 1)
+        ray.setFromCamera(ndc, camera)
+        const found = firstHit(ray.intersectObjects(grabs, false))
+        if (found) return found
+      }
+    return null
+  }
   const down = (e: ThreeEvent<PointerEvent>) => {
-    const hit = e.button === 0 ? hitOf(e) : null
-    if (!hit) return // glass or a unit in front: the next thing under the finger is tried, then the camera turns
+    if (e.button !== 0 || pressed.current === e.nativeEvent) return // handled on the first thing under the finger
+    pressed.current = e.nativeEvent
+    // Anything grabbable straight under the finger (behind glass too), else (finger or pen only) one just beside it.
+    const found = firstHit(e.intersections) ?? (e.pointerType === 'mouse' ? null : nearHit(e.clientX, e.clientY))
+    if (!found) return // the camera turns
+    const { hit } = found
     e.stopPropagation()
-    const [id, start, plane, ray, at] = [e.pointerId, e.point.clone(), new Plane(new Vector3(0, 1, 0), -e.point.y), new Raycaster(), new Vector3()]
+    const [id, start, plane, ray, at] = [e.pointerId, found.point.clone(), new Plane(new Vector3(0, 1, 0), -found.point.y), new Raycaster(), new Vector3()]
     holdCamera(controls.current, true) // stops the turn the camera began on the same press
     el.setPointerCapture(id)
     setCursor(el, 'grabbing')
@@ -307,12 +336,12 @@ function Grabbable({ drag, controls, children }: { drag?: GroupDrag; controls: R
   // A hand over what can be dragged (mouse); the nearest such thing wins, like a press.
   const hover = (e: ThreeEvent<PointerEvent>) => {
     if (dragging.current) return
-    const hit = hitOf(e)
+    const hit = hitOf(e.object, e.instanceId)
     if (hit) e.stopPropagation()
     setCursor(el, hit ? 'grab' : '')
   }
   return (
-    <group onPointerDown={down} onPointerMove={hover} onPointerOut={() => { if (!dragging.current) setCursor(el, '') }}>
+    <group ref={root} onPointerDown={down} onPointerMove={hover} onPointerOut={() => { if (!dragging.current) setCursor(el, '') }}>
       {children}
     </group>
   )
