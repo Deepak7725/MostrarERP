@@ -54,6 +54,17 @@ public class DesignLibraryTests(DatabasesFixture databases)
         Assert.Equal(5, library.Charges.Count);
         Assert.All(library.Charges, c => Assert.Equal((0m, s.Gst), (c.DefaultAmount!.Value, c.TaxRateId)));
         Assert.Equal(9, library.Options.PropTypes.Count);
+
+        // Task F.19: "Fill empty levels with" starts Automatic (null); a prop type can be chosen and cleared; an unknown one is refused.
+        var counter = library.UnitTypes.Single(u => u.Name == "Counter");
+        Assert.All(library.UnitTypes, u => Assert.Null(u.FillPropTypeId));
+        var ring = library.Options.PropTypes.Single(p => p.Name == "Ring").Id;
+        SaveUnitTypeRequest Save(long? fill, int version) => new(counter.Name, counter.WidthMm, counter.HeightMm, counter.DepthMm, counter.BaseHeightMm, counter.GlassHeightMm,
+            counter.ShelfHeights, counter.PlanColour, true, version, counter.Glass, FillPropTypeId: fill);
+        var saved = await ReadAsync<UnitTypeDto>(await owner.PutAsJsonAsync(Uri($"/api/design/unit-types/{counter.Id}"), Save(ring, counter.Version)));
+        Assert.Equal(ring, saved.FillPropTypeId);
+        await ExpectFieldErrorAsync(owner.PutAsJsonAsync(Uri($"/api/design/unit-types/{counter.Id}"), Save(counter.Id + 99_999, saved.Version)), "fillPropTypeId");
+        Assert.Null((await ReadAsync<UnitTypeDto>(await owner.PutAsJsonAsync(Uri($"/api/design/unit-types/{counter.Id}"), Save(null, saved.Version)))).FillPropTypeId);
         Assert.Equal(library.Colours.Count, (await owner.GetFromJsonAsync<DesignLibraryDto>(Uri("/api/design/library")))!.Colours.Count); // not added twice
 
         // Rights: the Salesperson reads but cannot change the palette; Accounts cannot open the library.

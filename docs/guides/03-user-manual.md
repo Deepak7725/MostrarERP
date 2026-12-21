@@ -975,6 +975,8 @@ Press the **eye** button on any row to see it in 3D before you use it. Shapes (c
 
 **Dikko rails every** and **Openings across / down** (wall-type units, see chapter 18, *Dikko rails and niche openings*) give the rails and niche openings new units start with. **Drawers, Lit shelves, Mirror back and Top spotlight** at the bottom of the unit type box give the starting values for new units of that type (see chapter 18, *Mirror back, lit shelves, top spotlight and drawers*). Mirror back and Top spotlight show only for wall-type units (glass Front or No glass). Changing them later does not change units already in designs.
 
+**Fill empty levels with** (task F.19): the kind of prop (**Necklace**, **Earring**, **Ring**…) that **Fill empty levels** on the Props tab puts on units of this type. **Automatic** (the default) chooses by height: necks on levels 25 cm high or more, earring or ring stands on lower ones.
+
 ![Drawers, Lit shelves and Mirror back in the unit type box (phone)](images/design-14-unit-type-phone.jpg)
 
 **Deck** (Flat, Tilted or Stepped, with Steps and *Back raised by*) gives the starting deck for new units of that type (see chapter 18, *Sloped and stepped displays*). A hexagon type has no Deck box: its deck is always flat.
@@ -1446,6 +1448,11 @@ Open **Edit design** and the **Props** tab (beside *Units*). Props are what Most
   ![Same props on: every counter ticked, no room on the ones with trays](images/props-same-props-on.jpg)
 
   ![Same props on at phone width, dark](images/props-same-props-on-phone.jpg)
+- **Fill empty levels…** (under the Unit box): put props on every **empty** level in one tap: decks, shelves, Dikko rows and base tops. Choose **Whole design** or **This wall**. Each empty level gets **one neat row** of one prop: neck busts on tall levels (25 cm or more, and Dikko rows), earring or ring stands on low ones such as a counter's deck under its glass. It uses the tallest prop of that kind that fits, and only the free gap beside trays and bases. Levels that already have props are not touched. The 3D picture shows the result first, and the line under it says how many levels get props and names any left empty (no prop fits, or it would stick out). Tap **Fill**; the message after it has **Undo**. Change any level afterwards as usual. To use another kind of prop for a unit type (for example rings on every counter), set **Fill empty levels with** in Design library → Unit types.
+
+  ![Fill empty levels: the whole design gets props, with the 3D picture](images/props-fill-empty-levels.jpg)
+
+  ![Fill empty levels at phone width, dark](images/props-fill-empty-levels-phone.jpg)
 - **One prop per level.** For busts on one shelf and earring stands on the next, fill each shelf on its own.
 - **Every empty row** (Dikko boards with two or more empty rows): choose the prop and how many **on each row**, tap **Fill**. For example a neck stand and 4 on a board with 3 rows places 12 necks, 4 evenly on each row.
 - **All rows** (Dikko boards with two or more filled rows): **On each row**, **Left margin**, **Right margin** and **Between props**, then **Apply to all rows**: every row gets that count and spacing at once (for example 5 necks, 20 mm apart, on all 3 rows). Blank *On each row* keeps each row's count; blank spacing means even. Rows whose props were moved by hand are left as they are.

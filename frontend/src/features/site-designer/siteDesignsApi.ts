@@ -137,6 +137,8 @@ export interface UnitTypeOption {
   isActive: boolean
   /** Where the glass goes in 3D (task D.4). */
   glass: GlassStyle
+  /** Task F.19: the prop type "Fill empty levels" uses; null = Automatic. */
+  fillPropTypeId?: number | null
   /** Task D.11: the shape and hanging height a new unit starts with. */
   shape: TopShape
   fromFloorMm: number | null

@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
-import { Copy, LayoutGrid, Plus, Trash2 } from 'lucide-react'
+import { Copy, LayoutGrid, PackagePlus, Plus, Trash2 } from 'lucide-react'
 import { Button, Field, NumberInput, Select } from '../../../shared/ui'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import { ColourField } from '../LookFields'
 import { BasesPanel } from './BasesPanel'
 import { TraysPanel } from './TraysPanel'
 import { unitFromValues, type Library } from '../scene/look'
-import { footprints, freeStretches, surfaceOf } from '../scene/overlaps'
+import { footprints } from '../scene/overlaps'
 import { formatLength, formatSize, useLengthUnit } from '../../../shared/length/lengthUnit'
 import { LengthField, LengthInput } from '../../../shared/length/LengthField'
 import { toNumber, type SiteDesignValues } from '../siteDesignSchema'
@@ -15,6 +15,8 @@ import type { UnitTypeOption } from '../siteDesignsApi'
 import { boxOf, fitWarnings, unitChoices, levelKey, levelLabel, levelsOf, maxFit, piecesOf, placeOf, placeProps, propName, shiftPieces, suggestedCount, type Level, type PiecePosition, type UnitPath } from './props'
 import { PlaceControls } from './PlaceControls'
 import { SamePropsDialog } from './SamePropsDialog'
+import { FillLevelsDialog } from './FillLevelsDialog'
+import { roomOn as roomBeside } from './fillLevels'
 import { unitAt } from './copyProps'
 import styles from '../SiteDesigns.module.css'
 
@@ -24,10 +26,12 @@ import styles from '../SiteDesigns.module.css'
  * else the most that fit. Each level's props can be counted, recoloured, swapped or removed; single pieces are moved,
  * swapped or removed on the elevation.
  */
-export function PropsPanel({ form, unitTypes, library, unit, onUnit, check }: {
+export function PropsPanel({ form, unitTypes, library, propTypes, unit, onUnit, check }: {
   form: UseFormReturn<SiteDesignValues>
   unitTypes: UnitTypeOption[]
   library: Library
+  /** Task F.19: for Fill empty levels' Automatic choice (Necklace, Earring, Ring). */
+  propTypes: { id: number; name: string }[]
   /** The unit picked (shared with the elevation, which shows its wall). */
   unit: UnitPath | null
   onUnit: (path: UnitPath) => void
@@ -38,6 +42,7 @@ export function PropsPanel({ form, unitTypes, library, unit, onUnit, check }: {
   const choices = unitChoices(values)
   const picked = choices.find((c) => c.path === unit) ?? choices[0]
   const [copying, setCopying] = useState(false)
+  const [filling, setFilling] = useState(false)
 
   if (choices.length === 0) return <p className={styles.meta}>Add units first (Units tab); then fill them with props here.</p>
 
@@ -53,6 +58,11 @@ export function PropsPanel({ form, unitTypes, library, unit, onUnit, check }: {
         <Button variant="secondary" size="sm" icon={<Copy />} disabled={!unitAt(values, picked!.path)?.placements?.length}
           onClick={() => setCopying(true)}>Same props on…</Button>
       )}
+      {/* Task F.19: one tidy row of a sensible prop on every empty level (whole design or this wall). */}
+      {library.props.length > 0 && (
+        <Button variant="secondary" size="sm" icon={<PackagePlus />} onClick={() => setFilling(true)}>Fill empty levels…</Button>
+      )}
+      {filling && <FillLevelsDialog form={form} at={picked!.path} unitTypes={unitTypes} library={library} propTypes={propTypes} onClose={() => setFilling(false)} />}
       {copying && <SamePropsDialog form={form} from={picked!.path} unitTypes={unitTypes} library={library} onClose={() => setCopying(false)} />}
       <BasesPanel key={`b${picked!.path}`} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} />
       <TraysPanel key={`t${picked!.path}`} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} check={check} />
@@ -74,12 +84,7 @@ function UnitProps({ form, path, unitTypes, library, check }: { form: UseFormRet
   const levels = levelsOf(scene, glass)
   // 21 Dec 2026: on a level that also holds trays, bases or boards, new props fill the widest free stretch (as margins).
   const taken = footprints(scene, glass, library.props)
-  const roomOn = (level: Level): Level & { marginLeftMm?: number; marginRightMm?: number } => {
-    const boxes = taken.filter((f) => f.surface === surfaceOf(level, glass) && f.owner !== `The props on ${level.label}`)
-    if (!boxes.length) return level
-    const [a, b] = freeStretches(boxes, level.x0, level.x1).sort((p, q) => q[1] - q[0] - (p[1] - p[0]))[0] ?? [level.x1, level.x1]
-    return { ...level, x0: a, x1: b, marginLeftMm: Math.round(a - level.x0), marginRightMm: Math.round(level.x1 - b) }
-  }
+  const roomOn = (level: Level) => roomBeside(level, taken, glass)
   const list = (unit.placements ?? []).map((pl, k) => ({ pl, k }))
   const gone = list.filter(({ pl }) => !levels.some((l) => levelKey(l) === levelKey(pl)))
   const errors = (path.startsWith('walls')

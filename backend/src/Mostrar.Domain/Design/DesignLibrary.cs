@@ -478,6 +478,9 @@ public class UnitType : CompanyEntity
 
     public int NichesDown { get; private set; } = 1;
 
+    /// <summary>Task F.19: the prop type "Fill empty levels" puts on this type's levels; null = Automatic (by the level's height).</summary>
+    public long? FillPropTypeId { get; private set; }
+
     public bool IsActive { get; private set; } = true;
 
     private UnitType()
@@ -541,6 +544,8 @@ public class UnitType : CompanyEntity
         DesignRules.RailsAndNiches(railGapMm, nichesAcross, nichesDown);
         (RailGapMm, NichesAcross, NichesDown) = (railGapMm, nichesAcross, nichesDown);
     }
+
+    public void SetFillPropType(long? propTypeId) => FillPropTypeId = propTypeId;
 
     public void SetActive(bool isActive) => IsActive = isActive;
 }

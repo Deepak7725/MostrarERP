@@ -2036,6 +2036,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<int>("DrawerCount")
                         .HasColumnType("int");
 
+                    b.Property<long?>("FillPropTypeId")
+                        .HasColumnType("bigint");
+
                     b.Property<int?>("FromFloorMm")
                         .HasColumnType("int");
 
@@ -2106,6 +2109,8 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId");
+
+                    b.HasIndex("FillPropTypeId");
 
                     b.ToTable("UnitTypes");
                 });
@@ -7432,6 +7437,11 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Mostrar.Domain.Masters.MasterItem", null)
+                        .WithMany()
+                        .HasForeignKey("FillPropTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Mostrar.Domain.Dispatch.DeliveryChallan", b =>

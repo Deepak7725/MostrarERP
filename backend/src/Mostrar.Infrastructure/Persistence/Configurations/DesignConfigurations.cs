@@ -44,6 +44,7 @@ internal sealed class UnitTypeConfiguration : IEntityTypeConfiguration<UnitType>
         builder.Property(x => x.ShelfHeights).HasMaxLength(200).IsRequired();
         builder.Property(x => x.PlanColour).HasMaxLength(7).IsRequired();
         builder.Ignore(x => x.Shelves);
+        builder.HasOne<MasterItem>().WithMany().HasForeignKey(x => x.FillPropTypeId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

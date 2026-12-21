@@ -254,6 +254,14 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         var wallType = DesignLayout.IsWallType(typed.Glass); // task E.6: rails and niches on wall units only
         DomainRules.Apply(() => typed.SetRailsAndNiches(wallType ? request.RailGapMm : 0, wallType ? request.NichesAcross : 1, wallType ? request.NichesDown : 1));
 
+        // Task F.19: blank = Automatic; a chosen prop type must be on the Prop types list (an inactive one already saved may stay).
+        if (request.FillPropTypeId is { } fill && fill != unit.FillPropTypeId
+            && !await db.MasterItems.AnyAsync(i => i.Id == fill && i.List == MasterList.PropType && i.IsActive, cancellationToken).ConfigureAwait(false))
+        {
+            throw new InputValidationException("fillPropTypeId", "Choose an active prop type.");
+        }
+
+        unit.SetFillPropType(request.FillPropTypeId);
         unit.SetActive(request.IsActive);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ToDto(unit);
@@ -659,7 +667,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
     private static UnitTypeDto ToDto(UnitType u) => new(
         u.Id, u.Name, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.PlanColour, u.IsActive, u.Version, u.Glass.ToString(), u.Shape.ToString(), u.FromFloorMm,
         u.MirrorBack, u.LitShelves, u.DrawerCount, u.DeckStyle.ToString(), u.DeckSteps, u.DeckRiseMm,
-        u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString(), u.TopSpotlight, u.RailGapMm, u.NichesAcross, u.NichesDown);
+        u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString(), u.TopSpotlight, u.RailGapMm, u.NichesAcross, u.NichesDown, u.FillPropTypeId);
 
     /// <summary>Palette colours picked anywhere in a shop design: shop surfaces, wall finishes and unit finishes (task D.4).</summary>
     private async Task<HashSet<long>> DesignColourIdsAsync(CancellationToken cancellationToken)

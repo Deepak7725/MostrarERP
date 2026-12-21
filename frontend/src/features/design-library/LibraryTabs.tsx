@@ -72,7 +72,7 @@ export function UnitTypesTab({ library }: { library: DesignLibrary | undefined }
       action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add unit type</Button>}
     >
       <DataTable caption="Unit types" columns={columns} data={library?.unitTypes ?? []} getRowId={(u) => String(u.id)} loading={!library} empty={<State title="No unit types yet" />} />
-      {editing && library && <UnitTypeDialog unit={editing === 'new' ? null : editing} library={library} onClose={() => setEditing(null)} />}
+      {editing && library && <UnitTypeDialog unit={editing === 'new' ? null : editing} library={library} propTypes={library.options.propTypes} onClose={() => setEditing(null)} />}
       {viewing && library && (
         <Dialog
           open
@@ -108,7 +108,7 @@ const typeValues = (u: UnitType) => ({
   arm1DepthMm: String(u.arm1DepthMm), arm2DepthMm: String(u.arm2DepthMm), railGapMm: String(u.railGapMm ?? 0),
 })
 
-function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; library: Library; onClose: () => void }) {
+function UnitTypeDialog({ unit, library, propTypes, onClose }: { unit: UnitType | null; library: Library; propTypes: DesignLibrary['options']['propTypes']; onClose: () => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [problem, setProblem] = useState<string | null>(null)
@@ -131,6 +131,7 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
       mirrorBack: unit?.mirrorBack ?? false,
       litShelves: unit?.litShelves ?? false,
       topSpotlight: unit?.topSpotlight ?? false,
+      fillPropTypeId: unit?.fillPropTypeId != null ? String(unit.fillPropTypeId) : '',
       drawerCount: unit?.drawerCount ?? 0,
       deckStyle: unit?.deckStyle ?? 'Flat',
       deckSteps: unit?.deckSteps ?? DEFAULT_DECK_STEPS,
@@ -186,6 +187,7 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
         railGapMm: isWallType(v.glass) ? Number(v.railGapMm) : 0,
         nichesAcross: isWallType(v.glass) ? v.nichesAcross : 1,
         nichesDown: isWallType(v.glass) ? v.nichesDown : 1,
+        fillPropTypeId: v.fillPropTypeId ? Number(v.fillPropTypeId) : null,
         isActive: v.isActive,
         version: unit?.version ?? null,
       })
@@ -272,6 +274,12 @@ function UnitTypeDialog({ unit, library, onClose }: { unit: UnitType | null; lib
             />
           )}
         </div>
+        <Field label="Fill empty levels with" hint="Used by Fill empty levels on the Props tab. Automatic: necks on levels 25 cm high or more, earring or ring stands on lower ones." error={e.fillPropTypeId?.message}>
+          <Select {...form.register('fillPropTypeId')}>
+            <option value="">Automatic</option>
+            {propTypes.filter((p) => p.isActive || String(p.id) === form.getValues('fillPropTypeId')).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </Select>
+        </Field>
         <Checkbox label="Active" {...form.register('isActive')} />
       </WithUnitPreview>
     </SaveDialog>

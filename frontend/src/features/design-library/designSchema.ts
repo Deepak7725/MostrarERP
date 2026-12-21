@@ -69,6 +69,8 @@ export const unitTypeSchema = z
     railGapMm: z.string().trim().refine((s) => /^\d{1,3}$/.test(s) && (Number(s) === 0 || (Number(s) >= MIN_RAIL_GAP_MM && Number(s) <= MAX_RAIL_GAP_MM)), { error: RAIL_GAP_MESSAGE }),
     nichesAcross: z.number().int().min(1).max(MAX_NICHES),
     nichesDown: z.number().int().min(1).max(MAX_NICHES),
+    /** Task F.19: '' = Automatic. */
+    fillPropTypeId: z.string(),
     isActive: z.boolean(),
   })
   .superRefine((v, ctx) => {

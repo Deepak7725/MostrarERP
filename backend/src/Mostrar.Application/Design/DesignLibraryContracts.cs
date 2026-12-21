@@ -51,7 +51,7 @@ public sealed record UnitTypeDto(
     IReadOnlyList<int> ShelfHeights, string PlanColour, bool IsActive, int Version, string Glass, string Shape = "Flat", int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
     string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
     int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false,
-    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1);
+    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1, long? FillPropTypeId = null);
 
 /// <param name="Glass">A <see cref="GlassStyle"/> name; null = Front for a new type, unchanged otherwise.</param>
 /// <param name="Shape">Task D.11: a <see cref="UnitTopShape"/> name a new unit starts with; null = Flat for a new type, unchanged otherwise.</param>
@@ -62,7 +62,7 @@ public sealed record SaveUnitTypeRequest(
     IReadOnlyList<int>? ShelfHeights, string? PlanColour, bool IsActive, int? Version, string? Glass = null, string? Shape = null, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
     string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
     int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false,
-    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1);
+    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1, long? FillPropTypeId = null);
 
 /// <param name="Pricing">"PerPiece", "PerSqFt" or "LumpSum".</param>
 /// <param name="InUse">The default backdrop of a theme, so it can only be switched off.</param>

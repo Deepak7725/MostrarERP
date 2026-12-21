@@ -204,7 +204,7 @@ Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Pr
 
 **Step 28.** In **Unit**, pick **W1 · Gold showcase** and click **Ring tray 4 × 5**. Repeat for every **Gold showcase** (not the Dikko boards). In a showcase a tray can also stand up against the back: set **Lies** to **Standing (against the back)**. Now both walls look full, like a real shop.
 
-> **Busts and necklace stands (props):** when the Owner has added Mostrar's props in **Design library → Props**, this tab also shows them. Fill one showcase, then use **Same props on…** → **Every Gold showcase** to give all the others the same props. Use **Auto-fill** to put busts on every shelf, and **Every empty row** to hang necklaces on all the Dikko rows at once. Our example leaves this out.
+> **Busts and necklace stands (props):** when the Owner has added Mostrar's props in **Design library → Props**, this tab also shows them. The quickest start: **Fill empty levels…** → **Whole design** → **Fill** puts neat rows of necks and stands on every empty level; then change what you want. Or fill one showcase, then use **Same props on…** → **Every Gold showcase** to give all the others the same props. Use **Auto-fill** to put busts on every shelf, and **Every empty row** to hang necklaces on all the Dikko rows at once. Our example leaves this out.
 
 **Step 29.** Click **Save draft**.
 

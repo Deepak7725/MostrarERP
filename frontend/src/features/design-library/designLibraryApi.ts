@@ -95,6 +95,8 @@ export interface UnitType {
   railGapMm: number
   nichesAcross: number
   nichesDown: number
+  /** Task F.19: the prop type "Fill empty levels" uses on this type; null = Automatic (by the level's height). */
+  fillPropTypeId: number | null
 }
 
 export interface Backdrop {
