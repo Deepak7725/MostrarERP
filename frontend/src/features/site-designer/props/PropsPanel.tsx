@@ -169,7 +169,7 @@ function FillRow({ level, props, onFill }: { level: Level; props: DesignProp[]; 
       </Select>
       <NumberInput aria-label={`How many on ${level.label}`} className={styles.countInput} inputMode="numeric" value={count ?? ''} onChange={(e) => setCount(toNumber(e.target.value))} />
       <Button variant="secondary" size="sm" icon={<Plus />} disabled={!prop || !count || count < 1 || count > 500} onClick={() => onFill(prop!.id, count!)}>Fill</Button>
-      {prop && <span className={styles.meta}>Room for {maxFit(level, prop)}</span>}
+      {prop && <span className={styles.meta}>Room for {maxFit(level, prop)}{'marginLeftMm' in level ? ' beside what is here' : ''}</span>}
     </div>
   )
 }

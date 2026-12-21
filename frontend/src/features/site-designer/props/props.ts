@@ -226,11 +226,12 @@ export function oneRow(level: Level, prop: PropSize): number {
 }
 
 /**
- * The count Fill suggests: the prop's default per unit, else one tidy row (at least 1). Owner, 21 Dec 2026: newly uploaded
- * props have no default, and "the most that fit" packed a shelf solid (88 busts).
+ * The count Fill suggests: the prop's default per unit, else one tidy row, never more than fit (0 = no room). Owner, 21 Dec
+ * 2026: newly uploaded props have no default, and "the most that fit" packed a shelf solid (88 busts). Task F.16: pass the
+ * level's free stretch (beside trays, bases, boards), so Fill never offers a count the guard refuses.
  */
 export const suggestedCount = (level: Level, prop: PropSize & { defaultPerUnit: number | null }) =>
-  prop.defaultPerUnit ?? Math.max(1, oneRow(level, prop))
+  Math.min(prop.defaultPerUnit ?? oneRow(level, prop), maxFit(level, prop))
 
 /**
  * An even arrangement: as few rows as needed (front row first), each row's pieces spaced evenly across the level.

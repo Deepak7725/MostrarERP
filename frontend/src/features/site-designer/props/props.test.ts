@@ -43,7 +43,7 @@ describe('props on units', () => {
     const shelf = levelsOf(showcase, 'Front')[1]!
     expect(maxFit(shelf, bust)).toBe(20)
     expect(maxFit(shelf, { ...bust, heightMm: 500 })).toBe(0)
-    expect(suggestedCount(shelf, { ...bust, defaultPerUnit: 24 })).toBe(24)
+    expect(suggestedCount(shelf, { ...bust, defaultPerUnit: 12 })).toBe(12)
     // No default: one tidy row, half a piece apart, not the shelf packed solid.
     const row = suggestedCount(shelf, { ...bust, defaultPerUnit: null })
     expect(row).toBe(oneRow(shelf, bust))
@@ -51,6 +51,13 @@ describe('props on units', () => {
     expect(row).toBeLessThan(maxFit(shelf, bust) / 4 + 1)
     expect(new Set(arrange(shelf, bust, row).map((q) => q.z)).size).toBe(1)
     expect(oneRow(shelf, { ...bust, heightMm: 500 })).toBe(0)
+    // Task F.16: never more than fit; a level taken by trays (only a 450 mm gap left) counts the gap; no room = 0.
+    expect(suggestedCount(shelf, { ...bust, defaultPerUnit: 500 })).toBe(maxFit(shelf, bust))
+    const gap = { ...shelf, x0: shelf.x1 - 450 }
+    expect(suggestedCount(gap, { ...bust, defaultPerUnit: 24 })).toBe(maxFit(gap, bust))
+    expect(suggestedCount(gap, { ...bust, defaultPerUnit: null })).toBe(1)
+    expect(suggestedCount({ ...shelf, x0: shelf.x1 - 100 }, { ...bust, defaultPerUnit: 24 })).toBe(0)
+    expect(suggestedCount(shelf, { ...bust, heightMm: 500, defaultPerUnit: null })).toBe(0)
   })
 
   it('spreads pieces evenly, front row first', () => {
