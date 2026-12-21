@@ -1432,7 +1432,12 @@ Open **Edit design** and the **Props** tab (beside *Units*). Props are what Most
 
 ![The Props tab](images/site-designs-11-props.jpg)
 
-- Pick the **Unit** at the top. Its **levels** are listed from the bottom: the **Deck** (the top of the base), each **Shelf** and each **Board**, with the space each one has (width × depth and the height free above it).
+- **Tap a unit in 3D** (the 3D view beside the editor): a quick tap on a showcase or counter opens the **Props** tab with that unit picked, and draws a **gold box** round it. Tap **Look at this unit** (the last button under the 3D view) to turn and zoom to it: a wall unit from its front, a counter from the side you are looking from. Dragging still turns the camera, and dragging a tray or prop still moves it; only a tap picks.
+
+  ![A tap on W18 in 3D picks it on the Props tab, outlined in gold](images/props-tap-unit-3d.jpg)
+
+  ![Look at this unit on a phone (dark): counter C5 framed](images/props-look-at-unit-phone.jpg)
+- Pick the **Unit** at the top (or tap it in 3D, above). Its **levels** are listed from the bottom: the **Deck** (the top of the base), each **Shelf** and each **Board**, with the space each one has (width × depth and the height free above it).
 - **Fill a level**: choose a prop, check the count, tap **Fill**. The count starts at the prop's *Default per unit* from the Design library; if that is blank, at **one neat row** across the level, half a piece apart (for example 6 neck busts on a 1.3 m shelf). *Room for 28* still shows the most that fit; type a bigger number if you want more rows. The props are spread evenly, front row first. When the level already holds trays, bases or a board, *Room for* and the count only count the **free gap beside them** (*Room for 2 beside what is here*); the count never goes above what fits there. *Room for 0* means there is no room: **Fill** stays grey, so move or remove a tray first, or pick a smaller prop.
 
   ![Props tab: a counter deck full of trays, Room for 0 beside what is here](images/props-room-for-beside.jpg)

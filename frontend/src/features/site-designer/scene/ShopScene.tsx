@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Bounds, CameraControls, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei'
-import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, MeshStandardMaterial, NearestFilter, Path, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
+import { AdditiveBlending, BackSide, BoxGeometry, EdgesGeometry, LineBasicMaterial, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, MeshStandardMaterial, NearestFilter, Path, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { House, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
+import { Focus, House, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
 import { lookOf } from '../../design-library/propLook'
 import { floorPattern, tracePlan, type Point } from '../plan/plan'
@@ -42,7 +42,15 @@ export interface ShopSceneProps {
   snapshotRef?: RefObject<TakeSnapshot | null>
   /** Task F.15: the editor's 3D view lets trays and props be dragged (not Walk, the design page or the customer's link). */
   drag?: GroupDrag
+  /** Task F.18: the unit picked on the Props tab, outlined, with a "Look at this unit" button. */
+  picked?: UnitPath | null
+  /** Task F.18: a tap (no drag) on a unit picks it (the editor's 3D view only). */
+  onPick?: (unit: UnitPath) => void
 }
+
+type UnitPath = GroupHit['unit']
+/** Task F.18: a press that moves less than this (screen px) before it lifts is a tap, not a turn or a drag. */
+const TAP_PX = 6
 
 /** Walls facing the camera are cut down to this height (mm). */
 const CUT_MM = 120
@@ -51,6 +59,10 @@ const TURN = Math.PI / 8
 
 /** One shared 1 m cube, scaled per box. */
 const CUBE = new BoxGeometry(1, 1, 1)
+/** Task F.18: the picked unit's outline (the cube's edges), drawn over everything so glass and units in front never hide it. */
+const EDGES = new EdgesGeometry(CUBE)
+const OUTLINE = new LineBasicMaterial({ color: new Color('#C9A24A'), depthTest: false, transparent: true })
+const noRaycast = () => undefined
 /** Task D.14: one shared mirror (a shiny silver that picks up the room's light, not a true reflection) and one warm-white light strip. */
 const MIRROR = new MeshStandardMaterial({ color: new Color('#F2F5F7'), metalness: 1, roughness: 0.02 })
 const LIGHT = new MeshStandardMaterial({ color: new Color('#FFD27A'), emissive: new Color('#FFB547'), emissiveIntensity: 1.2, toneMapped: false })
@@ -62,7 +74,7 @@ const token = (name: string) => getComputedStyle(document.documentElement).getPr
 
 type GetMaterial = (paint: Paint, back?: boolean) => Material
 
-export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef, drag }: ShopSceneProps) {
+export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef, drag, picked, onPick }: ShopSceneProps) {
   const walking = mode === 'walk'
   const walk = useWalkInput()
   const look = useMemo(() => makeLook(library, shop.themeId), [library, shop.themeId])
@@ -96,6 +108,32 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
     }
   }, [roomKey, home])
 
+  // Task F.18: where the picked unit stands, and the camera turned to it from above, far enough to see all of it: a wall unit
+  // from its front (the room side), a free-standing one from the side the camera is already on (its front may face a wall).
+  const pickedAt = picked ? unitAt(shop, plan.points, picked) : null
+  const lookAtPicked = () => {
+    const c = controls.current
+    if (!pickedAt || !c) return
+    const { unit: u, at } = pickedAt
+    const y = ((u.fromFloorMm ?? 0) + u.heightMm / 2) * M
+    const far = Math.max(1.2, (Math.max(u.widthMm, u.heightMm) * M * 0.6) / Math.tan(Math.PI / 8) + (u.depthMm * M) / 2)
+    const cam = c.getPosition(new Vector3())
+    const [dx, dz] = picked!.startsWith('walls.') ? [Math.sin(at.rotationY), Math.cos(at.rotationY)] : [cam.x - at.x, cam.z - at.z]
+    const len = Math.hypot(dx, dz) || 1
+    void c.setLookAt(at.x + (dx / len) * far, y + far * 0.6, at.z + (dz / len) * far, at.x, y, at.z, true)
+  }
+  // A tap picks the nearest unit under the finger: a prop piece knows its unit, anything else is inside its unit's group.
+  const tap = (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > TAP_PX) return // the camera was turned or something was dragged
+    const g = e.object.userData.grab as GroupHit | GroupHit[] | undefined
+    let path = (Array.isArray(g) ? g[e.instanceId ?? -1] : g)?.unit
+    for (let o: Object3D | null = e.object; !path && o; o = o.parent) path = o.userData.unit as UnitPath | undefined
+    if (!path) return // the floor: the next thing under the finger is tried
+    e.stopPropagation()
+    onPick?.(path)
+  }
+  const pickable = onPick && !walking
+
   return (
     <div className={styles.scene} {...(walking ? walk.surface : {})}>
       <Canvas
@@ -121,6 +159,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
         {walking && <Floor shop={shop} look={look} material={material} ceiling />}
         <Walls shop={shop} look={look} material={material} cut={!walking} />
         <Grabbable drag={walking ? undefined : drag} controls={controls}>
+        <group onClick={pickable ? tap : undefined}>
         {shop.walls.map((w, i) =>
           w.units.map((u, j) => {
             const p = placeWallUnit(plan.points[i]!, plan.points[i + 1]!, u.fromLeftMm, u.widthMm, u.depthMm)
@@ -140,7 +179,9 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
           <Unit key={`f${j}`} unit={u} at={placeFreeUnit(u.xMm, u.yMm, u.rotationDegrees)} path={`freeUnits.${j}`} look={look} material={material} unitTypes={unitTypes} lit={litKeys.has(`f${j}`)} spotLit={litKeys.has(`f${j}s`)} />
         ))}
         <PropInstances pieces={pieces} props={library.props} look={look} />
+        </group>
         </Grabbable>
+        {pickedAt && !walking && <PickedOutline unit={pickedAt.unit} at={pickedAt.at} />}
         {walking
           ? <WalkControls walls={shop.walls} eyeHeightMm={eyeHeightMm} inputRef={walk.inputRef} />
           : <CameraControls ref={attach} makeDefault minDistance={0.5} maxDistance={span * 4} maxPolarAngle={Math.PI / 2 - 0.05} dollyToCursor />}
@@ -152,6 +193,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
         <Button size="sm" variant="secondary" iconOnly icon={<ZoomIn />} aria-label="Zoom in" onClick={() => void controls.current?.dolly(span * 0.15, true)} />
         <Button size="sm" variant="secondary" iconOnly icon={<ZoomOut />} aria-label="Zoom out" onClick={() => void controls.current?.dolly(-span * 0.15, true)} />
         <Button size="sm" variant="secondary" iconOnly icon={<House />} aria-label="Back to the starting view" onClick={reset} />
+        {pickedAt && <Button size="sm" variant="secondary" iconOnly icon={<Focus />} aria-label="Look at this unit" title="Look at this unit" onClick={lookAtPicked} />}
       </div>}
     </div>
   )
@@ -274,6 +316,26 @@ function Grabbable({ drag, controls, children }: { drag?: GroupDrag; controls: R
     <group onPointerDown={down} onPointerMove={hover} onPointerOut={() => { if (!dragging.current) setCursor(el, '') }}>
       {children}
     </group>
+  )
+}
+
+/** Task F.18: a unit's form path to the unit and where it stands (the same placing as the drawing above). */
+function unitAt(shop: SceneShop, points: Point[], path: UnitPath) {
+  const [a, b] = path.match(/\d+/g)!.map(Number) // walls.<i>.units.<j> or freeUnits.<j>
+  if (path.startsWith('walls.')) {
+    const [i, j] = [a!, b!]
+    const unit = shop.walls[i]?.units[j]
+    return unit && points[i + 1] ? { unit, at: placeWallUnit(points[i]!, points[i + 1]!, unit.fromLeftMm, unit.widthMm, unit.depthMm) } : null
+  }
+  const unit = shop.freeUnits[a!]
+  return unit ? { unit, at: placeFreeUnit(unit.xMm, unit.yMm, unit.rotationDegrees) } : null
+}
+
+/** Task F.18: a gold box round the picked unit, 20 mm clear of it; never in the way of a tap or a drag. */
+function PickedOutline({ unit, at }: { unit: SceneUnit; at: { x: number; z: number; rotationY: number } }) {
+  return (
+    <lineSegments geometry={EDGES} material={OUTLINE} raycast={noRaycast} renderOrder={2} rotation={[0, at.rotationY, 0]}
+      position={[at.x, ((unit.fromFloorMm ?? 0) + unit.heightMm / 2) * M, at.z]} scale={[(unit.widthMm + 40) * M, (unit.heightMm + 40) * M, (unit.depthMm + 40) * M]} />
   )
 }
 
@@ -518,7 +580,7 @@ function Unit({ unit, at, path, look, material, unitTypes, lit = false, spotLit 
   const back = unit.mirrorBack ? MIRROR : picture
   const partMaterial = (part: UnitPart) => (part === 'light' ? LIGHT : part === 'gap' ? GAP : part === 'back' && back ? back : material(paints[part]))
   return (
-    <group position={[at.x, (unit.fromFloorMm ?? 0) * M, at.z]} rotation={[0, at.rotationY, 0]}>
+    <group position={[at.x, (unit.fromFloorMm ?? 0) * M, at.z]} rotation={[0, at.rotationY, 0]} userData={{ unit: path }}>
       {shapeMeshes?.frame && (
         <>
           <mesh geometry={shapeMeshes.frame} position={[0, 0, (unit.depthMm / 2 - GLASS - TRIM_DEPTH - PANEL) * M]} scale={M} material={material(paints.cabinet)} />

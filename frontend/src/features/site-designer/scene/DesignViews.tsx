@@ -7,7 +7,7 @@ import { ElevationView } from './ElevationView'
 import type { Library, SceneShop } from './look'
 import type { Placement } from '../props/props'
 import type { TakeSnapshot } from './ShopScene'
-import type { GroupDrag } from './drag'
+import type { GroupDrag, GroupHit } from './drag'
 import styles from './DesignViews.module.css'
 
 // Three.js stays out of every other page: the 3D view is its own chunk, loaded the first time "3D" is opened.
@@ -24,7 +24,7 @@ const VIEW_NAMES: Record<DesignView, string> = { plan: '2D plan', '3d': '3D', wa
  * showing the customer (Esc or the button closes it). Task D.6 adds Walk (first person at the eye height) and, on the design
  * page, "Take snapshot" in 3D and Walk.
  */
-export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, onDrag, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false, planNow = false }: {
+export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, onDrag, pickedUnit, onPick, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false, planNow = false }: {
   /** The FloorPlan, drawn by the page (it may allow dragging counters); needed when the views include "plan". */
   plan?: ReactNode
   shop: SceneShop
@@ -36,6 +36,9 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
   onMoveBase?: (wall: number, unit: number, base: number, fromLeftMm: number, placements: Placement[]) => void
   /** Task F.15: the editor's 3D view lets trays and props be dragged (not Walk). */
   onDrag?: GroupDrag
+  /** Task F.18: the editor's 3D view outlines this unit and picks a unit tapped. */
+  pickedUnit?: GroupHit['unit'] | null
+  onPick?: (unit: GroupHit['unit']) => void
   /** Walk mode eye height in mm (from the design options). */
   eyeHeightMm: number
   /** Saves a snapshot PNG to the design revision; without it there is no snapshot button. */
@@ -94,7 +97,7 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
           <TabsContent value="3d" className={styles.body}>
             <div className={styles.stage}>
               <Suspense fallback={<div className={styles.loading}><Spinner /> Loading the 3D view…</div>}>
-                <ShopScene shop={shop} library={library} unitTypes={unitTypes} snapshotRef={snapshotRef} drag={onDrag} />
+                <ShopScene shop={shop} library={library} unitTypes={unitTypes} snapshotRef={snapshotRef} drag={onDrag} picked={pickedUnit} onPick={onPick} />
               </Suspense>
             </div>
           </TabsContent>

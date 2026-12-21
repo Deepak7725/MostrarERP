@@ -420,6 +420,8 @@ function DesignForm({ design, party, options, onChangeParty }: {
                 }
                 shop={scene}
                 onDrag={groupDrag}
+                pickedUnit={tab === 'props' ? propUnit : null}
+                onPick={(u) => { setPropUnit(u); setTab('props') }} // task F.18: a tap on a unit in 3D opens its props
                 library={library}
                 unitTypes={options.unitTypes}
                 eyeHeightMm={options.eyeHeightMm}
