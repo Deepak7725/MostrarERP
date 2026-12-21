@@ -93,9 +93,9 @@ export function TraysPanel({ form, path, unitTypes, library, check }: {
 
   /** Task F.14: Left / Centre / Right / Spread, or null when moved by hand. */
   const placeOfTrays = (k: number) => {
-    const t = scene.trays![k]!
-    const g = trayGroup(scene, glass, t)
-    return g ? placeOf(g.level, g.box, t.fromLeftMm == null && t.fromFrontMm == null) : null
+    const t = scene.trays?.[k] // just after Add, the rows (useFieldArray) are one render ahead of the watched unit
+    const g = t && trayGroup(scene, glass, t)
+    return t && g ? placeOf(g.level, g.box, t.fromLeftMm == null && t.fromFrontMm == null) : null
   }
   const setPlace = (k: number, v: Pick<TrayValues, 'fromLeftMm' | 'fromFrontMm'>) => {
     form.setValue(`${path}.trays.${k}.fromLeftMm`, v.fromLeftMm, { shouldDirty: true })
