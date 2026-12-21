@@ -1,10 +1,12 @@
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { arrange, levelLabel, maxFit, unitLevels, type Level, type Placement } from '../props/props'
-import type { SceneUnitShape } from './geometry'
+import { arrange, levelLabel, maxFit, unitLevels, type Level } from '../props/props'
+import { isWallType, type SceneUnitShape } from './geometry'
 
 // Task E.9 (owner, 18 Dec 2026, shop-visit points 7 and 12): trays (ring box, earring tray…) on a unit's deck or a shelf.
 // A group of identical trays is laid out like Auto props of the tray's size (props.ts arrange: a grid, front row first), so
 // "as many as fit" is maxFit. Same rules as the server's ShopTray and ShopDesignService.SyncTrays.
+// Shop visits 21 Dec 2026: trays share a level with props and bases (overlaps.ts checks nothing overlaps); a group may be
+// packed from a From left, and a tray without a lid may stand on its front edge against the back panel, leaning back 15°.
 
 export const PAD_TYPES = ['RingSlot', 'EarringPad', 'PendantPad'] as const
 export type PadType = (typeof PAD_TYPES)[number]
@@ -30,56 +32,74 @@ export interface SceneTray {
   /** The Design library tray type it came from (names the quotation line) and its price, ₹ per tray with its pads. */
   trayTypeId?: number | null
   rate?: number
+  /** Stands on its front edge against the back panel, leaning back (false = lies flat). */
+  standing?: boolean
+  /** mm from the level's left end to the group's left edge (packed side by side); null = spread across the level. */
+  fromLeftMm?: number | null
 }
 
-type TrayUnit = Pick<SceneUnitShape, 'deckStyle' | 'topShape' | 'boardCount' | 'nichesAcross' | 'nichesDown' | 'railGapMm'> & { bases?: unknown[]; placements?: Placement[] }
+export const TRAY_LEAN_DEGREES = 15
+export const LID_LIES_FLAT = 'A tray with a lid lies flat: untick the lid or choose Flat.'
+export const NEEDS_BACK_PANEL = 'Standing trays lean on a back panel: choose Flat on a counter.'
 
-const where = (shelf: number) => (shelf > 0 ? `Shelf ${shelf}` : 'The deck')
+/** A standing tray's depth (front to back) and height, mm (DesignLayout.StandingSize). */
+export function standingSize(depthMm: number, heightMm: number) {
+  const t = (TRAY_LEAN_DEGREES * Math.PI) / 180
+  return { depthMm: Math.round(heightMm * Math.cos(t) + depthMm * Math.sin(t)), heightMm: Math.round(depthMm * Math.cos(t) + heightMm * Math.sin(t)) }
+}
+
+type TrayUnit = Pick<SceneUnitShape, 'deckStyle' | 'railGapMm'>
 
 /** Why this unit cannot hold trays on that level (null = it can); ShopDesignService.SyncTrays. */
 export function trayNotAllowed(u: TrayUnit, shelf: number): string | null {
-  if ((u.nichesAcross ?? 1) * (u.nichesDown ?? 1) > 1) return 'A niche panel cannot hold trays.'
-  if (shelf === 0) {
-    if ((u.deckStyle ?? 'Flat') !== 'Flat') return 'Trays need a flat deck.'
-    if (u.topShape === 'LShape') return 'An L counter cannot hold trays.'
-    if (u.boardCount > 0) return 'A deck holds boards or trays, not both: set the boards to 0.'
-    if ((u.bases?.length ?? 0) > 0) return 'The deck holds trays or bases, not both.'
-  } else if ((u.railGapMm ?? 0) > 0) return "A Dikko board's rows cannot hold trays."
-  if ((u.placements ?? []).some((p) => p.shelf === shelf && p.board === 0 && !p.onBase)) return `${where(shelf)} holds trays: move the props to another level.`
-  return null
+  if (shelf === 0) return (u.deckStyle ?? 'Flat') !== 'Flat' ? 'Trays need a flat deck.' : null
+  return (u.railGapMm ?? 0) > 0 ? "A Dikko board's rows cannot hold trays." : null
 }
 
 /** The levels trays may use: the deck and the shelves (not boards, not base tops, not a Dikko board's rows). */
 export const trayLevels = (u: SceneUnitShape, glass: GlassStyle): Level[] => unitLevels(u, glass).filter((l) => l.board === 0 && !l.hang)
 
-/** A tray as a prop for arrange / maxFit: an open lid stands up at the back, so it needs the tray's depth above it. */
-const asProp = (t: Pick<SceneTray, 'widthMm' | 'depthMm' | 'heightMm' | 'hasLid'>) =>
-  ({ lengthMm: t.widthMm, widthMm: t.depthMm, heightMm: t.heightMm + (t.hasLid ? t.depthMm : 0) })
+type Sized = Pick<SceneTray, 'widthMm' | 'depthMm' | 'heightMm' | 'hasLid' | 'standing'>
 
-/** How many of these trays fit on that level ("as many as fit"); 0 when the level is gone or too low. */
-export function trayFill(u: SceneUnitShape, glass: GlassStyle, t: Pick<SceneTray, 'shelf' | 'widthMm' | 'depthMm' | 'heightMm' | 'hasLid'>): number {
+/** A tray as a prop for arrange / maxFit: an open lid stands up at the back, so it needs the tray's depth above it; a standing tray takes its leaning size. */
+export const traySize = (t: Sized) => (t.standing
+  ? (({ depthMm, heightMm }) => ({ lengthMm: t.widthMm, widthMm: depthMm, heightMm }))(standingSize(t.depthMm, t.heightMm))
+  : { lengthMm: t.widthMm, widthMm: t.depthMm, heightMm: t.heightMm + (t.hasLid ? t.depthMm : 0) })
+
+/** The part of the level a group may use: standing trays in one line against the back; from From left to `end` (default the level's end). */
+const room = (level: Level, t: Pick<SceneTray, 'standing' | 'fromLeftMm'>, end?: number): Level =>
+  ({ ...level, ...(t.standing ? { hang: true, arm2: null } : {}), ...(t.fromLeftMm != null ? { x0: level.x0 + t.fromLeftMm, arm2: null } : {}), x1: end ?? level.x1 })
+
+/** How many of these trays fit on that level ("as many as fit"), from its From left up to `end`; 0 when the level is gone or too low. */
+export function trayFill(u: SceneUnitShape, glass: GlassStyle, t: Sized & Pick<SceneTray, 'shelf' | 'fromLeftMm'>, end?: number): number {
   const level = trayLevels(u, glass).find((l) => l.shelf === t.shelf)
-  return level ? maxFit(level, asProp(t)) : 0
+  return level ? maxFit(room(level, t, end), traySize(t)) : 0
 }
 
-/** Where each tray of a group stands: centre x, z (unit frame) and the level's y (mm from the floor, lift included). */
+/** Where each tray of a group stands: centre x, z (unit frame) and the level's y (mm from the floor, lift included); DesignLayout.TrayPlaces. */
 export function trayPlaces(u: SceneUnitShape, glass: GlassStyle, t: SceneTray): { x: number; z: number; y: number }[] {
   const level = trayLevels(u, glass).find((l) => l.shelf === t.shelf)
-  return level ? arrange(level, asProp(t), t.count).map((q) => ({ ...q, y: level.y })) : []
+  if (!level) return []
+  let area = room(level, t)
+  if (t.fromLeftMm != null) { // packed side by side from From left
+    const across = Math.max(1, Math.min(t.count, Math.floor((area.x1 - area.x0) / t.widthMm)))
+    area = { ...area, x1: area.x0 + across * t.widthMm }
+  }
+  return arrange(area, traySize(t), t.count).map((q) => ({ ...q, y: level.y }))
 }
 
 /** Warnings for a unit's trays: not allowed there, the level is gone, too tall, or more than fit. */
-export function trayWarnings(u: SceneUnitShape & TrayUnit, glass: GlassStyle, trays: SceneTray[]): string[] {
+export function trayWarnings(u: SceneUnitShape, glass: GlassStyle, trays: SceneTray[]): string[] {
   const levels = trayLevels(u, glass)
   return trays.flatMap((t, i) => {
     const name = `Trays ${i + 1}`
-    const why = trayNotAllowed(u, t.shelf)
+    const why = trayNotAllowed(u, t.shelf) ?? (t.standing && t.hasLid ? LID_LIES_FLAT : t.standing && !isWallType(glass) ? NEEDS_BACK_PANEL : null)
     if (why) return [`${name}: ${why}`]
     const level = levels.find((l) => l.shelf === t.shelf)
     if (!level) return [`${name}: ${levelLabel({ shelf: t.shelf, board: 0 })} is not on this unit any more.`]
-    const tall = asProp(t).heightMm
-    if (tall > level.clear) return [`${name}: too tall for ${level.label}: ${tall} mm${t.hasLid ? ' with the lid open' : ''}, room for ${Math.floor(level.clear)} mm.`]
-    const most = maxFit(level, asProp(t))
+    const tall = traySize(t).heightMm
+    if (tall > level.clear) return [`${name}: too tall for ${level.label}: ${tall} mm${t.standing ? ' standing' : t.hasLid ? ' with the lid open' : ''}, room for ${Math.floor(level.clear)} mm.`]
+    const most = maxFit(room(level, t), traySize(t))
     return t.count > most ? [`${name}: does not fit: ${t.count} on ${level.label}, room for ${most}.`] : []
   })
 }
@@ -102,7 +122,18 @@ const [WALL, FLOOR, LID] = [10, 6, 8]
  * at the back) and the pads, rows from the back, columns left to right. Ring slots are two rolls with a slit between;
  * earring pads lean back a little; pendant pads lie flat.
  */
-export function trayBoxes(t: Pick<SceneTray, 'padType' | 'widthMm' | 'depthMm' | 'heightMm' | 'rows' | 'columns' | 'hasLid'>): { body: TrayBox[]; pads: TrayBox[] } {
+export function trayBoxes(t: Pick<SceneTray, 'padType' | 'widthMm' | 'depthMm' | 'heightMm' | 'rows' | 'columns' | 'hasLid' | 'standing'>): { body: TrayBox[]; pads: TrayBox[] } {
+  const flat = flatBoxes(t)
+  if (!t.standing) return flat
+  // Stood on its front edge, pads to the front, leaning back: turned about x by 90° less the lean, then set on the level and
+  // centred front to back on its footprint (standingSize).
+  const a = Math.PI / 2 - (TRAY_LEAN_DEGREES * Math.PI) / 180
+  const [c, s] = [Math.cos(a), Math.sin(a)]
+  const turn = (b: TrayBox): TrayBox => ({ ...b, y: b.y * c - b.z * s + (t.depthMm / 2) * s, z: b.y * s + b.z * c - (t.heightMm * s) / 2, tilt: (b.tilt ?? 0) + a })
+  return { body: flat.body.map(turn), pads: flat.pads.map(turn) }
+}
+
+function flatBoxes(t: Pick<SceneTray, 'padType' | 'widthMm' | 'depthMm' | 'heightMm' | 'rows' | 'columns' | 'hasLid'>): { body: TrayBox[]; pads: TrayBox[] } {
   const [W, D, H] = [t.widthMm, t.depthMm, t.heightMm]
   const body: TrayBox[] = [
     { x: 0, y: FLOOR / 2, z: 0, w: W, h: FLOOR, d: D },

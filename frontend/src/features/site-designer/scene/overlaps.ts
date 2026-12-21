@@ -1,0 +1,95 @@
+import type { GlassStyle } from '../../design-library/designLibraryApi'
+import { levelsOf, levelKey, onArm2, piecesOf, unitLevels, type Level, type Placement, type PropSize } from '../props/props'
+import { baseTiers, type SceneBase } from './bases'
+import { BOARD, isWallType, nicheCells, PANEL, type SceneUnitShape } from './geometry'
+import { trayPlaces, traySize, type SceneTray } from './trays'
+
+// Shop visits 21 Dec 2026: bases, trays, props and boards share a level, so nothing may overlap there (part of E.12
+// "nothing may stick out"). Screen only, like the rest of E.12. Props of one level are one thing (as before, their pieces
+// are not checked against each other) and bases against bases stay with baseWarnings.
+
+/** What stands on a surface, seen from above (unit frame, mm). surface: s<shelf> (the deck is s0), b<board> (a counter's board), a<base> (a base's top). */
+export interface Footprint {
+  surface: string
+  owner: string
+  kind: 'base' | 'tray' | 'prop' | 'board'
+  x0: number
+  x1: number
+  z0: number
+  z1: number
+}
+
+type Unit = SceneUnitShape & { bases?: SceneBase[]; trays?: SceneTray[]; placements?: Placement[] }
+type Props = (PropSize & { id: number })[]
+
+/** The surface a level's things stand on: a wall unit's boards stand at the back of the deck, so their props are on the deck. */
+export const surfaceOf = (l: Pick<Level, 'onBase' | 'board' | 'shelf'>, glass: GlassStyle) =>
+  l.onBase ? `a${l.onBase}` : l.board > 0 && !isWallType(glass) ? `b${l.board}` : `s${l.shelf}`
+
+const box = (surface: string, owner: string, kind: Footprint['kind'], x: number, z: number, w: number, d: number): Footprint =>
+  ({ surface, owner, kind, x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 })
+
+/** Everything standing on the unit's levels. */
+export function footprints(u: Unit, glass: GlassStyle, props: Props): Footprint[] {
+  const out: Footprint[] = []
+  const bases = u.bases ?? []
+  const tiers = baseTiers(u, glass, bases)
+  bases.forEach((b, i) => {
+    const t = tiers.find((x) => x.baseNo === i + 1)
+    if (t) out.push(box(b.onBase ? `a${b.onBase}` : 's0', `${b.onBase ? 'Sub-base' : 'Base'} ${i + 1}`, 'base', t.x, t.z, t.widthMm, t.depthMm))
+  })
+  ;(u.trays ?? []).forEach((t, i) => {
+    const { lengthMm, widthMm } = traySize(t)
+    for (const q of trayPlaces(u, glass, t)) out.push(box(`s${t.shelf}`, `Trays ${i + 1}`, 'tray', q.x, q.z, lengthMm, widthMm))
+  })
+  const own = unitLevels(u, glass)
+  for (const l of own.filter((x) => x.board > 0)) {
+    // A counter's board lies on the deck; a wall unit's stands against the back panel.
+    out.push(isWallType(glass)
+      ? { surface: 's0', owner: l.label, kind: 'board', x0: l.x0, x1: l.x1, z0: -u.depthMm / 2 + PANEL, z1: -u.depthMm / 2 + PANEL + BOARD }
+      : { surface: 's0', owner: l.label, kind: 'board', x0: l.x0, x1: l.x1, z0: l.z0, z1: l.z1 })
+  }
+  const levels = levelsOf(u, glass)
+  for (const p of u.placements ?? []) {
+    const level = levels.find((l) => levelKey(l) === levelKey(p))
+    const size = props.find((x) => x.id === p.propId)
+    if (!level || !size?.lengthMm || !size.widthMm) continue
+    for (const q of piecesOf(p, levels, size)) {
+      const turned = onArm2(level, q) // task D.17: a piece on an L's arm 2 stands turned
+      out.push(box(surfaceOf(level, glass), `The props on ${level.label}`, 'prop', q.x, q.z, turned ? size.widthMm : size.lengthMm, turned ? size.lengthMm : size.widthMm))
+    }
+  }
+  return out
+}
+
+const overlap = (a: Footprint, b: Footprint) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.z0 < b.z1 - 1 && b.z0 < a.z1 - 1
+
+/** "Trays 1 and Base 2 overlap." once per pair; on a niche panel, a tray or base across a divider. */
+export function overlapWarnings(u: Unit, glass: GlassStyle, props: Props): string[] {
+  const all = footprints(u, glass, props)
+  const out = new Set<string>()
+  all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
+    if (a.surface === b.surface && a.owner !== b.owner && !(a.kind === 'base' && b.kind === 'base') && overlap(a, b)) {
+      out.add(`${a.owner} and ${b.owner.replace(/^The /, 'the ')} overlap: move one (From left, the margins or the elevation).`)
+    }
+  }))
+  const cells = nicheCells(u, glass)
+  if (cells.length) {
+    for (const f of all) {
+      if ((f.kind === 'tray' || f.kind === 'base') && !cells.some((c) => f.x0 >= c.x0 - 1 && f.x1 <= c.x1 + 1)) out.add(`${f.owner} crosses a niche divider: fit it inside one opening.`)
+    }
+  }
+  return [...out]
+}
+
+/** The free stretches of x0…x1 between the footprints, left to right. */
+export function freeStretches(boxes: Pick<Footprint, 'x0' | 'x1'>[], x0: number, x1: number): [number, number][] {
+  const out: [number, number][] = []
+  let at = x0
+  for (const b of [...boxes].sort((p, q) => p.x0 - q.x0)) {
+    if (b.x0 > at) out.push([at, Math.min(b.x0, x1)])
+    at = Math.max(at, b.x1)
+  }
+  if (at < x1) out.push([at, x1])
+  return out.filter(([a, b]) => b > a)
+}

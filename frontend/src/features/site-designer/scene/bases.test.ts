@@ -29,11 +29,9 @@ describe('bases', () => {
     expect(baseWarnings({ ...counter, glassHeightMm: 150 }, 'Box', bases)).toEqual(['Base 1 with its sub-bases is 230 mm tall; the deck has 148 mm free.'])
   })
 
-  it('needs a flat, open deck', () => {
+  it('needs a flat deck', () => {
     expect(basesNotAllowed(counter)).toBeNull()
     expect(basesNotAllowed({ ...counter, deckStyle: 'Stepped' })).toBe('Bases need a flat deck.')
-    expect(basesNotAllowed({ ...counter, boardCount: 2 })).toMatch(/boards or bases/)
-    expect(basesNotAllowed({ ...counter, nichesAcross: 2 })).toMatch(/niche/)
   })
 
   it('adds a sub-base after its base and removes a base with its sub-bases, keeping the others on their base', () => {

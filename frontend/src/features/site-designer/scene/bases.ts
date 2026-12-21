@@ -50,14 +50,8 @@ export interface BaseTier {
   top: boolean
 }
 
-/** Why a unit cannot hold bases (null = it can): they need its flat, open deck (ShopBase.NotAllowedOn). */
-export function basesNotAllowed(u: Pick<SceneUnitShape, 'deckStyle' | 'topShape' | 'boardCount' | 'nichesAcross' | 'nichesDown'>): string | null {
-  if ((u.deckStyle ?? 'Flat') !== 'Flat') return 'Bases need a flat deck.'
-  if (u.topShape === 'LShape') return 'An L counter cannot hold bases.'
-  if ((u.nichesAcross ?? 1) * (u.nichesDown ?? 1) > 1) return 'A niche panel cannot hold bases.'
-  if (u.boardCount > 0) return 'A unit holds boards or bases, not both: set the boards to 0.'
-  return null
-}
+/** Why a unit cannot hold bases (null = it can): they need a flat deck (ShopBase.NotAllowedOn); since 21 Dec 2026 they share it with trays, props and boards. */
+export const basesNotAllowed = (u: Pick<SceneUnitShape, 'deckStyle'>): string | null => ((u.deckStyle ?? 'Flat') !== 'Flat' ? 'Bases need a flat deck.' : null)
 
 /** Width of a base's top tier. */
 export const topWidth = (b: Pick<SceneBase, 'widthMm' | 'tiers' | 'stepMm'>) => b.widthMm - 2 * b.stepMm * (b.tiers - 1)

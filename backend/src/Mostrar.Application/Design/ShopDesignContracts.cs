@@ -72,12 +72,12 @@ public sealed record SaveShopBaseRequest(
 /// </summary>
 public sealed record ShopTrayDto(
     long Id, int Shelf, int Count, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, bool HasLid,
-    long? ColourId, long? PadColourId, long? TrayTypeId, decimal Rate);
+    long? ColourId, long? PadColourId, long? TrayTypeId, decimal Rate, bool Standing = false, int? FromLeftMm = null);
 
 /// <summary><see cref="Id"/> null = a new group of trays.</summary>
 public sealed record SaveShopTrayRequest(
     long? Id, int Shelf, int Count, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, bool HasLid = false,
-    long? ColourId = null, long? PadColourId = null, long? TrayTypeId = null, decimal Rate = 0m);
+    long? ColourId = null, long? PadColourId = null, long? TrayTypeId = null, decimal Rate = 0m, bool Standing = false, int? FromLeftMm = null);
 
 /// <summary>A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front.</summary>
 public sealed record PiecePositionDto(int X, int Z);
@@ -426,6 +426,8 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
             t.RuleFor(x => x.Count).InclusiveBetween(1, ShopTray.MaxCount).WithMessage($"Enter 1 to {ShopTray.MaxCount} trays.");
             TrayRules.Apply(t, x => x.PadType, x => x.WidthMm, x => x.DepthMm, x => x.HeightMm, x => x.Rows, x => x.Columns);
             t.RuleFor(x => x.Rate).InclusiveBetween(0m, ExtraCharge.MaxAmount).Must(a => decimal.Round(a, 2) == a).WithMessage("Enter a price from 0 with at most two decimals.");
+            t.RuleFor(x => x.Standing).Must((x, standing) => !standing || !x.HasLid).WithMessage(ShopTray.LidLiesFlat);
+            t.RuleFor(x => x.FromLeftMm).InclusiveBetween(0, 100_000).WithMessage("Enter the mm from the left end, or leave it blank.");
         });
     }
 

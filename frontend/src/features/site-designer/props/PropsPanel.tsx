@@ -7,6 +7,7 @@ import { ColourField } from '../LookFields'
 import { BasesPanel } from './BasesPanel'
 import { TraysPanel } from './TraysPanel'
 import { unitFromValues, type Library } from '../scene/look'
+import { footprints, freeStretches, surfaceOf } from '../scene/overlaps'
 import { formatLength, formatSize, useLengthUnit } from '../../../shared/length/lengthUnit'
 import { LengthField, LengthInput } from '../../../shared/length/LengthField'
 import { toNumber, type SiteDesignValues } from '../siteDesignSchema'
@@ -57,16 +58,29 @@ function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<Sit
   const unit = useWatch({ control: form.control, name: p })
   if (!unit) return null
   const glass = unitTypes.find((t) => t.id === Number(unit.unitTypeId))?.glass ?? 'Front'
-  const levels = levelsOf(unitFromValues(unit), glass)
+  const scene = unitFromValues(unit)
+  const levels = levelsOf(scene, glass)
+  // 21 Dec 2026: on a level that also holds trays, bases or boards, new props fill the widest free stretch (as margins).
+  const taken = footprints(scene, glass, library.props)
+  const roomOn = (level: Level): Level & { marginLeftMm?: number; marginRightMm?: number } => {
+    const boxes = taken.filter((f) => f.surface === surfaceOf(level, glass) && f.owner !== `The props on ${level.label}`)
+    if (!boxes.length) return level
+    const [a, b] = freeStretches(boxes, level.x0, level.x1).sort((p, q) => q[1] - q[0] - (p[1] - p[0]))[0] ?? [level.x1, level.x1]
+    return { ...level, x0: a, x1: b, marginLeftMm: Math.round(a - level.x0), marginRightMm: Math.round(level.x1 - b) }
+  }
   const list = (unit.placements ?? []).map((pl, k) => ({ pl, k }))
   const gone = list.filter(({ pl }) => !levels.some((l) => levelKey(l) === levelKey(pl)))
   const errors = (path.startsWith('walls')
     ? form.formState.errors.walls?.[Number(path.split('.')[1])]?.units?.[Number(path.split('.')[3])]
     : form.formState.errors.freeUnits?.[Number(path.split('.')[1])])?.placements
 
-  const fill = (level: Level, propId: number, quantity: number) => placements.append({
-    id: null, propId, shelf: level.shelf, board: level.board, onBase: level.onBase ?? 0, quantity, positions: null, bodyColourId: null, metalColourId: null,
-  })
+  const fill = (level: Level, propId: number, quantity: number) => {
+    const { marginLeftMm, marginRightMm } = roomOn(level)
+    placements.append({
+      id: null, propId, shelf: level.shelf, board: level.board, onBase: level.onBase ?? 0, quantity, positions: null, bodyColourId: null, metalColourId: null,
+      ...(marginLeftMm !== undefined ? { marginLeftMm, marginRightMm } : {}),
+    })
+  }
   // Task E.7: a Dikko board's empty rows can be filled in one go (e.g. 4 necks on each of 3 rows).
   const emptyRows = levels.filter((l) => l.hang && !list.some(({ pl }) => levelKey(pl) === levelKey(l)))
   // Task E.7: the filled rows (Auto) change together: one count per row and one spacing.
@@ -120,9 +134,7 @@ function UnitProps({ form, path, unitTypes, library }: { form: UseFormReturn<Sit
             </div>
             {here.length > 0
               ? <ul className={styles.unitList}>{here.map(({ k }) => row(k))}</ul>
-              : level.board === 0 && !level.onBase && (unit.trays ?? []).some((t) => Number(t.shelf) === level.shelf)
-                ? <p className={styles.meta}>Holds trays (see Trays above).</p>
-                : <FillRow level={level} props={library.props} onFill={(propId, quantity) => fill(level, propId, quantity)} />}
+              : <FillRow level={roomOn(level)} props={library.props} onFill={(propId, quantity) => fill(level, propId, quantity)} />}
           </section>
         )
       })}

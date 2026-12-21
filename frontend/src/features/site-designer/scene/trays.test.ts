@@ -31,13 +31,32 @@ describe('trays', () => {
     expect(trayWarnings(showcase, 'Front', [{ ...earring, shelf: 3 }])).toEqual(['Trays 1: Shelf 3 is not on this unit any more.'])
   })
 
-  it('keeps a level with trays for trays only, and needs a flat deck', () => {
+  it('needs a flat deck and no Dikko rows (props and bases may share the level since 21 Dec 2026)', () => {
     expect(trayNotAllowed(counter, 0)).toBeNull()
-    expect(trayNotAllowed({ ...counter, bases: [{}] }, 0)).toMatch(/trays or bases/)
     expect(trayNotAllowed({ ...counter, deckStyle: 'Tilted' }, 0)).toMatch(/flat deck/)
     expect(trayNotAllowed({ ...showcase, railGapMm: 50 }, 1)).toMatch(/Dikko/)
-    expect(trayNotAllowed({ ...showcase, placements: [{ id: null, propId: 1, shelf: 1, board: 0, quantity: 1, positions: null, bodyColourId: null, metalColourId: null }] }, 1))
-      .toBe('Shelf 1 holds trays: move the props to another level.')
+    expect(trayNotAllowed({ ...showcase, railGapMm: 50 }, 0)).toBeNull()
+  })
+
+  it('stands trays against the back of a showcase shelf, leaning back, only without a lid and not on a counter', () => {
+    const standing = ring(3, { shelf: 1, standing: true })
+    const places = trayPlaces(showcase, 'Front', standing)
+    expect(places).toHaveLength(3)
+    expect(new Set(places.map((p) => p.z)).size).toBe(1) // one line
+    expect(places[0]!.z).toBeLessThan(0) // pressed to the back
+    expect(trayWarnings(showcase, 'Front', [standing])).toEqual([])
+    expect(trayWarnings(showcase, 'Front', [{ ...standing, hasLid: true }])).toEqual(['Trays 1: A tray with a lid lies flat: untick the lid or choose Flat.'])
+    expect(trayWarnings(counter, 'Box', [ring(1, { standing: true })])).toEqual(['Trays 1: Standing trays lean on a back panel: choose Flat on a counter.'])
+    // Turned up: the boxes reach the standing height and stay inside the footprint's depth.
+    const { body } = trayBoxes(standing)
+    expect(Math.max(...body.map((b) => b.y))).toBeGreaterThan(100)
+    expect(body.every((b) => Math.abs(b.z) < 130)).toBe(true)
+  })
+
+  it('packs a group from From left', () => {
+    const places = trayPlaces(counter, 'Box', ring(2, { fromLeftMm: 100 }))
+    expect(places.map((p) => p.x)).toEqual([-719, -369]) // deck from -994: 100 in, then 350 each
+    expect(trayFill(counter, 'Box', ring(1, { fromLeftMm: 100 }), -94)).toBe(2) // up to a base at x -94
   })
 
   it('draws a tray from a floor, four rims, a lid and its pads', () => {

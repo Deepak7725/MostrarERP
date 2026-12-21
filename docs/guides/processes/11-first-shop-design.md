@@ -178,11 +178,11 @@ Counters stand on the floor, so they are under **Free-standing** at the bottom o
 
 Click the **Props** tab. At the top, the **Unit** box chooses which unit you are filling.
 
-> **Rule:** one counter holds **either** bases **or** trays, not both. So we make every other counter a **base** counter and the rest **tray** counters.
+> **Rule:** a counter can hold bases, trays and props together, side by side, as long as nothing overlaps. To keep the example simple, we make every other counter a **base** counter and the rest **tray** counters. A new base or tray goes into the first free gap by itself; if two would sit on the same spot, the change is refused with *… overlap: move one*.
 
 ### Tray counters (C1, C3, C5 … C15)
 
-**Step 23.** In **Unit**, pick **C1 · Counter**. Scroll to **Trays** and click **Ring tray 4 × 5**. The counter fills with as many ring trays as fit. Then click **Earring tray 4 × 3** to add earring trays too.
+**Step 23.** In **Unit**, pick **C1 · Counter**. Scroll to **Trays** and click **Ring tray 4 × 5**. The counter fills with as many ring trays as fit, packed from the left. Type **4** in **Trays** to leave room on the right, then click **Earring tray 4 × 3**: it goes into the gap beside the ring trays.
 
 ![Trays on a counter](../images/first-13-trays.jpg)
 
@@ -202,7 +202,7 @@ Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Pr
 
 ### Fill the showcases too
 
-**Step 28.** In **Unit**, pick **W1 · Gold showcase** and click **Ring box with lid**. Repeat for every **Gold showcase** (not the Dikko boards). Now both walls look full, like a real shop.
+**Step 28.** In **Unit**, pick **W1 · Gold showcase** and click **Ring box with lid**. Repeat for every **Gold showcase** (not the Dikko boards). In a showcase a tray without a lid can also stand up against the back: set **Lies** to **Standing (against the back)**. Now both walls look full, like a real shop.
 
 > **Busts and necklace stands (props):** when the Owner has added Mostrar's props in **Design library → Props**, this tab also shows them. Use **Auto-fill** to put busts on every shelf, and **Every empty row** to hang necklaces on all the Dikko rows at once. Our example leaves this out.
 

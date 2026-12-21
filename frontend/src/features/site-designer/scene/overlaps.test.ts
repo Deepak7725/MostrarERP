@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest'
+import { footprints, freeStretches, overlapWarnings } from './overlaps'
+import type { SceneUnitShape } from './geometry'
+import type { SceneTray } from './trays'
+import type { SceneBase } from './bases'
+
+// Mostrar's usual front counter (200 × 50 cm, deck 1988 mm across from -994) and a 3-opening niche panel.
+const counter: SceneUnitShape = { widthMm: 2000, heightMm: 1050, depthMm: 500, baseHeightMm: 900, glassHeightMm: 150, shelfHeights: [], boardCount: 0, boardLengthMm: null, boardWidthMm: null }
+const tray = (extra: Partial<SceneTray> = {}): SceneTray =>
+  ({ shelf: 0, count: 2, padType: 'RingSlot', widthMm: 350, depthMm: 250, heightMm: 40, rows: 4, columns: 5, hasLid: false, colourId: null, padColourId: null, ...extra })
+const base = (fromLeftMm: number | null): SceneBase =>
+  ({ onBase: 0, shape: 'Rectangle', widthMm: 300, depthMm: 300, heightMm: 50, tiers: 1, stepMm: 40, colourId: null, printBackdropId: null, printOn: 'None', fromLeftMm })
+const bust = [{ id: 7, lengthMm: 200, widthMm: 150, heightMm: 120 }]
+
+describe('overlaps (21 Dec 2026: bases, trays and props on one level)', () => {
+  it('lets trays, a base and props share the deck side by side', () => {
+    const u = { ...counter, trays: [tray({ fromLeftMm: 0 })], bases: [base(800)],
+      placements: [{ id: null, propId: 7, shelf: 0, board: 0, quantity: 2, positions: null, bodyColourId: null, metalColourId: null, marginLeftMm: 1200, marginRightMm: 0 }] }
+    expect(overlapWarnings(u, 'Box', bust)).toEqual([])
+    expect(footprints(u, 'Box', bust).map((f) => f.kind)).toEqual(['base', 'tray', 'tray', 'prop', 'prop'])
+  })
+
+  it('refuses trays on a base, and props spread over trays', () => {
+    expect(overlapWarnings({ ...counter, trays: [tray({ fromLeftMm: 0 })], bases: [base(100)] }, 'Box', bust))
+      .toEqual(['Base 1 and Trays 1 overlap: move one (From left, the margins or the elevation).'])
+    const props = [{ id: null, propId: 7, shelf: 0, board: 0, quantity: 4, positions: null, bodyColourId: null, metalColourId: null }]
+    expect(overlapWarnings({ ...counter, trays: [tray({ fromLeftMm: 0 })], placements: props }, 'Box', bust)[0]).toMatch(/^Trays 1 and the props on Deck overlap/)
+  })
+
+  it('keeps a tray inside one niche opening', () => {
+    const niche = { ...counter, glassHeightMm: 0, heightMm: 2000, baseHeightMm: 100, depthMm: 400, nichesAcross: 3, nichesDown: 2, trays: [tray({ count: 1, fromLeftMm: 500 })] }
+    expect(overlapWarnings(niche, 'Front', bust)).toEqual(['Trays 1 crosses a niche divider: fit it inside one opening.'])
+  })
+
+  it('finds the free stretches between things', () => {
+    expect(freeStretches([{ x0: 100, x1: 300 }, { x0: 250, x1: 400 }, { x0: 600, x1: 700 }], 0, 1000)).toEqual([[0, 100], [400, 600], [700, 1000]])
+  })
+})

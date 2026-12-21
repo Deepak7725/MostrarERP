@@ -752,6 +752,36 @@ public static class DesignLayout
         return Enumerable.Range(0, n).Select(i => JsRound(x0 + (length / 2.0) + (i * (width - length) / (n - 1))));
     }
 
+    /// <summary>21 Dec 2026 (trays.ts): a standing tray leans back this far from upright against the back panel.</summary>
+    public const double TrayLeanDegrees = 15;
+
+    /// <summary>A standing tray's (depth front to back, height) in mm: it stands on its front edge, leaning back (trays.ts standingSize).</summary>
+    public static (int DepthMm, int HeightMm) StandingSize(int depthMm, int heightMm)
+    {
+        var t = TrayLeanDegrees * Math.PI / 180;
+        return (JsRound((heightMm * Math.Cos(t)) + (depthMm * Math.Sin(t))), JsRound((depthMm * Math.Cos(t)) + (heightMm * Math.Sin(t))));
+    }
+
+    /// <summary>
+    /// Task E.9 + 21 Dec 2026 (trays.ts trayPlaces): where each tray of a group stands on its level (centre x, z) and how tall it
+    /// is drawn. Flat trays are laid out like Auto props; standing ones in one line against the back. With From left the group
+    /// is packed side by side from there.
+    /// </summary>
+    public static IReadOnlyList<(int X, int Z, int HeightMm)> TrayPlaces(Level level, int widthMm, int depthMm, int heightMm, bool standing, int? fromLeftMm, int count)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        var (d, h) = standing ? StandingSize(depthMm, heightMm) : (depthMm, heightMm);
+        var area = standing ? level with { Hang = true, Arm2 = null } : level;
+        if (fromLeftMm is { } from)
+        {
+            var x0 = level.X0 + from;
+            var across = Math.Max(1, Math.Min(count, (int)Math.Floor((level.X1 - x0) / widthMm)));
+            area = area with { X0 = x0, X1 = x0 + (across * widthMm), Arm2 = null };
+        }
+
+        return [.. Arrange(area, widthMm, d, count).Select(q => (q.X, q.Z, h))];
+    }
+
     /// <summary>Math.round as the browser does it (halves go up), so both sides agree.</summary>
     private static int JsRound(double value) => (int)Math.Floor(value + 0.5);
 }

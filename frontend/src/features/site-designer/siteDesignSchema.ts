@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ARM_TOO_DEEP, CORNER_SIDES, DEFAULT_ARM_MM, MAX_ARM_MM, MIN_ARM_MM, DECK_BOARDS_MESSAGE, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS, MAX_NICHES, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE, savedShape } from './scene/geometry'
 import { BASE_PRINTS, BASE_SHAPES, basesNotAllowed, MAX_BASE_HEIGHT_MM, MAX_BASE_MM, MAX_BASES, MAX_STEP_MM, MAX_TIERS, MIN_BASE_HEIGHT_MM, MIN_BASE_MM, MIN_STEP_MM, TOP_TOO_SMALL, topFits } from './scene/bases'
-import { MAX_PADS, MAX_TRAY_GROUPS, MAX_TRAY_HEIGHT_MM, MAX_TRAY_MM, MAX_TRAYS, MIN_TRAY_HEIGHT_MM, MIN_TRAY_MM, PAD_TYPES } from './scene/trays'
+import { LID_LIES_FLAT, MAX_PADS, MAX_TRAY_GROUPS, MAX_TRAY_HEIGHT_MM, MAX_TRAY_MM, MAX_TRAYS, MIN_TRAY_HEIGHT_MM, MIN_TRAY_MM, PAD_TYPES } from './scene/trays'
 import { OPENING_TYPES, PANEL_STYLES, TOP_SHAPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
 
 // The shop design editor (task D.2). Sizes are whole mm; the server checks again (and checks that openings fit their
@@ -88,7 +88,10 @@ const traySchema = z.object({
   trayTypeId: z.number().nullable(),
   rate: z.number({ error: 'Enter the price.' }).min(0, { error: 'Enter the price.' }).max(99_999_999, { error: 'Too high.' })
     .refine((r) => Math.round(r * 100) === r * 100, { error: 'At most two decimals.' }),
-})
+  /** 21 Dec 2026: standing against the back panel; packed from From left (null = spread across the level). */
+  standing: z.boolean(),
+  fromLeftMm: z.number({ error: 'Enter the mm from the left end, or leave it blank.' }).int({ error: 'Whole mm only.' }).min(0, { error: 'Enter 0 or more.' }).nullable().optional(),
+}).refine((t) => !(t.standing && t.hasLid), { path: ['standing'], error: LID_LIES_FLAT })
 
 const unitSchema = z
   .object({
@@ -277,7 +280,7 @@ export function fillBlanks(unit: UnitValues, type: UnitTypeOption | undefined): 
 }
 
 const unitValues = (u: ShopUnit): UnitValues => ({ ...u, code: u.code ?? '', shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, bases: (u.bases ?? []).map((b) => ({ ...b, baseTypeId: b.baseTypeId ?? null, rate: b.rate ?? 0 })),
-  trays: (u.trays ?? []).map((t) => ({ ...t, trayTypeId: t.trayTypeId ?? null, rate: t.rate ?? 0 })) })
+  trays: (u.trays ?? []).map((t) => ({ ...t, trayTypeId: t.trayTypeId ?? null, rate: t.rate ?? 0, standing: t.standing ?? false, fromLeftMm: t.fromLeftMm ?? null })) })
 
 const unitInput = ({ onWall, ...u }: UnitValues, free = false): ShopUnitInput => ({
   ...u,

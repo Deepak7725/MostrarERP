@@ -1566,6 +1566,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("DepthMm")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("FromLeftMm")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("HasLid")
                         .HasColumnType("boolean");
 
@@ -1596,6 +1599,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("Standing")
+                        .HasColumnType("boolean");
 
                     b.Property<long?>("TrayTypeId")
                         .HasColumnType("bigint");

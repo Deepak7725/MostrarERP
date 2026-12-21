@@ -483,7 +483,7 @@ internal sealed class ShopDesignService(
 
             db.ShopPlacements.RemoveRange(mine.Where(x => !keptPlacements.Contains(x)));
             SyncBases(unit, r.Bases ?? [], bases.Where(b => b.ShopUnitId == unit.Id).ToList(), look, baseTypes, field);
-            SyncTrays(unit, r, trays.Where(t => t.ShopUnitId == unit.Id).ToList(), look, trayTypes, field);
+            SyncTrays(unit, r, trays.Where(t => t.ShopUnitId == unit.Id).ToList(), look, trayTypes, field, counterTypes.Contains(r.UnitTypeId));
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -491,11 +491,11 @@ internal sealed class ShopDesignService(
 
     /// <summary>
     /// Task E.8a: the bases on a unit, in the order sent (known ids updated, new ones added, the rest removed). Only a unit
-    /// with a flat, open deck holds them; a sub-base stands on a base listed before it that itself stands on the deck.
+    /// with a flat deck holds them (beside trays, props and boards since 21 Dec 2026); a sub-base stands on a base listed before it that itself stands on the deck.
     /// </summary>
     private void SyncBases(ShopUnit unit, IReadOnlyList<SaveShopBaseRequest> list, List<ShopBase> mine, LookRules look, HashSet<long> baseTypes, string field)
     {
-        if (list.Count > 0 && ShopBase.NotAllowedOn(unit.DeckStyle, unit.TopShape, unit.BoardCount, unit.NichesAcross, unit.NichesDown) is { } why)
+        if (list.Count > 0 && ShopBase.NotAllowedOn(unit.DeckStyle) is { } why)
         {
             throw new InputValidationException($"{field}.bases", why);
         }
@@ -532,10 +532,10 @@ internal sealed class ShopDesignService(
 
     /// <summary>
     /// Task E.9: the trays on a unit, in the order sent (known ids updated, new ones added, the rest removed). Trays stand on a
-    /// flat, open deck (like bases) or a shelf (not a Dikko board's rows, not a niche panel), and a level with trays holds
-    /// nothing else: no props, and on the deck no bases.
+    /// flat deck or a shelf (not a Dikko board's rows). Since 21 Dec 2026 they share a level with props and bases (the screen
+    /// checks that nothing overlaps), and a tray without a lid may stand against a back panel (not on a counter).
     /// </summary>
-    private void SyncTrays(ShopUnit unit, SaveShopUnitRequest r, List<ShopTray> mine, LookRules look, HashSet<long> trayTypes, string field)
+    private void SyncTrays(ShopUnit unit, SaveShopUnitRequest r, List<ShopTray> mine, LookRules look, HashSet<long> trayTypes, string field, bool counter)
     {
         var list = r.Trays ?? [];
         var kept = new List<ShopTray>();
@@ -543,17 +543,18 @@ internal sealed class ShopDesignService(
         {
             var t = list[i];
             var at = $"{field}.trays[{i}]";
-            var level = t.Shelf == 0 ? "The deck" : $"Shelf {t.Shelf}";
-            var why = unit.NichesAcross * unit.NichesDown > 1 ? "A niche panel cannot hold trays."
-                : t.Shelf == 0 && ShopTray.NotOnDeck(unit.DeckStyle, unit.TopShape, unit.BoardCount) is { } deck ? deck
+            var why = t.Shelf == 0 && ShopTray.NotOnDeck(unit.DeckStyle) is { } deck ? deck
                 : t.Shelf > 0 && unit.RailGapMm > 0 ? "A Dikko board's rows cannot hold trays."
                 : t.Shelf > unit.Shelves.Count ? "Choose the deck or a shelf of this unit."
-                : t.Shelf == 0 && (r.Bases?.Count ?? 0) > 0 ? "The deck holds trays or bases, not both."
-                : (r.Placements ?? []).Any(p => p.Shelf == t.Shelf && p.Board == 0 && p.OnBase == 0) ? $"{level} holds trays: move the props to another level."
                 : null;
             if (why is not null)
             {
                 throw new InputValidationException($"{at}.shelf", why);
+            }
+
+            if (t.Standing && counter)
+            {
+                throw new InputValidationException($"{at}.standing", ShopTray.NeedsBackPanel);
             }
 
             var item = t.Id is { } trayId
@@ -569,6 +570,7 @@ internal sealed class ShopDesignService(
             var order = i + 1;
             DomainRules.Apply(() => item.Set(order, t.Shelf, t.Count, Enum.Parse<PadType>(t.PadType), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, colour, pads));
             DomainRules.Apply(() => item.SetPrice(t.TrayTypeId, t.Rate));
+            DomainRules.Apply(() => item.SetPlace(t.Standing, t.FromLeftMm));
             kept.Add(item);
         }
 
@@ -645,7 +647,7 @@ internal sealed class ShopDesignService(
         [.. bases[u.Id].OrderBy(b => b.SortOrder).Select(b => new ShopBaseDto(
             b.Id, b.OnBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn.ToString(), b.BaseTypeId, b.Rate, b.FromLeftMm))],
         [.. trays[u.Id].OrderBy(t => t.SortOrder).Select(t => new ShopTrayDto(
-            t.Id, t.Shelf, t.Count, t.PadType.ToString(), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, t.ColourId, t.PadColourId, t.TrayTypeId, t.Rate))]);
+            t.Id, t.Shelf, t.Count, t.PadType.ToString(), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.HasLid, t.ColourId, t.PadColourId, t.TrayTypeId, t.Rate, t.Standing, t.FromLeftMm))]);
 
     /// <summary>Theme, shop surfaces and wall thickness from the request (a blank thickness keeps the current one).</summary>
     private static void ApplyLook(ShopDesign design, SaveShopDesignRequest r, LookRules look)

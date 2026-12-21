@@ -597,19 +597,20 @@ internal static partial class ShopDesignPdf
                 svg.Rect(centre + t.X - (t.WidthMm / 2), floorY(t.Bottom + t.HeightMm), t.WidthMm, t.HeightMm, Pdf.GoldSoft, Pdf.GoldLine, fs * 0.04);
             }
 
-            // Task E.9: trays seen from the front, laid out like Auto props (back rows first); an open lid stands up at the back.
+            // Task E.9: trays seen from the front (back rows first); an open lid stands up at the back. 21 Dec 2026: a standing
+            // tray is drawn as tall as it stands; a group with From left is packed from there.
             var ownLevels = Levels(shape, glass);
             var trays = (u.Trays ?? []).SelectMany(t => ownLevels.FirstOrDefault(l => l.Matches(t.Shelf, 0, 0)) is { } level
-                    ? Arrange(level, t.WidthMm, t.DepthMm, t.Count).Select(q => (q.X, q.Z, level.Y, Tray: t))
+                    ? TrayPlaces(level, t.WidthMm, t.DepthMm, t.HeightMm, t.Standing, t.FromLeftMm, t.Count).Select(q => (q.X, q.Z, level.Y, q.HeightMm, Tray: t))
                     : []).OrderBy(q => q.Z).ToList();
-            foreach (var (x, _, ly, t) in trays)
+            foreach (var (x, _, ly, th, t) in trays)
             {
-                if (t.HasLid)
+                if (t.HasLid && !t.Standing)
                 {
                     svg.Rect(centre + x - (t.WidthMm / 2.0), floorY(ly + t.HeightMm + t.DepthMm), t.WidthMm, t.DepthMm, "#ffffff", Pdf.Ink3, fs * 0.03);
                 }
 
-                svg.Rect(centre + x - (t.WidthMm / 2.0), floorY(ly + t.HeightMm), t.WidthMm, t.HeightMm, Pdf.GoldSoft, Pdf.GoldLine, fs * 0.04);
+                svg.Rect(centre + x - (t.WidthMm / 2.0), floorY(ly + th), t.WidthMm, th, Pdf.GoldSoft, Pdf.GoldLine, fs * 0.04);
             }
 
             if (u.PillarAfterMm > 0)

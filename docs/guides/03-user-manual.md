@@ -1472,7 +1472,7 @@ Bases are the velvet stands and risers that props stand on: a long slab on the c
 
 ![Spread evenly beside the Bases heading, on a phone (dark mode)](images/design-e8c-bases-phone.jpg)
 - A base may not stick out: a change that makes the bases need more room than the deck has (for example *The bases need 1,300 mm across; the deck has 1,188 mm*), makes a base deeper than the deck, or makes a base with its sub-bases taller than the room under the glass (for example *Base 1 with its sub-bases is 200 mm tall; the deck has 148 mm free*) is refused (see *Nothing may stick out* below).
-- Only a unit with a **flat deck** can hold bases. A stepped or tilted deck, an L counter or a niche panel cannot. A unit holds **boards or bases, not both**.
+- Only a unit with a **flat deck** can hold bases (not a stepped or tilted deck). Bases, trays, props and counter boards can **share one deck**, side by side, as long as nothing overlaps (see *Mixing bases, trays and props* below). A new base goes into the first free gap on the deck by itself.
 - Bases are **counted and priced**: the Prop count card lists them, and **Make quotation** / **Update quotation** puts them on the quotation (see *Prop count* below).
 
 ![A base's price box](images/design-e8b-base-price.jpg)
@@ -1488,6 +1488,8 @@ Trays are the ring boxes and earring or pendant trays with their rows of pads. T
 - **Add trays** with one tap: one button per tray type in **Design library → Tray types**. The trays go on the first level with room (the deck, else a shelf), **as many as fit** (four ring trays in a row on the usual front counter).
 - For each group of trays you can set:
   - **On**: the deck or a shelf.
+  - **Lies**: **Flat** (as usual) or **Standing (against the back)**: the trays stand on their front edge against the back panel, leaning back 15°, like the trays in a showcase. Standing is offered only in units with a back panel (showcases, wall units, niche rows), not on a counter, and only for trays **without a lid** (untick the lid first).
+  - **From left**: mm from the left end of the level. Blank spreads the trays across the level; a number packs them side by side from there, so other trays, bases or props can use the rest.
   - **Trays**: how many. **Fill** types the most that fit on that level.
   - **Price of one (₹)**: starts at the tray type's price, pads included.
   - **Pads** (ring slots, earring pads, pendant pads), **Rows** and **Columns**.
@@ -1495,8 +1497,17 @@ Trays are the ring boxes and earring or pendant trays with their rows of pads. T
   - **Lid (shown open)**: the lid stands up at the back, so it needs room above the tray as tall as the tray is deep.
   - **Tray colour** (blank = the theme's board colour) and **Pad colour** (blank = the theme's prop body colour).
 - Trays are laid out evenly in rows, front row first, like props. The 3D view, Walk, the wall front view and the printed sheets show them.
-- A level with trays holds **only trays**: no props on it, and no bases on that deck. The Props tab shows *Holds trays* on such a level.
-- Trays cannot go on a stepped or tilted deck, an L counter, a niche panel, a Dikko board's rows, or a deck with boards.
+- New trays go into the **first free gap** by themselves: on an empty level they pack from the left, so the next tray type goes on their right (four ring trays, then an earring tray beside them).
+- Trays need a **flat deck** or a shelf. A Dikko board's rows take props only (its deck takes all three).
+- A standing tray is drawn standing in the 3D view, Walk, the wall front view and the printed sheets; it takes less depth but more height (a 350 × 250 × 40 mm tray stands about 255 mm tall). The 2D plan shows units only, as before. The quotation counts standing and flat trays the same.
+
+**Mixing bases, trays and props**
+
+Real counters mix them: a deck with ring trays on the left, a base with a bust in the middle and props on the right. Every unit (counters, showcases, niches, Dikko decks) can hold them together. The Props tab keeps them apart for you: Fill uses the widest free stretch on the level, a new base or tray takes the first free gap, and **From left** moves one by hand. If two of them would sit on the same spot, the change is refused, for example *Base 1 and Trays 1 overlap: move one (From left, the margins or the elevation).* In a niche unit, a tray or base must fit inside one opening.
+
+![Lies (Flat or Standing) and From left on a tray group, on a phone (dark mode)](images/design-mix-standing-phone.jpg)
+
+![Standing trays in a wall unit on the printed prop layout](images/design-mix-standing-pdf.jpg)
 - Nothing may stick out: a change that puts more trays on a level than fit, or trays (with an open lid) taller than the room, is refused with an alert, for example *Trays 2: too tall for Deck: 300 mm with the lid open, room for 148 mm*. So on the usual counter, with 150 mm of glass, use trays without a lid.
 
 ![The Trays section on a phone (dark mode)](images/design-e9-trays-phone.jpg)

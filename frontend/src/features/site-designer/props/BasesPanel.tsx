@@ -6,12 +6,13 @@ import { formatSize, mmToUnit, useLengthUnit } from '../../../shared/length/leng
 import { LengthField, LengthInput } from '../../../shared/length/LengthField'
 import { ColourField } from '../LookFields'
 import { unitFromValues, type Library } from '../scene/look'
+import { footprints, freeStretches } from '../scene/overlaps'
 import {
   BASE_PRINT_NAMES, BASE_PRINTS, BASE_SHAPE_NAMES, BASE_SHAPES, baseWarnings, basesNotAllowed, DEFAULT_STEP_MM, fromLeftOf, MAX_BASES, numbersAfterRemoving, propsAfterMove,
   propsRenumbered, subBaseAt, withoutBase, withSubBase, type SceneBase,
 } from '../scene/bases'
 import { toNumber, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
-import type { Placement } from './props'
+import { unitLevels, type Placement } from './props'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import styles from '../SiteDesigns.module.css'
 
@@ -52,6 +53,13 @@ export function BasesPanel({ form, path, unitTypes, library }: {
     ? form.formState.errors.walls?.[Number(path.split('.')[1])]?.units?.[Number(path.split('.')[3])]
     : form.formState.errors.freeUnits?.[Number(path.split('.')[1])])?.bases
   const replace = (next: BaseValues[]) => array.replace(next)
+  /** 21 Dec 2026: on a deck that also holds trays or props, a new base goes into the first free gap wide enough (else spread; the stick-out check says why). */
+  const addBase = (b: BaseValues) => {
+    const deck = unitLevels(scene, glass)[0]
+    const boxes = footprints(scene, glass, library.props).filter((f) => f.surface === 's0')
+    const gap = deck && boxes.some((f) => f.kind !== 'base') ? freeStretches(boxes, deck.x0, deck.x1).find(([x0, x1]) => x1 - x0 >= b.widthMm) : undefined
+    replace([...bases, { ...b, fromLeftMm: gap ? Math.round(gap[0] - deck!.x0) : null }])
+  }
   const full = bases.length >= MAX_BASES
   const types = (library.baseTypes ?? []).filter((t) => t.isActive)
   const subTypes = types.filter((t) => t.isSubBase)
@@ -100,7 +108,7 @@ export function BasesPanel({ form, path, unitTypes, library }: {
       {!why && !full && (
         <div className={styles.addUnit} role="group" aria-label="Add a base">
           {types.filter((t) => !t.isSubBase).map((t) => (
-            <Button key={t.id} variant="secondary" size="sm" icon={<Plus />} onClick={() => replace([...bases, fresh(t)])}>
+            <Button key={t.id} variant="secondary" size="sm" icon={<Plus />} onClick={() => addBase(fresh(t))}>
               {t.name} <span className={styles.meta}>{formatSize([t.widthMm, t.depthMm, t.heightMm], lengthUnit)}</span>
             </Button>
           ))}

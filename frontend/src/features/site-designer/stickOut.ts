@@ -10,6 +10,7 @@ import { freeUnitParts, shapesOverlap, unitLayout } from './plan/units'
 import { fitWarnings, levelsOf, type PropSize } from './props/props'
 import { baseWarnings } from './scene/bases'
 import { trayWarnings } from './scene/trays'
+import { overlapWarnings } from './scene/overlaps'
 import { fromValues, type SceneShop, type SceneUnit } from './scene/look'
 import type { SiteDesignValues } from './siteDesignSchema'
 
@@ -25,7 +26,7 @@ export function stickOuts(shop: SceneShop, unitTypes: Types, props: Props): stri
   const out = new Set<string>()
   const unitProblems = (label: string, u: SceneUnit, own: string[]) => {
     const levels = levelsOf(u, glassOf(u))
-    for (const text of [...own, ...u.placements.flatMap((p) => fitWarnings(p, levels, props.find((x) => x.id === p.propId))), ...baseWarnings(u, glassOf(u), u.bases ?? []), ...trayWarnings(u, glassOf(u), u.trays ?? [])]) {
+    for (const text of [...own, ...u.placements.flatMap((p) => fitWarnings(p, levels, props.find((x) => x.id === p.propId))), ...baseWarnings(u, glassOf(u), u.bases ?? []), ...trayWarnings(u, glassOf(u), u.trays ?? []), ...overlapWarnings(u, glassOf(u), props)]) {
       out.add(`${label}: ${text}`)
     }
   }

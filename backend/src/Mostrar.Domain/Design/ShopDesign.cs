@@ -1036,13 +1036,11 @@ public class ShopBase : CompanyEntity
 
     public const string TopTooSmall = "The top tier would be too small: use fewer tiers or a smaller step.";
 
-    /// <summary>Why a unit cannot hold bases (null = it can): they need its flat, open deck.</summary>
-    public static string? NotAllowedOn(DeckStyle deck, UnitTopShape shape, int boardCount, int nichesAcross, int nichesDown) =>
-        deck != DeckStyle.Flat ? "Bases need a flat deck."
-        : shape == UnitTopShape.LShape ? "An L counter cannot hold bases."
-        : nichesAcross * nichesDown > 1 ? "A niche panel cannot hold bases."
-        : boardCount > 0 ? "A unit holds boards or bases, not both: set the boards to 0."
-        : null;
+    /// <summary>
+    /// Why a unit cannot hold bases (null = it can): they need a flat deck. Since the 21 Dec 2026 shop visits bases, trays,
+    /// props and boards share a level (the screen checks that nothing overlaps).
+    /// </summary>
+    public static string? NotAllowedOn(DeckStyle deck) => deck != DeckStyle.Flat ? "Bases need a flat deck." : null;
 
     public long ShopUnitId { get; private set; }
 
@@ -1172,12 +1170,11 @@ public class ShopTray : CompanyEntity
     public const int MaxHeightMm = 200;
     public const int MaxPads = 12;
 
-    /// <summary>Why a unit's deck cannot hold trays (null = it can): like bases, they need its flat, open deck.</summary>
-    public static string? NotOnDeck(DeckStyle deck, UnitTopShape shape, int boardCount) =>
-        deck != DeckStyle.Flat ? "Trays need a flat deck."
-        : shape == UnitTopShape.LShape ? "An L counter cannot hold trays."
-        : boardCount > 0 ? "A deck holds boards or trays, not both: set the boards to 0."
-        : null;
+    /// <summary>Why a unit's deck cannot hold trays (null = it can): like bases, they need a flat deck.</summary>
+    public static string? NotOnDeck(DeckStyle deck) => deck != DeckStyle.Flat ? "Trays need a flat deck." : null;
+
+    public const string LidLiesFlat = "A tray with a lid lies flat: untick the lid or choose Flat.";
+    public const string NeedsBackPanel = "Standing trays lean on a back panel: choose Flat on a counter.";
 
     public long ShopUnitId { get; private set; }
 
@@ -1214,6 +1211,12 @@ public class ShopTray : CompanyEntity
     /// <summary>The selling price of one tray with its pads, ₹ (starts from the tray type's price).</summary>
     public decimal Rate { get; private set; }
 
+    /// <summary>21 Dec 2026: stood on its front edge against the back panel, leaning back 15° (false = lying flat).</summary>
+    public bool Standing { get; private set; }
+
+    /// <summary>21 Dec 2026: mm from the level's left end to the group's left edge (packed side by side); null = spread across the level.</summary>
+    public int? FromLeftMm { get; private set; }
+
     private ShopTray()
     {
     }
@@ -1247,11 +1250,27 @@ public class ShopTray : CompanyEntity
         (TrayTypeId, Rate) = (trayTypeId, rate);
     }
 
+    public void SetPlace(bool standing, int? fromLeftMm)
+    {
+        if (standing && HasLid)
+        {
+            throw new ArgumentException(LidLiesFlat, nameof(standing));
+        }
+
+        if (fromLeftMm is < 0 or > DesignRules.MaxMm)
+        {
+            throw new ArgumentException("Enter the mm from the left end.", nameof(fromLeftMm));
+        }
+
+        (Standing, FromLeftMm) = (standing, fromLeftMm);
+    }
+
     public ShopTray CopyTo(long shopUnitId)
     {
         var copy = new ShopTray(shopUnitId);
         copy.Set(SortOrder, Shelf, Count, PadType, WidthMm, DepthMm, HeightMm, Rows, Columns, HasLid, ColourId, PadColourId);
         copy.SetPrice(TrayTypeId, Rate);
+        copy.SetPlace(Standing, FromLeftMm);
         return copy;
     }
 }
