@@ -2,7 +2,7 @@ import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'rea
 import { Maximize2, Plus, Trash2 } from 'lucide-react'
 import { Button, Field, MoneyInput, NumberInput, Select } from '../../../shared/ui'
 import { isWallType } from '../scene/geometry'
-import { footprints, freeStretches, surfaceOf } from '../scene/overlaps'
+import { footprints, freeStretches, inStrip, overlapWarnings, surfaceOf, trayRow } from '../scene/overlaps'
 import { levelKey, placeOf, type Level, type Place } from './props'
 import { PlaceControls } from './PlaceControls'
 import type { TrayType } from '../../design-library/designLibraryApi'
@@ -18,9 +18,9 @@ import styles from '../SiteDesigns.module.css'
 type TrayValues = UnitValues['trays'][number]
 
 /** New trays from a library tray type on a level (deck, shelf or base top): its size, pads and price, as many as fit (at least 1), lying flat. */
-const fresh = (t: TrayType, at: Pick<Level, 'shelf' | 'onBase'>, count: number, fromLeftMm: number | null): TrayValues => ({
+const fresh = (t: TrayType, at: Pick<Level, 'shelf' | 'onBase'>, count: number, fromLeftMm: number | null, fromFrontMm: number | null = null): TrayValues => ({
   id: null, shelf: at.shelf, onBase: at.onBase ?? 0, count: Math.max(1, count), padType: t.padType, widthMm: t.widthMm, depthMm: t.depthMm, heightMm: t.heightMm,
-  rows: t.rows, columns: t.columns, colourId: null, padColourId: null, trayTypeId: t.id, rate: t.rate, standing: false, fromLeftMm, fromFrontMm: null,
+  rows: t.rows, columns: t.columns, colourId: null, padColourId: null, trayTypeId: t.id, rate: t.rate, standing: false, fromLeftMm, fromFrontMm,
 })
 
 /**
@@ -29,7 +29,8 @@ const fresh = (t: TrayType, at: Pick<Level, 'shelf' | 'onBase'>, count: number, 
  * as fit), pads, sizes, colours and price can be changed. Shop visits 21 Dec 2026: a level also holds props and bases, so
  * new trays are packed from the left (From left set), or into the first free gap beside what already stands there, so
  * bases, props and more trays fit beside them; on a showcase they may stand up. Owner, 21 Dec 2026: no lids, and trays may
- * lie flat on a base's top (On: Base 1, Sub-base 2), checked like everything else on that top.
+ * lie flat on a base's top (On: Base 1, Sub-base 2), checked like everything else on that top. Task F.26: when nothing is
+ * free from front to back, a row in front of what stands there, else behind it (a deep counter with bases in the middle).
  */
 export function TraysPanel({ form, path, unitTypes, library, check }: {
   form: UseFormReturn<SiteDesignValues>
@@ -71,8 +72,22 @@ export function TraysPanel({ form, path, unitTypes, library, check }: {
       const gap = gapFor(l, t.widthMm)
       const count = gap ? trayFill(scene, glass, { ...t, shelf: l.shelf, onBase: l.onBase, fromLeftMm: gap.fromLeftMm }, gap.end) : 0
       if (gap && count > 0) return array.append(fresh(t, l, count, gap.fromLeftMm))
+      const row = trayFill(scene, glass, { ...t, shelf: l.shelf, onBase: l.onBase, fromLeftMm: 0 }) > 0 ? trayRow(l, others(l), t.widthMm, t.depthMm) : null
+      if (row) return array.append(fresh(t, l, row.count, row.fromLeftMm, row.fromFrontMm))
     }
     array.append(fresh(t, levels[0] ?? { shelf: 0 }, 1, null))
+  }
+  /** Task F.26: where group k goes on another level: as it is when that fits, else the first free gap, else a row in front or behind; null = as it is. */
+  const placeOn = (k: number, to: Pick<Level, 'shelf' | 'onBase'>): Pick<TrayValues, 'fromLeftMm' | 'fromFrontMm'> | null => {
+    const t = { ...scene.trays![k]!, shelf: to.shelf, onBase: to.onBase ?? 0 }
+    const level = levelOfTray(levels, t)
+    if (!level || (t.standing && !t.onBase)) return null
+    const moved = { ...scene, trays: scene.trays!.map((x, i) => (i === k ? t : x)) }
+    if (trayFill(scene, glass, t) >= t.count && !overlapWarnings(moved, glass, library.props).some((w) => w.includes(`Trays ${k + 1} `))) return null
+    const gap = gapFor(level, t.widthMm, k)
+    if (gap && trayFill(scene, glass, { ...t, fromLeftMm: gap.fromLeftMm, fromFrontMm: null }, gap.end) >= t.count) return { fromLeftMm: gap.fromLeftMm, fromFrontMm: null }
+    const row = trayRow(level, others(level, k), t.widthMm, t.depthMm, t.count)
+    return row && { fromLeftMm: row.fromLeftMm, fromFrontMm: row.fromFrontMm }
   }
   /** Fill: as many as fit, from where the group starts up to the next thing on the level (a spread group first moves into the first gap). */
   const fill = (k: number) => {
@@ -80,15 +95,19 @@ export function TraysPanel({ form, path, unitTypes, library, check }: {
     const level = levelOfTray(levels, t)
     const count = (fromLeftMm: number | null | undefined, end?: number) =>
       form.setValue(`${path}.trays.${k}.count`, Math.max(1, trayFill(scene, glass, { ...t, fromLeftMm }, end)), { shouldDirty: true })
-    const boxes = level ? others(level, k) : []
-    if (!level || !boxes.length) return count(t.fromLeftMm)
+    const all = level ? others(level, k) : []
+    if (!level || !all.length) return count(t.fromLeftMm)
+    // Task F.26: a group with its own From front fills its own row, beside what stands in that strip only.
+    const front = t.fromFrontMm != null && !t.standing ? level.z1 - t.fromFrontMm : null
+    const boxes = front === null ? all : inStrip(all, front - t.depthMm, front)
     const free = freeStretches(boxes, level.x0, level.x1)
     const start = t.fromLeftMm != null ? level.x0 + t.fromLeftMm : free.find(([a, b]) => b - a >= t.widthMm)?.[0]
     const gap = start === undefined ? undefined : free.find(([a, b]) => start >= a - 1 && start < b)
     if (!gap) return
     const fromLeftMm = t.fromLeftMm ?? Math.round(gap[0] - level.x0)
     if (t.fromLeftMm == null) form.setValue(`${path}.trays.${k}.fromLeftMm`, fromLeftMm, { shouldDirty: true })
-    count(fromLeftMm, gap[1])
+    if (front === null) count(fromLeftMm, gap[1])
+    else form.setValue(`${path}.trays.${k}.count`, Math.max(1, Math.floor((gap[1] - level.x0 - fromLeftMm) / t.widthMm)), { shouldDirty: true })
   }
 
   /** Task F.14: Left / Centre / Right / Spread, or null when moved by hand. */
@@ -116,6 +135,7 @@ export function TraysPanel({ form, path, unitTypes, library, check }: {
               levels={trayLevels(scene, glass).map((l) => ({ key: levelKey(l), label: l.label }))} typeName={typeName}
               fieldErrors={errors?.[k] as FieldErrors | undefined} canStand={isWallType(glass)}
               onFill={() => fill(k)} check={check}
+              onLevel={(to) => { const at = placeOn(k, to); if (at) setPlace(k, at) }}
               place={placeOfTrays(k)} onPlace={(to) => setPlace(k, placeTrays(scene, glass, scene.trays![k]!, to))}
               onNudge={(dx, dz) => { // the latest values: a held arrow steps many times before the next render
                 const now = unitFromValues(form.getValues(path))
@@ -142,7 +162,7 @@ export function TraysPanel({ form, path, unitTypes, library, check }: {
 
 type FieldErrors = Partial<Record<keyof TrayValues, { message?: string }>>
 
-function TrayRow({ form, path, index, library, lengthUnit, levels, typeName, fieldErrors: e, canStand, onFill, onRemove, place, onPlace, onNudge, check }: {
+function TrayRow({ form, path, index, library, lengthUnit, levels, typeName, fieldErrors: e, canStand, onFill, onLevel, onRemove, place, onPlace, onNudge, check }: {
   form: UseFormReturn<SiteDesignValues>
   path: `freeUnits.${number}.trays.${number}`
   index: number
@@ -154,6 +174,8 @@ function TrayRow({ form, path, index, library, lengthUnit, levels, typeName, fie
   /** The unit has a back panel to lean on (not a counter). */
   canStand: boolean
   onFill: () => void
+  /** Task F.26: finds the group a free place on the level it moves to. */
+  onLevel: (to: Pick<Level, 'shelf' | 'onBase'>) => void
   onRemove: () => void
   place: Place | null
   onPlace: (place: Place) => void
@@ -170,6 +192,7 @@ function TrayRow({ form, path, index, library, lengthUnit, levels, typeName, fie
   /** Deck, shelf n (s…) or base n's top (a…); a tray moved onto a base lies flat. */
   const moveTo = (to: string) => {
     const base = to.startsWith('a') ? Number(to.slice(1)) : 0
+    onLevel({ shelf: base ? 0 : Number(to.slice(1)), onBase: base })
     set('onBase', base)
     set('shelf', base ? 0 : Number(to.slice(1)))
     if (base) set('standing', false)

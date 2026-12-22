@@ -21,6 +21,11 @@ export interface GroupDrag {
   onStart: (hit: GroupHit) => void
   onMove: (dxMm: number, dzMm: number) => void
   onEnd: () => void
+  /**
+   * Task F.25: takes away what was tapped, with Undo: a prop (its whole row when the hit has no piece number), a group of trays
+   * (`one`: just one of them), or a base with everything on it.
+   */
+  onRemove: (hit: GroupHit, one?: boolean) => void
 }
 
 export const STEP_MM = 10

@@ -18,6 +18,31 @@
   gap: var(--space-2);
 }
 
+/* The prop, tray or base tapped in the editor's 3D view, with its Remove button (task F.25). */
+.chosen {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  max-width: calc(100% - 2 * var(--space-3));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.chosenName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+
 /* Walk mode (task D.6): the box takes keys once focused; the stick sits bottom left. */
 .scene:focus-visible {
   outline: 2px solid var(--focus-ring);

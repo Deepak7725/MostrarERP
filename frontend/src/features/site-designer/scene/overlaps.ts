@@ -120,6 +120,23 @@ export function baseBlocked(u: Unit, glass: GlassStyle, props: Props, index: num
   return all.some((o) => o.owner !== name && o.surface === from.surface && overlap(to, o) && !overlap(from, o))
 }
 
+/** What stands in the strip z0…z1 (front to back). */
+export const inStrip = <T extends Pick<Footprint, 'z0' | 'z1'>>(boxes: T[], z0: number, z1: number) => boxes.filter((b) => b.z0 < z1 - 1 && z0 < b.z1 - 1)
+
+/**
+ * Task F.26 (owner, 22 Dec 2026): room for one row of at least `need` flat trays in front of what stands on a deep level, else
+ * behind it (bases stand in the middle, front to back); null when neither has room.
+ */
+export function trayRow(level: Pick<Level, 'x0' | 'x1' | 'z0' | 'z1'>, boxes: Footprint[], widthMm: number, depthMm: number, need = 1) {
+  const back = Math.floor(level.z1 - level.z0 - depthMm)
+  for (const fromFrontMm of back > 0 ? [0, back] : []) {
+    const z1 = level.z1 - fromFrontMm
+    const gap = freeStretches(inStrip(boxes, z1 - depthMm, z1), level.x0, level.x1).find(([a, b]) => b - a >= widthMm * need)
+    if (gap) return { fromLeftMm: Math.round(gap[0] - level.x0), fromFrontMm, count: Math.floor((gap[1] - gap[0]) / widthMm) }
+  }
+  return null
+}
+
 /** The free stretches of x0…x1 between the footprints, left to right. */
 export function freeStretches(boxes: Pick<Footprint, 'x0' | 'x1'>[], x0: number, x1: number): [number, number][] {
   const out: [number, number][] = []

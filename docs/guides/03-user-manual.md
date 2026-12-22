@@ -1511,11 +1511,15 @@ Trays are the ring boxes and earring or pendant trays with their rows of pads. T
 ![Four ring trays inside a front counter and earring and pendant trays on the showcase shelves](images/design-e9-trays-3d.jpg)
 
 - **Add trays** with one tap: one button per tray type in **Design library → Tray types**. The trays go on the first level with room (the deck, else a shelf), **as many as fit** (four ring trays in a row on the usual front counter).
+
+![A deep counter: ring trays in front of the bases, pendant trays behind them](images/design-trays-front-back.jpg)
+
 - For each group of trays you can set:
   - **On**: the deck, a shelf, or the top of a base or sub-base (**Base 1**, **Sub-base 2**, also a counter slab), like props. Trays on a base lie flat and must fit on its top.
   - **Lies**: **Flat** (as usual) or **Standing (against the back)**: the trays stand on their front edge against the back panel, leaning back 15°, like the trays in a showcase. Standing is offered only in units with a back panel (showcases, wall units, niche rows), not on a counter and not on a base.
   - **From left**: mm from the left end of the level. Blank spreads the trays across the level; a number packs them side by side from there, so other trays, bases or props can use the rest.
   - **From front**: mm from the front edge of the level (or base top) to the front of the trays. Blank = in the middle, front to back. Not for standing trays (they stay against the back).
+    - **A deep counter with bases:** bases always stand in the middle, front to back. New trays go in the **free row in front of them**, and when that is full, in the row **behind them**. The same happens when you change **On** to *Deck*, and **Fill** fills just that row.
   - **Place**: one tap puts the group **Left**, in the **Centre** (the middle of the level or base top, across and front to back), on the **Right**, or **Spread** across the level as before. It fills in From left and From front for you. When you have moved the group with the arrows, Place shows *Moved by hand*.
   - **Move** ◀ ▶ ▲ ▼: moves the group **10 mm** a tap; **hold** an arrow to keep moving (made for tablets). ▲ moves it towards the back, ▼ towards the front. Each step is checked like everything else: a step that would stick out of the level or base top, or land on another tray, base or prop, is refused with an alert and the moving stops. Standing trays have ◀ ▶ only.
   - **Trays**: how many. **Fill** types the most that fit on that level.
@@ -1562,7 +1566,7 @@ You can also move props, trays and bases straight in the editor's **3D** view (t
 
 - **Press on the base itself and slide left or right.** Its sub-bases, props and trays go with it. The *One prop / Whole row* switch makes no difference to bases.
 - **Press on a sub-base** to move only that sub-base (and what is on it) along the top of its base.
-- **Press on a prop or tray** standing on the base to move just that, as above. On a tablet or phone, a prop or tray close to your finger wins over the base under it, so press an empty part of the base, or zoom in with **+** first.
+- **Press on a prop or tray** standing on the base to move just that, as above. On a tablet or phone a prop or tray that touches your finger wins over the base under it, so press an empty part of the base, or zoom in with **+** first.
 - A base moves 10 mm at a time and stays in the middle from front to back. It stops before the next base, a tray, a prop, or the end of the deck. The yellow outline shows the base that is moving.
 - When you let go, the message says *Base 1 moved* (or *Sub-base 2 moved*). **Undo** puts back the base and everything on it.
 - A short tap on a base only picks its unit; the base moves once you really slide.
@@ -1573,6 +1577,28 @@ You can also move props, trays and bases straight in the editor's **3D** view (t
 ![Only the sub-base being dragged along the top of its base](images/design-3d-move-sub-base.jpg)
 
 ![A base dragged on a phone (dark mode)](images/design-3d-move-base-phone.jpg)
+
+**Removing a prop, trays or a base in 3D**
+
+- **Tap a prop** (tap, do not slide). It gets a yellow outline, and its name with a **Remove** button shows at the top left of the picture. Its unit is chosen as well, as before.
+- With **One prop**, Remove takes just that prop; the others stay where they stand. With **Whole row**, the button says *Remove row (3)* and takes the row.
+- There is no "are you sure" question: the message says *… removed*, and **Undo** puts back just what was removed, even if you changed something else in between. The message stays about 6 seconds.
+- On a tablet or phone a tap just beside a small prop chooses it too.
+- Tap the floor or anything else to let go of the prop. Nothing is removed until you press Remove.
+- Dikko props and props on an L counter do not drag in 3D, but they can be removed this way.
+- **Trays:** tap any tray of a group. **Remove one** takes one tray away (the others are arranged again), **Remove all 6** takes the group.
+- **A base or sub-base:** tap the base itself. With things on it the button says **Remove with all on it**: its sub-bases, props and trays go too. The other bases stay where they are. **Undo** brings everything back.
+- To remove a base but **keep its props**, use the base's bin on the **Props** tab: it sends them to the deck. That is refused when the deck has no free room for them.
+
+![A base tapped: yellow outline and Remove with all on it](images/design-3d-remove-base.jpg)
+
+![A tray group tapped: Remove one or Remove all](images/design-3d-remove-trays.jpg)
+
+![One bust tapped: yellow outline and the Remove button (desktop, full screen)](images/design-3d-remove-prop.jpg)
+
+![Whole row: the button removes all three](images/design-3d-remove-row.jpg)
+
+![Removing trays on a phone (dark mode)](images/design-3d-remove-prop-phone.jpg)
 
 How dragging works:
 

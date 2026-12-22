@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { baseBlocked, footprints, freeStretches, overlapWarnings, pieceBlocked } from './overlaps'
+import { baseBlocked, footprints, freeStretches, overlapWarnings, pieceBlocked, trayRow } from './overlaps'
+import { levelsOf } from '../props/props'
 import type { SceneUnitShape } from './geometry'
 import type { SceneTray } from './trays'
 import type { SceneBase } from './bases'
@@ -42,6 +43,30 @@ describe('overlaps (21 Dec 2026: bases, trays and props on one level)', () => {
 
   it('finds the free stretches between things', () => {
     expect(freeStretches([{ x0: 100, x1: 300 }, { x0: 250, x1: 400 }, { x0: 600, x1: 700 }], 0, 1000)).toEqual([[0, 100], [400, 600], [700, 1000]])
+  })
+})
+
+describe('trayRow (task F.26: trays in front of or behind the bases)', () => {
+  const rowOn = (depthMm: number, trays: SceneTray[] = [], need = 1) => {
+    const u = { ...counter, depthMm, bases: [base(100), base(900)], trays }
+    const row = trayRow(levelsOf(u, 'Box')[0]!, footprints(u, 'Box', bust), 350, 250, need)
+    const placed = row && { ...u, trays: [...trays, tray({ fromLeftMm: row.fromLeftMm, fromFrontMm: row.fromFrontMm, count: row.count })] }
+    return { row, warnings: placed && overlapWarnings(placed, 'Box', bust), last: placed?.trays.at(-1) }
+  }
+
+  it('fills the front row of a deep counter, then the back row, and nothing overlaps', () => {
+    const front = rowOn(1000)
+    expect(front.row).toEqual({ fromLeftMm: 0, fromFrontMm: 0, count: 5 })
+    const back = rowOn(1000, [front.last!])
+    expect(back.row!.fromFrontMm).toBeGreaterThan(700)
+    expect(back.row!.count).toBe(5)
+    expect([front.warnings, back.warnings]).toEqual([[], []])
+    expect(rowOn(1000, [front.last!, back.last!]).row).toBeNull()
+  })
+
+  it('only fits beside the bases on a usual 500 mm counter, and nowhere for more trays than a row holds', () => {
+    expect(rowOn(500).row).toEqual({ fromLeftMm: 400, fromFrontMm: 0, count: 1 })
+    expect(rowOn(1000, [], 6).row).toBeNull()
   })
 })
 

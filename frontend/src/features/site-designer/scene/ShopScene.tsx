@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Bounds, CameraControls, Edges, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei'
 import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, Path, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { Focus, House, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
+import { Focus, House, RotateCcw, RotateCw, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
 import { lookOf } from '../../design-library/propLook'
 import { floorPattern, tracePlan, type Point } from '../plan/plan'
@@ -13,10 +13,10 @@ import {
   type Arch, type Placed, type SceneUnitShape, type UnitPart, type UnitSpot,
 } from './geometry'
 import { makeLook, type Library, type Look, type Paint, type SceneBackdrop, type SceneFiles, type SceneShop, type SceneUnit } from './look'
-import { baseOutline, baseTiers, type BaseTier, type SceneBase } from './bases'
-import { trayBoxes, trayPlaces, type SceneTray, type TrayBox } from './trays'
+import { baseName, baseOutline, baseTiers, numbersAfterRemoving, type BaseTier, type SceneBase } from './bases'
+import { trayBoxes, trayGroup, trayPlaces, traySize, type SceneTray, type TrayBox } from './trays'
 import { PropInstances } from './PropInstances'
-import { boxOf, scenePieces, type PropSize, type ScenePiece } from '../props/props'
+import { boxOf, propName, scenePieces, type PropSize, type ScenePiece } from '../props/props'
 import { WalkControls, WalkPad } from './WalkControls'
 import { useWalkInput } from './useWalkInput'
 import { toUnitMm, type GroupDrag, type GroupHit } from './drag'
@@ -82,6 +82,8 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   const walking = mode === 'walk'
   const walk = useWalkInput()
   const [held, setHeld] = useState<GroupHit | null>(null) // what is being dragged now, outlined (task F.22)
+  const [tapped, setTapped] = useState<GroupHit | null>(null) // the prop, tray or base tapped, outlined with its Remove button (task F.25)
+  const pressed = useRef<GroupHit | null>(null) // what the last press could grab, a finger just beside it too
   const look = useMemo(() => makeLook(library, shop.themeId), [library, shop.themeId])
   const plan = useMemo(() => tracePlan(shop.walls), [shop.walls])
   const controls = useRef<CameraControls>(null)
@@ -116,7 +118,6 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   // Task F.18: where the picked unit stands, and the camera turned to it from above, far enough to see all of it: a wall unit
   // from its front (the room side), a free-standing one from the side the camera is already on (its front may face a wall).
   const pickedAt = picked ? unitAt(shop, plan.points, picked) : null
-  const heldBase = held?.base !== undefined ? unitAt(shop, plan.points, held.unit) : null // task F.23
   const lookAtPicked = () => {
     const c = controls.current
     if (!pickedAt || !c) return
@@ -128,21 +129,34 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
     const len = Math.hypot(dx, dz) || 1
     void c.setLookAt(at.x + (dx / len) * far, y + far * 0.6, at.z + (dz / len) * far, at.x, y, at.z, true)
   }
+  // Task F.25: what Remove takes: the tray group, the base, the prop tapped or its row; gone when that is (removed on the Props tab, say).
+  const chosen = tapped && !held && drag && !walking ? (wholeRow ? { ...tapped, piece: undefined } : tapped) : null
+  const marked = held ?? chosen
+  const markedAt = marked ? unitAt(shop, plan.points, marked.unit) : null
+  const bar = chosen && markedAt ? removeBar(chosen, markedAt.unit, pieces, library) : null
   // A tap picks the nearest unit under the finger: a prop piece knows its unit, anything else is inside its unit's group.
+  // Task F.25: the prop, tray or base seen there is chosen too. A finger just beside a prop or tray takes that, as when
+  // dragging.
   const tap = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > TAP_PX) return // the camera was turned or something was dragged
     const g = e.object.userData.grab as GroupHit | GroupHit[] | undefined
     let path = (Array.isArray(g) ? g[e.instanceId ?? -1] : g)?.unit
     for (let o: Object3D | null = e.object; !path && o; o = o.parent) path = o.userData.unit as UnitPath | undefined
-    if (!path) return // the floor: the next thing under the finger is tried
+    const seen = firstSeen(e.intersections, (h) => h)?.hit
+    const near = pressed.current
+    const beside = near && near.base === undefined && (!seen || seen.base !== undefined) && (!path || near.unit === path)
+    const thing = (beside ? near : seen) ?? null
+    setTapped(thing)
+    if (!thing && !path) return // the floor: the next thing under the finger is tried
     e.stopPropagation()
-    onPick?.(path)
+    onPick?.(thing?.unit ?? path!)
   }
   const pickable = onPick && !walking
 
   return (
     <div className={styles.scene} {...(walking ? walk.surface : {})}>
       <Canvas
+        onPointerMissed={() => setTapped(null)}
         role="img"
         aria-label={walking
           ? 'Walk through the shop. Move with the stick or the W A S D and arrow keys; drag to look around.'
@@ -162,11 +176,10 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
           <Lightformer intensity={1} position={[-5, 1, 0]} rotation={[0, Math.PI / 2, 0]} scale={[10, 2, 1]} />
         </Environment>
         {walking && <Floor shop={shop} look={look} material={material} ceiling />}
-        <Grabbable drag={walking ? undefined : drag} wholeRow={wholeRow} onHold={setHeld} controls={controls}>
+        <Grabbable drag={walking ? undefined : drag} wholeRow={wholeRow} pressedRef={pressed} onHold={(hit) => { setHeld(hit); if (hit) setTapped(null) }} onTap={pickable ? tap : undefined} controls={controls}>
         {/* Inside, so a finger on the floor or a wall just beside a prop still grabs it (task F.21). */}
         <Floor shop={shop} look={look} material={material} />
         <Walls shop={shop} look={look} material={material} cut={!walking} />
-        <group onClick={pickable ? tap : undefined}>
         {shop.walls.map((w, i) =>
           w.units.map((u, j) => {
             const p = placeWallUnit(plan.points[i]!, plan.points[i + 1]!, u.fromLeftMm, u.widthMm, u.depthMm)
@@ -186,16 +199,24 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
           <Unit key={`f${j}`} unit={u} at={placeFreeUnit(u.xMm, u.yMm, u.rotationDegrees)} path={`freeUnits.${j}`} look={look} material={material} unitTypes={unitTypes} lit={litKeys.has(`f${j}`)} spotLit={litKeys.has(`f${j}s`)} />
         ))}
         <PropInstances pieces={pieces} props={library.props} look={look} />
-        </group>
         </Grabbable>
         {pickedAt && !walking && <PickedOutline unit={pickedAt.unit} at={pickedAt.at} />}
-        {held?.placement !== undefined && <HeldOutline hit={held} pieces={pieces} props={library.props} />}
-        {heldBase && <HeldBaseOutline unit={heldBase.unit} at={heldBase.at} base={held!.base!} unitTypes={unitTypes} />}
+        {marked?.placement !== undefined && <HeldOutline hit={marked} pieces={pieces} props={library.props} />}
+        {marked?.base !== undefined && markedAt && <HeldBaseOutline unit={markedAt.unit} at={markedAt.at} base={marked.base} unitTypes={unitTypes} />}
+        {marked?.tray !== undefined && markedAt && <HeldTraysOutline unit={markedAt.unit} at={markedAt.at} tray={marked.tray} unitTypes={unitTypes} />}
         {walking
           ? <WalkControls walls={shop.walls} eyeHeightMm={eyeHeightMm} inputRef={walk.inputRef} />
           : <CameraControls ref={attach} makeDefault minDistance={0.5} maxDistance={span * 4} maxPolarAngle={Math.PI / 2 - 0.05} dollyToCursor />}
         {snapshotRef && <Snapshotter targetRef={snapshotRef} />}
       </Canvas>
+      {bar && (
+        <div className={styles.chosen} role="group" aria-label="Chosen in 3D">
+          <span className={styles.chosenName}>{bar.name}</span>
+          {bar.buttons.map(({ label, one }) => (
+            <Button key={label} size="sm" variant="secondary" icon={<Trash2 />} onClick={() => { drag!.onRemove(chosen!, one); setTapped(null) }}>{label}</Button>
+          ))}
+        </div>
+      )}
       {walking ? <WalkPad inputRef={walk.inputRef} /> : <div className={styles.controls}>
         <Button size="sm" variant="secondary" iconOnly icon={<RotateCcw />} aria-label="Turn left" onClick={() => void controls.current?.rotate(-TURN, 0, true)} />
         <Button size="sm" variant="secondary" iconOnly icon={<RotateCw />} aria-label="Turn right" onClick={() => void controls.current?.rotate(TURN, 0, true)} />
@@ -268,37 +289,40 @@ const setCursor = (el: HTMLElement, cursor: string) => void (el.style.cursor = c
 const holdCamera = (c: CameraControls | null, hold: boolean) => void (c && (c.enabled = !hold))
 
 /**
+ * The first thing under the finger that `take` accepts. Task F.24: what stands behind a wall, a shelf or a cabinet is left
+ * alone (glass is fine), so a press there turns the camera.
+ */
+function firstSeen(list: { object: Object3D; instanceId?: number; point: Vector3 }[], take: (hit: GroupHit) => GroupHit | null) {
+  for (const i of list) {
+    const g = i.object.userData.grab as GroupHit | GroupHit[] | undefined // a tray's or a base's meshes: one group; a prop's: one per piece
+    const raw = Array.isArray(g) ? g[i.instanceId ?? -1] : g
+    const hit = raw && take(raw)
+    if (hit) return { hit, point: i.point }
+    if ([(i.object as Mesh).material].flat().some((m) => !m.transparent)) return null
+  }
+  return null
+}
+
+/**
  * Task F.15 (owner, 21 Dec 2026): a press on a tray or a prop the editor may move starts dragging its whole group, flat at the
  * height pressed; a press anywhere else turns the camera as before (finger and mouse the same). The camera is held still
  * while dragging. Without `drag` it only draws its children. Task F.22: a prop moves alone unless `wholeRow`; `onHold` tells
- * what is held (null = let go). Task F.23: a base moves too, when pressed itself.
+ * what is held (null = let go). Task F.23: a base moves too, when pressed itself. Task F.25: `pressedRef` keeps
+ * what the last press could grab, for the tap that may follow.
  */
-function Grabbable({ drag, wholeRow, onHold, controls, children }: { drag?: GroupDrag; wholeRow: boolean; onHold: (hit: GroupHit | null) => void; controls: RefObject<CameraControls | null>; children: ReactNode }) {
+function Grabbable({ drag, wholeRow, pressedRef, onHold, onTap, controls, children }: { drag?: GroupDrag; wholeRow: boolean; pressedRef: RefObject<GroupHit | null>; onHold: (hit: GroupHit | null) => void; onTap?: (e: ThreeEvent<MouseEvent>) => void; controls: RefObject<CameraControls | null>; children: ReactNode }) {
   const { camera, gl } = useThree()
   const dragging = useRef(false)
   const pressed = useRef<Event | null>(null)
   const root = useRef<Group>(null)
   if (!drag) return children
   const el = gl.domElement
-  const hitOf = (object: Object3D, instanceId?: number) => {
-    const g = object.userData.grab as GroupHit | GroupHit[] | undefined // a tray's or a base's meshes: one group; a prop's: one per piece
-    const hit = Array.isArray(g) ? g[instanceId ?? -1] : g
-    return hit && drag.canDrag(hit) ? (wholeRow ? { ...hit, piece: undefined } : hit) : null
-  }
-  const firstHit = (list: { object: Object3D; instanceId?: number; point: Vector3 }[]) => {
-    for (const i of list) {
-      const hit = hitOf(i.object, i.instanceId)
-      if (hit) return { hit, point: i.point }
-      // Task F.24: what stands behind a wall, a shelf or a cabinet is left alone (glass is fine), so a press there turns the camera.
-      if ([(i.object as Mesh).material].flat().some((m) => !m.transparent)) return null
-    }
-    return null
-  }
+  const firstHit = (list: Parameters<typeof firstSeen>[0]) => firstSeen(list, (hit) => (drag.canDrag(hit) ? hit : null))
   // Task F.21: a finger just beside a small prop or tray still grabs it: rays in rings round the press, nearest ring first.
   // Never a base (task F.23): it is big enough to press itself.
-  const nearHit = (x: number, y: number) => {
+  const nearHit = (x: number, y: number, reach: number) => {
     const [r, ray, ndc] = [el.getBoundingClientRect(), new Raycaster(), new Vector2()]
-    for (let d = REACH_STEP_PX; d <= FINGER_REACH_PX; d += REACH_STEP_PX)
+    for (let d = REACH_STEP_PX; d <= reach; d += REACH_STEP_PX)
       for (let k = 0; k < 8; k++) {
         const a = (k * Math.PI) / 4
         ndc.set(((x + d * Math.cos(a) - r.left) / r.width) * 2 - 1, -((y + d * Math.sin(a) - r.top) / r.height) * 2 + 1)
@@ -311,14 +335,16 @@ function Grabbable({ drag, wholeRow, onHold, controls, children }: { drag?: Grou
   const down = (e: ThreeEvent<PointerEvent>) => {
     if (e.button !== 0 || pressed.current === e.nativeEvent) return // handled on the first thing under the finger
     pressed.current = e.nativeEvent
+    pressedRef.current = null
     // Anything grabbable straight under the finger (behind glass, not behind anything solid), else (finger or pen only) one just beside it.
     let found = firstHit(e.intersections)
     if (e.pointerType !== 'mouse' && (!found || found.hit.base !== undefined)) {
-      const near = nearHit(e.clientX, e.clientY)
-      if (near && (!found || near.hit.unit === found.hit.unit)) found = near // a prop near the finger wins over the base under it (task F.23)
+      const near = nearHit(e.clientX, e.clientY, found ? REACH_STEP_PX : FINGER_REACH_PX) // on a base only a prop touching the finger wins, so the base itself can be tapped and dragged (task F.25)
+      if (near && (!found || near.hit.unit === found.hit.unit)) found = near
     }
     if (!found) return // the camera turns
-    const { hit } = found
+    pressedRef.current = found.hit
+    const hit = wholeRow ? { ...found.hit, piece: undefined } : found.hit
     e.stopPropagation()
     const [id, start, plane, ray, at] = [e.pointerId, found.point.clone(), new Plane(new Vector3(0, 1, 0), -found.point.y), new Raycaster(), new Vector3()]
     holdCamera(controls.current, true) // stops the turn the camera began on the same press
@@ -361,7 +387,7 @@ function Grabbable({ drag, wholeRow, onHold, controls, children }: { drag?: Grou
     setCursor(el, hit ? 'grab' : '')
   }
   return (
-    <group ref={root} onPointerDown={down} onPointerMove={hover} onPointerOut={() => { if (!dragging.current) setCursor(el, '') }}>
+    <group ref={root} onClick={onTap} onPointerDown={down} onPointerMove={hover} onPointerOut={() => { if (!dragging.current) setCursor(el, '') }}>
       {children}
     </group>
   )
@@ -392,11 +418,38 @@ function PickedOutline({ unit, at }: { unit: SceneUnit; at: { x: number; z: numb
   )
 }
 
-/** Task F.22: a yellow box round the prop (or the whole row) being dragged, 5 mm clear of it. */
+/** Task F.25: the name and the Remove buttons for what was tapped; null when it is no longer there. */
+function removeBar(hit: GroupHit, unit: SceneUnit, pieces: ScenePiece[], library: Library): { name: string; buttons: { label: string; one?: boolean }[] } | null {
+  const tray = hit.tray !== undefined ? unit.trays?.[hit.tray] : undefined
+  if (tray) {
+    const name = library.trayTypes?.find((t) => t.id === tray.trayTypeId)?.name ?? `Trays ${hit.tray! + 1}`
+    return { name, buttons: tray.count > 1 ? [{ label: 'Remove one', one: true }, { label: `Remove all ${tray.count}` }] : [{ label: 'Remove' }] }
+  }
+  const bases = unit.bases ?? []
+  if (hit.base !== undefined && bases[hit.base]) {
+    const to = numbersAfterRemoving(bases, hit.base)
+    const loaded = bases.some((b) => b.onBase === hit.base! + 1) || [...unit.placements, ...(unit.trays ?? [])].some((x) => !!x.onBase && to(x.onBase) === 0)
+    const type = library.baseTypes?.find((t) => t.id === bases[hit.base!]!.baseTypeId)?.name
+    return { name: [baseName(bases, hit.base), type].filter(Boolean).join(' · '), buttons: [{ label: loaded ? 'Remove with all on it' : 'Remove' }] }
+  }
+  const row = hit.placement !== undefined ? piecesOfHit(pieces, hit) : []
+  return row[0] ? { name: propName(library.props.find((x) => x.id === row[0]!.propId)), buttons: [{ label: hit.piece === undefined ? `Remove row (${row.length})` : 'Remove' }] } : null
+}
+
+/** The pieces a hit means: one prop, or its whole row. */
+const piecesOfHit = (pieces: ScenePiece[], hit: GroupHit) =>
+  pieces.filter((p) => p.hit.unit === hit.unit && p.hit.placement === hit.placement && (hit.piece === undefined || p.hit.piece === hit.piece))
+
+/** Task F.22: a yellow box round the prop (or the whole row) being dragged or tapped (task F.25); one box per side of an L counter. */
 function HeldOutline({ hit, pieces, props }: { hit: GroupHit; pieces: ScenePiece[]; props: (PropSize & { id: number })[] }) {
-  const held = pieces.filter((p) => p.hit.unit === hit.unit && p.hit.placement === hit.placement && (hit.piece === undefined || p.hit.piece === hit.piece))
+  const all = piecesOfHit(pieces, hit)
+  return [...new Set(all.map((p) => p.rotationY))].map((turn) => <PiecesOutline key={turn} rotationY={turn} held={all.filter((p) => p.rotationY === turn)} props={props} />)
+}
+
+/** The box round pieces that face the same way, 5 mm clear of them. */
+function PiecesOutline({ rotationY, held, props }: { rotationY: number; held: ScenePiece[]; props: (PropSize & { id: number })[] }) {
   const size = props.find((x) => x.id === held[0]?.propId)
-  const [c, s] = [Math.cos(hit.rotationY), Math.sin(hit.rotationY)]
+  const [c, s] = [Math.cos(rotationY), Math.sin(rotationY)]
   // Turned back into the unit's own across / front-back (the inverse of scenePieces), so the box lines up with the unit.
   const box = boxOf(held.map(({ position: [x, , z] }) => ({ x: (x * c - z * s) / M, z: (x * s + z * c) / M })), size?.lengthMm ?? 0, size?.widthMm ?? 0)
   if (!box) return null
@@ -404,7 +457,7 @@ function HeldOutline({ hit, pieces, props }: { hit: GroupHit; pieces: ScenePiece
   const ys = held.map((p) => p.position[1])
   const [y0, y1] = [Math.min(...ys), Math.max(...ys) + (size?.heightMm ?? 0) * M]
   return (
-    <OutlineBox colour="#FFD60A" rotationY={hit.rotationY} position={[x * c + z * s, (y0 + y1) / 2, -x * s + z * c]}
+    <OutlineBox colour="#FFD60A" rotationY={rotationY} position={[x * c + z * s, (y0 + y1) / 2, -x * s + z * c]}
       scale={[(box.x1 - box.x0 + 10) * M, y1 - y0 + 10 * M, (box.z1 - box.z0 + 10) * M]} />
   )
 }
@@ -418,6 +471,19 @@ function HeldBaseOutline({ unit, at, base, unitTypes }: { unit: SceneUnit; at: {
   return (
     <OutlineBox colour="#FFD60A" rotationY={at.rotationY} position={[at.x + (low.x * c + low.z * s) * M, ((low.bottom + high) / 2) * M, at.z + (-low.x * s + low.z * c) * M]}
       scale={[(low.widthMm + 10) * M, (high - low.bottom + 10) * M, (low.depthMm + 10) * M]} />
+  )
+}
+
+/** Task F.25: the same yellow box round a group of trays. */
+function HeldTraysOutline({ unit, at, tray, unitTypes }: { unit: SceneUnit; at: { x: number; z: number; rotationY: number }; tray: number; unitTypes: UnitTypeOption[] }) {
+  const t = unit.trays?.[tray]
+  const g = t && trayGroup(unit, unitTypes.find((x) => x.id === unit.unitTypeId)?.glass ?? 'Front', t)
+  if (!g) return null
+  const [c, s, high] = [Math.cos(at.rotationY), Math.sin(at.rotationY), traySize(t).heightMm]
+  const [x, z] = [(g.box.x0 + g.box.x1) / 2, (g.box.z0 + g.box.z1) / 2]
+  return (
+    <OutlineBox colour="#FFD60A" rotationY={at.rotationY} position={[at.x + (x * c + z * s) * M, (g.level.y + high / 2) * M, at.z + (-x * s + z * c) * M]}
+      scale={[(g.box.x1 - g.box.x0 + 10) * M, (high + 10) * M, (g.box.z1 - g.box.z0 + 10) * M]} />
   )
 }
 

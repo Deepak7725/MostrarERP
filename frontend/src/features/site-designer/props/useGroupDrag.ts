@@ -3,13 +3,13 @@ import type { UseFormReturn } from 'react-hook-form'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import { useToast } from '../../../shared/ui'
 import { unitFromValues } from '../scene/look'
-import { baseName, basesNotAllowed, fromLeftOf, propsAfterMove, type SceneBase } from '../scene/bases'
+import { baseName, basesNotAllowed, fromLeftOf, numbersAfterRemoving, propsAfterMove, propsRenumbered, traysRenumbered, withoutBase, type SceneBase } from '../scene/bases'
 import { baseBlocked, pieceBlocked } from '../scene/overlaps'
 import { nudgeTrays, trayGroup, type SceneTray } from '../scene/trays'
 import { dragTo, type DragState, type GroupDrag, type GroupHit } from '../scene/drag'
-import type { SiteDesignValues } from '../siteDesignSchema'
+import type { SiteDesignValues, UnitValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
-import { levelKey, levelsOf, piecesOf, propName, shiftPieces, type PiecePosition } from './props'
+import { addPiece, levelKey, levelsOf, piecesOf, removePiece, propName, shiftPieces, type PiecePosition } from './props'
 
 type Check = (opts?: { quiet?: boolean }) => boolean
 
@@ -32,6 +32,7 @@ export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     const glass = unitTypes.find((t) => t.id === unit.unitTypeId)?.glass ?? 'Front'
     return { unit, glass }
   }
+  type Unit = NonNullable<ReturnType<typeof read>>
   const trayOf = (hit: GroupHit) => {
     const u = read(hit)
     const t = hit.tray !== undefined ? u?.unit.trays?.[hit.tray] : undefined
@@ -95,7 +96,96 @@ export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     return check({ quiet: true })
   }
 
+  type Things = Pick<UnitValues, 'bases' | 'trays' | 'placements'>
+  const thingsOf = (hit: GroupHit): Things | null => {
+    const v = form.getValues(hit.unit)
+    return v ? structuredClone({ bases: v.bases ?? [], trays: v.trays ?? [], placements: v.placements ?? [] }) : null
+  }
+  const putThings = (hit: GroupHit, next: Partial<Things>) => {
+    const path = hit.unit as `freeUnits.${number}`
+    if (next.bases) form.setValue(`${path}.bases`, next.bases, { shouldDirty: true })
+    if (next.trays) form.setValue(`${path}.trays`, next.trays, { shouldDirty: true })
+    if (next.placements) form.setValue(`${path}.placements`, next.placements, { shouldDirty: true })
+  }
+
+  /** What the unit holds without the thing, its name, and how to add just that thing to what is there later (null = its place is gone). */
+  type Removal = { next: Partial<Things>; name: string; description?: string; addTo: (now: Things) => Partial<Things> | null }
+
+  const removeProp = (hit: GroupHit, { placements }: Things, { unit, glass }: Unit): Removal | null => {
+    const gone = placements[hit.placement!]
+    if (!gone) return null
+    const levels = levelsOf(unit, glass)
+    const prop = props.find((x) => x.id === gone.propId)
+    const { piece } = hit
+    if (piece === undefined) return { next: { placements: placements.filter((p) => p !== gone) }, name: `${propName(prop)} row`, addTo: (now) => ({ placements: [...now.placements, gone] }) }
+    const level = levels.find((l) => levelKey(l) === levelKey(gone))
+    const at = piecesOf(gone, levels, prop)[piece]
+    return {
+      next: { placements: removePiece(placements, levels, props, { placement: hit.placement!, piece }) }, name: propName(prop),
+      addTo: (now) => (level && at ? { placements: addPiece(now.placements, levels, props, level, at, { propId: gone.propId, bodyColourId: gone.bodyColourId, metalColourId: gone.metalColourId }) } : null),
+    }
+  }
+
+  const removeTrays = (hit: GroupHit, { trays }: Things, one?: boolean): Removal | null => {
+    const gone = trays[hit.tray!]
+    if (!gone) return null
+    if (!one || Number(gone.count) <= 1) return { next: { trays: trays.filter((t) => t !== gone) }, name: `Trays ${hit.tray! + 1}`, addTo: (now) => ({ trays: [...now.trays, gone] }) }
+    const more = (list: Things['trays'], by: number) => list.map((t, i) => (i === hit.tray ? { ...t, count: Number(t.count) + by } : t))
+    return {
+      next: { trays: more(trays, -1) }, name: `One tray of Trays ${hit.tray! + 1}`,
+      addTo: (now) => (now.trays[hit.tray!]?.trayTypeId === gone.trayTypeId ? { trays: more(now.trays, 1) } : null),
+    }
+  }
+
+  /** A base goes with its sub-bases, props and trays, as when it is dragged; the other bases keep their places (none spreads again). */
+  const removeBase = (hit: GroupHit, { bases, trays, placements }: Things, { unit, glass }: Unit): Removal | null => {
+    const k = hit.base!
+    const scene = unit.bases ?? []
+    if (!bases[k] || !scene[k]) return null
+    const to = numbersAfterRemoving(scene, k)
+    const goes = (no: number | null | undefined) => !!no && to(no) === 0
+    const fixed = scene.map((b, i) => (b.onBase === scene[k]!.onBase ? { ...b, fromLeftMm: fromLeftOf(unit, glass, scene, i) } : b))
+    const placed = propsAfterMove(unit, glass, scene, fixed, placements)
+    const pinned = bases.map((b, i) => ({ ...b, fromLeftMm: fixed[i]!.fromLeftMm ?? null }))
+    const [goneProps, goneTrays] = [placed.filter((p) => goes(p.onBase)), trays.filter((t) => goes(Number(t.onBase)))]
+    const goneNos = pinned.flatMap((_, i) => (goes(i + 1) ? [i + 1] : []))
+    const parent = scene[scene[k]!.onBase - 1]
+    return {
+      next: { bases: withoutBase(pinned, k), trays: traysRenumbered(trays.filter((t) => !goneTrays.includes(t)), to), placements: propsRenumbered(placed.filter((p) => !goneProps.includes(p)), to) },
+      name: baseName(scene, k),
+      description: goneProps.length || goneTrays.length || goneNos.length > 1 ? 'With everything on it.' : undefined,
+      addTo: (now) => {
+        const under = parent ? now.bases[to(scene[k]!.onBase) - 1] : undefined
+        if (parent && (!under || Number(under.onBase) || under.shape !== parent.shape || Number(under.widthMm) !== parent.widthMm)) return null
+        const back = (no: number) => now.bases.length + goneNos.indexOf(no) + 1 // added at the end, whatever was removed since
+        return {
+          bases: [...now.bases, ...goneNos.map((no) => ({ ...pinned[no - 1]!, onBase: no === k + 1 ? to(scene[k]!.onBase) : back(k + 1) }))],
+          trays: [...now.trays, ...goneTrays.map((t) => ({ ...t, onBase: back(Number(t.onBase)) }))],
+          placements: [...now.placements, ...goneProps.map((p) => ({ ...p, onBase: back(p.onBase!) }))],
+        }
+      },
+    }
+  }
+
+  /** Task F.25: takes the tapped thing away. Undo puts back just that, so what was changed since stays. */
+  const remove = (hit: GroupHit, one?: boolean) => {
+    const u = read(hit)
+    const before = thingsOf(hit)
+    const gone = u && before && (hit.base !== undefined ? removeBase(hit, before, u) : hit.tray !== undefined ? removeTrays(hit, before, one) : removeProp(hit, before, u))
+    if (!gone) return
+    putThings(hit, gone.next)
+    const after = JSON.stringify(thingsOf(hit))
+    const undo = () => {
+      const now = thingsOf(hit)
+      const back = now && (JSON.stringify(now) === after ? before : gone.addTo(now)) // nothing else changed: exactly as it was
+      if (back) putThings(hit, back)
+      else toast({ tone: 'error', title: `${gone.name} not put back`, description: 'What it stood on has changed since.' })
+    }
+    toast({ tone: 'info', title: `${gone.name} removed`, description: gone.description, action: { label: 'Undo', onClick: undo } })
+  }
+
   return {
+    onRemove: remove,
     canDrag: (hit) => (hit.base !== undefined ? !!baseOf(hit) : hit.tray !== undefined ? !!trayOf(hit) : !!propsOf(hit)),
     onStart: (hit) => {
       check({ quiet: true }) // the values as they are now are the last good ones

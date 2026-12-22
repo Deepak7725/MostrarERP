@@ -452,7 +452,7 @@ export function removePiece(list: Placement[], levels: Level[], props: PropList,
 }
 
 /** Adds a piece to a level: joins the props there with the same prop and colours, else is its own placement (a swapped or moved piece). */
-function addPiece(list: Placement[], levels: Level[], props: PropList, level: Level, piece: PiecePosition, like: Pick<Placement, 'propId' | 'bodyColourId' | 'metalColourId'>): Placement[] {
+export function addPiece(list: Placement[], levels: Level[], props: PropList, level: Level, piece: PiecePosition, like: Pick<Placement, 'propId' | 'bodyColourId' | 'metalColourId'>): Placement[] {
   const i = list.findIndex((p) => levelKey(p) === levelKey(level) && p.propId === like.propId && p.bodyColourId === like.bodyColourId && p.metalColourId === like.metalColourId)
   if (i >= 0) {
     const pieces = piecesOf(list[i]!, levels, sizeOf(props, like.propId))
