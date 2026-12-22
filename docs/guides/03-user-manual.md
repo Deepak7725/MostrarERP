@@ -1489,7 +1489,7 @@ Bases are the velvet stands and risers that props stand on: a long slab on the c
   - **Price (₹)**: the price of one, for the quotation. It starts at the base type's price; change it here for this customer.
 - **Add sub-base** (on a base) puts the **Sub-base block** type on top of that base (when there are several sub-base types, pick one from the list). You can then change it like any base. A sub-base stands only on a base, not on another sub-base. Removing a base removes its sub-bases too.
 - Bases are spread evenly across the deck and centred front to back. Sub-bases are spread across the top of their base. The 3D view, the wall front view and the printed sheets (wall elevation and prop layout) show them at once.
-- **Move a base by hand**: type its **From left** (mm from the left end of the deck; for a sub-base, from the left end of its base's top). The grey number in the empty box is where it stands now. Or open the **Elevation** view and **drag the base** left or right (10 mm steps). Its sub-bases and the props on it move with it. **Spread evenly** (beside the Bases heading) puts every base back to the even spread. To swap two bases, drag one past the other.
+- **Move a base by hand**: type its **From left** (mm from the left end of the deck; for a sub-base, from the left end of its base's top). The grey number in the empty box is where it stands now. Or open the **Elevation** view and **drag the base** left or right (10 mm steps), or drag it in the editor's **3D** view (see *Moving a base with everything on it* below). Its sub-bases and the props on it move with it. **Spread evenly** (beside the Bases heading) puts every base back to the even spread. To swap two bases, drag one past the other.
 - **Props on a base**: below the Bases, the Props tab lists the **top of every base and sub-base** as a level of its own (*Base 1*, *Sub-base 2*…), listed **first**, before the **Deck (beside the bases)** (which is the deck space left around the bases), with its size and the room above it (for example *290 × 290 mm · 58 mm high*). Fill it like a shelf: pick the prop, the count, **Fill**. The top must be at least as wide and deep as the prop: a neck bust (J1 23 cm is 156 × 124 mm) does not fit the ready 120 × 120 mm sub-base and is refused (*Not changed: it would stick out*), so make that sub-base bigger first (for example 200 × 160 mm). On the Elevation view you can also drag a prop onto a base: it lands on the base only when it is right above it. A prop too tall for the room left under the glass is refused (*Too tall for Base 1: 60 mm, room for 58 mm*). On Mostrar's usual front counter (150 mm glass) a 3-tier round base leaves 58 mm, and a 50 mm sub-base on it leaves only 8 mm: use thin sub-bases (20 mm leaves 38 mm) or low props there.
 - Removing a base sends the props on it back to the deck, spread evenly; the props on other bases stay where they are.
 
@@ -1543,9 +1543,9 @@ Counters have no front view to drag in, so every tray group, and every row of pr
 
 ![Place and Move on a row of props on a base top, on a phone (dark mode)](images/design-prop-place-phone.jpg)
 
-**Dragging trays and props in the 3D view**
+**Dragging trays, props and bases in the 3D view**
 
-You can also move props and trays straight in the editor's **3D** view (the hand pointer shows what can be dragged). First choose with the switch above the picture, **Move: One prop | Whole row**:
+You can also move props, trays and bases straight in the editor's **3D** view (the hand pointer shows what can be dragged). First choose with the switch above the picture, **Move: One prop | Whole row**:
 
 - **One prop** (how it starts): only the prop you press moves. It stops before it overlaps the next prop, a tray or a base, so to pass a neighbour, go round it (in front or behind) if there is room.
 - **Whole row**: all the props placed together on that level move as one.
@@ -1558,11 +1558,28 @@ You can also move props and trays straight in the editor's **3D** view (the hand
 
 ![One prop dragged on a phone (dark mode)](images/design-3d-move-one-prop-phone.jpg)
 
+**Moving a base with everything on it**
+
+- **Press on the base itself and slide left or right.** Its sub-bases, props and trays go with it. The *One prop / Whole row* switch makes no difference to bases.
+- **Press on a sub-base** to move only that sub-base (and what is on it) along the top of its base.
+- **Press on a prop or tray** standing on the base to move just that, as above. On a tablet or phone, a prop or tray close to your finger wins over the base under it, so press an empty part of the base, or zoom in with **+** first.
+- A base moves 10 mm at a time and stays in the middle from front to back. It stops before the next base, a tray, a prop, or the end of the deck. The yellow outline shows the base that is moving.
+- When you let go, the message says *Base 1 moved* (or *Sub-base 2 moved*). **Undo** puts back the base and everything on it.
+- A short tap on a base only picks its unit; the base moves once you really slide.
+- A base cannot pass another base in 3D. To swap two bases, type **From left** on the Props tab, or drag one past the other in the **Elevation** view (wall units).
+
+![Base 2 being dragged with its sub-base and a ring stand; the yellow outline shows the base (desktop, full screen)](images/design-3d-move-base.jpg)
+
+![Only the sub-base being dragged along the top of its base](images/design-3d-move-sub-base.jpg)
+
+![A base dragged on a phone (dark mode)](images/design-3d-move-base-phone.jpg)
+
 How dragging works:
 
 - **Press on a tray or a prop and slide your finger** (or hold the mouse button and move). It moves 10 mm at a time and stays on its own level (deck, shelf or base top). It never jumps to another level or unit.
 - **On a tablet or phone you need not hit it exactly:** a press just beside a small prop or tray (within about 5 mm of it on the glass) grabs it too. The nearest one wins. With a mouse, point right on it.
 - Press **further away** to turn the camera as before.
+- **Only what you can see is grabbed.** A press on a wall, shelf or cabinet turns the camera, even when a tray, prop or base stands behind it. Glass in front is fine.
 - Each 10 mm step is checked like the arrows. When the next spot would stick out or overlap, it **stops at the last spot that fits** and can still slide the other way along what is in its way.
 - When you let go, one message says *Trays 1 moved*, the prop's name and *moved* for one prop, or the prop's name and *row moved* for the row, with *Stopped at the last spot that fits* when it was blocked. **Undo** puts it back where it was.
 - Props that already overlap can be pulled apart; they just cannot be pushed into something new.

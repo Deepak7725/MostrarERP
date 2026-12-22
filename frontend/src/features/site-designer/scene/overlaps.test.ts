@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { footprints, freeStretches, overlapWarnings, pieceBlocked } from './overlaps'
+import { baseBlocked, footprints, freeStretches, overlapWarnings, pieceBlocked } from './overlaps'
 import type { SceneUnitShape } from './geometry'
 import type { SceneTray } from './trays'
 import type { SceneBase } from './bases'
@@ -67,5 +67,31 @@ describe('pieceBlocked (task F.22: one prop dragged in 3D)', () => {
     expect(blocked([{ x: 0, z: 0 }, { x: 100, z: 0 }, { x: -205, z: 0 }], -10, 0)).toBe(true) // the third one
     expect(blocked([{ x: 990, z: 0 }], -10, 0)).toBe(false)
     expect(blocked([{ x: 990, z: 0 }], 10, 0)).toBe(true)
+  })
+})
+
+describe('baseBlocked (task F.23: a base dragged in 3D)', () => {
+  const blocked = (u: Partial<Parameters<typeof baseBlocked>[0]>, index: number, fromLeftMm: number) => baseBlocked({ ...counter, ...u }, 'Front', bust, index, fromLeftMm)
+  const on = (onBase: number, x: number) => [{ id: null, propId: 7, shelf: 0, board: 0, onBase, quantity: 1, positions: [{ x, z: 0 }], bodyColourId: null, metalColourId: null }]
+
+  it('stops at the next base, a tray, a prop on the deck and the ends of the deck', () => {
+    const bases = [base(500), base(1000)]
+    expect(blocked({ bases }, 0, 700)).toBe(false) // touching is fine
+    expect(blocked({ bases }, 0, 710)).toBe(true)
+    expect(blocked({ bases, trays: [tray({ count: 1, fromLeftMm: 0 })] }, 0, 340)).toBe(true)
+    expect(blocked({ bases, placements: on(0, -694) }, 0, 370)).toBe(true) // the bust
+    expect(blocked({ bases }, 1, 1690)).toBe(true)
+  })
+
+  it('is not held by what stands on it; a sub-base stays on the top of its base', () => {
+    const bases = [base(500), { ...base(0), onBase: 1, widthMm: 100 }]
+    expect(blocked({ bases, placements: on(1, -344) }, 0, 510)).toBe(false)
+    expect(blocked({ bases }, 1, 200)).toBe(false)
+    expect(blocked({ bases }, 1, 210)).toBe(true)
+  })
+
+  it('lets bases that already overlap be pulled apart', () => {
+    expect(blocked({ bases: [base(500), base(600)] }, 0, 490)).toBe(false)
+    expect(blocked({ bases: [base(500), base(600), base(190)] }, 0, 480)).toBe(true) // the third one
   })
 })

@@ -123,7 +123,8 @@ export function baseWarnings(u: SceneUnitShape, glass: GlassStyle, bases: SceneB
   return [...new Set(out)]
 }
 
-const baseName = (bases: Pick<SceneBase, 'onBase'>[], i: number) => `${bases[i]?.onBase ? 'Sub-base' : 'Base'} ${i + 1}`
+/** "Base 1" / "Sub-base 2" for base `i` (0…). */
+export const baseName = (bases: Pick<SceneBase, 'onBase'>[], i: number) => `${bases[i]?.onBase ? 'Sub-base' : 'Base'} ${i + 1}`
 
 /** Left and right ends of what bases with this onBase stand on: the deck (0) or base n's top tier. */
 function areaOf(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[], tiers: BaseTier[], onBase: number): [number, number] {
@@ -167,7 +168,8 @@ export function propsAfterMove(u: SceneUnitShape, glass: GlassStyle, before: Sce
   const centre = (bases: SceneBase[]) => baseLevels(u, glass, bases).map((l) => (l.x0 + l.x1) / 2)
   const [a, b] = [centre(before), centre(next)]
   return placements.map((p) => {
-    const dx = p.onBase ? Math.round((b[p.onBase - 1] ?? 0) - (a[p.onBase - 1] ?? 0)) : 0
+    const by = p.onBase ? (b[p.onBase - 1] ?? 0) - (a[p.onBase - 1] ?? 0) : 0
+    const dx = Math.sign(by) * Math.round(Math.abs(by)) // halves round the same both ways, so Undo lands exactly back
     return dx && p.positions ? { ...p, positions: p.positions.map((q) => ({ ...q, x: q.x + dx })) } : p
   })
 }

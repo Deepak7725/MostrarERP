@@ -3,13 +3,15 @@ import { M } from './geometry'
 // Task F.15 (owner, 21 Dec 2026): a tray group or a prop group dragged in the editor's 3D view moves in the same 10 mm steps
 // as the F.14 arrows, each one checked by the stick-out guard, so it stops at the last spot that fits.
 
-/** Which group was pressed: the unit's form path, then the tray group or the prop placement, and the unit's turn (radians). */
+/** Which group was pressed: the unit's form path, then the tray group, the prop placement or the base, and the unit's turn (radians). */
 export interface GroupHit {
   unit: `walls.${number}.units.${number}` | `freeUnits.${number}`
   tray?: number
   placement?: number
   /** Task F.22: the one prop of the placement that moves; missing = its whole row. */
   piece?: number
+  /** Task F.23: the base or sub-base (0…) that moves, left and right only, with everything on it. */
+  base?: number
   rotationY: number
 }
 

@@ -249,10 +249,12 @@ Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Pr
 | "Not changed: it would stick out" or "Overlaps another unit" | There is no room there. Make the unit narrower, or move it with **From left**. |
 | A counter takes no more trays | There is no free gap left on that level. Lower **Trays**, or move what is there with **Place** or the **Move** arrows. |
 | An arrow or **Centre** does nothing but show *Not changed: it would stick out* | The spot is taken or off the edge (the alert says what). Move the other piece first, or pick another Place. |
-| Dragging in 3D turns the camera instead of moving the tray | The press was more than about 5 mm from any tray or prop (a finger close to it is enough on a tablet; a mouse must point right on it), or it is on a Dikko row or an L counter's arms, which do not drag. Zoom in with the + button and press on or next to it, or use **Place** and the **Move** arrows. |
+| Dragging in 3D turns the camera instead of moving the tray | The press was more than about 5 mm from any tray or prop (a finger close to it is enough on a tablet; a mouse must point right on it), or it is on a Dikko row or an L counter's arms, which do not drag. Something solid (a wall, shelf or cabinet) in front of it also stops the grab: turn the camera until you see it. Zoom in with the + button and press on or next to it, or use **Place** and the **Move** arrows. |
 | Dragging in 3D moved the prop next to the one I wanted | Two small props sit close: the one nearest your finger moves. Tap **Undo**, zoom in with **+**, and press closer to the one you want. |
 | Dragging in 3D moved the whole row, or only one prop | Tap **One prop** or **Whole row** next to *Move:* above the 3D picture. **Undo** puts the last move back. Trays always move as a whole group. |
 | One prop stops and will not go further | It has reached the next prop, a tray, a base or the edge of the shelf. Go round in front or behind, or move the neighbour first. |
+| I pressed a base in 3D but a prop or tray on it moved | A prop or tray close to your finger wins. Tap **Undo**, zoom in with **+**, and press an empty part of the base. |
+| A base stops and will not go further in 3D | It has reached the next base, a tray, a prop or the end of the deck. Move that first. To swap two bases, type **From left** on the Props tab. |
 | The 3D looks plain grey | Pick a **Theme** on the **Shop** tab. |
 | You closed the page without saving | Only what you saved with **Save draft** is kept. Save often. |
 | You removed something by mistake | Click **Undo** in the message at the bottom (it shows for 6 seconds). |

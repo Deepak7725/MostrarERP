@@ -79,10 +79,27 @@ describe('countBases (task E.8b)', () => {
       expect(levelAt(all, 1010, all[0]!, 300).onBase).toBeUndefined()
     })
 
+    it('leaves the other spread bases where they are when one gets a fixed place (task F.23)', () => {
+      const spread = [base(0, 300, 300, 50), base(0, 200, 300, 50), base(0, 250, 300, 50)]
+      const x = (list: SceneBase[]) => baseTiers(counter, 'Box', list).map((t) => t.x)
+      const next = [spread[0]!, { ...spread[1]!, fromLeftMm: fromLeftOf(counter, 'Box', spread, 1) + 10 }, spread[2]!]
+      expect([x(next)[0], x(next)[2]]).toEqual([x(spread)[0], x(spread)[2]])
+      // A spread base that already overlaps a fixed one has the same warning once it is moved, so the stick-out guard lets it be pulled away.
+      const over = [{ ...base(0, 700, 300, 50), fromLeftMm: 100 }, base(0, 400, 300, 50)]
+      expect(baseWarnings(counter, 'Box', over)).toEqual(['Base 1 and base 2 overlap.'])
+      expect(baseWarnings(counter, 'Box', [over[0]!, { ...over[1]!, fromLeftMm: fromLeftOf(counter, 'Box', over, 1) + 10 }])).toEqual(['Base 1 and base 2 overlap.'])
+    })
+
     it('carries props placed by hand along with their base', () => {
       const next = [{ ...moved[0]!, fromLeftMm: 100 }, moved[1]!]
       const after = propsAfterMove(counter, 'Box', moved, next, [prop(1, -394), prop(2, -394), prop(0, 0)])
       expect(after.map((p) => p.positions![0]!.x)).toEqual([-294, -294, 0])
+      // Task F.23: moved and undone lands exactly back, also from a spread place at half a mm (here 446.5).
+      const spread = [base(0, 295, 300, 50)]
+      const put = [{ ...spread[0]!, fromLeftMm: 460 }]
+      const there = propsAfterMove(counter, 'Box', spread, put, [prop(1, 0)])
+      expect(there[0]!.positions![0]!.x).toBe(14)
+      expect(propsAfterMove(counter, 'Box', put, spread, there)[0]!.positions![0]!.x).toBe(0)
     })
 
     it('sends props on a removed base back to the deck and renumbers the rest', () => {

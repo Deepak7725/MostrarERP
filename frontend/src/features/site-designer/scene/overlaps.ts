@@ -1,6 +1,6 @@
 import type { GlassStyle } from '../../design-library/designLibraryApi'
 import { levelsOf, levelKey, onArm2, piecesOf, removePiece, unitLevels, type Level, type PieceRef, type Placement, type PropSize } from '../props/props'
-import { baseTiers, type SceneBase } from './bases'
+import { baseName, baseTiers, type SceneBase } from './bases'
 import { BOARD, isWallType, nicheCells, PANEL, type SceneUnitShape } from './geometry'
 import { trayPlaces, traySize, type SceneTray } from './trays'
 
@@ -36,7 +36,7 @@ export function footprints(u: Unit, glass: GlassStyle, props: Props): Footprint[
   const tiers = baseTiers(u, glass, bases)
   bases.forEach((b, i) => {
     const t = tiers.find((x) => x.baseNo === i + 1)
-    if (t) out.push(box(b.onBase ? `a${b.onBase}` : 's0', `${b.onBase ? 'Sub-base' : 'Base'} ${i + 1}`, 'base', t.x, t.z, t.widthMm, t.depthMm))
+    if (t) out.push(box(b.onBase ? `a${b.onBase}` : 's0', baseName(bases, i), 'base', t.x, t.z, t.widthMm, t.depthMm))
   })
   ;(u.trays ?? []).forEach((t, i) => {
     const { lengthMm, widthMm } = traySize(t)
@@ -101,6 +101,23 @@ export function pieceBlocked(u: Unit, glass: GlassStyle, props: Props, ref: Piec
   if (off(to) > Math.max(1, off(from))) return true
   return footprints({ ...u, placements: removePiece(list, levels, props, ref) }, glass, props)
     .some((o) => o.surface === surface && overlap(to, o) && !overlap(from, o))
+}
+
+/**
+ * Task F.23: true when base `index` (0…) put at `fromLeftMm` would newly overlap something on its deck or base top, or go
+ * further off it. Like pieceBlocked, what it already overlaps does not hold it, so bases that overlap can be pulled apart.
+ */
+export function baseBlocked(u: Unit, glass: GlassStyle, props: Props, index: number, fromLeftMm: number): boolean {
+  const bases = u.bases ?? []
+  const name = baseName(bases, index)
+  const all = footprints(u, glass, props)
+  const from = all.find((f) => f.owner === name)
+  const to = footprints({ ...u, bases: bases.map((b, i) => (i === index ? { ...b, fromLeftMm } : b)) }, glass, props).find((f) => f.owner === name)
+  const level = levelsOf(u, glass).find((l) => (l.onBase ?? 0) === bases[index]?.onBase && !l.board && !l.shelf)
+  if (!from || !to || !level) return true
+  const off = (f: Footprint) => Math.max(level.x0 - f.x0, f.x1 - level.x1)
+  if (off(to) > Math.max(1, off(from))) return true
+  return all.some((o) => o.owner !== name && o.surface === from.surface && overlap(to, o) && !overlap(from, o))
 }
 
 /** The free stretches of x0…x1 between the footprints, left to right. */

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Bounds, CameraControls, Edges, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei'
-import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, MeshStandardMaterial, NearestFilter, Path, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
+import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, Path, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
 import type { GlassStyle } from '../../design-library/designLibraryApi'
 import { Focus, House, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
@@ -116,6 +116,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   // Task F.18: where the picked unit stands, and the camera turned to it from above, far enough to see all of it: a wall unit
   // from its front (the room side), a free-standing one from the side the camera is already on (its front may face a wall).
   const pickedAt = picked ? unitAt(shop, plan.points, picked) : null
+  const heldBase = held?.base !== undefined ? unitAt(shop, plan.points, held.unit) : null // task F.23
   const lookAtPicked = () => {
     const c = controls.current
     if (!pickedAt || !c) return
@@ -189,6 +190,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
         </Grabbable>
         {pickedAt && !walking && <PickedOutline unit={pickedAt.unit} at={pickedAt.at} />}
         {held?.placement !== undefined && <HeldOutline hit={held} pieces={pieces} props={library.props} />}
+        {heldBase && <HeldBaseOutline unit={heldBase.unit} at={heldBase.at} base={held!.base!} unitTypes={unitTypes} />}
         {walking
           ? <WalkControls walls={shop.walls} eyeHeightMm={eyeHeightMm} inputRef={walk.inputRef} />
           : <CameraControls ref={attach} makeDefault minDistance={0.5} maxDistance={span * 4} maxPolarAngle={Math.PI / 2 - 0.05} dollyToCursor />}
@@ -269,7 +271,7 @@ const holdCamera = (c: CameraControls | null, hold: boolean) => void (c && (c.en
  * Task F.15 (owner, 21 Dec 2026): a press on a tray or a prop the editor may move starts dragging its whole group, flat at the
  * height pressed; a press anywhere else turns the camera as before (finger and mouse the same). The camera is held still
  * while dragging. Without `drag` it only draws its children. Task F.22: a prop moves alone unless `wholeRow`; `onHold` tells
- * what is held (null = let go).
+ * what is held (null = let go). Task F.23: a base moves too, when pressed itself.
  */
 function Grabbable({ drag, wholeRow, onHold, controls, children }: { drag?: GroupDrag; wholeRow: boolean; onHold: (hit: GroupHit | null) => void; controls: RefObject<CameraControls | null>; children: ReactNode }) {
   const { camera, gl } = useThree()
@@ -279,34 +281,42 @@ function Grabbable({ drag, wholeRow, onHold, controls, children }: { drag?: Grou
   if (!drag) return children
   const el = gl.domElement
   const hitOf = (object: Object3D, instanceId?: number) => {
-    const g = object.userData.grab as GroupHit | GroupHit[] | undefined // a tray's meshes: one group; a prop's: one per piece
+    const g = object.userData.grab as GroupHit | GroupHit[] | undefined // a tray's or a base's meshes: one group; a prop's: one per piece
     const hit = Array.isArray(g) ? g[instanceId ?? -1] : g
     return hit && drag.canDrag(hit) ? (wholeRow ? { ...hit, piece: undefined } : hit) : null
   }
   const firstHit = (list: { object: Object3D; instanceId?: number; point: Vector3 }[]) => {
-    for (const i of list) { const hit = hitOf(i.object, i.instanceId); if (hit) return { hit, point: i.point } }
+    for (const i of list) {
+      const hit = hitOf(i.object, i.instanceId)
+      if (hit) return { hit, point: i.point }
+      // Task F.24: what stands behind a wall, a shelf or a cabinet is left alone (glass is fine), so a press there turns the camera.
+      if ([(i.object as Mesh).material].flat().some((m) => !m.transparent)) return null
+    }
     return null
   }
   // Task F.21: a finger just beside a small prop or tray still grabs it: rays in rings round the press, nearest ring first.
+  // Never a base (task F.23): it is big enough to press itself.
   const nearHit = (x: number, y: number) => {
-    const grabs: Object3D[] = []
-    root.current?.traverse((o) => void (o.userData.grab && grabs.push(o)))
     const [r, ray, ndc] = [el.getBoundingClientRect(), new Raycaster(), new Vector2()]
     for (let d = REACH_STEP_PX; d <= FINGER_REACH_PX; d += REACH_STEP_PX)
       for (let k = 0; k < 8; k++) {
         const a = (k * Math.PI) / 4
         ndc.set(((x + d * Math.cos(a) - r.left) / r.width) * 2 - 1, -((y + d * Math.sin(a) - r.top) / r.height) * 2 + 1)
         ray.setFromCamera(ndc, camera)
-        const found = firstHit(ray.intersectObjects(grabs, false))
-        if (found) return found
+        const found = firstHit(ray.intersectObject(root.current!))
+        if (found && found.hit.base === undefined) return found
       }
     return null
   }
   const down = (e: ThreeEvent<PointerEvent>) => {
     if (e.button !== 0 || pressed.current === e.nativeEvent) return // handled on the first thing under the finger
     pressed.current = e.nativeEvent
-    // Anything grabbable straight under the finger (behind glass too), else (finger or pen only) one just beside it.
-    const found = firstHit(e.intersections) ?? (e.pointerType === 'mouse' ? null : nearHit(e.clientX, e.clientY))
+    // Anything grabbable straight under the finger (behind glass, not behind anything solid), else (finger or pen only) one just beside it.
+    let found = firstHit(e.intersections)
+    if (e.pointerType !== 'mouse' && (!found || found.hit.base !== undefined)) {
+      const near = nearHit(e.clientX, e.clientY)
+      if (near && (!found || near.hit.unit === found.hit.unit)) found = near // a prop near the finger wins over the base under it (task F.23)
+    }
     if (!found) return // the camera turns
     const { hit } = found
     e.stopPropagation()
@@ -317,8 +327,11 @@ function Grabbable({ drag, wholeRow, onHold, controls, children }: { drag?: Grou
     dragging.current = true
     drag.onStart(hit)
     onHold(hit)
+    let slid = hit.base === undefined // task F.23: a tap on a big base only picks its unit; it moves once the finger really slides
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== id) return
+      slid ||= Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > TAP_PX
+      if (!slid) return
       const r = el.getBoundingClientRect()
       ray.setFromCamera(new Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera)
       if (!ray.ray.intersectPlane(plane, at)) return // pointed above the horizon
@@ -343,7 +356,7 @@ function Grabbable({ drag, wholeRow, onHold, controls, children }: { drag?: Grou
   // A hand over what can be dragged (mouse); the nearest such thing wins, like a press.
   const hover = (e: ThreeEvent<PointerEvent>) => {
     if (dragging.current) return
-    const hit = hitOf(e.object, e.instanceId)
+    const hit = firstHit(e.intersections)
     if (hit) e.stopPropagation()
     setCursor(el, hit ? 'grab' : '')
   }
@@ -393,6 +406,18 @@ function HeldOutline({ hit, pieces, props }: { hit: GroupHit; pieces: ScenePiece
   return (
     <OutlineBox colour="#FFD60A" rotationY={hit.rotationY} position={[x * c + z * s, (y0 + y1) / 2, -x * s + z * c]}
       scale={[(box.x1 - box.x0 + 10) * M, y1 - y0 + 10 * M, (box.z1 - box.z0 + 10) * M]} />
+  )
+}
+
+/** Task F.23: the same yellow box round the base being dragged. */
+function HeldBaseOutline({ unit, at, base, unitTypes }: { unit: SceneUnit; at: { x: number; z: number; rotationY: number }; base: number; unitTypes: UnitTypeOption[] }) {
+  const tiers = baseTiers(unit, unitTypes.find((t) => t.id === unit.unitTypeId)?.glass ?? 'Front', unit.bases ?? []).filter((t) => t.baseNo === base + 1)
+  const [low, top] = [tiers[0], tiers.at(-1)]
+  if (!low || !top) return null
+  const [c, s, high] = [Math.cos(at.rotationY), Math.sin(at.rotationY), top.bottom + top.heightMm]
+  return (
+    <OutlineBox colour="#FFD60A" rotationY={at.rotationY} position={[at.x + (low.x * c + low.z * s) * M, ((low.bottom + high) / 2) * M, at.z + (-low.x * s + low.z * c) * M]}
+      scale={[(low.widthMm + 10) * M, (high - low.bottom + 10) * M, (low.depthMm + 10) * M]} />
   )
 }
 
@@ -662,7 +687,7 @@ function Unit({ unit, at, path, look, material, unitTypes, lit = false, spotLit 
       {parts.map((p, k) => (
         <mesh key={k} geometry={CUBE} position={p.position} rotation={[p.tiltX ?? 0, 0, 0]} scale={p.size} material={partMaterial(p.part)} renderOrder={p.part === 'glass' ? 1 : 0} />
       ))}
-      <UnitBases unit={unit} glass={glass} look={look} material={material} />
+      <UnitBases unit={unit} glass={glass} look={look} material={material} hit={path && ((base) => ({ unit: path, base, rotationY: at.rotationY }))} />
       <UnitTrays unit={unit} glass={glass} look={look} material={material} hit={path && ((tray) => ({ unit: path, tray, rotationY: at.rotationY }))} />
       {archMeshes && (
         <>
@@ -675,11 +700,11 @@ function Unit({ unit, at, path, look, material, unitTypes, lit = false, spotLit 
 }
 
 /** Task E.8a: the unit's bases and sub-bases on its deck, in the unit's own frame (its group already stands at its hanging height). */
-function UnitBases({ unit, glass, look, material }: { unit: SceneUnit; glass: GlassStyle; look: Look; material: GetMaterial }) {
+function UnitBases({ unit, glass, look, material, hit }: { unit: SceneUnit; glass: GlassStyle; look: Look; material: GetMaterial; hit?: (base: number) => GroupHit }) {
   const tiers = useMemo(() => baseTiers(unit, glass, unit.bases ?? []), [unit, glass])
   if (!tiers.length) return null
   return (unit.bases ?? []).map((b, i) => (
-    <BaseBlock key={i} base={b} tiers={tiers.filter((t) => t.baseNo === i + 1)} lift={unit.fromFloorMm ?? 0} look={look} material={material} />
+    <BaseBlock key={i} base={b} tiers={tiers.filter((t) => t.baseNo === i + 1)} lift={unit.fromFloorMm ?? 0} look={look} material={material} hit={hit?.(i)} />
   ))
 }
 
@@ -727,7 +752,7 @@ function BoxInstances({ boxes, material, hit }: { boxes: TrayBox[]; material: Ma
  * One base: each tier extruded upwards from its outline like useSlabs (y flipped, then stood up). The printed design is
  * stretched once over the top tier's face and once round the sides; the ledges of lower tiers keep the base colour.
  */
-function BaseBlock({ base, tiers, lift, look, material }: { base: SceneBase; tiers: BaseTier[]; lift: number; look: Look; material: GetMaterial }) {
+function BaseBlock({ base, tiers, lift, look, material, hit }: { base: SceneBase; tiers: BaseTier[]; lift: number; look: Look; material: GetMaterial; hit?: GroupHit }) {
   const printed = base.printOn !== 'None' && base.printBackdropId ? look.backdrop(base.printBackdropId) : null
   const picture = useBackdrop(printed, look.files, base.widthMm, base.depthMm)
   const key = `${base.shape}|${tiers.map((t) => `${t.widthMm}x${t.depthMm}x${t.heightMm}`).join(',')}`
@@ -749,7 +774,7 @@ function BaseBlock({ base, tiers, lift, look, material }: { base: SceneBase; tie
   const top = picture && (base.printOn === 'Top' || base.printOn === 'TopAndSides') ? picture : paint
   const sides = picture && (base.printOn === 'Sides' || base.printOn === 'TopAndSides') ? picture : paint
   return tiers.map((t, k) => (
-    <mesh key={k} geometry={geometries[k]} position={[t.x * M, (t.bottom - lift) * M, t.z * M]} rotation={[-Math.PI / 2, 0, 0]} scale={M} material={[t.top ? top : paint, sides]} />
+    <mesh key={k} geometry={geometries[k]} position={[t.x * M, (t.bottom - lift) * M, t.z * M]} rotation={[-Math.PI / 2, 0, 0]} scale={M} material={[t.top ? top : paint, sides]} userData={{ grab: hit }} />
   ))
 }
 
