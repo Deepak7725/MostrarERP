@@ -373,7 +373,7 @@ export interface ScenePiece {
   metalColourId: number | null
   position: [number, number, number]
   rotationY: number
-  /** Task F.15: its unit and placement, for dragging the group in the editor's 3D view. */
+  /** Task F.15: its unit, placement and piece number, for dragging it (or its row) in the editor's 3D view. */
   hit: GroupHit
 }
 
@@ -388,14 +388,14 @@ export function scenePieces(shop: SceneShop, unitTypes: { id: number; glass: Gla
     u.placements.forEach((p, placement) => {
       const level = levels.find((l) => levelKey(l) === levelKey(p))
       if (!level) return
-      for (const q of piecesOf(p, levels, props.find((x) => x.id === p.propId))) {
+      piecesOf(p, levels, props.find((x) => x.id === p.propId)).forEach((q, piece) => {
         out.push({
           // Task D.17: pieces on an L's arm 2 face its outer side.
           propId: p.propId, bodyColourId: p.bodyColourId, metalColourId: p.metalColourId, rotationY: at.rotationY + (onArm2(level, q) ? (level.arm2!.facing * Math.PI) / 2 : 0),
           position: [at.x + (q.x * c + q.z * s) * M, (level.y + riseAt(level, q.z)) * M, at.z + (-q.x * s + q.z * c) * M],
-          hit: { unit, placement, rotationY: at.rotationY },
+          hit: { unit, placement, piece, rotationY: at.rotationY },
         })
-      }
+      })
     })
   }
   shop.walls.forEach((w, i) => w.units.forEach((u, j) => add(u, placeWallUnit(plan.points[i]!, plan.points[i + 1]!, u.fromLeftMm, u.widthMm, u.depthMm), `walls.${i}.units.${j}`)))

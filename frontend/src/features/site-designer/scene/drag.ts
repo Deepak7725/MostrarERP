@@ -8,6 +8,8 @@ export interface GroupHit {
   unit: `walls.${number}.units.${number}` | `freeUnits.${number}`
   tray?: number
   placement?: number
+  /** Task F.22: the one prop of the placement that moves; missing = its whole row. */
+  piece?: number
   rotationY: number
 }
 

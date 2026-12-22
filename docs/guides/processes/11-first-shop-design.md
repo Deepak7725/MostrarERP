@@ -251,6 +251,8 @@ Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Pr
 | An arrow or **Centre** does nothing but show *Not changed: it would stick out* | The spot is taken or off the edge (the alert says what). Move the other piece first, or pick another Place. |
 | Dragging in 3D turns the camera instead of moving the tray | The press was more than about 5 mm from any tray or prop (a finger close to it is enough on a tablet; a mouse must point right on it), or it is on a Dikko row or an L counter's arms, which do not drag. Zoom in with the + button and press on or next to it, or use **Place** and the **Move** arrows. |
 | Dragging in 3D moved the prop next to the one I wanted | Two small props sit close: the one nearest your finger moves. Tap **Undo**, zoom in with **+**, and press closer to the one you want. |
+| Dragging in 3D moved the whole row, or only one prop | Tap **One prop** or **Whole row** next to *Move:* above the 3D picture. **Undo** puts the last move back. Trays always move as a whole group. |
+| One prop stops and will not go further | It has reached the next prop, a tray, a base or the edge of the shelf. Go round in front or behind, or move the neighbour first. |
 | The 3D looks plain grey | Pick a **Theme** on the **Shop** tab. |
 | You closed the page without saving | Only what you saved with **Save draft** is kept. Save often. |
 | You removed something by mistake | Click **Undo** in the message at the bottom (it shows for 6 seconds). |

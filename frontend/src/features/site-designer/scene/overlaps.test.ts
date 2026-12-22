@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { footprints, freeStretches, overlapWarnings } from './overlaps'
+import { footprints, freeStretches, overlapWarnings, pieceBlocked } from './overlaps'
 import type { SceneUnitShape } from './geometry'
 import type { SceneTray } from './trays'
 import type { SceneBase } from './bases'
@@ -42,5 +42,30 @@ describe('overlaps (21 Dec 2026: bases, trays and props on one level)', () => {
 
   it('finds the free stretches between things', () => {
     expect(freeStretches([{ x0: 100, x1: 300 }, { x0: 250, x1: 400 }, { x0: 600, x1: 700 }], 0, 1000)).toEqual([[0, 100], [400, 600], [700, 1000]])
+  })
+})
+
+describe('pieceBlocked (task F.22: one prop dragged in 3D)', () => {
+  // Two busts 200 mm wide on the deck, 10 mm apart, and a tray group far to the left.
+  const row = (positions: { x: number; z: number }[]) => ({
+    ...counter, trays: [tray({ count: 1, fromLeftMm: 0 })],
+    placements: [{ id: null, propId: 7, shelf: 0, board: 0, quantity: positions.length, positions, bodyColourId: null, metalColourId: null }],
+  })
+  const blocked = (positions: { x: number; z: number }[], dx: number, dz: number) => pieceBlocked(row(positions), 'Front', bust, { placement: 0, piece: 0 }, dx, dz)
+
+  it('stops at the next prop of its row, at a tray and at the edge of the shelf', () => {
+    const two = [{ x: 0, z: 0 }, { x: 210, z: 0 }]
+    expect(blocked(two, 10, 0)).toBe(false) // touching is fine
+    expect(blocked(two, 20, 0)).toBe(true)
+    expect(blocked(two, -10, 0)).toBe(false)
+    expect(blocked(two, -900, 0)).toBe(true) // the tray
+    expect(blocked(two, 0, 400)).toBe(true) // off the front
+  })
+
+  it('lets props that already overlap, or stand off the shelf, be pulled back but not made worse', () => {
+    expect(blocked([{ x: 0, z: 0 }, { x: 100, z: 0 }], -10, 0)).toBe(false)
+    expect(blocked([{ x: 0, z: 0 }, { x: 100, z: 0 }, { x: -205, z: 0 }], -10, 0)).toBe(true) // the third one
+    expect(blocked([{ x: 990, z: 0 }], -10, 0)).toBe(false)
+    expect(blocked([{ x: 990, z: 0 }], 10, 0)).toBe(true)
   })
 })

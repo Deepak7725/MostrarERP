@@ -1,5 +1,5 @@
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { levelsOf, levelKey, onArm2, piecesOf, unitLevels, type Level, type Placement, type PropSize } from '../props/props'
+import { levelsOf, levelKey, onArm2, piecesOf, removePiece, unitLevels, type Level, type PieceRef, type Placement, type PropSize } from '../props/props'
 import { baseTiers, type SceneBase } from './bases'
 import { BOARD, isWallType, nicheCells, PANEL, type SceneUnitShape } from './geometry'
 import { trayPlaces, traySize, type SceneTray } from './trays'
@@ -80,6 +80,27 @@ export function overlapWarnings(u: Unit, glass: GlassStyle, props: Props): strin
     }
   }
   return [...out]
+}
+
+/**
+ * Task F.22: true when one prop moved by dx, dz would newly overlap something on its surface (the other props of its row too)
+ * or go further off its level. What it already overlaps does not hold it, so props that overlap can be pulled apart.
+ */
+export function pieceBlocked(u: Unit, glass: GlassStyle, props: Props, ref: PieceRef, dx: number, dz: number): boolean {
+  const list = u.placements ?? []
+  const levels = levelsOf(u, glass)
+  const p = list[ref.placement]
+  const level = p && levels.find((l) => levelKey(l) === levelKey(p))
+  const size = p && props.find((x) => x.id === p.propId)
+  const q = p && piecesOf(p, levels, size)[ref.piece]
+  if (!level || !size?.lengthMm || !size.widthMm || !q) return true
+  const surface = surfaceOf(level, glass)
+  const from = box(surface, '', 'prop', q.x, q.z, size.lengthMm, size.widthMm)
+  const to = box(surface, '', 'prop', q.x + dx, q.z + dz, size.lengthMm, size.widthMm)
+  const off = (f: Footprint) => Math.max(level.x0 - f.x0, f.x1 - level.x1, level.z0 - f.z0, f.z1 - level.z1)
+  if (off(to) > Math.max(1, off(from))) return true
+  return footprints({ ...u, placements: removePiece(list, levels, props, ref) }, glass, props)
+    .some((o) => o.surface === surface && overlap(to, o) && !overlap(from, o))
 }
 
 /** The free stretches of x0…x1 between the footprints, left to right. */

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Camera, Maximize2, Minimize2 } from 'lucide-react'
-import { Button, Card, CardBody, Spinner, Tabs, TabsContent, TabsList, TabsTrigger } from '../../../shared/ui'
+import { Button, Card, CardBody, ChoiceChips, Spinner, Tabs, TabsContent, TabsList, TabsTrigger } from '../../../shared/ui'
 import { cx } from '../../../shared/lib/cx'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { ElevationView } from './ElevationView'
@@ -53,6 +53,7 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
   const [picked, setView] = useState<DesignView>(views[0])
   const view = planNow ? 'plan' : picked
   const [full, setFull] = useState(false)
+  const [move, setMove] = useState<'one' | 'row'>('one') // task F.22
   const [snapping, setSnapping] = useState(false)
   const snapshotRef = useRef<TakeSnapshot | null>(null)
   const in3d = view === '3d' || view === 'walk'
@@ -85,6 +86,12 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
               {views.map((v) => <TabsTrigger key={v} value={v}>{VIEW_NAMES[v]}</TabsTrigger>)}
             </TabsList>
             <div className={styles.actions}>
+              {onDrag && view === '3d' && (
+                <div className={styles.move}>
+                  <span aria-hidden="true">Move:</span>
+                  <ChoiceChips size="sm" aria-label="Move in 3D" value={move} onChange={setMove} options={[{ value: 'one', label: 'One prop' }, { value: 'row', label: 'Whole row' }]} />
+                </div>
+              )}
               {onSnapshot && in3d && (
                 <Button size="sm" variant="secondary" icon={<Camera />} loading={snapping} onClick={() => void snap()}>Take snapshot</Button>
               )}
@@ -97,7 +104,7 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
           <TabsContent value="3d" className={styles.body}>
             <div className={styles.stage}>
               <Suspense fallback={<div className={styles.loading}><Spinner /> Loading the 3D view…</div>}>
-                <ShopScene shop={shop} library={library} unitTypes={unitTypes} snapshotRef={snapshotRef} drag={onDrag} picked={pickedUnit} onPick={onPick} />
+                <ShopScene shop={shop} library={library} unitTypes={unitTypes} snapshotRef={snapshotRef} drag={onDrag} wholeRow={move === 'row'} picked={pickedUnit} onPick={onPick} />
               </Suspense>
             </div>
           </TabsContent>

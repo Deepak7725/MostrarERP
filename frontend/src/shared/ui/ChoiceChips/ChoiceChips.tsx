@@ -19,16 +19,19 @@ export function ChoiceChips<T extends string>({
   onChange,
   'aria-label': ariaLabel,
   className,
+  size = 'md',
 }: {
   options: ChoiceChip<T>[]
   value: T
   onChange: (value: T) => void
   'aria-label': string
   className?: string
+  /** sm: beside other small buttons (a toolbar). */
+  size?: 'sm' | 'md'
 }) {
   return (
     <RadioGroup.Root
-      className={cx(styles.group, className)}
+      className={cx(styles.group, size === 'sm' && styles.sm, className)}
       value={value}
       onValueChange={(v) => onChange(v as T)}
       aria-label={ariaLabel}

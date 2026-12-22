@@ -3,6 +3,7 @@ import type { UseFormReturn } from 'react-hook-form'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import { useToast } from '../../../shared/ui'
 import { unitFromValues } from '../scene/look'
+import { pieceBlocked } from '../scene/overlaps'
 import { nudgeTrays, trayGroup, type SceneTray } from '../scene/trays'
 import { dragTo, type DragState, type GroupDrag, type GroupHit } from '../scene/drag'
 import type { SiteDesignValues } from '../siteDesignSchema'
@@ -14,7 +15,8 @@ type Check = (opts?: { quiet?: boolean }) => boolean
 /**
  * Task F.15 (owner, 21 Dec 2026): dragging a tray group or a prop group in the editor's 3D view. Each 10 mm step goes through
  * the same helpers as the F.14 arrows (nudgeTrays / shiftPieces) and the stick-out guard (quietly), so the group stops at the
- * last spot that fits; on release one message offers Undo, like the 2D plan drag (task E.5).
+ * last spot that fits; on release one message offers Undo, like the 2D plan drag (task E.5). Task F.22: a hit with a piece
+ * number moves only that prop, which also stops at the other props of its row.
  */
 export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: UnitTypeOption[], props: DesignProp[], check: Check): GroupDrag {
   const toast = useToast()
@@ -41,7 +43,7 @@ export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     const level = levels.find((l) => levelKey(l) === levelKey(pl))
     const prop = props.find((x) => x.id === pl.propId)
     // The same groups as Place and the arrows: a flat level (not a Dikko row or an L counter's two arms) and a prop with a size.
-    return level && !level.arm2 && !level.hang && prop?.lengthMm && prop.widthMm ? { pl, prop, pieces: piecesOf(pl, levels, prop) } : null
+    return level && !level.arm2 && !level.hang && prop?.lengthMm && prop.widthMm ? { ...u, pl, prop, pieces: piecesOf(pl, levels, prop) } : null
   }
   const trayPath = (hit: GroupHit) => `${hit.unit}.trays.${hit.tray!}` as `freeUnits.${number}.trays.${number}`
   const propPath = (hit: GroupHit) => `${hit.unit}.placements.${hit.placement!}` as `freeUnits.${number}.placements.${number}`
@@ -60,7 +62,12 @@ export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     } else {
       const now = propsOf(hit)
       if (!now) return false
-      setPieces(hit, shiftPieces(now.pieces, dx, dz))
+      const { piece } = hit
+      if (piece === undefined) setPieces(hit, shiftPieces(now.pieces, dx, dz))
+      else {
+        if (pieceBlocked(now.unit, now.glass, props, { placement: hit.placement!, piece }, dx, dz)) return false
+        setPieces(hit, now.pieces.map((q, i) => (i === piece ? { x: q.x + dx, z: q.z + dz } : q)))
+      }
     }
     return check({ quiet: true })
   }
@@ -76,7 +83,7 @@ export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: U
       } else {
         const { pl, prop } = propsOf(hit)!
         const before = pl.positions ? structuredClone(pl.positions) : null
-        run.current = { hit, name: propName(prop), undo: () => setPieces(hit, before), state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
+        run.current = { hit, name: hit.piece === undefined ? `${propName(prop)} row` : propName(prop), undo: () => setPieces(hit, before), state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
       }
     },
     onMove: (dx, dz) => {

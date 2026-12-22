@@ -16,7 +16,7 @@ import { makeLook, type Library, type Look, type Paint, type SceneBackdrop, type
 import { baseOutline, baseTiers, type BaseTier, type SceneBase } from './bases'
 import { trayBoxes, trayPlaces, type SceneTray, type TrayBox } from './trays'
 import { PropInstances } from './PropInstances'
-import { scenePieces } from '../props/props'
+import { boxOf, scenePieces, type PropSize, type ScenePiece } from '../props/props'
 import { WalkControls, WalkPad } from './WalkControls'
 import { useWalkInput } from './useWalkInput'
 import { toUnitMm, type GroupDrag, type GroupHit } from './drag'
@@ -42,6 +42,8 @@ export interface ShopSceneProps {
   snapshotRef?: RefObject<TakeSnapshot | null>
   /** Task F.15: the editor's 3D view lets trays and props be dragged (not Walk, the design page or the customer's link). */
   drag?: GroupDrag
+  /** Task F.22: a dragged prop takes its whole row along (off: only that prop moves). */
+  wholeRow?: boolean
   /** Task F.18: the unit picked on the Props tab, outlined, with a "Look at this unit" button. */
   picked?: UnitPath | null
   /** Task F.18: a tap (no drag) on a unit picks it (the editor's 3D view only). */
@@ -76,9 +78,10 @@ const token = (name: string) => getComputedStyle(document.documentElement).getPr
 
 type GetMaterial = (paint: Paint, back?: boolean) => Material
 
-export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef, drag, picked, onPick }: ShopSceneProps) {
+export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef, drag, wholeRow = false, picked, onPick }: ShopSceneProps) {
   const walking = mode === 'walk'
   const walk = useWalkInput()
+  const [held, setHeld] = useState<GroupHit | null>(null) // what is being dragged now, outlined (task F.22)
   const look = useMemo(() => makeLook(library, shop.themeId), [library, shop.themeId])
   const plan = useMemo(() => tracePlan(shop.walls), [shop.walls])
   const controls = useRef<CameraControls>(null)
@@ -158,7 +161,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
           <Lightformer intensity={1} position={[-5, 1, 0]} rotation={[0, Math.PI / 2, 0]} scale={[10, 2, 1]} />
         </Environment>
         {walking && <Floor shop={shop} look={look} material={material} ceiling />}
-        <Grabbable drag={walking ? undefined : drag} controls={controls}>
+        <Grabbable drag={walking ? undefined : drag} wholeRow={wholeRow} onHold={setHeld} controls={controls}>
         {/* Inside, so a finger on the floor or a wall just beside a prop still grabs it (task F.21). */}
         <Floor shop={shop} look={look} material={material} />
         <Walls shop={shop} look={look} material={material} cut={!walking} />
@@ -185,6 +188,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
         </group>
         </Grabbable>
         {pickedAt && !walking && <PickedOutline unit={pickedAt.unit} at={pickedAt.at} />}
+        {held?.placement !== undefined && <HeldOutline hit={held} pieces={pieces} props={library.props} />}
         {walking
           ? <WalkControls walls={shop.walls} eyeHeightMm={eyeHeightMm} inputRef={walk.inputRef} />
           : <CameraControls ref={attach} makeDefault minDistance={0.5} maxDistance={span * 4} maxPolarAngle={Math.PI / 2 - 0.05} dollyToCursor />}
@@ -264,9 +268,10 @@ const holdCamera = (c: CameraControls | null, hold: boolean) => void (c && (c.en
 /**
  * Task F.15 (owner, 21 Dec 2026): a press on a tray or a prop the editor may move starts dragging its whole group, flat at the
  * height pressed; a press anywhere else turns the camera as before (finger and mouse the same). The camera is held still
- * while dragging. Without `drag` it only draws its children.
+ * while dragging. Without `drag` it only draws its children. Task F.22: a prop moves alone unless `wholeRow`; `onHold` tells
+ * what is held (null = let go).
  */
-function Grabbable({ drag, controls, children }: { drag?: GroupDrag; controls: RefObject<CameraControls | null>; children: ReactNode }) {
+function Grabbable({ drag, wholeRow, onHold, controls, children }: { drag?: GroupDrag; wholeRow: boolean; onHold: (hit: GroupHit | null) => void; controls: RefObject<CameraControls | null>; children: ReactNode }) {
   const { camera, gl } = useThree()
   const dragging = useRef(false)
   const pressed = useRef<Event | null>(null)
@@ -276,7 +281,7 @@ function Grabbable({ drag, controls, children }: { drag?: GroupDrag; controls: R
   const hitOf = (object: Object3D, instanceId?: number) => {
     const g = object.userData.grab as GroupHit | GroupHit[] | undefined // a tray's meshes: one group; a prop's: one per piece
     const hit = Array.isArray(g) ? g[instanceId ?? -1] : g
-    return hit && drag.canDrag(hit) ? hit : null
+    return hit && drag.canDrag(hit) ? (wholeRow ? { ...hit, piece: undefined } : hit) : null
   }
   const firstHit = (list: { object: Object3D; instanceId?: number; point: Vector3 }[]) => {
     for (const i of list) { const hit = hitOf(i.object, i.instanceId); if (hit) return { hit, point: i.point } }
@@ -311,6 +316,7 @@ function Grabbable({ drag, controls, children }: { drag?: GroupDrag; controls: R
     setCursor(el, 'grabbing')
     dragging.current = true
     drag.onStart(hit)
+    onHold(hit)
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== id) return
       const r = el.getBoundingClientRect()
@@ -328,6 +334,7 @@ function Grabbable({ drag, controls, children }: { drag?: GroupDrag; controls: R
       setCursor(el, '')
       dragging.current = false
       drag.onEnd()
+      onHold(null)
     }
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
@@ -359,11 +366,33 @@ function unitAt(shop: SceneShop, points: Point[], path: UnitPath) {
   return unit ? { unit, at: placeFreeUnit(unit.xMm, unit.yMm, unit.rotationDegrees) } : null
 }
 
-/** Task F.18: a gold box round the picked unit, 20 mm clear of it; never in the way of a tap or a drag. */
+/** A box's outline drawn over everything (metres); never in the way of a tap or a drag. */
+function OutlineBox({ colour, rotationY, position, scale }: { colour: string; rotationY: number; position: [number, number, number]; scale: [number, number, number] }) {
+  return <Edges geometry={CUBE} lineWidth={OUTLINE_PX} color={colour} depthTest={false} transparent raycast={noRaycast} renderOrder={2} rotation={[0, rotationY, 0]} position={position} scale={scale} />
+}
+
+/** Task F.18: a gold box round the picked unit, 20 mm clear of it. */
 function PickedOutline({ unit, at }: { unit: SceneUnit; at: { x: number; z: number; rotationY: number } }) {
   return (
-    <Edges geometry={CUBE} lineWidth={OUTLINE_PX} color="#C9A24A" depthTest={false} transparent raycast={noRaycast} renderOrder={2} rotation={[0, at.rotationY, 0]}
-      position={[at.x, ((unit.fromFloorMm ?? 0) + unit.heightMm / 2) * M, at.z]} scale={[(unit.widthMm + 40) * M, (unit.heightMm + 40) * M, (unit.depthMm + 40) * M]} />
+    <OutlineBox colour="#C9A24A" rotationY={at.rotationY} position={[at.x, ((unit.fromFloorMm ?? 0) + unit.heightMm / 2) * M, at.z]}
+      scale={[(unit.widthMm + 40) * M, (unit.heightMm + 40) * M, (unit.depthMm + 40) * M]} />
+  )
+}
+
+/** Task F.22: a yellow box round the prop (or the whole row) being dragged, 5 mm clear of it. */
+function HeldOutline({ hit, pieces, props }: { hit: GroupHit; pieces: ScenePiece[]; props: (PropSize & { id: number })[] }) {
+  const held = pieces.filter((p) => p.hit.unit === hit.unit && p.hit.placement === hit.placement && (hit.piece === undefined || p.hit.piece === hit.piece))
+  const size = props.find((x) => x.id === held[0]?.propId)
+  const [c, s] = [Math.cos(hit.rotationY), Math.sin(hit.rotationY)]
+  // Turned back into the unit's own across / front-back (the inverse of scenePieces), so the box lines up with the unit.
+  const box = boxOf(held.map(({ position: [x, , z] }) => ({ x: (x * c - z * s) / M, z: (x * s + z * c) / M })), size?.lengthMm ?? 0, size?.widthMm ?? 0)
+  if (!box) return null
+  const [x, z] = [((box.x0 + box.x1) / 2) * M, ((box.z0 + box.z1) / 2) * M]
+  const ys = held.map((p) => p.position[1])
+  const [y0, y1] = [Math.min(...ys), Math.max(...ys) + (size?.heightMm ?? 0) * M]
+  return (
+    <OutlineBox colour="#FFD60A" rotationY={hit.rotationY} position={[x * c + z * s, (y0 + y1) / 2, -x * s + z * c]}
+      scale={[(box.x1 - box.x0 + 10) * M, y1 - y0 + 10 * M, (box.z1 - box.z0 + 10) * M]} />
   )
 }
 

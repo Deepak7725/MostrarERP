@@ -1529,9 +1529,9 @@ Trays are the ring boxes and earring or pendant trays with their rows of pads. T
 - Trays need a **flat deck**, a shelf or a base top. A Dikko board's rows take props only (its deck takes all three).
 - A standing tray is drawn standing in the 3D view, Walk, the wall front view and the printed sheets; it takes less depth but more height (a 350 × 250 × 40 mm tray stands about 255 mm tall). The 2D plan shows units only, as before. The quotation counts standing and flat trays the same.
 
-**Placing and moving a group by hand (Place and the arrows)**
+**Placing and moving trays or a row of props by hand (Place and the arrows)**
 
-Counters have no front view to drag in, so every tray group, and every group of props on a flat level (deck, shelf or base top), has **Place** and **Move** on the Props tab:
+Counters have no front view to drag in, so every tray group, and every row of props on a flat level (deck, shelf or base top), has **Place** and **Move** on the Props tab:
 
 - **Place**: **Left**, **Centre**, **Right** or **Spread**. *Centre* puts three ring trays in the middle of Base 1, or a bust in the middle of its riser.
 - **Move** ◀ ▶ ▲ ▼: 10 mm a tap; hold to keep moving. ▲ = towards the back, ▼ = towards the front.
@@ -1541,17 +1541,32 @@ Counters have no front view to drag in, so every tray group, and every group of 
 
 ![Place and Move on a tray group on Base 4 (desktop)](images/design-tray-place-desktop.jpg)
 
-![Place and Move on a prop group on a base top, on a phone (dark mode)](images/design-prop-place-phone.jpg)
+![Place and Move on a row of props on a base top, on a phone (dark mode)](images/design-prop-place-phone.jpg)
 
 **Dragging trays and props in the 3D view**
 
-You can also move a group straight in the editor's **3D** view (the hand pointer shows what can be dragged):
+You can also move props and trays straight in the editor's **3D** view (the hand pointer shows what can be dragged). First choose with the switch above the picture, **Move: One prop | Whole row**:
 
-- **Press on a tray or a prop and slide your finger** (or hold the mouse button and move). The **whole group** moves together, 10 mm at a time, and stays on its own level (deck, shelf or base top). It never jumps to another level or unit.
+- **One prop** (how it starts): only the prop you press moves. It stops before it overlaps the next prop, a tray or a base, so to pass a neighbour, go round it (in front or behind) if there is room.
+- **Whole row**: all the props placed together on that level move as one.
+- **Trays** always move as a whole group, whichever is chosen.
+- A **yellow outline** shows what is moving: the one prop, or the row.
+
+![One prop: the yellow outline round the one neck being dragged (desktop, full screen)](images/design-3d-move-one-prop.jpg)
+
+![Whole row: the yellow outline round all the necks of the shelf](images/design-3d-move-whole-row.jpg)
+
+![One prop dragged on a phone (dark mode)](images/design-3d-move-one-prop-phone.jpg)
+
+How dragging works:
+
+- **Press on a tray or a prop and slide your finger** (or hold the mouse button and move). It moves 10 mm at a time and stays on its own level (deck, shelf or base top). It never jumps to another level or unit.
 - **On a tablet or phone you need not hit it exactly:** a press just beside a small prop or tray (within about 5 mm of it on the glass) grabs it too. The nearest one wins. With a mouse, point right on it.
 - Press **further away** to turn the camera as before.
-- Each 10 mm step is checked like the arrows. When the next spot would stick out or overlap, the group **stops at the last spot that fits** and can still slide the other way along what is in its way.
-- When you let go, one message says *Trays 1 moved* (or the prop's name), with *Stopped at the last spot that fits* when it was blocked. **Undo** puts the group back where it was.
+- Each 10 mm step is checked like the arrows. When the next spot would stick out or overlap, it **stops at the last spot that fits** and can still slide the other way along what is in its way.
+- When you let go, one message says *Trays 1 moved*, the prop's name and *moved* for one prop, or the prop's name and *row moved* for the row, with *Stopped at the last spot that fits* when it was blocked. **Undo** puts it back where it was.
+- Props that already overlap can be pulled apart; they just cannot be pushed into something new.
+- To put a prop on **another shelf**, use the **Elevation** view (wall units). Dikko rows and an L counter's two arms do not drag in 3D.
 - Standing trays slide left and right only (they stay against the back).
 - Dragging works in the editor only: not in **Walk**, on the design page or on the customer's link. If two small props sit close together and the wrong one moves, tap **Undo** and press closer to the one you want, zoom in with **+**, or use the arrows on the Props tab.
 

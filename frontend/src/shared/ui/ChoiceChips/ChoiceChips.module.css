@@ -26,6 +26,11 @@
     color var(--motion-fast) var(--ease);
 }
 
+.sm .chip {
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+}
+
 .chip:hover {
   background: var(--sunken);
 }
