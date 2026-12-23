@@ -507,7 +507,7 @@ Every module works the same way.
 
 **Messages in the corner**
 
-Short messages such as "Company saved" show at the bottom right for **3 seconds**, at most three at a time (the oldest leaves first). Error messages stay for **8 seconds** (close them sooner with the ×), so they never follow you to the next page. A message with an **Undo** button (for example after removing a wall in a shop design) stays for **6 seconds**. On a page with a Save bar, messages show just above it, so they never cover **Save**.
+Short messages such as "Company saved" show at the bottom right for **3 seconds**, at most three at a time (the oldest leaves first). Error messages stay for **8 seconds** (close them sooner with the ×), so they never follow you to the next page. A message with an **Undo** button (for example after removing a wall in a shop design) stays for **12 seconds**. On a page with a Save bar, messages show just above it, so they never cover **Save**.
 
 **Add and Edit pages need the right**
 
@@ -1015,7 +1015,7 @@ A **prop** is a product size from **Products** that the designer places in units
 
 1. **Add prop**: search the product, pick the size, the **prop type** (Necklace, Earring… from Settings → Lists → Prop types) and, if you like, how many usually go in one unit.
 2. Until it has a 3D model the prop shows **Needs 3D model**, and shop designs show it as a **plain grey block** of its real size.
-3. **Upload .glb** adds the 3D model: a glTF Binary file exported from Blender, **at most 1.5 MB and 20,000 triangles**. A bigger file is refused with the reason, for example "This model is 3.0 MB. The largest allowed is 1.5 MB: compress it (meshopt or Draco) or simplify it." The card then shows the file size and triangles. The × button removes the model (back to the grey block). A wrong tap? Tap **Undo** in the message (6 seconds) and the model is back.
+3. **Upload .glb** adds the 3D model: a glTF Binary file exported from Blender, **at most 1.5 MB and 20,000 triangles**. A bigger file is refused with the reason, for example "This model is 3.0 MB. The largest allowed is 1.5 MB: compress it (meshopt or Draco) or simplify it." The card then shows the file size and triangles. The × button removes the model (back to the grey block). A wrong tap? Tap **Undo** in the message (12 seconds) and the model is back.
 4. **View 3D** shows the model beside the product photo. Drag to turn it; scroll or pinch to zoom. The floor squares are 1 cm, with a darker line every 10 cm, so you can see its real size. Under it, pick palette colours for the **Body** and **Metal** to see the prop in other finishes (this saves nothing; themes and designs pick the colours).
 5. **Size check:** every model is scaled to the **height** in Products. If its length or depth is then more than 10% off the size in Products, the card shows **Size check** and View 3D says by how much, for example "at 300 mm high the model is 310 × 120 mm (L × D), but the size is 250 × 120 mm". Fix the size in Products or the model in Blender.
 6. A product size that is a prop cannot be removed from the product; switch it off instead.
@@ -1127,7 +1127,7 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 **Type the walls**
 - **Add wall** for each wall, **in order around the room**, and include the **shop front** as a wall too. Walls are named A, B, C… to start with; change them to anything you like.
 - For each wall: **Length** and **Height** (in the unit you chose, see below), and the **Corner** to the next wall: the angle inside the room. **90** is a normal corner (it starts at 90), **270** is a corner that sticks into the room, **135** a slanted one.
-- The arrows move a wall up or down; the bin removes it at once, with its units. The message that follows has **Undo** for 6 seconds, which puts the wall and its units back. (Nothing is saved until you click **Save draft**, so **Cancel** also brings everything back.)
+- The arrows move a wall up or down; the bin removes it at once, with its units. The message that follows has **Undo** for 12 seconds, which puts the wall and its units back. (Nothing is saved until you click **Save draft**, so **Cancel** also brings everything back.)
 - **Add door, entrance, pillar…** under a wall adds an opening: Door, Entrance, Window, Pillar, Gap or Other, an optional name (*Waiting area*), mm **from the left end** of the wall (as you stand inside, facing it), the width, mm from the floor and the height (blank = full height). An opening must fit inside its wall and must not overlap another one on the same wall.
 
 **The editor screen**
@@ -1489,7 +1489,11 @@ Open **Edit design** and the **Props** tab (beside *Units*). Props are what Most
 
   ![Choose a prop on a phone, dark theme](images/props-choose-prop-phone.jpg)
 
-  The count starts at the prop's *Default per unit* from the Design library; if that is blank, at **one neat row** across the level, half a piece apart (for example 6 neck busts on a 1.3 m shelf). *Room for 28* still shows the most that fit; type a bigger number if you want more rows. The props are spread evenly, front row first. When the level already holds trays, bases or a board, *Room for* and the count only count the **free gap beside them** (*Room for 2 beside what is here*); the count never goes above what fits there. *Room for 0* means there is no room: **Fill** stays grey, so move or remove a tray first, or pick a smaller prop.
+  **Many props in the library?** Type part of the name in the box at the top of the list; × shows them all again.
+
+  ![Choose a prop: type part of the name](images/design-f41-prop-search.jpg)
+
+  The count (**How many**) starts at the prop's *Default per unit* from the Design library; if that is blank, at **one neat row** across the level, half a piece apart (for example 6 neck busts on a 1.3 m shelf). *Room for 28* still shows the most that fit; type a bigger number if you want more rows. The props are spread evenly, front row first. When the level already holds trays, bases or a board, *Room for* and the count only count the **free gap beside them** (*Room for 2 beside what is here*); the count never goes above what fits there. *Room for 0* means there is no room: **Fill** stays grey, so move or remove a tray first, or pick a smaller prop.
 
   ![Props tab: a counter deck full of trays, Room for 0 beside what is here](images/props-room-for-beside.jpg)
 - **Same props on…** (under the Unit box, once the unit has props): copy this unit's props to other units in one go. Tick the units, or tap **Every Gold showcase (20)** to tick every unit of the same type. Every level, count, colour and place is copied, and it **replaces** the props on the ticked units. The 3D picture shows the result before you copy, and the line under the list says where it fits (*Fits on 7 of 15 · no room on C1, C3…*). A unit with no room (for example trays already fill its deck) is named and left as it was. Trays and bases stay as they are; tick **Also copy trays and bases** to copy those too. Tap **Copy props**; the message after it has **Undo** for the whole copy.
@@ -1535,13 +1539,18 @@ Bases are the velvet stands and risers that props stand on: a long slab on the c
 - Bases are spread evenly across the deck, or across their shelf, and centred front to back. Sub-bases are spread across the top of their base. The 3D view, the wall front view and the printed sheets (wall elevation and prop layout) show them at once.
 - **Move a base by hand**: type its **From left** (mm from the left end of the deck; for a sub-base, from the left end of its base's top). The grey number in the empty box is where it stands now. Or open the **Elevation** view and **drag the base** left or right (10 mm steps), or drag it in the editor's **3D** view (see *Moving a base with everything on it* below). Its sub-bases and the props on it move with it. **Spread evenly** (beside the Bases heading) puts every base back to the even spread, level by level (a level where that would make things overlap stays as it is). To swap two bases, drag one past the other.
 - **Props on a base**: at the top of the Props tab, above *Bases and trays*, you find the **top of every base and sub-base** as a level of its own (*Base 1*, *Sub-base 2*…), listed **first**, before the **Deck (beside the bases)** (which is the deck space left around the bases), with its size and the room above it (for example *290 × 290 mm · 58 mm high*). Fill it like a shelf: pick the prop, the count, **Fill**. The top must be at least as wide and deep as the prop: a neck bust (J1 23 cm is 156 × 124 mm) does not fit the ready 120 × 120 mm sub-base and is refused (*Not changed: it would stick out*), so make that sub-base bigger first (for example 200 × 160 mm). On the Elevation view you can also drag a prop onto a base: it lands on the base only when it is right above it. A prop too tall for the room left under the glass is refused (*Too tall for Base 1: 60 mm, room for 58 mm*). On Mostrar's usual front counter (150 mm glass) a 3-tier round base leaves 58 mm, and a 50 mm sub-base on it leaves only 8 mm: use thin sub-bases (20 mm leaves 38 mm) or low props there.
-- Removing a base here sends the props and trays on it to the deck or shelf it stood on, spread evenly; the props on other bases stay where they are.
+- Removing a base here sends the props and trays on it down to the deck or shelf it stood on (from a sub-base: to the base under it). **What has no room there comes off**, and the message says how many. **Undo** puts everything back. The props on other bases stay where they are.
 
 ![Two sub-bases on a 3-tier round base, moved right of centre, with rings on each, on the printed prop layout](images/design-e8c-pdf-front.jpg)
 
 ![Spread evenly beside the Bases heading, on a phone (dark mode)](images/design-e8c-bases-phone.jpg)
 - A base may not stick out: a change that makes the bases need more room than the deck has (for example *The bases need 1,300 mm across; the deck has 1,188 mm*), makes a base deeper than the deck, or makes a base with its sub-bases taller than the room under the glass (for example *Base 1 with its sub-bases is 200 mm tall; the deck has 148 mm free*) is refused (see *Nothing may stick out* below).
 - A base on the deck needs a **flat deck** (not a stepped or tilted one). Shelves always work, but not the hanging rows of a Dikko board. Bases, trays, props and counter boards can **share one deck**, side by side, as long as nothing overlaps (see *Mixing bases, trays and props* below). A new base goes into the first free gap on the deck by itself, or on the first shelf with room when the deck is full.
+- **When every level is full of props** (for example after *Fill empty levels*), a new base **makes its own room**: the props where it goes stand **on top of it**, and those that do not fit on it come off. The message says how many, for example *Base added. 6 props now stand on it, 2 came off.* **Undo** puts everything back. All other props stay where they are. A **sub-base** does the same with the props on its base.
+- Bases and trays that are already there are never pushed away. When they leave no room, the message says *No room for this base* and nothing changes: move or remove one, or choose a smaller base.
+
+![A base added to a full showcase: the props under it now stand on it](images/design-f41-base-makes-room.jpg)
+
 
 **A base on a shelf**
 
@@ -1590,6 +1599,8 @@ Trays are the ring boxes and earring or pendant trays with their rows of pads. T
   - **Width**, **Depth** and **Height** of one tray.
   - **Tray colour** (blank = the theme's board colour) and **Pad colour** (blank = the theme's prop body colour).
 - Trays are laid out evenly in rows, front row first, like props. The 3D view, Walk, the wall front view and the printed sheets show them.
+- **No room?** Trays push nothing away. The message says *No room for these trays* and nothing changes: move or remove props, a base or trays, or choose a smaller tray.
+- **Colours:** new bases, trays and pads start in a colour you can see against what is behind them. What is already in a design keeps its colour.
 - New trays go into the **first free gap** by themselves: on an empty level they pack from the left, so the next tray type goes on their right (four ring trays, then an earring tray beside them).
 - Trays have **no lid** (since 21 Dec 2026; trays that had one were changed to lid-free).
 - Trays need a **flat deck**, a shelf or a base top. A Dikko board's rows take props only (its deck takes all three).
@@ -1650,6 +1661,7 @@ You can also move props, trays and bases straight in the editor's **3D** view (t
 
 - Each move, turn, copy or removal shows a message with **Undo**.
 - **Two fingers always zoom.** If you started to drag and put a second finger down, what you moved goes back.
+- **You can also choose it in a list:** pick it under **Unit** on the Props tab, or tap its name on the **Units** tab. The buttons in 3D then act on that unit. To drag it, tap it in the picture first. A unit you just **added** is chosen by itself.
 - Only the unit with the yellow box moves. Dragging anywhere else still turns the camera, so nothing moves by accident.
 - To pick a prop, tray or base of that unit, just tap it. Tap the floor to let go of the unit.
 - On a phone the buttons show only their pictures.
@@ -1657,6 +1669,10 @@ You can also move props, trays and bases straight in the editor's **3D** view (t
 ![A counter chosen in 3D, with its buttons](images/design-3d-unit-chosen.jpg)
 
 ![A wall unit on a phone: the buttons are under the picture, Up and Down on the left](images/design-3d-unit-chosen-phone.jpg)
+
+![W3 picked in the Unit list: the 3D buttons act on it](images/design-f41-unit-from-list.jpg)
+
+![A unit chosen by its name on the Units tab (phone, dark mode)](images/design-f41-unit-from-list-phone.jpg)
 
 **Raising and lowering a unit on the wall**
 
@@ -1694,13 +1710,13 @@ You can also move props, trays and bases straight in the editor's **3D** view (t
 
 - **Tap a prop** (tap, do not slide). It gets a yellow outline, and its name with a **Remove** button shows at the top left of the picture (on a phone: under it, as a bin). Its unit is chosen as well, as before.
 - With **One prop**, Remove takes just that prop; the others stay where they stand. With **Whole row**, the button says *Remove row (3)* and takes the row.
-- There is no "are you sure" question: the message says *… removed*, and **Undo** puts back just what was removed, even if you changed something else in between. The message stays about 6 seconds.
+- There is no "are you sure" question: the message says *… removed*, and **Undo** puts back just what was removed, even if you changed something else in between. The message stays about 12 seconds.
 - On a tablet or phone a tap just beside a small prop chooses it too.
 - Tap the floor or anything else to let go of the prop. Nothing is removed until you press Remove.
 - Dikko props and props on an L counter do not drag in 3D, but they can be removed this way.
 - **Trays:** tap any tray of a group. **Remove one** takes one tray away (the others are arranged again), **Remove all 6** takes the group.
 - **A base or sub-base:** tap the base itself. With things on it the button says **Remove with all on it**: its sub-bases, props and trays go too. The other bases stay where they are. **Undo** brings everything back.
-- To remove a base but **keep its props**, use the base's bin on the **Props** tab: it sends them to the deck. That is refused when the deck has no free room for them.
+- To remove a base but **keep its props**, use the base's bin on the **Props** tab: it sends them to the deck, as many as fit; the message says how many came off, with **Undo**.
 
 ![A base tapped: yellow outline and Remove with all on it](images/design-3d-remove-base.jpg)
 

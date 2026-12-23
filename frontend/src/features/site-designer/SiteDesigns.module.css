@@ -78,6 +78,11 @@
   gap: var(--space-5);
 }
 
+/* A tab that is not open takes no room (display: grid would bring its padding back). */
+.formCards[hidden] {
+  display: none;
+}
+
 .formGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -265,6 +270,7 @@
 }
 
 .unitRow .wallActions {
+  order: 0; /* phones: under its own name, not above it */
   margin-top: 0;
   margin-left: auto;
 }
@@ -483,6 +489,15 @@
 
 .countField {
   width: 6rem;
+}
+
+/* Fill an empty level: the words stand beside the count box. */
+.countLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 
 .propColours {

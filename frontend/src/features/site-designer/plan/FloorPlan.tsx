@@ -6,6 +6,7 @@ import { snap, turn, TURN_STEP } from './units'
 import { pictureCorners, pictureTransform, type PlanPicture } from './trace'
 import { pressAt, slidFrom, useTouchDrag, type Press } from './touchDrag'
 import styles from './FloorPlan.module.css'
+import { count } from '../../../shared/lib/count'
 
 export interface FloorPlanWall {
   name: string
@@ -203,7 +204,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
         onPointerCancel={endDrag}
         viewBox={viewBox}
         role="img"
-        aria-label={`Floor plan with ${walls.length} walls. ${plan.closes ? 'The room closes.' : `Gap of ${mm(plan.gapMm)}.`}`}
+        aria-label={`Floor plan with ${count(walls.length, 'wall')}. ${plan.closes ? 'The room closes.' : `Gap of ${mm(plan.gapMm)}.`}`}
       >
         {shownPicture && (
           <image className={styles.picture} href={shownPicture.url} width={shownPicture.widthPx} height={shownPicture.heightPx}

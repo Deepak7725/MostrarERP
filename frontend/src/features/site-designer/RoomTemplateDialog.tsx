@@ -9,6 +9,7 @@ import { WithShopPreview } from './scene/UnitPreviewBox'
 import type { Library, SceneShop } from './scene/look'
 import type { UnitTypeOption } from './siteDesignsApi'
 import styles from './SiteDesigns.module.css'
+import { count } from '../../shared/lib/count'
 
 /**
  * Task E.4: Start from a template. Pick a shape, type the width and depth (or tap a ready size) and the walls appear;
@@ -104,7 +105,7 @@ export function RoomTemplateDialog({ existing, heightMm: startHeight, preview, l
       </div>
       <p className={styles.fillResult} role="status">
         {walls.length > 0
-          ? `${walls.length} walls${withEntrance ? ' · entrance on the Front' : ''}${existing > 0 ? ` · replaces the ${existing} walls now drawn, with their units (Undo in the message after)` : ''}`
+          ? `${count(walls.length, 'wall')}${withEntrance ? ' · entrance on the Front' : ''}${existing > 0 ? ` · replaces the ${count(existing, 'wall')} now drawn, with their units (Undo in the message after)` : ''}`
           : width && depth ? `A room must be at least ${mm(MIN_ROOM_MM)} on each side.` : 'Type the width and depth.'}
       </p>
     </Dialog>

@@ -15,6 +15,7 @@ import {
 import type { Library, SceneUnit, SceneWall } from './look'
 import { pressAt, slidFrom, useTouchDrag, type Press } from '../plan/touchDrag'
 import styles from './ElevationView.module.css'
+import { count } from '../../../shared/lib/count'
 
 /** Arrow keys move a picked piece this much (mm). */
 const KEY_STEP = 10
@@ -271,7 +272,7 @@ export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveB
         className={styles.svg}
         viewBox={`${-pad * 2} ${-pad * 1.5} ${L + pad * 3} ${H + pad * 1.5 + below}`}
         role="img"
-        aria-label={`Elevation of wall ${wall.name}: ${mm(L)} long, ${mm(H)} high, ${wall.units.length} units`}
+        aria-label={`Elevation of wall ${wall.name}: ${mm(L)} long, ${mm(H)} high, ${count(wall.units.length, 'unit')}`}
         style={{ fontSize: fs }}
         onPointerDown={(e) => e.target === e.currentTarget && setPiece(null)}
       >

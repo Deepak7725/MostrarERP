@@ -18,6 +18,7 @@ import { wallNow } from './unitByCode'
 import { WithShopPreview, WithUnitPreview } from './scene/UnitPreviewBox'
 import { fillBlanks, newUnit, numeric, parseShelves, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
 import styles from './SiteDesigns.module.css'
+import { count } from '../../shared/lib/count'
 
 /** Task F.8: Fill wall refuses units narrower than this (a 50 mm "unit" gave 88 units). */
 const MIN_FILL_UNIT_MM = 300
@@ -35,6 +36,8 @@ interface UnitsPanelProps {
   onEditing: (unit: UnitRef | null) => void
   /** Task D.22: the wall last touched, highlighted on the plan. */
   onActiveWall: (wall: number) => void
+  /** Task F.41: a unit's name tapped: it is the one the 3D buttons act on. */
+  onPick: (unit: UnitRef) => void
   /** Task F.40: new walls were just drawn: start at the first wall, wherever the tab before was scrolled to. */
   fromTop: boolean
 }
@@ -45,7 +48,7 @@ export type UnitRef = { wall: number; index: number }
  * The Units tab of the shop design editor (task D.3, docs/06 §3 step 4): per wall, Fill wall and the units on it;
  * below, the free-standing units (counters, islands) with x, y and angle. Each unit opens in a dialog for all its sizes.
  */
-export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEditing, onActiveWall, fromTop }: UnitsPanelProps) {
+export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEditing, onActiveWall, onPick, fromTop }: UnitsPanelProps) {
   const walls = useWatch({ control: form.control, name: 'walls' }) ?? []
   const free = useFieldArray({ control: form.control, name: 'freeUnits', keyName: 'key' })
   const freeValues = useWatch({ control: form.control, name: 'freeUnits' }) ?? []
@@ -64,6 +67,7 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
     const xs = walls.length ? centreOf(walls) : { x: 2000, y: 2000 }
     const place = counter ? behind(numeric(counter), type.depthMm) : { xMm: xs.x, yMm: xs.y }
     free.append(newUnit(type, nextCode(codeLetter(type.name), usedCodes()), place))
+    setTimeout(() => onPick({ wall: -1, index: freeValues.length })) // once it is in the design; the 3D buttons then act on it, not on the unit chosen before
   }
 
   const all = [...walls.flatMap((w) => w.units ?? []), ...freeValues]
@@ -81,7 +85,7 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
       {walls.map((_, i) => (
         <WallUnits key={i} form={form} index={i} unitTypes={unitTypes} library={library} warnings={warnings.wall[i] ?? []} usedCodes={usedCodes}
           letterOf={letterOf} editing={editing?.wall === i ? editing.index : null} onEditing={(j) => onEditing(j === null ? null : { wall: i, index: j })}
-          onActive={() => onActiveWall(i)} />
+          onActive={() => onActiveWall(i)} onPick={(j) => onPick({ wall: i, index: j })} />
       ))}
 
       <section className={styles.wall} aria-labelledby="free-units">
@@ -97,7 +101,7 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
               const name = u?.code || u?.name || `Unit ${j + 1}`
               return (
                 <li key={row.key} className={styles.unitRow}>
-                  <UnitSummary unit={u} unitTypes={unitTypes} />
+                  <UnitSummary unit={u} unitTypes={unitTypes} onPick={() => onPick({ wall: -1, index: j })} />
                   <div className={styles.freeFields}>
                     <LengthField form={form} name={`freeUnits.${j}.xMm`} label="X" error={err?.xMm?.message} />
                     <LengthField form={form} name={`freeUnits.${j}.yMm`} label="Y" error={err?.yMm?.message} />
@@ -130,7 +134,7 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
 }
 
 /** One wall in the Units tab: Fill wall, its units in order, the left-over per free stretch and "Add unit". */
-function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, letterOf, editing, onEditing, onActive }: {
+function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, letterOf, editing, onEditing, onActive, onPick }: {
   form: UseFormReturn<SiteDesignValues>
   index: number
   unitTypes: UnitTypeOption[]
@@ -141,6 +145,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
   editing: number | null
   onEditing: (index: number | null) => void
   onActive: () => void
+  onPick: (index: number) => void
 }) {
   const units = useFieldArray({ control: form.control, name: `walls.${i}.units`, keyName: 'key' })
   const wall = useWatch({ control: form.control, name: `walls.${i}` })
@@ -165,7 +170,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
     if (before.length === 0) return
     toast({
       tone: 'info',
-      title: `${before.length} units replaced on ${wallName}`,
+      title: `${count(before.length, 'unit')} replaced on ${wallName}`,
       action: { label: 'Undo', onClick: () => {
         const at = wallNow(form, i, was) // task F.33: walls may have been moved or removed since
         if (at < 0) return toast({ tone: 'error', title: 'Units not put back', description: `${wallName} is gone.` })
@@ -192,6 +197,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
     const corners = [{ fromLeftMm: 0, widthMm: clearStart }, { fromLeftMm: length - clearEnd, widthMm: clearEnd }]
     const from = last ? last.fromLeftMm + last.widthMm + last.pillarAfterMm : (freeStretches(length, [...openings, ...corners])[0]?.start ?? 0)
     units.append(newUnit(type, nextCode(codeLetter(type.name), usedCodes()), { fromLeftMm: from }))
+    setTimeout(() => onPick(values.length))
   }
 
   // A unit opened from the plan (task D.22): bring its wall into view behind the box.
@@ -232,7 +238,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
             const name = u?.code || u?.name || `Unit ${j + 1}`
             return (
               <li key={row.key} className={styles.unitRow}>
-                <UnitSummary unit={u} unitTypes={unitTypes} detail={`from ${mm(Number(u?.fromLeftMm) || 0)} · pillar ${Number(u?.pillarAfterMm) || 0}`} />
+                <UnitSummary unit={u} unitTypes={unitTypes} onPick={() => onPick(j)} detail={`from ${mm(Number(u?.fromLeftMm) || 0)} · pillar ${Number(u?.pillarAfterMm) || 0}`} />
                 <span className={styles.wallActions}>
                   <Button variant="ghost" size="sm" icon={<Pencil />} aria-label={`Edit ${name}`} onClick={() => onEditing(j)} />
                   <Button variant="ghost" size="sm" icon={<CopyPlus />} aria-label={`Duplicate ${name}`} onClick={() => duplicateUnit(form, toast, unitTypes, library.props, { wall: i, index: j })} />
@@ -421,7 +427,7 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
       </div>
       <p className={styles.fillResult} role="status">
         {filled.length > 0
-          ? `${filled.length} units${towerCount ? ` (${towerCount} towers)` : ''} · ${left.map((l) => `${mm(l.mm)} left over`).join(', ')}${existing > 0 ? ` · replaces the ${existing} units now on the wall (Undo in the message after)` : ''}`
+          ? `${count(filled.length, 'unit')}${towerCount ? ` (${count(towerCount, 'tower')})` : ''} · ${left.map((l) => `${mm(l.mm)} left over`).join(', ')}${existing > 0 ? ` · replaces the ${count(existing, 'unit')} now on the wall (Undo in the message after)` : ''}`
           : tooNarrow ? 'Make the units wider.' : 'No unit fits. Check the width.'}
       </p>
       </WithShopPreview>
@@ -457,12 +463,12 @@ function CopyDialog({ wallName, existing, sources, plan, onClose, onCopy }: {
     >
       <Field label="Copy from">
         <Select value={source} onChange={(e) => setSource(e.target.value)}>
-          {sources.map((s) => <option key={s.index} value={s.index}>{s.name} ({s.count} units)</option>)}
+          {sources.map((s) => <option key={s.index} value={s.index}>{s.name} ({count(s.count, 'unit')})</option>)}
         </Select>
       </Field>
       <p className={styles.fillResult} role="status">
-        {fit.length > 0 ? `${fit.length} units fit.` : 'No unit fits on this wall.'}
-        {existing > 0 && ` They replace the ${existing} units on ${wallName} (Undo in the message after).`}
+        {fit.length > 0 ? `${count(fit.length, 'unit')} ${fit.length === 1 ? 'fits' : 'fit'}.` : 'No unit fits on this wall.'}
+        {existing > 0 && ` ${fit.length === 1 ? 'It replaces' : 'They replace'} the ${count(existing, 'unit')} on ${wallName} (Undo in the message after).`}
         {out.length > 0 && ` Left out (past the end, over an opening or in a corner): ${out.map((u) => u.code || u.name).join(', ')}.`}
       </p>
     </Dialog>
@@ -635,18 +641,20 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onResized, o
 }
 
 /** Code, name, type, width (and a detail line) for a unit row. */
-function UnitSummary({ unit, unitTypes, detail }: { unit: UnitValues | undefined; unitTypes: UnitTypeOption[]; detail?: string }) {
+function UnitSummary({ unit, unitTypes, detail, onPick }: { unit: UnitValues | undefined; unitTypes: UnitTypeOption[]; detail?: string; onPick: () => void }) {
   const type = unitTypes.find((t) => t.id === Number(unit?.unitTypeId))
   return (
     <span className={styles.unitSummary}>
-      <span className={styles.swatch} style={{ background: type?.planColour }} aria-hidden="true" />
-      <span>
-        <strong>{unit?.code ? `${unit.code} · ` : ''}{unit?.name}</strong>
-        <span className={styles.meta}>
-          {' '}{type && type.name !== unit?.name ? `${type.name} · ` : ''}{mm(Number(unit?.widthMm) || 0)}{Number(unit?.boardCount) > 0 ? ` · ${unit!.boardCount} boards ${unit!.boardLengthMm} × ${unit!.boardWidthMm}` : ''}
-          {detail ? ` · ${detail}` : ''}
+      <button type="button" className={styles.itemHead} title="Choose it in 3D" onClick={onPick}>
+        <span className={styles.swatch} style={{ background: type?.planColour }} aria-hidden="true" />
+        <span>
+          <strong>{unit?.code ? `${unit.code} · ` : ''}{unit?.name}</strong>
+          <span className={styles.meta}>
+            {' '}{type && type.name !== unit?.name ? `${type.name} · ` : ''}{mm(Number(unit?.widthMm) || 0)}{Number(unit?.boardCount) > 0 ? ` · ${unit!.boardCount} boards ${unit!.boardLengthMm} × ${unit!.boardWidthMm}` : ''}
+            {detail ? ` · ${detail}` : ''}
+          </span>
         </span>
-      </span>
+      </button>
     </span>
   )
 }

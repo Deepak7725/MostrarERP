@@ -15,6 +15,8 @@ type UnitPath = GroupHit['unit']
 
 /** What the editor's 3D view may do with a whole unit (task F.30). */
 export interface UnitMoves {
+  /** Task F.41: goes up each time a unit is picked in a list; the 3D buttons then act on the picked unit. */
+  listed?: number
   start: (unit: UnitPath) => void
   /** The unit dragged this far from where the drag began: mm on the floor for a free-standing one, along its wall (dx) for a wall unit. */
   moveBy: (unit: UnitPath, dxMm: number, dyMm: number) => void

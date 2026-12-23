@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import { Button, ChoiceChips, Dialog, useToast } from '../../../shared/ui'
+import { count } from '../../../shared/lib/count'
 import { WithShopPreview } from '../scene/UnitPreviewBox'
 import { fromValues, type Library } from '../scene/look'
 import type { SiteDesignValues } from '../siteDesignSchema'
@@ -46,7 +47,7 @@ export function FillLevelsDialog({ form, at, unitTypes, library, propTypes, onCl
     result.units.forEach((p) => form.setValue(`${p}.placements` as `freeUnits.0.placements`, structuredClone(unitAt(result.values, p)!.placements), { shouldDirty: true }))
     toast({
       tone: empty.length ? 'info' : 'success',
-      title: `Props on ${result.filled} empty level${result.filled === 1 ? '' : 's'}`,
+      title: `Props on ${count(result.filled, 'empty level')}`,
       description: empty.length ? `Left empty: ${named}.` : undefined,
       action: { label: 'Undo', onClick: () => putBackOnUnits(form, toast, before) },
     })
@@ -77,7 +78,7 @@ export function FillLevelsDialog({ form, at, unitTypes, library, propTypes, onCl
       <p className={styles.fillResult} role="status">
         {result.filled === 0 && empty.length === 0
           ? 'No empty levels here.'
-          : `${result.filled} level${result.filled === 1 ? '' : 's'} on ${result.units.length} unit${result.units.length === 1 ? '' : 's'} get props${empty.length ? ` · left empty (no prop fits or it would stick out): ${named}` : ''}`}
+          : `${count(result.filled, 'level')} on ${count(result.units.length, 'unit')} ${result.filled === 1 ? 'gets' : 'get'} props${empty.length ? ` · left empty (no prop fits or it would stick out): ${named}` : ''}`}
       </p>
     </Dialog>
   )

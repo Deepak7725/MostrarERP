@@ -6,12 +6,15 @@ import { formatSize, mmToUnit, useLengthUnit } from '../../../shared/length/leng
 import { LengthField, LengthInput } from '../../../shared/length/LengthField'
 import { ColourField } from '../LookFields'
 import { unitFromValues, type Library } from '../scene/look'
-import { baseOnShelf, newBaseAt, spreadBases } from '../scene/overlaps'
+import { baseOnShelf, spreadBases } from '../scene/overlaps'
 import {
-  BASE_PRINT_NAMES, BASE_PRINTS, BASE_SHAPE_NAMES, BASE_SHAPES, baseGrounds, baseWarnings, basesNotAllowed, DEFAULT_STEP_MM, fromLeftOf, baseName, MAX_BASES, numbersAfterRemoving, propsAfterMove,
-  propsRenumbered, shelfOf, subBaseAt, traysRenumbered, withoutBase, withSubBase, type SceneBase,
+  BASE_PRINT_NAMES, BASE_PRINTS, BASE_SHAPE_NAMES, BASE_SHAPES, baseGrounds, baseWarnings, basesNotAllowed, DEFAULT_STEP_MM, fromLeftOf, baseName, MAX_BASES, propsAfterMove,
+  shelfOf, subBaseAt, traysRenumbered, withoutBase, withSubBase, type SceneBase,
 } from '../scene/bases'
 import { toNumber, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
+import { count } from '../../../shared/lib/count'
+import { clearBase, makeRoom, roomText } from './makeRoom'
+import { newBoardColour } from './newPropColour'
 import type { Placement } from './props'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { unitByCode } from '../unitByCode'
@@ -20,13 +23,14 @@ import { lineProps, type ItemLines } from './openItem'
 import styles from '../SiteDesigns.module.css'
 
 type BaseValues = UnitValues['bases'][number]
+type TrayValues = UnitValues['trays'][number]
 
 /** A sub-base when the library has no sub-base type (a small block, unpriced). */
 const SUB_BASE = { shape: 'Rectangle', widthMm: 120, depthMm: 120, heightMm: 50, tiers: 1, stepMm: DEFAULT_STEP_MM } as const
 
 /** A new base from a library base type (task E.8b: its size and its price). */
-const fresh = (t: Pick<SceneBase, 'shape' | 'widthMm' | 'depthMm' | 'heightMm' | 'tiers' | 'stepMm'> & { id?: number; rate?: number }, onBase = 0): BaseValues => ({
-  id: null, onBase, colourId: null, printBackdropId: null, printOn: 'None',
+const fresh = (t: Pick<SceneBase, 'shape' | 'widthMm' | 'depthMm' | 'heightMm' | 'tiers' | 'stepMm'> & { id?: number; rate?: number }, colourId: number | null): BaseValues => ({
+  id: null, onBase: 0, colourId, printBackdropId: null, printOn: 'None',
   shape: t.shape, widthMm: t.widthMm, depthMm: t.depthMm, heightMm: t.heightMm, tiers: t.tiers, stepMm: t.stepMm, baseTypeId: t.id ?? null, rate: t.rate ?? 0,
 })
 
@@ -60,7 +64,6 @@ export function BasesPanel({ form, path, unitTypes, library, lines }: {
     ? form.formState.errors.walls?.[Number(path.split('.')[1])]?.units?.[Number(path.split('.')[3])]
     : form.formState.errors.freeUnits?.[Number(path.split('.')[1])])?.bases
   const replace = (next: BaseValues[]) => array.replace(next)
-  const addBase = (b: BaseValues) => replace([...bases, { ...b, ...newBaseAt(scene, glass, library.props, b, levels.map((l) => l.shelf)) }])
   const full = bases.length >= MAX_BASES
   const types = (library.baseTypes ?? []).filter((t) => t.isActive)
   const subTypes = types.filter((t) => t.isSubBase)
@@ -86,36 +89,68 @@ export function BasesPanel({ form, path, unitTypes, library, lines }: {
     setProps(next.placements)
   }
 
-  /** What stood on the base goes to the deck or shelf under it (in 3D it goes with the base). Task F.32: with Undo, like every other bin. */
-  const remove = (k: number) => {
-    const things = (at: typeof path) => {
-      const u = form.getValues(at)
-      return structuredClone({ bases: u.bases ?? [], trays: u.trays ?? [], placements: u.placements ?? [] })
-    }
-    const before = things(path)
-    const to = numbersAfterRemoving(bases, k)
-    const level = levels.find((l) => l.shelf === shelfOf(bases, k)) ?? levels[0]
-    replace(withoutBase(bases, k))
-    setProps(propsRenumbered(props, to, level?.shelf))
-    renumberTrays(to, level?.shelf)
-    lines.onOpen(null) // the lines after it have moved up
+  const things = (at: typeof path) => {
+    const u = form.getValues(at)
+    return structuredClone({ bases: u.bases ?? [], trays: u.trays ?? [], placements: u.placements ?? [] })
+  }
+  /** Undo for the change just made: the bases, trays and props as they were `before`, unless the unit has changed since. */
+  const undoTo = (before: ReturnType<typeof things>, failed: string) => {
     const after = JSON.stringify(things(path))
-    const name = baseName(scene.bases ?? [], k)
-    const undo = () => {
+    return () => {
       const at = unitByCode(form, path, unit.code) as typeof path | null
-      if (!at || JSON.stringify(things(at)) !== after) return toast({ tone: 'error', title: `${name} not put back`, description: 'The unit has changed since.' })
+      if (!at || JSON.stringify(things(at)) !== after) return toast({ tone: 'error', title: failed, description: 'The unit has changed since.' })
       form.setValue(`${at}.bases`, before.bases, { shouldDirty: true })
       form.setValue(`${at}.trays`, before.trays, { shouldDirty: true })
       form.setValue(`${at}.placements`, before.placements, { shouldDirty: true })
     }
-    toast({ tone: 'info', title: `${name} removed`, description: [...before.placements, ...before.trays].some((t) => t.onBase && to(Number(t.onBase)) === 0) ? `What stood on it is on ${level?.shelf ? level.label.toLowerCase() : 'the deck'} now.` : undefined, action: { label: 'Undo', onClick: undo } })
+  }
+
+  /** Task F.41: a new base, or a sub-base on base `parent` (1…), makes its own room: the props under it stand on it, those that do not fit come off. */
+  const add = (t: Parameters<typeof fresh>[0], parent = 0) => {
+    const b = fresh(t, newBoardColour(library, Number(form.getValues('themeId')) || null, scene, glass, parent))
+    const room = makeRoom(scene, glass, library.props, b, levels.map((l) => l.shelf), parent)
+    if (!room) {
+      return toast({ tone: 'error', title: parent ? `No room on ${baseName(bases, parent - 1).toLowerCase()}` : 'No room for this base',
+        description: parent ? 'Make that base bigger or lower, or move or remove what stands on it.' : 'Move or remove a base or trays, or choose a smaller base.' })
+    }
+    const before = things(path)
+    const held = bases.map((x, k) => (room.fromLeft[k] === (x.fromLeftMm ?? null) ? x : { ...x, fromLeftMm: room.fromLeft[k] }))
+    const placed = { ...b, shelf: room.shelf, fromLeftMm: room.fromLeftMm }
+    if (parent) {
+      const at = subBaseAt(bases, parent)
+      replace(withSubBase(held, parent, placed))
+      renumberTrays((no) => (no > at ? no + 1 : no))
+    } else replace([...held, placed])
+    setProps(room.placements)
+    const text = roomText(room)
+    if (!text) return
+    lines.onOpen(null) // a row of props may be gone: the lines after it have moved up
+    toast({ tone: 'info', title: parent ? 'Sub-base added' : 'Base added', description: text, action: { label: 'Undo', onClick: undoTo(before, 'Not undone') } })
+  }
+
+  /** What stood on the base goes to the level under it, as much as fits (in 3D it goes with the base). Task F.32: with Undo, like every other bin. */
+  const remove = (k: number) => {
+    const before = things(path)
+    const level = levels.find((l) => l.shelf === shelfOf(bases, k)) ?? levels[0]
+    const left = clearBase(scene, glass, library.props, k, level?.shelf ?? 0)
+    replace(withoutBase(bases, k).map((b, i) => ({ ...b, fromLeftMm: left.bases[i]!.fromLeftMm ?? null })))
+    setProps(left.placements)
+    form.setValue(`${path}.trays`, left.trays as TrayValues[], { shouldDirty: true })
+    lines.onOpen(null) // the lines after it have moved up
+    const name = baseName(scene.bases ?? [], k)
+    const subs = bases.filter((b) => !bases[k]!.onBase && b.onBase === k + 1).length
+    const stood = [...before.placements, ...before.trays].some((t) => t.onBase && (Number(t.onBase) === k + 1 || (!bases[k]!.onBase && bases[Number(t.onBase) - 1]?.onBase === k + 1)))
+    const off = [left.props && count(left.props, 'prop'), left.trayCount && count(left.trayCount, 'tray')].filter(Boolean).join(' and ')
+    const text = [subs > 0 && `Its ${subs === 1 ? 'sub-base' : `${subs} sub-bases`} went too.`,
+      stood && (off ? `${off} had no room below and came off.` : `What stood on it is on ${bases[k]!.onBase ? 'the level below' : level?.shelf ? level.label.toLowerCase() : 'the deck'} now.`)].filter(Boolean).join(' ') || undefined
+    toast({ tone: 'info', title: `${name} removed`, description: text, action: { label: 'Undo', onClick: undoTo(before, `${name} not put back`) } })
   }
 
   return (
     <section className={styles.wall} aria-label="Bases">
       <div className={styles.unitsHead}>
         <h3 className={styles.unitsTitle}>Bases</h3>
-        <span className={styles.meta}>{bases.length ? [[bases.filter((b) => b.onBase === 0 && !b.shelf).length, 'on the deck'], [bases.filter((b) => b.onBase === 0 && b.shelf).length, 'on shelves'], [bases.filter((b) => b.onBase > 0).length, 'sub-bases']].filter(([n, what]) => n || what === 'on the deck').map((x) => x.join(' ')).join(' · ') : 'Stands and risers on the deck or a shelf'}</span>
+        <span className={styles.meta}>{bases.length ? [[bases.filter((b) => b.onBase === 0 && !b.shelf).length, 'on the deck'], [bases.filter((b) => b.onBase === 0 && b.shelf).length, 'on shelves'], [bases.filter((b) => b.onBase > 0).length, bases.filter((b) => b.onBase > 0).length === 1 ? 'sub-base' : 'sub-bases']].filter(([n, what]) => n || what === 'on the deck').map((x) => x.join(' ')).join(' · ') : 'Stands and risers on the deck or a shelf'}</span>
         {bases.some((b) => b.fromLeftMm != null) && (
           <Button variant="ghost" size="sm" icon={<LayoutGrid />} onClick={() => { const to = spreadBases(scene, glass, library.props); moved((_, k) => to[k]!) }}>Spread evenly</Button>
         )}
@@ -130,12 +165,7 @@ export function BasesPanel({ form, path, unitTypes, library, lines }: {
               levels={levels.map((l) => ({ shelf: l.shelf, label: l.label }))} shelf={shelfOf(bases, k)} onShelf={(to) => toShelf(k, to)}
               placedMm={levels.some((l) => l.shelf === shelfOf(bases, k)) ? fromLeftOf(scene, glass, scene.bases ?? [], k) : null}
               onMove={(mm) => moved((b, i) => (i === k ? { ...b, fromLeftMm: mm } : b))}
-              onSubBase={(t) => {
-                const at = subBaseAt(bases, k + 1)
-                replace(withSubBase(bases, k + 1, fresh(t ?? SUB_BASE)))
-                setProps(propsRenumbered(props, (no) => (no > at ? no + 1 : no)))
-                renumberTrays((no) => (no > at ? no + 1 : no))
-              }}
+              onSubBase={(t) => add(t ?? SUB_BASE, k + 1)}
               line={lineProps(lines, 'base', k, !!errors?.[k])} onRemove={() => remove(k)} />
           ))}
         </ul>
@@ -143,7 +173,7 @@ export function BasesPanel({ form, path, unitTypes, library, lines }: {
       {levels.length > 0 && !full && (
         <div className={styles.addUnit} role="group" aria-label="Add a base">
           {types.filter((t) => !t.isSubBase).map((t) => (
-            <Button key={t.id} variant="secondary" size="sm" icon={<Plus />} onClick={() => addBase(fresh(t))}>
+            <Button key={t.id} variant="secondary" size="sm" icon={<Plus />} onClick={() => add(t)}>
               {t.name} <span className={styles.meta}>{formatSize([t.widthMm, t.depthMm, t.heightMm], lengthUnit)}</span>
             </Button>
           ))}

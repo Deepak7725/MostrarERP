@@ -6,6 +6,8 @@ import type { GlassStyle } from '../../design-library/designLibraryApi'
 import { ArrowDown, ArrowUp, CopyPlus, Focus, House, RotateCcw, RotateCw, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
 import { formatLength, useLengthUnit } from '../../../shared/length/lengthUnit'
+import { useMediaQuery } from '../../../shared/hooks/useMediaQuery'
+import { useTheme } from '../../../shared/theme/theme'
 import { hasOtherLevel } from '../props/nextLevel'
 import { itemOf } from '../props/openItem'
 import { Nudge, NUDGE_MM } from '../props/PlaceControls'
@@ -32,6 +34,7 @@ import { CeilingLights, WallArcs } from './CeilingLights'
 import { FloorShine } from './FloorShine'
 import { tourShots } from './tour'
 import { isWalkKey, useWalkInput } from './useWalkInput'
+import { keptChoice, type Choice } from './choice'
 import { toUnitMm, type GroupDrag, type GroupHit } from './drag'
 import styles from './ShopScene.module.css'
 
@@ -62,7 +65,7 @@ export interface ShopSceneProps {
   unitMoves?: UnitMoves
   /** Task F.22: a dragged prop takes its whole row along (off: only that prop moves). */
   wholeRow?: boolean
-  /** Task F.18: the unit picked on the Props tab, outlined, with a "Look at this unit" button. */
+  /** Task F.18: the unit picked on the Units or Props tab, outlined, with a "Look at this unit" button; the 3D buttons act on no other (task F.41). */
   picked?: UnitPath | null
   /** Task F.18: a tap (no drag) on a unit picks it (the editor's 3D view only); task F.28: with the prop, tray or base tapped. */
   onPick?: (unit: UnitPath, thing: GroupHit | null) => void
@@ -99,17 +102,20 @@ type GetMaterial = (paint: Paint, back?: boolean) => Material
 export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef, drag, unitMoves, wholeRow = false, picked, onPick, touring = false, onTakeOver }: ShopSceneProps) {
   const walking = mode === 'walk'
   const lengthUnit = useLengthUnit()
+  // Drawn again after a light / dark switch, here or on the device: the background is read from the page's colours (task F.41).
+  useTheme()
+  useMediaQuery('(prefers-color-scheme: dark)')
   const walk = useWalkInput()
   const presenting = !!onTakeOver
   const shots = useMemo(() => (presenting ? tourShots(shop.walls, shop.freeUnits) : null), [presenting, shop.walls, shop.freeUnits])
   const veil = useRef<HTMLDivElement>(null)
   const [slow, setSlow] = useState(false) // this device cannot keep up: the floor stops reflecting
   const [held, setHeld] = useState<GroupHit | null>(null) // what is being dragged now, outlined (task F.22)
-  const [tappedHit, setTapped] = useState<(GroupHit & { code: string | null }) | null>(null) // the prop, tray or base tapped, outlined with its Remove button (task F.25)
+  const [tappedHit, setTapped] = useState<Choice | null>(null) // what the buttons act on: a prop, tray, base or unit tapped (task F.25), or a unit picked in a list (task F.41)
+  const [listed, setListed] = useState(unitMoves?.listed) // only a pick made while this picture is open chooses
   const pressed = useRef<GroupHit | null>(null) // what the last press could grab, a finger just beside it too
   const look = useMemo(() => makeLook(library, shop.themeId), [library, shop.themeId])
   const plan = useMemo(() => tracePlan(shop.walls), [shop.walls])
-  const codeAt = (path: UnitPath) => unitAt(shop, plan.points, path)?.unit.code || null
   const controls = useRef<CameraControls>(null)
   const material = useMaterials()
   const pieces = useMemo(() => scenePieces(shop, unitTypes, library.props), [shop, unitTypes, library.props])
@@ -159,8 +165,11 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
     const len = Math.hypot(dx, dz) || 1
     void c.setLookAt(at.x + (dx / len) * far, y + far * 0.6, at.z + (dz / len) * far, at.x, y, at.z, true)
   }
-  // Task F.32: units before it were removed or added, so its place now holds another unit: nothing is chosen.
-  const tapped = tappedHit && codeAt(tappedHit.unit) === tappedHit.code ? tappedHit : null
+  // Task F.41: the page owns which unit is picked; a choice on another unit, or on a row that may be another one now, is dropped for good.
+  const newlyListed = unitMoves?.listed !== listed
+  const tapped = keptChoice(newlyListed && picked ? { unit: picked, rotationY: 0, listed: true } : tappedHit, picked, pickedAt?.unit)
+  if (newlyListed) setListed(unitMoves?.listed)
+  if (tapped !== tappedHit) setTapped(tapped)
   // Task F.25: what Remove takes: the tray group, the base, the prop tapped or its row; gone when that is (removed on the Props tab, say).
   const chosen = tapped && !held && drag && !walking ? (wholeRow ? { ...tapped, piece: undefined } : tapped) : null
   const marked = held ?? chosen
@@ -177,7 +186,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   /** Task F.37: the moved thing stays chosen where it is in the lists now, after its Undo too, unless something else was chosen since. */
   const follow = (to: GroupHit, from: GroupHit) => setTapped((cur) => {
     const still = cur && cur.unit === from.unit && JSON.stringify(itemOf(cur)) === JSON.stringify(itemOf(from)) && (from.piece === undefined || cur.piece === from.piece)
-    return still ? { ...cur, ...to, piece: to.piece ?? cur.piece } : cur
+    return still ? { ...cur, ...to, piece: to.piece ?? cur.piece, rows: undefined } : cur
   })
   // A tap picks the nearest unit under the finger: a prop piece knows its unit, anything else is inside its unit's group.
   // Task F.25: the prop, tray or base seen there is chosen too. A finger just beside a prop or tray takes that, as when
@@ -192,7 +201,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
     const beside = near && near.base === undefined && (!seen || seen.base !== undefined) && (!path || near.unit === path)
     const thing = (beside ? near : seen) ?? null
     const next = thing ?? (path && unitMoves ? { unit: path, rotationY: 0 } : null)
-    setTapped(next && { ...next, code: codeAt(next.unit) })
+    setTapped(next)
     if (!thing && !path) return // the floor: the next thing under the finger is tried
     e.stopPropagation()
     onPick?.(thing?.unit ?? path!, thing)
@@ -233,7 +242,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
             <PerformanceMonitor bounds={() => [SLOW_FPS, 60]} onDecline={() => setSlow(true)} />
           </>
         )}
-        <Grabbable drag={walking ? undefined : drag} moves={unitMoves} chosenUnit={chosenUnit} unitTurn={markedAt?.at.rotationY ?? 0} wholeRow={wholeRow} pressedRef={pressed} onHold={(hit) => { setHeld(hit); if (hit && !wholeUnit(hit)) setTapped(null) }} onTap={pickable ? tap : undefined} controls={controls}>
+        <Grabbable drag={walking ? undefined : drag} moves={unitMoves} chosenUnit={chosen?.listed ? null : chosenUnit} unitTurn={markedAt?.at.rotationY ?? 0} wholeRow={wholeRow} pressedRef={pressed} onHold={(hit) => { setHeld(hit); if (hit && !wholeUnit(hit)) setTapped(null) }} onTap={pickable ? tap : undefined} controls={controls}>
         {/* Inside, so a finger on the floor or a wall just beside a prop still grabs it (task F.21). */}
         <Shade>
           <Floor shop={shop} look={look} material={material} shine={walking && !slow} />
@@ -276,7 +285,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
           <span className={styles.chosenHead}>
             <span className={styles.chosenName}>{bar ? bar.name : [markedAt!.unit.code, markedAt!.unit.name].filter(Boolean).join(' · ')}</span>
             {liftable ? <span className={styles.chosenHeight}>{markedAt!.unit.fromFloorMm ? `${formatLength(markedAt!.unit.fromFloorMm, lengthUnit)} from floor` : 'On the floor'}</span>
-              : !bar && <span className={styles.chosenHint}>Drag to move</span>}
+              : !bar && <span className={styles.chosenHint}>{chosen!.listed ? 'Tap it in 3D to drag it' : 'Drag to move'}</span>}
           </span>
           {bar && hasOtherLevel(markedAt!.unit, glassOf(markedAt!.unit), chosen!) && ([1, -1] as const).map((way) => (
             <Button key={way} variant="secondary" icon={way > 0 ? <ArrowUp /> : <ArrowDown />} aria-label={`Move it ${way > 0 ? 'up' : 'down'} a level`} title={`${way > 0 ? 'Up' : 'Down'} to the next level`}
@@ -299,7 +308,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
               <Button key={label} size="sm" variant="secondary" icon={<Trash2 />} aria-label={label} title={label} onClick={() => { drag!.onRemove(chosen!, one); setTapped(null) }}><span><span className={styles.chosenWord}>Remove </span>{label.replace(/^Remove ?/, '')}</span></Button>
             ))}
             {chosenUnit && <>
-              <Button size="sm" variant="secondary" icon={<CopyPlus />} aria-label="Duplicate the unit" title="Duplicate the unit" onClick={() => { const copy = unitMoves!.duplicate(chosenUnit); if (copy) { setTapped({ ...copy, rotationY: 0 }); onPick?.(copy.unit, null) } }}><span className={styles.chosenWord}>Duplicate</span></Button>
+              <Button size="sm" variant="secondary" icon={<CopyPlus />} aria-label="Duplicate the unit" title="Duplicate the unit" onClick={() => { const copy = unitMoves!.duplicate(chosenUnit); if (copy) { setTapped({ unit: copy.unit, rotationY: 0 }); onPick?.(copy.unit, null) } }}><span className={styles.chosenWord}>Duplicate</span></Button>
               <Button size="sm" variant="secondary" icon={<Trash2 />} aria-label="Remove the unit" title="Remove the unit" onClick={() => { setTapped(null); unitMoves!.remove(chosenUnit) }}><span className={styles.chosenWord}>Remove</span></Button>
             </>}
           </span>

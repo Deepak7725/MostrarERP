@@ -1,5 +1,6 @@
 import { Card, CardBody, CardHeader, DataTable, State, type Column } from '../../../shared/ui'
 import { makeLook, type Library } from '../scene/look'
+import { count } from '../../../shared/lib/count'
 import { formatINR } from '../../../shared/lib/format'
 import { BASE_SHAPE_NAMES, countBases, type SceneBase } from '../scene/bases'
 import { countTrays, padText, type SceneTray } from '../scene/trays'
@@ -51,12 +52,12 @@ function BaseCount({ bases, library, colourName }: { bases: SceneBase[]; library
       cell: ({ base: b }) => (
         <span>
           <strong>{library.baseTypes?.find((t) => t.id === b.baseTypeId)?.name ?? 'Base'}</strong>
-          <span className={styles.meta}> {BASE_SHAPE_NAMES[b.shape]} {b.widthMm} × {b.shape === 'Round' ? b.widthMm : b.depthMm} × {b.heightMm} mm{b.tiers > 1 ? `, ${b.tiers} tiers` : ''}</span>
+          <span className={styles.meta}> {BASE_SHAPE_NAMES[b.shape]} {b.widthMm} × {b.shape === 'Round' ? b.widthMm : b.depthMm} × {b.heightMm} mm{b.tiers > 1 ? `, ${count(b.tiers, 'tier')}` : ''}</span>
         </span>
       ),
     },
     { id: 'colour', header: 'Colour', value: ({ base: b }) => colourName(b.colourId) },
-    { id: 'price', header: 'Price', align: 'end', mono: true, value: ({ base: b }) => formatINR(b.rate ?? 0) },
+    { id: 'price', header: 'Price', align: 'end', mono: true, value: ({ base: b }) => b.rate ? formatINR(b.rate) : null },
     { id: 'count', header: 'Count', align: 'end', mono: true, value: (r) => r.count },
   ]
   return (
@@ -80,12 +81,12 @@ function TrayCount({ trays, library, colourName }: { trays: SceneTray[]; library
       ),
     },
     { id: 'colours', header: 'Tray / pads', value: ({ tray: t }) => `${colourName(t.colourId, 'board')} / ${colourName(t.padColourId, 'propBody')}` },
-    { id: 'price', header: 'Price', align: 'end', mono: true, value: ({ tray: t }) => formatINR(t.rate ?? 0) },
+    { id: 'price', header: 'Price', align: 'end', mono: true, value: ({ tray: t }) => t.rate ? formatINR(t.rate) : null },
     { id: 'count', header: 'Count', align: 'end', mono: true, value: (r) => r.count },
   ]
   const total = rows.reduce((n, r) => n + r.count, 0)
   const pads = rows.reduce((n, r) => n + r.count * r.tray.rows * r.tray.columns, 0)
   return (
-    <DataTable caption={`Tray count (${total.toLocaleString('en-IN')} trays, ${pads.toLocaleString('en-IN')} pads)`} columns={columns} data={rows} getRowId={(r) => rows.indexOf(r).toString()} />
+    <DataTable caption={`Tray count (${count(total, 'tray')}, ${count(pads, 'pad')})`} columns={columns} data={rows} getRowId={(r) => rows.indexOf(r).toString()} />
   )
 }

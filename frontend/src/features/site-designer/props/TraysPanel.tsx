@@ -1,9 +1,10 @@
 import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
 import { Maximize2, Plus, Trash2 } from 'lucide-react'
-import { Button, Field, MoneyInput, NumberInput, Select } from '../../../shared/ui'
+import { Button, Field, MoneyInput, NumberInput, Select, useToast } from '../../../shared/ui'
 import { isWallType } from '../scene/geometry'
-import { besideTrays, footprints, freeStretches, inStrip, trayGap, trayOnLevel, trayRow } from '../scene/overlaps'
+import { besideTrays, footprints, freeStretches, inStrip, newIssues, nicheDividers, trayGap, trayOnLevel, trayRow } from '../scene/overlaps'
 import { levelKey, placeOf, type Level, type Place } from './props'
+import { newBoardColour, newPadColour } from './newPropColour'
 import { PlaceControls } from './PlaceControls'
 import { ItemLine } from './ItemLine'
 import { lineProps, type ItemLines } from './openItem'
@@ -16,12 +17,13 @@ import { levelOfTray, nudgeTrays, placeTrays, trayGroup, MAX_TRAY_GROUPS, PAD_NA
 import { toNumber, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import styles from '../SiteDesigns.module.css'
+import { count } from '../../../shared/lib/count'
 
 type TrayValues = UnitValues['trays'][number]
 
-/** New trays from a library tray type on a level (deck, shelf or base top): its size, pads and price, as many as fit (at least 1), lying flat. */
+/** New trays from a library tray type on a level (deck, shelf or base top): its size, pads and price, as many as fit, lying flat. */
 const fresh = (t: TrayType, at: Pick<Level, 'shelf' | 'onBase'>, count: number, fromLeftMm: number | null, fromFrontMm: number | null = null): TrayValues => ({
-  id: null, shelf: at.shelf, onBase: at.onBase ?? 0, count: Math.max(1, count), padType: t.padType, widthMm: t.widthMm, depthMm: t.depthMm, heightMm: t.heightMm,
+  id: null, shelf: at.shelf, onBase: at.onBase ?? 0, count, padType: t.padType, widthMm: t.widthMm, depthMm: t.depthMm, heightMm: t.heightMm,
   rows: t.rows, columns: t.columns, colourId: null, padColourId: null, trayTypeId: t.id, rate: t.rate, standing: false, fromLeftMm, fromFrontMm,
 })
 
@@ -44,6 +46,7 @@ export function TraysPanel({ form, path, unitTypes, library, check, lines }: {
   lines: ItemLines
 }) {
   const lengthUnit = useLengthUnit()
+  const toast = useToast()
   const array = useFieldArray({ control: form.control, name: `${path}.trays`, keyName: 'key' })
   const unit = useWatch({ control: form.control, name: path })
   if (!unit) return null
@@ -62,16 +65,23 @@ export function TraysPanel({ form, path, unitTypes, library, check, lines }: {
   // What already stands on a tray level (deck = s0, shelf n = sn, base n's top = an), leaving out one group of trays.
   const taken = footprints(scene, glass, library.props)
   const others = (level: Level, but?: number) => besideTrays(taken, level, glass, but)
+  /** The first level with room for them beside what is there. Task F.41: trays push nothing off; no room = a message and no change. */
   const add = (t: TrayType) => {
-    // The first level with room for it beside what is there, else the first level (the stick-out check then says why).
+    const themeId = Number(form.getValues('themeId')) || null
     for (const l of levels) {
-      const gap = trayGap(others(l), l, t.widthMm)
-      const count = gap ? trayFill(scene, glass, { ...t, shelf: l.shelf, onBase: l.onBase, fromLeftMm: gap.fromLeftMm }, gap.end) : 0
-      if (gap && count > 0) return array.append(fresh(t, l, count, gap.fromLeftMm))
-      const row = trayFill(scene, glass, { ...t, shelf: l.shelf, onBase: l.onBase, fromLeftMm: 0 }) > 0 ? trayRow(l, others(l), t.widthMm, t.depthMm) : null
-      if (row) return array.append(fresh(t, l, row.count, row.fromLeftMm, row.fromFrontMm))
+      const boxes = [...others(l), ...nicheDividers(scene, glass, l)]
+      const at = (fromLeftMm: number, end?: number) => trayFill(scene, glass, { ...t, shelf: l.shelf, onBase: l.onBase, fromLeftMm }, end)
+      const gap = trayGap(boxes, l, t.widthMm)
+      const row = at(0) > 0 ? trayRow(l, boxes, t.widthMm, t.depthMm) : null
+      const colourId = newBoardColour(library, themeId, scene, glass, l.onBase)
+      const colours = { colourId, padColourId: newPadColour(library, themeId, colourId) }
+      for (const next of [gap && fresh(t, l, at(gap.fromLeftMm ?? 0, gap.end), gap.fromLeftMm), row && fresh(t, l, row.count, row.fromLeftMm, row.fromFrontMm)]) {
+        if (!next || next.count < 1) continue
+        const trays = [...(scene.trays ?? []), next]
+        if (!newIssues(scene, { ...scene, trays }, glass, library.props).length) return array.append({ ...next, ...colours })
+      }
     }
-    array.append(fresh(t, levels[0] ?? { shelf: 0 }, 1, null))
+    toast({ tone: 'error', title: 'No room for these trays', description: 'Move or remove props, a base or trays, or choose a smaller tray.' })
   }
   /** Fill: as many as fit, from where the group starts up to the next thing on the level (a spread group first moves into the first gap). */
   const fill = (k: number) => {
@@ -109,7 +119,7 @@ export function TraysPanel({ form, path, unitTypes, library, check, lines }: {
     <section className={styles.wall} aria-label="Trays">
       <div className={styles.unitsHead}>
         <h3 className={styles.unitsTitle}>Trays</h3>
-        <span className={styles.meta}>{trays.length ? `${trays.reduce((n, t) => n + (Number(t.count) || 0), 0)} trays` : 'Ring boxes, earring and pendant trays'}</span>
+        <span className={styles.meta}>{trays.length ? count(trays.reduce((n, t) => n + (Number(t.count) || 0), 0), 'tray') : 'Ring boxes, earring and pendant trays'}</span>
       </div>
       {levels.length === 0 && !trays.length && <p className={styles.meta}>{trayNotAllowed(scene, 0) ?? 'This unit has no level for trays.'}</p>}
       {trays.length > 0 && (

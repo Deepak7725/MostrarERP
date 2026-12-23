@@ -29,7 +29,7 @@ export function SaveBar({
   note?: ReactNode
   /** Stays in view beside the buttons while the form scrolls (for example the grand total). */
   summary?: ReactNode
-  /** Full-screen editors: a slimmer bar from 900 px. */
+  /** Full-screen editors: a slimmer bar from 900 px, and one row on phones. */
   compact?: boolean
 }) {
   return (

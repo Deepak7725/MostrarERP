@@ -9,6 +9,7 @@ import type { Point } from './plan/plan'
 import { planPictureUrl, type ShopDesign } from './siteDesignsApi'
 import type { SiteDesignValues } from './siteDesignSchema'
 import styles from './SiteDesigns.module.css'
+import { count } from '../../shared/lib/count'
 
 type Mode = 'scale' | 'trace' | 'lineup'
 
@@ -81,7 +82,7 @@ export function usePlanPicture({ form, design, wall1Mm, wallCount, room, replace
     start(null)
     toast({
       tone: 'success',
-      title: `${traced.walls.length} walls traced`,
+      title: `${count(traced.walls.length, 'wall')} traced`,
       description: closed ? 'Check the lengths, then add the units.' : 'The room is not closed: add the last walls or tap Trace walls again.',
       action: { label: 'Undo', onClick: () => { undoWalls(); setPlace(before) } },
     })
@@ -186,7 +187,7 @@ export function usePlanPicture({ form, design, wall1Mm, wallCount, room, replace
           }}>Remove</Button>
         )}
       </div>
-      {mode === 'trace' && wallCount > 0 && <p className={styles.meta}>Tracing replaces the {wallCount} walls you have (Undo on the message after).</p>}
+      {mode === 'trace' && wallCount > 0 && <p className={styles.meta}>Tracing replaces the {count(wallCount, 'wall')} you have (Undo on the message after).</p>}
       {pdf && (
         <Dialog open onOpenChange={(open) => !open && setPdf(null)} title="Which page is the plan?" description={`This PDF has ${pdf.pages} pages.`}
           onSubmit={() => { const p = pdf; setPdf(null); void use(p.file, p.page) }}

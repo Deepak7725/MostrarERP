@@ -29,8 +29,8 @@ import { PropsPanel } from './props/PropsPanel'
 import { PropCount } from './props/PropCount'
 import { itemOf, type OpenItem } from './props/openItem'
 import { unitAt } from './props/copyProps'
-import { unitChoices, type UnitPath } from './props/props'
-import { findUnit } from './unitByCode'
+import type { UnitPath } from './props/props'
+import { followUnit, pickUnit, type PickedUnit } from './pickedUnit'
 import { RoomTemplateDialog } from './RoomTemplateDialog'
 import { usePlanPicture } from './PlanPictureCard'
 import { DEFAULT_ROOM_HEIGHT_MM, type RoomWall } from './plan/rooms'
@@ -46,6 +46,7 @@ import { ApiError } from '../../shared/api/http'
 import { useSession } from '../auth/useSession'
 import { formatDateTime } from '../../shared/lib/format'
 import styles from './SiteDesigns.module.css'
+import { count } from '../../shared/lib/count'
 
 interface Party {
   customerId: number | null
@@ -159,13 +160,25 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
     showTab(next)
     rememberTab(next)
   }
+  // Task F.41: all tabs share one scroll, so another tab or unit starts at the top of the boxes. Narrower than 900 px the page
+  // itself scrolls: only back up, so the picture and the tabs stay in view.
+  const boxesTop = useRef<HTMLDivElement>(null)
+  const [toTop, setToTop] = useState(0)
+  const showTop = () => setToTop((n) => n + 1)
+  useEffect(() => {
+    const top = boxesTop.current
+    if (!toTop || !top) return
+    top.parentElement!.scrollTop = 0
+    if (top.getBoundingClientRect().top < parseFloat(getComputedStyle(top).scrollMarginTop)) top.scrollIntoView?.({ block: 'start' })
+  }, [toTop])
   // Task D.22: the unit whose box is open (tap it on the plan or its pencil) and the wall being worked on (highlighted).
   const [editingUnit, setEditingUnit] = useState<UnitRef | null>(null)
   const [activeWall, setActiveWall] = useState<number | null>(null)
   const [templating, setTemplating] = useState(false)
   const [drawn, setDrawn] = useState(0) // task F.40: each room drawn from a template opens the 3D view
   const [wallsSwapped, setWallsSwapped] = useState(0) // a new Units tab then: its lists do not see their walls being replaced
-  const [picked, setPicked] = useState<{ path: UnitPath; code: string; of: number } | null>(null) // the unit on the Props tab
+  const [picked, setPicked] = useState<PickedUnit | null>(null) // the unit on the Props tab, outlined in 3D
+  const [listed, setListed] = useState(0) // task F.41: goes up with each pick in a list
   const [openItem, setOpenItem] = useState<OpenItem | null>(null) // task F.28: the one line open on the Props tab
   const form = useForm<SiteDesignValues>({
     resolver: zodResolver(siteDesignSchema),
@@ -185,15 +198,19 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
   }
   // Task F.33: units before it may be removed and walls moved: the Props tab stays on the same unit, never on the one that took its place.
   const all = watchedAll as SiteDesignValues
-  const setPropUnit = (path: UnitPath | null) => {
-    const v = form.getValues()
-    setPicked(path && { path, code: unitAt(v, path)?.code ?? '', of: unitChoices(v).length })
+  const setPropUnit = (path: UnitPath | null) => setPicked(path && pickUnit(form.getValues(), path))
+  /** Task F.41: a unit picked in a list is the one the 3D buttons act on. */
+  const pickInList = (path: UnitPath) => {
+    setPropUnit(path)
+    setOpenItem(null)
+    setListed((n) => n + 1)
   }
-  const found = picked && findUnit(all, picked.path, picked.code)
-  if (picked && found !== picked.path) {
-    const renamed = !found && unitChoices(all).length === picked.of
-    setPicked(found ? { ...picked, path: found } : renamed ? { ...picked, code: unitAt(all, picked.path)?.code ?? '' } : null)
-    if (!found && !renamed) setOpenItem(null)
+  const forgetJump = () => setOpenItem((open) => open && { ...open, jump: undefined }) // task F.41: an old tap must not scroll the lines when they are drawn anew
+  const followed = picked && followUnit(all, picked)
+  if (followed !== picked) {
+    setPicked(followed)
+    if (!followed) setOpenItem(null)
+    else if (followed.path !== picked!.path) forgetJump()
   }
   const propUnit = picked?.path ?? null
   const propUnitNow = useRef(propUnit) // for an Undo tapped later
@@ -227,6 +244,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
   useEffect(() => onHolding(noRoom && dirty), [noRoom, dirty, onHolding])
   const refill = (saved: ShopDesign) => {
     setDesign(saved)
+    forgetJump() // its rows are drawn anew
     form.reset(toValues(saved, null))
     restart()
     setEditingUnit(null) // the newer version may not have that unit
@@ -372,7 +390,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
     setPreviewOnly(false)
     setDrawn((n) => n + 1)
     if (before.length > 0) {
-      toast({ tone: 'info', title: `${before.length} walls replaced`, action: { label: 'Undo', onClick: () => swapWalls(before) } })
+      toast({ tone: 'info', title: `${count(before.length, 'wall')} replaced`, action: { label: 'Undo', onClick: () => swapWalls(before) } })
     }
   }
 
@@ -401,7 +419,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
     toast({
       tone: 'info',
       title: `${before.name || `Wall ${i + 1}`} removed`,
-      description: units > 0 ? `With its ${units} units.` : undefined,
+      description: units > 0 ? `With its ${count(units, 'unit')}.` : undefined,
       action: { label: 'Undo', onClick: () => walls.insert(i, before) },
     })
   }
@@ -470,7 +488,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
         )}
         {/* While a save is on its way nothing can be changed, or that change would be lost. */}
         <div inert={form.formState.isSubmitting}>
-        <Tabs value={tab} onValueChange={setTab}>
+        <Tabs value={tab} onValueChange={(next) => { setTab(next); forgetJump(); showTop() }}>
           <Workspace
             label="Shop design editor"
             previewOnly={previewOnly}
@@ -484,6 +502,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
             }
             editor={
               <>
+                <div ref={boxesTop} className={styles.unitsTop} />
                 <TabsContent value="shop" className={styles.formCards}>
                   <section className={styles.shopSection} aria-label="Shop">
                     <div className={styles.formGrid}>
@@ -554,10 +573,10 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                 </TabsContent>
                 <TabsContent value="units">
                   <UnitsPanel key={wallsSwapped} fromTop={wallsSwapped > 0} form={form} unitTypes={options.unitTypes} library={library} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }}
-                    editing={editingUnit} onEditing={setEditingUnit} onActiveWall={setActiveWall} />
+                    editing={editingUnit} onEditing={setEditingUnit} onActiveWall={setActiveWall} onPick={(u) => pickInList(pathOf(u))} />
                 </TabsContent>
                 <TabsContent value="props" className={styles.formCards}>
-                  <PropsPanel form={form} unitTypes={options.unitTypes} library={library} propTypes={options.propTypes} unit={propUnit} onUnit={(u) => { setPropUnit(u); setOpenItem(null) }} check={keepsInside}
+                  <PropsPanel form={form} unitTypes={options.unitTypes} library={library} propTypes={options.propTypes} unit={propUnit} onUnit={(u) => { pickInList(u); showTop() }} check={keepsInside}
                     open={openItem} onOpen={setOpenItem} onRemove={(unit, { kind, index }) => removeThing({ unit, [kind]: index, rotationY: 0 })} />
                   <PropCount placements={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.placements)} library={library} themeId={scene.themeId}
                     bases={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.bases ?? [])}
@@ -602,12 +621,13 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                 }
                 shop={scene}
                 onDrag={{ ...groupDrag, onRemove: removeThing, onLevel: moveLevel }}
-                unitMoves={{ ...moves.in3d, remove: (u) => { moves.in3d.remove(u); setPropUnit(null); setOpenItem(null) } }}
-                pickedUnit={tab === 'props' ? propUnit : null}
+                unitMoves={{ ...moves.in3d, listed, remove: (u) => { moves.in3d.remove(u); setPropUnit(null); setOpenItem(null) } }}
+                pickedUnit={tab === 'props' || tab === 'units' ? propUnit : null}
                 onPick={(u, thing) => { // task F.18: a tap on a unit in 3D opens its props; task F.28: on a prop, tray or base, that line
+                  const item = thing && itemOf(thing)
+                  if (!item && (u !== propUnit || tab !== 'props')) showTop() // a line scrolls to itself
                   setPropUnit(u)
                   setTab('props')
-                  const item = thing && itemOf(thing)
                   setOpenItem(item && { ...item, jump: Date.now() })
                 }}
                 library={library}

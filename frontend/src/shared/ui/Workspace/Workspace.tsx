@@ -9,7 +9,7 @@ const MIN_HEIGHT = 420
  * Design system §5.9 editor + preview workspace (UX task, 9 Dec 2026).
  * 900 px and wider: the page does not scroll. The workspace fills the screen between what is above it and what is below it
  * (for example the Save bar); the editor card scrolls inside itself under its `head` (tabs), and the preview stays put.
- * Narrower: one page scroll. The preview sticks under the top bar at 40% of the screen and the editor's head sticks under it.
+ * Narrower: one page scroll. The preview sticks under the top bar at 40% of the screen (35% on phones) and the editor's head sticks under it.
  */
 export function Workspace({ head, editor, preview, label = 'Editor', previewOnly = false }: {
   /** Stays at the top of the editor card (for example the tabs). */

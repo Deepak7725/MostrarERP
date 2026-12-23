@@ -47,6 +47,25 @@
   }
 }
 
+/* Full-screen editors on phones: words and buttons on one row, so the list above keeps the height (task F.41). */
+@media (max-width: 640px) {
+  .compact {
+    flex-wrap: nowrap;
+    padding-block: var(--space-2);
+  }
+
+  .compact .note {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: var(--text-xs);
+  }
+
+  .compact .actions,
+  .compact .actions > * {
+    flex: none;
+  }
+}
+
 /* Full-screen editors (900 px and wider): less room above and inside the bar. */
 @media (min-width: 900px) {
   .compact {

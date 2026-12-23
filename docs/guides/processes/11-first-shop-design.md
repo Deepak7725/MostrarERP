@@ -194,6 +194,8 @@ Click the **Props** tab. At the top, the **Unit** box chooses which unit you are
 
 **Step 26.** On one base, click **Add sub-base** to put a small block on top of it. That gives a second, higher level for one special piece.
 
+> **Is the counter already full of props?** Add the base anyway: the props there go on top of it, those that do not fit come off, and **Undo** in the message puts everything back.
+
 ![Bases on a counter](../images/first-12-bases.jpg)
 
 Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Price**. Leave them as they are for now.
@@ -251,6 +253,7 @@ Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Pr
 |---|---|
 | A red dashed line on the plan | The walls do not close. On **Walls & openings**, check each length. |
 | "Not changed: it would stick out" or "Overlaps another unit" | There is no room there. Make the unit narrower, or move it with **From left**. |
+| *No room for this base* or *No room for these trays* | Other bases or trays fill the level (trays need room beside the props too). Move or remove one, or choose a smaller size. Nothing was changed. |
 | A counter takes no more trays | There is no free gap left on that level. Lower **Trays**, or move what is there with **Place** or the **Move** arrows. |
 | An arrow or **Centre** does nothing but show *Not changed: it would stick out* | The spot is taken or off the edge (the alert says what). Move the other piece first, or pick another Place. |
 | Dragging in 3D turns the camera instead of moving the tray | The press was more than about 5 mm from any tray or prop (a finger close to it is enough on a tablet; a mouse must point right on it), or it is on a Dikko row or an L counter's arms, which do not drag. Something solid (a wall, shelf or cabinet) in front of it also stops the grab: turn the camera until you see it. Zoom in with the + button and press on or next to it, or use **Place** and the **Move** arrows. |
@@ -266,6 +269,6 @@ Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Pr
 | Save says **This design was saved meanwhile** | Someone else saved it too. **Save mine** keeps your version, **Use the newer one** keeps theirs. |
 | **This revision can no longer be changed**, and you had unsaved changes | It was shown to the customer or quoted meanwhile. Tap **New revision with my changes**, then **Bring back**. |
 | A counter or showcase stands in the wrong place in 3D | **Tap it** (yellow box), then drag it. The buttons at the top left turn, duplicate or remove it. |
-| You removed something by mistake | Click **Undo** in the message at the bottom (it shows for 6 seconds). |
+| You removed something by mistake | Click **Undo** in the message at the bottom (it shows for 12 seconds). |
 
 More detail: Process 3 (Site design) and the User manual, chapter 18.

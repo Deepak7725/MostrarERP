@@ -1,6 +1,7 @@
 /* Editor + preview workspace. Height is set by Workspace.tsx on 900 px and wider. */
 .workspace {
-  --ws-preview: max(220px, 40dvh);
+  --ws-share: 40dvh;
+  --ws-preview: max(220px, var(--ws-share));
   display: grid;
   gap: var(--space-4);
 }
@@ -65,10 +66,34 @@
   display: none;
 }
 
-/* Phones: room for the bar of what is chosen in 3D, so the picture above it stays as big as it was (task F.37). */
+/* Phones: a slightly smaller picture and slimmer tabs leave about 45% of the screen for the list (task F.41). */
 @media (max-width: 640px) {
+  .workspace {
+    --ws-share: 35dvh;
+  }
+
+  .head {
+    padding-top: 0;
+  }
+
+  .head [role='tab'] {
+    height: var(--control-md);
+    padding-block: 0;
+  }
+
+  /* A box reached with the Tab key stops above the Save bar, not under it. */
+  .body :is(input, select, textarea) {
+    scroll-margin-bottom: 5rem;
+  }
+
+  /* The one-row Save bar gives its room to the picture. */
+  .previewOnly {
+    --ws-preview: max(220px, calc(100dvh - var(--topbar-height) - 14.5rem));
+  }
+
+  /* Room for the bar of what is chosen in 3D, so the picture above it stays as big as it was (task F.37). */
   .workspace:not(.previewOnly):has([data-under-picture]) {
-    --ws-preview: calc(max(220px, 40dvh) + 6rem);
+    --ws-preview: calc(max(220px, var(--ws-share)) + 6rem);
   }
 }
 
@@ -135,7 +160,7 @@
   }
 
   .body {
-    padding: var(--space-3) var(--space-4) var(--space-4);
+    padding: 0 var(--space-4) var(--space-4);
   }
 }
 

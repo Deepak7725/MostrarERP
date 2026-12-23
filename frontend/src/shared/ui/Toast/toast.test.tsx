@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { ERROR_TOAST_MS, ToastProvider, TOAST_MS } from './Toast'
+import { ACTION_TOAST_MS, ERROR_TOAST_MS, ToastProvider, TOAST_MS } from './Toast'
 import { useToast, type ToastInput } from './toastContext'
 
 function Fire({ toasts }: { toasts: ToastInput[] }) {
@@ -31,5 +31,18 @@ describe('Toast (role test fix, 30 Nov 2026)', () => {
     expect(screen.getByText('Could not save')).toBeInTheDocument()
     act(() => vi.advanceTimersByTime(ERROR_TOAST_MS))
     expect(screen.queryByText('Could not save')).toBeNull()
+  })
+
+  it('keeps a message with Undo for 12 s, and × still closes it sooner (task F.41)', () => {
+    vi.useFakeTimers()
+    render(<ToastProvider><Fire toasts={[{ tone: 'success', title: 'Removed', action: { label: 'Undo', onClick: () => {} } }]} /></ToastProvider>)
+    fireEvent.click(screen.getByRole('button', { name: 'Fire' }))
+    act(() => vi.advanceTimersByTime(11_900))
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(ACTION_TOAST_MS - 11_900))
+    expect(screen.queryByText('Removed')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Fire' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByText('Removed')).toBeNull()
   })
 })

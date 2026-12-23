@@ -104,7 +104,7 @@ export function roomFor(u: Unit, glass: GlassStyle, props: Props, level: Level, 
 }
 
 /** One prop, or the whole row: where it stands now when that is free there, else the nearest free place. Props already there all stay. */
-function propsTo(u: Unit, glass: GlassStyle, props: Props, hit: GroupHit, level: Level): Moved | No {
+export function propsTo(u: Unit, glass: GlassStyle, props: Props, hit: GroupHit, level: Level): Moved | No {
   const at = hit.placement!
   const p = u.placements[at]!
   const prop = props.find((x) => x.id === p.propId)
@@ -130,7 +130,7 @@ function propsTo(u: Unit, glass: GlassStyle, props: Props, hit: GroupHit, level:
   }
 
   const stepped = (level.slope?.steps ?? 0) > 1
-  const to: Placement = { ...p, shelf: level.shelf, board: 0, onBase: 0 }
+  const to: Placement = { ...p, shelf: level.shelf, board: 0, onBase: level.onBase ?? 0 }
   const even = (marginLeftMm: number | null, marginRightMm: number | null): Placement => ({ ...to, positions: null, marginLeftMm, marginRightMm })
   /** As it stands now (a Dikko row: pressed to the back, in one line). */
   const kept = () => {

@@ -128,18 +128,23 @@ function unitIssues(u: Unit, glass: GlassStyle, props: Props): string[] {
     ...(u.placements ?? []).flatMap((p) => fitWarnings(p, levels, props.find((x) => x.id === p.propId)))]
 }
 
-/** Task F.37: what is wrong in the unit after a change that was not wrong before it. */
-export function newIssues(before: Unit, after: Unit, glass: GlassStyle, props: Props): string[] {
-  const known = new Set(unitIssues(before, glass, props))
+/** Task F.37: what is wrong in the unit after a change that was not wrong before it. `to`: old base number → new, when the change renumbers them. */
+export function newIssues(before: Unit, after: Unit, glass: GlassStyle, props: Props, to = (no: number) => no): string[] {
+  const known = new Set(unitIssues(before, glass, props).map((p) => p.replace(/\b(base )(\d+)/gi, (_, base: string, no: string) => `${base}${to(Number(no))}`)))
   return unitIssues(after, glass, props).filter((p) => !known.has(p))
 }
 
-/** From left of each free place for a base this wide on the deck (0) or a shelf: the start of a gap; in a niche opening, its middle. */
-function freePlaces(u: Unit, glass: GlassStyle, props: Props, shelf: number, widthMm: number): number[] {
-  const level = levelsOf(u, glass).find((l) => levelKey(l) === levelKey({ shelf, board: 0 }))
+/**
+ * From left of each free place for a base this wide on the deck, a shelf or a base's top: the start of a gap; in a niche opening, its
+ * middle. With `depthMm` only what stands in the base's own strip (the middle, front to back) is in the way.
+ */
+export function freePlaces(u: Unit, glass: GlassStyle, props: Props, on: Pick<Level, 'shelf' | 'onBase'>, widthMm: number, depthMm?: number): number[] {
+  const level = levelsOf(u, glass).find((l) => levelKey(l) === levelKey({ ...on, board: 0 }))
   if (!level) return []
-  const boxes = footprints(u, glass, props).filter((f) => f.surface === `s${shelf}`)
-  const openings = [...new Map(nicheCells(u, glass).map((c) => [c.x0, c.x1]))]
+  const all = footprints(u, glass, props).filter((f) => f.surface === surfaceOf(level, glass))
+  const middle = (level.z0 + level.z1) / 2
+  const boxes = depthMm ? inStrip(all, middle - depthMm / 2, middle + depthMm / 2) : all
+  const openings = on.onBase ? [] : [...new Map(nicheCells(u, glass).map((c) => [c.x0, c.x1]))]
   return (openings.length ? openings : [[level.x0, level.x1] as const])
     .flatMap(([x0, x1]) => freeStretches(boxes, x0, x1))
     .filter(([a, b]) => b - a >= widthMm)
@@ -148,13 +153,13 @@ function freePlaces(u: Unit, glass: GlassStyle, props: Props, shelf: number, wid
 
 /**
  * Where a new base goes: the deck, or (task F.36) the first of `shelves` with room when the deck is full. Spread evenly when only
- * bases stand there, else in the first free gap; the first level when nothing fits (the stick-out check then says why).
+ * bases stand there, else in the first free gap; the first level when nothing fits (task F.41: makeRoom then makes room).
  */
 export function newBaseAt(u: Unit, glass: GlassStyle, props: Props, b: SceneBase, shelves: number[]): { shelf: number; fromLeftMm: number | null } {
   const known = new Set(unitIssues(u, glass, props))
   const others = footprints(u, glass, props).filter((f) => f.kind !== 'base')
   for (const shelf of shelves) {
-    const gaps = freePlaces(u, glass, props, shelf, b.widthMm)
+    const gaps = freePlaces(u, glass, props, { shelf }, b.widthMm)
     for (const fromLeftMm of others.some((f) => f.surface === `s${shelf}`) ? gaps : [null, ...gaps]) {
       if (unitIssues({ ...u, bases: [...(u.bases ?? []), { ...b, shelf, fromLeftMm }] }, glass, props).every((p) => known.has(p))) return { shelf, fromLeftMm }
     }
@@ -187,7 +192,7 @@ export function baseOnShelf(u: Unit, glass: GlassStyle, props: Props, index: num
   const tiers = baseTiers(u, glass, bases)
   const beside = (b: SceneBase, i: number) => b.onBase === 0 && [shelf, bases[index]?.shelf ?? 0].includes(b.shelf ?? 0) && tiers.some((t) => t.baseNo === i + 1)
   const pinned = bases.map((b, i) => (beside(b, i) ? { ...b, fromLeftMm: fromLeftOf(u, glass, bases, i) } : b))
-  const gaps = freePlaces(u, glass, props, shelf, width)
+  const gaps = freePlaces(u, glass, props, { shelf }, width)
   let first: ReturnType<typeof baseOnShelf> | null = null
   for (const others of [bases, pinned]) {
     for (const fromLeftMm of [bases[index]?.fromLeftMm ?? null, null, ...gaps]) {
@@ -211,6 +216,12 @@ export function trayGap(boxes: Footprint[], level: Pick<Level, 'x0' | 'x1'>, wid
   return gap ? { fromLeftMm: Math.round(gap[0] - level.x0), end: gap[1] } : null
 }
 
+/** On a niche panel the dividers are in the way of trays too, from front to back. */
+export function nicheDividers(u: Unit, glass: GlassStyle, level: Level): Footprint[] {
+  const cells = nicheCells(u, glass)
+  return cells.length ? freeStretches(cells, level.x0, level.x1).map(([x0, x1]) => box(surfaceOf(level, glass), '', 'board', (x0 + x1) / 2, (level.z0 + level.z1) / 2, x1 - x0, level.z1 - level.z0)) : []
+}
+
 /** Task F.26: where tray group k (0…) goes on another level: as it is when that fits, else the first free gap, else a row in front or behind; null = as it is. */
 export function trayOnLevel(u: Unit, glass: GlassStyle, props: Props, k: number, to: Pick<Level, 'shelf' | 'onBase'>): { fromLeftMm: number | null; fromFrontMm: number | null } | null {
   const t = { ...u.trays![k]!, shelf: to.shelf, onBase: to.onBase ?? 0 }
@@ -218,10 +229,7 @@ export function trayOnLevel(u: Unit, glass: GlassStyle, props: Props, k: number,
   if (!level || (t.standing && !t.onBase)) return null
   const moved = { ...u, trays: u.trays!.map((x, i) => (i === k ? t : x)) }
   if (trayFill(u, glass, t) >= t.count && !overlapWarnings(moved, glass, props).some((w) => w.includes(`Trays ${k + 1} `))) return null
-  // On a niche panel the dividers are in the way too, from front to back.
-  const cells = nicheCells(u, glass)
-  const dividers = cells.length ? freeStretches(cells, level.x0, level.x1).map(([x0, x1]) => box(surfaceOf(level, glass), '', 'board', (x0 + x1) / 2, (level.z0 + level.z1) / 2, x1 - x0, level.z1 - level.z0)) : []
-  const boxes = [...besideTrays(footprints(u, glass, props), level, glass, k), ...dividers]
+  const boxes = [...besideTrays(footprints(u, glass, props), level, glass, k), ...nicheDividers(u, glass, level)]
   const gap = trayGap(boxes, level, t.widthMm)
   if (gap && trayFill(u, glass, { ...t, fromLeftMm: gap.fromLeftMm, fromFrontMm: null }, gap.end) >= t.count) return { fromLeftMm: gap.fromLeftMm, fromFrontMm: null }
   const row = trayRow(level, boxes, t.widthMm, t.depthMm, t.count)

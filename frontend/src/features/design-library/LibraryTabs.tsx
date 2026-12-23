@@ -438,7 +438,7 @@ export function BaseTypesTab({ library }: { library: DesignLibrary | undefined }
     },
     { id: 'kind', header: 'Kind', value: (t) => (t.isSubBase ? 'Sub-base' : 'Base') },
     { id: 'size', header: 'Size', value: (t) => `${BASE_SHAPE_NAMES[t.shape]} · ${formatSize([t.widthMm, t.depthMm, t.heightMm], lengthUnit)}${t.tiers > 1 ? ` · ${t.tiers} tiers` : ''}` },
-    { id: 'rate', header: 'Price', align: 'end', mono: true, value: (t) => formatINR(t.rate) },
+    { id: 'rate', header: 'Price', align: 'end', mono: true, value: (t) => (t.rate ? formatINR(t.rate) : null) },
     { id: 'status', header: 'Status', cell: (t) => <StatusBadge active={t.isActive} /> },
     {
       id: 'actions', header: 'Actions', align: 'end',
@@ -569,7 +569,7 @@ export function TrayTypesTab({ library }: { library: DesignLibrary | undefined }
     },
     { id: 'pads', header: 'Pads', value: (t) => padText(t) },
     { id: 'size', header: 'Size', value: (t) => `${formatSize([t.widthMm, t.depthMm, t.heightMm], lengthUnit)}` },
-    { id: 'rate', header: 'Price', align: 'end', mono: true, value: (t) => formatINR(t.rate) },
+    { id: 'rate', header: 'Price', align: 'end', mono: true, value: (t) => (t.rate ? formatINR(t.rate) : null) },
     { id: 'status', header: 'Status', cell: (t) => <StatusBadge active={t.isActive} /> },
     {
       id: 'actions', header: 'Actions', align: 'end',

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
 import { ChevronDown, Copy, LayoutGrid, PackagePlus, Plus, Trash2 } from 'lucide-react'
 import { Button, Field, NumberInput, Select } from '../../../shared/ui'
+import { count } from '../../../shared/lib/count'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import { ColourField } from '../LookFields'
 import { BasesPanel } from './BasesPanel'
@@ -101,7 +102,6 @@ function BasesAndTrays({ form, path, open: item, children }: { form: UseFormRetu
     if (jump) setOpen(true)
   }
   if ((errors?.bases || errors?.trays) && !open) setOpen(true)
-  const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
   const counts = [bases.length && count(bases.length, 'base'), trays.length && count(trays.reduce((n, t) => n + (Number(t.count) || 0), 0), 'tray')].filter(Boolean).join(', ')
   return (
     <details className={styles.moreOptions} open={open}>
@@ -211,12 +211,15 @@ function UnitProps({ form, path, unitTypes, library, propTypes, check, lines }: 
 /** An empty level: pick a prop and a count, then Fill. */
 function FillRow({ level, props, propTypes, onFill }: { level: Level; props: DesignProp[]; propTypes: { id: number; name: string }[]; onFill: (propId: number, quantity: number) => void }) {
   const [prop, setProp] = useState<DesignProp>()
-  const [count, setCount] = useState<number | null>(null)
+  const [quantity, setQuantity] = useState<number | null>(null)
   return (
     <div className={styles.addUnit}>
-      <PropChoice level={level} props={props} propTypes={propTypes} value={prop} onChange={(next) => { setProp(next); setCount(suggestedCount(level, next)) }} />
-      <NumberInput aria-label={`How many on ${level.label}`} className={styles.countInput} inputMode="numeric" value={count ?? ''} onChange={(e) => setCount(toNumber(e.target.value))} />
-      <Button variant="secondary" size="sm" icon={<Plus />} disabled={!prop || !count || count < 1 || count > 500} onClick={() => onFill(prop!.id, count!)}>Fill</Button>
+      <PropChoice level={level} props={props} propTypes={propTypes} value={prop} onChange={(next) => { setProp(next); setQuantity(suggestedCount(level, next)) }} />
+      <label className={styles.countLabel}>
+        How many
+        <NumberInput aria-label={`How many on ${level.label}`} className={styles.countInput} inputMode="numeric" value={quantity ?? ''} onChange={(e) => setQuantity(toNumber(e.target.value))} />
+      </label>
+      <Button variant="secondary" size="sm" icon={<Plus />} disabled={!prop || !quantity || quantity < 1 || quantity > 500} onClick={() => onFill(prop!.id, quantity!)}>Fill</Button>
       {prop && <span className={styles.meta}>Room for {maxFit(level, prop)}{'marginLeftMm' in level ? ' beside what is here' : ''}</span>}
     </div>
   )

@@ -20,12 +20,6 @@
     color var(--motion-fast) var(--ease);
 }
 
-.button:disabled,
-.button[aria-disabled='true'] {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
 .content {
   display: inline-flex;
   align-items: center;
@@ -95,13 +89,27 @@
   background: var(--bad-hover);
 }
 
+/* Off: grey in every variant, never a faded accent (faded gold still looked pressable in dark, task F.41). */
+.button:disabled:not(.loading),
+.button[aria-disabled='true'] {
+  border-color: var(--line-strong);
+  background: var(--neutral-soft);
+  color: var(--ink-2);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ghost:disabled:not(.loading) {
+  border-color: transparent;
+  background: transparent;
+}
+
 /* Loading keeps the width: the label hides, the spinner sits on top. */
 .loading .content {
   visibility: hidden;
 }
 
 .loading:disabled {
-  opacity: 1;
   cursor: progress;
 }
 

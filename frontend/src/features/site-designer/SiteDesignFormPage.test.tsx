@@ -18,10 +18,12 @@ vi.mock('./siteDesignsApi', async (real) => ({ ...(await real<typeof import('./s
 vi.mock('../crm/leadsApi', async (real) => ({ ...(await real<typeof import('../crm/leadsApi')>()), getLead: async () => ({ id: 4, number: 'LD/0004', businessName: 'Sri Lakshmi' }) }))
 vi.mock('../auth/useSession', () => ({ useSession: () => ({ id: 2 }) }))
 vi.mock('./scene/DesignViews', () => ({ // no WebGL here
-  DesignViews: ({ plan, show3d, alone, onAlone, onPick }: { plan: ReactNode; show3d: number; alone: boolean; onAlone: (alone: boolean) => void; onPick: (unit: string, thing: object) => void }) => (
+  DesignViews: ({ plan, show3d, alone, onAlone, onPick, pickedUnit, unitMoves }: { pickedUnit?: string | null; unitMoves?: { listed?: number }; plan: ReactNode; show3d: number; alone: boolean; onAlone: (alone: boolean) => void; onPick: (unit: string, thing: object) => void }) => (
     <>
       <p>3D view</p>
       <p>Asked for 3D: {show3d}{alone ? ', alone' : ''}</p>
+      <p>Picked: {pickedUnit ?? 'none'}, from a list {unitMoves?.listed} times</p>
+      <button type="button" onClick={() => onPick('walls.0.units.2', null as never)}>Tap the third unit in 3D</button>
       <button type="button" onClick={() => onAlone(true)}>Only the picture</button>
       <button type="button" onClick={() => onPick('walls.0.units.0', { unit: 'walls.0.units.0', tray: 0 })}>Tap a tray in 3D</button>
       {plan}
@@ -520,5 +522,80 @@ describe('the shop design editor with units (task F.33)', () => {
     await user.click(screen.getByRole('tab', { name: 'Props' }))
     const pick = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Unit' })
     expect(within(pick).getByRole<HTMLOptionElement>('option', { selected: true }).textContent).toContain('S2')
+  })
+
+  // Task F.41: which unit the 3D buttons act on.
+  const state = (text: string) => expect(screen.getByText(/^Picked:/)).toHaveTextContent(text)
+  it('a unit picked in either list is passed on to 3D; opening a design or coming back to the tab picks nothing (task F.41)', async () => {
+    const { user } = await start(row(), 'Props')
+    state('Picked: none, from a list 0 times')
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Unit' }), 'walls.0.units.1')
+    state('Picked: walls.0.units.1, from a list 1 times')
+    await user.click(screen.getByRole('tab', { name: 'Shop' }))
+    state('Picked: none, from a list 1 times')
+    await user.click(screen.getByRole('tab', { name: 'Units' }))
+    state('Picked: walls.0.units.1, from a list 1 times')
+    await user.click(screen.getByRole('button', { name: /^S3 · / }))
+    state('Picked: walls.0.units.2, from a list 2 times')
+  })
+
+  it('the picked unit is followed when one before it goes, and never replaced by the next one (task F.41)', async () => {
+    const { user } = await start(row(), 'Units')
+    await user.click(await screen.findByRole('button', { name: /^S2 · / }))
+    await user.click(screen.getByRole('button', { name: 'Remove S1' }))
+    state('Picked: walls.0.units.0,')
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    state('Picked: walls.0.units.1,')
+    await user.click(screen.getByRole('button', { name: 'Remove S2' }))
+    state('Picked: none')
+  })
+
+  it('a unit just added is the one the 3D buttons act on, not the one chosen before (task F.41)', async () => {
+    const { user } = await start(row(), 'Units')
+    await user.click(await screen.findByRole('button', { name: /^S2 · / }))
+    const adds = within(screen.getAllByRole('group', { name: /^Add / })[0]!).getAllByRole('button')
+    await user.click(adds[0]!)
+    await waitFor(() => state('Picked: walls.0.units.3,'))
+  })
+
+  it('another tab or unit starts at the top, a line tapped in 3D and typing do not (task F.41)', async () => {
+    const { user } = await start([unit(1, 'S1', 0, { trays: [tray] }), unit(2, 'S2', 1000), unit(3, 'S3', 2000)], 'Units')
+    const box = screen.getByRole('tabpanel', { name: 'Units' }).parentElement!
+    box.scrollTop = 300
+    await user.click(screen.getByRole('button', { name: /^S2 · / })) // stays where the finger is
+    expect(box.scrollTop).toBe(300)
+    await user.click(screen.getByRole('tab', { name: 'Props' }))
+    expect(box.scrollTop).toBe(0)
+    box.scrollTop = 300
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Unit' }), 'walls.0.units.1')
+    expect(box.scrollTop).toBe(0)
+    box.scrollTop = 300
+    await user.click(screen.getByRole('button', { name: 'Tap a tray in 3D' }))
+    expect(box.scrollTop).toBe(300)
+    await user.click(screen.getByRole('button', { name: 'Tap the third unit in 3D' }))
+    expect(box.scrollTop).toBe(0)
+    box.scrollTop = 300
+    await user.click(screen.getByRole('button', { name: 'Tap the third unit in 3D' })) // the same unit
+    expect(box.scrollTop).toBe(300)
+    await user.click(screen.getByRole('tab', { name: 'Shop' }))
+    box.scrollTop = 300
+    await typeMore(user)
+    expect(box.scrollTop).toBe(300)
+  })
+
+  it('a line tapped in 3D is not scrolled to again when the tab is opened later (task F.41)', async () => {
+    const { user } = await start([unit(1, 'S1', 0, { trays: [tray] })], 'Props')
+    const jumps = vi.fn()
+    Element.prototype.scrollIntoView = function (o) { if ((o as ScrollIntoViewOptions)?.behavior === 'smooth') jumps() }
+    try {
+      await user.click(await screen.findByRole('button', { name: 'Tap a tray in 3D' }))
+      expect(jumps).toHaveBeenCalledTimes(1)
+      await user.click(screen.getByRole('tab', { name: 'Units' }))
+      await user.click(screen.getByRole('tab', { name: 'Props' }))
+      expect(line(/^Trays 1/)).toHaveAttribute('aria-expanded', 'true')
+      expect(jumps).toHaveBeenCalledTimes(1)
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
   })
 })
