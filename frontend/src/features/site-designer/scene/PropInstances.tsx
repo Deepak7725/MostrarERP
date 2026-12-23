@@ -1,10 +1,12 @@
 import { Component, Suspense, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useGLTF } from '@react-three/drei'
+import { useThree } from '@react-three/fiber'
 import { Box3, BoxGeometry, BufferGeometry, Color, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import { fitScale, lookOf, partOf } from '../../design-library/propLook'
 import type { ScenePiece } from '../props/props'
 import type { Look, Paint } from './look'
+import { redrawShadows } from './shadows'
 
 // Props in the 3D view (task D.5, docs/06 §6): every piece of the same prop and colours is drawn as one instanced mesh per
 // model part, so 72 busts cost about the same as one. A prop without a model (or whose model cannot be loaded, for example
@@ -102,6 +104,7 @@ function Model({ group, url }: { group: Group; url: string }) {
 /** One instanced mesh: each piece's spot × the part's own place in the model. */
 function Instances({ geometry, material, matrices, part, hits }: { geometry: BufferGeometry; material: Material; matrices: Matrix4[]; part: Matrix4; hits: ScenePiece['hit'][] }) {
   const ref = useRef<InstancedMesh>(null)
+  const gl = useThree((s) => s.gl)
   useLayoutEffect(() => {
     const mesh = ref.current
     if (!mesh) return
@@ -109,9 +112,10 @@ function Instances({ geometry, material, matrices, part, hits }: { geometry: Buf
     matrices.forEach((spot, i) => mesh.setMatrixAt(i, m.multiplyMatrices(spot, part)))
     mesh.instanceMatrix.needsUpdate = true
     mesh.computeBoundingSphere()
-  }, [matrices, part])
+    redrawShadows(gl) // a model that has just loaded (task F.31)
+  }, [matrices, part, gl])
   // A new mesh when the count changes (an instanced mesh's size is fixed).
-  return <instancedMesh key={matrices.length} ref={ref} args={[geometry, material, matrices.length]} userData={{ grab: hits }} />
+  return <instancedMesh key={matrices.length} castShadow={!material.transparent} receiveShadow ref={ref} args={[geometry, material, matrices.length]} userData={{ grab: hits }} />
 }
 
 /** A model that fails to load shows the grey block instead of breaking the 3D view. */

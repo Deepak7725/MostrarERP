@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Camera, Maximize2, Minimize2 } from 'lucide-react'
+import { Camera, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Button, Card, CardBody, ChoiceChips, Spinner, Tabs, TabsContent, TabsList, TabsTrigger } from '../../../shared/ui'
 import { cx } from '../../../shared/lib/cx'
 import type { UnitTypeOption } from '../siteDesignsApi'
@@ -8,6 +8,7 @@ import type { Library, SceneShop } from './look'
 import type { Placement } from '../props/props'
 import type { TakeSnapshot } from './ShopScene'
 import type { GroupDrag, GroupHit } from './drag'
+import type { UnitMoves } from '../useUnitMoves'
 import styles from './DesignViews.module.css'
 
 // Three.js stays out of every other page: the 3D view is its own chunk, loaded the first time "3D" is opened.
@@ -24,7 +25,7 @@ const VIEW_NAMES: Record<DesignView, string> = { plan: '2D plan', '3d': '3D', wa
  * showing the customer (Esc or the button closes it). Task D.6 adds Walk (first person at the eye height) and, on the design
  * page, "Take snapshot" in 3D and Walk.
  */
-export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, onDrag, pickedUnit, onPick, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false, planNow = false }: {
+export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, onDrag, unitMoves, pickedUnit, onPick, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false, planNow = false, alone, onAlone }: {
   /** The FloorPlan, drawn by the page (it may allow dragging counters); needed when the views include "plan". */
   plan?: ReactNode
   shop: SceneShop
@@ -36,9 +37,11 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
   onMoveBase?: (wall: number, unit: number, base: number, fromLeftMm: number, placements: Placement[]) => void
   /** Task F.15: the editor's 3D view lets trays and props be dragged (not Walk). */
   onDrag?: GroupDrag
+  /** Task F.30: a unit tapped in the editor's 3D view can be dragged, turned, copied and removed. */
+  unitMoves?: UnitMoves
   /** Task F.18: the editor's 3D view outlines this unit and picks a unit tapped. */
   pickedUnit?: GroupHit['unit'] | null
-  onPick?: (unit: GroupHit['unit']) => void
+  onPick?: (unit: GroupHit['unit'], thing: GroupHit | null) => void
   /** Walk mode eye height in mm (from the design options). */
   eyeHeightMm: number
   /** Saves a snapshot PNG to the design revision; without it there is no snapshot button. */
@@ -49,6 +52,9 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
   fill?: boolean
   /** Task E.10: points are being marked on the plan picture, so the 2D plan stays in front. */
   planNow?: boolean
+  /** Task F.29: the editor's boxes are hidden and this card has all the room; onAlone shows the button for it. */
+  alone?: boolean
+  onAlone?: (alone: boolean) => void
 }) {
   const [picked, setView] = useState<DesignView>(views[0])
   const view = planNow ? 'plan' : picked
@@ -95,8 +101,14 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
               {onSnapshot && in3d && (
                 <Button size="sm" variant="secondary" icon={<Camera />} loading={snapping} onClick={() => void snap()}>Take snapshot</Button>
               )}
-              <Button size="sm" variant="ghost" icon={full ? <Minimize2 /> : <Maximize2 />} onClick={() => setFull(!full)}>
-                {full ? 'Exit full screen' : 'Full screen'}
+              {onAlone && !full && (
+                <Button size="sm" variant={alone ? 'primary' : 'secondary'} iconOnly={!alone} icon={alone ? <PanelLeftOpen /> : <PanelLeftClose />}
+                  aria-label={alone ? undefined : 'Hide the boxes'} title={alone ? undefined : 'Hide the boxes: a bigger picture'} onClick={() => onAlone(!alone)}>
+                  {alone ? 'Show the boxes' : undefined}
+                </Button>
+              )}
+              <Button size="sm" variant={fill && !full ? 'secondary' : 'ghost'} iconOnly={fill && !full} aria-label={fill && !full ? 'Full screen' : undefined} title={fill && !full ? 'Full screen' : undefined} icon={full ? <Minimize2 /> : <Maximize2 />} onClick={() => setFull(!full)}>
+                {full ? 'Exit full screen' : fill ? undefined : 'Full screen'}
               </Button>
             </div>
           </div>
@@ -104,7 +116,7 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
           <TabsContent value="3d" className={styles.body}>
             <div className={styles.stage}>
               <Suspense fallback={<div className={styles.loading}><Spinner /> Loading the 3D view…</div>}>
-                <ShopScene shop={shop} library={library} unitTypes={unitTypes} snapshotRef={snapshotRef} drag={onDrag} wholeRow={move === 'row'} picked={pickedUnit} onPick={onPick} />
+                <ShopScene shop={shop} library={library} unitTypes={unitTypes} snapshotRef={snapshotRef} drag={onDrag} unitMoves={unitMoves} wholeRow={move === 'row'} picked={pickedUnit} onPick={onPick} />
               </Suspense>
             </div>
           </TabsContent>

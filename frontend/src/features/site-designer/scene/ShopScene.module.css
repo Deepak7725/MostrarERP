@@ -43,6 +43,24 @@
   font-size: var(--text-sm);
 }
 
+/* Task F.30: only while a unit is chosen, so nobody has to guess. */
+.chosenHint {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+/* Phones: one short row of icons, so the bar does not cover the unit. */
+@media (max-width: 640px) {
+  .chosen {
+    gap: var(--space-2);
+  }
+
+  .chosenHint,
+  .chosenWord {
+    display: none;
+  }
+}
+
 /* Walk mode (task D.6): the box takes keys once focused; the stick sits bottom left. */
 .scene:focus-visible {
   outline: 2px solid var(--focus-ring);

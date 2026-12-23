@@ -86,6 +86,7 @@ function LeadForm({ lead, options }: { lead: Lead | null; options: LeadOptions }
       void navigate(`/leads/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'lead')
+      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
       for (const [key, text] of Object.entries(fields)) form.setError(key as keyof LeadValues, { message: text })
       setProblem(message)
     }
@@ -172,10 +173,7 @@ function LeadForm({ lead, options }: { lead: Lead | null; options: LeadOptions }
           dirty={dirty}
           saving={form.formState.isSubmitting}
           saveLabel={lead ? 'Save' : 'Add lead'}
-          onCancel={() => {
-            form.reset()
-            void navigate(lead ? `/leads/${lead.id}` : '/leads')
-          }}
+          onCancel={() => void navigate(lead ? `/leads/${lead.id}` : '/leads')}
         />
       </form>
       {duplicates && (

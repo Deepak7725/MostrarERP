@@ -1,15 +1,18 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { onSessionEnded } from '../../shared/api/http'
+import { hasUnsavedWork, letUnsavedWorkGo } from '../../shared/lib/unsavedWork'
 import { Button, State, useToast } from '../../shared/ui'
 import { SESSION_KEY, type SessionUser } from './authApi'
+import { SignInAgain } from './SignInAgain'
 import { useSessionQuery } from './useSession'
 
 /**
  * The signed-in area (task 0.5). Nobody signed in → the sign-in page (coming back here afterwards).
  * Signed in but the password must still be changed → the password page first (spec §2.3).
- * If the session ends while working (signed out elsewhere, 30 days passed…), it says so and goes to sign-in.
+ * If the session ends while working (signed out elsewhere, 30 days passed…), it says so and goes to sign-in;
+ * with unsaved changes on the page it asks for the password right there, so nothing typed is lost (task F.27).
  */
 export function AuthGate() {
   const location = useLocation()
@@ -18,17 +21,25 @@ export function AuthGate() {
   const queryClient = useQueryClient()
   const { data: user, isError, refetch } = useSessionQuery()
 
+  const [askPassword, setAskPassword] = useState(false)
+
+  const toSignIn = useCallback(() => {
+    letUnsavedWorkGo()
+    queryClient.clear()
+    queryClient.setQueryData(SESSION_KEY, null)
+    navigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`, { replace: true })
+  }, [queryClient, navigate, location.pathname, location.search])
+
   useEffect(
     () =>
       onSessionEnded(() => {
         const wasSignedIn = queryClient.getQueryData<SessionUser | null>(SESSION_KEY)
         if (!wasSignedIn) return
-        queryClient.clear()
-        queryClient.setQueryData(SESSION_KEY, null)
+        if (hasUnsavedWork()) return setAskPassword(true)
+        toSignIn()
         toast({ tone: 'info', title: 'Your session has ended', description: 'Please sign in again.' })
-        navigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`, { replace: true })
       }),
-    [queryClient, toast, navigate, location.pathname, location.search],
+    [queryClient, toast, toSignIn],
   )
 
   if (isError) {
@@ -51,5 +62,19 @@ export function AuthGate() {
     return <Navigate to={`/login${next}`} replace />
   }
   if (user.mustChangePassword) return <Navigate to="/change-password" replace />
-  return <Outlet />
+  return (
+    <>
+      <Outlet />
+      {askPassword && (
+        <SignInAgain
+          user={user}
+          onLeave={toSignIn}
+          onDone={(again) => {
+            queryClient.setQueryData(SESSION_KEY, again)
+            setAskPassword(false)
+          }}
+        />
+      )}
+    </>
+  )
 }

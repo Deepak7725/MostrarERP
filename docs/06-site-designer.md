@@ -274,6 +274,13 @@ Owner-managed list (Design library → Tray types, like base types): name, pads,
 | Shared 3D link | Opens a view-only page (orbit and walk, no editing, no prices) for the link's validity period |
 | Not in v1 | Jewellery on props, AR (camera), AutoCAD/DXF export, offline use |
 
+**As built (F.27 to F.31, 23 Dec 2026):**
+- **Unsaved copy:** `designDraft.ts` keeps the form in the browser's own storage (`mostrar.design-draft.<user>.<design>`) half a second after a change and drops it on save. On this device only; rows the server no longer knows come back as new.
+- **Units in 3D:** a tap on a unit chooses it (yellow box, bar with Turn, Duplicate, Remove); only the chosen unit drags. `useUnitMoves.ts` holds the one set of rules for the 2D plan and 3D: 10 mm steps, stops at other units, counters stop at walls, wall units are pulled to ends, openings and neighbours (60 mm in 3D). Not in Walk, the design page or the customer's link.
+- **Bases:** the bin on the Props tab sends what stood on the base to the deck; Remove in 3D takes it along. Both on purpose.
+- **Shadows:** one light with a room-sized shadow picture (2048 px); units and props throw shadows, glass, walls and the ceiling do not. They are drawn again only when the shop changes (`shadows.ts`), so turning the view costs the same as before. The fill light was lowered so they show; colours look slightly less bright than before.
+- **First view:** `roomView` in `geometry.ts` fits the whole room to the shape of the picture.
+
 ## 7. From design to quotation (pricing)
 
 Pricing is **per prop, plus extra charges**.

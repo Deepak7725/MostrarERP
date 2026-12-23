@@ -14,6 +14,8 @@ import {
 import { toNumber, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
 import { unitLevels, type Placement } from './props'
 import type { UnitTypeOption } from '../siteDesignsApi'
+import { ItemLine } from './ItemLine'
+import { lineProps, type ItemLines } from './openItem'
 import styles from '../SiteDesigns.module.css'
 
 type BaseValues = UnitValues['bases'][number]
@@ -34,11 +36,12 @@ const fresh = (t: Pick<SceneBase, 'shape' | 'widthMm' | 'depthMm' | 'heightMm' |
  * on it move with it; dragging it on the wall elevation does the same), Spread evenly puts them all back; props stand on
  * base tops (the Props tab lists each top as a level).
  */
-export function BasesPanel({ form, path, unitTypes, library }: {
+export function BasesPanel({ form, path, unitTypes, library, lines }: {
   form: UseFormReturn<SiteDesignValues>
   path: `freeUnits.${number}`
   unitTypes: UnitTypeOption[]
   library: Library
+  lines: ItemLines
 }) {
   const lengthUnit = useLengthUnit()
   const array = useFieldArray({ control: form.control, name: `${path}.bases`, keyName: 'key' })
@@ -99,11 +102,12 @@ export function BasesPanel({ form, path, unitTypes, library }: {
                 setProps(propsRenumbered(props, (no) => (no > at ? no + 1 : no)))
                 renumberTrays((no) => (no > at ? no + 1 : no))
               }}
-              onRemove={() => {
+              line={lineProps(lines, 'base', k, !!errors?.[k])} onRemove={() => { // what stood on it goes back to the deck (in 3D it goes with the base)
                 const to = numbersAfterRemoving(bases, k)
                 replace(withoutBase(bases, k))
                 setProps(propsRenumbered(props, to))
                 renumberTrays(to)
+                lines.onOpen(null) // the lines after it have moved up
               }} />
           ))}
         </ul>
@@ -125,7 +129,7 @@ export function BasesPanel({ form, path, unitTypes, library }: {
 
 type FieldErrors = Partial<Record<keyof BaseValues, { message?: string }>>
 
-function BaseRow({ form, path, index, library, lengthUnit, canAdd, fieldErrors: e, typeName, subTypes, placedMm, onMove, onSubBase, onRemove }: {
+function BaseRow({ form, path, index, library, lengthUnit, canAdd, fieldErrors: e, typeName, subTypes, placedMm, onMove, onSubBase, onRemove, line }: {
   form: UseFormReturn<SiteDesignValues>
   path: `freeUnits.${number}.bases.${number}`
   index: number
@@ -140,6 +144,7 @@ function BaseRow({ form, path, index, library, lengthUnit, canAdd, fieldErrors: 
   onMove: (fromLeftMm: number | null) => void
   onSubBase: (type: BaseType | undefined) => void
   onRemove: () => void
+  line: ReturnType<typeof lineProps>
 }) {
   const b = useWatch({ control: form.control, name: path })
   if (!b) return null
@@ -148,12 +153,9 @@ function BaseRow({ form, path, index, library, lengthUnit, canAdd, fieldErrors: 
   const designs = library.backdrops.filter((x) => x.isActive || x.id === b.printBackdropId)
   const set = <K extends keyof BaseValues>(key: K, value: BaseValues[K]) => form.setValue(`${path}.${key}` as FieldPath<SiteDesignValues>, value as never, { shouldDirty: true })
   return (
-    <li className={styles.unitRow}>
-      <span className={styles.unitSummary}>
-        <strong>{name}</strong>
-        <span className={styles.meta}>{type ? `${type} · ` : ''}{BASE_SHAPE_NAMES[b.shape]}{Number(b.tiers) > 1 ? ` · ${b.tiers} tiers` : ''} · {formatSize([Number(b.widthMm), b.shape === 'Round' ? Number(b.widthMm) : Number(b.depthMm), Number(b.heightMm)], lengthUnit)}</span>
-      </span>
-      <span className={styles.wallActions}>
+    <ItemLine title={name} {...line}
+      detail={<>{type ? `${type} · ` : ''}{BASE_SHAPE_NAMES[b.shape]}{Number(b.tiers) > 1 ? ` · ${b.tiers} tiers` : ''} · {formatSize([Number(b.widthMm), b.shape === 'Round' ? Number(b.widthMm) : Number(b.depthMm), Number(b.heightMm)], lengthUnit)}</>}
+      action={<Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={onRemove} />}>
         {b.onBase === 0 && canAdd && (subTypes.length > 1
           ? (
             <Select aria-label={`Add a sub-base on ${name}`} value="" onChange={(ev) => onSubBase(subTypes.find((t) => t.id === Number(ev.target.value)))}>
@@ -162,8 +164,6 @@ function BaseRow({ form, path, index, library, lengthUnit, canAdd, fieldErrors: 
             </Select>
           )
           : <Button variant="ghost" size="sm" icon={<Layers />} onClick={() => onSubBase(subTypes[0])}>Add sub-base</Button>)}
-        <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={onRemove} />
-      </span>
       <div className={styles.propColours}>
         <Field label="Shape">
           <Select value={b.shape} onChange={(ev) => set('shape', ev.target.value as BaseValues['shape'])}>
@@ -202,6 +202,6 @@ function BaseRow({ form, path, index, library, lengthUnit, canAdd, fieldErrors: 
           </Field>
         )}
       </div>
-    </li>
+    </ItemLine>
   )
 }

@@ -3,6 +3,7 @@ import { useBlocker } from 'react-router'
 import { Button } from '../Button/Button'
 import { Dialog } from '../Dialog/Dialog'
 import { cx } from '../../lib/cx'
+import { hasUnsavedWork, holdUnsavedWork } from '../../lib/unsavedWork'
 import styles from './SaveBar.module.css'
 
 /**
@@ -53,16 +54,21 @@ export function SaveBar({
 
 /**
  * Design §5.3 "Unsaved changes warn before leaving the page": asks before moving to another page in the app, and
- * lets the browser ask before closing the tab or reloading. Render it once inside a form page.
+ * lets the browser ask before closing the tab or reloading. Render it once inside a form page. `onLeave` runs when the person
+ * chooses to leave without saving.
  */
-export function LeaveGuard({ when }: { when: boolean }) {
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => when && currentLocation.pathname !== nextLocation.pathname)
+export function LeaveGuard({ when, onLeave }: { when: boolean; onLeave?: () => void }) {
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => when && hasUnsavedWork() && currentLocation.pathname !== nextLocation.pathname)
 
   useEffect(() => {
     if (!when) return
+    const release = holdUnsavedWork()
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
+    return () => {
+      release()
+      window.removeEventListener('beforeunload', warn)
+    }
   }, [when])
 
   if (blocker.state !== 'blocked') return null
@@ -77,7 +83,7 @@ export function LeaveGuard({ when }: { when: boolean }) {
           <Button variant="ghost" onClick={() => blocker.reset()}>
             Stay on this page
           </Button>
-          <Button variant="danger" onClick={() => blocker.proceed()}>
+          <Button variant="danger" onClick={() => { onLeave?.(); blocker.proceed() }}>
             Leave without saving
           </Button>
         </>

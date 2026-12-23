@@ -85,6 +85,7 @@ function SupplierBillForm({ bill, options, start }: { bill: SupplierBill | null;
       void navigate(`/supplier-bills/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'bill')
+      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
       const known = new Set(['supplierId', 'billNo', 'billDate', 'dueDate', 'goodsReceiptId', 'notes'])
       const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
@@ -199,10 +200,7 @@ function SupplierBillForm({ bill, options, start }: { bill: SupplierBill | null;
           saving={form.formState.isSubmitting}
           saveLabel={bill ? 'Save' : 'Save bill'}
           summary={<>About <strong>{formatINR(billTotal(values.lines ?? []))}</strong></>}
-          onCancel={() => {
-            form.reset()
-            void navigate(bill ? `/supplier-bills/${bill.id}` : '/supplier-bills')
-          }}
+          onCancel={() => void navigate(bill ? `/supplier-bills/${bill.id}` : '/supplier-bills')}
         />
       </form>
     </>

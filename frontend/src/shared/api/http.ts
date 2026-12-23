@@ -160,7 +160,7 @@ async function send(path: string, init: FetchInit): Promise<Response> {
     })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
-    throw new ApiError(0, { title: 'The server could not be reached', detail: 'Check that the API is running and try again.' })
+    throw new ApiError(0, { title: 'The server could not be reached', detail: 'The server could not be reached. Check the internet connection and try again.' })
   }
 }
 

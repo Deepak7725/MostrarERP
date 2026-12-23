@@ -71,6 +71,7 @@ function JobCardForm({ card, orderId, orderNumber, customerName, copyLines, targ
       void navigate(`/job-cards/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'job card')
+      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
       const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
         const field = formField(key)
@@ -194,10 +195,7 @@ function JobCardForm({ card, orderId, orderNumber, customerName, copyLines, targ
           dirty={dirty || !card}
           saving={form.formState.isSubmitting}
           saveLabel={card ? 'Save' : 'Make job card'}
-          onCancel={() => {
-            form.reset()
-            void navigate(card ? `/job-cards/${card.id}` : `/orders/${orderId}`)
-          }}
+          onCancel={() => void navigate(card ? `/job-cards/${card.id}` : `/orders/${orderId}`)}
         />
       </form>
     </>

@@ -103,6 +103,7 @@ function CustomerForm({ customer, lead, options }: { customer: Customer | null; 
 
   function showProblem(err: unknown) {
     const { fields, message } = saveProblem(err, 'customer')
+    form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
     for (const [key, text] of Object.entries(fields)) form.setError(formField(key) as keyof CustomerValues, { message: text })
     setProblem(message)
   }
@@ -318,10 +319,7 @@ function CustomerForm({ customer, lead, options }: { customer: Customer | null; 
           dirty={dirty || lead !== null}
           saving={form.formState.isSubmitting}
           saveLabel={customer ? 'Save' : lead ? 'Convert to customer' : 'Add customer'}
-          onCancel={() => {
-            form.reset()
-            void navigate(customer ? `/customers/${customer.id}` : lead ? `/leads/${lead.id}` : '/customers')
-          }}
+          onCancel={() => void navigate(customer ? `/customers/${customer.id}` : lead ? `/leads/${lead.id}` : '/customers')}
         />
       </form>
       {matches && (

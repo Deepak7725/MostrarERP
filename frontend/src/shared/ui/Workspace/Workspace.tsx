@@ -11,12 +11,14 @@ const MIN_HEIGHT = 420
  * (for example the Save bar); the editor card scrolls inside itself under its `head` (tabs), and the preview stays put.
  * Narrower: one page scroll. The preview sticks under the top bar at 40% of the screen and the editor's head sticks under it.
  */
-export function Workspace({ head, editor, preview, label = 'Editor' }: {
+export function Workspace({ head, editor, preview, label = 'Editor', previewOnly = false }: {
   /** Stays at the top of the editor card (for example the tabs). */
   head?: ReactNode
   editor: ReactNode
   preview: ReactNode
   label?: string
+  /** Task F.29: the editor is put away (its fields keep their values) and the preview takes all the room. */
+  previewOnly?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
 
@@ -49,7 +51,7 @@ export function Workspace({ head, editor, preview, label = 'Editor' }: {
   }, [])
 
   return (
-    <div ref={ref} className={styles.workspace}>
+    <div ref={ref} className={cx(styles.workspace, previewOnly && styles.previewOnly)}>
       <section className={styles.editor} aria-label={label}>
         {head && <div className={styles.head}>{head}</div>}
         <div className={styles.body}>{editor}</div>

@@ -19,6 +19,8 @@ import { FillLevelsDialog } from './FillLevelsDialog'
 import { roomOn as roomBeside } from './fillLevels'
 import { unitAt } from './copyProps'
 import { PropChoice } from './PropChoice'
+import { ItemLine } from './ItemLine'
+import { lineProps, type ItemLines } from './openItem'
 import styles from '../SiteDesigns.module.css'
 
 /**
@@ -27,7 +29,7 @@ import styles from '../SiteDesigns.module.css'
  * else the most that fit. Each level's props can be counted, recoloured, swapped or removed; single pieces are moved,
  * swapped or removed on the elevation.
  */
-export function PropsPanel({ form, unitTypes, library, propTypes, unit, onUnit, check }: {
+export function PropsPanel({ form, unitTypes, library, propTypes, unit, onUnit, check, open, onOpen, onRemove }: {
   form: UseFormReturn<SiteDesignValues>
   unitTypes: UnitTypeOption[]
   library: Library
@@ -38,6 +40,10 @@ export function PropsPanel({ form, unitTypes, library, propTypes, unit, onUnit, 
   onUnit: (path: UnitPath) => void
   /** Task F.14: the stick-out guard, run after each nudge. */
   check: () => boolean
+  /** Task F.28: the one line open, and removing a line of this unit. */
+  open: ItemLines['open']
+  onOpen: ItemLines['onOpen']
+  onRemove: (unit: UnitPath, item: Parameters<ItemLines['onRemove']>[0]) => void
 }) {
   const values = useWatch({ control: form.control }) as SiteDesignValues
   const choices = unitChoices(values)
@@ -46,6 +52,7 @@ export function PropsPanel({ form, unitTypes, library, propTypes, unit, onUnit, 
   const [filling, setFilling] = useState(false)
 
   if (choices.length === 0) return <p className={styles.meta}>Add units first (Units tab); then fill them with props here.</p>
+  const lines: ItemLines = { open, onOpen, onRemove: (item) => onRemove(picked!.path, item) }
 
   return (
     <div className={styles.unitsPanel}>
@@ -65,16 +72,16 @@ export function PropsPanel({ form, unitTypes, library, propTypes, unit, onUnit, 
       )}
       {filling && <FillLevelsDialog form={form} at={picked!.path} unitTypes={unitTypes} library={library} propTypes={propTypes} onClose={() => setFilling(false)} />}
       {copying && <SamePropsDialog form={form} from={picked!.path} unitTypes={unitTypes} library={library} onClose={() => setCopying(false)} />}
-      <BasesPanel key={`b${picked!.path}`} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} />
-      <TraysPanel key={`t${picked!.path}`} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} check={check} />
+      <BasesPanel key={`b${picked!.path}`} lines={lines} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} />
+      <TraysPanel key={`t${picked!.path}`} lines={lines} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} check={check} />
       {library.props.length === 0
         ? <p className={styles.meta}>The prop library is empty. The Owner adds props in Design library → Props.</p>
-        : <UnitProps key={picked!.path} form={form} path={picked!.path} unitTypes={unitTypes} library={library} propTypes={propTypes} check={check} />}
+        : <UnitProps key={picked!.path} lines={lines} form={form} path={picked!.path} unitTypes={unitTypes} library={library} propTypes={propTypes} check={check} />}
     </div>
   )
 }
 
-function UnitProps({ form, path, unitTypes, library, propTypes, check }: { form: UseFormReturn<SiteDesignValues>; path: UnitPath; unitTypes: UnitTypeOption[]; library: Library; propTypes: { id: number; name: string }[]; check: () => boolean }) {
+function UnitProps({ form, path, unitTypes, library, propTypes, check, lines }: { lines: ItemLines; form: UseFormReturn<SiteDesignValues>; path: UnitPath; unitTypes: UnitTypeOption[]; library: Library; propTypes: { id: number; name: string }[]; check: () => boolean }) {
   const lengthUnit = useLengthUnit()
   const p = path as `freeUnits.${number}`
   const placements = useFieldArray({ control: form.control, name: `${p}.placements`, keyName: 'key' })
@@ -113,7 +120,7 @@ function UnitProps({ form, path, unitTypes, library, propTypes, check }: { form:
 
   const row = (k: number) => (
     <PlacementRow key={placements.fields[k]?.key ?? k} form={form} path={`${p}.placements.${k}`} library={library} levels={levels}
-      error={errors?.[k] ? 'Check these props.' : null} onRemove={() => placements.remove(k)} check={check} />
+      error={errors?.[k] ? 'Check these props.' : null} onRemove={() => lines.onRemove({ kind: 'placement', index: k })} line={lineProps(lines, 'placement', k, !!errors?.[k])} check={check} />
   )
 
   return (
@@ -181,7 +188,7 @@ function FillRow({ level, props, propTypes, onFill }: { level: Level; props: Des
 }
 
 /** One group of props on a level: count (or "moved by hand"), colours, swap and remove, with its warnings. */
-function PlacementRow({ form, path, library, levels, error, onRemove, check }: {
+function PlacementRow({ form, path, library, levels, error, onRemove, check, line }: {
   form: UseFormReturn<SiteDesignValues>
   path: `freeUnits.${number}.placements.${number}`
   library: Library
@@ -189,6 +196,7 @@ function PlacementRow({ form, path, library, levels, error, onRemove, check }: {
   error: string | null
   onRemove: () => void
   check: () => boolean
+  line: ReturnType<typeof lineProps>
 }) {
   const lengthUnit = useLengthUnit()
   const pl = useWatch({ control: form.control, name: path })
@@ -204,13 +212,9 @@ function PlacementRow({ form, path, library, levels, error, onRemove, check }: {
   const pieces = () => piecesOf(form.getValues(path), levels, prop)
   const setPositions = (positions: PiecePosition[] | null) => form.setValue(`${path}.positions`, positions, { shouldDirty: true })
   return (
-    <li className={styles.unitRow}>
-      <span className={styles.unitSummary}>
-        <span>
-          <strong>{name}</strong>
-          {prop && <span className={styles.meta}> {prop.lengthMm && prop.widthMm && prop.heightMm ? formatSize([prop.lengthMm, prop.widthMm, prop.heightMm], lengthUnit) : ''}{prop.source === 'PhotoCard' ? ' · Needs 3D model' : ''}</span>}
-        </span>
-      </span>
+    <ItemLine title={`${pl.positions?.length ?? placement.quantity} × ${name}`} {...line} problem={[error, ...warnings].filter(Boolean).join(' ') || null}
+      detail={prop && <>{prop.lengthMm && prop.widthMm && prop.heightMm ? formatSize([prop.lengthMm, prop.widthMm, prop.heightMm], lengthUnit) : ''}{prop.source === 'PhotoCard' ? ' · Needs 3D model' : ''}</>}
+      action={<Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name} from ${levelLabel(pl)}`} onClick={onRemove} />}>
       {pl.positions
         ? (
           <span className={styles.addUnit}>
@@ -228,9 +232,6 @@ function PlacementRow({ form, path, library, levels, error, onRemove, check }: {
           {swapTo.map((x) => <option key={x.id} value={x.id}>{propName(x)}</option>)}
         </Select>
       </Field>
-      <span className={styles.wallActions}>
-        <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name} from ${levelLabel(pl)}`} onClick={onRemove} />
-      </span>
       {/* Task E.7: the spacing across the level, seen at once in the views; blank = automatic. Not on an L counter's two arms. */}
       {!pl.positions && level && !level.arm2 && (
         <div className={styles.propColours}>
@@ -249,8 +250,7 @@ function PlacementRow({ form, path, library, levels, error, onRemove, check }: {
         <ColourField form={form} name={`${path}.bodyColourId` as FieldPath<SiteDesignValues>} label="Body" surface="Prop" part="propBody" library={library} />
         <ColourField form={form} name={`${path}.metalColourId` as FieldPath<SiteDesignValues>} label="Metal" surface="Prop" part="propMetal" library={library} />
       </div>
-      {(error || warnings.length > 0) && <p className={styles.rowError}>{[error, ...warnings].filter(Boolean).join(' ')}</p>}
-    </li>
+    </ItemLine>
   )
 }
 

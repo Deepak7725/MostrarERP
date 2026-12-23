@@ -1,22 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Bounds, CameraControls, Edges, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei'
-import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, Path, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
+import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, Path, PerspectiveCamera, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { Focus, House, RotateCcw, RotateCw, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
+import { CopyPlus, Focus, House, RotateCcw, RotateCw, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
 import { lookOf } from '../../design-library/propLook'
 import { floorPattern, tracePlan, type Point } from '../plan/plan'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import {
-  ARCH_TRIM, archOf, cornerReach, GLASS, hasArea, headingOf, hexInner, hexPoints, holeOf, holesOf, isWallType, M, MAX_UNIT_LIGHTS, openingOf, outlineSlabs, PANEL, panelGrid, placeFreeUnit, placeWallPiece, placeWallUnit, unitLight, unitParts, unitSpot, wallPieces,
+  ARCH_TRIM, archOf, cornerReach, GLASS, hasArea, headingOf, hexInner, hexPoints, holeOf, holesOf, isWallType, M, MAX_UNIT_LIGHTS, openingOf, outlineSlabs, PANEL, panelGrid, placeFreeUnit, placeWallPiece, placeWallUnit, roomView, unitLight, unitParts, unitSpot, wallPieces,
   type Arch, type Placed, type SceneUnitShape, type UnitPart, type UnitSpot,
 } from './geometry'
 import { makeLook, type Library, type Look, type Paint, type SceneBackdrop, type SceneFiles, type SceneShop, type SceneUnit } from './look'
 import { baseName, baseOutline, baseTiers, numbersAfterRemoving, type BaseTier, type SceneBase } from './bases'
 import { trayBoxes, trayGroup, trayPlaces, traySize, type SceneTray, type TrayBox } from './trays'
 import { PropInstances } from './PropInstances'
+import { Shade, Sun } from './Shade'
+import { onlyWhenChanged } from './shadows'
 import { boxOf, propName, scenePieces, type PropSize, type ScenePiece } from '../props/props'
+import type { UnitMoves } from '../useUnitMoves'
+import { TURN_STEP } from '../plan/units'
 import { WalkControls, WalkPad } from './WalkControls'
 import { useWalkInput } from './useWalkInput'
 import { toUnitMm, type GroupDrag, type GroupHit } from './drag'
@@ -42,12 +46,14 @@ export interface ShopSceneProps {
   snapshotRef?: RefObject<TakeSnapshot | null>
   /** Task F.15: the editor's 3D view lets trays and props be dragged (not Walk, the design page or the customer's link). */
   drag?: GroupDrag
+  /** Task F.30: a tapped unit can be dragged, turned, copied and removed. */
+  unitMoves?: UnitMoves
   /** Task F.22: a dragged prop takes its whole row along (off: only that prop moves). */
   wholeRow?: boolean
   /** Task F.18: the unit picked on the Props tab, outlined, with a "Look at this unit" button. */
   picked?: UnitPath | null
-  /** Task F.18: a tap (no drag) on a unit picks it (the editor's 3D view only). */
-  onPick?: (unit: UnitPath) => void
+  /** Task F.18: a tap (no drag) on a unit picks it (the editor's 3D view only); task F.28: with the prop, tray or base tapped. */
+  onPick?: (unit: UnitPath, thing: GroupHit | null) => void
 }
 
 type UnitPath = GroupHit['unit']
@@ -78,7 +84,7 @@ const token = (name: string) => getComputedStyle(document.documentElement).getPr
 
 type GetMaterial = (paint: Paint, back?: boolean) => Material
 
-export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef, drag, wholeRow = false, picked, onPick }: ShopSceneProps) {
+export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef, drag, unitMoves, wholeRow = false, picked, onPick }: ShopSceneProps) {
   const walking = mode === 'walk'
   const walk = useWalkInput()
   const [held, setHeld] = useState<GroupHit | null>(null) // what is being dragged now, outlined (task F.22)
@@ -99,9 +105,15 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   const { minX, minY, maxX, maxY } = plan.bounds
   const span = Math.max(maxX - minX, maxY - minY, 3000) * M
   const centre = { x: ((minX + maxX) / 2) * M, z: ((minY + maxY) / 2) * M }
-  // Start from the front of the room (the far side from the first wall), above and a little to the side.
-  const home = useMemo(() => [centre.x + span * 0.25, span * 0.75, maxY * M + span * 0.55, centre.x, 0.8, centre.z] as const, [centre.x, centre.z, span, maxY])
-  const reset = useCallback(() => void controls.current?.setLookAt(...home, true), [home])
+  // Task F.29: the whole room, whatever the shape of the picture (a narrow tablet card, a low phone strip, full screen).
+  const tallest = Math.max(0, ...shop.walls.map((w) => w.heightMm)) || 2700
+  const home = useCallback((aspect: number) => {
+    const t = shop.wallThicknessMm
+    const { position, target } = roomView({ minX: minX - t, minY: minY - t, maxX: maxX + t, maxY: maxY + t }, tallest, aspect || 1.5)
+    return [...position, ...target] as const
+  }, [minX, minY, maxX, maxY, tallest, shop.wallThicknessMm])
+  const goHome = useCallback((c: CameraControls | null, smooth: boolean) => void c?.setLookAt(...home((c.camera as PerspectiveCamera).aspect), smooth), [home])
+  const reset = () => goHome(controls.current, true)
 
   // To the starting view when the controls first exist, and again when the room's size changes a lot (a new wall,
   // another design), not on every keystroke.
@@ -111,9 +123,9 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
     controls.current = c
     if (c && framed.current !== roomKey) {
       framed.current = roomKey
-      void c.setLookAt(...home, false)
+      goHome(c, false)
     }
-  }, [roomKey, home])
+  }, [roomKey, goHome])
 
   // Task F.18: where the picked unit stands, and the camera turned to it from above, far enough to see all of it: a wall unit
   // from its front (the room side), a free-standing one from the side the camera is already on (its front may face a wall).
@@ -133,7 +145,9 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   const chosen = tapped && !held && drag && !walking ? (wholeRow ? { ...tapped, piece: undefined } : tapped) : null
   const marked = held ?? chosen
   const markedAt = marked ? unitAt(shop, plan.points, marked.unit) : null
-  const bar = chosen && markedAt ? removeBar(chosen, markedAt.unit, pieces, library) : null
+  const wholeUnit = (h: GroupHit | null) => !!h && h.placement === undefined && h.tray === undefined && h.base === undefined
+  const chosenUnit = unitMoves && wholeUnit(chosen) && markedAt ? chosen!.unit : null // task F.30: the unit itself was tapped
+  const bar = chosen && markedAt && !chosenUnit ? removeBar(chosen, markedAt.unit, pieces, library) : null
   // A tap picks the nearest unit under the finger: a prop piece knows its unit, anything else is inside its unit's group.
   // Task F.25: the prop, tray or base seen there is chosen too. A finger just beside a prop or tray takes that, as when
   // dragging.
@@ -146,40 +160,45 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
     const near = pressed.current
     const beside = near && near.base === undefined && (!seen || seen.base !== undefined) && (!path || near.unit === path)
     const thing = (beside ? near : seen) ?? null
-    setTapped(thing)
+    setTapped(thing ?? (path && unitMoves ? { unit: path, rotationY: 0 } : null))
     if (!thing && !path) return // the floor: the next thing under the finger is tried
     e.stopPropagation()
-    onPick?.(thing?.unit ?? path!)
+    onPick?.(thing?.unit ?? path!, thing)
   }
   const pickable = onPick && !walking
 
   return (
     <div className={styles.scene} {...(walking ? walk.surface : {})}>
       <Canvas
+        shadows="percentage"
+        onCreated={(s) => onlyWhenChanged(s.gl)}
         onPointerMissed={() => setTapped(null)}
         role="img"
         aria-label={walking
           ? 'Walk through the shop. Move with the stick or the W A S D and arrow keys; drag to look around.'
           : '3D view of the shop. Drag to turn, pinch or scroll to zoom, or use the buttons.'}
         dpr={[1, 1.75]}
-        camera={walking ? { fov: 70, near: 0.05, far: 500 } : { fov: 45, near: 0.05, far: 500, position: [home[0], home[1], home[2]] }}
+        camera={walking ? { fov: 70, near: 0.05, far: 500 } : { fov: 45, near: 0.05, far: 500, position: roomView({ minX, minY, maxX, maxY }, tallest, 1.5).position as unknown as [number, number, number] }}
       >
         <color attach="background" args={[token('--sunken') || '#EEEEEE']} />
-        <hemisphereLight args={['#FFFFFF', '#8A8378', 1.4]} />
-        <directionalLight position={[centre.x + span, span * 1.5, centre.z + span]} intensity={1.6} />
-        <directionalLight position={[centre.x - span, span, centre.z - span * 0.5]} intensity={0.5} />
+        <hemisphereLight args={['#FFFFFF', '#8A8378', 0.7]} />
+        <Sun x={centre.x} z={centre.z} span={span} radius={Math.ceil(Math.hypot(maxX - minX, maxY - minY, tallest) * M * 0.5 + tallest * M * 0.5)} />
+        <directionalLight position={[centre.x + span, span, centre.z - span * 0.5]} intensity={0.4} />
         {/* A soft studio made on the spot (no download), so metal and acrylic have something to reflect. */}
-        <Environment resolution={64} frames={1}>
+        <Environment resolution={64} frames={1} environmentIntensity={0.85}>
           <color attach="background" args={['#C8C4BC']} />
           <Lightformer intensity={2} position={[0, 5, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[10, 10, 1]} />
           <Lightformer intensity={1} position={[0, 1, -5]} scale={[10, 2, 1]} />
           <Lightformer intensity={1} position={[-5, 1, 0]} rotation={[0, Math.PI / 2, 0]} scale={[10, 2, 1]} />
         </Environment>
         {walking && <Floor shop={shop} look={look} material={material} ceiling />}
-        <Grabbable drag={walking ? undefined : drag} wholeRow={wholeRow} pressedRef={pressed} onHold={(hit) => { setHeld(hit); if (hit) setTapped(null) }} onTap={pickable ? tap : undefined} controls={controls}>
+        <Grabbable drag={walking ? undefined : drag} moves={unitMoves} chosenUnit={chosenUnit} unitTurn={markedAt?.at.rotationY ?? 0} wholeRow={wholeRow} pressedRef={pressed} onHold={(hit) => { setHeld(hit); if (hit && !wholeUnit(hit)) setTapped(null) }} onTap={pickable ? tap : undefined} controls={controls}>
         {/* Inside, so a finger on the floor or a wall just beside a prop still grabs it (task F.21). */}
-        <Floor shop={shop} look={look} material={material} />
-        <Walls shop={shop} look={look} material={material} cut={!walking} />
+        <Shade>
+          <Floor shop={shop} look={look} material={material} />
+          <Walls shop={shop} look={look} material={material} cut={!walking} />
+        </Shade>
+        <Shade cast>
         {shop.walls.map((w, i) =>
           w.units.map((u, j) => {
             const p = placeWallUnit(plan.points[i]!, plan.points[i + 1]!, u.fromLeftMm, u.widthMm, u.depthMm)
@@ -199,8 +218,10 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
           <Unit key={`f${j}`} unit={u} at={placeFreeUnit(u.xMm, u.yMm, u.rotationDegrees)} path={`freeUnits.${j}`} look={look} material={material} unitTypes={unitTypes} lit={litKeys.has(`f${j}`)} spotLit={litKeys.has(`f${j}s`)} />
         ))}
         <PropInstances pieces={pieces} props={library.props} look={look} />
+        </Shade>
         </Grabbable>
-        {pickedAt && !walking && <PickedOutline unit={pickedAt.unit} at={pickedAt.at} />}
+        {pickedAt && !walking && !(wholeUnit(marked) && marked!.unit === picked) && <PickedOutline unit={pickedAt.unit} at={pickedAt.at} />}
+        {wholeUnit(marked) && markedAt && <PickedOutline unit={markedAt.unit} at={markedAt.at} colour="#FFD60A" />}
         {marked?.placement !== undefined && <HeldOutline hit={marked} pieces={pieces} props={library.props} />}
         {marked?.base !== undefined && markedAt && <HeldBaseOutline unit={markedAt.unit} at={markedAt.at} base={marked.base} unitTypes={unitTypes} />}
         {marked?.tray !== undefined && markedAt && <HeldTraysOutline unit={markedAt.unit} at={markedAt.at} tray={marked.tray} unitTypes={unitTypes} />}
@@ -215,6 +236,20 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
           {bar.buttons.map(({ label, one }) => (
             <Button key={label} size="sm" variant="secondary" icon={<Trash2 />} onClick={() => { drag!.onRemove(chosen!, one); setTapped(null) }}>{label}</Button>
           ))}
+        </div>
+      )}
+      {chosenUnit && markedAt && !held && (
+        <div className={styles.chosen} role="group" aria-label="Chosen in 3D">
+          <span className={styles.chosenName}>{[markedAt.unit.code, markedAt.unit.name].filter(Boolean).join(' · ')} <span className={styles.chosenHint}>Drag to move</span></span>
+          {chosenUnit.startsWith('free') && (
+            <>
+              <span className={styles.chosenHint}>Turn</span>
+              <Button size="sm" variant="secondary" iconOnly icon={<RotateCcw />} aria-label={`Turn the unit ${TURN_STEP}° left`} title={`Turn ${TURN_STEP}° left`} onClick={() => unitMoves!.turnBy(chosenUnit, -TURN_STEP)} />
+              <Button size="sm" variant="secondary" iconOnly icon={<RotateCw />} aria-label={`Turn the unit ${TURN_STEP}° right`} title={`Turn ${TURN_STEP}° right`} onClick={() => unitMoves!.turnBy(chosenUnit, TURN_STEP)} />
+            </>
+          )}
+          <Button size="sm" variant="secondary" icon={<CopyPlus />} aria-label="Duplicate the unit" onClick={() => { const copy = unitMoves!.duplicate(chosenUnit); if (copy) { setTapped({ unit: copy, rotationY: 0 }); onPick?.(copy, null) } }}><span className={styles.chosenWord}>Duplicate</span></Button>
+          <Button size="sm" variant="secondary" icon={<Trash2 />} aria-label="Remove the unit" onClick={() => { setTapped(null); unitMoves!.remove(chosenUnit) }}><span className={styles.chosenWord}>Remove</span></Button>
         </div>
       )}
       {walking ? <WalkPad inputRef={walk.inputRef} /> : <div className={styles.controls}>
@@ -303,14 +338,27 @@ function firstSeen(list: { object: Object3D; instanceId?: number; point: Vector3
   return null
 }
 
+/** Task F.30: where the press meets this unit (anything of it: cabinet, glass, a prop), or null when something solid is in front. */
+function pressOn(list: { object: Object3D; instanceId?: number; point: Vector3 }[], unit: UnitPath) {
+  for (const i of list) {
+    const g = i.object.userData.grab as GroupHit | GroupHit[] | undefined
+    let path = (Array.isArray(g) ? g[i.instanceId ?? -1] : g)?.unit
+    for (let o: Object3D | null = i.object; !path && o; o = o.parent) path = o.userData.unit as UnitPath | undefined
+    if (path === unit) return i.point
+    if ([(i.object as Mesh).material].flat().some((m) => !m.transparent)) return null
+  }
+  return null
+}
+
 /**
  * Task F.15 (owner, 21 Dec 2026): a press on a tray or a prop the editor may move starts dragging its whole group, flat at the
  * height pressed; a press anywhere else turns the camera as before (finger and mouse the same). The camera is held still
  * while dragging. Without `drag` it only draws its children. Task F.22: a prop moves alone unless `wholeRow`; `onHold` tells
  * what is held (null = let go). Task F.23: a base moves too, when pressed itself. Task F.25: `pressedRef` keeps
- * what the last press could grab, for the tap that may follow.
+ * what the last press could grab, for the tap that may follow. Task F.30: the unit tapped (`chosenUnit`) moves when anything
+ * of it is pressed, its props too; no other unit does, so a drag elsewhere still turns the camera.
  */
-function Grabbable({ drag, wholeRow, pressedRef, onHold, onTap, controls, children }: { drag?: GroupDrag; wholeRow: boolean; pressedRef: RefObject<GroupHit | null>; onHold: (hit: GroupHit | null) => void; onTap?: (e: ThreeEvent<MouseEvent>) => void; controls: RefObject<CameraControls | null>; children: ReactNode }) {
+function Grabbable({ drag, moves, chosenUnit, unitTurn, wholeRow, pressedRef, onHold, onTap, controls, children }: { drag?: GroupDrag; moves?: UnitMoves; chosenUnit: UnitPath | null; unitTurn: number; wholeRow: boolean; pressedRef: RefObject<GroupHit | null>; onHold: (hit: GroupHit | null) => void; onTap?: (e: ThreeEvent<MouseEvent>) => void; controls: RefObject<CameraControls | null>; children: ReactNode }) {
   const { camera, gl } = useThree()
   const dragging = useRef(false)
   const pressed = useRef<Event | null>(null)
@@ -342,18 +390,32 @@ function Grabbable({ drag, wholeRow, pressedRef, onHold, onTap, controls, childr
       const near = nearHit(e.clientX, e.clientY, found ? REACH_STEP_PX : FINGER_REACH_PX) // on a base only a prop touching the finger wins, so the base itself can be tapped and dragged (task F.25)
       if (near && (!found || near.hit.unit === found.hit.unit)) found = near
     }
+    const onUnit = chosenUnit && moves && pressOn(e.intersections, chosenUnit)
+    if (onUnit) {
+      // A tap here still picks the prop, tray or base touched; only a slide moves the unit.
+      pressedRef.current = found?.hit.unit === chosenUnit ? found.hit : null
+      const free = chosenUnit.startsWith('free')
+      return hold(e, onUnit, { unit: chosenUnit, rotationY: 0 }, free ? 0 : unitTurn, {
+        needsSlide: true, start: () => moves.start(chosenUnit), move: (dx, dz) => moves.moveBy(chosenUnit, dx, dz), end: () => moves.end(chosenUnit),
+      })
+    }
     if (!found) return // the camera turns
     pressedRef.current = found.hit
     const hit = wholeRow ? { ...found.hit, piece: undefined } : found.hit
+    // Task F.23: a tap on a big base only picks its unit; it moves once the finger really slides.
+    hold(e, found.point, hit, hit.rotationY, { needsSlide: hit.base !== undefined, start: () => drag.onStart(hit), move: drag.onMove, end: drag.onEnd })
+  }
+  /** Follows the finger flat at the height pressed until it lifts, the camera held still. */
+  const hold = (e: ThreeEvent<PointerEvent>, point: Vector3, hit: GroupHit, rotationY: number, go: { needsSlide: boolean; start: () => void; move: (dx: number, dz: number) => void; end: () => void }) => {
     e.stopPropagation()
-    const [id, start, plane, ray, at] = [e.pointerId, found.point.clone(), new Plane(new Vector3(0, 1, 0), -found.point.y), new Raycaster(), new Vector3()]
+    const [id, start, plane, ray, at] = [e.pointerId, point.clone(), new Plane(new Vector3(0, 1, 0), -point.y), new Raycaster(), new Vector3()]
     holdCamera(controls.current, true) // stops the turn the camera began on the same press
     el.setPointerCapture(id)
     setCursor(el, 'grabbing')
     dragging.current = true
-    drag.onStart(hit)
+    go.start()
     onHold(hit)
-    let slid = hit.base === undefined // task F.23: a tap on a big base only picks its unit; it moves once the finger really slides
+    let slid = !go.needsSlide
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== id) return
       slid ||= Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > TAP_PX
@@ -361,8 +423,8 @@ function Grabbable({ drag, wholeRow, pressedRef, onHold, onTap, controls, childr
       const r = el.getBoundingClientRect()
       ray.setFromCamera(new Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera)
       if (!ray.ray.intersectPlane(plane, at)) return // pointed above the horizon
-      const { dx, dz } = toUnitMm(at.x - start.x, at.z - start.z, hit.rotationY)
-      drag.onMove(dx, dz)
+      const { dx, dz } = toUnitMm(at.x - start.x, at.z - start.z, rotationY)
+      go.move(dx, dz)
     }
     const up = (ev: PointerEvent) => {
       if (ev.pointerId !== id) return
@@ -372,7 +434,7 @@ function Grabbable({ drag, wholeRow, pressedRef, onHold, onTap, controls, childr
       holdCamera(controls.current, false)
       setCursor(el, '')
       dragging.current = false
-      drag.onEnd()
+      go.end()
       onHold(null)
     }
     el.addEventListener('pointermove', move)
@@ -382,7 +444,7 @@ function Grabbable({ drag, wholeRow, pressedRef, onHold, onTap, controls, childr
   // A hand over what can be dragged (mouse); the nearest such thing wins, like a press.
   const hover = (e: ThreeEvent<PointerEvent>) => {
     if (dragging.current) return
-    const hit = firstHit(e.intersections)
+    const hit = (chosenUnit && pressOn(e.intersections, chosenUnit)) || firstHit(e.intersections)
     if (hit) e.stopPropagation()
     setCursor(el, hit ? 'grab' : '')
   }
@@ -411,9 +473,9 @@ function OutlineBox({ colour, rotationY, position, scale }: { colour: string; ro
 }
 
 /** Task F.18: a gold box round the picked unit, 20 mm clear of it. */
-function PickedOutline({ unit, at }: { unit: SceneUnit; at: { x: number; z: number; rotationY: number } }) {
+function PickedOutline({ unit, at, colour = '#C9A24A' }: { unit: SceneUnit; at: { x: number; z: number; rotationY: number }; colour?: string }) {
   return (
-    <OutlineBox colour="#C9A24A" rotationY={at.rotationY} position={[at.x, ((unit.fromFloorMm ?? 0) + unit.heightMm / 2) * M, at.z]}
+    <OutlineBox colour={colour} rotationY={at.rotationY} position={[at.x, ((unit.fromFloorMm ?? 0) + unit.heightMm / 2) * M, at.z]}
       scale={[(unit.widthMm + 40) * M, (unit.heightMm + 40) * M, (unit.depthMm + 40) * M]} />
   )
 }

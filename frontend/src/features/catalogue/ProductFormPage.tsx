@@ -58,6 +58,7 @@ function ProductForm({ product, options }: { product: Product | null; options: P
       void navigate(`/products/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'product')
+      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
       for (const [key, text] of Object.entries(fields)) form.setError(formField(key) as keyof ProductValues, { message: text })
       setProblem(message)
     }
@@ -199,10 +200,7 @@ function ProductForm({ product, options }: { product: Product | null; options: P
           dirty={dirty}
           saving={form.formState.isSubmitting}
           saveLabel={product ? 'Save' : 'Add product'}
-          onCancel={() => {
-            form.reset()
-            void navigate(product ? `/products/${product.id}` : '/products')
-          }}
+          onCancel={() => void navigate(product ? `/products/${product.id}` : '/products')}
         />
       </form>
     </>

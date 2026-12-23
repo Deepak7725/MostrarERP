@@ -5,6 +5,8 @@ import { isWallType } from '../scene/geometry'
 import { footprints, freeStretches, inStrip, overlapWarnings, surfaceOf, trayRow } from '../scene/overlaps'
 import { levelKey, placeOf, type Level, type Place } from './props'
 import { PlaceControls } from './PlaceControls'
+import { ItemLine } from './ItemLine'
+import { lineProps, type ItemLines } from './openItem'
 import type { TrayType } from '../../design-library/designLibraryApi'
 import { formatSize, useLengthUnit } from '../../../shared/length/lengthUnit'
 import { LengthField } from '../../../shared/length/LengthField'
@@ -32,13 +34,14 @@ const fresh = (t: TrayType, at: Pick<Level, 'shelf' | 'onBase'>, count: number, 
  * lie flat on a base's top (On: Base 1, Sub-base 2), checked like everything else on that top. Task F.26: when nothing is
  * free from front to back, a row in front of what stands there, else behind it (a deep counter with bases in the middle).
  */
-export function TraysPanel({ form, path, unitTypes, library, check }: {
+export function TraysPanel({ form, path, unitTypes, library, check, lines }: {
   form: UseFormReturn<SiteDesignValues>
   path: `freeUnits.${number}`
   unitTypes: UnitTypeOption[]
   library: Library
   /** Task F.14: the stick-out guard, run after each nudge. */
   check: () => boolean
+  lines: ItemLines
 }) {
   const lengthUnit = useLengthUnit()
   const array = useFieldArray({ control: form.control, name: `${path}.trays`, keyName: 'key' })
@@ -141,7 +144,7 @@ export function TraysPanel({ form, path, unitTypes, library, check }: {
                 const now = unitFromValues(form.getValues(path))
                 setPlace(k, nudgeTrays(now, glass, now.trays![k]!, dx, dz))
               }}
-              onRemove={() => array.remove(k)} />
+              line={lineProps(lines, 'tray', k, !!errors?.[k])} onRemove={() => lines.onRemove({ kind: 'tray', index: k })} />
           ))}
         </ul>
       )}
@@ -162,7 +165,7 @@ export function TraysPanel({ form, path, unitTypes, library, check }: {
 
 type FieldErrors = Partial<Record<keyof TrayValues, { message?: string }>>
 
-function TrayRow({ form, path, index, library, lengthUnit, levels, typeName, fieldErrors: e, canStand, onFill, onLevel, onRemove, place, onPlace, onNudge, check }: {
+function TrayRow({ form, path, index, library, lengthUnit, levels, typeName, fieldErrors: e, canStand, onFill, onLevel, onRemove, place, onPlace, onNudge, check, line }: {
   form: UseFormReturn<SiteDesignValues>
   path: `freeUnits.${number}.trays.${number}`
   index: number
@@ -181,6 +184,7 @@ function TrayRow({ form, path, index, library, lengthUnit, levels, typeName, fie
   onPlace: (place: Place) => void
   onNudge: (dx: number, dz: number) => void
   check: () => boolean
+  line: ReturnType<typeof lineProps>
 }) {
   const t = useWatch({ control: form.control, name: path })
   if (!t) return null
@@ -198,16 +202,9 @@ function TrayRow({ form, path, index, library, lengthUnit, levels, typeName, fie
     if (base) set('standing', false)
   }
   return (
-    <li className={styles.unitRow}>
-      <span className={styles.unitSummary}>
-        <strong>{name}</strong>
-        <span className={styles.meta}>
-          {t.count} × {type ?? 'Tray'} · {padText({ rows: Number(t.rows), columns: Number(t.columns), padType: t.padType })} · {formatSize([Number(t.widthMm), Number(t.depthMm), Number(t.heightMm)], lengthUnit)}{t.standing ? ' · standing' : ''}
-        </span>
-      </span>
-      <span className={styles.wallActions}>
-        <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={onRemove} />
-      </span>
+    <ItemLine title={name} {...line}
+      detail={<>{level ? `${level.label} · ` : ''}{t.count} × {type ?? 'Tray'} · {padText({ rows: Number(t.rows), columns: Number(t.columns), padType: t.padType })} · {formatSize([Number(t.widthMm), Number(t.depthMm), Number(t.heightMm)], lengthUnit)}{t.standing ? ' · standing' : ''}</>}
+      action={<Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={onRemove} />}>
       <div className={styles.propColours}>
         <Field label="On" error={e?.shelf?.message}>
           <Select value={key} onChange={(ev) => moveTo(ev.target.value)}>
@@ -257,6 +254,6 @@ function TrayRow({ form, path, index, library, lengthUnit, levels, typeName, fie
         <ColourField form={form} name={`${path}.colourId` as FieldPath<SiteDesignValues>} label="Tray colour" surface="Board" part="board" library={library} />
         <ColourField form={form} name={`${path}.padColourId` as FieldPath<SiteDesignValues>} label="Pad colour" surface="Prop" part="propBody" library={library} />
       </div>
-    </li>
+    </ItemLine>
   )
 }

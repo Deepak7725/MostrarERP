@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ArrowDown, ArrowUp, LayoutTemplate, Plus, Trash2 } from 'lucide-react'
 import {
-  Breadcrumbs, Button, Field, Input, LeaveGuard, Notice, NumberInput, PageHeader, SaveBar, Select, State, Tabs, TabsContent,
+  Breadcrumbs, Button, Dialog, Field, Input, LeaveGuard, Notice, NumberInput, PageHeader, SaveBar, Select, State, Tabs, TabsContent,
   TabsList, TabsTrigger, Textarea, useRememberedTab, useToast, Workspace, WorkspaceGroupHead,
 } from '../../shared/ui'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
@@ -21,11 +21,13 @@ import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { DesignViews } from './scene/DesignViews'
 import { useGroupDrag } from './props/useGroupDrag'
 import { fromValues, type Library } from './scene/look'
-import { planUnits, slideWallUnit, snap } from './plan/units'
+import { planUnits } from './plan/units'
 import { UnitsPanel, type UnitRef } from './UnitsPanel'
 import { duplicateUnit } from './duplicateUnit'
+import { pathOf, useUnitMoves } from './useUnitMoves'
 import { PropsPanel } from './props/PropsPanel'
 import { PropCount } from './props/PropCount'
+import { itemOf, type OpenItem } from './props/openItem'
 import { RoomTemplateDialog } from './RoomTemplateDialog'
 import { usePlanPicture } from './PlanPictureCard'
 import { DEFAULT_ROOM_HEIGHT_MM, type RoomWall } from './plan/rooms'
@@ -35,6 +37,9 @@ import {
 } from './siteDesignsApi'
 import { formPath, newOpening, newWall, numeric, PANEL_SIZE, siteDesignSchema, toInput, toNumber, toValues, type SiteDesignValues } from './siteDesignSchema'
 import { useNoStickOut } from './stickOut'
+import { draftKey, dropDraft, keepDraft, readDraft, withKnownIds } from './designDraft'
+import { useSession } from '../auth/useSession'
+import { formatDateTime } from '../../shared/lib/format'
 import styles from './SiteDesigns.module.css'
 
 interface Party {
@@ -65,6 +70,8 @@ export function SiteDesignFormPage() {
     queryFn: ({ signal }) => getSiteDesign(designId!, signal),
     enabled: designId !== null,
   })
+  // Task F.27: saving a new design moves to its edit address but keeps the same editor (3D view, camera, tab) on screen.
+  const [madeId, setMadeId] = useState<number | null>(null)
   const target = design ? { customerId: design.customerId, leadId: design.leadId } : picked
   const { data: party, isError: partyFailed } = useQuery({
     queryKey: ['site-designs', 'party', target?.customerId ?? 0, target?.leadId ?? 0],
@@ -100,21 +107,25 @@ export function SiteDesignFormPage() {
   if (!party) return <PageSkeleton />
   return (
     <DesignForm
-      key={design?.version ?? `new-${party.customerId}-${party.leadId}`}
+      key={designId !== null && designId !== madeId ? designId : `new-${party.customerId}-${party.leadId}`}
       design={design ?? null}
       party={party}
       options={options}
       onChangeParty={design ? null : () => setPicked(null)}
+      onMade={setMadeId}
     />
   )
 }
 
-function DesignForm({ design, party, options, onChangeParty }: {
+function DesignForm({ design: latest, party, options, onChangeParty, onMade }: {
   design: ShopDesign | null
   party: Party
   options: ShopDesignOptions
   onChangeParty: (() => void) | null
+  onMade: (id: number) => void
 }) {
+  // The saved design this form was filled from. A newer version on the server never replaces unsaved changes (Save then says so).
+  const [design, setDesign] = useState(latest)
   useLengthUnit() // redraw the sizes in the plan and warnings when the unit changes
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -123,6 +134,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
   // The last tab used is kept for the next design; a new design starts on Shop (UX task, 9 Dec 2026).
   const [lastTab, rememberTab] = useRememberedTab('site-design-edit', 'walls')
   const [tab, showTab] = useState(design ? lastTab : 'shop')
+  const [previewOnly, setPreviewOnly] = useState(false) // task F.29: the boxes are put away for a bigger picture
   const setTab = (next: string) => {
     showTab(next)
     rememberTab(next)
@@ -132,6 +144,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const [activeWall, setActiveWall] = useState<number | null>(null)
   const [templating, setTemplating] = useState(false)
   const [propUnit, setPropUnit] = useState<`walls.${number}.units.${number}` | `freeUnits.${number}` | null>(null)
+  const [openItem, setOpenItem] = useState<OpenItem | null>(null) // task F.28: the one line open on the Props tab
   const form = useForm<SiteDesignValues>({
     resolver: zodResolver(siteDesignSchema),
     defaultValues: toValues(design, party.showrooms[0]?.id ?? null, options.themes.find((t) => t.isActive)?.id ?? null),
@@ -141,27 +154,68 @@ function DesignForm({ design, party, options, onChangeParty }: {
   const watchedFree = useWatch({ control: form.control, name: 'freeUnits' })
   const watchedAll = useWatch({ control: form.control })
   const library: Library = { colours: options.colours, themes: options.themes, backdrops: options.backdrops, props: options.props, baseTypes: options.baseTypes, trayTypes: options.trayTypes }
-  const { check: keepsInside, stillSticksOut } = useNoStickOut(form, options.unitTypes, options.props)
+  const { check: keepsInside, stillSticksOut, restart } = useNoStickOut(form, options.unitTypes, options.props)
   const groupDrag = useGroupDrag(form, options.unitTypes, options.props, keepsInside) // task F.15: drag trays and props in 3D
+  const moves = useUnitMoves(form, options.unitTypes, options.props, keepsInside)
+  const removeThing: typeof groupDrag.onRemove = (hit, one) => {
+    groupDrag.onRemove(hit, one)
+    if (!one) setOpenItem(null) // the lines after it have moved up
+  }
   const e = form.formState.errors
   const dirty = form.formState.isDirty
+
+  const me = useSession()
+  const copyKey = draftKey(me.id, design?.id ?? null, party)
+  const [kept, setKept] = useState(() => readDraft(copyKey))
+  const [noRoom, setNoRoom] = useState(false)
+  const refill = (saved: ShopDesign) => {
+    setDesign(saved)
+    form.reset(toValues(saved, null))
+    restart()
+  }
+  const refresh = useEffectEvent(() => {
+    if (latest && latest.id === design?.id && latest.version > design.version && !dirty && !form.formState.isSubmitting) refill(latest)
+  })
+  useEffect(() => {
+    const timer = window.setTimeout(() => refresh(), 0)
+    return () => window.clearTimeout(timer)
+  }, [latest])
+  // Task F.27: half a second after each change the unsaved work is copied to this device; back to no changes, the copy goes.
+  useEffect(() => {
+    if (kept) return // the person has not chosen yet
+    if (!dirty) return dropDraft(copyKey)
+    const timer = window.setTimeout(() => {
+      setNoRoom(!keepDraft(copyKey, { at: new Date().toISOString(), version: design?.version ?? null, values: form.getValues() }))
+    }, 500)
+    return () => window.clearTimeout(timer)
+  }, [watchedAll, dirty, kept, copyKey, design?.version, form])
+  const bringBack = () => {
+    form.reset({ ...form.getValues(), ...kept!.values }, { keepDefaultValues: true })
+    restart()
+    setKept(null)
+  }
 
   async function save(v: SiteDesignValues) {
     const sticking = stillSticksOut(v)
     setProblem(sticking)
     if (sticking) return
     try {
-      const input = toInput(v, { customerId: party.customerId, leadId: party.leadId }, design?.version ?? null)
+      const input = withKnownIds(toInput(v, { customerId: party.customerId, leadId: party.leadId }, design?.version ?? null), design)
       let saved = design ? await updateSiteDesign(design.id, input) : await createSiteDesign(input)
       // Task E.10: a new plan picture goes up once the design (and its place for the picture) is saved.
       if (picture.pendingBlob) saved = await uploadPlanPicture(saved.id, saved.version, picture.pendingBlob)
-      form.reset(v)
+      // Task F.7, F.27: Save keeps the editor open as it is; the form takes the server's rows (ids, so the next save does not
+      // add them again) and the 3D view stays where it was.
+      dropDraft(copyKey)
+      refill(saved)
+      picture.uploaded()
       queryClient.setQueryData(siteDesignKey(saved.id), saved)
       await Promise.all([queryClient.invalidateQueries({ queryKey: SITE_DESIGNS_KEY }), queryClient.invalidateQueries({ queryKey: LEADS_KEY })])
       toast({ tone: 'success', title: design ? 'Shop design saved' : `Shop design ${saved.number} made` })
-      // Task F.7: Save draft keeps the editor open. A saved design comes back with its new version, which reopens the form
-      // with the server's rows (ids, so the next save does not add them again); a new design moves to its own edit page.
-      if (!design) void navigate(`/site-designs/${saved.id}/edit`, { replace: true })
+      if (!design) {
+        onMade(saved.id)
+        void navigate(`/site-designs/${saved.id}/edit`, { replace: true, state: { samePage: true } })
+      }
     } catch (err) {
       const { fields, message } = saveProblem(err, 'shop design')
       const other: string[] = []
@@ -171,7 +225,8 @@ function DesignForm({ design, party, options, onChangeParty }: {
           form.setError(path as keyof SiteDesignValues, { message: text })
         } else other.push(text)
       }
-      setProblem(message ?? (other.length > 0 ? other.join(' ') : null))
+      const why = message ?? (other.length > 0 ? other.join(' ') : null)
+      setProblem(why && `Not saved. Your changes are still here. ${why}`)
     }
   }
 
@@ -183,7 +238,7 @@ function DesignForm({ design, party, options, onChangeParty }: {
   }))
   const wallUnits = (watched ?? []).map((w) => (w.units ?? []).map(numeric))
   const freeUnits = (watchedFree ?? []).map(numeric)
-  const { layout, shapes, canPlace } = planUnits(plan.map((w, i) => ({ ...w, units: wallUnits[i]! })), freeUnits, options.unitTypes)
+  const { layout, shapes } = planUnits(plan.map((w, i) => ({ ...w, units: wallUnits[i]! })), freeUnits, options.unitTypes)
   const scene = fromValues(watchedAll as SiteDesignValues)
   // Task E.4: a template replaces all walls at once; the toast's Undo puts the old ones back (nothing is saved until Save).
   const templateWalls = (room: RoomWall[], heightMm: number) => room.map((r, k) => ({
@@ -216,26 +271,8 @@ function DesignForm({ design, party, options, onChangeParty }: {
     },
   })
 
-  // Task E.5: each drag on the plan can be undone from the toast (only the place and angle go back).
-  const dragBefore = useRef<{ fromLeftMm: number; xMm: number; yMm: number; rotationDegrees: number } | null>(null)
-  const unitPath = (u: FloorPlanUnit) => (u.freeIndex !== undefined ? `freeUnits.${u.freeIndex}` as const : `walls.${u.wallIndex!}.units.${u.unitIndex!}` as const)
-  const placeOf = (u: FloorPlanUnit) => {
-    const v = form.getValues(unitPath(u))
-    return { fromLeftMm: Number(v.fromLeftMm) || 0, xMm: Number(v.xMm) || 0, yMm: Number(v.yMm) || 0, rotationDegrees: Number(v.rotationDegrees) || 0 }
-  }
-  const endUnitDrag = (u: FloorPlanUnit) => {
-    const before = dragBefore.current
-    if (!keepsInside()) return // task E.12: refused, so nothing to undo
-    const now = placeOf(u)
-    if (!before || (Object.keys(now) as (keyof typeof now)[]).every((k) => now[k] === before[k])) return
-    const path = unitPath(u)
-    const keys = u.freeIndex !== undefined ? (['xMm', 'yMm', 'rotationDegrees'] as const) : (['fromLeftMm'] as const)
-    toast({
-      tone: 'info',
-      title: `${u.label || 'Unit'} ${now.rotationDegrees !== before.rotationDegrees ? 'turned' : 'moved'}`,
-      action: { label: 'Undo', onClick: () => keys.forEach((k) => form.setValue(`${path}.${k}`, before[k], { shouldDirty: true })) },
-    })
-  }
+  const refOfUnit = (u: FloorPlanUnit) => (u.freeIndex !== undefined ? { wall: -1, index: u.freeIndex } : { wall: u.wallIndex!, index: u.unitIndex! })
+  const unitPath = (u: FloorPlanUnit) => pathOf(refOfUnit(u))
 
   // Removing a wall (with its units) happens at once; the toast's Undo puts it back (nothing is saved until Save).
   const removeWall = (i: number) => {
@@ -266,17 +303,34 @@ function DesignForm({ design, party, options, onChangeParty }: {
           const unitErrors = !!errors.freeUnits || (Array.isArray(errors.walls) && errors.walls.some((w) => w?.units))
           const wallErrors = Array.isArray(errors.walls) && errors.walls.some((w) => w && Object.keys(w).some((k) => k !== 'units'))
           const shopErrors = Object.keys(errors).some((k) => k !== 'walls' && k !== 'freeUnits')
+          setPreviewOnly(false)
           if (shopErrors) setTab('shop')
           else if (unitErrors && !wallErrors) setTab('units')
           else if (wallErrors) setTab('walls')
         })}
         noValidate
       >
-        <LeaveGuard when={dirty && !form.formState.isSubmitSuccessful} />
+        <LeaveGuard when={dirty} onLeave={() => dropDraft(copyKey)} />
         {problem && <Notice tone="bad">{problem}</Notice>}
+        {noRoom && dirty && <Notice tone="warn">This device has no room to keep a copy of your unsaved changes. Save often.</Notice>}
+        {kept && (
+          <Dialog open title="Unsaved changes found" description={`You changed this design on ${formatDateTime(kept.at)} and did not save.`}
+            footer={
+              <>
+                <Button variant="ghost" onClick={() => { dropDraft(copyKey); setKept(null) }}>Throw away</Button>
+                <Button variant="primary" onClick={bringBack}>Bring back</Button>
+              </>
+            }>
+            {kept.version !== (design?.version ?? null) && <Notice tone="warn">The design was saved again after that. Bringing these changes back replaces what was saved since.</Notice>}
+            {kept.values.planPicture && !design?.planPicture && <p className={styles.meta}>The plan picture itself was not kept: choose it again on the Walls tab.</p>}
+          </Dialog>
+        )}
+        {/* While a save is on its way nothing can be changed, or that change would be lost. */}
+        <div inert={form.formState.isSubmitting}>
         <Tabs value={tab} onValueChange={setTab}>
           <Workspace
             label="Shop design editor"
+            previewOnly={previewOnly}
             head={
               <TabsList aria-label="Shop design editor">
                 <TabsTrigger value="shop">Shop</TabsTrigger>
@@ -366,7 +420,8 @@ function DesignForm({ design, party, options, onChangeParty }: {
                     editing={editingUnit} onEditing={setEditingUnit} onActiveWall={setActiveWall} />
                 </TabsContent>
                 <TabsContent value="props" className={styles.formCards}>
-                  <PropsPanel form={form} unitTypes={options.unitTypes} library={library} propTypes={options.propTypes} unit={propUnit} onUnit={setPropUnit} check={keepsInside} />
+                  <PropsPanel form={form} unitTypes={options.unitTypes} library={library} propTypes={options.propTypes} unit={propUnit} onUnit={(u) => { setPropUnit(u); setOpenItem(null) }} check={keepsInside}
+                    open={openItem} onOpen={setOpenItem} onRemove={(unit, { kind, index }) => removeThing({ unit, [kind]: index, rotationY: 0 })} />
                   <PropCount placements={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.placements)} library={library} themeId={scene.themeId}
                     bases={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.bases ?? [])}
                     trays={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.trays ?? [])} />
@@ -376,6 +431,8 @@ function DesignForm({ design, party, options, onChangeParty }: {
             preview={
               <DesignViews
                 fill
+                alone={previewOnly}
+                onAlone={setPreviewOnly}
                 planNow={picture.marking}
                 plan={
                   <FloorPlan
@@ -385,43 +442,33 @@ function DesignForm({ design, party, options, onChangeParty }: {
                     active={activeWall}
                     onOpenUnit={(u) => {
                       setTab('units')
-                      setEditingUnit(u.freeIndex !== undefined ? { wall: -1, index: u.freeIndex } : { wall: u.wallIndex!, index: u.unitIndex! })
+                      setEditingUnit(refOfUnit(u))
                       if (u.wallIndex !== undefined) setActiveWall(u.wallIndex)
                     }}
                     onDuplicate={(u) => {
-                      const copy = duplicateUnit(form, toast, options.unitTypes, options.props, u.freeIndex !== undefined ? { wall: -1, index: u.freeIndex } : { wall: u.wallIndex!, index: u.unitIndex! })
+                      const copy = duplicateUnit(form, toast, options.unitTypes, options.props, refOfUnit(u))
                       if (copy && copy.wall >= 0) setActiveWall(copy.wall)
                       return copy && (copy.wall < 0 /* keys as planUnits makes them */ ? `f${copy.index}` : `w${copy.wall}-${copy.index}`)
                     }}
-                    onMoveFree={(j, x, y) => {
-                      // Task E.5: never onto another unit; when the spot is taken, go as far as is free, else slide along the free direction.
-                      const u = freeUnits[j]!
-                      const steps = Math.round(Math.hypot(x - u.xMm, y - u.yMm) / 10)
-                      const at = (k: number) => ({ xMm: snap(u.xMm + ((x - u.xMm) * k) / steps), yMm: snap(u.yMm + ((y - u.yMm) * k) / steps) })
-                      // A fast finger runs into another unit: stop at the last free 10 mm step on the way, so the counter ends up against it.
-                      const lastFree = () => { let [lo, hi] = [0, steps]; while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (canPlace(j, at(m))) lo = m; else hi = m - 1 } return lo > 0 ? at(lo) : undefined }
-                      const slide = () => [{ xMm: x, yMm: u.yMm }, { xMm: u.xMm, yMm: y }].find((c) => canPlace(j, c))
-                      const spot = canPlace(j, { xMm: x, yMm: y }) ? { xMm: x, yMm: y } : ((steps > 0 ? lastFree() : undefined) ?? slide())
-                      if (!spot) return
-                      form.setValue(`freeUnits.${j}.xMm`, spot.xMm, { shouldDirty: true })
-                      form.setValue(`freeUnits.${j}.yMm`, spot.yMm, { shouldDirty: true })
-                    }}
-                    onMoveWall={(i, j, wanted, magnet) => {
-                      const from = slideWallUnit(plan[i]!.lengthMm, plan[i]!.openings, wallUnits[i]!, j, wanted, magnet)
-                      if (from !== wallUnits[i]![j]!.fromLeftMm) form.setValue(`walls.${i}.units.${j}.fromLeftMm`, from, { shouldDirty: true })
-                    }}
-                    onTurnFree={(j, degrees) => {
-                      if (canPlace(j, { rotationDegrees: degrees })) form.setValue(`freeUnits.${j}.rotationDegrees`, degrees, { shouldDirty: true })
-                    }}
-                    onDragStart={(u) => { dragBefore.current = placeOf(u) }}
-                    onDragEnd={endUnitDrag}
+                    onRemove={(u) => moves.in3d.remove(unitPath(u))}
+                    onMoveFree={moves.moveFree}
+                    onMoveWall={moves.moveWall}
+                    onTurnFree={moves.turnFree}
+                    onDragStart={(u) => moves.start(unitPath(u))}
+                    onDragEnd={(u) => moves.end(unitPath(u))}
                     {...picture.plan}
                   />
                 }
                 shop={scene}
-                onDrag={groupDrag}
+                onDrag={{ ...groupDrag, onRemove: removeThing }}
+                unitMoves={{ ...moves.in3d, remove: (u) => { moves.in3d.remove(u); setPropUnit(null); setOpenItem(null) } }}
                 pickedUnit={tab === 'props' ? propUnit : null}
-                onPick={(u) => { setPropUnit(u); setTab('props') }} // task F.18: a tap on a unit in 3D opens its props
+                onPick={(u, thing) => { // task F.18: a tap on a unit in 3D opens its props; task F.28: on a prop, tray or base, that line
+                  setPropUnit(u)
+                  setTab('props')
+                  const item = thing && itemOf(thing)
+                  setOpenItem(item && { ...item, jump: Date.now() })
+                }}
                 library={library}
                 unitTypes={options.unitTypes}
                 eyeHeightMm={options.eyeHeightMm}
@@ -434,15 +481,13 @@ function DesignForm({ design, party, options, onChangeParty }: {
             }
           />
         </Tabs>
+        </div>
         <SaveBar
           compact
           dirty={dirty || !design}
           saving={form.formState.isSubmitting}
           saveLabel={design ? 'Save draft' : 'Save shop design'}
-          onCancel={() => {
-            form.reset()
-            void navigate(design ? `/site-designs/${design.id}` : '/site-designs')
-          }}
+          onCancel={() => void navigate(design ? `/site-designs/${design.id}` : '/site-designs')}
         />
       </form>
     </>

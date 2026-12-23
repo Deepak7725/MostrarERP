@@ -226,6 +226,7 @@ function QuotationForm({ quotation, party, options, onChangeParty }: {
       void navigate(`/quotations/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'quotation')
+      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
       const known = new Set(['showroomId', 'validTill', 'placeOfSupply', 'assignedToId', 'terms', 'notes'])
       const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
@@ -419,10 +420,7 @@ function QuotationForm({ quotation, party, options, onChangeParty }: {
           saving={form.formState.isSubmitting}
           saveLabel={quotation ? 'Save' : 'Save quotation'}
           summary={preview.data && lines.fields.length > 0 ? <>Total <strong>{formatINR(preview.data.totals.grandTotal)}</strong></> : undefined}
-          onCancel={() => {
-            form.reset()
-            void navigate(quotation ? `/quotations/${quotation.id}` : '/quotations')
-          }}
+          onCancel={() => void navigate(quotation ? `/quotations/${quotation.id}` : '/quotations')}
         />
       </form>
       {picking && (

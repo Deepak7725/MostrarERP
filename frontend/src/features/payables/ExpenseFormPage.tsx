@@ -85,6 +85,7 @@ function ExpenseForm({ expense, options }: { expense: Expense | null; options: E
       void navigate(`/expenses/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'expense')
+      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
       const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
         const field = formField(key)
@@ -144,10 +145,7 @@ function ExpenseForm({ expense, options }: { expense: Expense | null; options: E
           dirty={dirty || !expense}
           saving={form.formState.isSubmitting}
           saveLabel={expense ? 'Save' : 'Save expense'}
-          onCancel={() => {
-            form.reset()
-            void navigate(expense ? `/expenses/${expense.id}` : '/expenses')
-          }}
+          onCancel={() => void navigate(expense ? `/expenses/${expense.id}` : '/expenses')}
         />
       </form>
     </>

@@ -47,6 +47,19 @@
   background: var(--bg);
 }
 
+/* Task F.29: only the preview. Phones and upright tablets: between the page's heading and the Save bar. */
+.previewOnly {
+  --ws-preview: max(220px, calc(100dvh - var(--topbar-height) - 17rem));
+}
+
+.previewOnly .preview {
+  position: static;
+}
+
+.previewOnly .editor {
+  display: none;
+}
+
 /* A full-screen view inside the sticky preview: the preview's layer must rise above the top bar, or the bar hides the
    view's "Exit full screen" button (phones and tablets, 16 Dec 2026). */
 .preview:has([data-full]) {
@@ -55,9 +68,13 @@
 
 @media (min-width: 900px) {
   .workspace {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     gap: var(--space-5);
+  }
+
+  .previewOnly {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .editor {

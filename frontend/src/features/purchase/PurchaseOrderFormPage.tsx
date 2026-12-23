@@ -74,6 +74,7 @@ function PurchaseOrderForm({ po, options }: { po: PurchaseOrder | null; options:
       void navigate(`/purchase-orders/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'purchase order')
+      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
       const known = new Set(['supplierId', 'expectedDate', 'terms', 'notes'])
       const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
@@ -172,10 +173,7 @@ function PurchaseOrderForm({ po, options }: { po: PurchaseOrder | null; options:
           saving={form.formState.isSubmitting}
           saveLabel={po ? 'Save' : 'Save purchase order'}
           summary={preview.data ? <>Total <strong>{formatINR(preview.data.totals.grandTotal)}</strong></> : undefined}
-          onCancel={() => {
-            form.reset()
-            void navigate(po ? `/purchase-orders/${po.id}` : '/purchase-orders')
-          }}
+          onCancel={() => void navigate(po ? `/purchase-orders/${po.id}` : '/purchase-orders')}
         />
       </form>
     </>

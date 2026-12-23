@@ -13,6 +13,7 @@ import { hasOutline, isWallType, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESS
 import { evenRows, FIRST_ROW_MM, MAX_ROWS, ROW_GAP_MM } from './props/props'
 import { fromValues, unitFromValues, type Library, type SceneShop } from './scene/look'
 import { copyUnit, duplicateUnit } from './duplicateUnit'
+import { removeUnit } from './removeUnit'
 import { WithShopPreview, WithUnitPreview } from './scene/UnitPreviewBox'
 import { fillBlanks, newUnit, numeric, parseShelves, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
 import styles from './SiteDesigns.module.css'
@@ -102,7 +103,7 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
                       onClick={() => form.setValue(`freeUnits.${j}.rotationDegrees`, turn(Number(u?.rotationDegrees) || 0, TURN_STEP), { shouldDirty: true })} />
                     <Button variant="ghost" size="sm" icon={<Pencil />} aria-label={`Edit ${name}`} onClick={() => onEditing({ wall: -1, index: j })} />
                     <Button variant="ghost" size="sm" icon={<CopyPlus />} aria-label={`Duplicate ${name}`} onClick={() => duplicateUnit(form, toast, unitTypes, library.props, { wall: -1, index: j })} />
-                    <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={() => removeWithUndo(form, toast, 'freeUnits', j, name)} />
+                    <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={() => removeUnit(form, toast, { wall: -1, index: j })} />
                   </span>
                   <UnitProblems warnings={warnings.free[j] ?? []} hasError={!!err} />
                 </li>
@@ -218,7 +219,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
                 <span className={styles.wallActions}>
                   <Button variant="ghost" size="sm" icon={<Pencil />} aria-label={`Edit ${name}`} onClick={() => onEditing(j)} />
                   <Button variant="ghost" size="sm" icon={<CopyPlus />} aria-label={`Duplicate ${name}`} onClick={() => duplicateUnit(form, toast, unitTypes, library.props, { wall: i, index: j })} />
-                  <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={() => removeWithUndo(form, toast, `walls.${i}.units`, j, name)} />
+                  <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={() => removeUnit(form, toast, { wall: i, index: j })} />
                 </span>
                 <UnitProblems warnings={warnings[j] ?? []} hasError={!!form.formState.errors.walls?.[i]?.units?.[j]} />
               </li>
@@ -661,27 +662,6 @@ const shapeWalls = (walls: SiteDesignValues['walls']) =>
 function centreOf(walls: SiteDesignValues['walls']) {
   const points = tracePlan(walls.map((w) => ({ lengthMm: Number(w.lengthMm) || 0, cornerDegrees: Number(w.cornerDegrees) || 90 }))).points.slice(1)
   return { x: snap(points.reduce((s, p) => s + p.x, 0) / points.length), y: snap(points.reduce((s, p) => s + p.y, 0) / points.length) }
-}
-
-/** Removes a unit at once; the toast's Undo puts it back in its place (nothing is saved until the design is saved). */
-function removeWithUndo(form: UseFormReturn<SiteDesignValues>, toast: ReturnType<typeof useToast>, path: 'freeUnits' | `walls.${number}.units`, j: number, name: string) {
-  const p = path as 'freeUnits'
-  const before = form.getValues(p) ?? []
-  const removed = before[j]
-  if (!removed) return
-  form.setValue(p, before.filter((_, k) => k !== j), { shouldDirty: true })
-  toast({
-    tone: 'info',
-    title: `${name} removed`,
-    action: {
-      label: 'Undo',
-      onClick: () => {
-        const now = [...(form.getValues(p) ?? [])]
-        now.splice(j, 0, removed)
-        form.setValue(p, now, { shouldDirty: true })
-      },
-    },
-  })
 }
 
 /**

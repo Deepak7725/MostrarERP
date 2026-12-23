@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { CopyPlus, Pencil } from 'lucide-react'
+import { CopyPlus, Pencil, Trash2 } from 'lucide-react'
 import { Button, Notice } from '../../../shared/ui'
 import { along, floorPattern, mm, outward, tracePlan, type Point } from './plan'
 import { snap, turn, TURN_STEP } from './units'
@@ -46,7 +46,7 @@ export interface FloorPlanUnit {
  * dragging wall units along their wall (`onMoveWall`), a turn handle on the last touched free unit (`onTurnFree`, 15° steps),
  * a sizes readout while dragging and `onDragEnd` (for Undo). Task F.4: a tap on a unit shows Edit and Duplicate beside it.
  */
-export function FloorPlan({ walls, units = [], floor = {}, active = null, onMoveFree, onMoveWall, onTurnFree, onDragStart, onDragEnd, onOpenUnit, onDuplicate, preview = false, picture, picks, onPick, toolbar }: {
+export function FloorPlan({ walls, units = [], floor = {}, active = null, onMoveFree, onMoveWall, onTurnFree, onDragStart, onDragEnd, onOpenUnit, onDuplicate, onRemove, preview = false, picture, picks, onPick, toolbar }: {
   walls: FloorPlanWall[]
   units?: FloorPlanUnit[]
   /** Task D.19: the floor's border and centre inlay, drawn as thin outlines under the units. */
@@ -56,13 +56,15 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   onMoveFree?: (index: number, xMm: number, yMm: number) => void
   /** Task E.5: a wall unit dragged to `wantedMm` From left; `magnetMm` = a fingertip in mm at this zoom. */
   onMoveWall?: (wall: number, unit: number, wantedMm: number, magnetMm: number) => void
-  onTurnFree?: (index: number, degrees: number) => void
+  onTurnFree?: (index: number, degrees: number) => unknown
   onDragStart?: (unit: FloorPlanUnit) => void
   onDragEnd?: (unit: FloorPlanUnit) => void
   /** Task D.22: opens a unit's box (task F.4: from the Edit button beside a tapped unit). */
   onOpenUnit?: (unit: FloorPlanUnit) => void
   /** Task F.4: copies a unit beside it; returns the copy's key (it becomes the tapped unit), or null when there was no room. */
   onDuplicate?: (unit: FloorPlanUnit) => string | null
+  /** Task F.30: takes the unit away (the message offers Undo). */
+  onRemove?: (unit: FloorPlanUnit) => void
   /** Task E.4: a small picture (Start from a template): bigger labels so they read at that size, no "room closes" line. */
   preview?: boolean
   /** Task E.10: the plan picture, faint under everything (only when its Show switch is on). */
@@ -293,11 +295,12 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
         <div ref={actionBar} className={`${styles.unitBar} ${barAt.below ? styles.unitBarBelow : ''}`} style={{ left: barAt.left, top: barAt.top }} role="toolbar" aria-label={`${tapped.label || 'Unit'} actions`}>
           {onOpenUnit && <Button variant="secondary" icon={<Pencil />} onClick={() => onOpenUnit(tapped)}>Edit</Button>}
           {onDuplicate && <Button icon={<CopyPlus />} onClick={() => { const key = onDuplicate(tapped); if (key) setSelected(key) }}>Duplicate</Button>}
+          {onRemove && <Button icon={<Trash2 />} iconOnly aria-label={`Remove ${tapped.label || 'unit'}`} title="Remove" onClick={() => { setSelected(null); onRemove(tapped) }} />}
         </div>
       )}
       {toolbar}
       {!toolbar && (onMoveWall || onMoveFree) && !preview && (
-        <p className={styles.readout} aria-live="polite">{dragged?.readout?.() ?? 'Drag a unit to move it; tap it for Edit and Duplicate. A counter turns with its round handle.'}</p>
+        <p className={styles.readout} aria-live="polite">{dragged?.readout?.() ?? 'Drag a unit to move it; tap it to edit, duplicate or remove it. A counter turns with its round handle.'}</p>
       )}
       {walls.length >= 3 && !preview &&
         (plan.closes ? (

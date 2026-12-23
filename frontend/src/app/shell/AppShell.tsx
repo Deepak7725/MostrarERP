@@ -18,6 +18,12 @@ export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [seen, setSeen] = useState({ compact, drawerMode })
   const location = useLocation()
+  // Each address starts its page afresh, except a page that only moved to its own new address (task F.27: a new shop design
+  // after its first save), sent with `state: { samePage: true }`.
+  const [page, setPage] = useState({ pathname: location.pathname, key: location.key })
+  if (page.pathname !== location.pathname) {
+    setPage({ pathname: location.pathname, key: (location.state as { samePage?: boolean } | null)?.samePage ? page.key : location.key })
+  }
 
   // Crossing a breakpoint resets the sidebar to that size's default and closes the drawer
   // (adjusted during render, as React recommends, instead of in an effect).
@@ -50,7 +56,7 @@ export function AppShell() {
       <div className={styles.column}>
         <TopBar drawerMode={drawerMode} collapsed={collapsed} onToggleSidebar={toggle} />
         <main id="content" tabIndex={-1} className={styles.main}>
-          <div key={location.pathname} className={styles.page}>
+          <div key={page.key} className={styles.page}>
             <Outlet />
           </div>
         </main>

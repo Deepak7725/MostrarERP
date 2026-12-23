@@ -89,6 +89,7 @@
 
 .fill .body {
   min-height: 0;
+  padding-top: 0;
   overflow: auto;
 }
 
@@ -101,9 +102,18 @@
   min-height: 0;
 }
 
+/* Task F.29: every row above the drawing is height the drawing does not get. */
+.fillBody {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.fill .tabs {
+  gap: var(--space-2);
+}
+
 @media (max-width: 480px) {
   .fillBody {
-    padding: var(--space-3);
+    padding: var(--space-2) var(--space-3) var(--space-3);
   }
 }
 

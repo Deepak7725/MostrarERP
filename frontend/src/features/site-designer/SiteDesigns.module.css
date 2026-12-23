@@ -277,6 +277,55 @@
   flex: 1 1 16rem;
 }
 
+/* Task F.28: one base, tray group or prop row as one short line; a finger-high tap opens its boxes. */
+.itemLine {
+  gap: 0 var(--space-3);
+  padding: 0;
+  scroll-margin-top: calc(var(--topbar-height) + var(--ws-preview, 0px) + 4rem);
+}
+
+@media (min-width: 900px) {
+  .itemLine {
+    scroll-margin-top: var(--space-2);
+  }
+}
+
+.itemLine[data-open] {
+  gap: var(--space-2) var(--space-3);
+  padding-bottom: var(--space-3);
+}
+
+.itemHead {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.itemHead:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.itemHead > svg {
+  flex: none;
+}
+
+.itemHead[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+
 .swatch {
   flex: none;
   width: var(--space-3);

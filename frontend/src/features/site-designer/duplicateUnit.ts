@@ -11,7 +11,7 @@ import type { UnitRef } from './UnitsPanel'
 
 /** Task D.22: a copy of a unit (sizes, finishes, lights, props) as a new unit: no saved ids, its own code. */
 export const copyUnit = (u: UnitValues, code: string, place: Partial<UnitValues>): UnitValues =>
-  ({ ...structuredClone(u), id: null, code, placements: u.placements.map((p) => ({ ...structuredClone(p), id: null })), bases: u.bases.map((b) => ({ ...structuredClone(b), id: null })), ...place })
+  ({ ...structuredClone(u), id: null, code, placements: u.placements.map((p) => ({ ...structuredClone(p), id: null })), bases: u.bases.map((b) => ({ ...structuredClone(b), id: null })), trays: u.trays.map((t) => ({ ...structuredClone(t), id: null })), ...place })
 
 /**
  * Task F.4: the one Duplicate, used by the Units list and the 2D plan. A wall unit's copy goes right after it, else into the

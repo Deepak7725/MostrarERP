@@ -139,7 +139,7 @@ function InvoiceView({ inv, statusName }: { inv: Invoice; statusName: (key: stri
         }
       />
       <form onSubmit={form.handleSubmit(save)} noValidate>
-        <LeaveGuard when={dirty && !form.formState.isSubmitSuccessful} />
+        <LeaveGuard when={dirty} />
         <div className={styles.stack}>
           {problem && <Notice tone="bad">{problem}</Notice>}
           {inv.status === 'Draft' && (

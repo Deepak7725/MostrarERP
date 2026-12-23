@@ -116,6 +116,30 @@ export function placeFreeUnit(xMm: number, yMm: number, rotationDegrees: number)
   return { x: xMm * M, z: yMm * M, rotationY: -(rotationDegrees * Math.PI) / 180 }
 }
 
+/** Where the 3D view starts: from the front of the room (the far side from the first wall), above and a little to the side. */
+const HOME_DIRECTION = [0.19, 0.57, 0.8] as const
+
+/**
+ * Task F.29: the camera spot and target (metres) that show the whole room in a picture of this shape (`aspect` = width / height),
+ * however narrow. The corner nearest the camera counts at the floor only: its walls are cut low.
+ */
+export function roomView({ minX, minY, maxX, maxY }: { minX: number; minY: number; maxX: number; maxY: number }, heightMm: number, aspect: number, fovDegrees = 45) {
+  const [dx, dy, dz] = HOME_DIRECTION.map((v) => v / Math.hypot(...HOME_DIRECTION)) as [number, number, number]
+  const flat = Math.hypot(dx, dz)
+  const right = [dz / flat, 0, -dx / flat] as const
+  const up = [(-dx * dy) / flat, flat, (-dz * dy) / flat] as const
+  const [cx, cy, cz, h] = [((minX + maxX) / 2) * M, (heightMm / 3) * M, ((minY + maxY) / 2) * M, heightMm * M]
+  const tanUp = Math.tan((fovDegrees * Math.PI) / 360)
+  const corners = [[minX, minY, h], [maxX, minY, h], [minX, maxY, h], [minX, minY, 0], [maxX, minY, 0], [minX, maxY, 0], [maxX, maxY, 0]] as const
+  const far = Math.max(2, ...corners.map(([x, y, high]) => {
+    const [px, py, pz] = [x * M - cx, high - cy, y * M - cz]
+    const across = Math.abs(px * right[0] + pz * right[2]) / (tanUp * aspect)
+    const above = Math.abs(px * up[0] + py * up[1] + pz * up[2]) / tanUp
+    return px * dx + py * dy + pz * dz + Math.max(across, above)
+  })) * 1.06
+  return { position: [cx + dx * far, cy + dy * far, cz + dz * far] as const, target: [cx, cy, cz] as const }
+}
+
 /** What each box of a unit is painted with: "back" is the back panel (where a backdrop picture goes), "deck" the lining on top of the base. */
 export type UnitPart = 'cabinet' | 'back' | 'deck' | 'shelf' | 'glass' | 'board' | 'pillar' | 'light' | 'drawer' | 'handle' | 'gap'
 

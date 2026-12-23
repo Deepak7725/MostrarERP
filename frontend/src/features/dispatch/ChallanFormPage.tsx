@@ -98,6 +98,7 @@ function ChallanForm({ challan, options }: { challan: Challan | null; options: D
       void navigate(`/dispatch/challans/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'challan')
+      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
       const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
         const field = formField(key)
@@ -215,10 +216,7 @@ function ChallanForm({ challan, options }: { challan: Challan | null; options: D
           dirty={dirty || !challan}
           saving={form.formState.isSubmitting}
           saveLabel={challan ? 'Save' : 'Make challan'}
-          onCancel={() => {
-            form.reset()
-            void navigate(challan ? `/dispatch/challans/${challan.id}` : `/orders/${options.orderId}`)
-          }}
+          onCancel={() => void navigate(challan ? `/dispatch/challans/${challan.id}` : `/orders/${options.orderId}`)}
         />
       </form>
     </>

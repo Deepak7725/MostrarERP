@@ -64,7 +64,8 @@ Click the **round initials** at the top right. The menu shows your name, your ro
 **Good to know**
 - While you work, the app quietly renews your sign-in in the background, so you are not interrupted.
 - **Changing your password signs you out on your other devices** (for example, your phone). The device you changed it on stays signed in.
-- If your session ends while the app is open (you signed out on another device, changed your password, or 30 days passed), the app says **"Your session has ended"** and shows the sign-in page. After you sign in, it takes you back to the page you were on.
+- If your session ends while you have **unsaved changes** on a form, the app does not throw them away: a box asks for your password (**Sign in again to keep your work**), and then you carry on where you were. **Sign out** with unsaved changes asks first.
+- If your session ends while the app is open and nothing is unsaved (you signed out on another device, changed your password, or 30 days passed), the app says **"Your session has ended"** and shows the sign-in page. After you sign in, it takes you back to the page you were on.
 - If you open a page link (for example from a message) while signed out, the app asks you to sign in first and then opens that page.
 
 ---
@@ -1132,7 +1133,12 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 **The plan**
 - The first wall starts at the black dot and runs to the right; the room is drawn going round clockwise. Wall names are in gold, lengths in mm, openings as gold marks, with a scale bar.
 - If the last wall does not end where the first one starts, the plan says **"The room does not close"** with the gap in mm and draws it as a red dashed line. Tape measurements are never exact, so a gap of up to **50 mm** still counts as closed. It is only a warning: you can save and fix it later.
-- **Save draft** keeps everything and **leaves the editor open** on the same tab, so you can carry on. A new design moves to its own edit page after the first save. To see the design page, click **Cancel** (nothing is lost once saved). You can come back from the office and continue.
+- **Save draft** keeps everything and **leaves the editor open** on the same tab, with the 3D view where it was, so you can carry on. A new design moves to its own edit page after the first save. To see the design page, click **Cancel** (nothing is lost once saved). You can come back from the office and continue.
+- **Your work is not lost before you save.** Every change is also kept on this device within a second. If the page closes (flat battery, a wrong tap, no internet), open the same design again on the **same device**: **Unsaved changes found** shows when you made them. **Bring back** restores them, **Throw away** opens the saved design. If someone saved the design in between, the box warns you. The copy is yours alone and goes away once you save.
+- **No internet?** Save says *Not saved. Your changes are still here*. Keep the page open and save again when you are connected.
+
+![Unsaved changes found: Bring back or Throw away](images/design-unsaved-found.jpg)
+
 
 ![A shop design](images/site-designs-3-design-page.jpg)
 
@@ -1199,6 +1205,7 @@ Every other type is **switched off**: it is hidden from the buttons and the unit
 - **Turn a counter:** tap it, then drag the round **gold handle** beside it. It turns 15° at a time (type the **Angle** for any other angle).
 - **Under the plan** you see the sizes while you drag: for a wall unit the distance from the left end of the wall and the free space on each side; for a counter X, Y, the angle and the gap to the nearest unit or wall (handy for walking space).
 - **Undo:** each move or turn shows a message with **Undo**, which puts the unit back. The 3D view follows the move straight away. Nothing is saved until **Save draft**.
+- **Tap a unit** on the plan for its buttons: **Edit**, **Duplicate** and the **bin** (Remove, with **Undo**). The same can be done in 3D: see *Moving, turning, copying and removing a unit in 3D*.
 - **On a tablet or phone:** press **one finger** on the unit (or base, prop or gold handle) and drag. The page does not scroll while that finger moves. To scroll or zoom the page, start the finger on an empty part of the plan or outside it. Bases and props on the **Elevation** drag the same way.
 
 ![Dragging a wall unit: the sizes under the plan](images/site-designs-52-drag-wall-unit.jpg)
@@ -1419,7 +1426,12 @@ Beside the editor, and on the design page, one card switches between **2D plan**
 
 ![The shop in 3D](images/site-designs-7-3d.jpg)
 
+**A bigger picture while you edit:** the picture and the boxes share the screen equally. Tap **Hide the boxes** (the button beside Full screen) to give the picture the whole width; **Show the boxes** brings them back. If something is wrong when you save, the boxes come back by themselves.
+
+![The boxes hidden: the picture takes the whole width](images/design-3d-big-picture.jpg)
+
 - The 3D shop is built from your numbers: floor, walls with the doors, entrance and windows cut out, pillars, every unit with its base, back panel and backdrop, shelves, glass, the pillars between units, and the boards. Change a unit's width and the 3D changes at once.
+- The first view shows the **whole room**; the house button brings it back. Units and props throw **soft shadows**, in the editor, in Walk, on snapshots and on the customer's link.
 - It is a **dollhouse view**: there is no ceiling, and the walls between you and the room are cut down low so you can see inside.
 - **Turn**: drag with one finger (or the mouse). **Zoom**: pinch with two fingers, or the mouse wheel. **Move sideways**: drag with two fingers (or the right mouse button). The buttons in the corner do the same: turn left, turn right, zoom in, zoom out, and the house button goes back to the starting view.
 - Glass follows the unit type (Design library → Unit types → **Glass in 3D**): wall showcases and niches have glass in front, counters and islands a glass box on top, towers glass all round. Glass is drawn only where the unit's glass height is above 0.
@@ -1434,11 +1446,14 @@ Open **Edit design** and the **Props** tab (beside *Units*). Props are what Most
 
 ![The Props tab](images/site-designs-11-props.jpg)
 
-- **Tap a unit in 3D** (the 3D view beside the editor): a quick tap on a showcase or counter opens the **Props** tab with that unit picked, and draws a **gold box** round it. Tap **Look at this unit** (the last button under the 3D view) to turn and zoom to it: a wall unit from its front, a counter from the side you are looking from. Dragging still turns the camera, and dragging a tray or prop still moves it; only a tap picks.
+- **Tap a unit in 3D** (the 3D view beside the editor): a quick tap on a showcase or counter opens the **Props** tab with that unit picked, and draws a **box** round it. Tap **Look at this unit** (the last button under the 3D view) to turn and zoom to it: a wall unit from its front, a counter from the side you are looking from. Dragging still turns the camera, and dragging a tray or prop still moves it; only a tap picks.
 
   ![A tap on W15 in 3D picks it on the Props tab, outlined in gold](images/props-tap-unit-3d.jpg)
 
   ![Look at this unit on a phone (dark): counter C5 framed](images/props-look-at-unit-phone.jpg)
+- **One short line for each base, tray group and row of props.** Tap a line to open its boxes; tap it again (or another line) to close it. The **bin** is always at the end of the line. Tap a prop, tray or base in the **3D** view and its line opens by itself.
+
+  ![The Props tab with short lines](images/props-short-lines.jpg)
 - Pick the **Unit** at the top (or tap it in 3D, above). Its **levels** are listed from the bottom: the **Deck** (the top of the base), each **Shelf** and each **Board**, with the space each one has (width × depth and the height free above it).
 - **Fill a level**: tap **Choose a prop…**, pick a prop, check the count, tap **Fill**. The list window shows a small photo and the size of each prop. The props that **fit the level's height** come first, grouped by prop type (Necklace, Earring, Ring…); the ones **too tall** for the level come last, greyed, with their height (*401 mm high · room for 392 mm*), and cannot be picked.
 
@@ -1577,6 +1592,22 @@ You can also move props, trays and bases straight in the editor's **3D** view (t
 ![Only the sub-base being dragged along the top of its base](images/design-3d-move-sub-base.jpg)
 
 ![A base dragged on a phone (dark mode)](images/design-3d-move-base-phone.jpg)
+
+**Moving, turning, copying and removing a unit in 3D**
+
+1. **Tap the unit** (a counter, showcase or niche; tap its cabinet, not a prop). A **yellow box** shows round it, with its name and buttons at the top left.
+2. **Drag it.** A counter slides over the floor and stops at other units and at the walls. A wall unit slides along its wall and is pulled to the wall's end, a door or the next unit when it comes close. Everything in the unit goes with it.
+3. **Turn** (counters only): the two round arrows turn it 15° at a time. When there is no room, a message says so.
+4. **Duplicate** puts a copy beside it, already chosen, so you can drag it to its place. **Remove** takes the unit away.
+
+- Each move, turn, copy or removal shows a message with **Undo**.
+- Only the unit with the yellow box moves. Dragging anywhere else still turns the camera, so nothing moves by accident.
+- To pick a prop, tray or base of that unit, just tap it. Tap the floor to let go of the unit.
+- On a phone the buttons show only their pictures.
+
+![A counter chosen in 3D, with its buttons](images/design-3d-unit-chosen.jpg)
+
+![The same on a phone](images/design-3d-unit-chosen-phone.jpg)
 
 **Removing a prop, trays or a base in 3D**
 

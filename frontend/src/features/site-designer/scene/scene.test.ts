@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ExtrudeGeometry, Path, Shape, Vector2 } from 'three'
-import { archOf, archPaths, cornerReach, hasArea, hexHalfWidthAt, hexInner, hexPoints, holeOf, holesOf, nicheCells, outlineSlabs, panelGrid, placeFreeUnit, placeWallUnit, railHeights, savedShape, slopeOf, unitLight, unitParts, unitSpot, wallPieces } from './geometry'
+import { ExtrudeGeometry, Path, PerspectiveCamera, Shape, Vector2, Vector3 } from 'three'
+import { archOf, archPaths, cornerReach, hasArea, hexHalfWidthAt, hexInner, hexPoints, holeOf, holesOf, nicheCells, outlineSlabs, panelGrid, placeFreeUnit, placeWallUnit, railHeights, roomView, savedShape, slopeOf, unitLight, unitParts, unitSpot, wallPieces } from './geometry'
 import { arrange, levelsOf } from '../props/props'
 import { dimensionChain } from './elevation'
 import { fromValues, makeLook, unitFromType, type Library } from './look'
@@ -335,5 +335,22 @@ describe('niche panels and Dikko rails (task E.6, same cases as DesignLayoutTest
     expect(railHeights(dikko, 'Box')).toEqual([])
     expect(railHeights({ ...dikko, railGapMm: 0 }, 'Front')).toEqual([])
     expect(railHeights({ ...dikko, nichesAcross: 2 }, 'Front')).toEqual([])
+  })
+})
+
+describe('roomView (task F.29)', () => {
+  const M_ROOMS = [{ minX: 0, minY: 0, maxX: 5000, maxY: 4000 }, { minX: -200, minY: -900, maxX: 17000, maxY: 5200 }]
+  it.each([0.5, 1, 1.6, 2.6])('shows every corner of the room at picture shape %d', (aspect) => {
+    for (const room of M_ROOMS) {
+      const { position, target } = roomView(room, 3000, aspect)
+      const camera = new PerspectiveCamera(45, aspect, 0.05, 500)
+      camera.position.set(...position)
+      camera.lookAt(new Vector3(...target))
+      camera.updateMatrixWorld()
+      const reach = [[room.minX, room.minY, 3], [room.maxX, room.minY, 3], [room.minX, room.maxY, 3], [room.maxX, room.maxY, 0], [room.minX, room.maxY, 0]]
+        .flatMap(([x, y, h]) => { const p = new Vector3(x! / 1000, h, y! / 1000).project(camera); return [Math.abs(p.x), Math.abs(p.y)] })
+      expect(Math.max(...reach)).toBeLessThanOrEqual(1)
+      expect(Math.max(...reach)).toBeGreaterThan(0.8) // and not from far away
+    }
   })
 })

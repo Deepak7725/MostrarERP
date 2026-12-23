@@ -83,6 +83,7 @@ function GoodsReceiptForm({ grn, options, poId, start }: {
       void navigate(`/goods-receipts/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'goods receipt')
+      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
       const known = new Set(['supplierId', 'purchaseOrderId', 'grnDate', 'supplierInvoiceNo', 'supplierInvoiceDate', 'notes'])
       const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
@@ -211,10 +212,7 @@ function GoodsReceiptForm({ grn, options, poId, start }: {
           dirty={dirty || !grn}
           saving={form.formState.isSubmitting}
           saveLabel={grn ? 'Save' : 'Save receipt'}
-          onCancel={() => {
-            form.reset()
-            void navigate(grn ? `/goods-receipts/${grn.id}` : '/goods-receipts')
-          }}
+          onCancel={() => void navigate(grn ? `/goods-receipts/${grn.id}` : '/goods-receipts')}
         />
       </form>
     </>

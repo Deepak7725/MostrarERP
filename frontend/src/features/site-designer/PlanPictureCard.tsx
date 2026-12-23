@@ -213,6 +213,8 @@ export function usePlanPicture({ form, design, wall1Mm, wallCount, room, replace
     marking: mode !== null,
     /** A new picture to upload after the design is saved. */
     pendingBlob: place ? (pending?.blob ?? null) : null,
+    /** Task F.27: the editor stays open after Save, so the uploaded picture is no longer waiting. */
+    uploaded: () => setPending(null),
   }
 }
 

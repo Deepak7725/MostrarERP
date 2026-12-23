@@ -61,6 +61,7 @@ function MaterialForm({ material, options }: { material: Material | null; option
       void navigate(`/materials/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'material')
+      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
       for (const [key, text] of Object.entries(fields)) form.setError(key as keyof MaterialValues, { message: text })
       setProblem(message)
     }
@@ -162,10 +163,7 @@ function MaterialForm({ material, options }: { material: Material | null; option
           dirty={dirty}
           saving={form.formState.isSubmitting}
           saveLabel={material ? 'Save' : 'Add material'}
-          onCancel={() => {
-            form.reset()
-            void navigate(material ? `/materials/${material.id}` : '/materials')
-          }}
+          onCancel={() => void navigate(material ? `/materials/${material.id}` : '/materials')}
         />
       </form>
     </>

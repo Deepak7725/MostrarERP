@@ -1,10 +1,11 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { Link, useMatches, useNavigate } from 'react-router'
 import { DropdownMenu } from 'radix-ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { Building, ChevronRight, KeyRound, LogOut, Menu, PanelLeft, PanelLeftClose } from 'lucide-react'
-import { Button, ThemeToggle } from '../../shared/ui'
+import { Button, Dialog, ThemeToggle } from '../../shared/ui'
 import { cx } from '../../shared/lib/cx'
+import { hasUnsavedWork, letUnsavedWorkGo } from '../../shared/lib/unsavedWork'
 import { useApiHealth } from '../../shared/hooks/useApiHealth'
 import { initials, roleLabel, SESSION_KEY, signOut } from '../../features/auth/authApi'
 import { useSession } from '../../features/auth/useSession'
@@ -41,12 +42,14 @@ export function TopBar({
   const handle = matches[matches.length - 1]?.handle as RouteHandle | undefined
   const crumbs = handle?.crumbs ?? []
 
+  const [askLeave, setAskLeave] = useState(false) // task F.27: unsaved changes on the page
   const leave = async () => {
     try {
       await signOut()
     } catch {
       // Signed out on this device anyway: the cookies are cleared or already gone.
     }
+    letUnsavedWorkGo()
     queryClient.clear()
     queryClient.setQueryData(SESSION_KEY, null)
     navigate('/login', { replace: true })
@@ -111,7 +114,7 @@ export function TopBar({
                 <KeyRound size={16} aria-hidden="true" />
                 Change password
               </DropdownMenu.Item>
-              <DropdownMenu.Item className={styles.menuItem} onSelect={() => void leave()}>
+              <DropdownMenu.Item className={styles.menuItem} onSelect={() => (hasUnsavedWork() ? setAskLeave(true) : void leave())}>
                 <LogOut size={16} aria-hidden="true" />
                 Sign out
               </DropdownMenu.Item>
@@ -119,6 +122,10 @@ export function TopBar({
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </div>
+      {askLeave && (
+        <Dialog open onOpenChange={setAskLeave} title="Sign out without saving?" description="Your changes on this page will be lost."
+          footer={<><Button variant="ghost" onClick={() => setAskLeave(false)}>Stay on this page</Button><Button variant="danger" onClick={() => void leave()}>Sign out without saving</Button></>} />
+      )}
     </header>
   )
 }

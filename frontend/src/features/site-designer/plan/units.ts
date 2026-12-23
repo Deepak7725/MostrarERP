@@ -329,11 +329,14 @@ export function planUnits(walls: (Omit<ShapeWall, 'units'> & { units: PlanUnit[]
     ...walls.flatMap((w, i) => w.units.map((u, k) => ({ unit: u as Rise, parts: [layout.wall[i]![k]!] }))),
     ...placed.flatMap((u, k) => (k === j ? [] : [{ unit: u as Rise, parts: freeUnitParts(u) }])),
   ]
-  /** Task E.5: true when free unit `j` may go to `change` (no overlap; one that already overlaps may move anywhere). */
+  /** Task E.5: true when free unit `j` may go to `change` (no overlap, not through a wall; one that already overlaps may move anywhere). */
   const canPlace = (j: number, change: Partial<FreeShape>) => {
     if (layout.freeWarnings[j]!.includes('Overlaps another unit.')) return true
     const u = { ...placed[j]!, ...change }
     const parts = freeUnitParts(u)
+    // Task F.30: nor through a wall, so a drag past it stops against the wall instead of jumping back on release.
+    const through = (list: Point[][]) => walls.some((_, i) => list.some((p) => shapesOverlap(p, [plan.points[i]!, plan.points[i + 1]!])))
+    if (through(parts) && !through(freeUnitParts(placed[j]!))) return false
     return !others(j).some((o) => heightsOverlap(u, o.unit) && o.parts.some((p) => parts.some((q) => shapesOverlap(p, q))))
   }
   const freeReadout = (u: PlanUnit, j: number) => {

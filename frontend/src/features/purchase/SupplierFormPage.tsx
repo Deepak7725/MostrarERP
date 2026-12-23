@@ -49,6 +49,7 @@ function SupplierForm({ supplier }: { supplier: Supplier | null }) {
       void navigate(`/suppliers/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'supplier')
+      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
       for (const [key, text] of Object.entries(fields)) form.setError(key as keyof SupplierValues, { message: text })
       setProblem(message)
     }
@@ -120,10 +121,7 @@ function SupplierForm({ supplier }: { supplier: Supplier | null }) {
           dirty={dirty || !supplier}
           saving={form.formState.isSubmitting}
           saveLabel={supplier ? 'Save' : 'Add supplier'}
-          onCancel={() => {
-            form.reset()
-            void navigate(supplier ? `/suppliers/${supplier.id}` : '/suppliers')
-          }}
+          onCancel={() => void navigate(supplier ? `/suppliers/${supplier.id}` : '/suppliers')}
         />
       </form>
     </>

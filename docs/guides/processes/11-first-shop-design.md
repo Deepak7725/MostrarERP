@@ -257,7 +257,8 @@ Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Pr
 | I pressed a base in 3D but a prop or tray on it moved | A prop or tray close to your finger wins. Tap **Undo**, zoom in with **+**, and press an empty part of the base. |
 | A base stops and will not go further in 3D | It has reached the next base, a tray, a prop or the end of the deck. Move that first. To swap two bases, type **From left** on the Props tab. |
 | The 3D looks plain grey | Pick a **Theme** on the **Shop** tab. |
-| You closed the page without saving | Only what you saved with **Save draft** is kept. Save often. |
+| You closed the page without saving | Open the design again on the **same device**. **Unsaved changes found** shows: tap **Bring back**. (Work on another device is not there: **Save draft** often.) |
+| A counter or showcase stands in the wrong place in 3D | **Tap it** (yellow box), then drag it. The buttons at the top left turn, duplicate or remove it. |
 | You removed something by mistake | Click **Undo** in the message at the bottom (it shows for 6 seconds). |
 
 More detail: Process 3 (Site design) and the User manual, chapter 18.
