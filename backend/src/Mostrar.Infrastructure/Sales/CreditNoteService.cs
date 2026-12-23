@@ -121,6 +121,7 @@ internal sealed class CreditNoteService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginAsync(db, db.Invoices.Where(i => i.Id == request.InvoiceId).Select(i => i.CustomerId), cancellationToken).ConfigureAwait(false);
         var invoice = await db.Invoices.WithinScope(me, Permissions.CreditNotes).SingleOrDefaultAsync(i => i.Id == request.InvoiceId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That invoice was not found.");
         if (!invoice.IsLive)
@@ -172,27 +173,24 @@ internal sealed class CreditNoteService(
         var totals = GstCalculator.Calculate(invoice.SellerStateCode, invoice.PlaceOfSupply,
             wanted.Select(w => new GstLineInput(w.Quantity, w.Row.Order.Rate, w.Row.Order.DiscountPercent, w.Row.Line.GstPercent)), [], roundOff);
         var note = DomainRules.Apply(() => new CreditNote(invoice, request.NoteDate, request.Reason!.Trim(), totals));
-        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+        var number = await numbering.NextAsync(DocumentType.CreditNote, invoice.BranchId, cancellationToken).ConfigureAwait(false);
+        DomainRules.Apply(() => note.Issue(number, invoice));
+        db.CreditNotes.Add(note);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        for (var i = 0; i < wanted.Count; i++)
         {
-            var number = await numbering.NextAsync(DocumentType.CreditNote, invoice.BranchId, cancellationToken).ConfigureAwait(false);
-            DomainRules.Apply(() => note.Issue(number, invoice));
-            db.CreditNotes.Add(note);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            for (var i = 0; i < wanted.Count; i++)
-            {
-                var (row, quantity) = wanted[i];
-                var amounts = totals.Lines[i];
-                db.CreditNoteLines.Add(DomainRules.Apply(() => new CreditNoteLine(note.Id, row.Line.Id, i, quantity, row.Line.HsnCode, amounts)));
-            }
-
-            var credit = note.GrandTotal - note.Applied;
-            activity.Add(CreditNote.RecordKey, note.Id, ActivityKind.Note, $"Issued against invoice {invoice.Number} ({note.Reason}).");
-            activity.Add(Invoice.RecordKey, invoice.Id, ActivityKind.Note, $"Credit note {number} of ₹{Money(note.GrandTotal)} ({note.Reason})."
-                + (credit > 0 ? $" ₹{Money(credit)} kept as customer credit." : string.Empty));
-            await OrderProgress.FollowAsync(db, activity, invoice.SalesOrderId, "money", cancellationToken).ConfigureAwait(false);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+            var (row, quantity) = wanted[i];
+            var amounts = totals.Lines[i];
+            db.CreditNoteLines.Add(DomainRules.Apply(() => new CreditNoteLine(note.Id, row.Line.Id, i, quantity, row.Line.HsnCode, amounts)));
         }
+
+        var credit = note.GrandTotal - note.Applied;
+        activity.Add(CreditNote.RecordKey, note.Id, ActivityKind.Note, $"Issued against invoice {invoice.Number} ({note.Reason}).");
+        activity.Add(Invoice.RecordKey, invoice.Id, ActivityKind.Note, $"Credit note {number} of ₹{Money(note.GrandTotal)} ({note.Reason})."
+            + (credit > 0 ? $" ₹{Money(credit)} kept as customer credit." : string.Empty));
+        await OrderProgress.FollowAsync(db, activity, invoice.SalesOrderId, "money", cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         return await GetAsync(note.Id, cancellationToken).ConfigureAwait(false);
     }
@@ -201,6 +199,7 @@ internal sealed class CreditNoteService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginAsync(db, db.CreditNotes.Where(n => n.Id == id).Select(n => n.CustomerId), cancellationToken).ConfigureAwait(false);
         var note = await Visible(me).SingleOrDefaultAsync(n => n.Id == id, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That credit note was not found.");
         Concurrency.Expect(db, note, request.Version);
@@ -228,6 +227,7 @@ internal sealed class CreditNoteService(
         activity.Add(Invoice.RecordKey, note.InvoiceId, ActivityKind.Note, $"Credit note {note.Number} cancelled ({reason}).");
         await OrderProgress.FollowAsync(db, activity, invoices.Values.Select(i => i.SalesOrderId), "money", cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 

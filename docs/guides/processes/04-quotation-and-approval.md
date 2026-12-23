@@ -110,5 +110,6 @@ On a phone the quotation shows as cards with the same buttons:
 | Editing a sent quotation by making a new one | Use **Revise**, so the versions stay linked |
 | Sending the PDF before the Owner approved the discount | Not possible: wait for approval |
 | Forgetting the transport charge | Add it as a charge, with its GST |
+| You closed the page without saving | Open the quotation again on the **same device** and click **Bring back** |
 
 More detail: User manual, chapter 16 (Quotations).

@@ -113,6 +113,8 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   const [held, setHeld] = useState<GroupHit | null>(null) // what is being dragged now, outlined (task F.22)
   const [tappedHit, setTapped] = useState<Choice | null>(null) // what the buttons act on: a prop, tray, base or unit tapped (task F.25), or a unit picked in a list (task F.41)
   const [listed, setListed] = useState(unitMoves?.listed) // only a pick made while this picture is open chooses
+  const pick = unitMoves?.pick
+  const [seen, setSeen] = useState({ picked, pick })
   const pressed = useRef<GroupHit | null>(null) // what the last press could grab, a finger just beside it too
   const look = useMemo(() => makeLook(library, shop.themeId), [library, shop.themeId])
   const plan = useMemo(() => tracePlan(shop.walls), [shop.walls])
@@ -167,7 +169,10 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   }
   // Task F.41: the page owns which unit is picked; a choice on another unit, or on a row that may be another one now, is dropped for good.
   const newlyListed = unitMoves?.listed !== listed
-  const tapped = keptChoice(newlyListed && picked ? { unit: picked, rotationY: 0, listed: true } : tappedHit, picked, pickedAt?.unit)
+  // The same pick at another place in the lists (a unit before it came or went): the choice goes along.
+  const here = picked && picked !== seen.picked && pick === seen.pick && tappedHit?.unit === seen.picked ? { ...tappedHit!, unit: picked } : tappedHit
+  if (picked !== seen.picked || pick !== seen.pick) setSeen({ picked, pick })
+  const tapped = keptChoice(newlyListed && picked ? { unit: picked, rotationY: 0, listed: true } : here, picked, pickedAt?.unit)
   if (newlyListed) setListed(unitMoves?.listed)
   if (tapped !== tappedHit) setTapped(tapped)
   // Task F.25: what Remove takes: the tray group, the base, the prop tapped or its row; gone when that is (removed on the Props tab, say).
@@ -315,7 +320,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
         </div>
       )}
       {shots && <div ref={veil} className={styles.veil} />}
-      {walking ? !touring && <WalkPad inputRef={walk.inputRef} /> : <div className={styles.controls}>
+      {walking ? !touring && <WalkPad inputRef={walk.inputRef} /> : <div className={styles.controls} data-camera-buttons>
         <Button size="sm" variant="secondary" iconOnly icon={<RotateCcw />} aria-label="Turn left" onClick={() => void controls.current?.rotate(-TURN, 0, true)} />
         <Button size="sm" variant="secondary" iconOnly icon={<RotateCw />} aria-label="Turn right" onClick={() => void controls.current?.rotate(TURN, 0, true)} />
         <Button size="sm" variant="secondary" iconOnly icon={<ZoomIn />} aria-label="Zoom in" onClick={() => void controls.current?.dolly(span * 0.15, true)} />

@@ -223,6 +223,7 @@ internal sealed class ReceiptService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginAsync(db, db.SalesOrders.Where(o => o.Id == request.OrderId).Select(o => o.CustomerId), cancellationToken).ConfigureAwait(false);
         var order = await db.SalesOrders.WithinScope(me, Permissions.Orders).SingleOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That order was not found.");
         if (order.Status is SalesOrderStatus.Cancelled or SalesOrderStatus.Closed)
@@ -239,20 +240,17 @@ internal sealed class ReceiptService(
         }
 
         var receipt = DomainRules.Apply(() => new Receipt(order, request.ReceiptDate, request.PaymentModeId, request.Reference, request.BankAccountId, request.Amount));
-        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+        db.Receipts.Add(receipt);
+        receipt.SetNumber(await numbering.NextAsync(DocumentType.Receipt, order.BranchId, cancellationToken).ConfigureAwait(false));
+        activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Receipt {receipt.Number}: ₹{Money(receipt.Amount)} received by {mode}.");
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        if (await SetAgainstRaisedInvoicesAsync(receipt, mode, cancellationToken).ConfigureAwait(false))
         {
-            db.Receipts.Add(receipt);
-            receipt.SetNumber(await numbering.NextAsync(DocumentType.Receipt, order.BranchId, cancellationToken).ConfigureAwait(false));
-            activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Receipt {receipt.Number}: ₹{Money(receipt.Amount)} received by {mode}.");
+            await OrderProgress.FollowAsync(db, activity, order.Id, "money", cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            if (await SetAgainstRaisedInvoicesAsync(receipt, mode, cancellationToken).ConfigureAwait(false))
-            {
-                await OrderProgress.FollowAsync(db, activity, order.Id, "money", cancellationToken).ConfigureAwait(false);
-                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            }
-
-            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
+
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         return await GetAsync(receipt.Id, cancellationToken).ConfigureAwait(false);
     }
@@ -261,6 +259,7 @@ internal sealed class ReceiptService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginAsync(db, db.Customers.Where(c => c.Id == request.CustomerId).Select(c => c.Id), cancellationToken).ConfigureAwait(false);
         var customer = await db.Customers.AsNoTracking().Where(c => c.Id == request.CustomerId).Select(c => new { c.Id, c.AssignedToId })
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That customer was not found.");
@@ -308,28 +307,25 @@ internal sealed class ReceiptService(
         var receipt = DomainRules.Apply(() => new Receipt(branchId, customer.Id, customer.AssignedToId, request.ReceiptDate, request.PaymentModeId, request.Reference,
             request.BankAccountId, request.Amount));
         var names = await InvoiceService.StatusNamesAsync(db, cancellationToken).ConfigureAwait(false);
-        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+        db.Receipts.Add(receipt);
+        receipt.SetNumber(await numbering.NextAsync(DocumentType.Receipt, branchId, cancellationToken).ConfigureAwait(false));
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var (a, _) in wanted)
         {
-            db.Receipts.Add(receipt);
-            receipt.SetNumber(await numbering.NextAsync(DocumentType.Receipt, branchId, cancellationToken).ConfigureAwait(false));
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            foreach (var (a, _) in wanted)
-            {
-                var invoice = invoices[a.InvoiceId];
-                var from = invoice.Status;
-                db.InvoicePayments.Add(new InvoicePayment(invoice.Id, receipt.Id, null, a.Amount));
-                DomainRules.Apply(() => invoice.AddPaid(a.Amount));
-                activity.Add(Invoice.RecordKey, invoice.Id, ActivityKind.Note, $"Receipt {receipt.Number}: ₹{Money(a.Amount)} received by {mode}."
-                    + (from != invoice.Status ? $" {names[from.ToString()]} → {names[invoice.Status.ToString()]}." : string.Empty));
-            }
-
-            var credit = request.Amount - allocated;
-            activity.Add(Customer.RecordKey, customer.Id, ActivityKind.Note, $"Receipt {receipt.Number}: ₹{Money(receipt.Amount)} received by {mode}."
-                + (credit > 0 ? $" ₹{Money(credit)} kept as customer credit." : string.Empty));
-            await OrderProgress.FollowAsync(db, activity, wanted.Select(w => invoices[w.a.InvoiceId].SalesOrderId), "money", cancellationToken).ConfigureAwait(false);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+            var invoice = invoices[a.InvoiceId];
+            var from = invoice.Status;
+            db.InvoicePayments.Add(new InvoicePayment(invoice.Id, receipt.Id, null, a.Amount));
+            DomainRules.Apply(() => invoice.AddPaid(a.Amount));
+            activity.Add(Invoice.RecordKey, invoice.Id, ActivityKind.Note, $"Receipt {receipt.Number}: ₹{Money(a.Amount)} received by {mode}."
+                + (from != invoice.Status ? $" {names[from.ToString()]} → {names[invoice.Status.ToString()]}." : string.Empty));
         }
+
+        var credit = request.Amount - allocated;
+        activity.Add(Customer.RecordKey, customer.Id, ActivityKind.Note, $"Receipt {receipt.Number}: ₹{Money(receipt.Amount)} received by {mode}."
+            + (credit > 0 ? $" ₹{Money(credit)} kept as customer credit." : string.Empty));
+        await OrderProgress.FollowAsync(db, activity, wanted.Select(w => invoices[w.a.InvoiceId].SalesOrderId), "money", cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         return await GetAsync(receipt.Id, cancellationToken).ConfigureAwait(false);
     }
@@ -392,6 +388,7 @@ internal sealed class ReceiptService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginAsync(db, db.Receipts.Where(r => r.Id == id).Select(r => r.CustomerId), cancellationToken).ConfigureAwait(false);
         var receipt = await Visible(me).SingleOrDefaultAsync(r => r.Id == id, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That receipt was not found.");
         Concurrency.Expect(db, receipt, request.Version);
@@ -437,6 +434,7 @@ internal sealed class ReceiptService(
 
         await OrderProgress.FollowAsync(db, activity, invoices.Select(i => i.SalesOrderId), "money", cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 

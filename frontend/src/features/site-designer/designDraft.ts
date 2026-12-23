@@ -1,25 +1,25 @@
 // Task F.27: a copy of a design's unsaved changes on this device, per person, so a lost connection, a closed browser or an
 // ended session never loses a salesperson's work. It goes away once the design is saved or the changes are thrown away.
+// Quotations keep theirs the same way (quotations/quotationDraft.ts).
 import type { ShopDesign, ShopDesignInput } from './siteDesignsApi'
 import type { SiteDesignValues } from './siteDesignSchema'
 
-export interface DesignDraft {
+export interface Draft<V> {
   /** When it was kept (ISO). */
   at: string
-  /** The saved version the changes were made on; null = a new design. */
+  /** The saved version the changes were made on; null = a new one. */
   version: number | null
-  values: SiteDesignValues
+  values: V
   /** Task F.33: a new design's own key, so saving it again never makes a second design. */
   clientKey?: string
 }
+export type DesignDraft = Draft<SiteDesignValues>
 /** A copy found on this device, and where it is kept. */
-export type KeptDraft = DesignDraft & { key: string }
-
-const PREFIX = 'mostrar.design-draft.'
+export type KeptDraft<V = SiteDesignValues> = Draft<V> & { key: string }
 
 /** Where a person's copies of one design are kept; a new design's copy belongs to its customer or lead. */
-export const draftKey = (userId: number, designId: number | null, party: { customerId: number | null; leadId: number | null }) =>
-  `${PREFIX}${userId}.${designId ?? (party.customerId ? `new-customer-${party.customerId}` : `new-lead-${party.leadId}`)}`
+export const draftKey = (userId: number, designId: number | null, party: { customerId: number | null; leadId: number | null }, kind = 'design') =>
+  `mostrar.${kind}-draft.${userId}.${designId ?? (party.customerId ? `new-customer-${party.customerId}` : `new-lead-${party.leadId}`)}`
 
 /** Random, as the API wants a key; crypto.randomUUID is missing on a plain http address. */
 export const newKey = () =>
@@ -28,13 +28,18 @@ export const newKey = () =>
 /** Task F.33: each open editor keeps its own copy, so two tabs with the same design never write over each other. */
 export const ownKey = (key: string, editor: string) => `${key}#${editor}`
 
-/** The newest copy of this design on this device, whichever tab kept it. */
-export function readDraft(key: string): KeptDraft | null {
-  let newest: KeptDraft | null = null
+const isDesign = (values: unknown) => {
+  const v = values as Partial<SiteDesignValues> | null | undefined
+  return Array.isArray(v?.walls) && Array.isArray(v.freeUnits)
+}
+
+/** The newest copy of this design on this device, whichever tab kept it; `isValid` tells a broken copy of another kind of document. */
+export function readDraft<V = SiteDesignValues>(key: string, isValid: (values: unknown) => boolean = isDesign): KeptDraft<V> | null {
+  let newest: KeptDraft<V> | null = null
   try {
     for (const k of Object.keys(localStorage)) {
       if (k !== key && !k.startsWith(ownKey(key, ''))) continue
-      const d = parsed(localStorage.getItem(k))
+      const d = parsed<V>(localStorage.getItem(k), isValid)
       if (d && (!newest || d.at > newest.at)) newest = { ...d, key: k }
     }
   } catch {
@@ -43,17 +48,17 @@ export function readDraft(key: string): KeptDraft | null {
   return newest
 }
 
-function parsed(text: string | null): DesignDraft | null {
+function parsed<V>(text: string | null, isValid: (values: unknown) => boolean): Draft<V> | null {
   try {
-    const d = JSON.parse(text ?? 'null') as DesignDraft | null
-    return d && typeof d.at === 'string' && Array.isArray(d.values?.walls) && Array.isArray(d.values.freeUnits) ? d : null
+    const d = JSON.parse(text ?? 'null') as Draft<V> | null
+    return d && typeof d.at === 'string' && !Number.isNaN(Date.parse(d.at)) && isValid(d.values) ? d : null
   } catch {
     return null
   }
 }
 
 /** False when the device has no room for it (or storage is off). */
-export function keepDraft(key: string, draft: DesignDraft): boolean {
+export function keepDraft(key: string, draft: Draft<unknown>): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(draft))
     return true

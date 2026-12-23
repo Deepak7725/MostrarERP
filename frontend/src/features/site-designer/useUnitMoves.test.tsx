@@ -144,6 +144,21 @@ describe('up and down a wall (task F.37)', () => {
     expect(at()).toEqual([false, null])
   })
 
+  it('two Undos tapped oldest first: the unit stays where the first one put it', () => {
+    const { at, hold, undo } = setup([unit('S1', {})])
+    hold(10)
+    hold(10)
+    undo(0)
+    expect(at()).toEqual([false, null])
+    undo(1)
+    expect(at()).toEqual([false, null])
+    expect(toast.mock.lastCall![0].title).toBe('S1 was already put back')
+    hold(10) // a new step has its own Undo
+    expect(at()).toEqual([true, 10])
+    undo(3)
+    expect(at()).toEqual([false, null])
+  })
+
   it('never goes higher when it is above the wall already, but comes down', () => {
     const { at, hold } = setup([unit('S1', { onWall: true, fromFloorMm: 2500 })])
     hold(10)

@@ -17,6 +17,8 @@ type UnitPath = GroupHit['unit']
 export interface UnitMoves {
   /** Task F.41: goes up each time a unit is picked in a list; the 3D buttons then act on the picked unit. */
   listed?: number
+  /** Another number for each pick; the same when the picked unit only got another place in the lists: the 3D choice goes along. */
+  pick?: number
   start: (unit: UnitPath) => void
   /** The unit dragged this far from where the drag began: mm on the floor for a free-standing one, along its wall (dx) for a wall unit. */
   moveBy: (unit: UnitPath, dxMm: number, dyMm: number) => void
@@ -123,6 +125,8 @@ export function useUnitMoves(form: UseFormReturn<SiteDesignValues>, unitTypes: U
 
   // Task F.37: up and down a wall. Kept apart from `before`, so the Undo of a drag never changes the height, nor this one the place.
   const lifting = useRef<{ path: UnitPath; was: Height; why: string; steps: number; last: number } | null>(null)
+  // The height steps that can still be undone, oldest first: undoing one takes back the later ones of that unit too.
+  const lifts = useRef<{ unit: string }[]>([])
   const heightAt = (path: UnitPath): Height => {
     const v = form.getValues(path)
     return { onWall: !!v?.onWall, fromFloorMm: v?.fromFloorMm ?? null }
@@ -169,11 +173,20 @@ export function useUnitMoves(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     const code = form.getValues(path).code
     const [from, to] = [mmUp(run.was), mmUp(heightAt(path))]
     if (from === to) return void (run.why && toast({ tone: 'error', title: `${code || 'Unit'} not moved`, description: run.why }))
+    const step = { unit: code || path }
+    lifts.current.push(step)
+    const undo = () => {
+      const k = lifts.current.indexOf(step)
+      if (k < 0) return toast({ tone: 'info', title: `${code || 'Unit'} was already put back` })
+      lifts.current = lifts.current.filter((s, i) => i < k || s.unit !== step.unit)
+      const at = unitByCode(form, path, code)
+      if (at) setHeight(at, run.was)
+    }
     toast({
       tone: 'info',
       title: to ? `${code || 'Unit'} ${to > from ? 'raised' : 'lowered'} to ${formatLength(to, getLengthUnit())} from the floor` : `${code || 'Unit'} stands on the floor`,
       description: to ? run.why || undefined : undefined,
-      action: { label: 'Undo', onClick: () => { const at = unitByCode(form, path, code); if (at) setHeight(at, run.was) } },
+      action: { label: 'Undo', onClick: undo },
     })
   }
 

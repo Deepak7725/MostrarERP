@@ -18,12 +18,13 @@ vi.mock('./siteDesignsApi', async (real) => ({ ...(await real<typeof import('./s
 vi.mock('../crm/leadsApi', async (real) => ({ ...(await real<typeof import('../crm/leadsApi')>()), getLead: async () => ({ id: 4, number: 'LD/0004', businessName: 'Sri Lakshmi' }) }))
 vi.mock('../auth/useSession', () => ({ useSession: () => ({ id: 2 }) }))
 vi.mock('./scene/DesignViews', () => ({ // no WebGL here
-  DesignViews: ({ plan, show3d, alone, onAlone, onPick, pickedUnit, unitMoves }: { pickedUnit?: string | null; unitMoves?: { listed?: number }; plan: ReactNode; show3d: number; alone: boolean; onAlone: (alone: boolean) => void; onPick: (unit: string, thing: object) => void }) => (
+  DesignViews: ({ plan, show3d, alone, onAlone, onPick, pickedUnit, unitMoves, shop, onPlacements }: { shop: { walls: { units: { placements: object[] }[] }[] }; onPlacements: (wall: number, unit: number, next: object[]) => void; pickedUnit?: string | null; unitMoves?: { listed?: number }; plan: ReactNode; show3d: number; alone: boolean; onAlone: (alone: boolean) => void; onPick: (unit: string, thing: object) => void }) => (
     <>
       <p>3D view</p>
       <p>Asked for 3D: {show3d}{alone ? ', alone' : ''}</p>
       <p>Picked: {pickedUnit ?? 'none'}, from a list {unitMoves?.listed} times</p>
       <button type="button" onClick={() => onPick('walls.0.units.2', null as never)}>Tap the third unit in 3D</button>
+      <button type="button" onClick={() => onPlacements(0, 0, shop.walls[0]!.units[0]!.placements.slice(1))}>Remove the first row on the elevation</button>
       <button type="button" onClick={() => onAlone(true)}>Only the picture</button>
       <button type="button" onClick={() => onPick('walls.0.units.0', { unit: 'walls.0.units.0', tray: 0 })}>Tap a tray in 3D</button>
       {plan}
@@ -417,6 +418,7 @@ describe('the shop design editor with units (task F.33)', () => {
     expect(second).toHaveValue('25')
   })
 
+  const packed = (id: number) => ({ ...tray, id, fromLeftMm: (id - 1) * 300 }) // side by side
   const line = (name: RegExp) => screen.getByRole('button', { name })
   it('removing the wrong tray takes its message along; the next one is not blamed (task F.35)', async () => {
     const { user } = await start([unit(1, 'S1', 0, { trays: [{ ...tray, rate: 1.155 }, { ...tray, id: 2, rate: 100 }] })], 'Shop')
@@ -583,17 +585,100 @@ describe('the shop design editor with units (task F.33)', () => {
     expect(box.scrollTop).toBe(300)
   })
 
-  it('a line tapped in 3D is not scrolled to again when the tab is opened later (task F.41)', async () => {
-    const { user } = await start([unit(1, 'S1', 0, { trays: [tray] })], 'Props')
+  it('a line tapped in 3D is not scrolled to again when the tab is opened later (task F.41), nor when a refused change draws it anew', async () => {
+    const { user } = await start([unit(1, 'S1', 0, { trays: [packed(1), packed(2)] })], 'Props')
     const jumps = vi.fn()
     Element.prototype.scrollIntoView = function (o) { if ((o as ScrollIntoViewOptions)?.behavior === 'smooth') jumps() }
     try {
       await user.click(await screen.findByRole('button', { name: 'Tap a tray in 3D' }))
       expect(jumps).toHaveBeenCalledTimes(1)
+      const left = screen.getByRole('textbox', { name: /^From left/ })
+      await user.clear(left)
+      await user.type(left, '250')
+      await user.tab()
+      await screen.findByText(/it would stick out/)
+      expect(jumps).toHaveBeenCalledTimes(1)
       await user.click(screen.getByRole('tab', { name: 'Units' }))
       await user.click(screen.getByRole('tab', { name: 'Props' }))
       expect(line(/^Trays 1/)).toHaveAttribute('aria-expanded', 'true')
       expect(jumps).toHaveBeenCalledTimes(1)
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
+  const isOpen = (name: RegExp, open: boolean) => expect(line(name)).toHaveAttribute('aria-expanded', String(open))
+  it('Undo of a removed line leaves the line opened since open, not the one that came back', async () => {
+    const { user } = await start([unit(1, 'S1', 0, { trays: [packed(1), { ...packed(2), rate: 200 }] })], 'Props')
+    await user.click(await screen.findByRole('button', { name: 'Remove Trays 1' }))
+    await user.click(line(/^Trays 1/))
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    isOpen(/^Trays 1/, false)
+    isOpen(/^Trays 2/, true)
+    expect(screen.getByRole('textbox', { name: /Price of one/ })).toHaveValue('200')
+  })
+
+  it('a row whose last prop goes on the elevation does not open the next one', async () => {
+    const prop = { id: 7, productName: 'Bust', variantLabel: null, lengthMm: 100, widthMm: 100, heightMm: 100, isActive: true, source: 'Model' }
+    const placed = (id: number, shelf: number) => ({ id, propId: 7, shelf, board: 0, onBase: 0, quantity: 1, positions: null, bodyColourId: null, metalColourId: null, marginLeftMm: null, marginRightMm: null, gapMm: null })
+    api.getSiteDesignOptions.mockResolvedValue({ ...options, unitTypes: [type], props: [prop] })
+    api.getSiteDesign.mockResolvedValue(room([unit(1, 'S1', 0, { glassHeightMm: 1500, shelfHeights: [500], placements: [placed(1, 0), placed(2, 1)] })]))
+    const { user } = open()
+    await user.click(await screen.findByRole('tab', { name: 'Props' }))
+    await user.click(screen.getAllByRole('button', { name: /^1 × Bust/ })[0]!)
+    await user.click(screen.getByRole('button', { name: 'Remove the first row on the elevation' }))
+    expect(screen.getAllByRole('button', { name: /^1 × Bust/ })).toHaveLength(1)
+    isOpen(/^1 × Bust/, false)
+  })
+
+  it('the first unit goes, none was picked: the next one does not show with a line open', async () => {
+    const { user } = await start([unit(1, 'S1', 0, { trays: [tray] }), unit(2, 'S2', 1000, { trays: [tray] })], 'Props')
+    await user.click(await screen.findByRole('button', { name: /^Trays 1/ }))
+    isOpen(/^Trays 1/, true)
+    await user.click(screen.getByRole('tab', { name: 'Units' }))
+    await user.click(screen.getByRole('button', { name: 'Remove S1' }))
+    await user.click(screen.getByRole('tab', { name: 'Props' }))
+    isOpen(/^Trays 1/, false)
+  })
+
+  it('two lines refused by the server both open', async () => {
+    const { user } = await start([unit(1, 'S1', 0, { trays: [packed(1), packed(2)] })], 'Shop')
+    await typeMore(user)
+    api.updateSiteDesign.mockRejectedValue(new ApiError(400, { errors: { 'walls[0].units[0].trays[0].rate': ['Too dear.'], 'walls[0].units[0].trays[1].rate': ['Too cheap.'] } }))
+    await save(user)
+    expect(await screen.findByText(/Not saved.*Too dear\. Too cheap\./)).toBeInTheDocument()
+    isOpen(/^Trays 1/, true)
+    isOpen(/^Trays 2/, true)
+    const second = screen.getAllByRole('textbox', { name: /Price of one/ })[1]!
+    expect(second).toBeInvalid()
+    await user.type(second, '5')
+    await waitFor(() => isOpen(/^Trays 1/, false)) // checked again: right on this side
+    api.updateSiteDesign.mockResolvedValue(room([]))
+    await save(user)
+    await waitFor(() => expect(api.updateSiteDesign).toHaveBeenCalledTimes(2))
+  })
+
+  it('a refused level in the On list keeps the keyboard there', async () => {
+    const base = { id: 1, baseTypeId: null, shape: 'Rectangle', widthMm: 300, depthMm: 200, heightMm: 600, tiers: 1, stepMm: 30, fromLeftMm: null, onBase: 0, shelf: 0, colourId: null, printOn: 'None', printBackdropId: null, rate: 100 }
+    const { user } = await start([unit(1, 'S1', 0, { glassHeightMm: 1500, shelfHeights: [700, 1000], bases: [base] })], 'Props')
+    await user.click(await screen.findByRole('button', { name: /^Base 1/ }))
+    const on = () => screen.getByRole('combobox', { name: /^On/ })
+    const before = on()
+    before.focus()
+    await user.selectOptions(before, '1')
+    expect(await screen.findByText(/it would stick out/)).toBeInTheDocument()
+    expect(on()).toHaveValue('0')
+    await waitFor(() => expect(on()).toHaveFocus())
+  })
+
+  it('a unit chosen in the Units list is kept on the screen', async () => {
+    const { user } = await start(row(), 'Units')
+    const seen: Element[] = []
+    Element.prototype.scrollIntoView = function () { seen.push(this) }
+    try {
+      const name = await screen.findByRole('button', { name: /^S2 · / })
+      await user.click(name)
+      await waitFor(() => expect(seen).toContain(name.closest('li')))
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
     }

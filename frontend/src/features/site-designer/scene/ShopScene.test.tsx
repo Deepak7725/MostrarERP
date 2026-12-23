@@ -24,13 +24,14 @@ const moves = { remove: vi.fn(), turnBy: vi.fn(), duplicate: vi.fn() }
 const drag = { canDrag: () => true, onRemove: vi.fn() }
 const two = [unit('C1', 1000, [tray(1), tray(2)]), unit('C2', 3000)]
 let listed = 0
+let pick = 1
 const scene = (picked: Path | null, freeUnits: object[] = two) => (
-  <ShopScene {...({ shop: { walls: [], freeUnits, themeId: null, wallThicknessMm: 100 }, library, unitTypes: [{ id: 1, glass: 'Box' }], picked, onPick: () => {}, drag, unitMoves: { ...moves, listed } } as unknown as ShopSceneProps)} />
+  <ShopScene {...({ shop: { walls: [], freeUnits, themeId: null, wallThicknessMm: 100 }, library, unitTypes: [{ id: 1, glass: 'Box' }], picked, onPick: () => {}, drag, unitMoves: { ...moves, listed, pick } } as unknown as ShopSceneProps)} />
 )
 const bar = () => screen.queryByRole('group', { name: 'Chosen in 3D' })
 const draggable = () => part('onTap').chosenUnit
 
-beforeEach(() => { listed = 0; vi.clearAllMocks(); Element.prototype.scrollIntoView = () => {} })
+beforeEach(() => { listed = 0; pick = 1; vi.clearAllMocks(); Element.prototype.scrollIntoView = () => {} })
 
 it('the unit picked in a list is the one Remove takes, and it is not dragged before a tap', async () => {
   const { rerender } = render(scene('freeUnits.0'))
@@ -61,6 +62,19 @@ it('leaving the tab and coming back chooses nothing', () => {
   const { rerender } = render(scene('freeUnits.0'))
   tap({ unit: 'freeUnits.0' })
   rerender(scene(null))
+  rerender(scene('freeUnits.0'))
+  expect(bar()).toBeNull()
+})
+
+it('a unit before it goes: the chosen one keeps its buttons; another one picked without a tap does not get them', async () => {
+  const { rerender } = render(scene('freeUnits.1'))
+  tap({ unit: 'freeUnits.1' })
+  rerender(scene('freeUnits.0', [two[1]!]))
+  expect(bar()).toHaveTextContent('C2')
+  expect(draggable()).toBe('freeUnits.0')
+  rerender(scene('freeUnits.1')) // Undo
+  expect(bar()).toHaveTextContent('C2')
+  pick++ // a refused Save opened the other one
   rerender(scene('freeUnits.0'))
   expect(bar()).toBeNull()
 })

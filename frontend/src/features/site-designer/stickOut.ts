@@ -59,6 +59,19 @@ function kinds(problems: string[]) {
 }
 const kindOf = (problem: string) => problem.slice(problem.indexOf(': ') + 2).replace(/\d[\d,.]*(\s*(mm|cm|inch)\b)?/g, '#')
 
+/** The box or button that has the focus, by its place on the page: putting values back draws the rows anew, and the keyboard would start at the top. */
+function focusKeeper() {
+  const el = document.activeElement
+  const way: { parent: Element; at: number }[] = []
+  for (let n = el; n?.parentElement; n = n.parentElement) way.push({ parent: n.parentElement, at: [...n.parentElement.children].indexOf(n) })
+  return () => {
+    if (!el || el.isConnected || document.activeElement !== document.body) return
+    const from = way.findIndex((w) => w.parent.isConnected)
+    const again = way.slice(0, from + 1).reduceRight<Element | undefined>((n, w) => n?.children[w.at], way[from]?.parent)
+    if (again instanceof HTMLElement && again.tagName === el.tagName) again.focus({ preventScroll: true })
+  }
+}
+
 /**
  * Watches the editor: after each change it refuses one that sticks out (old values back, alert). Returns the check (a drag
  * runs it before its Undo toast) and, for Save, what still sticks out (null when nothing does).
@@ -71,6 +84,11 @@ export function useNoStickOut(form: UseFormReturn<SiteDesignValues>, unitTypes: 
     return { values, problems: problemsOf(values) }
   }
   const good = useRef<ReturnType<typeof snapshot> | null>(null)
+  const refocus = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    refocus.current?.()
+    refocus.current = null
+  })
   /** Checks now: false when the change was refused (old values back, alert shown unless quiet: a 3D drag's steps, task F.15). */
   const check = (opts?: { quiet?: boolean }) => {
     good.current ??= snapshot()
@@ -89,6 +107,7 @@ export function useNoStickOut(form: UseFormReturn<SiteDesignValues>, unitTypes: 
       if (gone.length && !opts?.quiet) toast({ tone: 'error', title: 'Kept, but its shelf is gone', description: `Move it on the Props tab before you save. ${gone.slice(0, 2).join(' ')}${more}` })
       return true
     }
+    refocus.current = focusKeeper()
     form.reset(structuredClone(good.current.values), { keepDefaultValues: true, keepErrors: true })
     if (!opts?.quiet) toast({ tone: 'error', title: unreadable ? 'Shelf heights not changed' : 'Not changed: it would stick out', description: unreadable ? 'Type them low to high, separated by commas: 400, 800.' : fresh.join(' ') })
     return false

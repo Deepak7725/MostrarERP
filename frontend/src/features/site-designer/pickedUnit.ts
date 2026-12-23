@@ -10,8 +10,11 @@ interface Known { path: UnitPath; id: number | null; code: string }
 export interface PickedUnit {
   path: UnitPath
   units: Known[]
+  /** Another number for each pick; the same while the unit is only followed to a new place. */
+  pick: number
 }
 
+let picks = 0
 const unitsOf = (v: SiteDesignValues): Known[] => unitChoices(v).map(({ path }) => {
   const u = unitAt(v, path)
   return { path, id: u?.id ?? null, code: u?.code ?? '' }
@@ -19,7 +22,7 @@ const unitsOf = (v: SiteDesignValues): Known[] => unitChoices(v).map(({ path }) 
 /** A save gives new units their id, so an id counts only when both have one. */
 const same = (a: Known, b: Known) => (a.id && b.id ? a.id === b.id : a.code === b.code)
 
-export const pickUnit = (v: SiteDesignValues, path: UnitPath): PickedUnit => ({ path, units: unitsOf(v) })
+export const pickUnit = (v: SiteDesignValues, path: UnitPath): PickedUnit => ({ path, units: unitsOf(v), pick: ++picks })
 
 /**
  * The picked unit after a change (the same object when nothing changed). It is followed when units before it come or go, and
@@ -33,8 +36,8 @@ export function followUnit(v: SiteDesignValues, picked: PickedUnit): PickedUnit 
   const samePlaces = units.length === was.length && units.every((u, k) => u.path === was[k]!.path)
   const other = !!was[at]?.id && !!units[at]?.id && was[at].id !== units[at].id // someone else's version, with another unit in its place
   // One box changes at a time, so a single difference is a new name (or a save's id), not another unit.
-  if (at >= 0 && samePlaces && !other && units.filter((u, k) => !same(u, was[k]!)).length <= 1) return { path: picked.path, units }
+  if (at >= 0 && samePlaces && !other && units.filter((u, k) => !same(u, was[k]!)).length <= 1) return { ...picked, units }
   const me = was[at]
   const now = me ? units.filter((u) => same(u, me)) : []
-  return now.length === 1 && was.filter((u) => same(u, me!)).length === 1 ? { path: now[0]!.path, units } : null
+  return now.length === 1 && was.filter((u) => same(u, me!)).length === 1 ? { ...picked, path: now[0]!.path, units } : null
 }

@@ -7,6 +7,7 @@ import { DataImportRoute, BoardRoute, ChallanFormRoute, ChallanRoute, DispatchRo
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
 import { ComingSoonPage } from '../features/coming-soon/ComingSoonPage'
+import { CrashPage } from '../features/coming-soon/CrashPage'
 import { NotFoundPage } from '../features/coming-soon/NotFoundPage'
 import { SetupGate } from '../features/setup/SetupGate'
 
@@ -245,10 +246,11 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
 
 export const router = createBrowserRouter([
   // The customer's 3D link (task D.9): no sign-in and no setup check, so it never sends a customer to /login.
-  { path: '/view/:token', element: <SharedDesignRoute /> },
+  { path: '/view/:token', element: <SharedDesignRoute />, errorElement: <CrashPage /> },
   {
     // Until first-time setup is done, every address leads to /setup; afterwards /setup leads home.
     element: <SetupGate />,
+    errorElement: <CrashPage />,
     children: [
       { path: '/setup', element: <SetupRoute /> },
       { path: '/login', element: <LoginRoute /> },
@@ -261,18 +263,24 @@ export const router = createBrowserRouter([
             path: '/',
             element: <AppShell />,
             children: [
-              ...moduleRoutes,
-              // Component showcase: not in the menu, Super Admin only (decided 18 Nov 2026).
               {
-                path: 'ui',
-                element: (
-                  <ScreenGate item={{ path: '/ui', superAdminOnly: true }}>
-                    <UiKitRoute />
-                  </ScreenGate>
-                ),
-                handle: { crumbs: ['Admin', 'UI kit'] } satisfies RouteHandle,
+                // A page that fails keeps the menu, so the person can go elsewhere.
+                errorElement: <CrashPage />,
+                children: [
+                  ...moduleRoutes,
+                  // Component showcase: not in the menu, Super Admin only (decided 18 Nov 2026).
+                  {
+                    path: 'ui',
+                    element: (
+                      <ScreenGate item={{ path: '/ui', superAdminOnly: true }}>
+                        <UiKitRoute />
+                      </ScreenGate>
+                    ),
+                    handle: { crumbs: ['Admin', 'UI kit'] } satisfies RouteHandle,
+                  },
+                  { path: '*', element: <NotFoundPage />, handle: { crumbs: ['Not found'] } satisfies RouteHandle },
+                ],
               },
-              { path: '*', element: <NotFoundPage />, handle: { crumbs: ['Not found'] } satisfies RouteHandle },
             ],
           },
         ],

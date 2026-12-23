@@ -27,7 +27,7 @@ import { duplicateUnit } from './duplicateUnit'
 import { pathOf, useUnitMoves } from './useUnitMoves'
 import { PropsPanel } from './props/PropsPanel'
 import { PropCount } from './props/PropCount'
-import { itemOf, type OpenItem } from './props/openItem'
+import { followItem, itemOf, type OpenItem } from './props/openItem'
 import { unitAt } from './props/copyProps'
 import type { UnitPath } from './props/props'
 import { followUnit, pickUnit, type PickedUnit } from './pickedUnit'
@@ -205,14 +205,11 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
     setOpenItem(null)
     setListed((n) => n + 1)
   }
-  const forgetJump = () => setOpenItem((open) => open && { ...open, jump: undefined }) // task F.41: an old tap must not scroll the lines when they are drawn anew
   const followed = picked && followUnit(all, picked)
-  if (followed !== picked) {
-    setPicked(followed)
-    if (!followed) setOpenItem(null)
-    else if (followed.path !== picked!.path) forgetJump()
-  }
-  const propUnit = picked?.path ?? null
+  if (followed !== picked) setPicked(followed)
+  const propUnit = followed?.path ?? null
+  const openNow = openItem && propUnit && followItem(openItem, unitAt(all, propUnit)?.[`${openItem.kind}s`] ?? [])
+  if (openNow !== openItem) setOpenItem(openNow || null)
   const propUnitNow = useRef(propUnit) // for an Undo tapped later
   useEffect(() => { propUnitNow.current = propUnit })
   /** Task F.37: the open line follows what went up or down a level. */
@@ -244,7 +241,6 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
   useEffect(() => onHolding(noRoom && dirty), [noRoom, dirty, onHolding])
   const refill = (saved: ShopDesign) => {
     setDesign(saved)
-    forgetJump() // its rows are drawn anew
     form.reset(toValues(saved, null))
     restart()
     setEditingUnit(null) // the newer version may not have that unit
@@ -352,7 +348,11 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
         const path = formPath(key)
         if (/^(floorName|showroomId|assignedToId|notes|themeId|floorColourId|ceilingColourId|wallColourId|wallThicknessMm|floorTileMm|floorBorderMm|floorInlayMm|floorAccentColourId|freeUnits\.\d+\.\w+|walls(\.\d+(\.\w+(\.\d+(\.\w+)?)?)?)?)$/.test(path)) {
           form.setError(path as keyof SiteDesignValues, { message: text })
-        } else other.push(text)
+        } else {
+          // A prop, base or tray line: marked, so it opens too, and named above, as it may be on another unit.
+          if (/^(freeUnits|walls\.\d+\.units)\.\d+\.(placement|base|tray)s\.\d+(\.\w+)?$/.test(path)) form.setError(path as keyof SiteDesignValues, { message: text })
+          other.push(text)
+        }
       }
       const why = refused && design && err.status === 409 ? 'Someone else saved this design meanwhile. Press Save again to choose what to keep.' : message
       if (first) showProblem(formPath(first[0]), [first[1], ...other.filter((text) => text !== first[1])].join(' '))
@@ -488,7 +488,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
         )}
         {/* While a save is on its way nothing can be changed, or that change would be lost. */}
         <div inert={form.formState.isSubmitting}>
-        <Tabs value={tab} onValueChange={(next) => { setTab(next); forgetJump(); showTop() }}>
+        <Tabs value={tab} onValueChange={(next) => { setTab(next); showTop() }}>
           <Workspace
             label="Shop design editor"
             previewOnly={previewOnly}
@@ -577,7 +577,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                 </TabsContent>
                 <TabsContent value="props" className={styles.formCards}>
                   <PropsPanel form={form} unitTypes={options.unitTypes} library={library} propTypes={options.propTypes} unit={propUnit} onUnit={(u) => { pickInList(u); showTop() }} check={keepsInside}
-                    open={openItem} onOpen={setOpenItem} onRemove={(unit, { kind, index }) => removeThing({ unit, [kind]: index, rotationY: 0 })} />
+                    open={openItem} onOpen={(unit, item) => { if (item && unit !== propUnit) setPropUnit(unit); setOpenItem(item) }} onRemove={(unit, { kind, index }) => removeThing({ unit, [kind]: index, rotationY: 0 })} />
                   <PropCount placements={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.placements)} library={library} themeId={scene.themeId}
                     bases={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.bases ?? [])}
                     trays={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.trays ?? [])} />
@@ -621,7 +621,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                 }
                 shop={scene}
                 onDrag={{ ...groupDrag, onRemove: removeThing, onLevel: moveLevel }}
-                unitMoves={{ ...moves.in3d, listed, remove: (u) => { moves.in3d.remove(u); setPropUnit(null); setOpenItem(null) } }}
+                unitMoves={{ ...moves.in3d, listed, pick: followed?.pick, remove: (u) => { moves.in3d.remove(u); setPropUnit(null); setOpenItem(null) } }}
                 pickedUnit={tab === 'props' || tab === 'units' ? propUnit : null}
                 onPick={(u, thing) => { // task F.18: a tap on a unit in 3D opens its props; task F.28: on a prop, tray or base, that line
                   const item = thing && itemOf(thing)

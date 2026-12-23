@@ -289,12 +289,16 @@
   padding: 0;
 }
 
-.itemLine,
+.unitRow,
 .unitsTop {
   scroll-margin-top: calc(var(--topbar-height) + var(--ws-preview, 0px) + 4rem);
 }
 
 @media (min-width: 900px) {
+  .unitRow {
+    scroll-margin-top: 4rem; /* clear of the wall's name, which stays at the top */
+  }
+
   .itemLine,
   .unitsTop {
     scroll-margin-top: var(--space-2);

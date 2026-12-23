@@ -151,6 +151,7 @@ internal sealed class InvoiceService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginAsync(db, db.Invoices.Where(i => i.Id == id).Select(i => i.CustomerId), cancellationToken).ConfigureAwait(false);
         var invoice = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
         if (!invoice.IsDraft)
         {
@@ -195,6 +196,7 @@ internal sealed class InvoiceService(
         var existing = await db.InvoiceLines.Where(l => l.InvoiceId == id).ToListAsync(cancellationToken).ConfigureAwait(false);
         await ApplyAsync(invoice, request.InvoiceDate, pos, [.. wanted.OrderBy(w => w.Line.SortOrder)], existing, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 
@@ -202,6 +204,7 @@ internal sealed class InvoiceService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginAsync(db, db.Invoices.Where(i => i.Id == id).Select(i => i.CustomerId), cancellationToken).ConfigureAwait(false);
         var invoice = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
         if (!invoice.IsDraft)
         {
@@ -239,34 +242,30 @@ internal sealed class InvoiceService(
         }
 
         var names = await StatusNamesAsync(db, cancellationToken).ConfigureAwait(false);
-        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+        var advances = await FreeAdvancesAsync(order.Id, cancellationToken).ConfigureAwait(false);
+        var left = invoice.GrandTotal;
+        var used = new List<(long ReceiptId, decimal Amount)>();
+        foreach (var (receiptId, free) in advances)
         {
-            // shortcut: two invoices of one order raised in the same second could both count the same free advance; add a lock if that is ever seen.
-            var advances = await FreeAdvancesAsync(order.Id, cancellationToken).ConfigureAwait(false);
-            var left = invoice.GrandTotal;
-            var used = new List<(long ReceiptId, decimal Amount)>();
-            foreach (var (receiptId, free) in advances)
+            if (left <= 0)
             {
-                if (left <= 0)
-                {
-                    break;
-                }
-
-                var take = Math.Min(free, left);
-                used.Add((receiptId, take));
-                left -= take;
+                break;
             }
 
-            var number = await numbering.NextAsync(DocumentType.Invoice, invoice.BranchId, cancellationToken).ConfigureAwait(false);
-            DomainRules.Apply(() => invoice.Raise(number, used.Sum(u => u.Amount)));
-            db.InvoiceAdvances.AddRange(used.Select(u => new InvoiceAdvance(invoice.Id, u.ReceiptId, u.Amount)));
-            activity.Add(Invoice.RecordKey, id, ActivityKind.StatusChange, $"{names["Draft"]} → {names[invoice.Status.ToString()]}"
-                + (invoice.AdvanceAdjusted > 0 ? $" (advance ₹{Money(invoice.AdvanceAdjusted)} adjusted)" : string.Empty));
-            activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Invoice {number} of ₹{Money(invoice.GrandTotal)} raised.");
-            await OrderProgress.FollowAsync(db, activity, order.Id, "money", cancellationToken).ConfigureAwait(false);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+            var take = Math.Min(free, left);
+            used.Add((receiptId, take));
+            left -= take;
         }
+
+        var number = await numbering.NextAsync(DocumentType.Invoice, invoice.BranchId, cancellationToken).ConfigureAwait(false);
+        DomainRules.Apply(() => invoice.Raise(number, used.Sum(u => u.Amount)));
+        db.InvoiceAdvances.AddRange(used.Select(u => new InvoiceAdvance(invoice.Id, u.ReceiptId, u.Amount)));
+        activity.Add(Invoice.RecordKey, id, ActivityKind.StatusChange, $"{names["Draft"]} → {names[invoice.Status.ToString()]}"
+            + (invoice.AdvanceAdjusted > 0 ? $" (advance ₹{Money(invoice.AdvanceAdjusted)} adjusted)" : string.Empty));
+        activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Invoice {number} of ₹{Money(invoice.GrandTotal)} raised.");
+        await OrderProgress.FollowAsync(db, activity, order.Id, "money", cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
@@ -275,6 +274,7 @@ internal sealed class InvoiceService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginAsync(db, db.Invoices.Where(i => i.Id == id).Select(i => i.CustomerId), cancellationToken).ConfigureAwait(false);
         var invoice = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
         if (!invoice.IsLive)
         {
@@ -298,6 +298,7 @@ internal sealed class InvoiceService(
         activity.Add(SalesOrder.RecordKey, invoice.SalesOrderId, ActivityKind.Note, $"Invoice {invoice.Number} cancelled ({reason}).");
         await OrderProgress.FollowAsync(db, activity, invoice.SalesOrderId, "money", cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 
@@ -305,44 +306,41 @@ internal sealed class InvoiceService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginAsync(db, db.Invoices.Where(i => i.Id == id).Select(i => i.CustomerId), cancellationToken).ConfigureAwait(false);
         var invoice = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
         if (!invoice.IsLive || invoice.Balance <= 0)
         {
             throw new BusinessRuleException("Nothing is owed on this invoice.");
         }
 
-        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+        var sources = (await CustomerCredit.SourcesAsync(db, [invoice.CustomerId], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(invoice.CustomerId) ?? [];
+        var most = Math.Min(sources.Sum(x => x.Free), invoice.Balance);
+        if (request.Amount > most)
         {
-            // shortcut: credit used on two invoices of one customer in the same second could both count the same free money; add a lock if that is ever seen.
-            var sources = (await CustomerCredit.SourcesAsync(db, [invoice.CustomerId], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(invoice.CustomerId) ?? [];
-            var most = Math.Min(sources.Sum(x => x.Free), invoice.Balance);
-            if (request.Amount > most)
-            {
-                throw new InputValidationException("amount", most <= 0 ? "This customer has no credit." : $"You can use up to ₹{Money(most)}.");
-            }
-
-            var left = request.Amount;
-            foreach (var source in sources)
-            {
-                if (left <= 0)
-                {
-                    break;
-                }
-
-                var take = Math.Min(source.Free, left);
-                db.InvoicePayments.Add(new InvoicePayment(invoice.Id, source.ReceiptId, source.CreditNoteId, take));
-                left -= take;
-            }
-
-            var names = await StatusNamesAsync(db, cancellationToken).ConfigureAwait(false);
-            var from = invoice.Status;
-            DomainRules.Apply(() => invoice.AddPaid(request.Amount));
-            activity.Add(Invoice.RecordKey, id, ActivityKind.Note, $"Customer credit ₹{Money(request.Amount)} used."
-                + (from != invoice.Status ? $" {names[from.ToString()]} → {names[invoice.Status.ToString()]}." : string.Empty));
-            await OrderProgress.FollowAsync(db, activity, invoice.SalesOrderId, "money", cancellationToken).ConfigureAwait(false);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+            throw new InputValidationException("amount", most <= 0 ? "This customer has no credit." : $"You can use up to ₹{Money(most)}.");
         }
+
+        var left = request.Amount;
+        foreach (var source in sources)
+        {
+            if (left <= 0)
+            {
+                break;
+            }
+
+            var take = Math.Min(source.Free, left);
+            db.InvoicePayments.Add(new InvoicePayment(invoice.Id, source.ReceiptId, source.CreditNoteId, take));
+            left -= take;
+        }
+
+        var names = await StatusNamesAsync(db, cancellationToken).ConfigureAwait(false);
+        var from = invoice.Status;
+        DomainRules.Apply(() => invoice.AddPaid(request.Amount));
+        activity.Add(Invoice.RecordKey, id, ActivityKind.Note, $"Customer credit ₹{Money(request.Amount)} used."
+            + (from != invoice.Status ? $" {names[from.ToString()]} → {names[invoice.Status.ToString()]}." : string.Empty));
+        await OrderProgress.FollowAsync(db, activity, invoice.SalesOrderId, "money", cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }

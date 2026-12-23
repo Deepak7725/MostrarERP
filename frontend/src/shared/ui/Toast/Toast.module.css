@@ -126,6 +126,12 @@
   }
 }
 
+/* A 3D picture beside the Save bar, or full screen: above its camera buttons (bottom right), so they can always be tapped. */
+:global(body):has(:global([role='region'][aria-label='Save'])):has([data-camera-buttons]) .viewport,
+:global(body):has([data-full] [data-camera-buttons]) .viewport {
+  bottom: calc(var(--space-5) + 144px);
+}
+
 /* Phones, while something is chosen in 3D: its Up and Down are at the bottom, so messages come at the top (task F.37).
    Both :has, so it wins over the Save bar's rule; with top and bottom set, the empty list would block the taps. */
 @media (max-width: 640px) {

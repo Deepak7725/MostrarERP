@@ -1,23 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { Controller, useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Image, PenLine, Plus, Shapes, Trash2 } from 'lucide-react'
 import {
-  Breadcrumbs, Button, Card, CardBody, CardHeader, ChoiceChips, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, SearchInput, Select,
+  Breadcrumbs, Button, Card, CardBody, CardHeader, ChoiceChips, Dialog, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, SearchInput, Select,
   State, Textarea, useToast,
 } from '../../shared/ui'
-import { formatINR } from '../../shared/lib/format'
+import { ApiError } from '../../shared/api/http'
+import { formatDateTime, formatINR } from '../../shared/lib/format'
 import { INDIAN_STATES } from '../../shared/lib/india'
 import { attachmentUrl } from '../../shared/records/recordsApi'
+import { letUnsavedWorkGo } from '../../shared/lib/unsavedWork'
 import { LengthInput } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { getProductOptions, PRODUCT_OPTIONS_KEY } from '../catalogue/productsApi'
+import { useSession } from '../auth/useSession'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { saveProblem } from '../settings/saveProblem'
 import { getCustomer, getCustomers } from '../crm/customersApi'
 import { getLead, getLeads, todayIst } from '../crm/leadsApi'
+import { dropDraft, keepDraft, newKey, ownKey } from '../site-designer/designDraft'
+import { LockedQuotation } from './LockedQuotation'
 import { ProductPicker } from './ProductPicker'
 import { Totals } from './QuotationPage'
 import {
@@ -27,6 +32,7 @@ import {
 import {
   addDays, formField, newCharge, newTypedLine, quotationSchema, toInput, toPreview, toValues, type LineValues, type QuotationValues,
 } from './quotationSchema'
+import { quotationDraftKey, readQuotationDraft } from './quotationDraft'
 import { chargeAmount } from '../design-library/designSchema'
 import styles from './Quotations.module.css'
 
@@ -56,11 +62,14 @@ export function QuotationFormPage() {
     return customerId || leadId ? { customerId, leadId } : null
   })
   const { data: options, isError: optionsFailed } = useQuery({ queryKey: QUOTATION_OPTIONS_KEY, queryFn: ({ signal }) => getQuotationOptions(signal) })
-  const { data: quotation, isError: quotationFailed } = useQuery({
+  const { data: latest, isError: quotationFailed } = useQuery({
     queryKey: quotationKey(quotationId ?? 0),
     queryFn: ({ signal }) => getQuotation(quotationId!, signal),
     enabled: quotationId !== null,
   })
+  // The saved quotation unsaved changes were made on: a newer one from the server never replaces them (Save then says so).
+  const [holding, setHolding] = useState<Quotation | null>(null)
+  const quotation = holding?.id === quotationId ? holding : latest
   const target = quotation ? { customerId: quotation.customerId, leadId: quotation.leadId } : picked
   const { data: party, isError: partyFailed } = useQuery({
     queryKey: ['quotations', 'party', target?.customerId ?? 0, target?.leadId ?? 0],
@@ -78,22 +87,22 @@ export function QuotationFormPage() {
     gcTime: 0,
   })
 
-  if (optionsFailed || quotationFailed || partyFailed) {
+  // A refresh in the background that fails (the connection dropped) never closes an open editor.
+  if ((optionsFailed && !options) || (quotationFailed && !quotation) || (partyFailed && !party)) {
     return <State kind="error" title="Could not load this quotation" description="It may not exist, or you may not have access to it." />
   }
   if (!options || (quotationId !== null && !quotation)) return <PageSkeleton />
-  if (quotation && !quotation.canEdit) {
-    return <State title="This quotation can no longer be changed" description="Only a Draft can be edited. Open it and use Revise to make a new version." />
-  }
+  if (quotation && !quotation.canEdit) return <LockedQuotation key={quotation.id} quotation={quotation} />
   if (!target) return <PartyPicker onPick={setPicked} />
   if (!party) return <PageSkeleton />
   return (
     <QuotationForm
-      key={quotation?.version ?? `new-${party.customerId}-${party.leadId}`}
+      key={quotation ? `${quotation.id}-${quotation.version}` : `new-${party.customerId}-${party.leadId}`}
       quotation={quotation ?? null}
       party={party}
       options={options}
       onChangeParty={quotation ? null : () => setPicked(null)}
+      onHolding={setHolding}
     />
   )
 }
@@ -172,11 +181,12 @@ export function PartyPicker({
 /** The active items, plus the one the line already has even if it was switched off since. */
 const active = <T extends { id: number; isActive: boolean }>(items: T[], current: string) => items.filter((i) => i.isActive || String(i.id) === current)
 
-function QuotationForm({ quotation, party, options, onChangeParty }: {
+function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: {
   quotation: Quotation | null
   party: Party
   options: QuotationOptions
   onChangeParty: (() => void) | null
+  onHolding: (quotation: Quotation | null) => void
 }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -204,6 +214,37 @@ function QuotationForm({ quotation, party, options, onChangeParty }: {
   const e = form.formState.errors
   const dirty = form.formState.isDirty
 
+  // Unsaved work is kept on this device and offered back, the same way as in the Site designer (SiteDesignFormPage, F.27 and F.33).
+  const me = useSession()
+  const copyKey = quotationDraftKey(me.id, quotation?.id ?? null, party)
+  const [kept, setKept] = useState(() => readQuotationDraft(copyKey))
+  const [noRoom, setNoRoom] = useState(false)
+  const [editor] = useState(newKey)
+  const myKey = ownKey(copyKey, editor) // another tab keeps its own
+  const [newer, setNewer] = useState<Quotation | null>(null) // the version someone else saved, when Save found one
+  const [finished, setFinished] = useState(false) // saved: this page is about to close
+  const savedSince = !!kept && kept.version !== (quotation?.version ?? null)
+  const keepNow = () => keepDraft(myKey, { at: new Date().toISOString(), version: quotation?.version ?? null, values: form.getValues() })
+  useEffect(() => onHolding(dirty || finished ? quotation : null), [dirty, finished, quotation, onHolding])
+  const keepLater = useEffectEvent(() => { if (dirty && !kept) setNoRoom(!keepNow()) })
+  useEffect(() => {
+    if (kept) return // the person has not chosen yet
+    if (!dirty) return dropDraft(myKey)
+    const timer = window.setTimeout(() => keepLater(), 500)
+    return () => window.clearTimeout(timer)
+  }, [values, dirty, kept, myKey])
+  // At once when the tab is hidden: a tablet may close it without another word.
+  useEffect(() => {
+    const hidden = () => { if (document.visibilityState === 'hidden') keepLater() }
+    document.addEventListener('visibilitychange', hidden)
+    return () => document.removeEventListener('visibilitychange', hidden)
+  }, [])
+  const bringBack = () => {
+    form.reset(kept!.values, { keepDefaultValues: true })
+    if (keepNow()) dropDraft(kept!.key) // it is this editor's copy now
+    setKept(null)
+  }
+
   // Live totals from the server's GST calculator, a moment after typing stops; the last good totals stay while a row is half typed.
   const request = useDebounced(JSON.stringify(toPreview(values)), 400)
   const preview = useQuery({
@@ -214,19 +255,31 @@ function QuotationForm({ quotation, party, options, onChangeParty }: {
   })
   const rowResults = preview.data && preview.data.lines.length === (values.lines?.length ?? 0) ? preview.data.lines : null
 
-  async function save(v: QuotationValues) {
+  /** `version` = the saved one these changes go on: the one opened, or (Save mine) the one someone else saved since. */
+  async function save(v: QuotationValues, version = quotation?.version ?? null) {
     setProblem(null)
     try {
-      const input = toInput(v, { customerId: party.customerId, leadId: party.leadId }, quotation?.version ?? null)
+      const input = toInput(v, { customerId: party.customerId, leadId: party.leadId }, version)
       const saved = quotation ? await updateQuotation(quotation.id, input) : await createQuotation(input)
+      dropDraft(myKey)
+      setFinished(true)
       form.reset(v)
       queryClient.setQueryData(quotationKey(saved.id), saved)
       await queryClient.invalidateQueries({ queryKey: QUOTATIONS_KEY })
       toast({ tone: 'success', title: quotation ? 'Quotation saved' : `Quotation ${saved.number} made` })
+      letUnsavedWorkGo() // saved: a refresh answered before the page is redrawn must not make LeaveGuard ask
       void navigate(`/quotations/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'quotation')
       form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
+      // Someone else saved or sent it meanwhile. Closing the page would throw the changes away, so offer a way on.
+      const refused = err instanceof ApiError && (err.status === 409 || err.status === 422)
+      const now = quotation && refused ? await getQuotation(quotation.id).catch(() => null) : null
+      if (now && !now.canEdit && keepNow()) { // LockedQuotation offers them
+        queryClient.setQueryData(quotationKey(now.id), now)
+        return onHolding(null)
+      }
+      if (now?.canEdit && refused && err.status === 409) return setNewer(now)
       const known = new Set(['showroomId', 'validTill', 'placeOfSupply', 'assignedToId', 'terms', 'notes'])
       const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
@@ -234,7 +287,8 @@ function QuotationForm({ quotation, party, options, onChangeParty }: {
         if (known.has(field) || /^(lines|charges)\.\d+\./.test(field)) form.setError(field as keyof QuotationValues, { message: text })
         else other.push(text)
       }
-      setProblem(message ?? (other.length > 0 ? other.join(' ') : null))
+      const why = quotation && refused && err.status === 409 ? 'Someone else saved this quotation meanwhile. Press Save again to choose what to keep.' : message
+      setProblem(why ? `Not saved. Your changes are still here. ${why}` : (other.length > 0 ? other.join(' ') : null))
     }
   }
 
@@ -253,9 +307,43 @@ function QuotationForm({ quotation, party, options, onChangeParty }: {
         ]}
       />
       <PageHeader title={quotation ? `Edit ${docNo(quotation)}` : 'New quotation'} description={`${party.code} · ${party.name}`} />
-      <form onSubmit={form.handleSubmit(save)} noValidate>
-        <LeaveGuard when={dirty && !form.formState.isSubmitSuccessful} />
-        <div className={styles.formCards}>
+      <form onSubmit={(ev) => void form.handleSubmit((v) => save(v))(ev)} noValidate>
+        <LeaveGuard when={dirty} onLeave={() => dropDraft(myKey)} />
+        {kept && (
+          // Closing leaves the copy under its own key: it is offered at the next opening. Its key: with two copies the second
+          // one comes in a new box, so Enter pressed twice never throws both away.
+          <Dialog key={kept.key} open onOpenChange={(open) => !open && setKept(null)} title="Unsaved changes found" description={`You changed this quotation on ${formatDateTime(kept.at)} and did not save.`}
+            footer={
+              <>
+                <Button variant={savedSince ? 'secondary' : 'ghost'} onClick={() => { dropDraft(kept.key); setKept(readQuotationDraft(copyKey)) }}>Throw away</Button>
+                <Button data-first variant={savedSince ? 'secondary' : 'primary'} onClick={bringBack}>Bring back</Button>
+              </>
+            }>
+            <div className={styles.stack}>
+              {savedSince && <Notice tone="warn">The quotation was saved again after that. Bringing these changes back replaces what was saved since.</Notice>}
+              <p>Closing this box keeps these changes for later.</p>
+            </div>
+          </Dialog>
+        )}
+        {newer && (
+          <Dialog open onOpenChange={(open) => !open && setNewer(null)} title="This quotation was saved meanwhile" description="A newer version was saved. Your changes are still here."
+            footer={
+              <>
+                <Button variant="ghost" onClick={() => {
+                  dropDraft(myKey)
+                  queryClient.setQueryData(quotationKey(newer.id), newer)
+                  onHolding(null)
+                }}>Use the newer one</Button>
+                <Button variant="primary" onClick={() => { setNewer(null); void form.handleSubmit((v) => save(v, newer.version))() }}>Save mine</Button>
+              </>
+            }>
+            <p>Someone else saved it, or your last Save reached the server but its answer did not reach you.</p>
+            <p><strong>Save mine</strong> replaces what was saved. <strong>Use the newer one</strong> throws your changes away.</p>
+          </Dialog>
+        )}
+        {/* While a save is on its way nothing can be changed, or that change would be lost. */}
+        <div className={styles.formCards} inert={form.formState.isSubmitting}>
+          {noRoom && dirty && <Notice tone="warn">This device has no room to keep a copy of your unsaved changes. Save often.</Notice>}
           {problem && <Notice tone="bad">{problem}</Notice>}
           {quotation?.turnedDownReason && <Notice tone="warn">Discount turned down: {quotation.turnedDownReason}</Notice>}
 

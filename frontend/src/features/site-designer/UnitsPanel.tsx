@@ -645,7 +645,11 @@ function UnitSummary({ unit, unitTypes, detail, onPick }: { unit: UnitValues | u
   const type = unitTypes.find((t) => t.id === Number(unit?.unitTypeId))
   return (
     <span className={styles.unitSummary}>
-      <button type="button" className={styles.itemHead} title="Choose it in 3D" onClick={onPick}>
+      <button type="button" className={styles.itemHead} title="Choose it in 3D" onClick={({ currentTarget }) => {
+        onPick()
+        // On a phone the picture grows for the unit's buttons: keep the row clear of it.
+        requestAnimationFrame(() => currentTarget.closest('li')?.scrollIntoView?.({ block: 'nearest' }))
+      }}>
         <span className={styles.swatch} style={{ background: type?.planColour }} aria-hidden="true" />
         <span>
           <strong>{unit?.code ? `${unit.code} · ` : ''}{unit?.name}</strong>

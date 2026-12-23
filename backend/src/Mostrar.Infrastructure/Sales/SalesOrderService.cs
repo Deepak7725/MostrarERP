@@ -235,6 +235,7 @@ internal sealed class SalesOrderService(
             ? throw new InputValidationException("reason", "Say why the order is cancelled.")
             : request.Reason.Trim();
 
+        await using var tx = await MoneyLock.BeginAsync(db, db.SalesOrders.Where(o => o.Id == id).Select(o => o.CustomerId), cancellationToken).ConfigureAwait(false);
         if (await db.Invoices.AnyAsync(i => i.SalesOrderId == id && (i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid || i.Status == InvoiceStatus.Paid), cancellationToken).ConfigureAwait(false))
         {
             throw new BusinessRuleException("This order has raised invoices. Cancel them first.");
@@ -257,7 +258,9 @@ internal sealed class SalesOrderService(
             detail += $"; ₹{total.ToString("N2", CultureInfo.InvariantCulture)} received: {(outcome == ReceiptOutcome.Refund ? "to be refunded" : "kept as customer credit")}";
         }
 
-        return await ChangeAsync(id, request, order => order.Cancel(reason), detail, cancellationToken).ConfigureAwait(false);
+        var cancelled = await ChangeAsync(id, request, order => order.Cancel(reason), detail, cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return cancelled;
     }
 
     /// <summary>The one place a status changes here: applies the domain step and adds the Activity line ("Confirmed → On hold").</summary>

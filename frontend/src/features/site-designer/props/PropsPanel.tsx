@@ -45,7 +45,7 @@ export function PropsPanel({ form, unitTypes, library, propTypes, unit, onUnit, 
   check: () => boolean
   /** Task F.28: the one line open, and removing a line of this unit. */
   open: ItemLines['open']
-  onOpen: ItemLines['onOpen']
+  onOpen: (unit: UnitPath, item: Parameters<ItemLines['onOpen']>[0]) => void
   onRemove: (unit: UnitPath, item: Parameters<ItemLines['onRemove']>[0]) => void
 }) {
   const values = useWatch({ control: form.control }) as SiteDesignValues
@@ -55,7 +55,7 @@ export function PropsPanel({ form, unitTypes, library, propTypes, unit, onUnit, 
   const [filling, setFilling] = useState(false)
 
   if (choices.length === 0) return <p className={styles.meta}>Add units first (Units tab); then fill them with props here.</p>
-  const lines: ItemLines = { open, onOpen, onRemove: (item) => onRemove(picked!.path, item) }
+  const lines: ItemLines = { open, onOpen: (item) => onOpen(picked!.path, item), onRemove: (item) => onRemove(picked!.path, item) }
 
   return (
     <div className={styles.unitsPanel}>

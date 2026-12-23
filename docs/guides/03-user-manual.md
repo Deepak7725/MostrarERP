@@ -66,6 +66,8 @@ Click the **round initials** at the top right. The menu shows your name, your ro
 - **Changing your password signs you out on your other devices** (for example, your phone). The device you changed it on stays signed in.
 - If your session ends while you have **unsaved changes** on a form, the app does not throw them away: a box asks for your password (**Sign in again to keep your work**), and then you carry on where you were. **Sign out** with unsaved changes asks first.
 - If your session ends while the app is open and nothing is unsaved (you signed out on another device, changed your password, or 30 days passed), the app says **"Your session has ended"** and shows the sign-in page. After you sign in, it takes you back to the page you were on.
+- **"This page could not be loaded"**: the app was updated while you had it open, or the internet dropped. Click **Reload**. Nothing you saved is lost.
+- **"Something went wrong on this page"**: click **Reload**, or open another page from the menu. If it comes back, tell the support team what you were doing.
 - If you open a page link (for example from a message) while signed out, the app asks you to sign in first and then opens that page.
 
 ---
@@ -864,6 +866,15 @@ Click **New quotation** on the list, or **New quotation** on the **Quotations** 
 7. Click **Save quotation**. It is saved as a **Draft** and opens.
 
 ![The quotation editor](images/quotations-2-editor.jpg)
+
+**Your work is not lost before you save**
+
+- Every change is also kept on this device within a second. If the page closes (flat battery, a wrong tap, no internet), open the same quotation again on the **same device**; for a new one, start a quotation for the same customer or lead. **Unsaved changes found** shows when you made them: **Bring back** restores them, **Throw away** deletes them. Closing the box (**×**) keeps them for later.
+- **No internet?** Save says *Not saved. Your changes are still here.* Save again when you are connected. If the connection dropped just as you saved a **new** quotation, look in the quotations list first: it may already be there.
+- **Someone else saved the same quotation while you were working?** Save shows **This quotation was saved meanwhile**. **Save mine** replaces what was saved. **Use the newer one** opens theirs and throws your changes away.
+- **The quotation was sent while you were working?** It is locked, but your changes are kept. Click **New version with my changes**, then **Bring back**. When there is a newer version already, the button is **Take my changes to v2**.
+
+![Unsaved changes found](images/quotations-16-unsaved.jpg)
 
 ![A typed line with its size, finish and colour](images/quotations-15-typed-size.jpg)
 

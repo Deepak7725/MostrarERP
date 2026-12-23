@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Check, CopyPlus, FileDown, Image, Mail, MessageCircle, Pencil, RefreshCw, Send, ShieldCheck, ShoppingCart, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
 import { SCREENS, usePermission } from '../auth/permissions'
+import { useSession } from '../auth/useSession'
 import { ConvertToOrderDialog } from '../orders/ConvertToOrderDialog'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, KeyValueList, Notice, PageHeader, StatusSteps, State,
@@ -24,6 +25,7 @@ import { sizeText } from '../catalogue/productSchema'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { DesignPanel } from './DesignPanel'
 import { approvedDesign, designsKey, getDesigns } from './designsApi'
+import { quotationDraftKey, readQuotationDraft } from './quotationDraft'
 import { SendDialog, type SendChannel } from './SendDialog'
 import styles from './Quotations.module.css'
 
@@ -33,6 +35,7 @@ const STEPS = ['Draft', 'Sent', 'Approved', 'Converted'] as const
 /** One quotation (/quotations/:id): lines, totals, what can be done next, versions, Activity and Attachments. */
 export function QuotationPage() {
   const id = Number(useParams().id)
+  const me = useSession()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -188,6 +191,12 @@ export function QuotationPage() {
       />
       {step >= 0 && <StatusSteps label="Quotation progress" steps={STEPS.map(name)} current={step} />}
       <div className={styles.stack}>
+        {!q.canEdit && readQuotationDraft(quotationDraftKey(me.id, q.id, q)) && (
+          <Notice tone="warn" title="You have unsaved changes on this device"
+            action={<Button size="sm" onClick={() => void navigate(`/quotations/${q.id}/edit`)}>Show them</Button>}>
+            They were made while this quotation was still a Draft.
+          </Notice>
+        )}
         {noPrice && <Notice tone="warn" {...noPrice} />}
         {q.turnedDownReason && <Notice tone="warn">Discount turned down: {q.turnedDownReason}. Change the discount and send again.</Notice>}
         {q.status === 'PendingApproval' && (

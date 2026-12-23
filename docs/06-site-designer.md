@@ -418,6 +418,13 @@ Found while filling the Design library with 30 new unit types and building the s
 - **Design page header:** `designActions.ts` picks the main button (phone) or two (wider); the rest is under **More**. Delete is only ever in More.
 - **Design library → Props:** ✕ has **Undo**. The file is fetched before the removal and sent back through the normal upload (same Edit right and checks); a model added meanwhile is not overwritten.
 
+**Changed in F.42 (23 Dec 2026), front end only:** small points left from earlier tasks.
+- **Messages stay above the 3D camera buttons** in the editor and in full screen (`Toast.module.css`, `data-camera-buttons`).
+- **The open line follows its own row** (`followItem` in `props/openItem.ts`) when rows come or go, Undo included, and closes when its row is gone: never the next line. Opening a line when no unit was picked picks the unit shown.
+- **The 3D buttons stay on their unit** when another unit is removed (`pick` in `pickedUnit.ts`).
+- **Undo of an older height step** takes back that unit's later ones too; tapping one of those then says it was already put back. (Drag and turn Undos still go back to their own step only.)
+- A tap in 3D scrolls the list once; a refused change keeps the keyboard's place; on a phone the tapped unit's row stays clear of the grown picture; every line the server refuses opens.
+
 **Changed in F.41 (23 Dec 2026, owner's answers all recommended), front end only:** no dead ends after *Fill empty levels*.
 - **A new base makes its own room** (`props/makeRoom.ts`): a free place first, on any level; else it goes where it fits beside bases and trays, and only the props under it stand on top of it, as many as fit. The rest of a row keeps its places and its id; the part that goes up gets a new id (two rows with one id would be saved as one). One message with both counts and **Undo**. The same for sub-bases. The result is checked with `newIssues`, so the stick-out guard never refuses it. **Trays push nothing off:** no room = a message and no change.
 - **The bin of a base** (`clearBase`) does the reverse: what stood on it goes down beside what is there, as many as fit (from a sub-base to its base first), the rest comes off, with counts and **Undo**. Before, it was refused when the deck had no room.
