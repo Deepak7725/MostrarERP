@@ -70,6 +70,12 @@ export function outward(a: Point, b: Point): Point {
   return { x: (b.y - a.y) / length, y: -(b.x - a.x) / length }
 }
 
+/** Whether a point lies inside the room (its corner points, the last joined to the first or already on it). */
+export const inRoom = (points: Point[], p: Point) => points.slice(1).reduce((inside, b, i) => {
+  const a = points[i]!
+  return (a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x ? !inside : inside
+}, false)
+
 /**
  * Task D.19 (same as DesignLayout.InsetOutline): the room's corners moved `mm` into the room, each where the two moved
  * walls meet. Used for the floor border.

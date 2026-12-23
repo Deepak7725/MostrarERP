@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Camera, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Camera, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Play } from 'lucide-react'
 import { Button, Card, CardBody, ChoiceChips, Spinner, Tabs, TabsContent, TabsList, TabsTrigger } from '../../../shared/ui'
 import { cx } from '../../../shared/lib/cx'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { ElevationView } from './ElevationView'
+import { PresentView } from './PresentView'
 import type { Library, SceneShop } from './look'
 import type { Placement } from '../props/props'
 import type { TakeSnapshot } from './ShopScene'
@@ -25,7 +26,7 @@ const VIEW_NAMES: Record<DesignView, string> = { plan: '2D plan', '3d': '3D', wa
  * showing the customer (Esc or the button closes it). Task D.6 adds Walk (first person at the eye height) and, on the design
  * page, "Take snapshot" in 3D and Walk.
  */
-export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, onDrag, unitMoves, pickedUnit, onPick, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false, planNow = false, emptyAction, behindDialog = false, alone, onAlone }: {
+export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, onDrag, unitMoves, pickedUnit, onPick, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false, planNow = false, emptyAction, behindDialog = false, alone, onAlone, presentTitle }: {
   /** The FloorPlan, drawn by the page (it may allow dragging counters); needed when the views include "plan". */
   plan?: ReactNode
   shop: SceneShop
@@ -59,8 +60,12 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
   /** Task F.29: the editor's boxes are hidden and this card has all the room; onAlone shows the button for it. */
   alone?: boolean
   onAlone?: (alone: boolean) => void
+  /** Task F.39: shows the Present button; the words on top of the picture (whose shop it is). */
+  presentTitle?: string
 }) {
-  const [picked, setView] = useState<DesignView>(views[0])
+  // Task F.39: a design with units opens on the picture people came for.
+  const [picked, setView] = useState<DesignView>(() => (views.includes('3d') && (shop.freeUnits?.length || shop.walls.some((w) => w.units?.length)) ? '3d' : views[0]!))
+  const [presenting, setPresenting] = useState(false)
   const view = planNow ? 'plan' : picked
   const [fullPicked, setFull] = useState(false)
   const full = fullPicked && !behindDialog
@@ -106,6 +111,9 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
               {onSnapshot && in3d && (
                 <Button size="sm" variant="secondary" icon={<Camera />} loading={snapping} onClick={() => void snap()}>Take snapshot</Button>
               )}
+              {presentTitle !== undefined && shop.walls.length > 2 && (
+                <Button size="sm" variant="primary" icon={<Play />} onClick={() => setPresenting(true)}>Present</Button>
+              )}
               {onAlone && !full && (
                 <Button size="sm" variant={alone ? 'primary' : 'secondary'} iconOnly={!alone} icon={alone ? <PanelLeftOpen /> : <PanelLeftClose />}
                   aria-label={alone ? undefined : 'Hide the boxes'} title={alone ? undefined : 'Hide the boxes: a bigger picture'} onClick={() => onAlone(!alone)}>
@@ -117,7 +125,7 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
               </Button>
             </div>
           </div>
-          <TabsContent value="plan" className={cx(styles.body, styles.planBody)}>{plan}</TabsContent>
+          {!presenting && <><TabsContent value="plan" className={cx(styles.body, styles.planBody)}>{plan}</TabsContent>
           <TabsContent value="3d" className={styles.body}>
             <div className={styles.stage}>
               <Suspense fallback={<div className={styles.loading}><Spinner /> Loading the 3D view…</div>}>
@@ -134,8 +142,9 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
           </TabsContent>
           <TabsContent value="elevation" className={styles.body}>
             <ElevationView walls={shop.walls} library={library} unitTypes={unitTypes} onPlacements={onPlacements} onMoveBase={onMoveBase} emptyAction={emptyAction} />
-          </TabsContent>
+          </TabsContent></>}
         </Tabs>
+        {presenting && <PresentView title={presentTitle ?? ''} shop={shop} library={library} unitTypes={unitTypes} eyeHeightMm={eyeHeightMm} onClose={() => setPresenting(false)} />}
       </CardBody>
     </Card>
   )

@@ -3,7 +3,8 @@ import { useGLTF } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import { Box3, BoxGeometry, BufferGeometry, Color, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three'
 import type { DesignProp } from '../../design-library/designLibraryApi'
-import { fitScale, lookOf, partOf } from '../../design-library/propLook'
+import { finishMaterial } from '../../design-library/finish'
+import { fitScale, partOf } from '../../design-library/propLook'
 import type { ScenePiece } from '../props/props'
 import type { Look, Paint } from './look'
 import { redrawShadows } from './shadows'
@@ -82,8 +83,7 @@ function Model({ group, url }: { group: Group; url: string }) {
     const fit = new Matrix4().makeScale(s, s, s).premultiply(new Matrix4().makeTranslation(-centre.x * s, -box.min.y * s, -centre.z * s))
     const paints: MeshStandardMaterial[] = []
     const paint = (p: Paint) => {
-      const l = lookOf(p.material)
-      const m = new MeshStandardMaterial({ color: new Color(p.hex), roughness: l.roughness, metalness: l.metalness, transparent: l.opacity < 1, opacity: l.opacity })
+      const m = finishMaterial(p)
       paints.push(m)
       return m
     }

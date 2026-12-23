@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { House, RotateCcw, RotateCw } from 'lucide-react'
 import { Button } from '../../../shared/ui'
 import { M } from './geometry'
 import type { SceneWall } from './look'
 import { stepWithin, walkStart, wallSegments, type WalkPose } from './walk'
+import { tourAt, type Shot } from './tour'
 import type { WalkInputRef } from './useWalkInput'
 import styles from './ShopScene.module.css'
 
@@ -18,14 +19,18 @@ const TURN_SPEED = 1.6
 const TURN_STEP = Math.PI / 8
 const MAX_PITCH = 0.7
 
-/** Inside the Canvas: moves the camera every frame from the input, kept inside the walls. */
-export function WalkControls({ walls, eyeHeightMm, inputRef }: { walls: SceneWall[]; eyeHeightMm: number; inputRef: WalkInputRef }) {
+/**
+ * Inside the Canvas: moves the camera every frame from the input, kept inside the walls. Task F.39: with `tour` the camera
+ * goes by itself, `veilRef` darkening between its shots; without it again, the walk goes on from that spot.
+ */
+export function WalkControls({ walls, eyeHeightMm, inputRef, tour, veilRef }: { walls: SceneWall[]; eyeHeightMm: number; inputRef: WalkInputRef; tour?: Shot[] | null; veilRef?: RefObject<HTMLDivElement | null> }) {
   const start = useMemo(() => walkStart(walls), [walls])
   const segments = useMemo(() => wallSegments(walls), [walls])
   // Kept across edits to the walls; only "back to the start" or a new room puts the walker at the start again.
   const poseRef = useRef<WalkPose & { pitch: number }>({ ...start, pitch: 0 })
   const room = `${walls.length}:${Math.round(start.x)}:${Math.round(start.y)}`
   const placedInRef = useRef(room)
+  const tourTime = useRef(0)
 
   useFrame(({ camera }, delta) => {
     const input = inputRef.current
@@ -39,6 +44,13 @@ export function WalkControls({ walls, eyeHeightMm, inputRef }: { walls: SceneWal
       Object.assign(p, start, { pitch: 0 })
       input.reset = false
     }
+    let dark = 0
+    if (tour) {
+      const now = tourAt(tour, (tourTime.current += dt))
+      Object.assign(p, now.pose)
+      dark = now.dark
+    }
+    if (veilRef?.current) veilRef.current.style.opacity = String(dark)
     const k = input.keys
     const turn = (k.has('arrowleft') ? 1 : 0) - (k.has('arrowright') ? 1 : 0)
     p.yaw += input.yaw + turn * TURN_SPEED * dt

@@ -21,13 +21,13 @@ export function Shade({ cast = false, children }: { cast?: boolean; children: Re
   return <group ref={root}>{children}</group>
 }
 
-/** The main light, with a shadow picture just big enough for the room. */
-export function Sun({ x, z, span, radius }: { x: number; z: number; span: number; radius: number }) {
+/** The main light, with a shadow picture just big enough for the room. `overhead` (Walk): from the ceiling lights, almost straight down. */
+export function Sun({ x, z, span, radius, overhead = false }: { x: number; z: number; span: number; radius: number; overhead?: boolean }) {
   const target = useMemo(() => new Object3D(), [])
   return (
     <>
       <primitive object={target} position={[x, 0, z]} />
-      <directionalLight position={[x - span * 0.9, span * 1.6, z + span * 0.5]} target={target} intensity={2.6} castShadow
+      <directionalLight position={overhead ? [x - span * 0.25, span * 1.8, z + span * 0.2] : [x - span * 0.9, span * 1.6, z + span * 0.5]} target={target} color="#FFFAF3" intensity={overhead ? 1.7 : 2} castShadow
         shadow-mapSize={[2048, 2048]} shadow-bias={-0.0005} shadow-normalBias={0.02} shadow-radius={3}>
         <orthographicCamera key={radius} attach="shadow-camera" args={[-radius, radius, radius, -radius, 0.1, span * 2.1 + radius]} />
       </directionalLight>

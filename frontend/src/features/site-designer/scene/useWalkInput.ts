@@ -18,6 +18,8 @@ export type WalkInputRef = RefObject<WalkInput>
 
 const WALK_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']
 
+export const isWalkKey = (key: string) => WALK_KEYS.includes(key.toLowerCase())
+
 /** The shared input, and the handlers that make the 3D box the walk surface (focus for keys, drag to look). */
 export function useWalkInput() {
   const inputRef = useRef<WalkInput>({ keys: new Set(), stick: { x: 0, y: 0 }, yaw: 0, pitch: 0, reset: false })
@@ -40,7 +42,7 @@ export function useWalkInput() {
     onPointerCancel: () => void (dragRef.current = null),
     onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
       const key = e.key.toLowerCase()
-      if (!WALK_KEYS.includes(key)) return
+      if (!isWalkKey(key)) return
       e.preventDefault() // arrows would scroll the page
       inputRef.current.keys.add(key)
     },

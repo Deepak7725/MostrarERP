@@ -248,6 +248,7 @@ export function SiteDesignPage() {
                 unitTypes={unitTypes}
                 eyeHeightMm={options?.eyeHeightMm ?? 1600}
                 onSnapshot={d.canRevise ? saveSnapshot : undefined}
+                presentTitle={`${d.partyName} · ${d.floorName}`}
               />
               <PropCount placements={[...d.walls.flatMap((w) => w.units), ...d.freeUnits].flatMap((u) => u.placements)} library={library} themeId={d.themeId}
                 bases={[...d.walls.flatMap((w) => w.units), ...d.freeUnits].flatMap((u) => u.bases ?? [])}

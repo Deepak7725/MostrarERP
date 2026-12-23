@@ -1,4 +1,4 @@
-import { along, outward, tracePlan, type Point } from '../plan/plan'
+import { along, inRoom, outward, tracePlan, type Point } from '../plan/plan'
 import type { SceneWall } from './look'
 
 // Walk mode (task D.6, docs/06 §6). Decided 27 Nov 2026: the walk starts just inside the Entrance looking in (the room
@@ -44,7 +44,7 @@ export function wallSegments(walls: SceneWall[]): [Point, Point][] {
   return walls.map((_, i) => [points[i]!, points[i + 1]!])
 }
 
-function distanceToSegment(p: Point, [a, b]: [Point, Point]) {
+export function distanceToSegment(p: Point, [a, b]: [Point, Point]) {
   const [dx, dy] = [b.x - a.x, b.y - a.y]
   const len2 = dx * dx + dy * dy
   const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
@@ -66,4 +66,20 @@ export function stepWithin(segments: [Point, Point][], from: Point, to: Point): 
   const alongY = { x: from.x, y: to.y }
   if (allowed(segments, from, alongY)) return alongY
   return from
+}
+
+/** Task F.39: the ceiling lights hang this far apart, and at least this far from a wall. */
+export const LAMP_SPACING_MM = 1500
+const FROM_WALL_MM = 500
+
+/** Where the lights hang (plan mm): an even grid in the middle of the room, none outside it or close to a wall. */
+export function lampSpots(points: Point[]): Point[] {
+  const walls = points.slice(1).map((b, i) => [points[i]!, b] as [Point, Point])
+  const row = (values: number[]) => {
+    const [low, high] = [Math.min(...values), Math.max(...values)]
+    const n = Math.max(1, Math.floor((high - low - 2 * FROM_WALL_MM) / LAMP_SPACING_MM) + 1)
+    return Array.from({ length: n }, (_, k) => (low + high) / 2 + (k - (n - 1) / 2) * LAMP_SPACING_MM)
+  }
+  const [xs, ys] = [row(points.map((p) => p.x)), row(points.map((p) => p.y))]
+  return xs.flatMap((x) => ys.map((y) => ({ x, y }))).filter((p) => inRoom(points, p) && walls.every((w) => distanceToSegment(p, w) >= FROM_WALL_MM))
 }

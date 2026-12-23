@@ -63,8 +63,11 @@ On the design page:
 - **3D**: turn, zoom and look from any side. While editing, **tap a unit** to drag, turn, duplicate or remove it, and tap **Hide the boxes** for a bigger picture.
 - **Walk**: walk through the shop at eye height, the way a buyer would.
 - **Elevation**: each wall seen from the front, with heights.
+- **Present**: the shop fills the screen and the camera goes round by itself. Best way to start with the customer: tap it, hand over the tablet, and they touch the picture to look round. The ceiling lights are for the picture only, they are not quoted.
 
 ![3D view](../images/proc03-5-3d.jpg)
+
+![Present: the tour of the shop](../images/design-f39-present.jpg)
 
 Turn to the best view and tap **Take snapshot**. The picture is saved in the design's **Files** and is used on the customer's design sheet and on the job card.
 

@@ -121,6 +121,15 @@
   }
 }
 
+/* Between two shots of the tour (task F.39); WalkControls sets how dark. */
+.veil {
+  position: absolute;
+  inset: 0;
+  background: var(--nav);
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* Walk mode (task D.6): the box takes keys once focused; the stick sits bottom left. */
 .scene:focus-visible {
   outline: 2px solid var(--focus-ring);

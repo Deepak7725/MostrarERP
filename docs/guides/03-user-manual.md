@@ -1311,7 +1311,7 @@ The **Look** section (on the *Shop* tab when you edit a design) sets how the sho
 
 - **Theme**: one set of colours for the whole floor (for example *Gold, beige and acrylic*). A new design starts with the first theme; pick another or **None** for plain colours.
 - **Wall thickness**: one thickness for every wall, only for drawing (starts at 230 mm, a 9-inch brick wall).
-- **Floor**, **Walls** and **Ceiling**: tap a swatch. The first, faded swatch means "use the theme", and its name shows underneath (*Theme: Italian white marble*). The ceiling is not drawn in the 3D view yet; it shows in walk mode later.
+- **Floor**, **Walls** and **Ceiling**: tap a swatch. The first, faded swatch means "use the theme", and its name shows underneath (*Theme: Italian white marble*). The ceiling shows in **Walk** and **Present**; the 3D view from above leaves it off so you can see in.
 - **One wall in another colour** (a feature wall): under each wall on *Walls & openings*, the **Finish** swatches. The first swatch means "same as the shop walls".
 - **One unit in other colours**: open the unit (pencil). Under **Backdrop and finishes** pick a **backdrop** picture for its back panel and swatches for the **cabinet**, **shelves**, **pillar**, **glass tint** and **boards**. Anything left on the first swatch follows the theme.
 
@@ -1446,6 +1446,9 @@ The 3D view changes as soon as you tap a swatch or type a size. **Save draft** k
 Beside the editor, and on the design page, one card switches between **2D plan**, **3D**, **Walk** and **Elevation**. **Full screen** opens it over the whole page to show the customer; **Exit full screen** (or Esc) closes it.
 
 ![The shop in 3D](images/site-designs-7-3d.jpg)
+
+- A design that already has units **opens on 3D**; an empty one opens on the 2D plan.
+- Finishes look like the real material: **marble has veins, wood has grain, velvet, suede and fabric have a soft nap**. The colour is still the one in your palette. The pattern is drawn by the app and only shows what kind of material it is: it is not a photo of your exact stone or cloth, so show the real sample too.
 
 **A bigger picture while you edit:** the picture and the boxes share the screen equally. Tap **Hide the boxes** (the button beside Full screen) to give the picture the whole width; **Show the boxes** brings them back. If something is wrong when you save, the boxes come back by themselves.
 
@@ -1794,6 +1797,22 @@ The **Walk** view (beside 2D plan and 3D) puts you inside the shop at eye height
 - Walls stop you; counters and showcases do not (you can walk through them, so you never get stuck).
 - The eye height comes from Design library → **Walk mode** (1,600 mm to start).
 
+- The ceiling has round **lights**, soft light falls on the walls and a marble floor shines a little. **These lights are for the picture only:** they are not in the design, the quotation or the printed sheets. On a slow tablet the floor shine switches itself off so walking stays smooth.
+
+**Present: let the shop show itself**
+
+On the design page, tap **Present** (beside Full screen). The shop fills the whole screen and the camera goes round by itself: in at the entrance, then slowly along each wall that has units, and round again.
+
+![Present: the tour of the shop](images/design-f39-present.jpg)
+
+- **Touch the picture** (or press a walking key) and the tour stops where it is, so you or the customer can look round and walk. **Play tour** starts it again; **Pause** holds the picture.
+- **✕** or Esc closes it.
+- A shop with nothing on its walls gets a slow look round the room.
+- If the tablet or computer is set to *reduce motion*, the tour waits until you tap **Play tour**.
+- It shows the **saved** design, so save first. Present is not in the editor.
+
+![Present on a phone, dark mode](images/design-f39-present-phone.jpg)
+
 **Snapshots**
 
 On the design page, **Take snapshot** (shown in the 3D and Walk views) saves a picture of exactly what is on screen to this revision's **Files** tab, named *Snapshot 1.png*, *Snapshot 2.png*… Turn or walk to the view you want, then tap it. The customer **Design sheet** (see Print below) uses these pictures. Snapshots are removed like any other file. Accounts can look and walk but cannot take snapshots. Snapshots are taken from the design page, not the editor, so they always show the saved design.
@@ -1851,7 +1870,7 @@ Make the quotation from the design (**Make quotation**), then use the quotation'
 
 ![The Send box with the design links](images/site-designs-24-share-box.jpg)
 
-- The customer taps the 3D link and the shop opens on their phone, tablet or computer **without signing in**. They can turn it around (**3D**) and walk through it (**Walk**), and use **Full screen**. They cannot change anything, and **no prices** are shown.
+- The customer taps the 3D link and the shop opens on their phone, tablet or computer **without signing in**. They can turn it around (**3D**) and walk through it (**Walk**), tap **Present** to watch the tour, and use **Full screen**. A line under the picture says the ceiling lights are for the picture only. They cannot change anything, and **no prices** are shown.
 - The page shows the design revision on the quotation, and says how long the link works: until the quotation's **Valid till** day. After that, or once the quotation is **revised**, the page shows a short note instead (send the new version's links).
 - The design sheet link opens the same A4 design sheet as **Print → Design sheet**.
 - Snapshots on the design sheet are as they were taken.

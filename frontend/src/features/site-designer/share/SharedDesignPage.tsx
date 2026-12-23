@@ -58,8 +58,8 @@ export function SharedDesignPage() {
               <h1>{d.partyName}</h1>
               <p>{[d.showroom, d.floorName, `Rev ${d.revision}`].filter(Boolean).join(' · ')}</p>
             </div>
-            <DesignViews views={['3d', 'walk']} shop={shop} library={library} unitTypes={d.unitTypes} eyeHeightMm={d.eyeHeightMm} />
-            <p className={styles.note}>View only · works till {formatDate(d.validTill)}</p>
+            <DesignViews views={['3d', 'walk']} shop={shop} library={library} unitTypes={d.unitTypes} eyeHeightMm={d.eyeHeightMm} presentTitle={`${d.partyName} · ${d.floorName}`} />
+            <p className={styles.note}>View only · works till {formatDate(d.validTill)} · Ceiling lights are for the picture only, they are not in the quotation.</p>
           </>
         )}
       </main>

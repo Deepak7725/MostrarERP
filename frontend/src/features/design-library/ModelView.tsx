@@ -1,9 +1,10 @@
 import { useEffect, useMemo } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Bounds, Grid, OrbitControls, useGLTF } from '@react-three/drei'
-import { Box3, Color, Mesh, MeshStandardMaterial, Vector3 } from 'three'
+import { Box3, Mesh, type MeshStandardMaterial, NeutralToneMapping, Vector3 } from 'three'
 import type { Material } from './designLibraryApi'
-import { fitScale, lookOf, partOf } from './propLook'
+import { finishMaterial } from './finish'
+import { fitScale, partOf } from './propLook'
 
 // The 3D view of one prop (task D.1b, docs/06 §5.2). Loaded lazily, so Three.js stays out of the other pages.
 
@@ -30,7 +31,7 @@ const token = (name: string) => getComputedStyle(document.documentElement).getPr
 
 export default function ModelView({ url, lengthMm, widthMm, heightMm, body, metal }: ModelViewProps) {
   return (
-    <Canvas camera={{ position: [0.5, 0.45, 0.8], fov: 35 }} dpr={[1, 2]}>
+    <Canvas camera={{ position: [0.5, 0.45, 0.8], fov: 35 }} dpr={[1, 2]} gl={{ toneMapping: NeutralToneMapping }}>
       <hemisphereLight intensity={1.2} />
       <directionalLight position={[2, 4, 3]} intensity={2} />
       <directionalLight position={[-3, 2, -2]} intensity={0.6} />
@@ -60,8 +61,7 @@ function Model({ url, heightMm, body, metal }: Omit<ModelViewProps, 'lengthMm' |
     const created: MeshStandardMaterial[] = []
     const paint = (hex: string | undefined, material: Material | undefined) => {
       if (!hex || !material) return null
-      const look = lookOf(material)
-      const m = new MeshStandardMaterial({ color: new Color(hex), roughness: look.roughness, metalness: look.metalness, transparent: look.opacity < 1, opacity: look.opacity })
+      const m = finishMaterial({ hex, material })
       created.push(m)
       return m
     }

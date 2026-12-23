@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { Bounds, CameraControls, Edges, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei'
-import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, Path, PerspectiveCamera, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
+import { Bounds, CameraControls, Edges, Environment, Grid, Lightformer, OrbitControls, PerformanceMonitor } from '@react-three/drei'
+import { AdditiveBlending, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NeutralToneMapping, Path, PerspectiveCamera, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
 import type { GlassStyle } from '../../design-library/designLibraryApi'
 import { ArrowDown, ArrowUp, CopyPlus, Focus, House, RotateCcw, RotateCw, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
@@ -10,6 +10,7 @@ import { hasOtherLevel } from '../props/nextLevel'
 import { itemOf } from '../props/openItem'
 import { Nudge, NUDGE_MM } from '../props/PlaceControls'
 import { lookOf } from '../../design-library/propLook'
+import { addFinish, finishMaterial } from '../../design-library/finish'
 import { floorPattern, tracePlan, type Point } from '../plan/plan'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import {
@@ -27,7 +28,10 @@ import type { UnitMoves } from '../useUnitMoves'
 import { TURN_STEP } from '../plan/units'
 import { DRAG_SLOP_PX, slidFrom } from '../plan/touchDrag'
 import { WalkControls, WalkPad } from './WalkControls'
-import { useWalkInput } from './useWalkInput'
+import { CeilingLights, WallArcs } from './CeilingLights'
+import { FloorShine } from './FloorShine'
+import { tourShots } from './tour'
+import { isWalkKey, useWalkInput } from './useWalkInput'
 import { toUnitMm, type GroupDrag, type GroupHit } from './drag'
 import styles from './ShopScene.module.css'
 
@@ -47,6 +51,9 @@ export interface ShopSceneProps {
   mode?: 'orbit' | 'walk'
   /** Walk mode eye height (Design library, default 1600). */
   eyeHeightMm?: number
+  /** Task F.39 (Present): the camera tours the shop by itself; a touch or a walking key calls onTakeOver. */
+  touring?: boolean
+  onTakeOver?: () => void
   /** Filled with a function that takes a snapshot of this view. */
   snapshotRef?: RefObject<TakeSnapshot | null>
   /** Task F.15: the editor's 3D view lets trays and props be dragged (not Walk, the design page or the customer's link). */
@@ -68,6 +75,8 @@ const REACH_STEP_PX = 8
 
 /** Walls facing the camera are cut down to this height (mm). */
 const CUT_MM = 120
+/** Task F.39: below this many frames a second the floor stops reflecting. */
+const SLOW_FPS = 24
 /** A turn button turns this much. */
 const TURN = Math.PI / 8
 
@@ -87,10 +96,14 @@ const token = (name: string) => getComputedStyle(document.documentElement).getPr
 
 type GetMaterial = (paint: Paint, back?: boolean) => Material
 
-export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef, drag, unitMoves, wholeRow = false, picked, onPick }: ShopSceneProps) {
+export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef, drag, unitMoves, wholeRow = false, picked, onPick, touring = false, onTakeOver }: ShopSceneProps) {
   const walking = mode === 'walk'
   const lengthUnit = useLengthUnit()
   const walk = useWalkInput()
+  const presenting = !!onTakeOver
+  const shots = useMemo(() => (presenting ? tourShots(shop.walls, shop.freeUnits) : null), [presenting, shop.walls, shop.freeUnits])
+  const veil = useRef<HTMLDivElement>(null)
+  const [slow, setSlow] = useState(false) // this device cannot keep up: the floor stops reflecting
   const [held, setHeld] = useState<GroupHit | null>(null) // what is being dragged now, outlined (task F.22)
   const [tappedHit, setTapped] = useState<(GroupHit & { code: string | null }) | null>(null) // the prop, tray or base tapped, outlined with its Remove button (task F.25)
   const pressed = useRef<GroupHit | null>(null) // what the last press could grab, a finger just beside it too
@@ -187,7 +200,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   const pickable = onPick && !walking
 
   return (
-    <div className={styles.scene} {...(walking ? walk.surface : {})}>
+    <div className={styles.scene} {...(walking ? walk.surface : {})} onPointerDownCapture={touring ? onTakeOver : undefined} onKeyDownCapture={touring ? (e) => isWalkKey(e.key) && onTakeOver?.() : undefined}>
       <Canvas
         shadows="percentage"
         onCreated={(s) => onlyWhenChanged(s.gl)}
@@ -196,25 +209,34 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
         aria-label={walking
           ? 'Walk through the shop. Move with the stick or the W A S D and arrow keys; drag to look around.'
           : '3D view of the shop. Drag to turn, pinch or scroll to zoom, or use the buttons.'}
+        gl={{ toneMapping: NeutralToneMapping }} // keeps the palette's own colours (task F.39)
         dpr={[1, 1.75]}
         camera={walking ? { fov: 70, near: 0.05, far: 500 } : { fov: 45, near: 0.05, far: 500, position: roomView({ minX, minY, maxX, maxY }, tallest, 1.5).position as unknown as [number, number, number] }}
       >
         <color attach="background" args={[token('--sunken') || '#EEEEEE']} />
-        <hemisphereLight args={['#FFFFFF', '#8A8378', 0.7]} />
-        <Sun x={centre.x} z={centre.z} span={span} radius={Math.ceil(Math.hypot(maxX - minX, maxY - minY, tallest) * M * 0.5 + tallest * M * 0.5)} />
-        <directionalLight position={[centre.x + span, span, centre.z - span * 0.5]} intensity={0.4} />
+        <hemisphereLight args={['#FFFFFF', walking ? '#FFF8EC' : '#8A8378', walking ? 1.3 : 0.35]} />
+        <Sun overhead={walking} x={centre.x} z={centre.z} span={span} radius={Math.ceil(Math.hypot(maxX - minX, maxY - minY, tallest) * M * 0.5 + tallest * M * 0.5)} />
+        <directionalLight position={[centre.x + span, span, centre.z - span * 0.5]} intensity={0.3} />
         {/* A soft studio made on the spot (no download), so metal and acrylic have something to reflect. */}
-        <Environment resolution={64} frames={1} environmentIntensity={0.85}>
-          <color attach="background" args={['#C8C4BC']} />
+        <Environment resolution={256} frames={1} environmentIntensity={0.6}>
+          <color attach="background" args={['#A8A29A']} />
           <Lightformer intensity={2} position={[0, 5, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[10, 10, 1]} />
-          <Lightformer intensity={1} position={[0, 1, -5]} scale={[10, 2, 1]} />
-          <Lightformer intensity={1} position={[-5, 1, 0]} rotation={[0, Math.PI / 2, 0]} scale={[10, 2, 1]} />
+          <Lightformer intensity={0.9} position={[0, -4, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[10, 10, 1]} />
+          {/* A bright band on every side, so gold and glass shine whichever way they face. */}
+          {[0, 1, 2, 3].map((k) => <Lightformer key={k} intensity={3} position={[Math.sin((k * Math.PI) / 2) * 5, 1.5, Math.cos((k * Math.PI) / 2) * 5]} rotation={[0, (k * Math.PI) / 2, 0]} scale={[9, 1.6, 1]} />)}
         </Environment>
-        {walking && <Floor shop={shop} look={look} material={material} ceiling />}
+        {walking && (
+          <>
+            <Floor shop={shop} look={look} material={material} ceiling />
+            {shop.walls.length > 2 && <CeilingLights points={plan.points} heightMm={tallest} />}
+            <WallArcs walls={shop.walls} points={plan.points} material={spotMaterials().pool} />
+            <PerformanceMonitor bounds={() => [SLOW_FPS, 60]} onDecline={() => setSlow(true)} />
+          </>
+        )}
         <Grabbable drag={walking ? undefined : drag} moves={unitMoves} chosenUnit={chosenUnit} unitTurn={markedAt?.at.rotationY ?? 0} wholeRow={wholeRow} pressedRef={pressed} onHold={(hit) => { setHeld(hit); if (hit && !wholeUnit(hit)) setTapped(null) }} onTap={pickable ? tap : undefined} controls={controls}>
         {/* Inside, so a finger on the floor or a wall just beside a prop still grabs it (task F.21). */}
         <Shade>
-          <Floor shop={shop} look={look} material={material} />
+          <Floor shop={shop} look={look} material={material} shine={walking && !slow} />
           <Walls shop={shop} look={look} material={material} cut={!walking} />
         </Shade>
         <Shade cast>
@@ -245,7 +267,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
         {marked?.base !== undefined && markedAt && <HeldBaseOutline unit={markedAt.unit} at={markedAt.at} base={marked.base} unitTypes={unitTypes} />}
         {marked?.tray !== undefined && markedAt && <HeldTraysOutline unit={markedAt.unit} at={markedAt.at} tray={marked.tray} unitTypes={unitTypes} />}
         {walking
-          ? <WalkControls walls={shop.walls} eyeHeightMm={eyeHeightMm} inputRef={walk.inputRef} />
+          ? <WalkControls walls={shop.walls} eyeHeightMm={eyeHeightMm} inputRef={walk.inputRef} tour={touring ? shots : null} veilRef={veil} />
           : <CameraControls ref={attach} makeDefault minDistance={0.5} maxDistance={span * 4} maxPolarAngle={Math.PI / 2 - 0.05} dollyToCursor />}
         {snapshotRef && <Snapshotter targetRef={snapshotRef} />}
       </Canvas>
@@ -283,7 +305,8 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
           </span>
         </div>
       )}
-      {walking ? <WalkPad inputRef={walk.inputRef} /> : <div className={styles.controls}>
+      {shots && <div ref={veil} className={styles.veil} />}
+      {walking ? !touring && <WalkPad inputRef={walk.inputRef} /> : <div className={styles.controls}>
         <Button size="sm" variant="secondary" iconOnly icon={<RotateCcw />} aria-label="Turn left" onClick={() => void controls.current?.rotate(-TURN, 0, true)} />
         <Button size="sm" variant="secondary" iconOnly icon={<RotateCw />} aria-label="Turn right" onClick={() => void controls.current?.rotate(TURN, 0, true)} />
         <Button size="sm" variant="secondary" iconOnly icon={<ZoomIn />} aria-label="Zoom in" onClick={() => void controls.current?.dolly(span * 0.15, true)} />
@@ -305,7 +328,7 @@ export function UnitPreview({ unit, glass, library, themeId = null, piece }: { u
   const types = useMemo(() => [{ id: unit?.unitTypeId, glass }] as UnitTypeOption[], [unit?.unitTypeId, glass])
   const ok = !!unit && unit.widthMm > 0 && unit.heightMm > 0 && unit.depthMm > 0
   return (
-    <Canvas role="img" aria-label="3D picture of the unit. Drag to turn, pinch or scroll to zoom." dpr={[1, 1.75]} camera={{ fov: 35, position: [1.6, 1.4, 3.2] }}>
+    <Canvas role="img" aria-label="3D picture of the unit. Drag to turn, pinch or scroll to zoom." gl={{ toneMapping: NeutralToneMapping }} dpr={[1, 1.75]} camera={{ fov: 35, position: [1.6, 1.4, 3.2] }}>
       <color attach="background" args={[token('--sunken') || '#EEEEEE']} />
       <hemisphereLight args={['#FFFFFF', '#8A8378', 1.4]} />
       <directionalLight position={[3, 5, 4]} intensity={1.6} />
@@ -612,19 +635,15 @@ function useMaterials(): GetMaterial {
     const key = `${paint.hex}|${paint.material}|${back ? 'back' : 'front'}`
     let m = cache.get(key)
     if (!m) {
-      const l = lookOf(paint.material)
-      m = new MeshStandardMaterial({
-        color: new Color(paint.hex), roughness: l.roughness, metalness: l.metalness, transparent: l.opacity < 1, opacity: l.opacity, depthWrite: l.opacity >= 1,
-        side: back ? BackSide : FrontSide,
-      })
+      m = finishMaterial(paint, back)
       cache.set(key, m)
     }
     return m
   }, [cache])
 }
 
-/** The floor; with `ceiling`, the same outline at the tallest wall's height, seen from below (walk mode only). */
-function Floor({ shop, look, material, ceiling = false }: { shop: SceneShop; look: Look; material: GetMaterial; ceiling?: boolean }) {
+/** The floor (`shine`: it reflects the shop); with `ceiling`, the same outline at the tallest wall's height, seen from below (walk mode only). */
+function Floor({ shop, look, material, ceiling = false, shine = false }: { shop: SceneShop; look: Look; material: GetMaterial; ceiling?: boolean; shine?: boolean }) {
   const points = tracePlan(shop.walls).points
   const toShape = (pts: Point[]) => {
     const s = new Shape()
@@ -644,6 +663,7 @@ function Floor({ shop, look, material, ceiling = false }: { shop: SceneShop; loo
         <shapeGeometry args={[shape]} />
       </mesh>
       {!ceiling && <FloorPattern shop={shop} look={look} material={material} points={points} toShape={toShape} />}
+      {shine && <FloorShine shape={shape} material={look.paint('floor', shop.floorColourId).material} />}
     </group>
   )
 }
@@ -674,7 +694,7 @@ function FloorPattern({ shop, look, material, points, toShape }: { shop: SceneSh
     map.generateMipmaps = false
     map.repeat.set(1 / (2 * tile * M), 1 / (2 * tile * M)) // the floor's texture places are in metres
     const l = lookOf(base.material)
-    return new MeshStandardMaterial({ map, roughness: l.roughness, metalness: l.metalness })
+    return addFinish(new MeshStandardMaterial({ map, roughness: l.roughness, metalness: l.metalness }), base.hex, base.material)
   }, [tile, base.hex, base.material, accent.hex])
   useEffect(() => () => { checks?.map?.dispose(); checks?.dispose() }, [checks])
   const band = useMemo(() => {

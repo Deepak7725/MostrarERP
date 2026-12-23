@@ -224,6 +224,10 @@ Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Pr
 
 ![Walk through the shop](../images/first-15-walk.jpg)
 
+**To show it to the customer**, click **Present**: the camera goes round the shop by itself. Touch the picture to look round yourself, **Play tour** to go on, ✕ to close. The ceiling lights you see are for the picture only.
+
+![Present: the tour of the shop](../images/design-f39-present.jpg)
+
 **Step 33.** Click **Elevation** to see one wall from the front, with all the heights. The workshop builds from this view.
 
 ![One wall from the front](../images/first-16-elevation.jpg)
