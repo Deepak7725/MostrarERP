@@ -15,6 +15,7 @@ import {
   type DuplicateLead, type Lead, type LeadInput, type LeadOptions,
 } from './leadsApi'
 import { findCustomerMatches, type CustomerMatch } from './customersApi'
+import { FollowUpChips } from './FollowUpChips'
 import { leadSchema, type LeadValues } from './leadSchema'
 import styles from './Leads.module.css'
 
@@ -160,6 +161,12 @@ function LeadForm({ lead, options }: { lead: Lead | null; options: LeadOptions }
                 {isOpen && (
                   <Field label="Next follow-up" required={options.followUpRequired} hint="When to call or visit next." error={e.nextFollowUpDate?.message}>
                     <Input type="date" {...form.register('nextFollowUpDate')} />
+                    <FollowUpChips
+                      onPick={(date) => {
+                        form.setValue('nextFollowUpDate', date, { shouldDirty: true })
+                        form.clearErrors('nextFollowUpDate')
+                      }}
+                    />
                   </Field>
                 )}
                 <Field label="Notes" className={styles.full} hint="Anything useful: what they asked for, best time to call…" error={e.notes?.message}>

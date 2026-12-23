@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ClipboardList, FileText, IndianRupee, Pause, Pencil, Play, X } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, DetailLayout, Dialog, Field, Input, KeyValueList, Notice, PageHeader, Select,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, DetailLayout, Dialog, Field, Input, KeyValueList, MoreMenu, Notice, PageHeader, Select,
   StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
@@ -24,6 +24,7 @@ import { Totals } from '../quotations/QuotationPage'
 import { sizeText } from '../catalogue/productSchema'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
 import quotationStyles from '../quotations/Quotations.module.css'
+import { advanceDue, orderButtons, type OrderButton } from './orderActions'
 import {
   actOnOrder, getOrder, getOrderOptions, ORDER_BADGE, ORDER_OPTIONS_KEY, orderKey, orderStatusName, ORDERS_KEY, updateOrder, type Order, type OrderAction,
   type OrderLine, type OrderOptions, type OrderStatus,
@@ -57,7 +58,7 @@ export function OrderPage() {
 
   const name = (key: string) => orderStatusName(options, key)
   const step = STEPS.indexOf(o.status)
-  const balance = Math.max(o.totals.grandTotal - o.advanceReceived, 0)
+  const balance = o.leftToReceive
   const canTakePayment = canReceive && o.status !== 'Cancelled' && o.status !== 'Closed' && balance > 0
   const canMakeCard = canMakeJobCard && (o.status === 'Confirmed' || o.status === 'InProduction')
 
@@ -72,6 +73,7 @@ export function OrderPage() {
   }
 
   const act = async (action: OrderAction, message: string) => {
+    if (busy) return
     setBusy(action)
     try {
       await done(await actOnOrder(o.id, action, o.version), message)
@@ -95,6 +97,17 @@ export function OrderPage() {
     }
   }
 
+  const { main, others } = orderButtons(o, { resume: o.canResume, receive: canTakePayment, jobCard: canMakeCard, invoice: o.canInvoice })
+  const buttons: Record<OrderButton, { label: string; icon: ReactNode; loading?: boolean; run: () => void }> = {
+    resume: { label: 'Resume', icon: <Play />, loading: busy === 'resume', run: () => void act('resume', 'Order resumed') },
+    receive: { label: 'Receive payment', icon: <IndianRupee />, run: () => setDialog('receive') },
+    jobCard: { label: 'Make job card', icon: <ClipboardList />, run: () => void navigate(`/job-cards/new?orderId=${o.id}`) },
+    invoice: { label: 'Make invoice', icon: <FileText />, loading: invoicing, run: () => void makeInvoice() },
+  }
+  const stepButton = (key: OrderButton, variant: 'primary' | 'secondary') => (
+    <Button key={key} variant={variant} icon={buttons[key].icon} loading={buttons[key].loading} onClick={buttons[key].run}>{buttons[key].label}</Button>
+  )
+
   const rows: KeyValue[] = [
     { label: 'Customer', value: <Link className={styles.link} to={`/customers/${o.customerId}`}>{o.customerCode} · {o.customerName}</Link> },
     ...(o.contactName ? [{ label: 'Contact', value: o.contactName }] : []),
@@ -115,7 +128,7 @@ export function OrderPage() {
     { label: 'Advance received', value: formatINR(o.advanceReceived) },
     // A cancelled order is owed nothing (live walk-through, 1 Dec 2026).
     ...(o.status === 'Cancelled' ? [] : [
-      { label: 'Still to receive', value: formatINR(Math.max(o.advanceRequired - o.advanceReceived, 0)) },
+      { label: 'Still to receive', value: formatINR(advanceDue(o)) },
       { label: 'Balance on order', value: formatINR(balance) },
     ]),
   ]
@@ -134,13 +147,15 @@ export function OrderPage() {
         description={o.customerName}
         actions={
           <>
-            {o.canInvoice && <Button variant="secondary" icon={<FileText />} loading={invoicing} onClick={() => void makeInvoice()}>Make invoice</Button>}
-            {canTakePayment && <Button variant="secondary" icon={<IndianRupee />} onClick={() => setDialog('receive')}>Receive payment</Button>}
-            {canMakeCard && <Button variant="secondary" icon={<ClipboardList />} onClick={() => void navigate(`/job-cards/new?orderId=${o.id}`)}>Make job card</Button>}
-            {o.canHold && <Button variant="secondary" icon={<Pause />} loading={busy === 'hold'} onClick={() => void act('hold', 'Order put on hold')}>Hold</Button>}
-            {o.canResume && <Button variant="primary" icon={<Play />} loading={busy === 'resume'} onClick={() => void act('resume', 'Order resumed')}>Resume</Button>}
-            {o.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => setDialog('edit')}>Edit</Button>}
-            {o.canCancel && <Button variant="ghost" icon={<X />} onClick={() => setDialog('cancel')}>Cancel order</Button>}
+            {main && stepButton(main, 'primary')}
+            {others.map((key) => stepButton(key, 'secondary'))}
+            <MoreMenu
+              items={[
+                o.canEdit && { label: 'Edit', icon: <Pencil />, onSelect: () => setDialog('edit') },
+                o.canHold && { label: 'Hold', icon: <Pause />, disabled: busy !== null, onSelect: () => void act('hold', 'Order put on hold') },
+                o.canCancel && { label: 'Cancel order', icon: <X />, onSelect: () => setDialog('cancel') },
+              ]}
+            />
           </>
         }
       />

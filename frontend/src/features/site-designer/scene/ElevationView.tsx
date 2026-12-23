@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { baseTiers, fromLeftOf, propsAfterMove } from './bases'
 import { trayPlaces, traySize } from './trays'
 import { Trash2 } from 'lucide-react'
@@ -34,7 +34,7 @@ interface Picked {
  * remove it, dragged along its level or onto another shelf, or moved with the arrow keys once picked. Task E.8c: a base can
  * be dragged along the deck (a sub-base along its base's top; props on it go with it), and a prop dropped on a base's top.
  */
-export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveBase }: {
+export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveBase, emptyAction }: {
   walls: SceneWall[]
   library: Library
   unitTypes: UnitTypeOption[]
@@ -42,6 +42,8 @@ export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveB
   onPlacements?: (wall: number, unit: number, next: Placement[]) => void
   /** Task E.8c: base `base` (0…) of a unit moved by hand to `fromLeftMm`, with the unit's props after the move. */
   onMoveBase?: (wall: number, unit: number, base: number, fromLeftMm: number, placements: Placement[]) => void
+  /** The editor: a button under the message while there are no walls. */
+  emptyAction?: ReactNode
 }) {
   const [picked, setPicked] = useState(0)
   const [piece, setPiece] = useState<Picked | null>(null)
@@ -52,7 +54,7 @@ export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveB
   const wall = walls[index]
   useTouchDrag(svg, !!wall && wall.lengthMm > 0 && wall.heightMm > 0)
   if (!wall || !(wall.lengthMm > 0) || !(wall.heightMm > 0)) {
-    return <p className={styles.empty}>Add a wall with its length and height to see its elevation.</p>
+    return <div className={styles.wrap}><p className={styles.empty}>Add a wall with its length and height to see its elevation.</p>{!wall && <div>{emptyAction}</div>}</div>
   }
 
   const [L, H] = [wall.lengthMm, wall.heightMm]

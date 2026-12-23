@@ -231,11 +231,11 @@ internal sealed class ReceiptService(
         }
 
         var mode = await CheckPaymentAsync(request.ReceiptDate, request.PaymentModeId, request.BankAccountId, cancellationToken).ConfigureAwait(false);
-        var received = await ReceivedAsync(order.Id, cancellationToken).ConfigureAwait(false);
-        if (received + request.Amount > order.GrandTotal)
+        var left = await OrderMoney.LeftToReceiveAsync(db, order, cancellationToken).ConfigureAwait(false);
+        if (request.Amount > left)
         {
             throw new InputValidationException("amount",
-                $"The total received would go above the order total ₹{Money(order.GrandTotal)}. You can receive up to ₹{Money(order.GrandTotal - received)} more.");
+                $"The total received would go above the order total ₹{Money(order.GrandTotal)}. You can receive up to ₹{Money(left)} more.");
         }
 
         var receipt = DomainRules.Apply(() => new Receipt(order, request.ReceiptDate, request.PaymentModeId, request.Reference, request.BankAccountId, request.Amount));
@@ -556,11 +556,6 @@ internal sealed class ReceiptService(
     }
 
     private IQueryable<Receipt> Visible(EffectivePermissions me) => db.Receipts.WithinScope(me, Permissions.Receipts);
-
-    /// <summary>The money still counted on an order: receipts that are not cancelled.</summary>
-    private async Task<decimal> ReceivedAsync(long orderId, CancellationToken cancellationToken) =>
-        await db.Receipts.Where(r => r.SalesOrderId == orderId && r.Status == ReceiptStatus.Received)
-            .SumAsync(r => (decimal?)r.Amount, cancellationToken).ConfigureAwait(false) ?? 0m;
 
     private static string Money(decimal value) => value.ToString("N2", CultureInfo.InvariantCulture);
 

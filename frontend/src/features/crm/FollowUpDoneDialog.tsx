@@ -6,6 +6,7 @@ import {
 } from '../../shared/ui'
 import { recordKey } from '../../shared/records/recordsApi'
 import { saveProblem } from '../settings/saveProblem'
+import { FollowUpChips } from './FollowUpChips'
 import { followUpDone, FOLLOW_UP_OPTIONS_KEY, FOLLOW_UPS_KEY, getFollowUpOptions } from './followUpsApi'
 import { LEADS_KEY, todayIst, type LeadStatus } from './leadsApi'
 import styles from './FollowUps.module.css'
@@ -35,6 +36,10 @@ export function FollowUpDoneDialog({ lead, onClose }: {
   const name = (key: string) => options?.statuses.find((s) => s.key === key)?.name ?? key
   const choices = options?.statuses.filter((s) => s.canSetByHand && s.key !== lead.status) ?? []
   const lost = status === 'Lost'
+  const pickDate = (date: string) => {
+    setNextDate(date)
+    setErrors((e) => ({ ...e, nextFollowUpDate: '' }))
+  }
 
   const save = async () => {
     const found: Record<string, string> = {}
@@ -121,7 +126,8 @@ export function FollowUpDoneDialog({ lead, onClose }: {
             </Field>
           ) : (
             <Field label="Next follow-up" required={options.followUpRequired} error={errors.nextFollowUpDate}>
-              <Input type="date" min={todayIst()} value={nextDate} onChange={(e) => setNextDate(e.target.value)} />
+              <Input type="date" min={todayIst()} value={nextDate} onChange={(e) => pickDate(e.target.value)} />
+              <FollowUpChips onPick={pickDate} />
             </Field>
           )}
         </div>

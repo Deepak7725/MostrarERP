@@ -91,6 +91,7 @@ public sealed record SalesOrderDesignDto(string Revision, DateOnly? ApprovedOn, 
 /// <summary>
 /// An order as its page shows it, with what the person may do next. <see cref="AdvanceReceived"/> is the sum of receipts
 /// (task 2.1); <see cref="AdvanceRequired"/> comes from the Settings advance rule on the day the order was made.
+/// <see cref="LeftToReceive"/> also takes off what was paid or credited on the order's invoices.
 /// </summary>
 public sealed record SalesOrderDto(
     long Id,
@@ -131,7 +132,8 @@ public sealed record SalesOrderDto(
     bool CanCancel,
     int Version,
     [property: Mostrar.Application.Authorization.CostField] decimal MaterialCost = 0m,
-    bool CanInvoice = false);
+    bool CanInvoice = false,
+    decimal LeftToReceive = 0m);
 
 /// <summary>
 /// Convert to order. <see cref="Version"/> is the quotation's, so a quotation changed meanwhile is not converted blind.

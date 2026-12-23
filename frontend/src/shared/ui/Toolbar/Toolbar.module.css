@@ -31,6 +31,15 @@
   flex-wrap: wrap;
 }
 
+/* No actions of its own and no Filters button: no empty box, no gap. */
+.actions:has(> .toggle:only-child) {
+  display: none;
+}
+
+.actions .toggle {
+  display: none;
+}
+
 @media (max-width: 640px) {
   .search {
     max-width: none;
@@ -38,6 +47,25 @@
 
   .filters > * {
     flex: 1 1 100%;
+  }
+
+  /* Phones: the search box first; the filters open with the Filters button. A toolbar without a search box shows them all. */
+  .toolbar:has(.search ~ *, * ~ .search) .actions,
+  .toolbar:has(.search ~ *, * ~ .search) .toggle {
+    display: flex;
+  }
+
+  .toolbar:not([data-open]) .filters:has(> .search) > :not(.search) {
+    display: none;
+  }
+
+  /* The filters open below the button, so it stays under the finger. */
+  .filters:has(> .search) {
+    display: contents;
+  }
+
+  .filters:has(> .search) > :not(.search) {
+    order: 1;
   }
 }
 

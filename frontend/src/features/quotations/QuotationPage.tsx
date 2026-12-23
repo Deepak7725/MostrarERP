@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Check, CopyPlus, FileDown, Image, Mail, MessageCircle, Pencil, RefreshCw, Send, ShieldCheck, ShoppingCart, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { ConvertToOrderDialog } from '../orders/ConvertToOrderDialog'
@@ -17,7 +17,7 @@ import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import { LEADS_KEY } from '../crm/leadsApi'
 import {
-  actOnQuotation, deleteQuotation, docNo, downloadQuotationPdf, getQuotation, getQuotationOptions, QUOTATION_OPTIONS_KEY, quotationKey, QUOTATIONS_KEY, STATUS_BADGE,
+  actOnQuotation, CONVERT_PARAM, deleteQuotation, docNo, downloadQuotationPdf, getQuotation, getQuotationOptions, noPriceWarning, QUOTATION_OPTIONS_KEY, quotationKey, QUOTATIONS_KEY, STATUS_BADGE,
   statusName, type Quotation, type QuotationAction, type QuotationLine, type QuotationTotals,
 } from './quotationsApi'
 import { sizeText } from '../catalogue/productSchema'
@@ -37,6 +37,7 @@ export function QuotationPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [asking, setAsking] = useState<'turn-down' | 'customer-rejected' | null>(null)
+  const [approving, setApproving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [converting, setConverting] = useState(false)
   const canMakeOrder = usePermission(SCREENS.orders, 'create')
@@ -45,11 +46,28 @@ export function QuotationPage() {
   const { data: q, isError } = useQuery({ queryKey: quotationKey(id), queryFn: ({ signal }) => getQuotation(id, signal) })
   const { data: options } = useQuery({ queryKey: QUOTATION_OPTIONS_KEY, queryFn: ({ signal }) => getQuotationOptions(signal) })
   const { data: designs } = useQuery({ queryKey: designsKey(id), queryFn: ({ signal }) => getDesigns(id, signal) })
+  const [params, setParams] = useSearchParams()
+  const cameBack = q !== undefined && params.has(CONVERT_PARAM)
+  // Back from the customer form: open the box once.
+  const [wasBack, setWasBack] = useState(false)
+  if (cameBack !== wasBack) {
+    setWasBack(cameBack)
+    if (cameBack && q.status === 'Approved' && q.customerId !== null && canMakeOrder) setConverting(true)
+  }
+  // The marker goes at once, so refresh or Back never opens the box again.
+  useEffect(() => {
+    if (!cameBack) return
+    setParams((p) => {
+      p.delete(CONVERT_PARAM)
+      return p
+    }, { replace: true })
+  }, [cameBack, setParams])
 
   if (isError) return <State kind="error" title="Could not open this quotation" description="It may have been deleted, or you may not have access to it." />
   if (!q || !options) return <PageSkeleton />
 
   const approved = approvedDesign(designs)
+  const noPrice = noPriceWarning(q)
   const name = (key: string) => statusName(options, key)
   const step = STEPS.indexOf(q.status === 'PendingApproval' ? 'Draft' : (q.status as (typeof STEPS)[number]))
 
@@ -148,7 +166,7 @@ export function QuotationPage() {
             )}
             {q.canRecordAnswer && (
               <>
-                <Button variant="primary" icon={<ThumbsUp />} loading={busy === 'customer-approved'} onClick={() => void act('customer-approved', () => 'Marked as approved by the customer')}>
+                <Button variant="primary" icon={<ThumbsUp />} onClick={() => setApproving(true)}>
                   Customer approved
                 </Button>
                 <Button variant="secondary" icon={<ThumbsDown />} onClick={() => setAsking('customer-rejected')}>Customer rejected</Button>
@@ -170,6 +188,7 @@ export function QuotationPage() {
       />
       {step >= 0 && <StatusSteps label="Quotation progress" steps={STEPS.map(name)} current={step} />}
       <div className={styles.stack}>
+        {noPrice && <Notice tone="warn" {...noPrice} />}
         {q.turnedDownReason && <Notice tone="warn">Discount turned down: {q.turnedDownReason}. Change the discount and send again.</Notice>}
         {q.status === 'PendingApproval' && (
           <Notice tone="info">Waiting for the Owner to approve a discount of {q.totals.highestDiscountPercent}%. It cannot be sent until then.</Notice>
@@ -270,6 +289,13 @@ export function QuotationPage() {
           }
         />
       </div>
+      {approving && (
+        <CustomerApprovedDialog
+          q={q}
+          onClose={() => setApproving(false)}
+          onSave={async () => done(await actOnQuotation(q.id, 'customer-approved', q.version), 'Marked as approved by the customer')}
+        />
+      )}
       {asking && (
         <ReasonDialog
           title={asking === 'turn-down' ? 'Turn down the discount' : 'Customer rejected'}
@@ -282,7 +308,7 @@ export function QuotationPage() {
           }}
         />
       )}
-      {converting && <ConvertToOrderDialog quotationId={q.id} quotationVersion={q.version} leadId={q.customerId === null ? q.leadId : null} onClose={() => setConverting(false)} />}
+      {converting && <ConvertToOrderDialog q={q} onClose={() => setConverting(false)} />}
       {sending && (
         <SendDialog
           q={q}
@@ -402,6 +428,49 @@ export function Totals({ totals: t }: { totals: QuotationTotals }) {
       <dd className={styles.grand}>{formatINR(t.grandTotal)}</dd>
       <p className={styles.words}>{t.amountInWords}</p>
     </dl>
+  )
+}
+
+/** Asked first because there is no way back: an approved quotation can only be revised or made an order. */
+function CustomerApprovedDialog({ q, onClose, onSave }: { q: Quotation; onClose: () => void; onSave: () => Promise<void> }) {
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await onSave()
+      onClose()
+    } catch (err) {
+      setError(saveProblem(err, 'quotation').message ?? 'Could not do that. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && !busy && onClose()} // stays while saving, so a failure is seen
+      title="Did the customer approve?"
+      description="This cannot be undone. To change it later, you make a new version."
+      footer={
+        <>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button variant="primary" icon={<ThumbsUp />} loading={busy} onClick={() => void save()}>Yes, customer approved</Button>
+        </>
+      }
+    >
+      <div className={styles.stack}>
+        {error && <Notice tone="bad">{error}</Notice>}
+        <KeyValueList
+          rows={[
+            { label: 'Quotation', value: docNo(q), mono: true },
+            { label: q.customerId ? 'Customer' : 'Lead', value: q.partyName },
+            { label: 'Total', value: formatINR(q.totals.grandTotal) },
+          ]}
+        />
+      </div>
+    </Dialog>
   )
 }
 

@@ -33,8 +33,10 @@ export function Dialog({ open, onOpenChange, trigger, title, description, footer
         <RadixDialog.Content
           className={cx(styles.content, wide && styles.wide)}
           onOpenAutoFocus={(e) => {
-            // Start on the first field (or footer button for confirms), not on the close button.
-            const first = (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(
+            // Start on the first field (or footer button for confirms), not on the close button. `data-first` on a button
+            // wins: for a box whose first footer button would lose work on Enter.
+            const box = e.currentTarget as HTMLElement | null
+            const first = box?.querySelector<HTMLElement>('[data-first]') ?? box?.querySelector<HTMLElement>(
               `.${styles.body} :is(input, select, textarea):not(:disabled), .${styles.footer} button:not(:disabled)`,
             )
             if (first) {

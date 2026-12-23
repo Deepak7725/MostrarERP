@@ -4,7 +4,7 @@ import { Mail, MessageCircle } from 'lucide-react'
 import { Button, Dialog, Field, Input, Notice, Skeleton, Textarea } from '../../shared/ui'
 import { saveProblem } from '../settings/saveProblem'
 import {
-  actOnQuotation, emailLink, getQuotationShare, looksLikeEmail, whatsAppLink, type Quotation, type QuotationShare,
+  actOnQuotation, emailLink, getQuotationShare, looksLikeEmail, noPriceWarning, whatsAppLink, type Quotation, type QuotationShare,
 } from './quotationsApi'
 import styles from './Quotations.module.css'
 
@@ -46,6 +46,7 @@ function SendForm({ q, share, whatsApp, onClose, onSent }: {
   const [text, setText] = useState(whatsApp ? share.whatsAppText : share.emailBody)
   const [error, setError] = useState<{ to?: string; form?: string }>({})
   const [busy, setBusy] = useState(false)
+  const noPrice = noPriceWarning(q)
 
   const open = async () => {
     const url = whatsApp ? whatsAppLink(to, text) : emailLink(to, subject, text)
@@ -104,6 +105,7 @@ function SendForm({ q, share, whatsApp, onClose, onSent }: {
       }}
     >
       {error.form && <Notice tone="bad">{error.form}</Notice>}
+      {noPrice && <Notice tone="warn" {...noPrice} />}
       <Field label={whatsApp ? 'WhatsApp number' : 'Email address'} error={error.to} hint={whatsApp ? '10 digits; add the country code for a number outside India.' : undefined}>
         <Input
           type={whatsApp ? 'tel' : 'email'}

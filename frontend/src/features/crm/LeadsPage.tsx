@@ -42,7 +42,7 @@ export function LeadsPage() {
       cell: (l) => (
         <span className={styles.person}>
           <Link className={styles.link} to={`/leads/${l.id}`}>{l.businessName}</Link>
-          <span className={styles.meta}>{l.number}</span>
+          <span className={styles.meta}>{[l.number, l.city].filter(Boolean).join(' · ')}</span>
         </span>
       ),
     },
@@ -63,7 +63,6 @@ export function LeadsPage() {
         </span>
       ),
     },
-    { id: 'city', header: 'City', sortKey: 'city', value: (l) => l.city ?? '' },
     { id: 'source', header: 'Source', value: (l) => l.source ?? '' },
     { id: 'assignedTo', header: 'Assigned to', value: (l) => l.assignedTo ?? '' },
     {
@@ -84,7 +83,9 @@ export function LeadsPage() {
       cell: (l) => <span className={styles.nowrap}>{formatDate(l.createdAtUtc)}</span>,
     },
   ]
-  const exportColumns = columns.filter((c) => !list.hidden.includes(c.id)).flatMap((c) => LEAD_EXPORT_KEYS[c.id] ?? [])
+  // A column hidden on this device that is no longer in the list (City) must not count as hidden.
+  const hidden = list.hidden.filter((h) => columns.some((c) => c.id === h))
+  const exportColumns = columns.filter((c) => !hidden.includes(c.id)).flatMap((c) => LEAD_EXPORT_KEYS[c.id] ?? [])
 
   return (
     <>
@@ -99,7 +100,7 @@ export function LeadsPage() {
             actions={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
-                <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
+                <ColumnChooser columns={columns} hidden={hidden} onChange={list.setHidden} />
                 {canExport && <ExportButton onExport={() => exportLeads(query, exportColumns)} />}
               </>
             }
@@ -128,7 +129,7 @@ export function LeadsPage() {
               <DataTable
                 caption="Leads"
                 columns={columns}
-                hiddenColumns={list.hidden}
+                hiddenColumns={hidden}
                 sort={list.sort}
                 onSortChange={list.setSort}
                 data={data?.items ?? []}
@@ -161,9 +162,8 @@ const LEAD_FILTERS = { status: 'open', sourceId: '', assignedToId: '' }
 
 /** Screen column → the server's export column keys (Application/Crm LeadExport). */
 const LEAD_EXPORT_KEYS: Record<string, string[]> = {
-  showroom: ['number', 'businessName'],
+  showroom: ['number', 'businessName', 'city'],
   contact: ['contactName', 'mobile'],
-  city: ['city'],
   source: ['source'],
   assignedTo: ['assignedTo'],
   followUp: ['nextFollowUpDate'],

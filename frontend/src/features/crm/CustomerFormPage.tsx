@@ -2,15 +2,17 @@ import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
   Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, Dialog, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
 } from '../../shared/ui'
+import { letUnsavedWorkGo } from '../../shared/lib/unsavedWork'
 import { INDIAN_STATES, isValidGstin, stateName } from '../../shared/lib/india'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { saveProblem } from '../settings/saveProblem'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
+import { backToConvertPath, quotationKey, QUOTATIONS_KEY, returnQuotationId } from '../quotations/quotationsApi'
 import { getLead, leadKey, LEADS_KEY, type Lead } from './leadsApi'
 import {
   convertLead, createCustomer, CUSTOMER_OPTIONS_KEY, customerKey, CUSTOMERS_KEY, findCustomerMatches, getCustomer, getCustomerOptions,
@@ -35,8 +37,11 @@ export function CustomerFormPage() {
   return <CustomerForm key={customer?.version ?? 'new'} customer={customer ?? null} lead={null} options={options} />
 }
 
-/** Convert a lead (/leads/:id/convert): the same form, filled in from the lead (decided 25 Nov 2026). */
+/** Convert a lead (/leads/:id/convert): the same form, filled in from the lead (decided 25 Nov 2026).
+ * Opened from a quotation's Convert to order box (?quotationId=3), it goes back there. */
 export function ConvertLeadPage() {
+  const navigate = useNavigate()
+  const quotationId = returnQuotationId(useSearchParams()[0])
   const leadId = Number(useParams().id)
   const canCreate = usePermission(SCREENS.customers, 'create')
   const { data: options, isError: optionsFailed } = useQuery({ queryKey: CUSTOMER_OPTIONS_KEY, queryFn: ({ signal }) => getCustomerOptions(signal), enabled: canCreate })
@@ -46,11 +51,23 @@ export function ConvertLeadPage() {
     return <State kind="error" title="Could not load this lead" description="It may have been deleted, or you may not have access to it." />
   if (!options || !lead) return <PageSkeleton />
   if (lead.status === 'Won')
-    return <State title="This lead is already a customer" description={lead.customerCode ? `It was converted to ${lead.customerCode}.` : undefined} />
-  return <CustomerForm customer={null} lead={lead} options={options} />
+    return (
+      <State
+        title="This lead is already a customer"
+        description={lead.customerCode ? `It was converted to ${lead.customerCode}.` : undefined}
+        action={quotationId !== null && <Button onClick={() => void navigate(`/quotations/${quotationId}`)}>Back to the quotation</Button>}
+      />
+    )
+  return <CustomerForm customer={null} lead={lead} options={options} quotationId={quotationId} />
 }
 
-function CustomerForm({ customer, lead, options }: { customer: Customer | null; lead: Lead | null; options: CustomerOptions }) {
+function CustomerForm({ customer, lead, options, quotationId = null }: {
+  customer: Customer | null
+  lead: Lead | null
+  options: CustomerOptions
+  /** Go back to this quotation after a lead is converted, or on Cancel. */
+  quotationId?: number | null
+}) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -114,7 +131,12 @@ function CustomerForm({ customer, lead, options }: { customer: Customer | null; 
       queryClient.invalidateQueries({ queryKey: LEADS_KEY }),
     ])
     toast({ tone: 'success', title: what })
-    void navigate(`/customers/${id}`)
+    letUnsavedWorkGo() // saved: a slow screen may still hold the form as changed, and would ask "Leave without saving?"
+    if (quotationId === null) return void navigate(`/customers/${id}`)
+    // Forget the copy that is still on the lead, so the quotation page waits for the one with the customer.
+    queryClient.removeQueries({ queryKey: quotationKey(quotationId) })
+    void queryClient.invalidateQueries({ queryKey: QUOTATIONS_KEY })
+    void navigate(backToConvertPath(quotationId), { replace: true }) // Back must not land on the used-up form
   }
 
   async function save(v: CustomerValues) {
@@ -319,7 +341,7 @@ function CustomerForm({ customer, lead, options }: { customer: Customer | null; 
           dirty={dirty || lead !== null}
           saving={form.formState.isSubmitting}
           saveLabel={customer ? 'Save' : lead ? 'Convert to customer' : 'Add customer'}
-          onCancel={() => void navigate(customer ? `/customers/${customer.id}` : lead ? `/leads/${lead.id}` : '/customers')}
+          onCancel={() => void navigate(customer ? `/customers/${customer.id}` : quotationId !== null ? `/quotations/${quotationId}` : lead ? `/leads/${lead.id}` : '/customers', { replace: quotationId !== null })}
         />
       </form>
       {matches && (

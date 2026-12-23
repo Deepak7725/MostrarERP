@@ -35,10 +35,10 @@ Enquiries sent from the **website form** arrive as leads by themselves (source W
 
 ![A lead](../images/proc02-3-lead-page.jpg)
 
-- The top row shows the buttons for the next step: **Follow-up done**, **Convert to customer**, **Change status**, **Edit**.
+- The dark button is the next step (**New shop design**, then **Open design** or **New quotation**, then **Convert to customer**). Beside it: **Follow-up done**, **WhatsApp**, and **More** with **Change status** and **Edit**.
 - The status line shows how far the lead has come.
 - **Activity** lists every call, visit, WhatsApp and note, newest first. **Attachments** keeps photos of the shop or a sketch.
-- The **Call** and **WhatsApp** buttons open your phone's dialler or WhatsApp with the number filled in.
+- **WhatsApp** opens a chat with the number filled in. On a phone, tap the **mobile number** to call.
 
 ## 3. Follow up every day
 
@@ -50,7 +50,7 @@ Enquiries sent from the **website form** arrive as leads by themselves (source W
    - **How**: Call, Visit, WhatsApp or Note.
    - **What happened**: one or two sentences ("Wants 20 ring trays, visit on Friday").
    - **Status**: move it on if it changed (Contacted, Requirement taken…).
-   - **Next follow-up**: the next date.
+   - **Next follow-up**: the next date (**Tomorrow**, **3 days** and **1 week** fill it with one tap).
 4. Click **Save**. The note goes to the lead's Activity and the lead moves to its new date.
 
 ![Follow-up done](../images/proc02-5-done.jpg)
@@ -67,7 +67,7 @@ Do this when the shop is serious: before you make a quotation for a final price,
 
 ![Convert to customer](../images/proc02-7-convert.jpg)
 
-1. On the lead page click **Convert to customer**. The name, city, state, contact and mobile are filled in from the lead.
+1. On the lead page click **Convert to customer** (under **More** until the lead is quoted). The name, city, state, contact and mobile are filled in from the lead.
 2. Add the **GSTIN** if they have one (the state and PAN are read from it) and the **billing address**.
 3. **Payment terms** start at **30 days** (days after the invoice date). Type 0 for payment on delivery.
 4. Under **First showroom**, keep **Add a showroom** ticked and type the showroom's name and address. This is the delivery and installation site. A shop with several branches gets more showrooms later on the customer page.

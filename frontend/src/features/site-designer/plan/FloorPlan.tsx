@@ -46,7 +46,7 @@ export interface FloorPlanUnit {
  * dragging wall units along their wall (`onMoveWall`), a turn handle on the last touched free unit (`onTurnFree`, 15° steps),
  * a sizes readout while dragging and `onDragEnd` (for Undo). Task F.4: a tap on a unit shows Edit and Duplicate beside it.
  */
-export function FloorPlan({ walls, units = [], floor = {}, active = null, onMoveFree, onMoveWall, onTurnFree, onDragStart, onDragEnd, onOpenUnit, onDuplicate, onRemove, preview = false, picture, picks, onPick, toolbar }: {
+export function FloorPlan({ walls, units = [], floor = {}, active = null, onMoveFree, onMoveWall, onTurnFree, onDragStart, onDragEnd, onOpenUnit, onDuplicate, onRemove, preview = false, picture, picks, onPick, toolbar, emptyAction }: {
   walls: FloorPlanWall[]
   units?: FloorPlanUnit[]
   /** Task D.19: the floor's border and centre inlay, drawn as thin outlines under the units. */
@@ -75,6 +75,8 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   onPick?: (p: Point, magnetMm: number) => void
   /** Task E.10: shown in place of the drag hint (the marking steps and their buttons). */
   toolbar?: ReactNode
+  /** The editor: a button under "Add the walls to see the plan." */
+  emptyAction?: ReactNode
 }) {
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<{ key: string; turn?: boolean; dx: number; dy: number } | null>(null)
@@ -114,7 +116,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   }, [tappedAt, handleUp, barShown])
   const plan = tracePlan(walls)
 
-  if (walls.length === 0 && !shownPicture) return <>{toolbar}<p className={styles.empty}>Add the walls to see the plan.</p></>
+  if (walls.length === 0 && !shownPicture) return <>{toolbar}<p className={styles.empty}>Add the walls to see the plan.{emptyAction}</p></>
 
   // Task E.10: the drawing fits the walls and the picture together, so every corner of the picture can be tapped.
   const around = shownPicture ? pictureCorners(shownPicture.place, shownPicture.widthPx, shownPicture.heightPx) : []

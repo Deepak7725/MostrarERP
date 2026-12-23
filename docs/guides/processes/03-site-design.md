@@ -52,7 +52,7 @@ All sizes are in **millimetres**. Go round the shop in one direction (clockwise)
 
 - **Backdrops**: the picture or fabric behind the props (from the Design library).
 
-Click **Save shop design** (later **Save draft**) often: the editor stays open and the 3D view stays where it was. If the page closes before you save (flat battery, no internet), open the design again on the **same device**: it says **Unsaved changes found**, and **Bring back** restores your work. If someone else saved or locked the design meanwhile, the app says so and lets you keep your changes.
+Click **Save shop design** (later **Save draft**) often: the editor stays open and the 3D view stays where it was. If the page closes before you save (flat battery, no internet), open the design again on the **same device**: it says **Unsaved changes found**, and **Bring back** restores your work. Closing that box keeps the copy for later. If someone else saved or locked the design meanwhile, the app says so and lets you keep your changes.
 
 ## 4. Show it to the customer
 

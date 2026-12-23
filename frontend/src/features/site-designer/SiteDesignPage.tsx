@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSession } from '../auth/useSession'
 import { Link, useNavigate, useParams } from 'react-router'
 import { CopyPlus, Eye, FileText, Pencil, Trash2 } from 'lucide-react'
 import {
@@ -22,6 +23,7 @@ import { LengthUnitSelect } from '../../shared/length/LengthField'
 import { formatSize, useLengthUnit } from '../../shared/length/lengthUnit'
 import { mm } from './plan/plan'
 import { planUnits } from './plan/units'
+import { draftKey, readDraft } from './designDraft'
 import {
   deleteSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, markSiteDesignShown, newSiteDesignRevision, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
   STATUS_BADGE, statusName, type ShopUnit, type ShopWall,
@@ -38,6 +40,7 @@ export function SiteDesignPage() {
   const [deleting, setDeleting] = useState(false)
   const [showing, setShowing] = useState(false)
   const lengthUnit = useLengthUnit()
+  const me = useSession()
   const { data: d, isError } = useQuery({ queryKey: siteDesignKey(id), queryFn: ({ signal }) => getSiteDesign(id, signal) })
   const { data: options } = useQuery({ queryKey: SITE_DESIGN_OPTIONS_KEY, queryFn: ({ signal }) => getSiteDesignOptions(signal) })
 
@@ -227,6 +230,12 @@ export function SiteDesignPage() {
         {d.status === 'Superseded' && newest && newest.id !== d.id && (
           <Notice tone="info">
             This is an older revision. <Link className={styles.link} to={`/site-designs/${newest.id}`}>Open Rev {newest.revision}</Link> to make changes.
+          </Notice>
+        )}
+        {!d.canEdit && readDraft(draftKey(me.id, d.id, d)) && (
+          <Notice tone="warn" title="You have unsaved changes on this device"
+            action={<Button size="sm" onClick={() => void navigate(`/site-designs/${d.id}/edit`)}>Show them</Button>}>
+            They were made before this revision was locked.
           </Notice>
         )}
         <DetailLayout

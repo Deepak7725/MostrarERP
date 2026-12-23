@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ArrowRightLeft, CalendarCheck, Pencil, Trash2, UserCheck } from 'lucide-react'
+import { ArrowRightLeft, CalendarCheck, FileText, MessageCircle, Pencil, Plus, Ruler, Trash2, UserCheck } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, Notice, PageHeader, Select,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, MoreMenu, Notice, PageHeader, Select,
   StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate } from '../../shared/lib/format'
@@ -13,9 +13,13 @@ import { recordKey } from '../../shared/records/recordsApi'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
+import { FollowUpChips } from './FollowUpChips'
 import { FollowUpDoneDialog } from './FollowUpDoneDialog'
+import { whatsAppLink } from './followUpsApi'
+import { leadMainAction, type LeadAction } from './leadActions'
 import { PartyQuotations } from '../quotations/QuotationsPage'
 import { PartySiteDesigns } from '../site-designer/SiteDesignsPage'
+import { getSiteDesigns, SITE_DESIGNS_KEY } from '../site-designer/siteDesignsApi'
 import { saveProblem } from '../settings/saveProblem'
 import {
   changeLeadStatus, deleteLead, getLead, getLeadOptions, LEAD_OPTIONS_KEY, leadKey, LEADS_KEY, STATUS_BADGE, statusName, todayIst,
@@ -25,6 +29,10 @@ import styles from './Leads.module.css'
 
 /** The main steps of a lead (process map §2). Lost and On hold are side exits, shown by the badge only. */
 const STEPS: LeadStatus[] = ['New', 'Contacted', 'RequirementTaken', 'Quoted', 'Won']
+
+/** The list the Shop designs tab (PartySiteDesigns) asks for: the same values, so both share one request. Last saved first. */
+const leadDesigns = (leadId: number) =>
+  ({ status: 'current', assignedToId: '', sort: '-updatedAtUtc', search: '', customerId: '', leadId: String(leadId), page: 1, pageSize: 50 })
 
 /** One lead (/leads/:id): summary, the steps, Activity and Attachments (task 1.1 page kit). */
 export function LeadPage() {
@@ -37,9 +45,17 @@ export function LeadPage() {
   const [followingUp, setFollowingUp] = useState(false)
   const canFollowUp = usePermission(SCREENS.followUps, 'edit')
   const canSeeQuotations = usePermission(SCREENS.quotations, 'view')
+  const canQuote = usePermission(SCREENS.quotations, 'create')
   const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
+  const canDesign = usePermission(SCREENS.siteDesigns, 'create')
   const { data: lead, isError } = useQuery({ queryKey: leadKey(id), queryFn: ({ signal }) => getLead(id, signal) })
   const { data: options } = useQuery({ queryKey: LEAD_OPTIONS_KEY, queryFn: ({ signal }) => getLeadOptions(signal) })
+  const needsDesign = canSeeDesigns && lead?.status === 'RequirementTaken'
+  const designs = useQuery({
+    queryKey: [...SITE_DESIGNS_KEY, 'list', leadDesigns(id)],
+    queryFn: ({ signal }) => getSiteDesigns(leadDesigns(id), signal),
+    enabled: needsDesign,
+  })
 
   if (isError) return <State kind="error" title="Could not open this lead" description="It may have been deleted, or you may not have access to it." />
   if (!lead || !options) return <PageSkeleton />
@@ -47,6 +63,21 @@ export function LeadPage() {
   const name = (key: string) => statusName(options, key)
   const step = STEPS.indexOf(lead.status)
   const overdue = lead.nextFollowUpDate !== null && lead.nextFollowUpDate < todayIst()
+  const open = lead.status !== 'Won' && lead.status !== 'Lost'
+  const design = designs.data?.items[0]
+  // Until this visit has asked for the designs the button waits, so it does not say New quotation and then change under a finger.
+  const finding = needsDesign && !design && !designs.isFetchedAfterMount
+  const main = leadMainAction(lead.status, {
+    newDesign: canDesign, openDesign: needsDesign && (finding || design !== undefined), newQuotation: canQuote, followUp: canFollowUp, convert: lead.canConvert,
+  })
+  const convert = () => void navigate(`/leads/${lead.id}/convert`)
+  const mainButtons: Record<LeadAction, { label: string; icon: ReactNode; run: () => void }> = {
+    newDesign: { label: 'New shop design', icon: <Plus />, run: () => void navigate(`/site-designs/new?leadId=${lead.id}`) },
+    openDesign: { label: design ? `Open design ${design.number}` : 'Next step', icon: <Ruler />, run: () => void navigate(`/site-designs/${design?.id}`) },
+    newQuotation: { label: 'New quotation', icon: <FileText />, run: () => void navigate(`/quotations/new?leadId=${lead.id}`) },
+    convert: { label: 'Convert to customer', icon: <UserCheck />, run: convert },
+    followUp: { label: 'Follow-up done', icon: <CalendarCheck />, run: () => setFollowingUp(true) },
+  }
   const rows: KeyValue[] = [
     { label: 'Contact', value: lead.contactName },
     { label: 'Mobile', value: <a className={styles.link} href={`tel:+91${lead.mobile}`}>{lead.mobile}</a>, mono: true },
@@ -78,17 +109,27 @@ export function LeadPage() {
         description={lead.businessName}
         actions={
           <>
-            {canFollowUp && lead.status !== 'Won' && lead.status !== 'Lost' && (
-              <Button variant={lead.canConvert ? 'secondary' : 'primary'} icon={<CalendarCheck />} onClick={() => setFollowingUp(true)}>Follow-up done</Button>
+            {main && (
+              <Button variant="primary" icon={mainButtons[main].icon} loading={main === 'openDesign' && finding} onClick={mainButtons[main].run}>
+                {mainButtons[main].label}
+              </Button>
             )}
-            {lead.canConvert && (
-              <Button variant="primary" icon={<UserCheck />} onClick={() => void navigate(`/leads/${lead.id}/convert`)}>Convert to customer</Button>
+            {open && canFollowUp && main !== 'followUp' && (
+              <Button variant="secondary" icon={<CalendarCheck />} onClick={() => setFollowingUp(true)}>Follow-up done</Button>
             )}
-            {lead.canEdit && lead.status !== 'Won' && (
-              <Button variant="secondary" icon={<ArrowRightLeft />} onClick={() => setChanging(true)}>Change status</Button>
-            )}
-            {lead.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/leads/${lead.id}/edit`)}>Edit</Button>}
-            {lead.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>}
+            <Button asChild variant="secondary">
+              <a href={whatsAppLink(lead.mobile)} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${lead.contactName}`}>
+                <MessageCircle size={16} aria-hidden="true" /> WhatsApp
+              </a>
+            </Button>
+            <MoreMenu
+              items={[
+                lead.canEdit && { label: 'Edit', icon: <Pencil />, onSelect: () => void navigate(`/leads/${lead.id}/edit`) },
+                lead.canEdit && lead.status !== 'Won' && { label: 'Change status', icon: <ArrowRightLeft />, onSelect: () => setChanging(true) },
+                lead.canConvert && main !== 'convert' && { label: 'Convert to customer', icon: <UserCheck />, onSelect: convert },
+                lead.canDelete && { label: 'Delete', icon: <Trash2 />, onSelect: () => setDeleting(true) },
+              ]}
+            />
           </>
         }
       />
@@ -106,12 +147,12 @@ export function LeadPage() {
                 </TabsList>
                 {canSeeDesigns && (
                   <TabsContent value="designs">
-                    <PartySiteDesigns leadId={lead.id} open={lead.status !== 'Won' && lead.status !== 'Lost'} />
+                    <PartySiteDesigns leadId={lead.id} open={open} />
                   </TabsContent>
                 )}
                 {canSeeQuotations && (
                   <TabsContent value="quotations">
-                    <PartyQuotations leadId={lead.id} open={lead.status !== 'Won' && lead.status !== 'Lost'} />
+                    <PartyQuotations leadId={lead.id} open={open} />
                   </TabsContent>
                 )}
                 <TabsContent value="activity">
@@ -197,6 +238,10 @@ function ChangeStatusDialog({ lead, options, onClose, onSaved }: {
   const target = options.statuses.find((s) => s.key === status)
   const leadIsOpen = options.statuses.find((s) => s.key === lead.status)?.isOpen ?? true
   const asksFollowUp = target?.isOpen === true && !leadIsOpen
+  const pickDate = (date: string) => {
+    setFollowUp(date)
+    setErrors((e) => ({ ...e, nextFollowUpDate: '' }))
+  }
 
   const save = async () => {
     const found: Record<string, string> = {}
@@ -258,11 +303,12 @@ function ChangeStatusDialog({ lead, options, onClose, onSaved }: {
         )}
         {asksFollowUp && (
           <Field label="Next follow-up" required={options.followUpRequired} error={errors.nextFollowUpDate}>
-            <Input type="date" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
+            <Input type="date" value={followUp} onChange={(e) => pickDate(e.target.value)} />
+            <FollowUpChips onPick={pickDate} />
           </Field>
         )}
         <p className={styles.meta}>
-          {statusName(options, 'Won')} is set when the lead is converted to a customer (the Convert to customer button).
+          {statusName(options, 'Won')} is set when the lead is converted to a customer (Convert to customer).
         </p>
       </div>
     </Dialog>

@@ -1,0 +1,176 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ApiError } from '../../shared/api/http'
+import { ToastProvider } from '../../shared/ui'
+import { ConvertLeadPage } from '../crm/CustomerFormPage'
+import { QuotationPage } from './QuotationPage'
+import { noPriceWarning, returnQuotationId, type Quotation, type QuotationLine } from './quotationsApi'
+
+const api = vi.hoisted(() => ({ getQuotation: vi.fn(), actOnQuotation: vi.fn(), getQuotationShare: vi.fn() }))
+const crm = vi.hoisted(() => ({ convertLead: vi.fn(), findCustomerMatches: vi.fn() }))
+const lead = vi.hoisted(() => ({ status: 'New' }))
+const rights = vi.hoisted(() => ({ order: true }))
+vi.mock('./quotationsApi', async (real) => ({ ...(await real<typeof import('./quotationsApi')>()), ...api, getQuotationOptions: async () => ({ statuses: [] }) }))
+vi.mock('./designsApi', async (real) => ({ ...(await real<typeof import('./designsApi')>()), getDesigns: async () => ({ items: [] }) }))
+vi.mock('./DesignPanel', () => ({ DesignPanel: () => null }))
+vi.mock('../../shared/records/RecordPanels', () => ({ RecordActivity: () => null, RecordAttachments: () => null }))
+vi.mock('../crm/leadsApi', async (real) => ({
+  ...(await real<typeof import('../crm/leadsApi')>()),
+  getLead: async () => ({ id: 4, number: 'LD/0004', businessName: 'Sri Lakshmi', contactName: 'Mr Raju', mobile: '9847012345', city: 'Coimbatore', stateCode: '33', assignedToId: 2, version: 1, ...lead }),
+}))
+vi.mock('../crm/customersApi', async (real) => ({
+  ...(await real<typeof import('../crm/customersApi')>()), ...crm, getCustomerOptions: async () => ({ people: [], canAssign: false, defaultStateCode: '33' }),
+}))
+vi.mock('../auth/useSession', () => ({ useSession: () => ({ id: 2, fullName: 'Lakshmi' }) }))
+vi.mock('../auth/permissions', async (real) => ({
+  ...(await real<typeof import('../auth/permissions')>()), usePermission: (screenKey: string) => screenKey !== 'sales.order' || rights.order,
+}))
+
+const line = (rate: number, productVariantId: number | null = null) => ({ description: 'Tray', quantity: 1, rate, productVariantId, gstPercent: 18, taxable: rate }) as QuotationLine
+const quotation = (more: Partial<Quotation> = {}) => ({
+  id: 3, number: 'QT/0003', versionNumber: 2, customerId: null, leadId: 4, partyName: 'Sri Lakshmi', partyCode: 'LD/0004', placeOfSupply: '33', quoteDate: '2026-12-20', validTill: '2027-01-10',
+  createdAtUtc: '2026-12-20T05:00:00Z', approvedDiscountPercent: null, status: 'Approved', lines: [line(100)], charges: [], versions: [], shopDesign: null, version: 5,
+  totals: { gross: 100, discount: 0, taxable: 100, cgst: 9, sgst: 9, igst: 0, roundOff: 0, grandTotal: 118, isInterState: false, amountInWords: '', highestDiscountPercent: 0 },
+  canRevise: true, ...more,
+}) as unknown as Quotation
+
+function open(path: string) {
+  const router = createMemoryRouter([
+    { path: '/quotations/:id', element: <QuotationPage /> }, { path: '/leads/:id/convert', element: <ConvertLeadPage /> }, { path: '*', element: <p>Elsewhere</p> },
+  ], { initialEntries: [path] })
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ToastProvider><RouterProvider router={router} /></ToastProvider>
+    </QueryClientProvider>,
+  )
+  return { router, user: userEvent.setup(), at: () => router.state.location.pathname + router.state.location.search }
+}
+const box = () => screen.findByRole('dialog', { name: 'Convert to order' })
+
+beforeEach(() => {
+  ;[...Object.values(api), ...Object.values(crm)].forEach((f) => f.mockReset())
+  rights.order = true
+  lead.status = 'New'
+  api.getQuotation.mockResolvedValue(quotation())
+  crm.findCustomerMatches.mockResolvedValue([])
+  crm.convertLead.mockImplementation(async () => {
+    lead.status = 'Won'
+    api.getQuotation.mockResolvedValue(quotation({ customerId: 8, version: 6 }))
+    return { customerId: 8, code: 'CU/0008' }
+  })
+})
+
+describe('a lead’s quotation becomes an order without a detour', () => {
+  const toForm = async () => {
+    const page = open('/quotations/3')
+    await page.user.click(await screen.findByRole('button', { name: 'Convert to order' }))
+    await page.user.click(within(await box()).getByRole('button', { name: 'Add customer details' }))
+    expect(page.at()).toBe('/leads/4/convert?quotationId=3')
+    return page
+  }
+  const fill = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(await screen.findByRole('textbox', { name: /Address line 1/ }), '12 Raja Street')
+    await user.click(screen.getByRole('button', { name: 'Convert to customer' }))
+  }
+
+  it('a new customer: back on the quotation, the box open and ready', async () => {
+    const { user, at } = await toForm()
+    await fill(user)
+    expect(await within(await box()).findByRole('button', { name: 'Make order' })).toBeEnabled()
+    expect(screen.queryByText(/still on a lead/)).toBeNull()
+    expect(at()).toBe('/quotations/3')
+    await user.click(within(await box()).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('an existing customer: the same', async () => {
+    crm.findCustomerMatches.mockResolvedValue([{ id: 8, code: 'CU/0008', businessName: 'Sri Lakshmi', matchedOn: 'Mobile', isActive: true, canOpen: true, assignedTo: null }])
+    const { user, at } = await toForm()
+    await fill(user)
+    await user.click(await screen.findByRole('button', { name: 'Link lead to this customer' }))
+    expect(within(await box()).getByRole('button', { name: 'Make order' })).toBeEnabled()
+    expect(crm.convertLead.mock.lastCall![1]).toMatchObject({ existingCustomerId: 8 })
+    expect(at()).toBe('/quotations/3')
+  })
+
+  it('Cancel goes back to the quotation with no box', async () => {
+    const { user, at } = await toForm()
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByRole('button', { name: 'Convert to order' })).toBeInTheDocument()
+    expect(at()).toBe('/quotations/3')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it.each(['', '?quotationId=../users'])('without a good marker (%s) it opens the customer as before', async (marker) => {
+    const { user, at } = open(`/leads/4/convert${marker}`)
+    await fill(user)
+    await waitFor(() => expect(at()).toBe('/customers/8'))
+  })
+
+  it.each([
+    ['not approved', { status: 'Sent', customerId: 8 }, true],
+    ['still on a lead', {}, true],
+    ['no right to make orders', { customerId: 8 }, false],
+  ] as [string, Partial<Quotation>, boolean][])('the marker does not open the box: %s', async (_, more, mayOrder) => {
+    rights.order = mayOrder
+    api.getQuotation.mockResolvedValue(quotation(more))
+    const { at } = open('/quotations/3?convert=1')
+    await screen.findByRole('button', { name: 'PDF' })
+    await waitFor(() => expect(at()).toBe('/quotations/3'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('takes only a positive whole number from the address', () => {
+    const read = (id: string) => returnQuotationId(new URLSearchParams({ quotationId: id }))
+    expect(read('3')).toBe(3)
+    expect(['', '0', '-3', '3.5', '1e3', ' 3', '3/edit', '//evil.example', '99999999999999999999'].map(read)).toEqual(Array(9).fill(null))
+    expect(returnQuotationId(new URLSearchParams())).toBeNull()
+  })
+})
+
+describe('lines without a price', () => {
+  it('counts them and says what to do', () => {
+    const draft = { status: 'Draft', canEdit: true, canRevise: false } as const
+    expect(noPriceWarning({ ...draft, lines: [line(10)] })).toBeNull()
+    expect(noPriceWarning({ ...draft, lines: [line(0), line(10)] })).toEqual({ title: '1 line has no price', children: 'Use Edit to add it here.' })
+    expect(noPriceWarning({ status: 'Sent', canEdit: false, canRevise: true, lines: [line(0), line(0, 7)] }))
+      .toEqual({ title: '2 lines have no price', children: 'Set the price in Products, then use Revise to add it in a new version.' })
+    expect(noPriceWarning({ status: 'PendingApproval', canEdit: false, canRevise: false, lines: [line(0)] })?.children).toMatch(/after the Owner/)
+    for (const status of ['Converted', 'Rejected', 'Revised', 'Expired'] as const) expect(noPriceWarning({ ...draft, status, lines: [line(0)] })).toBeNull()
+  })
+
+  it('shows on the page, in the Convert to order box and in the Send box, and blocks nothing', async () => {
+    api.getQuotation.mockResolvedValue(quotation({ customerId: 8, canShare: true, lines: [line(0), line(0)] }))
+    api.getQuotationShare.mockResolvedValue({ link: '', mobile: '9847012345', email: null, whatsAppText: 'Hello', emailSubject: '', emailBody: '' })
+    const { user } = open('/quotations/3')
+    expect(await screen.findByText('2 lines have no price')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Convert to order' }))
+    expect(within(await box()).getByText('2 lines have no price')).toBeInTheDocument()
+    expect(within(await box()).getByRole('button', { name: 'Make order' })).toBeEnabled()
+    await user.click(within(await box()).getByRole('button', { name: 'Cancel' }))
+    await user.click(await screen.findByRole('button', { name: 'Send on WhatsApp' }))
+    const send = await screen.findByRole('dialog', { name: 'Send on WhatsApp' })
+    expect(await within(send).findByText('2 lines have no price')).toBeInTheDocument()
+    expect(within(send).getByRole('button', { name: 'Open WhatsApp' })).toBeEnabled()
+  })
+})
+
+describe('Customer approved', () => {
+  it('asks first, and a failure stays in the box', async () => {
+    api.getQuotation.mockResolvedValue(quotation({ status: 'Sent', canRecordAnswer: true }))
+    api.actOnQuotation.mockRejectedValueOnce(new ApiError(422, { detail: 'This quotation has expired.' })).mockResolvedValue(quotation())
+    const { user } = open('/quotations/3')
+    await user.click(await screen.findByRole('button', { name: 'Customer approved' }))
+    const ask = await screen.findByRole('dialog', { name: 'Did the customer approve?' })
+    expect(api.actOnQuotation).not.toHaveBeenCalled()
+    for (const text of ['QT/0003 · v2', 'Sri Lakshmi', '₹118.00']) expect(within(ask).getByText(text)).toBeInTheDocument()
+    await user.click(within(ask).getByRole('button', { name: 'Yes, customer approved' }))
+    expect(await within(ask).findByText('This quotation has expired.')).toBeInTheDocument()
+    await user.click(within(ask).getByRole('button', { name: 'Yes, customer approved' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.actOnQuotation).toHaveBeenLastCalledWith(3, 'customer-approved', 5)
+  })
+})

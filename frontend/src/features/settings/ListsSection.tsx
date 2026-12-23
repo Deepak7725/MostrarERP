@@ -113,7 +113,8 @@ export function ListsSection() {
         }
       />
       <CardBody>
-        <Toolbar>
+        {/* Outside the toolbar: it picks the list, so phones must not fold it away with the filters. */}
+        <div className={styles.listPicker}>
           <Select
             aria-label="List"
             value={list?.key ?? ''}
@@ -126,6 +127,8 @@ export function ListsSection() {
               <option key={l.key} value={l.key}>{`${l.name} (${l.activeCount})`}</option>
             ))}
           </Select>
+        </div>
+        <Toolbar>
           <SearchInput label="Search items" placeholder="Name or code" value={search} onChange={setSearch} />
         </Toolbar>
         <div className={styles.toolbarBelow}>

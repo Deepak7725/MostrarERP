@@ -25,13 +25,13 @@ Approved quotation ─► Order: Confirmed ─► Advance received (≥ 25%) ─
 - The status line shows where the order is. It moves **by itself**: In production when the first job starts, Ready when every job is packed, Dispatched with the challan, Installed after installation.
 - **Advance**: how much is required (the % from Settings × the order value with GST) and how much has been received.
 - Tabs: **Lines**, **Design** (the approved design revision), **Job cards**, **Receipts**, **Invoices**, **Dispatch**, **Activity**, **Attachments**.
-- Buttons (depending on your rights): **Make invoice**, **Receive payment**, **Hold**, **Edit** (promised date, installation, notes), **Cancel order**.
+- Buttons (depending on your rights): the dark one is the next step (**Receive payment** while the advance is due, **Make job card**, **Make invoice**). **More** holds **Edit** (promised date, installation, notes), **Hold** and **Cancel order**.
 
 ## 3. Record the advance (Accounts)
 
 1. Open the order and click **Receive payment**.
-2. Type the **Amount**, check the **Date** (today; it can be earlier, never later).
-3. Choose **Paid by**: Cash, UPI, Bank transfer, Cheque or Card. For anything except cash, choose the **Bank account** it went into.
+2. Type the **Amount** (**Full balance** fills in all that is owed), check the **Date** (today; it can be earlier, never later).
+3. Choose **Paid by**: Cash, UPI, Bank transfer, Cheque or Card. For anything except cash, choose the **Bank account** it went into (the only one is chosen for you).
 4. Type the **Reference** (UTR, cheque number) for anything except cash.
 5. Click **Save receipt**. It gets a number (RC/0001…).
 
@@ -48,6 +48,8 @@ The receipt shows on the order's **Receipts** tab and in **Receipts**. **Print**
 If the advance received is less than required, **Start** on a job card is refused with the exact amounts, for example: *"Production cannot start: the advance received is ₹0.00 of the ₹41,164.25 required. Receive the payment on order SO/0001 first."* Nobody can override this, not even the Owner. Record the receipt, then start.
 
 ## 5. Hold, change or cancel
+
+All three are under **More** at the top of the order.
 
 - **Hold**: the customer asked to wait. Production cannot move while the order is on hold. **Resume** takes it back to where it was.
 - **Edit**: change the promised date, installation or notes (lines and prices come from the quotation; revise the quotation before the order if they change).

@@ -37,6 +37,7 @@
 
 /* Status steps */
 .steps {
+  position: relative; /* the steps' offsetLeft counts from here */
   display: flex;
   align-items: flex-start;
   margin: 0 0 var(--space-6);
@@ -134,11 +135,6 @@
 @media (max-width: 1024px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* Phones and tablets: the summary comes first. */
-  .aside {
-    order: -1;
   }
 }
 

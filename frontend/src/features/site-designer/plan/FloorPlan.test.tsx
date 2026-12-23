@@ -43,3 +43,11 @@ it('only the finger that took hold drags the unit and lets it go', () => {
   fireEvent.pointerUp(shape, at(1, 1700))
   expect(onDragEnd).toHaveBeenCalledOnce()
 })
+
+it('an empty plan has no button of its own (the design page and the customer’s link)', () => {
+  const { container, rerender } = render(<FloorPlan walls={[]} />)
+  expect(container.textContent).toContain('Add the walls')
+  expect(container.querySelector('button')).toBeNull()
+  rerender(<FloorPlan walls={[]} emptyAction={<button>Start</button>} />)
+  expect(container.querySelector('button')).not.toBeNull()
+})

@@ -4,6 +4,8 @@ import { Button, Dialog, Field, Input, Notice, Select, State, Textarea, useToast
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { todayIst } from '../crm/leadsApi'
 import { applyCredit, invoiceKey, type Invoice } from '../invoices/invoicesApi'
+import { FullBalanceButton } from '../receipts/FullBalanceButton'
+import { bankChoice, fullBalance } from '../receipts/receiptRules'
 import { getReceiptOptions, RECEIPT_OPTIONS_KEY } from '../receipts/receiptsApi'
 import { saveProblem } from '../settings/saveProblem'
 import styles from '../quotations/Quotations.module.css'
@@ -33,11 +35,13 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
 
   const invoices = account?.openInvoices ?? []
   const needsBank = modeId !== '' && !options?.cashModeIds.includes(Number(modeId))
+  const bank = bankChoice(options, bankId)
   const allocated = invoices.reduce((sum, i) => sum + money(split[i.id] ?? '0'), 0)
   const credit = Math.round((money(amount || '0') - allocated) * 100) / 100
 
   const changeAmount = (text: string) => {
     setAmount(text)
+    setErrors((e) => ({ ...e, amount: '' }))
     const filled = splitOldestFirst(Number(text) || 0, invoices, invoiceId)
     setSplit(Object.fromEntries(Object.entries(filled).map(([k, v]) => [k, v > 0 ? String(v) : ''])))
   }
@@ -48,7 +52,7 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
     if (!(value > 0)) next.amount = 'Enter the amount.'
     else if (account && value > account.owed) next.amount = account.owed > 0 ? `${account.customerName} owes ${formatINR(account.owed)}. Receive up to that amount.` : 'Nothing is owed, so there is nothing to receive.'
     if (!modeId) next.paymentModeId = 'Choose how it was paid.'
-    if (needsBank && !bankId) next.bankAccountId = 'Choose the bank account the money went to.'
+    if (needsBank && !bank) next.bankAccountId = 'Choose the bank account the money went to.'
     invoices.forEach((inv, i) => {
       const part = money(split[inv.id] || '0')
       if (!(part >= 0)) next[`allocations[${i}].amount`] = 'Enter 0 or more.'
@@ -60,7 +64,7 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
     setBusy(true)
     try {
       const receipt = await receivePayment({
-        customerId, receiptDate: date, paymentModeId: Number(modeId), reference: reference.trim() || null, bankAccountId: needsBank ? Number(bankId) : null, amount: value,
+        customerId, receiptDate: date, paymentModeId: Number(modeId), reference: reference.trim() || null, bankAccountId: needsBank ? Number(bank) : null, amount: value,
         allocations: invoices.map((inv) => ({ invoiceId: inv.id, amount: money(split[inv.id] || '0') })).filter((a) => a.amount > 0),
       })
       await refreshMoney(queryClient)
@@ -98,6 +102,7 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
           <div className={styles.formGrid}>
             <Field label="Amount (₹)" required error={errors.amount}>
               <Input type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => changeAmount(e.target.value)} />
+              <FullBalanceButton amount={fullBalance(account, invoiceId)} onFill={changeAmount} />
             </Field>
             <Field label="Date" required error={errors.receiptDate}>
               <Input type="date" max={todayIst()} value={date} onChange={(e) => setDate(e.target.value)} />
@@ -110,7 +115,7 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
             </Field>
             {needsBank && (
               <Field label="Bank account" required error={errors.bankAccountId}>
-                <Select value={bankId} onChange={(e) => setBankId(e.target.value)}>
+                <Select value={bank} onChange={(e) => setBankId(e.target.value)}>
                   <option value="">Choose…</option>
                   {options?.bankAccounts.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </Select>

@@ -464,7 +464,7 @@ Every module works the same way.
 ![A list with search, filters, export and paging](images/app-table.jpg)
 
 - **Search box:** type part of a name; capital letters don't matter ("lakshmi" finds "Lakshmi Jewellers").
-- **Filters** sit beside the search. **Clear filters** appears when something is filtered and resets the search and filters.
+- **Filters** sit beside the search. On a phone they are folded away: tap **Filters** to open them under the search. **Clear filters** appears when something is filtered and resets the search and filters.
 - **Column headers with arrows:** click to sort; click again to reverse. The whole list is sorted, not just the page you see.
 - **Columns:** tick or untick the columns you want to see. The name column always stays.
 
@@ -479,6 +479,8 @@ Every module works the same way.
 - **Status badges:** grey = draft or new, navy = sent or in progress, amber = waiting or due soon, green = done or paid, red = late, overdue or cancelled, gold = featured.
 - **On a phone** each row becomes a card. Sorting follows the last sort chosen on a bigger screen.
 
+![A list on a phone: the filters are behind one button](images/app-list-phone-filters.jpg)
+
 ### Record pages (a lead, a quotation, an order…)
 
 ![A record page](images/app-detail-page.jpg)
@@ -488,8 +490,9 @@ Every module works the same way.
 - **The page remembers your tab:** each kind of record (order, quotation, invoice…) opens on the tab you used last on that computer or phone. Job cards still open on *Components* while they are Open and on *Stages* after that.
 
 ![Scrolled down a customer: the number, status and Edit stay at the top](images/app-sticky-detail.jpg)
-- **Progress dots** show where the job is: Quotation → Order → Production → Dispatch → Invoice → Paid. Done steps are gold.
-- **Left:** tabs with the record's details, its **Activity** and its **Attachments**. **Right:** a summary card. On a phone the summary comes first.
+- **Progress dots** show where the job is: Quotation → Order → Production → Dispatch → Invoice → Paid. Done steps are gold. On a phone the row slides by itself so the current step is in view.
+- **One dark button** at the top is the usual next step. Things you need rarely are under **More**.
+- **Left:** tabs with the record's details, its **Activity** and its **Attachments**. **Right:** a summary card. On a tablet held upright and on a phone the tabs (or the drawing) come first and the summary is below them.
 - **Activity:** choose **Note** or **Call**, type what happened and click **Add note** / **Add call**. Status changes and files added or removed appear by themselves. Newest is at the top; **Show more** loads older lines. A saved note **cannot be changed or deleted**: to correct one, add a new note.
 - You can add notes and files only if you are allowed to edit the record; otherwise you can read them.
 
@@ -624,7 +627,7 @@ Click **Add lead**.
 2. Type the **Contact name** and **Mobile**. **Email** and **City** are optional.
 3. **State** starts as your branch's state; change it if the shop is elsewhere.
 4. **Assigned to**: a Salesperson's leads are always their own. The Owner can give the lead to any salesperson. The list shows only people whose role can edit leads (Owner and Salesperson at the start, not Accounts); a customer's **Assigned to** uses the same list.
-5. Pick the **Next follow-up** date: when you will call or visit next. It is needed on every open lead (Settings → Workflow can switch this rule off), and it can't be in the past.
+5. Pick the **Next follow-up** date: when you will call or visit next. **Tomorrow**, **3 days** and **1 week** under the box fill it with one tap. It is needed on every open lead (Settings → Workflow can switch this rule off), and it can't be in the past.
 6. Add **Notes** if useful (what they asked for, the best time to call), then click **Add lead**. The lead gets its number (LD/0001, LD/0002…) and opens.
 
 Sizes, counters and prices are **not** typed here: they come later from the shop design and the quotation.
@@ -643,11 +646,13 @@ Check it is not the same enquiry (click the name to open that lead, if it is you
 - **Summary** on the right: contact, mobile (tap it on a phone to call), email, place, source, who it is assigned to, the next follow-up and who added it. **Notes** sit below.
 - **Activity**: log a **call**, **visit**, **WhatsApp** message or **note** after every conversation. Status changes are added here by themselves. Lines can't be changed once saved; add a new one to correct a mistake.
 - **Attachments**: add photos of the shop or a PDF (chapter 7, *Record pages*).
-- **Follow-up done** (chapter 13) logs what happened and sets the next date in one step. **Edit** changes the details; the status is changed with **Change status**.
+- **The dark button is the next step**: **New shop design** on a new or contacted lead, **Open design** (or **New quotation** when there is no design) once the requirement is taken, and **Convert to customer** once it is quoted.
+- **Follow-up done** (chapter 13) logs what happened and sets the next date in one step. **WhatsApp** opens a chat with the contact.
+- **More** holds the rest: **Edit** changes the details and **Change status** changes the status by hand.
 - **Convert to customer** (chapter 14) turns a lead that is going ahead into a customer, or links it to one you already have. The lead becomes **Won** and shows the customer's code and name in its Summary.
 
 ### Change the status
-Click **Change status** and pick the new one.
+Click **More → Change status** and pick the new one.
 
 ![Lost needs a reason](images/leads-5-lost-reason.jpg)
 
@@ -682,7 +687,7 @@ Tap **Done** on the card (or **Follow-up done** on the lead's page).
 1. **How**: Call, Visit, WhatsApp or Note.
 2. **What happened**: a short line, for example *Measured the shop, design on Monday*.
 3. **Status**: leave it as it is, or pick a new one (for example *Requirement taken* after the site visit).
-4. **Next follow-up**: the next date (today or later).
+4. **Next follow-up**: the next date (today or later). **Tomorrow**, **3 days** and **1 week** fill it with one tap.
 5. Click **Save**. The line goes into the lead's **Activity**, the status change too, and the card moves to its new date.
 
 If the customer is not going ahead, pick **Lost** as the status: the app asks **why** instead of a date, and the lead leaves the list.
@@ -720,7 +725,7 @@ Open the lead and click **Convert to customer**.
    - When you type a valid **GSTIN**, the **state is read from it** and the PAN is filled from it too. A wrong GSTIN (a mistyped character) is refused.
    - **Payment terms** are the days after the invoice date that payment is due. A new customer starts at **30**; type **0** for payment on delivery.
 3. The **first contact** is the person from the lead. The **first showroom** is ticked by default, with the lead's business name; leave its address blank to use the billing address, or type the shop's own.
-4. Click **Convert to customer**. The customer gets a code (CU/0001, CU/0002…), the lead becomes **Won**, and the customer opens. The lead's **shop designs** and **quotations** now belong to the customer too (they still show the lead in their history), so an approved quotation can go straight to **Convert to order**.
+4. Click **Convert to customer**. The customer gets a code (CU/0001, CU/0002…), the lead becomes **Won**, and the customer opens. The lead's **shop designs** and **quotations** now belong to the customer too (they still show the lead in their history), so an approved quotation can go straight to **Convert to order**. If you came here from a quotation's **Convert to order**, you go straight back to it, with the order box open.
 
 **Already a customer?** If the mobile number or the GSTIN belongs to a customer you already have, the app asks before saving:
 
@@ -880,7 +885,11 @@ Click **New quotation** on the list, or **New quotation** on the **Quotations** 
 
 ![Waiting for approval](images/quotations-5-approval.jpg)
 
-- On a **Sent** quotation, record the answer: **Customer approved**, or **Customer rejected** with the reason.
+- On a **Sent** quotation, record the answer: **Customer approved**, or **Customer rejected** with the reason. **Customer approved** first asks **Did the customer approve?** and shows the total, because it cannot be undone (only a new version can change it).
+- **A line without a price** (₹0.00) shows an amber note on the quotation, and again before you send it, record the approval or make the order. It does not stop you: some items are free on purpose.
+
+![Did the customer approve?](images/quotations-8-customer-approved.jpg)
+
 - **Revise** (on a Sent, Approved, Rejected or Expired quotation) makes the next version as a new **Draft**, dated today, with the same lines. The old version becomes **Revised** and can no longer change.
 - **Expired**: a Draft, Pending approval or Sent quotation becomes Expired by itself after its **Valid till** date. Revise it to quote again.
 
@@ -1066,7 +1075,7 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 ![The design page with sizes in inches](images/site-designs-30-unit-inch.jpg)
 
 **Start from a template (the quick way)**
-- On **Walls & openings**, click **Start from a template**. Pick the **Shape**: *Rectangle*, *Shop front* (a rectangle with an entrance), *Corridor* (long and narrow, entrance on the short front end), *L-shape* or *U-shape*.
+- Click **Start from a template** on the empty plan, or on **Walls & openings**. Pick the **Shape**: *Rectangle*, *Shop front* (a rectangle with an entrance), *Corridor* (long and narrow, entrance on the short front end), *L-shape* or *U-shape*.
 - **The picture in the box shows the room you are about to draw in 3D**, with your shop's colours, and changes as you pick a shape or type a size. Turn it with a finger or the mouse; pinch or scroll to zoom. Tap **2D plan** above it for the flat plan with the wall names, their lengths and the entrance in gold. Each shape button has a small picture of its shape. On a phone the picture is at the top of the box. Nothing changes in the design until you click **Draw walls**.
 - Tap a **ready size** (for example 5,000 × 4,000 mm) or type the **Width** and **Depth**, the **Wall height** (starts at 3,000 mm) and, for Shop front and Corridor, the **Entrance width** (starts at 1,200 mm, put in the middle of the front). Click **Draw walls**. A width or depth under **1,500 mm** is refused with a red message under the box, and **Draw walls** stays grey.
 
@@ -1134,7 +1143,10 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 - The first wall starts at the black dot and runs to the right; the room is drawn going round clockwise. Wall names are in gold, lengths in mm, openings as gold marks, with a scale bar.
 - If the last wall does not end where the first one starts, the plan says **"The room does not close"** with the gap in mm and draws it as a red dashed line. Tape measurements are never exact, so a gap of up to **50 mm** still counts as closed. It is only a warning: you can save and fix it later.
 - **Save draft** keeps everything and **leaves the editor open** on the same tab, with the 3D view where it was, so you can carry on. A new design moves to its own edit page after the first save. To see the design page, click **Cancel** (nothing is lost once saved). You can come back from the office and continue.
-- **Your work is not lost before you save.** Every change is also kept on this device within a second. If the page closes (flat battery, a wrong tap, no internet), open the same design again on the **same device**: **Unsaved changes found** shows when you made them. **Bring back** restores them, **Throw away** opens the saved design. If someone saved the design in between, the box warns you. The copy is yours alone and goes away once you save.
+- **Your work is not lost before you save.** Every change is also kept on this device within a second. If the page closes (flat battery, a wrong tap, no internet), open the same design again on the **same device**: **Unsaved changes found** shows when you made them. **Bring back** restores them, **Throw away** deletes them and opens the saved design. Closing the box (**×**) opens the saved design and **keeps the copy for later**: the box comes again the next time you open the editor. If someone saved the design in between, the box warns you. If the design was locked in between, its page says **You have unsaved changes on this device**; tap **Show them**. The copy is yours alone.
+
+![Unsaved changes found](images/site-designs-46-unsaved.jpg)
+
 - **No internet?** Save says *Not saved. Your changes are still here*. Keep the page open and save again when you are connected. A **new** design is never made twice, even if the connection dropped just as you saved. A save that gets no answer stops by itself after a minute.
 - **Someone else saved the same design while you were working?** Save shows **This design was saved meanwhile**. **Save mine** puts your version in place of theirs. **Use the newer one** opens theirs and throws your changes away. Close the box to keep working and decide later.
 - **The design was shown to the customer or quoted while you were working?** It is locked, but your changes are kept on this device. Tap **New revision with my changes**, then **Bring back**. When there is a newer revision already, the button is **Take my changes to Rev B**.
@@ -1867,7 +1879,7 @@ An order is a confirmed sale. It is made from an **Approved** quotation, so ther
 
 ![Convert to order](images/orders-2-convert.jpg)
 
-The lines and totals are copied from the quotation and do not change afterwards. The order gets the next number (SO/0001…), the quotation becomes **Converted**, and you land on the order's page. A quotation made for a lead can be converted only after the lead has been turned into a customer: on such a quotation the **Convert to order** box says so and its button is **Convert lead to customer**, which opens the lead's conversion page (chapter 14). Converting the lead moves its quotations to the customer, so then open the quotation again and convert it.
+The lines and totals are copied from the quotation and do not change afterwards. The order gets the next number (SO/0001…), the quotation becomes **Converted**, and you land on the order's page. A quotation made for a lead can be converted only after the lead has been turned into a customer: on such a quotation the **Convert to order** box says so and its button is **Add customer details**, which opens the lead's conversion page (chapter 14). Save it and you come **straight back to the quotation with the order box open**: choose the date and **Make order**.
 
 ### The orders list
 
@@ -1881,8 +1893,8 @@ The lines and totals are copied from the quotation and do not change afterwards.
 
 ![An order](images/orders-3-page.jpg)
 
-- At the top: the number, the status and the buttons for what can be done: **Hold**, **Resume**, **Edit** and **Cancel order**. The progress bar shows Confirmed → In production → Ready → Dispatched → Installed → Closed. The later steps are set by themselves as job cards, dispatch and invoices are built.
-- **Advance** (right) shows the **advance required** and the **advance received**. The required amount is the advance % in **Settings → Workflow** applied to the order total on the day the order was made (nothing is required when the % is 0). It cannot be changed on one order. The received amount is the total of the order's receipts (see chapter 20).
+- At the top: the number, the status and the buttons for what can be done. **The dark button is the next step**: **Receive payment** while the advance is due, then **Make job card**, then **Make invoice**, then **Receive payment** again; **Resume** on an order that is on hold. **Edit**, **Hold** and **Cancel order** are under **More**. The progress bar shows Confirmed → In production → Ready → Dispatched → Installed → Closed. The later steps are set by themselves as job cards, dispatch and invoices are built.
+- **Advance** (right) shows the **advance required** and the **advance received**. The required amount is the advance % in **Settings → Workflow** applied to the order total on the day the order was made (nothing is required when the % is 0). It cannot be changed on one order. The received amount is the total of the order's receipts (see chapter 20). **Balance on order** is what the customer still owes: it also takes off what was paid or credited on the order's invoices.
 - **Lines** tab: the items, charges and totals copied from the quotation. **Design** tab: the approved design revision, if any (designs are kept on the quotation). **Activity** records every step by itself; **Attachments** keeps photos or PDFs.
 - **Edit** changes the promised delivery date, installation, notes and (for people who see everyone's orders) the salesperson. **Hold** pauses an order (Confirmed, In production or Ready); while it is on hold its jobs cannot move on the Production board. **Resume** puts it back in the status it was held from. An order whose production has started can no longer be edited or cancelled.
 - The status follows the job cards by itself: the first job started makes the order **In production**; when every job card is **Packed** it becomes **Ready** (and back to In production if the Owner moves a job back).
@@ -1900,13 +1912,13 @@ A receipt records money received from a customer. This chapter covers the **adva
 ### Receive a payment
 
 1. Open the order and choose **Receive payment**. (Only people with the Create right on **Receipts** see the button. By default that is the Owner and Accounts.)
-2. Enter the **amount**, the **date** (today or earlier), **Paid by** (Cash, UPI, Bank transfer, Cheque or Card, from Settings → Lists), and the **reference** (UTR or cheque number).
-3. For every mode except Cash, choose the **bank account** the money went to. The bank accounts come from Settings → Company.
+2. Enter the **amount** (**Full balance** under the box fills in all that is still owed), the **date** (today or earlier), **Paid by** (Cash, UPI, Bank transfer, Cheque or Card, from Settings → Lists), and the **reference** (UTR or cheque number).
+3. For every mode except Cash, choose the **bank account** the money went to. The bank accounts come from Settings → Company. If there is only one, it is already chosen.
 4. Choose **Save receipt**. It gets the next number (RC/0001…).
 
 ![Receive payment](images/receipts-3-receive.jpg)
 
-The total received on an order **cannot go above the order total**. The box tells you how much more can be received, and the order stops showing **Receive payment** once the order is fully paid, cancelled or closed.
+The total received on an order **cannot go above the order total**. Payments and credit notes on the order's invoices count too, so the same money is never asked for twice. The box tells you how much more can be received, and the order stops showing **Receive payment** once the order is fully paid, cancelled or closed.
 
 **After the invoice is raised**, money taken here goes against the order's open invoice straight away (the oldest first), so the invoice shows it as an advance taken off and **Outstanding** drops by the same amount. Anything left over waits as an advance for the order's next invoice.
 
@@ -2338,7 +2350,7 @@ After an invoice is raised, this is where you record the customer's payments, co
 
 Click **Receive payment** on the invoice, on the customer page (**Money** card), or on a row of **Outstanding**.
 
-1. Type the **Amount**, the **Date**, **Paid by** and (except for Cash) the **Bank account**. The **Reference** is the UTR or cheque number.
+1. Type the **Amount** (**Full balance** fills in the invoice's balance, or all the customer owes), the **Date**, **Paid by** and (except for Cash) the **Bank account**; the only bank account is chosen for you. The **Reference** is the UTR or cheque number.
 2. Below, the customer's **open invoices** are listed, oldest due first. The amount fills them **oldest first** (from the invoice page, that invoice first). Change any **Pay now** amount if the customer says which invoice they are paying.
 3. An invoice never takes more than its balance. **You cannot receive more than the customer owes** on all their raised invoices: a larger amount is refused with "The customer owes ₹… on their invoices". (An advance before any invoice is taken with **Receive payment** on the order, chapter 20.) If the amount is less than what is owed, the part you do not set against an invoice stays unset and is kept as customer credit.
 4. Click **Save receipt**. It gets the next receipt number (RC/…). Each invoice becomes **Part paid** or **Paid**.

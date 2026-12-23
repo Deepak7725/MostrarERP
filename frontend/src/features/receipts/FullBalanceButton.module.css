@@ -1,0 +1,4 @@
+/* Its own width inside the Field's column, not the full width of the box. */
+.button {
+  align-self: flex-start;
+}

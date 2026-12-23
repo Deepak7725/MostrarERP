@@ -277,3 +277,34 @@ export function statusName(options: QuotationOptions | undefined, key: string): 
 
 /** "QT/0001 · v2" */
 export const docNo = (q: { number: string; versionNumber: number }) => `${q.number} · v${q.versionNumber}`
+
+const PRICE_STILL_MATTERS: QuotationStatus[] = ['Draft', 'PendingApproval', 'Sent', 'Approved']
+
+/** The warn Notice for item lines at rate 0, or null when there are none or the quotation is closed. It never blocks. */
+export function noPriceWarning(q: Pick<Quotation, 'status' | 'lines' | 'canEdit' | 'canRevise'>): { title: string; children: string } | null {
+  const lines = q.lines.filter((l) => l.rate === 0)
+  if (lines.length === 0 || !PRICE_STILL_MATTERS.includes(q.status)) return null
+  // A catalogue line takes its rate from Products when the quotation is saved; it cannot be typed in the editor.
+  const start = lines.some((l) => l.productVariantId !== null) ? 'Set the price in Products, then use' : 'Use'
+  return {
+    title: lines.length === 1 ? '1 line has no price' : `${lines.length} lines have no price`,
+    children: q.canEdit
+      ? `${start} Edit to add it here.`
+      : q.canRevise
+        ? `${start} Revise to add it in a new version.`
+        : q.status === 'PendingApproval'
+          ? 'It can be added after the Owner has answered.'
+          : 'Ask the salesperson to add it.',
+  }
+}
+
+// Convert to order on a lead's quotation: the customer form gets the quotation's id, and sends the person back with the box open.
+export const convertLeadPath = (leadId: number, quotationId: number) => `/leads/${leadId}/convert?quotationId=${quotationId}`
+export const CONVERT_PARAM = 'convert'
+export const backToConvertPath = (quotationId: number) => `/quotations/${quotationId}?${CONVERT_PARAM}=1`
+
+/** The quotation id in the customer form's address. Anyone can type an address, so only a positive whole number counts. */
+export function returnQuotationId(params: URLSearchParams): number | null {
+  const text = params.get('quotationId') ?? ''
+  return /^[1-9]\d*$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : null
+}

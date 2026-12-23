@@ -6,6 +6,8 @@ import { todayIst } from '../crm/leadsApi'
 import { refreshMoney } from '../collections/collectionsApi'
 import { saveProblem } from '../settings/saveProblem'
 import styles from '../quotations/Quotations.module.css'
+import { FullBalanceButton } from './FullBalanceButton'
+import { bankChoice } from './receiptRules'
 import { cancelReceipt, createReceipt, getReceiptOptions, markReceiptRefunded, RECEIPT_OPTIONS_KEY, type Receipt } from './receiptsApi'
 
 // F.9: an order receipt can now pay a raised invoice, so invoices and Outstanding are fetched again too.
@@ -25,19 +27,25 @@ export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { or
   const [busy, setBusy] = useState(false)
 
   const needsBank = modeId !== '' && !options?.cashModeIds.includes(Number(modeId))
+  const bank = bankChoice(options, bankId)
+
+  const changeAmount = (text: string) => {
+    setAmount(text)
+    setErrors((e) => ({ ...e, amount: '' }))
+  }
 
   const save = async () => {
     const next: Record<string, string> = {}
     const value = Number(amount)
     if (!(value > 0)) next.amount = 'Enter the amount.'
     if (!modeId) next.paymentModeId = 'Choose how it was paid.'
-    if (needsBank && !bankId) next.bankAccountId = 'Choose the bank account the money went to.'
+    if (needsBank && !bank) next.bankAccountId = 'Choose the bank account the money went to.'
     setErrors(next)
     if (Object.keys(next).length > 0) return
     setBusy(true)
     try {
       const receipt = await createReceipt({
-        orderId, receiptDate: date, paymentModeId: Number(modeId), reference: reference.trim() || null, bankAccountId: needsBank ? Number(bankId) : null, amount: value,
+        orderId, receiptDate: date, paymentModeId: Number(modeId), reference: reference.trim() || null, bankAccountId: needsBank ? Number(bank) : null, amount: value,
       })
       await refresh(queryClient)
       toast({ tone: 'success', title: `Receipt ${receipt.number} saved` })
@@ -67,7 +75,8 @@ export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { or
       <div className={styles.stack}>
         {errors.form && <Notice tone="bad">{errors.form}</Notice>}
         <Field label="Amount (₹)" required error={errors.amount}>
-          <Input type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <Input type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => changeAmount(e.target.value)} />
+          <FullBalanceButton amount={maxAmount} onFill={changeAmount} />
         </Field>
         <Field label="Date" required error={errors.receiptDate}>
           <Input type="date" max={todayIst()} value={date} onChange={(e) => setDate(e.target.value)} />
@@ -80,7 +89,7 @@ export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { or
         </Field>
         {needsBank && (
           <Field label="Bank account" required error={errors.bankAccountId}>
-            <Select value={bankId} onChange={(e) => setBankId(e.target.value)}>
+            <Select value={bank} onChange={(e) => setBankId(e.target.value)}>
               <option value="">Choose…</option>
               {options?.bankAccounts.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </Select>

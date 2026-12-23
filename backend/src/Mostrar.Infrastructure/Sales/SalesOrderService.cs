@@ -403,7 +403,8 @@ internal sealed class SalesOrderService(
             o.Version,
             materialCost,
             CanInvoice: me.Can(Permissions.Invoices, PermissionActions.Create) && o.Status is not (SalesOrderStatus.Cancelled or SalesOrderStatus.OnHold)
-                && await LeftToBillAsync(stored, cancellationToken).ConfigureAwait(false));
+                && await LeftToBillAsync(stored, cancellationToken).ConfigureAwait(false),
+            LeftToReceive: await OrderMoney.LeftToReceiveAsync(db, o, cancellationToken).ConfigureAwait(false));
     }
 }
 

@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { DropdownMenu } from 'radix-ui'
-import { Check, Columns3, Download } from 'lucide-react'
+import { Check, Columns3, Download, Ellipsis } from 'lucide-react'
 import { Button } from '../Button/Button'
 import { useToast } from '../Toast/toastContext'
 import type { Column } from '../Table/DataTable'
@@ -94,5 +94,35 @@ export function ExportButton({ onExport, label = 'Export' }: { onExport: () => P
     >
       {label}
     </Button>
+  )
+}
+
+export interface MoreItem {
+  label: string
+  icon?: ReactNode
+  onSelect: () => void
+  disabled?: boolean
+}
+
+/** "More" menu of a page header (design §5.2): the rarely used actions (Hold, Cancel, Delete). Items the person may not use are `false`; no items, no button. */
+export function MoreMenu({ items }: { items: (MoreItem | false | null | undefined)[] }) {
+  const shown = items.filter((i) => !!i)
+  if (shown.length === 0) return null
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger asChild>
+        <Button variant="secondary" icon={<Ellipsis />}>More</Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className={styles.menu} align="end" sideOffset={6} collisionPadding={16}>
+          {shown.map((i) => (
+            <DropdownMenu.Item key={i.label} className={`${styles.item} ${styles.action}`} disabled={i.disabled} onSelect={i.onSelect}>
+              {i.icon}
+              {i.label}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   )
 }

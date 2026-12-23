@@ -81,7 +81,7 @@ On a phone the quotation shows as cards with the same buttons:
 
 ## 5. The customer answers
 
-- **Customer approved**: the quotation becomes **Approved** and **Convert to order** appears.
+- **Customer approved**: check the total and click **Yes, customer approved** (it cannot be undone). The quotation becomes **Approved** and **Convert to order** appears.
 - **Customer rejected**: pick a reason; the quotation closes.
 - **Revise**: the customer wants changes. A new version (QT/0001 v2) is made as a Draft; v1 is kept as **Revised** for the record.
 
@@ -89,7 +89,7 @@ On a phone the quotation shows as cards with the same buttons:
 
 ![Convert to order](../images/proc04-8-convert.jpg)
 
-1. Click **Convert to order**.
+1. Click **Convert to order**. If the quotation is still on a lead, click **Add customer details**, save the customer, and you come straight back here.
 2. Type the **Promised delivery date** and tick **Installation required** if we fit it at the shop.
 3. Click **Make order**. The order (SO/0001…) is **Confirmed** with the same lines and prices. Continue with Process 5.
 

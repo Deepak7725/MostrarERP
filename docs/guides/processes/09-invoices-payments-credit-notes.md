@@ -54,7 +54,7 @@ The invoice shows the HSN summary, CGST/SGST or IGST, amount in words, the advan
 ## 4. Receive a payment
 
 1. Open the **customer** (or the invoice) and click **Receive payment**.
-2. Type the **Amount**, **Date**, **Paid by**, **Bank account** and **Reference**.
+2. Type the **Amount** (**Full balance** fills it in), **Date**, **Paid by**, **Bank account** and **Reference**.
 3. Under **Set against invoices**, type how much goes to each open invoice (oldest first is usual).
 4. Click **Save receipt**. An amount above what the customer owes on all their invoices is refused. Money below that which is not set against an invoice is kept as **customer credit** (the box says so before you save).
 

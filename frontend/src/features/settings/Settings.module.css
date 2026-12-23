@@ -219,6 +219,11 @@
 }
 
 /* Users and Roles (task 0.8). */
+.listPicker {
+  max-width: 280px;
+  margin-bottom: var(--space-3);
+}
+
 .toolbarBelow {
   margin: calc(-1 * var(--space-2)) 0 var(--space-3);
 }

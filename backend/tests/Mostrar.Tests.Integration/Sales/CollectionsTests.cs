@@ -45,7 +45,8 @@ public class CollectionsTests(DatabasesFixture databases)
         await SendAsync<ReceiptDto>(accounts, HttpMethod.Post, "/api/receipts", new CreateReceiptRequest(order1.Id, Today, cash, null, null, 8380m));
         var inv1 = await RaiseAsync(accounts, order1.Id);
         Assert.Equal(40000m, inv1.Balance);
-        var inv2 = await RaiseAsync(accounts, (await OrderAsync(owner, s, customer.Id)).Id);
+        var order2 = await OrderAsync(owner, s, customer.Id);
+        var inv2 = await RaiseAsync(accounts, order2.Id);
         Assert.Equal("Raised", inv2.Status);
         Assert.True(inv2.CanReceivePayment);
         Assert.False(inv2.CanUseCredit);
@@ -75,6 +76,12 @@ public class CollectionsTests(DatabasesFixture databases)
         Assert.True(inv2.CanUseCredit);
         Assert.Equal("Payment", Assert.Single(inv2.Payments).Kind);
 
+        // F.38: money that came in on the invoices is not asked for again on the orders.
+        Assert.Equal(0m, await LeftOnOrderAsync(order1.Id));
+        Assert.Equal(43380m, await LeftOnOrderAsync(order2.Id));
+        Assert.Equal(HttpStatusCode.BadRequest, await ReceiveOnOrderAsync(order1.Id, 1m));
+        Assert.Equal(HttpStatusCode.BadRequest, await ReceiveOnOrderAsync(order2.Id, 43380.01m));
+
         // Use credit: never more than there is.
         Assert.Equal(HttpStatusCode.BadRequest, (await accounts.PostAsJsonAsync(Uri($"/api/invoices/{inv2.Id}/use-credit"), new UseCreditRequest(5000.01m, inv2.Version))).StatusCode);
         inv2 = await SendAsync<InvoiceDto>(accounts, HttpMethod.Post, $"/api/invoices/{inv2.Id}/use-credit", new UseCreditRequest(3000m, inv2.Version));
@@ -95,6 +102,7 @@ public class CollectionsTests(DatabasesFixture databases)
         Assert.Equal(11800m, cn.Applied);
         inv2 = await InvoiceAsync(accounts, inv2.Id);
         Assert.Equal(28580m, inv2.Balance);
+        Assert.Equal(28580m, await LeftOnOrderAsync(order2.Id)); // credit used and the credit note count too
         Assert.Equal(11800m, inv2.Credited);
         Assert.False(inv2.CanCancel);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/invoices/{inv2.Id}/cancel"), new CancelInvoiceRequest("Wrong", inv2.Version))).StatusCode);
@@ -119,6 +127,8 @@ public class CollectionsTests(DatabasesFixture databases)
         inv2 = await InvoiceAsync(accounts, inv2.Id);
         Assert.Equal(0m, inv2.AmountPaid);
         Assert.Equal(36580m, inv2.Balance);
+        Assert.Equal(40000m, await LeftOnOrderAsync(order1.Id));
+        Assert.Equal(36580m, await LeftOnOrderAsync(order2.Id));
         Assert.Equal(11800m, (await AccountAsync(accounts, customer.Id)).Credit); // only the second credit note is left
 
         // Cancelling a credit note (Owner only) removes its credit.
@@ -176,6 +186,11 @@ public class CollectionsTests(DatabasesFixture databases)
         var bell = (await accounts.GetFromJsonAsync<MyAlertsDto>(Uri("/api/alerts")))!;
         Assert.Contains(bell.Items, a => a.Kind == "PaymentOverdue" && a.Path == $"/invoices/{inv1.Id}");
         Assert.DoesNotContain(bell.Items, a => a.Kind == "PaymentOverdue" && a.Path == $"/invoices/{inv2.Id}");
+
+        async Task<decimal> LeftOnOrderAsync(long orderId) => (await owner.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{orderId}")))!.LeftToReceive;
+
+        async Task<HttpStatusCode> ReceiveOnOrderAsync(long orderId, decimal amount) =>
+            (await accounts.PostAsJsonAsync(Uri("/api/receipts"), new CreateReceiptRequest(orderId, Today, cash, null, null, amount))).StatusCode;
     }
 
     // ---- helpers ----

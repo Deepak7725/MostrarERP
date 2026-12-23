@@ -86,6 +86,8 @@ export interface Order {
   totals: OrderTotals
   advanceRequired: number
   advanceReceived: number
+  /** The order total less all the customer paid or was credited, on the order or on its invoices. */
+  leftToReceive: number
   approvedDesign: { revision: string; approvedOn: string | null; approvedBy: string | null } | null
   createdAtUtc: string
   createdBy: string | null

@@ -60,6 +60,26 @@ internal static class OrderProgress
     }
 }
 
+/// <summary>What a customer still owes on an order, whichever screen the money came in by.</summary>
+internal static class OrderMoney
+{
+    /// <summary>
+    /// The order total less its own receipts, payments and credit set against its invoices from elsewhere ("Receive payment"
+    /// on the invoice, "Use credit"), and credit notes. Never below zero.
+    /// </summary>
+    public static async Task<decimal> LeftToReceiveAsync(AppDbContext db, SalesOrder order, CancellationToken cancellationToken)
+    {
+        var own = await db.Receipts.Where(r => r.SalesOrderId == order.Id && r.Status == ReceiptStatus.Received)
+            .SumAsync(r => (decimal?)r.Amount, cancellationToken).ConfigureAwait(false) ?? 0m;
+        var invoices = db.Invoices.Where(i => i.SalesOrderId == order.Id && i.Status != InvoiceStatus.Draft && i.Status != InvoiceStatus.Cancelled);
+        var credited = await invoices.SumAsync(i => (decimal?)i.Credited, cancellationToken).ConfigureAwait(false) ?? 0m;
+        var elsewhere = await db.InvoicePayments
+            .Where(p => invoices.Any(i => i.Id == p.InvoiceId) && !db.Receipts.Any(r => r.Id == p.ReceiptId && r.SalesOrderId == order.Id))
+            .SumAsync(p => (decimal?)p.Amount, cancellationToken).ConfigureAwait(false) ?? 0m;
+        return Math.Max(order.GrandTotal - own - credited - elsewhere, 0m);
+    }
+}
+
 /// <summary>Status key → the name shown (Settings → Workflow renames; no row = the standard name).</summary>
 internal static class StatusNames
 {

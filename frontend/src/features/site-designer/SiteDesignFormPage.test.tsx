@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -16,7 +17,8 @@ const api = vi.hoisted(() => ({ getSiteDesign: vi.fn(), updateSiteDesign: vi.fn(
 vi.mock('./siteDesignsApi', async (real) => ({ ...(await real<typeof import('./siteDesignsApi')>()), ...api }))
 vi.mock('../crm/leadsApi', async (real) => ({ ...(await real<typeof import('../crm/leadsApi')>()), getLead: async () => ({ id: 4, number: 'LD/0004', businessName: 'Sri Lakshmi' }) }))
 vi.mock('../auth/useSession', () => ({ useSession: () => ({ id: 2 }) }))
-vi.mock('./scene/DesignViews', () => ({ DesignViews: () => <p>3D view</p> })) // no WebGL here
+vi.mock('./scene/DesignViews', () => ({ DesignViews: ({ plan }: { plan: ReactNode }) => <><p>3D view</p>{plan}</> })) // no WebGL here
+vi.mock('./scene/UnitPreviewBox', async (real) => ({ ...(await real<typeof import('./scene/UnitPreviewBox')>()), WithShopPreview: () => null }))
 vi.mock('./plan/planFile', () => ({ isPdf: () => false, pdfPageCount: async () => 1, planPictureFrom: async () => ({ blob: new Blob(['x']), width: 100, height: 100 }) }))
 
 const design = (more: Partial<ShopDesign> = {}) => ({
@@ -45,6 +47,7 @@ beforeEach(() => {
   api.getSiteDesignOptions.mockResolvedValue(options)
   api.getSiteDesign.mockResolvedValue(design())
   Element.prototype.hasPointerCapture = () => false // jsdom has none; a tap on a message asks
+  Object.assign(SVGElement.prototype, { getScreenCTM: () => null }) // jsdom draws nothing
   URL.createObjectURL = () => 'blob:x'
   URL.revokeObjectURL = () => undefined
 })
@@ -175,6 +178,144 @@ describe('the shop design editor when Save fails', () => {
   })
 })
 
+describe('closing "Unsaved changes found" keeps the copy for later', () => {
+  const old = ownKey(key, 'closed-tab')
+  const oldCopy = (more = {}) => ({ at: '2026-12-23T06:00:00.000Z', version: 1, values: { ...toValues(design(), null), floorName: 'Older work' }, ...more })
+  const box = () => screen.findByRole('dialog', { name: 'Unsaved changes found' })
+  const later = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(within(await box()).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    if (screen.getByRole('tab', { name: 'Shop' }).ariaSelected !== 'true') await user.click(screen.getByRole('tab', { name: 'Shop' }))
+  }
+  const hideTab = () => {
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    state.mockRestore()
+  }
+  const copies = () => Object.keys(localStorage).filter((k) => k.startsWith('mostrar.design-draft.'))
+
+  it.each(['X', 'Esc'])('%s shows the saved design and the copy is offered again on opening it', async (way) => {
+    keepDraft(old, oldCopy())
+    const { user } = open()
+    if (way === 'X') await later(user)
+    else {
+      await box()
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await user.click(screen.getByRole('tab', { name: 'Shop' }))
+    }
+    expect(await floor()).toHaveValue('Ground')
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled()
+    cleanup()
+    const again = open()
+    await again.user.click(within(await box()).getByRole('button', { name: 'Bring back' }))
+    await again.user.click(await screen.findByRole('tab', { name: 'Shop' }))
+    expect(await floor()).toHaveValue('Older work')
+  })
+
+  it('editing, hiding the tab and saving afterwards leave it alone; then it comes with a warning and no main button', async () => {
+    keepDraft(old, oldCopy())
+    const { user } = open()
+    await later(user)
+    await typeMore(user)
+    hideTab()
+    expect(copies()).toHaveLength(2) // the new work has its own copy
+    expect(readDraft(old)).toMatchObject(oldCopy())
+    api.updateSiteDesign.mockResolvedValue(design({ version: 2, floorName: 'Ground plus' }))
+    api.getSiteDesign.mockResolvedValue(design({ version: 2, floorName: 'Ground plus' }))
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(copies()).toEqual([old]))
+    cleanup()
+    open()
+    const again = within(await box())
+    expect(again.getByText(/saved again after that/)).toBeInTheDocument()
+    expect(again.getByRole('button', { name: 'Bring back' }).className).toMatch(/secondary/)
+    expect(again.getByRole('button', { name: 'Throw away' }).className).toMatch(/secondary/)
+  })
+
+  it('not saved since: Bring back is the main button', async () => {
+    keepDraft(old, oldCopy())
+    open()
+    const it = within(await box())
+    expect(it.getByRole('button', { name: 'Bring back' }).className).toMatch(/primary/)
+    expect(it.getByRole('button', { name: 'Bring back' })).toHaveFocus() // Enter must never throw the work away
+    expect(it.getByText(/keeps these changes for later/)).toBeInTheDocument()
+  })
+
+  it('two copies: Enter twice on Throw away never takes the second one too', async () => {
+    keepDraft(old, oldCopy())
+    keepDraft(ownKey(key, 'newer'), oldCopy({ at: '2026-12-23T07:00:00.000Z' }))
+    const { user } = open()
+    within(await box()).getByRole('button', { name: 'Throw away' }).focus()
+    await user.keyboard('{Enter}')
+    expect(copies()).toEqual([old])
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Bring back' })).toHaveFocus())
+  })
+
+  it('Leave without saving throws away only the new changes', async () => {
+    keepDraft(old, oldCopy())
+    const { user } = open()
+    await later(user)
+    await typeMore(user)
+    hideTab()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(await screen.findByRole('button', { name: 'Leave without saving' }))
+    await screen.findByText('Elsewhere')
+    expect(copies()).toEqual([old])
+  })
+
+  it('a new design saved afterwards leaves the older new design of that lead alone', async () => {
+    const lead = ownKey(draftKey(2, null, { customerId: null, leadId: 4 }), 'closed-tab')
+    keepDraft(lead, oldCopy({ version: null, clientKey: 'older' }))
+    const { user, router } = open('/site-designs/new?leadId=4')
+    await later(user)
+    await user.type(await floor(), 'Ground')
+    hideTab()
+    api.createSiteDesign.mockResolvedValue(design())
+    await user.click(screen.getByRole('button', { name: 'Save shop design' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/site-designs/9/edit'))
+    expect(api.createSiteDesign.mock.lastCall![0].clientKey).not.toBe('older')
+    expect(copies()).toEqual([lead])
+    cleanup()
+    open('/site-designs/new?leadId=4')
+    await box()
+  })
+
+  it('a full device and several copies: every one stays', async () => {
+    keepDraft(old, oldCopy())
+    keepDraft(key, oldCopy({ at: '2026-12-23T07:00:00.000Z' }))
+    const { user } = open()
+    await later(user)
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full') })
+    await typeMore(user)
+    await screen.findByText(/no room to keep a copy/)
+    full.mockRestore()
+    expect(copies().sort()).toEqual([key, old].sort())
+  })
+})
+
+describe('Start from a template on the empty plan', () => {
+  it('opens the box from any tab and the room is drawn', async () => {
+    const { user } = open('/site-designs/new?leadId=4')
+    await user.click(await screen.findByRole('button', { name: 'Start from a template' })) // on the Shop tab
+    await user.click(within(await screen.findByRole('dialog', { name: 'Start from a template' })).getByRole('button', { name: 'Draw walls' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByText(/Add the walls to see the plan/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Start from a template' })).toBeNull()
+    await user.click(screen.getByRole('tab', { name: 'Walls & openings' }))
+    expect(screen.getAllByRole('textbox', { name: 'Wall name' }).length).toBeGreaterThan(2)
+  })
+
+  it('stays away while a plan picture is being marked', async () => {
+    const { user } = open('/site-designs/new?leadId=4')
+    await user.click(await screen.findByRole('tab', { name: 'Walls & openings' }))
+    expect(screen.getAllByRole('button', { name: 'Start from a template' })).toHaveLength(2)
+    await user.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, new File(['x'], 'plan.png', { type: 'image/png' }))
+    await screen.findByText(/Set the scale: tap/)
+    expect(screen.getAllByRole('button', { name: 'Start from a template' })).toHaveLength(1)
+  })
+})
+
 describe('the shop design editor with units (task F.33)', () => {
   const type = { id: 1, name: 'Shelf', widthMm: 1000, heightMm: 2100, depthMm: 450, baseHeightMm: 100, glassHeightMm: 0, shelfHeights: [], planColour: '#ccc', isActive: true, glass: 'Front', shape: 'Flat', fromFloorMm: null } as unknown as UnitTypeOption
   const tray = { id: 1, shelf: 0, count: 1, padType: 'RingSlot', widthMm: 200, depthMm: 150, heightMm: 30, rows: 1, columns: 1, onBase: 0, colourId: null, padColourId: null, trayTypeId: null, rate: 100, standing: false, fromLeftMm: null, fromFrontMm: null }
@@ -191,6 +332,20 @@ describe('the shop design editor with units (task F.33)', () => {
   }
   const save = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Save draft' }))
   const sentUnits = () => api.updateSiteDesign.mock.lastCall![1].walls[0].units as { code: string; fromLeftMm: number; widthMm: number }[]
+
+  it('a newer version without the unit that is open closes its box for good', async () => {
+    const { user, client } = await start(row(), 'Units')
+    await user.click(await screen.findByRole('button', { name: 'Edit S3' }))
+    await screen.findByRole('dialog')
+    const refreshed = (units: object[], version: number) => act(async () => {
+      client.setQueryData(siteDesignKey(9), { ...room(units), version })
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    await refreshed(row().slice(0, 2), 2)
+    await refreshed(row(), 3)
+    expect(await screen.findByRole('button', { name: 'Edit S3' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 
   it('widening a unit moves the rest of its row along instead of being refused', async () => {
     const { user } = await start(row(), 'Units')

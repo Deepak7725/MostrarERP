@@ -91,6 +91,9 @@
 }
 
 .empty {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
   margin: 0;
   padding: var(--space-6);
   text-align: center;

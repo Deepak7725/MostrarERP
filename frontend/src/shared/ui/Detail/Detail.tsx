@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Check, ChevronRight } from 'lucide-react'
 import { cx } from '../../lib/cx'
@@ -32,11 +32,17 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
 
 /**
  * Design §4 Status steps: horizontal steps with dots (Quotation → Order → Production → Dispatch → Invoice → Paid).
- * Steps before `current` are done; `stopped` marks the current step red (Cancelled, Lost). Scrolls sideways on phones.
+ * Steps before `current` are done; `stopped` marks the current step red (Cancelled, Lost). Scrolls sideways on phones, starting at the current step.
  */
 export function StatusSteps({ steps, current, stopped = false, label = 'Progress' }: { steps: string[]; current: number; stopped?: boolean; label?: string }) {
+  const row = useRef<HTMLOListElement>(null)
+  useLayoutEffect(() => {
+    const ol = row.current
+    const step = ol?.querySelector<HTMLElement>('[aria-current="step"]')
+    if (ol && step) ol.scrollLeft = step.offsetLeft - (ol.clientWidth - step.offsetWidth) / 2
+  }, [current])
   return (
-    <ol className={styles.steps} aria-label={label}>
+    <ol ref={row} className={styles.steps} aria-label={label}>
       {steps.map((step, i) => {
         // The last step reached is the end of the road (Converted, Closed, Delivered…), so it is done, not in progress.
         const finished = !stopped && current === steps.length - 1
@@ -59,7 +65,8 @@ export function StatusSteps({ steps, current, stopped = false, label = 'Progress
 }
 
 /**
- * Design §5.2 body: main tabs on the left, summary card on the right; on phones one column with the summary first.
+ * Design §5.2 body: main tabs on the left, summary card on the right; on tablets and phones one column with the work first and the
+ * summary below it (changed 23 Dec 2026: the drawing or lines were a full screen down).
  */
 export function DetailLayout({ main, aside }: { main: ReactNode; aside: ReactNode }) {
   return (

@@ -69,3 +69,15 @@
   margin: var(--space-1) 0;
   background: var(--line);
 }
+
+/* More menu: a full finger's height, icons in the quiet ink. */
+.action {
+  min-height: 44px;
+}
+
+.action svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--ink-2);
+}

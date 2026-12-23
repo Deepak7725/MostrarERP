@@ -221,11 +221,13 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
   const [newer, setNewer] = useState<ShopDesign | null>(null)
   const keepNow = () => keepDraft(myKey, { at: new Date().toISOString(), version: design?.version ?? null, values: form.getValues(), clientKey: clientKey.current })
   const dropMine = () => dropDraft(myKey)
+  const savedSince = !!kept && kept.version !== (design?.version ?? null)
   useEffect(() => onHolding(noRoom && dirty), [noRoom, dirty, onHolding])
   const refill = (saved: ShopDesign) => {
     setDesign(saved)
     form.reset(toValues(saved, null))
     restart()
+    setEditingUnit(null) // the newer version may not have that unit
   }
   const refresh = useEffectEvent(() => {
     if (latest && latest.id === design?.id && latest.version > design.version && !dirty && !form.formState.isSubmitting) refill(latest)
@@ -379,6 +381,8 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
     },
   })
 
+  const templateButton = <Button variant="secondary" icon={<LayoutTemplate />} onClick={() => setTemplating(true)}>Start from a template</Button>
+
   const refOfUnit = (u: FloorPlanUnit) => (u.freeIndex !== undefined ? { wall: -1, index: u.freeIndex } : { wall: u.wallIndex!, index: u.unitIndex! })
   const unitPath = (u: FloorPlanUnit) => pathOf(refOfUnit(u))
 
@@ -416,16 +420,27 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
         {problem && <div ref={notice}><Notice tone="bad">{problem.text}</Notice></div>}
         {noRoom && dirty && <Notice tone="warn">This device has no room to keep a copy of your unsaved changes. Save often.</Notice>}
         {kept && (
-          <Dialog open title="Unsaved changes found" description={`You changed this design on ${formatDateTime(kept.at)} and did not save.`}
+          // Closing leaves the copy under its own key, which this editor never writes or drops: it is offered at the next opening.
+          // Its key: with two copies the second one comes in a new box, so Enter pressed twice never throws both away.
+          <Dialog key={kept.key} open onOpenChange={(open) => !open && setKept(null)} title="Unsaved changes found" description={`You changed this design on ${formatDateTime(kept.at)} and did not save.`}
             footer={
               <>
-                <Button variant="ghost" onClick={() => { dropDraft(kept.key); setKept(readDraft(copyKey)) }}>Throw away</Button>
-                <Button variant="primary" onClick={bringBack}>Bring back</Button>
+                <Button variant={savedSince ? 'secondary' : 'ghost'} onClick={() => { dropDraft(kept.key); setKept(readDraft(copyKey)) }}>Throw away</Button>
+                <Button data-first variant={savedSince ? 'secondary' : 'primary'} onClick={bringBack}>Bring back</Button>
               </>
             }>
-            {kept.version !== (design?.version ?? null) && <Notice tone="warn">The design was saved again after that. Bringing these changes back replaces what was saved since.</Notice>}
-            {kept.values.planPicture && !design?.planPicture && <p className={styles.meta}>The plan picture itself was not kept: choose it again on the Walls tab.</p>}
+            <div className={styles.stack}>
+              {savedSince && <Notice tone="warn">The design was saved again after that. Bringing these changes back replaces what was saved since.</Notice>}
+              {kept.values.planPicture && !design?.planPicture && <p className={styles.meta}>The plan picture itself was not kept: choose it again on the Walls tab.</p>}
+              <p>Closing this box keeps these changes for later.</p>
+            </div>
           </Dialog>
+        )}
+        {templating && (
+          <RoomTemplateDialog existing={walls.fields.length} heightMm={Number(form.getValues('walls.0.heightMm')) || null}
+            onClose={() => setTemplating(false)} onUse={applyTemplate}
+            preview={(room, heightMm) => fromValues({ ...form.getValues(), walls: templateWalls(room, heightMm) })}
+            library={library} unitTypes={options.unitTypes} />
         )}
         {newer && (
           <Dialog open onOpenChange={(open) => !open && setNewer(null)} title="This design was saved meanwhile" description={`A newer version was saved on ${formatDateTime(newer.updatedAtUtc)}. Your changes are still here.`}
@@ -529,12 +544,6 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                       Start from a template
                     </Button>
                   </div>
-                  {templating && (
-                    <RoomTemplateDialog existing={walls.fields.length} heightMm={Number(form.getValues('walls.0.heightMm')) || null}
-                      onClose={() => setTemplating(false)} onUse={applyTemplate}
-                      preview={(room, heightMm) => fromValues({ ...form.getValues(), walls: templateWalls(room, heightMm) })}
-                      library={library} unitTypes={options.unitTypes} />
-                  )}
                 </TabsContent>
                 <TabsContent value="units">
                   <UnitsPanel form={form} unitTypes={options.unitTypes} library={library} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }}
@@ -555,12 +564,15 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                 alone={previewOnly}
                 onAlone={setPreviewOnly}
                 planNow={picture.marking}
+                emptyAction={templateButton}
+                behindDialog={templating || editingUnit !== null}
                 plan={
                   <FloorPlan
                     walls={plan}
                     units={shapes}
                     floor={scene}
                     active={activeWall}
+                    emptyAction={!picture.marking && templateButton}
                     onOpenUnit={(u) => {
                       setTab('units')
                       setEditingUnit(refOfUnit(u))

@@ -25,7 +25,7 @@ const VIEW_NAMES: Record<DesignView, string> = { plan: '2D plan', '3d': '3D', wa
  * showing the customer (Esc or the button closes it). Task D.6 adds Walk (first person at the eye height) and, on the design
  * page, "Take snapshot" in 3D and Walk.
  */
-export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, onDrag, unitMoves, pickedUnit, onPick, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false, planNow = false, alone, onAlone }: {
+export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, onDrag, unitMoves, pickedUnit, onPick, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false, planNow = false, emptyAction, behindDialog = false, alone, onAlone }: {
   /** The FloorPlan, drawn by the page (it may allow dragging counters); needed when the views include "plan". */
   plan?: ReactNode
   shop: SceneShop
@@ -52,13 +52,18 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
   fill?: boolean
   /** Task E.10: points are being marked on the plan picture, so the 2D plan stays in front. */
   planNow?: boolean
+  /** The editor: a button on the elevation while there are no walls (the plan has its own). */
+  emptyAction?: ReactNode
+  /** A dialog opened from this card is up: full screen would cover it, so it steps aside until the dialog closes. */
+  behindDialog?: boolean
   /** Task F.29: the editor's boxes are hidden and this card has all the room; onAlone shows the button for it. */
   alone?: boolean
   onAlone?: (alone: boolean) => void
 }) {
   const [picked, setView] = useState<DesignView>(views[0])
   const view = planNow ? 'plan' : picked
-  const [full, setFull] = useState(false)
+  const [fullPicked, setFull] = useState(false)
+  const full = fullPicked && !behindDialog
   const [move, setMove] = useState<'one' | 'row'>('one') // task F.22
   const [snapping, setSnapping] = useState(false)
   const snapshotRef = useRef<TakeSnapshot | null>(null)
@@ -78,7 +83,7 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
 
   useEffect(() => {
     if (!full) return
-    const close = (e: KeyboardEvent) => e.key === 'Escape' && setFull(false)
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && setFull(false) // a box that closed on this Esc has already used it
     window.addEventListener('keydown', close)
     return () => window.removeEventListener('keydown', close)
   }, [full])
@@ -128,7 +133,7 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
             </div>
           </TabsContent>
           <TabsContent value="elevation" className={styles.body}>
-            <ElevationView walls={shop.walls} library={library} unitTypes={unitTypes} onPlacements={onPlacements} onMoveBase={onMoveBase} />
+            <ElevationView walls={shop.walls} library={library} unitTypes={unitTypes} onPlacements={onPlacements} onMoveBase={onMoveBase} emptyAction={emptyAction} />
           </TabsContent>
         </Tabs>
       </CardBody>
