@@ -18,8 +18,12 @@ export interface ItemLines {
   onRemove: (item: Pick<OpenItem, 'kind' | 'index'>) => void
 }
 
-/** The open / jump / toggle props of one line. A line with a problem to fix is always open. */
+/** The open / jump / toggle props of one line. A line with a problem to fix is always open, and stays open once used (tasks F.34, F.35). */
 export const lineProps = ({ open, onOpen }: ItemLines, kind: OpenItem['kind'], index: number, hasError: boolean) => {
   const isOpen = open?.kind === kind && open.index === index
-  return { open: isOpen || hasError, jump: isOpen ? open.jump : undefined, onToggle: () => onOpen(isOpen ? null : { kind, index }) }
+  return {
+    open: isOpen || hasError, jump: isOpen ? open.jump : undefined,
+    onToggle: () => onOpen(isOpen ? null : { kind, index }),
+    onEdit: isOpen ? undefined : () => onOpen({ kind, index }),
+  }
 }

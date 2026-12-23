@@ -282,6 +282,8 @@ Owner-managed list (Design library → Tray types, like base types): name, pads,
 - **When Save does not simply work (F.32, after a second review):** a 409 opens *This design was saved meanwhile* (Save mine = the same changes on the newer version; Use the newer one). A locked revision shows `LockedRevision.tsx`, which carries the kept changes to a new revision or to the newer one. A failed plan picture upload no longer counts as "not saved". A failed background refresh never closes an open editor. Each open editor keeps its own copy (F.33).
 - **Undo by code (F.32):** `unitByCode.ts` finds the unit again after others were added or removed; when it is gone, Undo does nothing.
 - **After a third review (F.33):**
+  - *Opened lines (F.34):* name and bin keep a line of their own (`.itemTop`), the boxes start below; a line held open by a mistake stays open once a box in it is changed (`onEdit`).
+  - *Mistakes (F.35):* while walls or units have messages, every change re-checks them, not only typing (`recheck`). A line with a mistake cannot be closed until it is right.
   - *Taps:* a press has to slide more than 6 px (`DRAG_SLOP_PX`) before anything moves: 2D plan, turn handle, elevation and 3D. On the plan only the finger that took hold drags.
   - *Undo:* `wallNow` finds a wall again by id, else name; `putBackOnUnits` serves Same props on… and Fill empty levels. What is gone is named in a message.
   - *Stick-out check:* counts problems by kind, not by text, so a problem the design already has may change size (290 mm over, then 100 mm over); a new one is refused. Save still refuses while anything sticks out.

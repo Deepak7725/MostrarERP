@@ -232,6 +232,51 @@ describe('the shop design editor with units (task F.33)', () => {
     expect(api.updateSiteDesign).not.toHaveBeenCalled()
   })
 
+  it('two wrong prices: the second line stays open while its price is typed again (task F.34)', async () => {
+    const { user } = await start([unit(1, 'S1', 0, { trays: [{ ...tray, rate: 1.155 }, { ...tray, id: 2, rate: 1.155 }] })], 'Shop')
+    await typeMore(user)
+    await save(user)
+    await waitFor(() => expect(screen.getAllByRole('textbox', { name: /Price of one/ })).toHaveLength(2))
+    const second = screen.getAllByRole('textbox', { name: /Price of one/ })[1]!
+    await user.clear(second)
+    await user.type(second, '25')
+    await waitFor(() => expect(screen.getAllByText(/at most two decimals/)).toHaveLength(2)) // the first box and the Not saved line
+    expect(second).toBeInTheDocument()
+    expect(second).toHaveValue('25')
+  })
+
+  const line = (name: RegExp) => screen.getByRole('button', { name })
+  it('removing the wrong tray takes its message along; the next one is not blamed (task F.35)', async () => {
+    const { user } = await start([unit(1, 'S1', 0, { trays: [{ ...tray, rate: 1.155 }, { ...tray, id: 2, rate: 100 }] })], 'Shop')
+    await typeMore(user)
+    await save(user)
+    await screen.findByRole('textbox', { name: /Price of one/ })
+    await user.click(screen.getByRole('button', { name: 'Remove Trays 1' }))
+    await waitFor(() => expect(line(/^Trays 1/)).toHaveAttribute('aria-expanded', 'false'))
+  })
+
+  it('Fill puts a wrong count right: the message goes and the line stays open (task F.35)', async () => {
+    const { user } = await start([unit(1, 'S1', 0, { trays: [{ ...tray, rate: 1.155 }, { ...tray, id: 2, count: 0 }] })], 'Shop')
+    await typeMore(user)
+    await save(user)
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Fill' })).toHaveLength(2))
+    const second = () => within(line(/^Trays 2/).closest('li')!)
+    expect(second().getByRole('textbox', { name: 'Trays' })).toBeInvalid()
+    await user.click(second().getByRole('button', { name: 'Fill' }))
+    await waitFor(() => expect(second().getByRole('textbox', { name: 'Trays' })).toBeValid())
+    expect(line(/^Trays 2/)).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('a base with no picture chosen: back to no printed design, the line can be closed again (task F.35)', async () => {
+    const base = { id: 1, baseTypeId: null, shape: 'Rectangle', widthMm: 300, depthMm: 200, heightMm: 50, tiers: 1, stepMm: 30, fromLeftMm: null, onBase: 0, colourId: null, printOn: 'Top', printBackdropId: null, rate: 100 }
+    const { user } = await start([unit(1, 'S1', 0, { bases: [base] })], 'Shop')
+    await typeMore(user)
+    await save(user)
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Printed design' }), 'None')
+    await user.click(line(/^Base 1/))
+    await waitFor(() => expect(line(/^Base 1/)).toHaveAttribute('aria-expanded', 'false'))
+  })
+
   it.each([19.99, 129.95, 1.15])('takes the price %d', async (rate) => {
     const { user } = await start([unit(1, 'S1', 0, { trays: [{ ...tray, rate }] })], 'Shop')
     await typeMore(user)

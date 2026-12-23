@@ -295,6 +295,20 @@
   padding-bottom: var(--space-3);
 }
 
+/* The name and the bin keep a line of their own; the open boxes start below it. */
+.itemTop {
+  flex: 0 0 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Only listens; its boxes are laid out by the line itself. */
+.itemBoxes {
+  display: contents;
+}
+
 .itemHead {
   flex: 1 1 0;
   min-width: 0;
@@ -316,6 +330,11 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
+}
+
+.itemHead > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .itemHead > svg {

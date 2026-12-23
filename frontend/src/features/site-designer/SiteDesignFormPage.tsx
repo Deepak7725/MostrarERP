@@ -195,6 +195,9 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
   }
   const propUnit = picked?.path ?? null
   const e = form.formState.errors
+  // Task F.35: only typing re-checks a box; Fill, a drop-down, a bin or Undo left the old message, on whatever line now had that number.
+  const recheck = useEffectEvent(() => { if (e.walls || e.freeUnits) void form.trigger(['walls', 'freeUnits']) })
+  useEffect(() => recheck(), [watched, watchedFree])
   const [pictureWaiting, setPictureWaiting] = useState(false) // task F.32: the design was saved, its new plan picture was not
   const dirty = form.formState.isDirty || pictureWaiting
 
