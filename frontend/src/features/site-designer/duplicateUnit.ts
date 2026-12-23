@@ -6,7 +6,7 @@ import { besideSpots, codeLetter, duplicateAt, nextCode } from './plan/units'
 import { fromValues, type Library } from './scene/look'
 import { numeric, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
 import type { UnitTypeOption } from './siteDesignsApi'
-import { stickOuts } from './stickOut'
+import { shelfGone, stickOuts } from './stickOut'
 import { unitByCode } from './unitByCode'
 import type { UnitRef } from './UnitsPanel'
 
@@ -39,7 +39,7 @@ export function duplicateUnit(form: UseFormReturn<SiteDesignValues>, toast: Retu
     const now = new Set(stickOuts(fromValues(values), unitTypes, props))
     const withCopy = (c: UnitValues) => ({ ...values, freeUnits: [...values.freeUnits.slice(0, ref.index + 1), c, ...values.freeUnits.slice(ref.index + 1)] })
     const spot = besideSpots(numeric(u)).map((p) => copyUnit(u, code, p))
-      .find((c) => stickOuts(fromValues(withCopy(c)), unitTypes, props).every((p) => now.has(p)))
+      .find((c) => stickOuts(fromValues(withCopy(c)), unitTypes, props).every((p) => now.has(p) || shelfGone(p))) // task F.36: a base whose shelf is gone is copied as it is
     if (!spot) {
       toast({ tone: 'info', title: `No room beside ${name} for a copy`, description: 'Move it away from the other units or walls, then try again.' })
       return null

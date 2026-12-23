@@ -7,15 +7,18 @@ import { useToast } from '../../shared/ui'
 import type { GlassStyle } from '../design-library/designLibraryApi'
 import { tracePlan } from './plan/plan'
 import { freeUnitParts, shapesOverlap, unitLayout } from './plan/units'
-import { fitWarnings, levelsOf, type PropSize } from './props/props'
+import { fitWarnings, GONE, levelsOf, type PropSize } from './props/props'
 import { baseWarnings } from './scene/bases'
 import { trayWarnings } from './scene/trays'
 import { overlapWarnings } from './scene/overlaps'
 import { fromValues, type SceneShop, type SceneUnit } from './scene/look'
-import type { SiteDesignValues } from './siteDesignSchema'
+import { parseShelves, type SiteDesignValues } from './siteDesignSchema'
 
 type Types = { id: number; glass: GlassStyle }[]
 type Props = (PropSize & { id: number })[]
+
+/** Task F.36: this problem is only that the shelf something stands on was taken out (not a board). */
+export const shelfGone = (problem: string) => new RegExp(`Shelf \\d+ is ${GONE}`).test(problem)
 
 /** Every way the design sticks out, one line each: "Wall 2 · A3: Runs 120 mm past the end of the wall." */
 export function stickOuts(shop: SceneShop, unitTypes: Types, props: Props): string[] {
@@ -26,7 +29,9 @@ export function stickOuts(shop: SceneShop, unitTypes: Types, props: Props): stri
   const out = new Set<string>()
   const unitProblems = (label: string, u: SceneUnit, own: string[]) => {
     const levels = levelsOf(u, glassOf(u))
-    for (const text of [...own, ...u.placements.flatMap((p) => fitWarnings(p, levels, props.find((x) => x.id === p.propId))), ...baseWarnings(u, glassOf(u), u.bases ?? []), ...trayWarnings(u, glassOf(u), u.trays ?? []), ...overlapWarnings(u, glassOf(u), props)]) {
+    // Task F.36: props on a base whose shelf is gone are not named again; the base is.
+    const standing = u.placements.filter((p) => !p.onBase || !u.bases?.[p.onBase - 1] || levels.some((l) => l.onBase === p.onBase))
+    for (const text of [...own, ...standing.flatMap((p) => fitWarnings(p, levels, props.find((x) => x.id === p.propId))), ...baseWarnings(u, glassOf(u), u.bases ?? []), ...trayWarnings(u, glassOf(u), u.trays ?? []), ...overlapWarnings(u, glassOf(u), props)]) {
       out.add(`${label}: ${text}`)
     }
   }
@@ -75,12 +80,17 @@ export function useNoStickOut(form: UseFormReturn<SiteDesignValues>, unitTypes: 
     const [before, after] = [kinds(had), kinds(all)]
     const more = all.filter((p) => after.get(kindOf(p))! > (before.get(kindOf(p)) ?? 0))
     const fresh = more.some((p) => !had.includes(p)) ? more.filter((p) => !had.includes(p)) : more
-    if (fresh.length === 0) {
+    // Task F.36 (owner): a shelf may go while things stand on it; they are kept, shown as "(gone)", and Save waits until they are moved.
+    const gone = fresh.filter(shelfGone)
+    const unreadable = [...now.walls.flatMap((w) => w.units), ...now.freeUnits].some((u) => !parseShelves(u.shelfHeights ?? '') && gone.some((p) => p.split(': ')[0]!.endsWith(u.code || u.name)))
+    if (fresh.length === gone.length && !unreadable) {
       good.current = snapshot()
+      const more = gone.length > 2 ? ` And ${gone.length - 2} more.` : ''
+      if (gone.length && !opts?.quiet) toast({ tone: 'error', title: 'Kept, but its shelf is gone', description: `Move it on the Props tab before you save. ${gone.slice(0, 2).join(' ')}${more}` })
       return true
     }
     form.reset(structuredClone(good.current.values), { keepDefaultValues: true, keepErrors: true })
-    if (!opts?.quiet) toast({ tone: 'error', title: 'Not changed: it would stick out', description: fresh.join(' ') })
+    if (!opts?.quiet) toast({ tone: 'error', title: unreadable ? 'Shelf heights not changed' : 'Not changed: it would stick out', description: unreadable ? 'Type them low to high, separated by commas: 400, 800.' : fresh.join(' ') })
     return false
   }
   const checkLater = useEffectEvent(() => { check() }) // always the latest check, from inside the listeners

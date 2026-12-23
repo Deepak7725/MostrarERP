@@ -1041,7 +1041,7 @@ public class ShopBase : CompanyEntity
     public const string TopTooSmall = "The top tier would be too small: use fewer tiers or a smaller step.";
 
     /// <summary>
-    /// Why a unit cannot hold bases (null = it can): they need a flat deck. Since the 21 Dec 2026 shop visits bases, trays,
+    /// Why a unit's deck cannot hold bases (null = it can): they need it flat (its shelves always are, task F.36). Since the 21 Dec 2026 shop visits bases, trays,
     /// props and boards share a level (the screen checks that nothing overlaps).
     /// </summary>
     public static string? NotAllowedOn(DeckStyle deck) => deck != DeckStyle.Flat ? "Bases need a flat deck." : null;
@@ -1050,7 +1050,7 @@ public class ShopBase : CompanyEntity
 
     public int SortOrder { get; private set; }
 
-    /// <summary>0 = stands on the deck; n = stands on the unit's base number n (which itself stands on the deck).</summary>
+    /// <summary>0 = stands on the deck or a shelf (<see cref="Shelf"/>); n = stands on the unit's base number n (never itself a sub-base).</summary>
     public int OnBase { get; private set; }
 
     public BaseShape Shape { get; private set; }
@@ -1084,6 +1084,9 @@ public class ShopBase : CompanyEntity
     /// edge; null = spread evenly. A sub-base moves with its base.
     /// </summary>
     public int? FromLeftMm { get; private set; }
+
+    /// <summary>Task F.36: 0 = the deck, 1… = shelf number from the bottom, like trays. A sub-base has 0: it goes where its base goes.</summary>
+    public int Shelf { get; private set; }
 
     private ShopBase()
     {
@@ -1129,15 +1132,20 @@ public class ShopBase : CompanyEntity
         (BaseTypeId, Rate) = (baseTypeId, rate);
     }
 
-    /// <summary>Task E.8c: moved by hand (<see cref="FromLeftMm"/>); null = spread evenly.</summary>
-    public void SetPosition(int? fromLeftMm)
+    /// <summary>Task F.36: the deck or a shelf; task E.8c: moved by hand (<see cref="FromLeftMm"/>), null = spread evenly.</summary>
+    public void SetPosition(int shelf, int? fromLeftMm)
     {
+        if (shelf is < 0 or > UnitType.MaxShelves || (shelf > 0 && OnBase > 0))
+        {
+            throw new ArgumentException("Choose the deck, a shelf or a base.", nameof(shelf));
+        }
+
         if (fromLeftMm is < 0 or > DesignRules.MaxMm)
         {
             throw new ArgumentException("Enter the mm from the left end.", nameof(fromLeftMm));
         }
 
-        FromLeftMm = fromLeftMm;
+        (Shelf, FromLeftMm) = (shelf, fromLeftMm);
     }
 
     public ShopBase CopyTo(long shopUnitId)
@@ -1145,7 +1153,7 @@ public class ShopBase : CompanyEntity
         var copy = new ShopBase(shopUnitId);
         copy.Set(SortOrder, OnBase, Shape, WidthMm, DepthMm, HeightMm, Tiers, StepMm, ColourId, PrintBackdropId, PrintOn);
         copy.SetPrice(BaseTypeId, Rate);
-        copy.SetPosition(FromLeftMm);
+        copy.SetPosition(Shelf, FromLeftMm);
         return copy;
     }
 }

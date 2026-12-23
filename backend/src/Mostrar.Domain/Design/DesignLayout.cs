@@ -483,56 +483,148 @@ public static class DesignLayout
 
     /// <summary>Task E.8a: a base's size as the layout needs it (<see cref="ShopBase"/>).</summary>
     /// <param name="FromLeftMm">Task E.8c: moved by hand: mm from the left end of the deck (or its base's top) to its left edge; null = spread evenly.</param>
-    public sealed record BaseSize(int OnBase, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, int? FromLeftMm = null);
+    /// <param name="Shelf">Task F.36: 0 = the deck, 1… = a shelf (a sub-base has 0: it goes where its base goes).</param>
+    public sealed record BaseSize(int OnBase, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, int? FromLeftMm = null, int Shelf = 0);
 
     /// <summary>Task E.8a: one tier of a placed base: centre (x across, z to the front, mm in the unit's frame), bottom above the floor, size.</summary>
     public sealed record BaseTier(int BaseNo, double X, double Z, double Bottom, double WidthMm, double DepthMm, double HeightMm);
 
     /// <summary>
-    /// Task E.8a (geometry.ts baseTiers): bases spread evenly across the deck, sub-bases across the top tier of their base,
+    /// Task E.8a (bases.ts baseTiers): bases spread evenly across the deck, or (task F.36) their shelf, sub-bases across the top tier of their base,
     /// each centred front to back; every tier as its own block, lowest first. Bases wider than the room simply overlap
-    /// (the screen warns).
+    /// (the screen warns). A base whose shelf is gone is left out, with its sub-bases.
     /// </summary>
     public static IReadOnlyList<BaseTier> BaseTiers(UnitShape u, GlassStyle glass, IReadOnlyList<BaseSize> bases)
     {
         ArgumentNullException.ThrowIfNull(bases);
-        if (bases.Count == 0 || Levels(u, glass) is not [var deck, ..])
+        if (bases.Count == 0)
         {
             return [];
         }
 
-        var placed = new (double X, double Z, double Bottom)[bases.Count];
+        var levels = Levels(u, glass);
+        var placed = new (double X, double Z, double Bottom)?[bases.Count];
         var tiers = new List<BaseTier>();
-        void Spread(int onBase, double x0, double x1, double z, double bottom)
+        void Spread(int onBase, int shelf, double x0, double x1, double z, double bottom)
         {
-            var mine = Enumerable.Range(0, bases.Count).Where(i => bases[i].OnBase == onBase).ToList();
+            var mine = Enumerable.Range(0, bases.Count).Where(i => bases[i].OnBase == onBase && (onBase > 0 || bases[i].Shelf == shelf)).ToList();
             var gap = (x1 - x0 - mine.Sum(i => bases[i].WidthMm)) / (mine.Count + 1);
             var at = x0 + gap;
             foreach (var i in mine)
             {
                 var b = bases[i];
-                placed[i] = ((b.FromLeftMm is { } left ? x0 + left : at) + (b.WidthMm / 2.0), z, bottom); // task E.8c: a base moved by hand keeps its place
+                var x = (b.FromLeftMm is { } left ? x0 + left : at) + (b.WidthMm / 2.0);
+                placed[i] = (x, z, bottom); // task E.8c: a base moved by hand keeps its place
                 at += b.WidthMm + gap;
                 var each = b.HeightMm / (double)b.Tiers;
                 for (var t = 0; t < b.Tiers; t++)
                 {
-                    tiers.Add(new(i + 1, placed[i].X, z, bottom + (t * each), b.WidthMm - (2.0 * b.StepMm * t), b.DepthMm - (2.0 * b.StepMm * t), each));
+                    tiers.Add(new(i + 1, x, z, bottom + (t * each), b.WidthMm - (2.0 * b.StepMm * t), b.DepthMm - (2.0 * b.StepMm * t), each));
                 }
             }
         }
 
-        Spread(0, deck.X0, deck.X1, (deck.Z0 + deck.Z1) / 2, deck.Y);
+        foreach (var shelf in bases.Where(b => b.OnBase == 0).Select(b => b.Shelf).Distinct().Order())
+        {
+            if (BaseLevel(levels, shelf) is { } level)
+            {
+                Spread(0, shelf, level.X0, level.X1, (level.Z0 + level.Z1) / 2, level.Y);
+            }
+        }
+
         for (var i = 0; i < bases.Count; i++)
         {
-            if (bases[i].OnBase == 0)
+            if (bases[i].OnBase == 0 && placed[i] is { } at)
             {
                 var b = bases[i];
                 var top = b.WidthMm - (2.0 * b.StepMm * (b.Tiers - 1));
-                Spread(i + 1, placed[i].X - (top / 2), placed[i].X + (top / 2), placed[i].Z, placed[i].Bottom + b.HeightMm);
+                Spread(i + 1, 0, at.X - (top / 2), at.X + (top / 2), at.Z, at.Bottom + b.HeightMm);
             }
         }
 
         return tiers;
+    }
+
+    /// <summary>Task F.36: the flat level a base with this shelf stands on (0 = the deck; never a Dikko board's hanging row); null = gone.</summary>
+    private static Level? BaseLevel(IReadOnlyList<Level> levels, int shelf) => levels.FirstOrDefault(l => l.Matches(shelf, 0) && !l.Hang);
+
+    /// <summary>
+    /// Task F.36 (bases.ts baseWarnings): why base <paramref name="index"/> (0…) cannot stand on its shelf, with the property at
+    /// fault; null = it can, or it stands on the deck or a base (never refused by the server, so older designs keep opening).
+    /// </summary>
+    public static (string Property, string Message)? ShelfProblem(UnitShape u, GlassStyle glass, IReadOnlyList<BaseSize> bases, int index)
+    {
+        ArgumentNullException.ThrowIfNull(u);
+        ArgumentNullException.ThrowIfNull(bases);
+        var b = bases[index];
+        var shelf = b.OnBase > 0 ? bases[b.OnBase - 1].Shelf : b.Shelf;
+        if (shelf == 0)
+        {
+            return null;
+        }
+
+        if (RailHeights(u, glass).Count > 0)
+        {
+            return b.OnBase > 0 ? null : (nameof(b.Shelf), "A Dikko board's rows cannot hold bases.");
+        }
+
+        if (BaseLevel(Levels(u, glass), shelf) is not { } level)
+        {
+            return b.OnBase > 0 ? null : (nameof(b.Shelf), "Choose the deck or a shelf of this unit."); // a sub-base: its base says so
+        }
+
+        var feet = BaseTiers(u, glass, bases).GroupBy(t => t.BaseNo).ToDictionary(g => g.Key, g => g.ToList());
+        var me = feet[index + 1][0];
+        if (NicheCells(u, glass) is { Count: > 0 } cells && !cells.Any(c => me.X - (me.WidthMm / 2) >= c.X0 - 1 && me.X + (me.WidthMm / 2) <= c.X1 + 1))
+        {
+            return (nameof(b.FromLeftMm), "Crosses a niche divider: fit it inside one opening.");
+        }
+
+        if (b.OnBase > 0)
+        {
+            var top = feet[b.OnBase][^1];
+            return AcrossProblem(top.X - (top.WidthMm / 2), top.X + (top.WidthMm / 2), $"the top of base {b.OnBase}", "sub-bases");
+        }
+
+        var tall = b.HeightMm + bases.Where(s => s.OnBase == index + 1).Select(s => s.HeightMm).DefaultIfEmpty(0).Max();
+        return tall > level.Clear ? (nameof(b.HeightMm), $"{tall} mm tall with its sub-bases; Shelf {shelf} has {Math.Floor(level.Clear)} mm free.")
+            : b.DepthMm > level.Z1 - level.Z0 ? (nameof(b.DepthMm), $"Deeper than Shelf {shelf} ({JsRound(level.Z1 - level.Z0)} mm).")
+            : AcrossProblem(level.X0, level.X1, $"Shelf {shelf}", "bases");
+
+        // Everything beside it on that shelf or base top fits side by side; one moved by hand stays on it and off its neighbours.
+        (string, string)? AcrossProblem(double x0, double x1, string where, string what)
+        {
+            var here = Enumerable.Range(0, bases.Count).Where(i => bases[i].OnBase == b.OnBase && bases[i].Shelf == b.Shelf).ToList();
+            var (need, room) = (here.Sum(i => bases[i].WidthMm), JsRound(x1 - x0));
+            if (need > room)
+            {
+                return (nameof(b.WidthMm), $"The {what} need {need} mm across; {where} has {room} mm.");
+            }
+
+            if (me.X - (me.WidthMm / 2) < x0 - 0.5 || me.X + (me.WidthMm / 2) > x1 + 0.5)
+            {
+                return (nameof(b.FromLeftMm), $"Runs past {where}.");
+            }
+
+            var next = here.FirstOrDefault(i => i != index && Math.Abs(feet[i + 1][0].X - me.X) < ((feet[i + 1][0].WidthMm + me.WidthMm) / 2) - 0.5, -1);
+            return next < 0 ? null : (nameof(b.FromLeftMm), $"Overlaps {(b.OnBase > 0 ? "sub-base" : "base")} {next + 1}.");
+        }
+    }
+
+    /// <summary>Task F.36: what stands on the top of base <paramref name="onBase"/> (1…) is too tall for the shelf that base is on; null = it fits, or that base is on the deck (only the screen checks there).</summary>
+    public static string? TooTallOnShelfBase(UnitShape u, GlassStyle glass, IReadOnlyList<BaseSize> bases, int onBase, int heightMm)
+    {
+        ArgumentNullException.ThrowIfNull(bases);
+        if (onBase == 0)
+        {
+            return null;
+        }
+
+        var b = bases[onBase - 1];
+        var shelf = b.OnBase > 0 ? bases[b.OnBase - 1].Shelf : b.Shelf;
+        return shelf > 0 && Levels(u, glass, bases).FirstOrDefault(l => l.BaseNo == onBase) is { } top && heightMm > top.Clear
+            ? $"Too tall for Base {onBase} on shelf {shelf}: {heightMm} mm, room for {Math.Max(0, Math.Floor(top.Clear))} mm."
+            : null;
     }
 
     /// <summary>
@@ -543,14 +635,22 @@ public static class DesignLayout
     public static IReadOnlyList<Level> Levels(UnitShape u, GlassStyle glass, IReadOnlyList<BaseSize> bases)
     {
         var levels = Levels(u, glass);
-        if (bases is not { Count: > 0 } || levels is not [var deck, ..])
+        if (bases is not { Count: > 0 } || levels.Count == 0)
         {
             return levels;
         }
 
+        // The room above a top is what is left of the room of the level its base stands on (a sub-base: its base's).
+        double Clear(int baseNo, double y)
+        {
+            var b = bases[baseNo - 1];
+            var under = BaseLevel(levels, b.OnBase > 0 ? bases[b.OnBase - 1].Shelf : b.Shelf)!;
+            return under.Clear - (y - under.Y);
+        }
+
         var tops = BaseTiers(u, glass, bases).GroupBy(t => t.BaseNo).Select(g => g.Last()).Select(t => new Level(0, 0,
             t.X - (t.WidthMm / 2), t.X + (t.WidthMm / 2), t.Z - (t.DepthMm / 2), t.Z + (t.DepthMm / 2), t.Bottom + t.HeightMm,
-            deck.Clear - (t.Bottom + t.HeightMm - deck.Y), BaseNo: t.BaseNo));
+            Clear(t.BaseNo, t.Bottom + t.HeightMm), BaseNo: t.BaseNo));
         return [.. levels, .. tops];
     }
 

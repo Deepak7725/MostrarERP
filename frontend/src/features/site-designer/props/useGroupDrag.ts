@@ -3,7 +3,7 @@ import type { UseFormReturn } from 'react-hook-form'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import { useToast } from '../../../shared/ui'
 import { unitFromValues } from '../scene/look'
-import { baseName, basesNotAllowed, fromLeftOf, numbersAfterRemoving, propsAfterMove, propsRenumbered, traysRenumbered, withoutBase, type SceneBase } from '../scene/bases'
+import { baseName, basesNotAllowed, baseTiers, fromLeftOf, numbersAfterRemoving, propsAfterMove, propsRenumbered, shelfOf, traysRenumbered, withoutBase, type SceneBase } from '../scene/bases'
 import { baseBlocked, pieceBlocked } from '../scene/overlaps'
 import { nudgeTrays, trayGroup, type SceneTray } from '../scene/trays'
 import { dragTo, type DragState, type GroupDrag, type GroupHit } from '../scene/drag'
@@ -53,7 +53,7 @@ export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     const u = read(hit)
     const bases: SceneBase[] = u?.unit.bases ?? []
     const base = hit.base !== undefined ? bases[hit.base] : undefined
-    return u && base && !basesNotAllowed(u.unit) ? { ...u, bases, base, index: hit.base! } : null
+    return u && base && (shelfOf(bases, hit.base!) || !basesNotAllowed(u.unit)) ? { ...u, bases, base, index: hit.base! } : null
   }
   const trayPath = (hit: GroupHit) => `${hit.unit}.trays.${hit.tray!}` as `freeUnits.${number}.trays.${number}`
   const propPath = (hit: GroupHit) => `${hit.unit}.placements.${hit.placement!}` as `freeUnits.${number}.placements.${number}`
@@ -145,7 +145,9 @@ export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     if (!bases[k] || !scene[k]) return null
     const to = numbersAfterRemoving(scene, k)
     const goes = (no: number | null | undefined) => !!no && to(no) === 0
-    const fixed = scene.map((b, i) => (b.onBase === scene[k]!.onBase ? { ...b, fromLeftMm: fromLeftOf(unit, glass, scene, i) } : b))
+    const tiers = baseTiers(unit, glass, scene)
+    const beside = (i: number) => scene[i]!.onBase === scene[k]!.onBase && shelfOf(scene, i) === shelfOf(scene, k) && tiers.some((t) => t.baseNo === i + 1)
+    const fixed = scene.map((b, i) => (beside(i) ? { ...b, fromLeftMm: fromLeftOf(unit, glass, scene, i) } : b))
     const placed = propsAfterMove(unit, glass, scene, fixed, placements)
     const pinned = bases.map((b, i) => ({ ...b, fromLeftMm: fixed[i]!.fromLeftMm ?? null }))
     const [goneProps, goneTrays] = [placed.filter((p) => goes(p.onBase)), trays.filter((t) => goes(Number(t.onBase)))]

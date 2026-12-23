@@ -1206,6 +1206,82 @@ public class ShopDesignsTests(DatabasesFixture databases)
     }
 
     /// <summary>
+    /// Task F.36: a base with a sub-base, trays and props on a showcase shelf: saved, moved, refused where it cannot stand, drawn
+    /// on the sheets, copied to a new revision; its level never shows on the quotation or as "Design changed".
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Bases_on_a_shelf(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            db.TaxRates.Add(new TaxRate(company.CompanyId, 18m, 1, true));
+            await db.SaveChangesAsync();
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var sales = await SignInAsync(api, company.Salesperson);
+        var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
+        var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
+        var tray = options.TrayTypes![0];
+        var w1 = Unit(options.UnitTypes.Single(t => t.Name == "Wall showcase"), "W1", 1490, 0) with
+        {
+            FromLeftMm = 100, ShelfHeights = [400, 800],
+            Bases = [new SaveShopBaseRequest(null, 0, "Rectangle", 500, 300, 60, Rate: 100m, Shelf: 2), new SaveShopBaseRequest(null, 1, "Rectangle", 100, 100, 50), new SaveShopBaseRequest(null, 0, "Oval", 300, 200, 40)],
+            Trays = [new SaveShopTrayRequest(null, 0, 1, tray.PadType, tray.WidthMm, tray.DepthMm, tray.HeightMm, tray.Rows, tray.Columns, TrayTypeId: tray.Id, OnBase: 1)],
+        };
+        var created = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null,
+            [Wall(null, "A", 6000) with { Units = [w1] }, Wall(null, "B", 4000), Wall(null, "C", 6000)], null, []));
+        Assert.Equal([(2, 0), (0, 1), (0, 0)], created.Walls[0].Units[0].Bases!.Select(b => (b.Shelf, b.OnBase)));
+
+        SaveShopDesignRequest With(ShopDesignDto d, Func<SaveShopUnitRequest, SaveShopUnitRequest> change) =>
+            Save(d) with { Walls = [Save(d).Walls[0] with { Units = [change(ToSave(d.Walls[0].Units[0]))] }, .. Save(d).Walls.Skip(1)] };
+        Task Refused(Func<SaveShopBaseRequest, SaveShopBaseRequest> change, int index, string field, Func<SaveShopUnitRequest, SaveShopUnitRequest>? unit = null) =>
+            ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), With(created, u => (unit?.Invoke(u) ?? u) with { Bases = [.. u.Bases!.Select((b, i) => i == index ? change(b) : b)] })),
+                $"walls[0].units[0].bases[{index}].{field}");
+        await Refused(b => b with { Shelf = 3 }, 0, "shelf");
+        await Refused(b => b with { Shelf = 1 }, 1, "shelf"); // a sub-base goes where its base goes
+        await Refused(b => b with { HeightMm = 900 }, 0, "heightMm");
+        await Refused(b => b with { DepthMm = 2000 }, 0, "depthMm");
+        await Refused(b => b with { FromLeftMm = 1300 }, 0, "fromLeftMm");
+        await Refused(b => b, 0, "shelf", u => u with { RailGapMm = 50 });
+        await Refused(b => b with { WidthMm = 900 }, 1, "widthMm"); // wider than its base's top
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), With(created, u => u with { Bases = [u.Bases![0] with { HeightMm = 300 }, .. u.Bases.Skip(1)], Trays = [u.Trays![0] with { HeightMm = 200 }] })),
+            "walls[0].units[0].trays[0].heightMm"); // fits the shelf, not the room above its base
+
+        // A niche panel's second row holds a base and trays, as on the screen.
+        var niche = Unit(options.UnitTypes.First(t => t.NichesAcross > 1), "W2", 1200, 0) with
+        {
+            FromLeftMm = 2000, NichesAcross = 2, NichesDown = 2, Bases = [new SaveShopBaseRequest(null, 0, "Rectangle", 300, 200, 60, FromLeftMm: 100, Shelf: 1)],
+            Trays = [new SaveShopTrayRequest(null, 1, 1, tray.PadType, 200, 150, tray.HeightMm, tray.Rows, tray.Columns, FromLeftMm: 700)],
+        };
+        var both = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}", Save(created) with { Walls = [Save(created).Walls[0] with { Units = [ToSave(created.Walls[0].Units[0]), niche] }, .. Save(created).Walls.Skip(1)] });
+        Assert.Equal((1, 1), (both.Walls[0].Units[1].Bases![0].Shelf, both.Walls[0].Units[1].Trays![0].Shelf));
+        created = both with { Walls = [both.Walls[0] with { Units = [both.Walls[0].Units[0]] }, .. both.Walls.Skip(1)] };
+
+        // The deck may be stepped when the bases stand on shelves only; a tray on such a base is not on the deck.
+        var stepped = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}", With(created, u => u with { DeckStyle = "Stepped", Bases = [.. u.Bases!.Take(2)] }));
+        Assert.Equal(1, stepped.Walls[0].Units[0].Trays![0].OnBase);
+
+        foreach (var sheet in new[] { "WallElevation", "PropLayout", "DesignSheet" })
+        {
+            using var response = await sales.GetAsync(Uri($"/api/site-designs/{created.Id}/sheets/{sheet}"));
+            Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        }
+
+        var quote = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/from-design/{created.Id}", new { });
+        Assert.Contains(quote.Lines, l => l is { Quantity: 1m, Rate: 100m } && l.Description.StartsWith("Base:", StringComparison.Ordinal));
+        var quoted = (await sales.GetFromJsonAsync<ShopDesignDto>(Uri($"/api/site-designs/{created.Id}")))!;
+        var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{created.Id}/new-revision", new ShopDesignActionRequest(quoted.Version));
+        Assert.Equal([(2, 0), (0, 1)], revB.Walls[0].Units[0].Bases!.Select(b => (b.Shelf, b.OnBase)));
+        var lower = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revB.Id}", With(revB, u => u with { Bases = [u.Bases![0] with { Shelf = 1 }, u.Bases[1]] }));
+        Assert.Equal(1, lower.Walls[0].Units[0].Bases![0].Shelf);
+        var after = (await sales.GetFromJsonAsync<QuotationDto>(Uri($"/api/quotations/{quote.Id}")))!;
+        Assert.False(after.ShopDesign!.Changed); // another shelf counts and costs the same
+    }
+
+    /// <summary>
     /// Task D.9: the quotation made from a design shares the design sheet and a 3D link. Both need no sign-in, open only once
     /// the quotation is sent, show no prices or notes, hand out only the files the design uses, and stop after Valid till.
     /// </summary>
@@ -1353,8 +1429,8 @@ public class ShopDesignsTests(DatabasesFixture databases)
             [.. u.Placements.Select(p => new SaveShopPlacementRequest(p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions, p.BodyColourId, p.MetalColourId, p.MarginLeftMm, p.MarginRightMm, p.GapMm, p.OnBase))],
             u.TopShape) with { MirrorBack = u.MirrorBack, LitShelves = u.LitShelves, DrawerCount = u.DrawerCount, TopSpotlight = u.TopSpotlight, DeckStyle = u.DeckStyle, DeckSteps = u.DeckSteps, DeckRiseMm = u.DeckRiseMm,
                 Arm1DepthMm = u.Arm1DepthMm, Arm2DepthMm = u.Arm2DepthMm, CornerSide = u.CornerSide, RailGapMm = u.RailGapMm, NichesAcross = u.NichesAcross, NichesDown = u.NichesDown,
-                Bases = [.. (u.Bases ?? []).Select(b => new SaveShopBaseRequest(b.Id, b.OnBase, b.Shape, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn, b.BaseTypeId, b.Rate, b.FromLeftMm))],
-                Trays = [.. (u.Trays ?? []).Select(t => new SaveShopTrayRequest(t.Id, t.Shelf, t.Count, t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.ColourId, t.PadColourId, t.TrayTypeId, t.Rate, t.Standing, t.FromLeftMm, t.OnBase))] };
+                Bases = [.. (u.Bases ?? []).Select(b => new SaveShopBaseRequest(b.Id, b.OnBase, b.Shape, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn, b.BaseTypeId, b.Rate, b.FromLeftMm, b.Shelf))],
+                Trays = [.. (u.Trays ?? []).Select(t => new SaveShopTrayRequest(t.Id, t.Shelf, t.Count, t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.ColourId, t.PadColourId, t.TrayTypeId, t.Rate, t.Standing, t.FromLeftMm, t.OnBase, t.FromFrontMm))] };
 
     private static SaveShopWallRequest Wall(long? id, string name, int length, params SaveShopOpeningRequest[] openings) =>
         new(id, name, length, 3000, 90, openings);

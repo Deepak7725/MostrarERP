@@ -46,6 +46,21 @@ describe('removing in 3D (task F.25)', () => {
     expect(list()).toMatchObject([{ quantity: 3, positions: null }])
   })
 
+  it('removes a base on a shelf with what is on it, the deck base stays; Undo gives it back on its shelf (task F.36)', () => {
+    const base = (onBase: number, widthMm: number, shelf = 0) => ({ onBase, shelf, shape: 'Rectangle', widthMm, depthMm: 200, heightMm: 40, tiers: 1, stepMm: 20, fromLeftMm: null })
+    const { form, removeHit, undo } = setup({
+      glassHeightMm: 1000, heightMm: 2000, shelfHeights: '400, 800', bases: [base(0, 600, 2), base(1, 200), base(0, 400)],
+      trays: [{ shelf: 0, onBase: 1, count: 1, widthMm: 200, depthMm: 150, heightMm: 30 }], placements: [{ ...row(1), onBase: 2 }, { ...row(2), onBase: 3 }],
+    })
+    const before = structuredClone(form().getValues('freeUnits.0'))
+    removeHit({ base: 0 })
+    const left = form().getValues('freeUnits.0')
+    expect(left.bases).toMatchObject([{ onBase: 0, shelf: 0, widthMm: 400, fromLeftMm: null }]) // the deck is not touched
+    expect([left.trays, left.placements]).toMatchObject([[], [{ onBase: 1, quantity: 2 }]])
+    undo(0)
+    expect(form().getValues('freeUnits.0')).toEqual(before)
+  })
+
   it('removes a base with everything on it, also from a full deck; the other base stays where it stood', () => {
     const base = (onBase: number, widthMm: number) => ({ onBase, shape: 'Rectangle', widthMm, depthMm: 200, heightMm: 40, tiers: 1, stepMm: 20, fromLeftMm: null })
     const { form, removeHit, undo } = setup({

@@ -50,11 +50,12 @@ const placementSchema = z.object({
   onBase: z.number().int().min(0).optional(), // task E.8c
 })
 
-/** Task E.8a: a base on the deck (onBase 0) or a sub-base on base number onBase. */
+/** Task E.8a: a base on the deck or (task F.36) a shelf (onBase 0) or a sub-base on base number onBase. */
 const baseSchema = z
   .object({
     id: z.number().nullable(),
     onBase: z.number().int().min(0),
+    shelf: z.number().int().min(0).optional(), // task F.36
     fromLeftMm: z.number({ error: 'Enter the mm from the left end, or leave it blank.' }).int({ error: 'Whole mm only.' }).min(0, { error: 'Enter 0 or more.' }).nullable().optional(), // task E.8c
     shape: z.enum(BASE_SHAPES, { error: 'Choose the shape.' }),
     widthMm: whole('width', MIN_BASE_MM, MAX_BASE_MM),
@@ -150,7 +151,7 @@ const unitSchema = z
     trays: z.array(traySchema).max(MAX_TRAY_GROUPS, { error: `A unit holds at most ${MAX_TRAY_GROUPS} groups of trays.` }),
   })
   .superRefine((u, ctx) => {
-    const noBases = u.bases.length > 0 ? basesNotAllowed(u) : null
+    const noBases = u.bases.some((b) => b.onBase === 0 && !b.shelf) ? basesNotAllowed(u) : null
     if (noBases) ctx.addIssue({ code: 'custom', path: ['bases'], message: noBases })
     if (u.onWall && u.fromFloorMm === null) ctx.addIssue({ code: 'custom', path: ['fromFloorMm'], message: 'Enter the mm above the floor.' })
     if (!drawersFit(u.drawerCount, u.baseHeightMm)) ctx.addIssue({ code: 'custom', path: ['drawerCount'], message: DRAWER_BASE_MESSAGE })

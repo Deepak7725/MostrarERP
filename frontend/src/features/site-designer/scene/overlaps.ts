@@ -1,8 +1,8 @@
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { levelsOf, levelKey, onArm2, piecesOf, removePiece, unitLevels, type Level, type PieceRef, type Placement, type PropSize } from '../props/props'
-import { baseName, baseTiers, type SceneBase } from './bases'
+import { fitWarnings, levelsOf, levelKey, onArm2, piecesOf, removePiece, unitLevels, type Level, type PieceRef, type Placement, type PropSize } from '../props/props'
+import { baseName, baseTiers, baseWarnings, fromLeftOf, propsAfterMove, shelfOf, type SceneBase } from './bases'
 import { BOARD, isWallType, nicheCells, PANEL, type SceneUnitShape } from './geometry'
-import { trayPlaces, traySize, type SceneTray } from './trays'
+import { trayPlaces, traySize, trayWarnings, type SceneTray } from './trays'
 
 // Shop visits 21 Dec 2026: bases, trays, props and boards share a level, so nothing may overlap there (part of E.12
 // "nothing may stick out"). Screen only, like the rest of E.12. Props of one level are one thing (as before, their pieces
@@ -36,7 +36,7 @@ export function footprints(u: Unit, glass: GlassStyle, props: Props): Footprint[
   const tiers = baseTiers(u, glass, bases)
   bases.forEach((b, i) => {
     const t = tiers.find((x) => x.baseNo === i + 1)
-    if (t) out.push(box(b.onBase ? `a${b.onBase}` : 's0', baseName(bases, i), 'base', t.x, t.z, t.widthMm, t.depthMm))
+    if (t) out.push(box(b.onBase ? `a${b.onBase}` : `s${b.shelf ?? 0}`, baseName(bases, i), 'base', t.x, t.z, t.widthMm, t.depthMm))
   })
   ;(u.trays ?? []).forEach((t, i) => {
     const { lengthMm, widthMm } = traySize(t)
@@ -104,7 +104,7 @@ export function pieceBlocked(u: Unit, glass: GlassStyle, props: Props, ref: Piec
 }
 
 /**
- * Task F.23: true when base `index` (0…) put at `fromLeftMm` would newly overlap something on its deck or base top, or go
+ * Task F.23: true when base `index` (0…) put at `fromLeftMm` would newly overlap something on its deck, shelf or base top, or go
  * further off it. Like pieceBlocked, what it already overlaps does not hold it, so bases that overlap can be pulled apart.
  */
 export function baseBlocked(u: Unit, glass: GlassStyle, props: Props, index: number, fromLeftMm: number): boolean {
@@ -113,11 +113,85 @@ export function baseBlocked(u: Unit, glass: GlassStyle, props: Props, index: num
   const all = footprints(u, glass, props)
   const from = all.find((f) => f.owner === name)
   const to = footprints({ ...u, bases: bases.map((b, i) => (i === index ? { ...b, fromLeftMm } : b)) }, glass, props).find((f) => f.owner === name)
-  const level = levelsOf(u, glass).find((l) => (l.onBase ?? 0) === bases[index]?.onBase && !l.board && !l.shelf)
+  const level = levelsOf(u, glass).find((l) => levelKey(l) === levelKey({ shelf: bases[index]?.shelf ?? 0, board: 0, onBase: bases[index]?.onBase }))
   if (!from || !to || !level) return true
   const off = (f: Footprint) => Math.max(level.x0 - f.x0, f.x1 - level.x1)
   if (off(to) > Math.max(1, off(from))) return true
   return all.some((o) => o.owner !== name && o.surface === from.surface && overlap(to, o) && !overlap(from, o))
+}
+
+/** Everything wrong inside a unit: its bases, trays and props, and what overlaps. */
+function unitIssues(u: Unit, glass: GlassStyle, props: Props): string[] {
+  const levels = levelsOf(u, glass)
+  return [...baseWarnings(u, glass, u.bases ?? []), ...trayWarnings(u, glass, u.trays ?? []), ...overlapWarnings(u, glass, props),
+    ...(u.placements ?? []).flatMap((p) => fitWarnings(p, levels, props.find((x) => x.id === p.propId)))]
+}
+
+/** From left of each free place for a base this wide on the deck (0) or a shelf: the start of a gap; in a niche opening, its middle. */
+function freePlaces(u: Unit, glass: GlassStyle, props: Props, shelf: number, widthMm: number): number[] {
+  const level = levelsOf(u, glass).find((l) => levelKey(l) === levelKey({ shelf, board: 0 }))
+  if (!level) return []
+  const boxes = footprints(u, glass, props).filter((f) => f.surface === `s${shelf}`)
+  const openings = [...new Map(nicheCells(u, glass).map((c) => [c.x0, c.x1]))]
+  return (openings.length ? openings : [[level.x0, level.x1] as const])
+    .flatMap(([x0, x1]) => freeStretches(boxes, x0, x1))
+    .filter(([a, b]) => b - a >= widthMm)
+    .map(([a, b]) => Math.round((openings.length ? (a + b - widthMm) / 2 : a) - level.x0))
+}
+
+/**
+ * Where a new base goes: the deck, or (task F.36) the first of `shelves` with room when the deck is full. Spread evenly when only
+ * bases stand there, else in the first free gap; the first level when nothing fits (the stick-out check then says why).
+ */
+export function newBaseAt(u: Unit, glass: GlassStyle, props: Props, b: SceneBase, shelves: number[]): { shelf: number; fromLeftMm: number | null } {
+  const known = new Set(unitIssues(u, glass, props))
+  const others = footprints(u, glass, props).filter((f) => f.kind !== 'base')
+  for (const shelf of shelves) {
+    const gaps = freePlaces(u, glass, props, shelf, b.widthMm)
+    for (const fromLeftMm of others.some((f) => f.surface === `s${shelf}`) ? gaps : [null, ...gaps]) {
+      if (unitIssues({ ...u, bases: [...(u.bases ?? []), { ...b, shelf, fromLeftMm }] }, glass, props).every((p) => known.has(p))) return { shelf, fromLeftMm }
+    }
+  }
+  return { shelf: shelves[0] ?? 0, fromLeftMm: null }
+}
+
+/** Task F.36: Spread evenly, level by level (sub-bases with their base's level); a level where that brings a problem keeps its places, unless that is every level (the check then says why). */
+export function spreadBases(u: Unit, glass: GlassStyle, props: Props): SceneBase[] {
+  const start = u.bases ?? []
+  const known = new Set(unitIssues(u, glass, props))
+  const spread = (list: SceneBase[], shelf?: number) => list.map((b, i) => (b.fromLeftMm != null && (shelf === undefined || shelfOf(list, i) === shelf) ? { ...b, fromLeftMm: null } : b))
+  const next = [...new Set(start.map((_, i) => shelfOf(start, i)))].reduce((bases, shelf) => {
+    const to = spread(bases, shelf)
+    return unitIssues({ ...u, bases: to, placements: propsAfterMove(u, glass, start, to, u.placements ?? []) }, glass, props).every((p) => known.has(p)) ? to : bases
+  }, start)
+  return next.every((b, i) => b.fromLeftMm === start[i]!.fromLeftMm) ? spread(start) : next
+}
+
+/**
+ * Task F.36: base `index` (0…) put on another shelf (0 = the deck) with everything on it: where it stands now or spread evenly when
+ * that fits, else in the first free gap; the other bases spread as they do, or keep their places when that would make them hit
+ * something. `problems`: what is wrong there when nothing fits (the stick-out check then refuses it).
+ */
+export function baseOnShelf(u: Unit, glass: GlassStyle, props: Props, index: number, shelf: number): { bases: SceneBase[]; placements: Placement[]; problems: string[] } {
+  const bases = u.bases ?? []
+  const placements = u.placements ?? []
+  const width = bases[index]?.widthMm ?? 0
+  const known = new Set(unitIssues(u, glass, props))
+  const tiers = baseTiers(u, glass, bases)
+  const beside = (b: SceneBase, i: number) => b.onBase === 0 && [shelf, bases[index]?.shelf ?? 0].includes(b.shelf ?? 0) && tiers.some((t) => t.baseNo === i + 1)
+  const pinned = bases.map((b, i) => (beside(b, i) ? { ...b, fromLeftMm: fromLeftOf(u, glass, bases, i) } : b))
+  const gaps = freePlaces(u, glass, props, shelf, width)
+  let first: ReturnType<typeof baseOnShelf> | null = null
+  for (const others of [bases, pinned]) {
+    for (const fromLeftMm of [bases[index]?.fromLeftMm ?? null, null, ...gaps]) {
+      const next = others.map((b, i) => (i === index ? { ...bases[i]!, shelf, fromLeftMm } : b))
+      const moved = { bases: next, placements: propsAfterMove(u, glass, bases, next, placements) }
+      const problems = unitIssues({ ...u, ...moved }, glass, props).filter((p) => !known.has(p))
+      if (!problems.length) return { ...moved, problems }
+      first ??= { ...moved, problems }
+    }
+  }
+  return first!
 }
 
 /** What stands in the strip z0…z1 (front to back). */

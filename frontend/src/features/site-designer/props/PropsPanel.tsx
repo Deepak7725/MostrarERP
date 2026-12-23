@@ -7,6 +7,7 @@ import { ColourField } from '../LookFields'
 import { BasesPanel } from './BasesPanel'
 import { TraysPanel } from './TraysPanel'
 import { unitFromValues, type Library } from '../scene/look'
+import { shelfOf } from '../scene/bases'
 import { footprints } from '../scene/overlaps'
 import { formatLength, formatSize, useLengthUnit } from '../../../shared/length/lengthUnit'
 import { LengthField, LengthInput } from '../../../shared/length/LengthField'
@@ -148,7 +149,10 @@ function UnitProps({ form, path, unitTypes, library, propTypes, check, lines }: 
       {/* With bases, their tops come first (props usually stand on them); the deck is what is left beside them. */}
       {[...levels.filter((l) => l.onBase), ...levels.filter((l) => !l.onBase)].map((level) => {
         const here = list.filter(({ pl }) => levelKey(pl) === levelKey(level))
-        const label = !level.onBase && level.label === 'Deck' && levels.some((l) => l.onBase) ? 'Deck (beside the bases)' : level.label
+        // Task F.36: a base may stand on a shelf too, so its top says where.
+        const own = scene.bases ?? []
+        const label = level.onBase ? `${level.label}${shelfOf(own, level.onBase - 1) ? ` (on shelf ${shelfOf(own, level.onBase - 1)})` : ''}`
+          : !level.board && own.some((b) => !b.onBase && (b.shelf ?? 0) === level.shelf) ? `${level.label} (beside the bases)` : level.label
         return (
           <section key={levelKey(level)} className={styles.wall} aria-label={label}>
             <div className={styles.unitsHead}>

@@ -1,5 +1,5 @@
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { arrange, boxOf, levelKey, levelLabel, levelsOf, maxFit, type Box, type Level, type Place } from '../props/props'
+import { arrange, boxOf, GONE, levelKey, levelLabel, levelsOf, maxFit, onLevel, type Box, type Level, type Place } from '../props/props'
 import type { SceneBase } from './bases'
 import { isWallType, type SceneUnitShape } from './geometry'
 
@@ -56,8 +56,9 @@ export function standingSize(depthMm: number, heightMm: number) {
 type TrayUnit = Pick<SceneUnitShape, 'deckStyle' | 'railGapMm'>
 type WithBases = SceneUnitShape & { bases?: SceneBase[] }
 
-/** Why this unit cannot hold trays on that level (null = it can); ShopDesignService.SyncTrays. */
-export function trayNotAllowed(u: TrayUnit, shelf: number): string | null {
+/** Why this unit cannot hold trays on that level (null = it can; a base's top always can); ShopDesignService.SyncTrays. */
+export function trayNotAllowed(u: TrayUnit, shelf: number, onBase = 0): string | null {
+  if (onBase) return null
   if (shelf === 0) return (u.deckStyle ?? 'Flat') !== 'Flat' ? 'Trays need a flat deck.' : null
   return (u.railGapMm ?? 0) > 0 ? "A Dikko board's rows cannot hold trays." : null
 }
@@ -84,11 +85,16 @@ const room = (level: Level, t: Pick<SceneTray, 'standing' | 'fromLeftMm' | 'from
 /** How many of these trays fit on that level ("as many as fit"), from its From left up to `end`; 0 when the level is gone or too low. */
 export function trayFill(u: WithBases, glass: GlassStyle, t: Sized & Pick<SceneTray, 'shelf' | 'onBase' | 'fromLeftMm' | 'fromFrontMm'>, end?: number): number {
   const level = levelOfTray(trayLevels(u, glass), t)
-  return level ? maxFit(room(level, t, end), traySize(t)) : 0
+  if (!level) return 0
+  const most = maxFit(room(level, t, end), traySize(t))
+  if (end === undefined) return most
+  // Beside something (`end`): trayPlaces fills the whole width before it starts a second row; when that runs past `end`, one row only.
+  const past = trayPlaces(u, glass, { ...t, count: most }).some((q) => q.x + t.widthMm / 2 > end + 1)
+  return past ? Math.min(most, Math.floor((end - level.x0 - (t.fromLeftMm ?? 0)) / t.widthMm)) : most
 }
 
 /** Where each tray of a group stands: centre x, z (unit frame) and the level's y (mm from the floor, lift included); DesignLayout.TrayPlaces. */
-export function trayPlaces(u: WithBases, glass: GlassStyle, t: SceneTray): { x: number; z: number; y: number }[] {
+export function trayPlaces(u: WithBases, glass: GlassStyle, t: Sized & Pick<SceneTray, 'shelf' | 'onBase' | 'count' | 'fromLeftMm' | 'fromFrontMm'>): { x: number; z: number; y: number }[] {
   const level = levelOfTray(trayLevels(u, glass), t)
   if (!level) return []
   let area = room(level, t)
@@ -137,12 +143,13 @@ export function trayWarnings(u: WithBases, glass: GlassStyle, trays: SceneTray[]
   const levels = trayLevels(u, glass)
   return trays.flatMap((t, i) => {
     const name = `Trays ${i + 1}`
-    const why = trayNotAllowed(u, t.shelf) ?? (t.standing && t.onBase ? FLAT_ON_BASE : t.standing && !isWallType(glass) ? NEEDS_BACK_PANEL : null)
+    const why = trayNotAllowed(u, t.shelf, t.onBase) ?? (t.standing && t.onBase ? FLAT_ON_BASE : t.standing && !isWallType(glass) ? NEEDS_BACK_PANEL : null)
     if (why) return [`${name}: ${why}`]
     const level = levelOfTray(levels, t)
-    if (!level) return [`${name}: ${levelLabel({ shelf: t.shelf, board: 0, onBase: t.onBase })} is not on this unit any more.`]
+    if (!level && t.onBase && u.bases?.[t.onBase - 1]) return [] // task F.36: its base's shelf is gone; the base's own warning says so
+    if (!level) return [`${name}: ${levelLabel({ shelf: t.shelf, board: 0, onBase: t.onBase })} is ${GONE}.`]
     const tall = traySize(t).heightMm
-    if (tall > level.clear) return [`${name}: too tall for ${level.label}: ${tall} mm${t.standing ? ' standing' : ''}, room for ${Math.floor(level.clear)} mm.`]
+    if (tall > level.clear) return [`${name}: too tall for ${onLevel(level)}: ${tall} mm${t.standing ? ' standing' : ''}, room for ${Math.max(0, Math.floor(level.clear))} mm.`]
     const most = maxFit(room(level, t), traySize(t))
     return t.count > most ? [`${name}: does not fit: ${t.count} on ${level.label}, room for ${most}.`] : []
   })

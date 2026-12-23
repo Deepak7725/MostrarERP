@@ -50,7 +50,7 @@ export function TraysPanel({ form, path, unitTypes, library, check, lines }: {
   const trays = unit.trays ?? []
   const glass = unitTypes.find((t) => t.id === Number(unit.unitTypeId))?.glass ?? 'Front'
   const scene = unitFromValues(unit)
-  const levels = trayLevels(scene, glass).filter((l) => !trayNotAllowed(scene, l.shelf) || (scene.trays ?? []).some((t) => levelOfTray([l], t)))
+  const levels = trayLevels(scene, glass).filter((l) => !trayNotAllowed(scene, l.shelf, l.onBase) || (scene.trays ?? []).some((t) => levelOfTray([l], t)))
   const types = (library.trayTypes ?? []).filter((t) => t.isActive)
   if (!types.length && !trays.length) return null
   const warnings = trayWarnings(scene, glass, scene.trays ?? [])
@@ -135,7 +135,7 @@ export function TraysPanel({ form, path, unitTypes, library, check, lines }: {
         <ul className={styles.unitList}>
           {array.fields.map((f, k) => (
             <TrayRow key={f.key} form={form} path={`${path}.trays.${k}`} index={k} library={library} lengthUnit={lengthUnit}
-              levels={trayLevels(scene, glass).map((l) => ({ key: levelKey(l), label: l.label }))} typeName={typeName}
+              levels={trayLevels(scene, glass).map((l) => ({ key: levelKey(l), label: `${l.label}${l.onShelf ? ` (on shelf ${l.onShelf})` : ''}` }))} typeName={typeName}
               fieldErrors={errors?.[k] as FieldErrors | undefined} canStand={isWallType(glass)}
               onFill={() => fill(k)} check={check}
               onLevel={(to) => { const at = placeOn(k, to); if (at) setPlace(k, at) }}
@@ -208,7 +208,7 @@ function TrayRow({ form, path, index, library, lengthUnit, levels, typeName, fie
       <div className={styles.propColours}>
         <Field label="On" error={e?.shelf?.message}>
           <Select value={key} onChange={(ev) => moveTo(ev.target.value)}>
-            {!level && <option value={key}>{t.onBase ? `Base ${t.onBase} (gone)` : t.shelf > 0 ? `Shelf ${t.shelf} (gone)` : 'Deck (gone)'}</option>}
+            {!level && <option value={key}>{t.onBase ? `Base ${t.onBase} (its shelf is gone)` : t.shelf > 0 ? `Shelf ${t.shelf} (gone)` : 'Deck (gone)'}</option>}
             {levels.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
           </Select>
         </Field>

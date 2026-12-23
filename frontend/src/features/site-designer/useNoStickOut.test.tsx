@@ -35,3 +35,40 @@ it('checks the very first change after a save too (task F.32)', () => {
   expect(kept).toBe(false)
   expect(result.current.form.getValues('walls.0.units.0.fromLeftMm')).toBe(0)
 })
+
+it('keeps a base whose shelf goes, and Save waits until it is moved (task F.36)', () => {
+  const base = { onBase: 0, shelf: 2, shape: 'Rectangle', widthMm: 300, depthMm: 200, heightMm: 50, tiers: 1, stepMm: 40, fromLeftMm: null }
+  const result = setup([{ ...unit, shelfHeights: '400, 800', bases: [base], trays: [{ shelf: 0, onBase: 1, count: 1, widthMm: 100, depthMm: 100, heightMm: 20 }], placements: [{ propId: 7, shelf: 0, board: 0, onBase: 1, quantity: 1, positions: null }] } as never])
+  const set = (name: never, to: unknown) => {
+    let kept = true
+    act(() => { result.current.form.setValue(name, to as never); kept = result.current.guard.check() })
+    return kept
+  }
+  expect(set('walls.0.units.0.shelfHeights' as never, '400')).toBe(true)
+  expect(result.current.form.getValues('walls.0.units.0.bases' as never)).toMatchObject([{ shelf: 2 }])
+  expect(result.current.guard.stillSticksOut(result.current.form.getValues())).toBe('Nothing may stick out. Fix these first: Back · S1: Base 1: Shelf 2 is not on this unit any more: choose another level under On.')
+  expect(set('walls.0.units.0.bases.0.shelf' as never, 1)).toBe(true)
+  expect(result.current.guard.stillSticksOut(result.current.form.getValues())).toBeNull()
+  expect(set('walls.0.units.0.bases.0.heightMm' as never, 1700)).toBe(false) // too tall for the shelf: refused as before
+})
+
+it('refuses shelf heights it cannot read, and a board that goes, instead of calling the shelf gone (task F.36, review)', () => {
+  const base = { onBase: 0, shelf: 2, shape: 'Rectangle', widthMm: 300, depthMm: 200, heightMm: 50, tiers: 1, stepMm: 40, fromLeftMm: null }
+  const result = setup([{ ...unit, shelfHeights: '400, 800', boardCount: 2, boardLengthMm: 300, boardWidthMm: 200, bases: [base], placements: [{ propId: 7, shelf: 0, board: 2, onBase: 0, quantity: 1, positions: null }] } as never])
+  const set = (name: string, to: unknown) => {
+    let kept = true
+    act(() => { result.current.form.setValue(name as never, to as never); kept = result.current.guard.check() })
+    return kept
+  }
+  expect(set('walls.0.units.0.shelfHeights', '400; 800')).toBe(false)
+  expect(result.current.form.getValues('walls.0.units.0.shelfHeights' as never)).toBe('400, 800')
+  expect(set('walls.0.units.0.boardCount', 1)).toBe(false)
+})
+
+it('keeps a base whose shelf goes although another unit has shelf heights it cannot read (task F.36, last look)', () => {
+  const base = { onBase: 0, shelf: 2, shape: 'Rectangle', widthMm: 300, depthMm: 200, heightMm: 50, tiers: 1, stepMm: 40, fromLeftMm: null }
+  const result = setup([{ ...unit, shelfHeights: '400, 800', bases: [base] }, { ...unit, id: 2, code: 'S2', fromLeftMm: 1000, shelfHeights: '300; 600' }])
+  let kept = false
+  act(() => { result.current.form.setValue('walls.0.units.0.shelfHeights', '400'); kept = result.current.guard.check() })
+  expect(kept).toBe(true)
+})

@@ -392,7 +392,8 @@ internal sealed class ShopDesignService(
     {
         var existing = await db.ShopUnits.Where(u => u.ShopDesignId == designId).ToListAsync(cancellationToken).ConfigureAwait(false);
         var activeTypes = await db.UnitTypes.Where(t => t.IsActive).Select(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var counterTypes = await db.UnitTypes.Where(t => t.Glass == GlassStyle.Box || t.Glass == GlassStyle.AllRound).Select(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var glassOf = await db.UnitTypes.Select(t => new { t.Id, t.Glass }).ToDictionaryAsync(t => t.Id, t => t.Glass, cancellationToken).ConfigureAwait(false);
+        var counterTypes = glassOf.Where(t => t.Value is GlassStyle.Box or GlassStyle.AllRound).Select(t => t.Key).ToHashSet();
         var existingIds = existing.Select(u => u.Id).ToList();
         var placements = await db.ShopPlacements.Where(p => existingIds.Contains(p.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var bases = await db.ShopBases.Where(b => existingIds.Contains(b.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -400,6 +401,8 @@ internal sealed class ShopDesignService(
         var trays = await db.ShopTrays.Where(t => existingIds.Contains(t.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var trayTypes = (await db.TrayTypes.Where(t => t.IsActive).Select(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
         var activeProps = await db.DesignProps.Where(p => p.IsActive).Select(p => p.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var propHeights = await db.DesignProps.Join(db.ProductVariants, p => p.VariantId, v => v.Id, (p, v) => new { p.Id, v.HeightMm })
+            .ToDictionaryAsync(p => p.Id, p => p.HeightMm ?? 0, cancellationToken).ConfigureAwait(false);
         var requested = walls
             .SelectMany((w, i) => (w.Request.Units ?? []).Select((u, j) => (Wall: (ShopWall?)w.Wall, Request: u, Order: j + 1, Field: $"walls[{i}].units[{j}]")))
             .Concat(free.Select((u, j) => (Wall: (ShopWall?)null, Request: u, Order: j + 1, Field: $"freeUnits[{j}]")))
@@ -491,20 +494,22 @@ internal sealed class ShopDesignService(
             }
 
             db.ShopPlacements.RemoveRange(mine.Where(x => !keptPlacements.Contains(x)));
-            SyncBases(unit, r.Bases ?? [], bases.Where(b => b.ShopUnitId == unit.Id).ToList(), look, baseTypes, field);
-            SyncTrays(unit, r, trays.Where(t => t.ShopUnitId == unit.Id).ToList(), look, trayTypes, field, counterTypes.Contains(r.UnitTypeId));
+            var glass = glassOf.GetValueOrDefault(r.UnitTypeId, GlassStyle.Front);
+            var sizes = SyncBases(unit, r.Bases ?? [], bases.Where(b => b.ShopUnitId == unit.Id).ToList(), look, baseTypes, field, glass);
+            SyncTrays(unit, r, trays.Where(t => t.ShopUnitId == unit.Id).ToList(), look, trayTypes, field, counterTypes.Contains(r.UnitTypeId), glass);
+            CheckOnShelfBases(unit, r, sizes, propHeights, field, glass);
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Task E.8a: the bases on a unit, in the order sent (known ids updated, new ones added, the rest removed). Only a unit
-    /// with a flat deck holds them (beside trays, props and boards since 21 Dec 2026); a sub-base stands on a base listed before it that itself stands on the deck.
+    /// Task E.8a: the bases on a unit, in the order sent (known ids updated, new ones added, the rest removed). They stand on a
+    /// flat deck or (task F.36) a shelf that has the room (beside trays, props and boards since 21 Dec 2026); a sub-base stands on a base listed before it that itself stands on the deck.
     /// </summary>
-    private void SyncBases(ShopUnit unit, IReadOnlyList<SaveShopBaseRequest> list, List<ShopBase> mine, LookRules look, HashSet<long> baseTypes, string field)
+    private List<DesignLayout.BaseSize> SyncBases(ShopUnit unit, IReadOnlyList<SaveShopBaseRequest> list, List<ShopBase> mine, LookRules look, HashSet<long> baseTypes, string field, GlassStyle glass)
     {
-        if (list.Count > 0 && ShopBase.NotAllowedOn(unit.DeckStyle) is { } why)
+        if (list.Any(b => b is { OnBase: 0, Shelf: 0 }) && ShopBase.NotAllowedOn(unit.DeckStyle) is { } why)
         {
             throw new InputValidationException($"{field}.bases", why);
         }
@@ -532,11 +537,43 @@ internal sealed class ShopDesignService(
             }
 
             DomainRules.Apply(() => item.SetPrice(b.BaseTypeId, b.Rate)); // task E.8b
-            DomainRules.Apply(() => item.SetPosition(b.FromLeftMm)); // task E.8c
+            DomainRules.Apply(() => item.SetPosition(b.Shelf, b.FromLeftMm)); // tasks E.8c, F.36
             kept.Add(item);
         }
 
+        // Task F.36: a base on a shelf fits there, by the same maths as the screen and the sheets.
+        var shape = ShapeOf(unit);
+        var sizes = kept.Select(b => new DesignLayout.BaseSize(b.OnBase, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.FromLeftMm, b.Shelf)).ToList();
+        for (var i = 0; i < sizes.Count; i++)
+        {
+            if (DesignLayout.ShelfProblem(shape, glass, sizes, i) is { } problem)
+            {
+                throw new InputValidationException($"{field}.bases[{i}].{char.ToLowerInvariant(problem.Property[0])}{problem.Property[1..]}", problem.Message);
+            }
+        }
+
         db.ShopBases.RemoveRange(mine.Where(x => !kept.Contains(x)));
+        return sizes;
+    }
+
+    /// <summary>Task F.36: trays and props on a base that stands on a shelf fit under the next shelf, as on the screen (trays.ts trayWarnings, props.ts fitWarnings).</summary>
+    private static void CheckOnShelfBases(ShopUnit unit, SaveShopUnitRequest r, List<DesignLayout.BaseSize> sizes, Dictionary<long, int> propHeights, string field, GlassStyle glass)
+    {
+        if (sizes.All(b => b.Shelf == 0))
+        {
+            return;
+        }
+
+        var shape = ShapeOf(unit);
+        var things = (r.Trays ?? []).Select((t, i) => (t.OnBase, t.HeightMm, Field: $"trays[{i}].heightMm"))
+            .Concat((r.Placements ?? []).Select((p, i) => (p.OnBase, HeightMm: propHeights.GetValueOrDefault(p.PropId), Field: $"placements[{i}].propId")));
+        foreach (var (onBase, heightMm, at) in things)
+        {
+            if (DesignLayout.TooTallOnShelfBase(shape, glass, sizes, onBase, heightMm) is { } why)
+            {
+                throw new InputValidationException($"{field}.{at}", why);
+            }
+        }
     }
 
     /// <summary>
@@ -545,17 +582,18 @@ internal sealed class ShopDesignService(
     /// checks that nothing overlaps), and a tray may stand against a back panel (not on a counter). Trays have no lid and may
     /// lie flat on the top of a base or sub-base (<see cref="ShopTray.OnBase"/>, like props).
     /// </summary>
-    private void SyncTrays(ShopUnit unit, SaveShopUnitRequest r, List<ShopTray> mine, LookRules look, HashSet<long> trayTypes, string field, bool counter)
+    private void SyncTrays(ShopUnit unit, SaveShopUnitRequest r, List<ShopTray> mine, LookRules look, HashSet<long> trayTypes, string field, bool counter, GlassStyle glass)
     {
         var list = r.Trays ?? [];
+        var shelves = DesignLayout.Levels(ShapeOf(unit), glass).Select(l => l.ShelfNo).DefaultIfEmpty(0).Max(); // a niche panel's rows count too (task F.36)
         var kept = new List<ShopTray>();
         for (var i = 0; i < list.Count; i++)
         {
             var t = list[i];
             var at = $"{field}.trays[{i}]";
-            var why = t.Shelf == 0 && ShopTray.NotOnDeck(unit.DeckStyle) is { } deck ? deck
+            var why = t is { Shelf: 0, OnBase: 0 } && ShopTray.NotOnDeck(unit.DeckStyle) is { } deck ? deck
                 : t.Shelf > 0 && unit.RailGapMm > 0 ? "A Dikko board's rows cannot hold trays."
-                : t.Shelf > unit.Shelves.Count ? "Choose the deck or a shelf of this unit."
+                : t.Shelf > shelves ? "Choose the deck or a shelf of this unit."
                 : null;
             if (t.OnBase > (r.Bases?.Count ?? 0))
             {
@@ -655,6 +693,10 @@ internal sealed class ShopDesignService(
         return design;
     }
 
+    private static DesignLayout.UnitShape ShapeOf(ShopUnit u) =>
+        new(u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm, u.FromFloorMm ?? 0, u.TopShape,
+            u.DeckStyle, u.DeckSteps, u.DeckRiseMm, u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide, u.RailGapMm, u.NichesAcross, u.NichesDown);
+
     private static ShopUnitDto ToDto(ShopUnit u, ILookup<long, ShopPlacement> placements, ILookup<long, ShopBase> bases, ILookup<long, ShopTray> trays) => new(
         u.Id, u.UnitTypeId, u.Name, u.Code, u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.Shelves, u.PillarAfterMm,
         u.FromLeftMm, u.XMm, u.YMm, u.RotationDegrees, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
@@ -665,7 +707,7 @@ internal sealed class ShopDesignService(
         u.TopShape.ToString(), u.FromFloorMm, u.MirrorBack, u.LitShelves, u.DrawerCount, u.DeckStyle.ToString(), u.DeckSteps, u.DeckRiseMm,
         u.Arm1DepthMm, u.Arm2DepthMm, u.CornerSide.ToString(), u.TopSpotlight, u.RailGapMm, u.NichesAcross, u.NichesDown,
         [.. bases[u.Id].OrderBy(b => b.SortOrder).Select(b => new ShopBaseDto(
-            b.Id, b.OnBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn.ToString(), b.BaseTypeId, b.Rate, b.FromLeftMm))],
+            b.Id, b.OnBase, b.Shape.ToString(), b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn.ToString(), b.BaseTypeId, b.Rate, b.FromLeftMm, b.Shelf))],
         [.. trays[u.Id].OrderBy(t => t.SortOrder).Select(t => new ShopTrayDto(
             t.Id, t.Shelf, t.Count, t.PadType.ToString(), t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.ColourId, t.PadColourId, t.TrayTypeId, t.Rate, t.Standing, t.FromLeftMm, t.OnBase, t.FromFrontMm))]);
 

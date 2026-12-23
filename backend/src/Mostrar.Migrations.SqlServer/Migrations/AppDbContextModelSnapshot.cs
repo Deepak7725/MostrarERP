@@ -1179,6 +1179,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<int>("Shape")
                         .HasColumnType("int");
 
+                    b.Property<int>("Shelf")
+                        .HasColumnType("int");
+
                     b.Property<long>("ShopUnitId")
                         .HasColumnType("bigint");
 

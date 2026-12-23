@@ -1179,6 +1179,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<int>("Shape")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Shelf")
+                        .HasColumnType("integer");
+
                     b.Property<long>("ShopUnitId")
                         .HasColumnType("bigint");
 

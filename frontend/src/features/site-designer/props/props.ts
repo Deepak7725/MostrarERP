@@ -69,7 +69,12 @@ export interface Level {
   hang?: boolean
   /** Task E.8c: the top of that base or sub-base. */
   onBase?: number
+  /** Task F.36: that base stands on this shelf (missing = on the deck). */
+  onShelf?: number
 }
+
+/** A level named in a warning: "Base 1 on shelf 2", else its label. */
+export const onLevel = (l: Pick<Level, 'label' | 'onShelf'>) => `${l.label}${l.onShelf ? ` on shelf ${l.onShelf}` : ''}`
 
 /** Task D.15: the surface's height above the level's own y at z (0 on a flat level). */
 export const riseAt = (l: Level, z: number) => slopeRise(l.slope, z)
@@ -325,13 +330,16 @@ export function placeProps(level: Level, pieces: PiecePosition[], prop: PropSize
   return shiftPieces(pieces, dx, place === 'Centre' ? (level.z0 + level.z1 - box.z0 - box.z1) / 2 : 0)
 }
 
+/** In every warning about a thing whose level is no longer there: the stick-out guard keeps such things (task F.36), Save waits until they are moved. */
+export const GONE = 'not on this unit any more'
+
 /** Warnings for one placement: its level is gone, the prop is too tall, there are more than fit, or a piece stands off the level. */
 export function fitWarnings(p: Placement, levels: Level[], prop: PropSize | undefined): string[] {
   const level = levels.find((l) => levelKey(l) === levelKey(p))
-  if (!level) return [`${levelLabel(p)} is not on this unit any more: move or remove these props.`]
+  if (!level) return [p.onBase ? `The props on base ${p.onBase} are ${GONE}: move that base first.` : `${levelLabel(p)} is ${GONE}: move or remove these props.`]
   if (!prop) return []
   const out: string[] = []
-  if ((prop.heightMm ?? 0) > level.clear) out.push(`Too tall for ${level.label}: ${prop.heightMm} mm, room for ${Math.floor(level.clear)} mm.`)
+  if ((prop.heightMm ?? 0) > level.clear) out.push(`Too tall for ${onLevel(level)}: ${prop.heightMm} mm, room for ${Math.max(0, Math.floor(level.clear))} mm.`)
   if (p.positions) {
     const [hl, hd] = [(prop.lengthMm ?? 0) / 2, (prop.widthMm ?? 0) / 2]
     const off = (q: PiecePosition, a: { x0: number; x1: number; z0: number; z1: number }, x: number, z: number) =>

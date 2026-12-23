@@ -234,4 +234,47 @@ public class DesignLayoutTests
         Assert.Equal(2, levels.Single(l => l.Matches(0, 0, 2)).BaseNo);
         Assert.Equal(0, levels.Single(l => l.Matches(0, 0)).BaseNo); // the deck, not a base top
     }
+
+    /// <summary>Task F.36: same numbers as bases.test.ts "on a shelf".</summary>
+    [Fact]
+    public void Bases_on_a_shelf_stand_there_with_its_room_and_leave_the_deck_as_it_was()
+    {
+        var showcase = Showcase with { ShelfHeights = [400, 800] };
+        BaseSize deckBase = new(0, 300, 200, 100, 1, 40);
+        var alone = BaseTiers(showcase, GlassStyle.Front, [deckBase]);
+        BaseSize[] bases = [deckBase, new(0, 400, 200, 60, 1, 40, Shelf: 1), new(2, 100, 100, 50, 1, 40), new(0, 100, 100, 50, 1, 40, Shelf: 5), new(4, 50, 50, 50, 1, 40)];
+        var tiers = BaseTiers(showcase, GlassStyle.Front, bases);
+        Assert.Equal(alone[0], tiers[0]); // a base on a shelf takes no room on the deck
+        Assert.Equal([1, 2, 3], tiers.Select(t => t.BaseNo)); // shelf 5 is gone: base 4 and its sub-base are left out
+        var levels = Levels(showcase, GlassStyle.Front, bases);
+        var shelf = levels.Single(l => l.Matches(1, 0));
+        Assert.Equal((shelf.Y, (shelf.Z0 + shelf.Z1) / 2), (tiers[1].Bottom, tiers[1].Z));
+        var top = levels.Single(l => l.BaseNo == 2);
+        Assert.Equal((shelf.Y + 60, shelf.Clear - 60), (top.Y, top.Clear));
+        Assert.Equal(shelf.Clear - 110, levels.Single(l => l.BaseNo == 3).Clear);
+        Assert.Equal("Shelf", ShelfProblem(showcase, GlassStyle.Front, bases, 3)?.Property);
+        Assert.Null(ShelfProblem(showcase, GlassStyle.Front, bases, 1));
+        Assert.Equal("HeightMm", ShelfProblem(showcase, GlassStyle.Front, [new(0, 400, 200, 350, 1, 40, Shelf: 1), new(1, 100, 100, 50, 1, 40)], 0)?.Property);
+        Assert.Equal("WidthMm", ShelfProblem(showcase, GlassStyle.Front, [new(0, 800, 200, 50, 1, 40, Shelf: 1), new(0, 800, 200, 50, 1, 40, Shelf: 1)], 0)?.Property);
+        Assert.Equal("FromLeftMm", ShelfProblem(showcase, GlassStyle.Front, [new(0, 200, 200, 50, 1, 40, 0, 1), new(0, 200, 200, 50, 1, 40, 100, 1)], 1)?.Property);
+        Assert.Equal("Shelf", ShelfProblem(showcase with { RailGapMm = 50 }, GlassStyle.Front, [bases[1]], 0)?.Property);
+        Assert.Empty(BaseTiers(showcase with { RailGapMm = 50 }, GlassStyle.Front, [bases[1]]));
+    }
+
+    /// <summary>Task F.36, review: the same rules as bases.ts baseWarnings and overlaps.ts for sub-bases, niche dividers and a rail gap left on a niche panel.</summary>
+    [Fact]
+    public void Sub_bases_and_niche_openings_are_checked_on_a_shelf()
+    {
+        var showcase = Showcase with { ShelfHeights = [400, 800] };
+        BaseSize parent = new(0, 400, 200, 60, 1, 40, Shelf: 1);
+        Assert.Equal("WidthMm", ShelfProblem(showcase, GlassStyle.Front, [parent, new(1, 500, 100, 50, 1, 40)], 1)?.Property);
+        Assert.Equal("FromLeftMm", ShelfProblem(showcase, GlassStyle.Front, [parent, new(1, 100, 100, 50, 1, 40, 350)], 1)?.Property);
+        Assert.Equal("FromLeftMm", ShelfProblem(showcase, GlassStyle.Front, [parent, new(1, 100, 100, 50, 1, 40, 0), new(1, 100, 100, 50, 1, 40, 50)], 2)?.Property);
+        Assert.Null(ShelfProblem(showcase, GlassStyle.Front, [parent, new(1, 100, 100, 50, 1, 40, 0), new(1, 100, 100, 50, 1, 40, 200)], 2));
+        Assert.Null(ShelfProblem(showcase, GlassStyle.Front, [parent with { Shelf = 0 }, new(1, 500, 100, 50, 1, 40)], 1)); // the deck is not checked, so old designs open and save
+
+        var niches = Showcase with { BaseHeightMm = 300, GlassHeightMm = 0, ShelfHeights = [], NichesAcross = 2, NichesDown = 3, RailGapMm = 50 };
+        Assert.Null(ShelfProblem(niches, GlassStyle.Front, [parent with { WidthMm = 300, FromLeftMm = 100 }], 0)); // no rails on a niche panel
+        Assert.Equal("FromLeftMm", ShelfProblem(niches, GlassStyle.Front, [parent with { WidthMm = 300 }], 0)?.Property); // spread = across the divider
+    }
 }

@@ -1497,7 +1497,7 @@ Open **Edit design** and the **Props** tab (beside *Units*). Props are what Most
 
 ![Spacing boxes on a phone (dark mode)](images/design-e7-props-phone-dark.jpg)
 
-**Bases and sub-bases (on a counter or showcase deck)**
+**Bases and sub-bases (on the deck or a shelf)**
 
 Bases are the velvet stands and risers that props stand on: a long slab on the counter, a round riser, a stepped round stand, small blocks. They sit at the top of the **Props** tab, under **Bases**, for the unit you picked.
 
@@ -1505,6 +1505,7 @@ Bases are the velvet stands and risers that props stand on: a long slab on the c
 
 - **Add a base** with one tap: one button per base type in **Design library → Base types** (at first **Counter slab**, **3-tier round**, **Round riser**, **Oval riser**, **Hexagon riser** and **Small block**). Each starts at its usual size (shown on the button) and its **price**, and you can change both afterwards.
 - For each base you can set:
+  - **On**: where it stands: the **Deck**, **Shelf 1**, **Shelf 2**… (see *A base on a shelf* below). A sub-base goes where its base goes.
   - **Shape**: Rectangle, Rounded corners, Round, Oval or Hexagon.
   - **Width**, **Depth** and **Height** (a round base has one size, **Across**).
   - **Tiers**: 1 is a plain block. 2 to 5 makes a stepped stand, where each tier is smaller all round by **Step in** (it starts at 40 mm) and all the tiers share the height.
@@ -1512,16 +1513,34 @@ Bases are the velvet stands and risers that props stand on: a long slab on the c
   - **Printed design**: a picture from the backdrop library, printed **On the top**, **On the sides** or on the **Top and sides**.
   - **Price (₹)**: the price of one, for the quotation. It starts at the base type's price; change it here for this customer.
 - **Add sub-base** (on a base) puts the **Sub-base block** type on top of that base (when there are several sub-base types, pick one from the list). You can then change it like any base. A sub-base stands only on a base, not on another sub-base. Removing a base removes its sub-bases too.
-- Bases are spread evenly across the deck and centred front to back. Sub-bases are spread across the top of their base. The 3D view, the wall front view and the printed sheets (wall elevation and prop layout) show them at once.
-- **Move a base by hand**: type its **From left** (mm from the left end of the deck; for a sub-base, from the left end of its base's top). The grey number in the empty box is where it stands now. Or open the **Elevation** view and **drag the base** left or right (10 mm steps), or drag it in the editor's **3D** view (see *Moving a base with everything on it* below). Its sub-bases and the props on it move with it. **Spread evenly** (beside the Bases heading) puts every base back to the even spread. To swap two bases, drag one past the other.
+- Bases are spread evenly across the deck, or across their shelf, and centred front to back. Sub-bases are spread across the top of their base. The 3D view, the wall front view and the printed sheets (wall elevation and prop layout) show them at once.
+- **Move a base by hand**: type its **From left** (mm from the left end of the deck; for a sub-base, from the left end of its base's top). The grey number in the empty box is where it stands now. Or open the **Elevation** view and **drag the base** left or right (10 mm steps), or drag it in the editor's **3D** view (see *Moving a base with everything on it* below). Its sub-bases and the props on it move with it. **Spread evenly** (beside the Bases heading) puts every base back to the even spread, level by level (a level where that would make things overlap stays as it is). To swap two bases, drag one past the other.
 - **Props on a base**: below the Bases, the Props tab lists the **top of every base and sub-base** as a level of its own (*Base 1*, *Sub-base 2*…), listed **first**, before the **Deck (beside the bases)** (which is the deck space left around the bases), with its size and the room above it (for example *290 × 290 mm · 58 mm high*). Fill it like a shelf: pick the prop, the count, **Fill**. The top must be at least as wide and deep as the prop: a neck bust (J1 23 cm is 156 × 124 mm) does not fit the ready 120 × 120 mm sub-base and is refused (*Not changed: it would stick out*), so make that sub-base bigger first (for example 200 × 160 mm). On the Elevation view you can also drag a prop onto a base: it lands on the base only when it is right above it. A prop too tall for the room left under the glass is refused (*Too tall for Base 1: 60 mm, room for 58 mm*). On Mostrar's usual front counter (150 mm glass) a 3-tier round base leaves 58 mm, and a 50 mm sub-base on it leaves only 8 mm: use thin sub-bases (20 mm leaves 38 mm) or low props there.
-- Removing a base sends the props on it back to the deck, spread evenly; the props on other bases stay where they are.
+- Removing a base here sends the props and trays on it to the deck or shelf it stood on, spread evenly; the props on other bases stay where they are.
 
 ![Two sub-bases on a 3-tier round base, moved right of centre, with rings on each, on the printed prop layout](images/design-e8c-pdf-front.jpg)
 
 ![Spread evenly beside the Bases heading, on a phone (dark mode)](images/design-e8c-bases-phone.jpg)
 - A base may not stick out: a change that makes the bases need more room than the deck has (for example *The bases need 1,300 mm across; the deck has 1,188 mm*), makes a base deeper than the deck, or makes a base with its sub-bases taller than the room under the glass (for example *Base 1 with its sub-bases is 200 mm tall; the deck has 148 mm free*) is refused (see *Nothing may stick out* below).
-- Only a unit with a **flat deck** can hold bases (not a stepped or tilted deck). Bases, trays, props and counter boards can **share one deck**, side by side, as long as nothing overlaps (see *Mixing bases, trays and props* below). A new base goes into the first free gap on the deck by itself.
+- A base on the deck needs a **flat deck** (not a stepped or tilted one). Shelves always work, but not the hanging rows of a Dikko board. Bases, trays, props and counter boards can **share one deck**, side by side, as long as nothing overlaps (see *Mixing bases, trays and props* below). A new base goes into the first free gap on the deck by itself, or on the first shelf with room when the deck is full.
+
+**A base on a shelf**
+
+1. Tap the base's line on the **Props** tab to open it.
+2. In **On**, choose **Shelf 1**, **Shelf 2**… Everything on it goes along: sub-bases, props and trays.
+3. Fill its top with props or trays as usual. The list names it *Base 1 (on shelf 1)*.
+
+![Base 1 on Shelf 1 with its sub-base, props and a tray](images/design-f36-base-on-shelf.jpg)
+
+- The line says where each base is (*Base 1 Shelf 1 · …*), and beside the heading you see how many are on the deck and on shelves.
+- If the base, or what stands on it, is **too tall** for the gap to the next shelf, the change is refused and the message says why, for example *Base 1 is 450 mm tall; Shelf 1 has 383 mm free.*
+- In **3D** a base on a shelf works like one on the deck: tap it, slide it along its shelf, remove it, **Undo**. On the **Elevation** you can drag it too.
+- **If you take that shelf out later**, the base is kept. Its line says **Shelf 3 (gone)** and a message asks you to move it. Choose another level in **On**; **Save draft** waits until you do. Trays and props on a removed shelf wait in the same way.
+- Shelves go by number, from the bottom. If you take out a **middle** shelf, what stood on the shelves above now follows the new numbers, so check them.
+- The base count and the quotation are the same whichever level a base stands on.
+
+![A base whose shelf was taken out (phone, dark mode)](images/design-f36-shelf-gone-phone.jpg)
+
 - Bases are **counted and priced**: the Prop count card lists them, and **Make quotation** / **Update quotation** puts them on the quotation (see *Prop count* below).
 
 ![A base's price box](images/design-e8b-base-price.jpg)
@@ -1709,7 +1728,9 @@ The editor checks the whole design after each change: when you leave a box, let 
 - a wall unit running past the end of its wall, covering a door or window, taller than the wall, or overlapping another unit;
 - a counter going through a wall or into another unit (dragging it into a wall puts it back where it was);
 - more props than fit on a level, props too tall for it, or props standing off it;
-- bases wider or deeper than the deck (or sub-bases than their base), or too tall for the room under the glass.
+- bases wider or deeper than the deck or shelf (or sub-bases wider than their base), or too tall for the room above.
+
+One exception: when you take out a **shelf** that things stand on, they are kept and the message *Kept, but its shelf is gone* asks you to move them before you save.
 
 Close the alert with its **×**. Change something else first (for example make the next unit narrower, then widen this one). A design saved before this check may already have something sticking out: it opens as usual and shows the problem in red, but **Save draft** refuses until it is fixed and lists what still sticks out.
 

@@ -109,7 +109,7 @@ export interface ShopUnit {
   railGapMm: number
   nichesAcross: number
   nichesDown: number
-  /** Task E.8a: bases and sub-bases on the deck. */
+  /** Task E.8a: bases and sub-bases on the deck or a shelf (task F.36). */
   bases: ShopBase[]
   /** Task E.9: groups of trays on the deck or a shelf. */
   trays: ShopTray[]
@@ -118,7 +118,7 @@ export interface ShopUnit {
 /** Task E.9: count identical trays on the deck (shelf 0) or a shelf. */
 export type ShopTray = SceneTray & { id: number }
 
-/** Task E.8a: a base on the deck (onBase 0) or a sub-base on base number onBase of the same unit. */
+/** Task E.8a: a base on the deck or a shelf (onBase 0) or a sub-base on base number onBase of the same unit. */
 export type ShopBase = SceneBase & { id: number }
 
 export type ShopUnitInput = Omit<ShopUnit, 'id' | 'bases' | 'trays'> & { id: number | null; bases: (SceneBase & { id: number | null })[]; trays: (SceneTray & { id: number | null })[] }

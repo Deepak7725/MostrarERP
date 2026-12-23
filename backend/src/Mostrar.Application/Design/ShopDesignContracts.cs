@@ -54,17 +54,17 @@ public sealed record ShopUnitDto(
     int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1, IReadOnlyList<ShopBaseDto>? Bases = null, IReadOnlyList<ShopTrayDto>? Trays = null);
 
 /// <summary>
-/// Task E.8a: a base on the deck (<see cref="OnBase"/> 0) or a sub-base on base number <see cref="OnBase"/> of the same unit.
+/// Task E.8a: a base on the deck or (task F.36) a shelf (<see cref="OnBase"/> 0, <see cref="Shelf"/> 0 = the deck) or a sub-base on base number <see cref="OnBase"/> of the same unit.
 /// <see cref="Shape"/>: Rectangle, Rounded, Round, Oval, Hexagon; <see cref="PrintOn"/>: None, Top, Sides, TopAndSides.
 /// </summary>
 public sealed record ShopBaseDto(
     long Id, int OnBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, long? ColourId, long? PrintBackdropId, string PrintOn,
-    long? BaseTypeId = null, decimal Rate = 0m, int? FromLeftMm = null);
+    long? BaseTypeId = null, decimal Rate = 0m, int? FromLeftMm = null, int Shelf = 0);
 
 /// <summary><see cref="Id"/> null = a new base. Saved in the order sent; a sub-base comes after its base.</summary>
 public sealed record SaveShopBaseRequest(
     long? Id, int OnBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers = 1, int StepMm = ShopBase.DefaultStepMm,
-    long? ColourId = null, long? PrintBackdropId = null, string PrintOn = "None", long? BaseTypeId = null, decimal Rate = 0m, int? FromLeftMm = null);
+    long? ColourId = null, long? PrintBackdropId = null, string PrintOn = "None", long? BaseTypeId = null, decimal Rate = 0m, int? FromLeftMm = null, int Shelf = 0);
 
 /// <summary>
 /// Task E.9: <see cref="Count"/> identical trays on the deck (<see cref="Shelf"/> 0), a shelf or (21 Dec 2026) the top of base <see cref="OnBase"/>, each <see cref="Rows"/> ×
@@ -417,6 +417,8 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
             b.RuleFor(x => x.StepMm).InclusiveBetween(ShopBase.MinStepMm, ShopBase.MaxStepMm).WithMessage($"Enter {ShopBase.MinStepMm} to {ShopBase.MaxStepMm} mm.");
             b.RuleFor(x => x.PrintBackdropId).NotNull().When(x => x.PrintOn != nameof(BasePrint.None)).WithMessage("Choose the printed design.");
             b.RuleFor(x => x.FromLeftMm).InclusiveBetween(0, 100_000).WithMessage("Enter the mm from the left end, or leave it blank."); // task E.8c
+            b.RuleFor(x => x.Shelf).InclusiveBetween(0, UnitType.MaxShelves).WithMessage("Choose the deck or a shelf."); // task F.36
+            b.RuleFor(x => x.Shelf).Equal(0).When(x => x.OnBase > 0).WithMessage("A sub-base goes where its base goes: choose a shelf for the base.");
             b.RuleFor(x => x.Rate).InclusiveBetween(0m, ExtraCharge.MaxAmount).Must(a => decimal.Round(a, 2) == a).WithMessage("Enter a price from 0 with at most two decimals."); // task E.8b
         });
         RuleFor(x => x.Trays).Must(t => t is null || t.Count <= ShopTray.MaxPerUnit)
