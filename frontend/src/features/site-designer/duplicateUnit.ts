@@ -1,8 +1,8 @@
 // Task F.4 (owner, 18 Dec 2026): the one Duplicate, used by the Units list (task D.22) and the 2D plan.
 import type { UseFormReturn } from 'react-hook-form'
 import type { useToast } from '../../shared/ui'
-import { mm } from './plan/plan'
-import { besideSpots, codeLetter, duplicateAt, nextCode } from './plan/units'
+import { mm, tracePlan } from './plan/plan'
+import { besideSpots, codeLetter, duplicateAt, inShop, nextCode } from './plan/units'
 import { fromValues, type Library } from './scene/look'
 import { numeric, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
 import type { UnitTypeOption } from './siteDesignsApi'
@@ -36,9 +36,14 @@ export function duplicateUnit(form: UseFormReturn<SiteDesignValues>, toast: Retu
   let where: string
   if (free) {
     // The first spot beside it that brings no new problem (overlap, through a wall); same rule the editor enforces after a tap.
-    const now = new Set(stickOuts(fromValues(values), unitTypes, props))
+    const shop = fromValues(values)
+    const now = new Set(stickOuts(shop, unitTypes, props))
+    // Task F.44: that check does not see a unit outside the shop. An original already outside may still be copied.
+    const plan = tracePlan(shop.walls)
+    const inside = (p: { xMm: number; yMm: number }) => inShop(plan, { x: p.xMm, y: p.yMm })
+    const outside = !inside(numeric(u))
     const withCopy = (c: UnitValues) => ({ ...values, freeUnits: [...values.freeUnits.slice(0, ref.index + 1), c, ...values.freeUnits.slice(ref.index + 1)] })
-    const spot = besideSpots(numeric(u)).map((p) => copyUnit(u, code, p))
+    const spot = besideSpots(numeric(u)).filter((p) => outside || inside(p)).map((p) => copyUnit(u, code, p))
       .find((c) => stickOuts(fromValues(withCopy(c)), unitTypes, props).every((p) => now.has(p) || shelfGone(p))) // task F.36: a base whose shelf is gone is copied as it is
     if (!spot) {
       toast({ tone: 'info', title: `No room beside ${name} for a copy`, description: 'Move it away from the other units or walls, then try again.' })

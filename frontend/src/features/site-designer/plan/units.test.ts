@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { besideSpots, behind, freeTypes, isDrawerUnit, wallTypes, codeLetter, planUnits, shapeGap, slideWallUnit, wallGaps, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
+import { stickOuts } from '../stickOut'
+import type { SceneUnit } from '../scene/look'
+import { roomWalls } from './rooms'
+import { inRoom, tracePlan } from './plan'
+import { besideSpots, freeSpot, inShop, behind, freeTypes, isDrawerUnit, wallTypes, codeLetter, planUnits, shapeGap, slideWallUnit, wallGaps, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
 
 describe('Fill wall (task D.3)', () => {
   it('fills CMR wall A with 12 units of 1490 and 42 mm pillars, 418 mm left over', () => {
@@ -280,6 +284,58 @@ describe('Dragging on the plan (task E.5)', () => {
     expect(canPlace(0, { xMm: 3500 })).toBe(false)
     expect(canPlace(0, { xMm: 3000 })).toBe(true) // sides touch
     expect(canPlace(0, { rotationDegrees: 90 })).toBe(true)
+  })
+})
+
+describe('a free spot for a new free-standing unit (task F.44)', () => {
+  const types = [{ id: 1, glass: 'Front' as const }, { id: 2, glass: 'Box' as const }]
+  const unit = (more = {}) => ({
+    unitTypeId: 2, name: 'Counter', code: 'C1', widthMm: 1200, heightMm: 1000, depthMm: 600, baseHeightMm: 900, glassHeightMm: 100, shelfHeights: [], boardCount: 0,
+    pillarAfterMm: 0, fromLeftMm: 0, xMm: 3000, yMm: 3000, rotationDegrees: 0, fromFloorMm: null, placements: [], glass: 'Box' as const, ...more,
+  }) as unknown as SceneUnit & { glass: 'Box' }
+  const wall = (lengthMm: number, cornerDegrees = 90, units: SceneUnit[] = []) => ({ name: '', lengthMm, heightMm: 3000, cornerDegrees, colourId: null, openings: [], units })
+  const room = (t: Parameters<typeof roomWalls>[0], w = 6000, d = 6000) => roomWalls(t, w, d).map((x) => wall(x.lengthMm, x.cornerDegrees))
+  const shelf = unit({ unitTypeId: 1, glass: undefined, name: 'Shelf', code: 'S1', heightMm: 2100, depthMm: 450, baseHeightMm: 100 })
+  const problems = (walls: ReturnType<typeof room>, freeUnits: SceneUnit[]) =>
+    stickOuts({ walls, freeUnits, themeId: null, floorColourId: null, ceilingColourId: null, wallColourId: null, wallThicknessMm: 230 }, types, [])
+
+  it.each(['Rectangle', 'LShape', 'UShape', 'Corridor'] as const)('%s: fills the shop with counters, all inside and clear, then says no room', (template) => {
+    const walls = room(template)
+    walls[0]!.units = [shelf]
+    const { points } = tracePlan(walls)
+    const free: SceneUnit[] = []
+    for (let spot; (spot = freeSpot(walls, free, unit())) !== null;) {
+      free.push(unit({ ...spot }))
+      expect(inRoom([...points, points[0]!], { x: spot.xMm, y: spot.yMm })).toBe(true)
+    }
+    expect(free.length).toBeGreaterThan(5)
+    expect(problems(walls, free)).toEqual([])
+  })
+
+  it('starts in the exact middle when it is free, and takes a given spot first', () => {
+    expect(freeSpot(room('Rectangle'), [], unit())).toEqual({ xMm: 3000, yMm: 3000, rotationDegrees: 0 })
+    expect(freeSpot(room('Rectangle'), [], unit(), [{ xMm: 100, yMm: 100, rotationDegrees: 0 }, { xMm: 2000, yMm: 2000, rotationDegrees: 45 }]))
+      .toEqual({ xMm: 2000, yMm: 2000, rotationDegrees: 45 })
+  })
+
+  it('turns 90° when only that fits, and finds nothing in a room that is too small', () => {
+    expect(freeSpot(room('Rectangle', 1000, 4000), [], unit({ xMm: 500, yMm: 2000 }))).toEqual({ xMm: 500, yMm: 2000, rotationDegrees: 90 })
+    expect(freeSpot(room('Rectangle', 1000, 1000), [], unit({ xMm: 500, yMm: 500 }))).toBeNull()
+  })
+
+  it('stands on the room side while only one or two walls are drawn', () => {
+    for (const walls of [[wall(4000)], [wall(4000), wall(3000)]]) {
+      const spot = freeSpot(walls, [], unit({ xMm: 4000, yMm: 0 }))!
+      expect(inShop(tracePlan(walls), { x: spot.xMm, y: spot.yMm })).toBe(true)
+      expect(spot.yMm).toBeGreaterThan(0)
+      expect(problems(walls, [unit({ ...spot })])).toEqual([])
+    }
+  })
+
+  it('keeps both arms of an L-shaped counter clear', () => {
+    const ell = unit({ widthMm: 1800, depthMm: 1800, topShape: 'LShape', arm1DepthMm: 600, arm2DepthMm: 600, cornerSide: 'Left' })
+    const walls = room('LShape')
+    expect(problems(walls, [{ ...ell, ...freeSpot(walls, [], ell)! }])).toEqual([])
   })
 })
 

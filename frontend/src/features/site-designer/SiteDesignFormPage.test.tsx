@@ -365,6 +365,63 @@ describe('the shop design editor with units (task F.33)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  // Task F.44: free-standing units find their own spot.
+  const counter = { ...type, id: 2, name: 'Counter', widthMm: 1200, heightMm: 1000, depthMm: 600, baseHeightMm: 900, glassHeightMm: 100, glass: 'Box' } as UnitTypeOption
+  const drawers = { ...counter, id: 3, name: 'Drawer unit', glassHeightMm: 0, drawerCount: 3 } as UnitTypeOption
+  const floorUnit = (xMm: number, yMm: number) => ({ ...newUnit(counter, 'C1', { xMm, yMm }), id: 1, shelfHeights: [] })
+  const startFloor = async (walls: [number, number][], freeUnits: object[] = []) => {
+    api.getSiteDesignOptions.mockResolvedValue({ ...options, unitTypes: [type, counter, drawers] })
+    const shop = design({ walls: walls.map(([lengthMm, cornerDegrees], i) => ({ ...wall(i + 1, 'ABCDEF'[i]!), lengthMm, cornerDegrees })) as never, freeUnits: freeUnits as never })
+    api.getSiteDesign.mockResolvedValue(shop)
+    api.updateSiteDesign.mockResolvedValue(shop)
+    const opened = open()
+    await opened.user.click(await screen.findByRole('tab', { name: 'Units' }))
+    return opened
+  }
+  const checked = () => act(() => new Promise((r) => setTimeout(r, 20))) // the stick-out check has run
+  const sentFloor = async (user: ReturnType<typeof userEvent.setup>) => {
+    await save(user)
+    await waitFor(() => expect(api.updateSiteDesign).toHaveBeenCalled())
+    return (api.updateSiteDesign.mock.lastCall![1].freeUnits as { code: string; xMm: number; yMm: number }[]).map((u) => [u.code, u.xMm, u.yMm])
+  }
+  const square: [number, number][] = [[4000, 90], [4000, 90], [4000, 90], [4000, 90]]
+
+  it('+ Counter finds a free spot in an L-shaped shop, whose middle is on the inner corner, then makes a row', async () => {
+    const { user } = await startFloor([[6000, 90], [3000, 90], [3000, 270], [3000, 90], [3000, 90], [6000, 90]])
+    for (const code of ['C1', 'C2']) {
+      await user.click(await screen.findByRole('button', { name: 'Counter' }))
+      await checked()
+      expect(screen.queryByText(/it would stick out/)).toBeNull()
+      expect(screen.getByRole('button', { name: `Edit ${code}` })).toBeInTheDocument()
+    }
+    const [one, two] = await sentFloor(user)
+    expect([Math.abs(Number(two![1]) - Number(one![1])), two![2]]).toEqual([1200, one![2]]) // sides touch
+  })
+
+  it('+ Counter says there is no room and adds nothing', async () => {
+    const { user } = await startFloor([[1000, 90], [1000, 90], [1000, 90], [1000, 90]])
+    await user.click(await screen.findByRole('button', { name: 'Counter' }))
+    await checked()
+    expect(screen.getByText('No room for a new Counter')).toBeInTheDocument()
+    expect(screen.queryByText(/it would stick out/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit C1' })).toBeNull()
+  })
+
+  it('a copy of a counter against a wall stays in the shop', async () => {
+    const { user } = await startFloor(square, [floorUnit(3400, 2000)])
+    await user.click(await screen.findByRole('button', { name: 'Duplicate C1' }))
+    await checked()
+    expect(await sentFloor(user)).toEqual([['C1', 3400, 2000], ['C2', 2200, 2000]])
+  })
+
+  it('a drawer unit goes behind its counter, or inside the shop when the counter is against the wall', async () => {
+    const { user } = await startFloor(square, [floorUnit(2000, 300)])
+    await user.click(await screen.findByRole('button', { name: 'Drawer unit' }))
+    await checked()
+    const [, drawer] = await sentFloor(user)
+    expect(Number(drawer![2])).toBeGreaterThan(300)
+  })
+
   it('widening a unit moves the rest of its row along instead of being refused', async () => {
     const { user } = await start(row(), 'Units')
     await user.click(await screen.findByRole('button', { name: 'Edit S1' }))

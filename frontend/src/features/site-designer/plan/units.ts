@@ -174,6 +174,48 @@ export function besideSpots(u: { xMm: number; yMm: number; widthMm: number; dept
   }))
 }
 
+type Place = { xMm: number; yMm: number; rotationDegrees: number }
+
+/**
+ * Task F.44: whether a point is inside the shop. While the walls do not close yet, the room side of every wall counts too
+ * (one wall alone has no inside).
+ */
+export function inShop({ points, closes }: ReturnType<typeof tracePlan>, p: Point): boolean {
+  if (inRoom([...points, points[0]!], p)) return true
+  return !closes && points.slice(1).every((b, i) => {
+    const [a, out] = [points[i]!, outward(points[i]!, b)]
+    return (p.x - a.x) * out.x + (p.y - a.y) * out.y < 0
+  })
+}
+
+/**
+ * Task F.44: where a new free-standing unit fits, inside the shop and clear of walls and other units: the first free one of
+ * `first`, else the free spot nearest to where `unit` is, as turned, else turned 90°. Null = no room. Only shapes are
+ * compared: checking the whole design (stickOuts) at each spot is too slow, and it does not see a unit outside the shop.
+ */
+export function freeSpot(walls: ShapeWall[], free: ShapeFree[], unit: ShapeFree, first: Place[] = []): Place | null {
+  const STEP = 100 // shortcut: may miss a gap with less than 100 mm to spare; use a finer step if that is reported
+  const plan = tracePlan(walls)
+  const { points, bounds, closes } = plan
+  const taken = [
+    ...walls.map((_, i) => [points[i]!, points[i + 1]!]),
+    ...walls.flatMap((w, i) => w.units.filter((u) => heightsOverlap(u, unit)).map((u) => wallUnitCorners(points[i]!, points[i + 1]!, u))),
+    ...free.filter((u) => heightsOverlap(u, unit)).flatMap(freeUnitParts),
+  ]
+  const middle = (s: Point[]) => ({ x: s.reduce((t, p) => t + p.x, 0) / s.length, y: s.reduce((t, p) => t + p.y, 0) / s.length })
+  const fits = (at: Place) => freeUnitParts({ ...unit, ...at }).every((part) => inShop(plan, middle(part)) && !taken.some((t) => shapesOverlap(part, t)))
+  const pad = closes ? 0 : unit.widthMm + unit.depthMm
+  const steps = (at: number, min: number, max: number) => {
+    const from = at + Math.ceil((min - pad - at) / STEP) * STEP
+    return Array.from({ length: Math.max(0, Math.floor((max + pad - from) / STEP) + 1) }, (_, k) => from + k * STEP)
+  }
+  const far = (p: { xMm: number; yMm: number }) => Math.hypot(p.xMm - unit.xMm, p.yMm - unit.yMm)
+  const ys = steps(unit.yMm, bounds.minY, bounds.maxY)
+  const grid = steps(unit.xMm, bounds.minX, bounds.maxX).flatMap((xMm) => ys.map((yMm) => ({ xMm, yMm }))).sort((p, q) => far(p) - far(q))
+  const turned = (rotationDegrees: number) => grid.map((p) => ({ ...p, rotationDegrees }))
+  return first.find(fits) ?? turned(unit.rotationDegrees).find(fits) ?? turned(turn(unit.rotationDegrees, 90)).find(fits) ?? null
+}
+
 /**
  * Task D.22: Copy units from another wall keeps each unit's From left; units past this wall's end, over one of its openings
  * or inside a corner's clearance (`clearance(u)` = mm to keep free at the start and end) are left out.

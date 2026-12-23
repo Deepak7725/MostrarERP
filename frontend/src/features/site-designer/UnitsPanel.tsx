@@ -6,12 +6,12 @@ import { Button, Checkbox, Dialog, Field, Input, NumberInput, Select, useToast, 
 import { mm, tracePlan } from './plan/plan'
 import { LengthField, LengthInput, ShelfField } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
-import { behind, codeLetter, copyOnto, cornerClearance, fillWall, fillWithTowers, freeStretches, freeTypes, isCounter, isDrawerUnit, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, wallTypes, type UnitBefore } from './plan/units'
+import { behind, besideSpots, codeLetter, copyOnto, cornerClearance, fillWall, fillWithTowers, freeSpot, freeStretches, freeTypes, isCounter, isDrawerUnit, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, wallTypes, type UnitBefore } from './plan/units'
 import { shapeChoices, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
 import { hasOutline, isWallType, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE, railHeights } from './scene/geometry'
 import { evenRows, FIRST_ROW_MM, MAX_ROWS, ROW_GAP_MM } from './props/props'
-import { fromValues, unitFromValues, type Library, type SceneShop } from './scene/look'
+import { fromValues, unitFromValues, type Library, type SceneShop, type SceneUnit } from './scene/look'
 import { copyUnit, duplicateUnit } from './duplicateUnit'
 import { removeUnit } from './removeUnit'
 import { wallNow } from './unitByCode'
@@ -61,13 +61,27 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
 
   const usedCodes = () => [...form.getValues('walls').flatMap((w) => w.units.map((u) => u.code)), ...form.getValues('freeUnits').map((u) => u.code)]
   const addFree = (type: UnitTypeOption) => {
-    // Task E.6: a drawer unit goes flush behind the last counter, facing the staff side; anything else starts in the middle
-    // of the room's outline. Drag it into place.
-    const counter = isDrawerUnit(type) ? [...freeValues].reverse().find((u) => isCounter(unitTypes.find((t) => t.id === Number(u.unitTypeId)))) : undefined
-    const xs = walls.length ? centreOf(walls) : { x: 2000, y: 2000 }
-    const place = counter ? behind(numeric(counter), type.depthMm) : { xMm: xs.x, yMm: xs.y }
-    free.append(newUnit(type, nextCode(codeLetter(type.name), usedCodes()), place))
-    setTimeout(() => onPick({ wall: -1, index: freeValues.length })) // once it is in the design; the 3D buttons then act on it, not on the unit chosen before
+    // Task E.6: a drawer unit goes flush behind the last counter, facing the staff side. Task F.44: anything else goes beside
+    // the last one of its type, so tapping again makes a row; else to the free spot nearest the middle of the shop.
+    const now = form.getValues()
+    const typeOf = (u: { unitTypeId?: unknown }) => unitTypes.find((t) => t.id === Number(u.unitTypeId))
+    const last = (is: (t: UnitTypeOption | undefined) => boolean) => now.freeUnits.findLast((u) => is(typeOf(u)))
+    const counter = isDrawerUnit(type) ? last(isCounter) : undefined
+    const same = counter ? undefined : last((t) => t?.id === type.id)
+    const back = counter && behind(numeric(counter), type.depthMm)
+    const middle = centreOf(now.walls)
+    const unit = newUnit(type, nextCode(codeLetter(type.name), usedCodes()), back ?? { xMm: middle.x, yMm: middle.y })
+    const beside = same ? besideSpots(numeric(same)).slice(0, 2).map((p) => ({ ...p, rotationDegrees: numeric(same).rotationDegrees })) : []
+    const shape = (u: SceneUnit) => ({ ...u, glass: typeOf(u)?.glass })
+    const shop = fromValues({ ...now, freeUnits: [...now.freeUnits, unit] })
+    const units = shop.freeUnits.map(shape)
+    const spot = freeSpot(shop.walls, units.slice(0, -1), units.at(-1)!, back ? [back] : beside)
+    if (!spot) {
+      toast({ tone: 'info', title: `No room for a new ${type.name}`, description: 'Move or remove a unit, then try again.' })
+      return
+    }
+    free.append({ ...unit, ...spot })
+    setTimeout(() => onPick({ wall: -1, index: now.freeUnits.length })) // once it is in the design; the 3D buttons then act on it, not on the unit chosen before
   }
 
   const all = [...walls.flatMap((w) => w.units ?? []), ...freeValues]

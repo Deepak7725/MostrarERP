@@ -159,10 +159,10 @@ Click the **Units** tab. Every wall has its own row of buttons.
 
 Counters stand on the floor, so they are under **Free-standing** at the bottom of the Units tab. Their place is given by **X** (from the left wall) and **Y** (from the back wall), in mm, and **Angle** (90 = turned to run down the length of the shop).
 
-**Step 19.** Click **Counter**. A counter appears in the middle of the shop. Type:
+**Step 19.** Click **Counter**. A counter appears at the free spot nearest the middle of the shop. Type:
 - **X (mm)**: `1850`, **Y (mm)**: `2000`, **Angle (°)**: `90`
 
-**Step 20.** Click **Counter** again for the next one, and type the same **X** with **Y** 2,000 more each time: `4000`, `6000`, `8000`, `10000`, `12000`, `14000`, `16000`. That is the **left row: 8 counters**.
+**Step 20.** Click **Counter** again for the next one (it appears beside the last one), and type the same **X** with **Y** 2,000 more each time: `4000`, `6000`, `8000`, `10000`, `12000`, `14000`, `16000`. That is the **left row: 8 counters**.
 
 **Step 21.** Make the **right row** the same way, with **X** `6750` and the same eight **Y** numbers. That is 16 counters in all, with a wide walkway in the middle for customers.
 
