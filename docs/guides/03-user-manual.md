@@ -1623,10 +1623,11 @@ You can also move props, trays and bases straight in the editor's **3D** view (t
 
 **Moving, turning, copying and removing a unit in 3D**
 
-1. **Tap the unit** (a counter, showcase or niche; tap its cabinet, not a prop). A **yellow box** shows round it, with its name and buttons at the top left.
+1. **Tap the unit** (a counter, showcase or niche; tap its cabinet, not a prop). A **yellow box** shows round it, with its name and buttons at the top left (on a phone: under the picture).
 2. **Drag it.** A counter slides over the floor and stops at other units and at the walls. A wall unit slides along its wall and is pulled to the wall's end, a door or the next unit when it comes close. Everything in the unit goes with it.
-3. **Turn** (counters only): the two round arrows turn it 15° at a time. When there is no room, a message says so.
-4. **Duplicate** puts a copy beside it, already chosen, so you can drag it to its place. **Remove** takes the unit away.
+3. **Up** and **Down** (every unit on a wall): see below.
+4. **Turn** (counters only): the two round arrows turn it 15° at a time. When there is no room, a message says so.
+5. **Duplicate** puts a copy beside it, already chosen, so you can drag it to its place. **Remove** takes the unit away.
 
 - Each move, turn, copy or removal shows a message with **Undo**.
 - **Two fingers always zoom.** If you started to drag and put a second finger down, what you moved goes back.
@@ -1636,11 +1637,43 @@ You can also move props, trays and bases straight in the editor's **3D** view (t
 
 ![A counter chosen in 3D, with its buttons](images/design-3d-unit-chosen.jpg)
 
-![The same on a phone](images/design-3d-unit-chosen-phone.jpg)
+![A wall unit on a phone: the buttons are under the picture, Up and Down on the left](images/design-3d-unit-chosen-phone.jpg)
+
+**Raising and lowering a unit on the wall**
+
+1. Tap the unit's cabinet in the **3D** view.
+2. Tap **Up** or **Down**: 10 mm a tap. **Hold** the button to keep moving; it goes faster after a moment. Then tap to set the exact height.
+3. Read the height on the bar: *900 mm from floor* (in mm, cm or inch, as you chose).
+
+- It works for every unit on a wall: showcase, Dikko board, niche case, hexagon and the others. Counters and islands stand on the floor, so they have no Up and Down.
+- A unit that stands on the floor becomes **On the wall** when you raise it, and **From floor** is filled in for you. Go **Down** to 0 and it stands on the floor again.
+- It stops at the floor, at the top of the wall, and right against another unit or an opening.
+- Everything in the unit goes with it. A **pillar** beside it stays on the floor, in 3D, on the elevation and on the printed sheets.
+- One long hold is **one Undo**.
+
+![A Dikko board raised with Up; its height shows on the bar](images/design-3d-unit-up.jpg)
+
+**Moving a base, trays or props to another shelf**
+
+1. Tap the base, tray or prop in the **3D** view.
+2. Tap **Up** or **Down**. It goes to the next deck or shelf where it fits. It stays chosen, so you can tap again.
+
+- A **base** takes everything on it: sub-bases, props and trays. A sub-base has no Up and Down; tap the base under it.
+- With **One prop** only the tapped prop goes. With **Whole row** the row goes.
+- **Trays** go as a group.
+- On a **Dikko board** props go from one hanging row to the next.
+- Props already on that shelf stay. The moved ones take a free place beside them.
+- A shelf that is too low or full is passed over, and the message says so: *It is too tall for Shelf 1.* or *Shelf 1 has no room.* When no shelf fits, nothing changes and the message says why.
+- **Undo** in the message puts it back.
+- Counts and prices never change.
+
+![Base 1 moved from the deck to Shelf 1 with everything on it](images/design-3d-base-up.jpg)
+
+![One prop of a Dikko row moved up to Row 2; the other two stay](images/design-3d-prop-up.jpg)
 
 **Removing a prop, trays or a base in 3D**
 
-- **Tap a prop** (tap, do not slide). It gets a yellow outline, and its name with a **Remove** button shows at the top left of the picture. Its unit is chosen as well, as before.
+- **Tap a prop** (tap, do not slide). It gets a yellow outline, and its name with a **Remove** button shows at the top left of the picture (on a phone: under it, as a bin). Its unit is chosen as well, as before.
 - With **One prop**, Remove takes just that prop; the others stay where they stand. With **Whole row**, the button says *Remove row (3)* and takes the row.
 - There is no "are you sure" question: the message says *… removed*, and **Undo** puts back just what was removed, even if you changed something else in between. The message stays about 6 seconds.
 - On a tablet or phone a tap just beside a small prop chooses it too.
@@ -1662,14 +1695,14 @@ You can also move props, trays and bases straight in the editor's **3D** view (t
 
 How dragging works:
 
-- **Press on a tray or a prop and slide your finger** (or hold the mouse button and move). It moves 10 mm at a time and stays on its own level (deck, shelf or base top). It never jumps to another level or unit.
+- **Press on a tray or a prop and slide your finger** (or hold the mouse button and move). It moves 10 mm at a time and stays on its own level (deck, shelf or base top). Sliding never takes it to another level or unit; use **Up** and **Down** for another shelf.
 - **On a tablet or phone you need not hit it exactly:** a press just beside a small prop or tray (within about 5 mm of it on the glass) grabs it too. The nearest one wins. With a mouse, point right on it.
 - Press **further away** to turn the camera as before.
 - **Only what you can see is grabbed.** A press on a wall, shelf or cabinet turns the camera, even when a tray, prop or base stands behind it. Glass in front is fine.
 - Each 10 mm step is checked like the arrows. When the next spot would stick out or overlap, it **stops at the last spot that fits** and can still slide the other way along what is in its way.
 - When you let go, one message says *Trays 1 moved*, the prop's name and *moved* for one prop, or the prop's name and *row moved* for the row, with *Stopped at the last spot that fits* when it was blocked. **Undo** puts it back where it was.
 - Props that already overlap can be pulled apart; they just cannot be pushed into something new.
-- To put a prop on **another shelf**, use the **Elevation** view (wall units). Dikko rows and an L counter's two arms do not drag in 3D.
+- To put something on **another shelf**, tap it and use **Up** or **Down** (above), or drag a prop on the **Elevation** view (wall units). Dikko rows and an L counter's two arms do not drag in 3D.
 - Standing trays slide left and right only (they stay against the back).
 - Dragging works in the editor only: not in **Walk**, on the design page or on the customer's link. If two small props sit close together and the wrong one moves, tap **Undo** and press closer to the one you want, zoom in with **+**, or use the arrows on the Props tab.
 

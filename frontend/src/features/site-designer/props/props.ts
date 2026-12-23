@@ -466,7 +466,8 @@ export function addPiece(list: Placement[], levels: Level[], props: PropList, le
     const pieces = piecesOf(list[i]!, levels, sizeOf(props, like.propId))
     return list.map((x, k) => (k === i ? { ...x, quantity: pieces.length + 1, positions: [...pieces, piece] } : x))
   }
-  return [...list, { id: null, ...like, shelf: level.shelf, board: level.board, onBase: level.onBase ?? 0, quantity: 1, positions: [piece] }]
+  const { propId, bodyColourId, metalColourId } = like // never its id: two rows with one id would be saved as one, and props lost
+  return [...list, { id: null, propId, bodyColourId, metalColourId, shelf: level.shelf, board: level.board, onBase: level.onBase ?? 0, quantity: 1, positions: [piece] }]
 }
 
 /** Moves a piece to x (mm from the unit's centre) on a level: along its own level, or onto another one at the front. */

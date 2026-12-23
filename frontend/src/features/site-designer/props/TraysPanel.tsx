@@ -2,7 +2,7 @@ import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'rea
 import { Maximize2, Plus, Trash2 } from 'lucide-react'
 import { Button, Field, MoneyInput, NumberInput, Select } from '../../../shared/ui'
 import { isWallType } from '../scene/geometry'
-import { footprints, freeStretches, inStrip, overlapWarnings, surfaceOf, trayRow } from '../scene/overlaps'
+import { besideTrays, footprints, freeStretches, inStrip, trayGap, trayOnLevel, trayRow } from '../scene/overlaps'
 import { levelKey, placeOf, type Level, type Place } from './props'
 import { PlaceControls } from './PlaceControls'
 import { ItemLine } from './ItemLine'
@@ -61,36 +61,17 @@ export function TraysPanel({ form, path, unitTypes, library, check, lines }: {
     : form.formState.errors.freeUnits?.[Number(path.split('.')[1])])?.trays
   // What already stands on a tray level (deck = s0, shelf n = sn, base n's top = an), leaving out one group of trays.
   const taken = footprints(scene, glass, library.props)
-  const others = (level: Level, but?: number) => taken.filter((f) => f.surface === surfaceOf(level, glass) && f.owner !== `Trays ${(but ?? -1) + 1}`)
-  /** Where a group of trays of this width can start on that level (packed from the left, leaving room beside it), and up to where. */
-  const gapFor = (level: Level, widthMm: number, but?: number): { fromLeftMm: number | null; end?: number } | null => {
-    const boxes = others(level, but)
-    if (!boxes.length) return { fromLeftMm: 0 }
-    const gap = freeStretches(boxes, level.x0, level.x1).find(([a, b]) => b - a >= widthMm)
-    return gap ? { fromLeftMm: Math.round(gap[0] - level.x0), end: gap[1] } : null
-  }
+  const others = (level: Level, but?: number) => besideTrays(taken, level, glass, but)
   const add = (t: TrayType) => {
     // The first level with room for it beside what is there, else the first level (the stick-out check then says why).
     for (const l of levels) {
-      const gap = gapFor(l, t.widthMm)
+      const gap = trayGap(others(l), l, t.widthMm)
       const count = gap ? trayFill(scene, glass, { ...t, shelf: l.shelf, onBase: l.onBase, fromLeftMm: gap.fromLeftMm }, gap.end) : 0
       if (gap && count > 0) return array.append(fresh(t, l, count, gap.fromLeftMm))
       const row = trayFill(scene, glass, { ...t, shelf: l.shelf, onBase: l.onBase, fromLeftMm: 0 }) > 0 ? trayRow(l, others(l), t.widthMm, t.depthMm) : null
       if (row) return array.append(fresh(t, l, row.count, row.fromLeftMm, row.fromFrontMm))
     }
     array.append(fresh(t, levels[0] ?? { shelf: 0 }, 1, null))
-  }
-  /** Task F.26: where group k goes on another level: as it is when that fits, else the first free gap, else a row in front or behind; null = as it is. */
-  const placeOn = (k: number, to: Pick<Level, 'shelf' | 'onBase'>): Pick<TrayValues, 'fromLeftMm' | 'fromFrontMm'> | null => {
-    const t = { ...scene.trays![k]!, shelf: to.shelf, onBase: to.onBase ?? 0 }
-    const level = levelOfTray(levels, t)
-    if (!level || (t.standing && !t.onBase)) return null
-    const moved = { ...scene, trays: scene.trays!.map((x, i) => (i === k ? t : x)) }
-    if (trayFill(scene, glass, t) >= t.count && !overlapWarnings(moved, glass, library.props).some((w) => w.includes(`Trays ${k + 1} `))) return null
-    const gap = gapFor(level, t.widthMm, k)
-    if (gap && trayFill(scene, glass, { ...t, fromLeftMm: gap.fromLeftMm, fromFrontMm: null }, gap.end) >= t.count) return { fromLeftMm: gap.fromLeftMm, fromFrontMm: null }
-    const row = trayRow(level, others(level, k), t.widthMm, t.depthMm, t.count)
-    return row && { fromLeftMm: row.fromLeftMm, fromFrontMm: row.fromFrontMm }
   }
   /** Fill: as many as fit, from where the group starts up to the next thing on the level (a spread group first moves into the first gap). */
   const fill = (k: number) => {
@@ -138,7 +119,7 @@ export function TraysPanel({ form, path, unitTypes, library, check, lines }: {
               levels={trayLevels(scene, glass).map((l) => ({ key: levelKey(l), label: `${l.label}${l.onShelf ? ` (on shelf ${l.onShelf})` : ''}` }))} typeName={typeName}
               fieldErrors={errors?.[k] as FieldErrors | undefined} canStand={isWallType(glass)}
               onFill={() => fill(k)} check={check}
-              onLevel={(to) => { const at = placeOn(k, to); if (at) setPlace(k, at) }}
+              onLevel={(to) => { const at = trayOnLevel(scene, glass, library.props, k, to); if (at) setPlace(k, at) }}
               place={placeOfTrays(k)} onPlace={(to) => setPlace(k, placeTrays(scene, glass, scene.trays![k]!, to))}
               onNudge={(dx, dz) => { // the latest values: a held arrow steps many times before the next render
                 const now = unitFromValues(form.getValues(path))

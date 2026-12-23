@@ -65,6 +65,13 @@
   display: none;
 }
 
+/* Phones: room for the bar of what is chosen in 3D, so the picture above it stays as big as it was (task F.37). */
+@media (max-width: 640px) {
+  .workspace:not(.previewOnly):has([data-under-picture]) {
+    --ws-preview: calc(max(220px, 40dvh) + 6rem);
+  }
+}
+
 /* A full-screen view inside the sticky preview: the preview's layer must rise above the top bar, or the bar hides the
    view's "Exit full screen" button (phones and tablets, 16 Dec 2026). */
 .preview:has([data-full]) {

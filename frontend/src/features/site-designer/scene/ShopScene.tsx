@@ -3,8 +3,12 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Bounds, CameraControls, Edges, Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei'
 import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, FrontSide, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, Path, PerspectiveCamera, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { CopyPlus, Focus, House, RotateCcw, RotateCw, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowDown, ArrowUp, CopyPlus, Focus, House, RotateCcw, RotateCw, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
+import { formatLength, useLengthUnit } from '../../../shared/length/lengthUnit'
+import { hasOtherLevel } from '../props/nextLevel'
+import { itemOf } from '../props/openItem'
+import { Nudge, NUDGE_MM } from '../props/PlaceControls'
 import { lookOf } from '../../design-library/propLook'
 import { floorPattern, tracePlan, type Point } from '../plan/plan'
 import type { UnitTypeOption } from '../siteDesignsApi'
@@ -85,6 +89,7 @@ type GetMaterial = (paint: Paint, back?: boolean) => Material
 
 export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef, drag, unitMoves, wholeRow = false, picked, onPick }: ShopSceneProps) {
   const walking = mode === 'walk'
+  const lengthUnit = useLengthUnit()
   const walk = useWalkInput()
   const [held, setHeld] = useState<GroupHit | null>(null) // what is being dragged now, outlined (task F.22)
   const [tappedHit, setTapped] = useState<(GroupHit & { code: string | null }) | null>(null) // the prop, tray or base tapped, outlined with its Remove button (task F.25)
@@ -150,6 +155,17 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   const wholeUnit = (h: GroupHit | null) => !!h && h.placement === undefined && h.tray === undefined && h.base === undefined
   const chosenUnit = unitMoves && wholeUnit(chosen) && markedAt ? chosen!.unit : null // task F.30: the unit itself was tapped
   const bar = chosen && markedAt && !chosenUnit ? removeBar(chosen, markedAt.unit, pieces, library) : null
+  const glassOf = (u: SceneUnit) => unitTypes.find((t) => t.id === u.unitTypeId)?.glass ?? 'Front'
+  const liftable = !!chosenUnit?.startsWith('walls') && glassOf(markedAt!.unit) !== 'Box' // task F.37: every wall unit type; a counter stands on the floor
+  // Phones: the bar comes under the picture, and may be behind the Save bar until the page scrolls a little.
+  const barRef = useRef<HTMLDivElement>(null)
+  const barFor = bar || chosenUnit ? JSON.stringify([chosen!.unit, itemOf(chosen!)]) : null
+  useEffect(() => { if (barFor) barRef.current?.scrollIntoView({ block: 'nearest' }) }, [barFor])
+  /** Task F.37: the moved thing stays chosen where it is in the lists now, after its Undo too, unless something else was chosen since. */
+  const follow = (to: GroupHit, from: GroupHit) => setTapped((cur) => {
+    const still = cur && cur.unit === from.unit && JSON.stringify(itemOf(cur)) === JSON.stringify(itemOf(from)) && (from.piece === undefined || cur.piece === from.piece)
+    return still ? { ...cur, ...to, piece: to.piece ?? cur.piece } : cur
+  })
   // A tap picks the nearest unit under the finger: a prop piece knows its unit, anything else is inside its unit's group.
   // Task F.25: the prop, tray or base seen there is chosen too. A finger just beside a prop or tray takes that, as when
   // dragging.
@@ -233,26 +249,38 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
           : <CameraControls ref={attach} makeDefault minDistance={0.5} maxDistance={span * 4} maxPolarAngle={Math.PI / 2 - 0.05} dollyToCursor />}
         {snapshotRef && <Snapshotter targetRef={snapshotRef} />}
       </Canvas>
-      {bar && (
-        <div className={styles.chosen} role="group" aria-label="Chosen in 3D">
-          <span className={styles.chosenName}>{bar.name}</span>
-          {bar.buttons.map(({ label, one }) => (
-            <Button key={label} size="sm" variant="secondary" icon={<Trash2 />} onClick={() => { drag!.onRemove(chosen!, one); setTapped(null) }}>{label}</Button>
+      {(bar || (chosenUnit && markedAt && !held)) && (
+        <div ref={barRef} className={styles.chosen} role="group" aria-label="Chosen in 3D" data-under-picture>
+          <span className={styles.chosenHead}>
+            <span className={styles.chosenName}>{bar ? bar.name : [markedAt!.unit.code, markedAt!.unit.name].filter(Boolean).join(' · ')}</span>
+            {liftable ? <span className={styles.chosenHeight}>{markedAt!.unit.fromFloorMm ? `${formatLength(markedAt!.unit.fromFloorMm, lengthUnit)} from floor` : 'On the floor'}</span>
+              : !bar && <span className={styles.chosenHint}>Drag to move</span>}
+          </span>
+          {bar && hasOtherLevel(markedAt!.unit, glassOf(markedAt!.unit), chosen!) && ([1, -1] as const).map((way) => (
+            <Button key={way} variant="secondary" icon={way > 0 ? <ArrowUp /> : <ArrowDown />} aria-label={`Move it ${way > 0 ? 'up' : 'down'} a level`} title={`${way > 0 ? 'Up' : 'Down'} to the next level`}
+              onClick={() => drag!.onLevel(chosen!, way, follow)}><span className={styles.chosenWord}>{way > 0 ? 'Up' : 'Down'}</span></Button>
           ))}
-        </div>
-      )}
-      {chosenUnit && markedAt && !held && (
-        <div className={styles.chosen} role="group" aria-label="Chosen in 3D">
-          <span className={styles.chosenName}>{[markedAt.unit.code, markedAt.unit.name].filter(Boolean).join(' · ')} <span className={styles.chosenHint}>Drag to move</span></span>
-          {chosenUnit.startsWith('free') && (
+          {chosenUnit?.startsWith('free') && (
             <>
               <span className={styles.chosenHint}>Turn</span>
               <Button size="sm" variant="secondary" iconOnly icon={<RotateCcw />} aria-label={`Turn the unit ${TURN_STEP}° left`} title={`Turn ${TURN_STEP}° left`} onClick={() => unitMoves!.turnBy(chosenUnit, -TURN_STEP)} />
               <Button size="sm" variant="secondary" iconOnly icon={<RotateCw />} aria-label={`Turn the unit ${TURN_STEP}° right`} title={`Turn ${TURN_STEP}° right`} onClick={() => unitMoves!.turnBy(chosenUnit, TURN_STEP)} />
             </>
           )}
-          <Button size="sm" variant="secondary" icon={<CopyPlus />} aria-label="Duplicate the unit" onClick={() => { const copy = unitMoves!.duplicate(chosenUnit); if (copy) { setTapped({ ...copy, rotationY: 0 }); onPick?.(copy.unit, null) } }}><span className={styles.chosenWord}>Duplicate</span></Button>
-          <Button size="sm" variant="secondary" icon={<Trash2 />} aria-label="Remove the unit" onClick={() => { setTapped(null); unitMoves!.remove(chosenUnit) }}><span className={styles.chosenWord}>Remove</span></Button>
+          {liftable && ([1, -1] as const).map((way) => (
+            <Nudge key={way} label={`Move the unit ${way > 0 ? 'up' : 'down'}`} icon={way > 0 ? <ArrowUp /> : <ArrowDown />}
+              onStart={() => unitMoves!.liftStart(chosenUnit!)} step={() => unitMoves!.lift(chosenUnit!, way * NUDGE_MM)} onEnd={unitMoves!.liftEnd}><span className={styles.chosenWord}>{way > 0 ? 'Up' : 'Down'}</span></Nudge>
+          ))}
+          {/* Well away from Up and Down, so a hurried finger never removes. */}
+          <span className={styles.chosenEnd}>
+            {bar?.buttons.map(({ label, one }) => (
+              <Button key={label} size="sm" variant="secondary" icon={<Trash2 />} aria-label={label} title={label} onClick={() => { drag!.onRemove(chosen!, one); setTapped(null) }}><span><span className={styles.chosenWord}>Remove </span>{label.replace(/^Remove ?/, '')}</span></Button>
+            ))}
+            {chosenUnit && <>
+              <Button size="sm" variant="secondary" icon={<CopyPlus />} aria-label="Duplicate the unit" title="Duplicate the unit" onClick={() => { const copy = unitMoves!.duplicate(chosenUnit); if (copy) { setTapped({ ...copy, rotationY: 0 }); onPick?.(copy.unit, null) } }}><span className={styles.chosenWord}>Duplicate</span></Button>
+              <Button size="sm" variant="secondary" icon={<Trash2 />} aria-label="Remove the unit" title="Remove the unit" onClick={() => { setTapped(null); unitMoves!.remove(chosenUnit) }}><span className={styles.chosenWord}>Remove</span></Button>
+            </>}
+          </span>
         </div>
       )}
       {walking ? <WalkPad inputRef={walk.inputRef} /> : <div className={styles.controls}>

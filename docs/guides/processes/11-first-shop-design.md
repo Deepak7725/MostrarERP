@@ -198,7 +198,7 @@ Click the **Props** tab. At the top, the **Unit** box chooses which unit you are
 
 Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Price**. Leave them as they are for now.
 
-**Step 27.** Do the same for **C4, C6, C8, C10, C12, C14, C16**. A base top can also hold trays: add a tray group and set its **On** to **Base 1** (it lies flat and must fit on the top). Then tap **Place: Centre** to put the trays in the middle of the base, or use the **Move** arrows (10 mm a tap, hold to keep moving) to nudge them. You can also drag the trays in the **3D** view: press on one and slide; the whole group follows on the base top and stops where it still fits. Tap **Undo** in the message if it went too far.
+**Step 27.** Do the same for **C4, C6, C8, C10, C12, C14, C16**. A base top can also hold trays: add a tray group and set its **On** to **Base 1** (it lies flat and must fit on the top). Then tap **Place: Centre** to put the trays in the middle of the base, or use the **Move** arrows (10 mm a tap, hold to keep moving) to nudge them. You can also drag the trays in the **3D** view: press on one and slide; the whole group follows on the base top and stops where it still fits. Tap **Undo** in the message if it went too far. In a showcase, tap the trays, a prop or a base and use **Up** or **Down** to put it on the next shelf.
 
 ### Fill the showcases too
 

@@ -10,9 +10,11 @@ import { dragTo, type DragState, type GroupDrag, type GroupHit } from '../scene/
 import type { SiteDesignValues, UnitValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { unitByCode } from '../unitByCode'
+import { nextLevel, roomFor } from './nextLevel'
 import { addPiece, levelKey, levelsOf, piecesOf, removePiece, propName, shiftPieces, type PiecePosition } from './props'
 
 type Check = (opts?: { quiet?: boolean }) => boolean
+const onTray = (t: Pick<SceneTray, 'shelf' | 'onBase' | 'trayTypeId'>) => [t.shelf, t.onBase || 0, t.trayTypeId ?? null].join()
 
 /**
  * Task F.15 (owner, 21 Dec 2026): dragging a tray group or a prop group in the editor's 3D view. Each 10 mm step goes through
@@ -189,25 +191,127 @@ export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     toast({ tone: 'info', title: `${gone.name} removed`, description: gone.description, action: { label: 'Undo', onClick: undo } })
   }
 
+  /** Task F.37: puts just the thing that changed level back where it was, whatever else changed since; null = it, or its old place, is not there now. */
+  const levelBack = (hit: GroupHit, to: GroupHit, before: Things, after: Things, unit: GroupHit['unit']): { next: Partial<Things>; hit: GroupHit } | null => {
+    const now = thingsOf({ ...hit, unit })
+    const u = read({ ...hit, unit })
+    if (!now || !u) return null
+    const stood = hit.base !== undefined ? { ...before.bases[hit.base]!, board: 0 } : hit.tray !== undefined ? { ...before.trays[hit.tray]!, board: 0 } : before.placements[hit.placement!]!
+    if (!stood.onBase && (stood.shelf || stood.board) && !levelsOf(u.unit, u.glass).some((l) => levelKey(l) === levelKey({ ...stood, shelf: stood.shelf ?? 0, onBase: 0 }))) return null // that shelf is gone
+    if (JSON.stringify(now) === JSON.stringify(after)) return { next: before, hit } // nothing else changed: exactly as it was
+    // A save gives it an id and its rate, and the fields come back in another order.
+    const bare = (x: object) => JSON.stringify(Object.entries({ ...x, shelf: (x as { shelf?: number }).shelf ?? 0, id: null, rate: null }).filter(([, v]) => v != null).sort(([a], [b]) => (a < b ? -1 : 1)))
+    const same = (list: object[], was: object, k: number) => (list[k] && bare(list[k]) === bare(was) ? k : list.findIndex((x) => bare(x) === bare(was)))
+    const put = <T,>(list: T[], k: number, x: T) => list.map((y, i) => (i === k ? x : y))
+    const sameBases = JSON.stringify(now.bases.map(bare)) === JSON.stringify(before.bases.map(bare))
+    if (hit.base !== undefined) {
+      const k = same(now.bases, after.bases[hit.base]!, hit.base)
+      if (k < 0) return null
+      const { shelf, fromLeftMm } = before.bases[hit.base]!
+      const scene = u.unit.bases ?? []
+      return { next: { bases: put(now.bases, k, { ...now.bases[k]!, shelf, fromLeftMm }), placements: propsAfterMove(u.unit, u.glass, scene, put(scene, k, { ...scene[k]!, shelf, fromLeftMm }), now.placements) }, hit: { ...hit, base: k } }
+    }
+    if (hit.tray !== undefined) {
+      const k = same(now.trays, after.trays[hit.tray]!, hit.tray)
+      const was = before.trays[hit.tray]!
+      const { shelf, onBase, fromLeftMm, fromFrontMm } = was
+      return k < 0 || (was.onBase && !sameBases) ? null : { next: { trays: put(now.trays, k, { ...now.trays[k]!, shelf, onBase, fromLeftMm, fromFrontMm }) }, hit: { ...hit, tray: k } }
+    }
+    const was = before.placements[hit.placement!]!
+    const levels = levelsOf(u.unit, u.glass)
+    const old = levels.find((l) => levelKey(l) === levelKey(was))
+    const prop = props.find((x) => x.id === was.propId)
+    if (!old || !prop || (was.onBase && !sameBases)) return null
+    const clear = (placements: Things['placements'], pieces: PiecePosition[]) => roomFor({ ...u.unit, placements }, u.glass, props, old, prop).free(pieces)
+    if (after.placements.length === before.placements.length && after.placements[to.placement!]!.quantity === was.quantity && to.placement === hit.placement) {
+      const k = same(now.placements, after.placements[to.placement!]!, to.placement!) // the row, or the only one of it
+      return k < 0 || !clear(now.placements.filter((_, i) => i !== k), piecesOf(was, levels, prop)) ? null : { next: { placements: put(now.placements, k, { ...was, id: now.placements[k]!.id }) }, hit: { ...hit, placement: k } }
+    }
+    const [from, spot] = [piecesOf(was, levelsOf({ ...u.unit, bases: before.bases }, u.glass), prop)[hit.piece!], after.placements[to.placement!]!]
+    const at = spot.positions?.[to.piece!]
+    const k = now.placements.findIndex((p) => levelKey(p) === levelKey(spot) && p.propId === spot.propId && p.bodyColourId === spot.bodyColourId && p.metalColourId === spot.metalColourId)
+    const piece = k < 0 ? -1 : piecesOf(now.placements[k]!, levels, prop).findIndex((q) => q.x === at?.x && q.z === at.z)
+    if (piece < 0 || !from) return null
+    const left = removePiece(now.placements, levels, props, { placement: k, piece })
+    if (!clear(left, [from])) return null
+    const placements = addPiece(left, levels, props, old, from, was)
+    const placement = placements.findIndex((p, i) => p !== left[i])
+    return { next: { placements }, hit: { ...hit, placement, piece: placements[placement]!.quantity - 1 } }
+  }
+
+  /** Task F.37: the tapped thing one level up or down, past levels it does not fit on; a message with Undo, or why it stayed. */
+  const toLevel = (hit: GroupHit, way: 1 | -1, follow: (to: GroupHit, from: GroupHit) => void) => {
+    if (!check()) return
+    const u = read(hit)
+    const before = thingsOf(hit)
+    const move = u && before && nextLevel(u.unit, u.glass, props, hit, way)
+    if (!move) return
+    const pl = hit.placement !== undefined ? before.placements[hit.placement] : undefined
+    const name = hit.base !== undefined ? baseName(before.bases, hit.base) : hit.tray !== undefined ? `Trays ${hit.tray + 1}` : `${propName(props.find((x) => x.id === pl?.propId))}${hit.piece === undefined ? ' row' : ''}`
+    if ('why' in move) return toast({ tone: 'error', title: `${name} not moved`, description: move.why })
+    // Only where they stand is taken over: a box left blank in the form stays blank.
+    putThings(hit, {
+      bases: move.bases && before.bases.map((b, i) => ({ ...b, shelf: move.bases![i]!.shelf ?? 0, fromLeftMm: move.bases![i]!.fromLeftMm ?? null })),
+      trays: move.trays && before.trays.map((t, i) => (i === hit.tray ? { ...t, shelf: move.level.shelf, onBase: 0, fromLeftMm: move.trays![i]!.fromLeftMm ?? null, fromFrontMm: move.trays![i]!.fromFrontMm ?? null } : t)),
+      placements: move.placements,
+    })
+    if (!check()) return
+    follow(move.hit, hit)
+    const after = thingsOf(hit)!
+    const { code } = form.getValues(hit.unit)
+    const loaded = hit.base !== undefined && [...before.bases, ...before.trays, ...before.placements].some((x) => Number(x.onBase) === hit.base! + 1)
+    const undo = () => {
+      const unit = unitByCode(form, hit.unit, code)
+      const back = unit && levelBack(hit, move.hit, before, after, unit)
+      if (!back) return toast({ tone: 'error', title: `${name} not put back`, description: 'It, or its old place, has changed since.' })
+      putThings({ ...hit, unit }, back.next)
+      if (check()) follow({ ...back.hit, unit }, { ...move.hit, unit })
+    }
+    toast({
+      tone: 'info', title: `${name} moved to ${move.level.shelf ? move.level.label : 'the deck'}`,
+      description: [loaded && 'With everything on it.', move.passed].filter(Boolean).join(' ') || undefined, action: { label: 'Undo', onClick: undo },
+    })
+  }
+
   return {
     onRemove: remove,
+    onLevel: toLevel,
     canDrag: (hit) => (hit.base !== undefined ? !!baseOf(hit) : hit.tray !== undefined ? !!trayOf(hit) : !!propsOf(hit)),
     onStart: (hit) => {
       check({ quiet: true }) // the values as they are now are the last good ones
       const { code } = form.getValues(hit.unit)
       const later = (undo: (h: GroupHit) => void) => () => { const unit = unitByCode(form, hit.unit, code); if (unit) undo({ ...hit, unit }) } // task F.32
+      // Task F.37: on another level, or with one more or less, since: its old place does not fit it any more.
+      const changed = (name: string) => toast({ tone: 'error', title: `${name} not put back`, description: 'It has changed since.' })
       if (hit.base !== undefined) {
         const { bases, base } = baseOf(hit)!
-        const undo = later((h) => { const now = baseOf(h); if (now) setBase(h, now, base.fromLeftMm ?? null) }) // props added since stay
-        run.current = { hit, name: baseName(bases, hit.base), undo, state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
+        const name = baseName(bases, hit.base)
+        const undo = later((h) => { // props added since stay
+          const now = baseOf(h)
+          if (!now || shelfOf(now.bases, h.base!) !== shelfOf(bases, hit.base!) || now.base.onBase !== base.onBase) return changed(name)
+          setBase(h, now, base.fromLeftMm ?? null)
+        })
+        run.current = { hit, name, undo, state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
       } else if (hit.tray !== undefined) {
         const t = trayOf(hit)!.t
         const before = { fromLeftMm: t.fromLeftMm ?? null, fromFrontMm: t.fromFrontMm ?? null }
-        run.current = { hit, name: `Trays ${hit.tray + 1}`, undo: later((h) => { if (trayOf(h)) setTray(h, before) }), state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
+        const name = `Trays ${hit.tray + 1}`
+        const undo = later((h) => {
+          const now = trayOf(h)?.t
+          if (!now || onTray(now) !== onTray(t)) return changed(name)
+          setTray(h, before)
+        })
+        run.current = { hit, name, undo, state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
       } else {
         const { pl, prop } = propsOf(hit)!
         const before = pl.positions ? structuredClone(pl.positions) : null
-        run.current = { hit, name: hit.piece === undefined ? `${propName(prop)} row` : propName(prop), undo: later((h) => { if (propsOf(h)) setPieces(h, before) }), state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
+        const name = hit.piece === undefined ? `${propName(prop)} row` : propName(prop)
+        const undo = later((h) => {
+          const now = propsOf(h)?.pl
+          if (!now || now.propId !== pl.propId || levelKey(now) !== levelKey(pl) || now.quantity !== pl.quantity) return changed(name)
+          setPieces(h, before)
+        })
+        run.current = { hit, name, undo, state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
       }
     },
     onMove: (dx, dz) => {

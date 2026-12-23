@@ -1,6 +1,7 @@
 /* The 3D view (task D.4): fills its box; the buttons float bottom right. */
 
 .scene {
+  container-type: inline-size;
   position: relative;
   width: 100%;
   height: 100%;
@@ -27,12 +28,39 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-  max-width: calc(100% - 2 * var(--space-3));
+  max-width: min(31rem, 100% - 2 * var(--space-3));
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
+  user-select: none; /* a held arrow never marks text on a tablet (task F.37) */
+  -webkit-touch-callout: none;
+}
+
+/* Name and height on their own line (task F.37): however they change, Up and Down stay side by side under the finger. */
+.chosenHead {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.chosenHeight {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chosenEnd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-5);
 }
 
 .chosenName {
@@ -49,13 +77,45 @@
   font-size: var(--text-xs);
 }
 
-/* Phones: one short row of icons, so the bar does not cover the unit. */
+/* Beside the boxes on a tablet or small laptop: Duplicate and Remove as icons, so the bar stays two lines. */
+@container (max-width: 540px) {
+  .chosenEnd .chosenWord {
+    display: none;
+  }
+}
+
+/* Phones: the bar has its own strip under the picture, which keeps its size (Workspace makes room), so it covers nothing. */
 @media (max-width: 640px) {
-  .chosen {
-    gap: var(--space-2);
+  .scene {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   }
 
-  .chosenHint,
+  .scene > :first-child,
+  .controls {
+    grid-area: 1 / 1;
+  }
+
+  .controls {
+    position: relative;
+    inset: auto;
+    place-self: end;
+    margin: var(--space-3);
+  }
+
+  .chosen {
+    position: static;
+    grid-area: 2 / 1;
+    max-width: none;
+    gap: var(--space-2);
+    scroll-margin-bottom: 8rem; /* clear of the Save bar */
+    box-shadow: none;
+  }
+
+  .chosenEnd {
+    padding-inline-start: 0;
+  }
+
   .chosenWord {
     display: none;
   }

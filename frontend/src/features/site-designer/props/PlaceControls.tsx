@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react'
 import { Button, ChoiceChips, Field } from '../../../shared/ui'
 import { PLACES, type Place } from './props'
@@ -47,19 +47,35 @@ export function PlaceControls({ place, onPlace, onNudge, check, frontBack, name 
   )
 }
 
-/** One arrow: a step on press, then again every 80 ms while held (until let go or refused). Keyboard: one step per Enter or Space. */
-function Nudge({ label, icon, step }: { label: string; icon: ReactNode; step: () => boolean }) {
+/**
+ * One arrow: a step on press, then again every 80 ms while held (until let go or refused). Keyboard: one step per Enter or Space.
+ * Task F.37: `onStart` and `onEnd` come once round the whole press, however many steps it made, so a hold is one Undo.
+ */
+export function Nudge({ label, icon, step, onStart, onEnd, children }: { label: string; icon: ReactNode; step: () => boolean; onStart?: () => void; onEnd?: () => void; children?: ReactNode }) {
   const timer = useRef(0)
-  const stop = () => window.clearTimeout(timer.current)
-  useEffect(() => stop, [])
+  const holding = useRef(false)
+  const begin = () => {
+    holding.current = true
+    onStart?.()
+  }
+  const stop = () => {
+    window.clearTimeout(timer.current)
+    if (!holding.current) return
+    holding.current = false
+    onEnd?.()
+  }
+  const gone = useEffectEvent(stop) // the bar closed under the finger
+  useEffect(() => () => gone(), [])
   const run = (wait: number) => {
     if (step()) timer.current = window.setTimeout(() => run(REPEAT_MS), wait)
+    else stop()
   }
   return (
-    <Button variant="secondary" iconOnly icon={icon} aria-label={label} // md: big enough for a finger on a tablet
-      onPointerDown={(e) => { if (e.button === 0) { stop(); run(FIRST_REPEAT_MS) } }}
+    <Button variant="secondary" iconOnly={!children} icon={icon} aria-label={label} title={children ? label : undefined} // md: big enough for a finger on a tablet
+      onPointerDown={(e) => { if (e.button === 0) { stop(); begin(); run(FIRST_REPEAT_MS) } }}
       onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
-      onClick={(e) => { if (e.detail === 0) step() }} // keyboard only: a pointer press already stepped
-      onContextMenu={(e) => e.preventDefault()} />
+      onKeyDown={(e) => { if (onEnd && e.repeat) e.preventDefault() }} // a held Enter would be one message a step
+      onClick={(e) => { if (e.detail === 0) { begin(); step(); stop() } }} // keyboard only: a pointer press already stepped
+      onContextMenu={(e) => e.preventDefault()}>{children}</Button>
   )
 }

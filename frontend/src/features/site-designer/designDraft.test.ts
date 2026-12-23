@@ -59,4 +59,9 @@ describe('withKnownIds', () => {
     expect(withKnownIds(input as unknown as ShopDesignInput, saved)).toEqual(design([{ id: null, openings: [{ id: null }], units: [unit(null, [null])] }], [unit(null, [null])]))
     expect(withKnownIds(input as unknown as ShopDesignInput, null).walls[0]!.id).toBeNull()
   })
+
+  it('sends a second row with the same id as new, so a save never writes one over the other (review of F.37)', () => {
+    const input = design([{ id: 1, openings: [], units: [unit(10, [20, 20])] }], [])
+    expect(withKnownIds(input as unknown as ShopDesignInput, saved).walls[0]!.units[0]!.trays!.map((t) => t.id)).toEqual([20, null])
+  })
 })

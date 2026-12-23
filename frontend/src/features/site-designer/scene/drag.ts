@@ -28,6 +28,11 @@ export interface GroupDrag {
    * (`one`: just one of them), or a base with everything on it.
    */
   onRemove: (hit: GroupHit, one?: boolean) => void
+  /**
+   * Task F.37: one level up (1) or down (-1), to the next deck or shelf that fits, with Undo. `follow` is told where the thing is in
+   * the lists afterwards, after its Undo too: a prop that leaves its row is another line.
+   */
+  onLevel: (hit: GroupHit, way: 1 | -1, follow: (to: GroupHit, from: GroupHit) => void) => void
 }
 
 export const STEP_MM = 10

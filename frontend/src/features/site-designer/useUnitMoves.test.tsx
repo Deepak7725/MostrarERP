@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SiteDesignValues } from './siteDesignSchema'
 import type { UnitTypeOption } from './siteDesignsApi'
+import { useNoStickOut } from './stickOut'
 import { useUnitMoves } from './useUnitMoves'
 
 const toast = vi.fn()
@@ -96,5 +97,95 @@ describe('moving units in 3D (task F.30)', () => {
     expect(get().freeUnits).toHaveLength(2)
     undo()
     expect(get().freeUnits[0]!.code).toBe('C1')
+  })
+})
+
+describe('up and down a wall (task F.37)', () => {
+  beforeEach(() => toast.mockClear())
+  const setup = (units: object[], heightMm = 3000) => {
+    const { result } = renderHook(() => {
+      const form = useForm<SiteDesignValues>({ defaultValues: { ...values(), walls: [{ ...wall(5000, units), heightMm }, wall(4000), wall(5000), wall(4000)] } as unknown as SiteDesignValues })
+      const types = [{ id: 1, glass: 'Front', name: 'Showcase' }] as UnitTypeOption[]
+      const { check } = useNoStickOut(form, types, [])
+      return { form, moves: useUnitMoves(form, types, [], check).in3d }
+    })
+    const at = () => { const { onWall, fromFloorMm } = result.current.form.getValues('walls.0.units.0'); return [onWall, fromFloorMm] }
+    /** One press that makes up to `steps` steps, as the arrow does: it ends when refused. */
+    const hold = (by: number, steps = 1) => act(() => {
+      const m = result.current.moves
+      m.liftStart('walls.0.units.0')
+      for (let n = 0; n < steps && m.lift('walls.0.units.0', by); n++) { /* held */ }
+      m.liftEnd()
+    })
+    return { form: () => result.current.form, moves: () => result.current.moves, at, hold, undo: (call: number) => act(() => toast.mock.calls[call]![0].action.onClick()) }
+  }
+
+  it('leaves the floor, and stands on it again at 0', () => {
+    const { at, hold } = setup([unit('S1', { fromFloorMm: 900 })]) // an old number its box still keeps
+    hold(10)
+    expect(at()).toEqual([true, 10])
+    hold(-10, 5)
+    expect(at()).toEqual([false, null])
+    expect(toast.mock.lastCall![0].title).toBe('S1 stands on the floor')
+    hold(-10)
+    expect(toast.mock.lastCall![0]).toMatchObject({ title: 'S1 not moved', description: 'It stands on the floor.' })
+  })
+
+  it('stops exactly at the wall top; one hold is one Undo; an older drag Undo leaves the height', () => {
+    const { form, moves, at, hold, undo } = setup([unit('S1', {})], 2743)
+    act(() => { moves().start('walls.0.units.0'); moves().moveBy('walls.0.units.0', 500, 0); moves().end('walls.0.units.0') })
+    hold(10, 1000)
+    expect(at()).toEqual([true, 1743])
+    expect(toast).toHaveBeenCalledTimes(2)
+    undo(0)
+    expect(form().getValues('walls.0.units.0.fromLeftMm')).toBe(0)
+    expect(at()).toEqual([true, 1743])
+    undo(1)
+    expect(at()).toEqual([false, null])
+  })
+
+  it('never goes higher when it is above the wall already, but comes down', () => {
+    const { at, hold } = setup([unit('S1', { onWall: true, fromFloorMm: 2500 })])
+    hold(10)
+    expect(at()).toEqual([true, 2500])
+    hold(-10)
+    expect(at()).toEqual([true, 2490])
+  })
+
+  it('stops right against the unit above and below it, whatever the sizes', () => {
+    const { at, hold } = setup([unit('S1', { onWall: true, fromFloorMm: 1200 }), unit('S2', { heightMm: 913 }), unit('S3', { heightMm: 500, onWall: true, fromFloorMm: 2346 })])
+    hold(10, 100)
+    expect(at()).toEqual([true, 1346])
+    expect(toast.mock.lastCall![0].description).toBe('Another unit or an opening is in the way.')
+    hold(-10, 100)
+    expect(at()).toEqual([true, 913])
+  })
+
+  it('review: a second arrow or another unit during a hold: still one Undo, back to where the hold began', () => {
+    const { form, moves, at, undo } = setup([unit('S1', {}), unit('S2', { fromLeftMm: 1500 })])
+    act(() => {
+      const [m, a, b] = [moves(), 'walls.0.units.0', 'walls.0.units.1'] as const
+      m.liftStart(a)
+      m.lift(a, 10); m.lift(a, 10)
+      m.liftStart(a) // Down pressed too
+      m.lift(a, -10)
+      expect(m.lift(b, 10)).toBe(false)
+      m.liftEnd()
+      m.liftEnd()
+    })
+    expect(at()).toEqual([true, 10])
+    expect(form().getValues('walls.0.units.1.onWall')).toBeFalsy()
+    expect(toast).toHaveBeenCalledTimes(1)
+    undo(0)
+    expect(at()).toEqual([false, null])
+  })
+
+  it('a long hold goes faster after 10 steps, also when the tablet is slow', () => {
+    const { at, moves } = setup([unit('S1', {})])
+    let ms = 0
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (ms += 200))
+    act(() => { moves().liftStart('walls.0.units.0'); for (let n = 0; n < 12; n++) moves().lift('walls.0.units.0', 10); moves().liftEnd() })
+    clock.mockRestore()
+    expect(at()).toEqual([true, 200])
   })
 })

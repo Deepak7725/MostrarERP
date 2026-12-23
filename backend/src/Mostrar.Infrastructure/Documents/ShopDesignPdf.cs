@@ -610,7 +610,7 @@ internal static partial class ShopDesignPdf
 
             if (u.PillarAfterMm > 0)
             {
-                svg.Rect(left + w, y(h), u.PillarAfterMm, h, Pdf.Line, Pdf.Ink2, fs * 0.04);
+                svg.Rect(left + w, floorY(h), u.PillarAfterMm, h, Pdf.Line, Pdf.Ink2, fs * 0.04);
             }
 
             var code = u.Code ?? u.Name;

@@ -194,6 +194,14 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
     if (!found && !renamed) setOpenItem(null)
   }
   const propUnit = picked?.path ?? null
+  const propUnitNow = useRef(propUnit) // for an Undo tapped later
+  useEffect(() => { propUnitNow.current = propUnit })
+  /** Task F.37: the open line follows what went up or down a level. */
+  const moveLevel: typeof groupDrag.onLevel = (hit, way, follow) => groupDrag.onLevel(hit, way, (to, from) => {
+    follow(to, from)
+    const [item, was] = [itemOf(to), itemOf(from)]
+    if (propUnitNow.current === to.unit) setOpenItem((open) => (open && item && open.kind === was?.kind && open.index === was.index ? { ...item, jump: Date.now() } : open))
+  })
   const e = form.formState.errors
   // Task F.35: only typing re-checks a box; Fill, a drop-down, a bin or Undo left the old message, on whatever line now had that number.
   const recheck = useEffectEvent(() => { if (e.walls || e.freeUnits) void form.trigger(['walls', 'freeUnits']) })
@@ -573,7 +581,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                   />
                 }
                 shop={scene}
-                onDrag={{ ...groupDrag, onRemove: removeThing }}
+                onDrag={{ ...groupDrag, onRemove: removeThing, onLevel: moveLevel }}
                 unitMoves={{ ...moves.in3d, remove: (u) => { moves.in3d.remove(u); setPropUnit(null); setOpenItem(null) } }}
                 pickedUnit={tab === 'props' ? propUnit : null}
                 onPick={(u, thing) => { // task F.18: a tap on a unit in 3D opens its props; task F.28: on a prop, tray or base, that line

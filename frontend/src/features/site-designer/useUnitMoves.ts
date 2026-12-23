@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import { useToast } from '../../shared/ui'
+import { formatLength, getLengthUnit } from '../../shared/length/lengthUnit'
 import { planUnits, slideWallUnit, snap, turn } from './plan/units'
 import { duplicateUnit } from './duplicateUnit'
 import { removeUnit } from './removeUnit'
@@ -24,6 +25,10 @@ export interface UnitMoves {
   /** The copy's path and code, or null when there was no room. */
   duplicate: (unit: UnitPath) => { unit: UnitPath; code: string | null } | null
   remove: (unit: UnitPath) => void
+  /** Task F.37: up (+) or down (-) the wall by this many mm; false = it stopped. liftStart and liftEnd go round one press, for one Undo. */
+  liftStart: (unit: UnitPath) => void
+  lift: (unit: UnitPath, byMm: number) => boolean
+  liftEnd: () => void
 }
 
 /** "walls.1.units.3" → wall 1, index 3; "freeUnits.2" → wall -1, index 2. */
@@ -33,6 +38,15 @@ export const refOf = (path: UnitPath) => {
 }
 export const pathOf = ({ wall, index }: { wall: number; index: number }): UnitPath => (wall < 0 ? `freeUnits.${index}` : `walls.${wall}.units.${index}`)
 
+/** A wall unit's height: off the wall = on the floor, whatever number its box still keeps. */
+interface Height {
+  onWall: boolean
+  fromFloorMm: number | null
+}
+const mmUp = (h: Height) => (h.onWall ? Number(h.fromFloorMm) || 0 : 0)
+/** As the form and the server allow (for a wall whose height is not typed yet). */
+const MAX_FROM_FLOOR_MM = 20_000
+
 /** A drag in 3D is pulled to a wall end, an opening or the next unit within this (the 2D plan uses a fingertip at its zoom). */
 const MAGNET_3D_MM = 60
 
@@ -40,7 +54,7 @@ const MAGNET_3D_MM = 60
  * Moving, turning, copying and removing a unit, shared by the 2D plan (task E.5) and the 3D view (task F.30): the same steps,
  * the same stops and the same Undo. Everything reads the form's latest values, because a drag steps faster than the page draws.
  */
-export function useUnitMoves(form: UseFormReturn<SiteDesignValues>, unitTypes: UnitTypeOption[], props: Library['props'], check: () => boolean) {
+export function useUnitMoves(form: UseFormReturn<SiteDesignValues>, unitTypes: UnitTypeOption[], props: Library['props'], check: (opts?: { quiet?: boolean }) => boolean) {
   const toast = useToast()
   const placeOf = (path: UnitPath) => {
     const v = form.getValues(path)
@@ -105,7 +119,67 @@ export function useUnitMoves(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     })
   }
 
+  // Task F.37: up and down a wall. Kept apart from `before`, so the Undo of a drag never changes the height, nor this one the place.
+  const lifting = useRef<{ path: UnitPath; was: Height; why: string; steps: number; last: number } | null>(null)
+  const heightAt = (path: UnitPath): Height => {
+    const v = form.getValues(path)
+    return { onWall: !!v?.onWall, fromFloorMm: v?.fromFloorMm ?? null }
+  }
+  const setHeight = (path: UnitPath, h: Height) => {
+    form.setValue(`${path}.onWall` as `freeUnits.${number}.onWall`, h.onWall, { shouldDirty: true })
+    form.setValue(`${path}.fromFloorMm` as `freeUnits.${number}.fromFloorMm`, h.fromFloorMm, { shouldDirty: true })
+  }
+  /** Puts the unit's bottom at `mm`; false (and nothing changed) when it would run into something. */
+  const goTo = (path: UnitPath, mm: number) => {
+    setHeight(path, mm > 0 ? { onWall: true, fromFloorMm: mm } : { onWall: false, fromFloorMm: null })
+    return check({ quiet: true })
+  }
+  const lift = (path: UnitPath, oneMm: number) => {
+    const run = lifting.current
+    const { wall, index } = refOf(path)
+    if (run?.path !== path || wall < 0) return false
+    // A long hold goes faster after 10 steps: about 250 mm a second, with bigger steps on a slow tablet.
+    const now = performance.now()
+    const byMm = oneMm * (run.steps++ < 10 ? 1 : Math.min(5, Math.max(1, Math.round((now - run.last) / 40))))
+    run.last = now
+    const w = form.getValues(`walls.${wall}`)
+    const from = mmUp(heightAt(path))
+    const room = (Number(w.heightMm) || MAX_FROM_FLOOR_MM) - (Number(w.units[index]!.heightMm) || 0)
+    const to = byMm > 0 ? Math.max(from, Math.min(from + byMm, room)) : Math.max(0, from + byMm)
+    if (to === from) {
+      run.why = byMm > 0 ? 'It is at the top of the wall.' : 'It stands on the floor.'
+      return false
+    }
+    if (goTo(path, to)) return true
+    run.why = 'Another unit or an opening is in the way.'
+    // Up against it: what is left of the step, halving down to 1 mm.
+    for (const mm of [32, 16, 8, 4, 2, 1]) {
+      const at = mmUp(heightAt(path)) + Math.sign(byMm) * mm
+      if (Math.abs(at - from) < Math.abs(to - from)) goTo(path, at)
+    }
+    return false
+  }
+  const liftEnd = () => {
+    const run = lifting.current
+    lifting.current = null
+    if (!run || !form.getValues(run.path)) return
+    const { path } = run
+    const code = form.getValues(path).code
+    const [from, to] = [mmUp(run.was), mmUp(heightAt(path))]
+    if (from === to) return void (run.why && toast({ tone: 'error', title: `${code || 'Unit'} not moved`, description: run.why }))
+    toast({
+      tone: 'info',
+      title: to ? `${code || 'Unit'} ${to > from ? 'raised' : 'lowered'} to ${formatLength(to, getLengthUnit())} from the floor` : `${code || 'Unit'} stands on the floor`,
+      description: to ? run.why || undefined : undefined,
+      action: { label: 'Undo', onClick: () => { const at = unitByCode(form, path, code); if (at) setHeight(at, run.was) } },
+    })
+  }
+
   const in3d: UnitMoves = {
+    // A second finger on the other arrow belongs to the same hold.
+    liftStart: (path) => { lifting.current ??= check() ? { path, was: heightAt(path), why: '', steps: 0, last: 0 } : null },
+    lift,
+    liftEnd,
     start,
     end,
     cancel,

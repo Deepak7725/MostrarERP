@@ -2,7 +2,7 @@ import type { GlassStyle } from '../../design-library/designLibraryApi'
 import { fitWarnings, levelsOf, levelKey, onArm2, piecesOf, removePiece, unitLevels, type Level, type PieceRef, type Placement, type PropSize } from '../props/props'
 import { baseName, baseTiers, baseWarnings, fromLeftOf, propsAfterMove, shelfOf, type SceneBase } from './bases'
 import { BOARD, isWallType, nicheCells, PANEL, type SceneUnitShape } from './geometry'
-import { trayPlaces, traySize, trayWarnings, type SceneTray } from './trays'
+import { levelOfTray, trayFill, trayLevels, trayPlaces, traySize, trayWarnings, type SceneTray } from './trays'
 
 // Shop visits 21 Dec 2026: bases, trays, props and boards share a level, so nothing may overlap there (part of E.12
 // "nothing may stick out"). Screen only, like the rest of E.12. Props of one level are one thing (as before, their pieces
@@ -62,7 +62,8 @@ export function footprints(u: Unit, glass: GlassStyle, props: Props): Footprint[
   return out
 }
 
-const overlap = (a: Footprint, b: Footprint) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.z0 < b.z1 - 1 && b.z0 < a.z1 - 1
+type Edges = Pick<Footprint, 'x0' | 'x1' | 'z0' | 'z1'>
+export const overlap = (a: Edges, b: Edges) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.z0 < b.z1 - 1 && b.z0 < a.z1 - 1
 
 /** "Trays 1 and Base 2 overlap." once per pair; on a niche panel, a tray or base across a divider. */
 export function overlapWarnings(u: Unit, glass: GlassStyle, props: Props): string[] {
@@ -125,6 +126,12 @@ function unitIssues(u: Unit, glass: GlassStyle, props: Props): string[] {
   const levels = levelsOf(u, glass)
   return [...baseWarnings(u, glass, u.bases ?? []), ...trayWarnings(u, glass, u.trays ?? []), ...overlapWarnings(u, glass, props),
     ...(u.placements ?? []).flatMap((p) => fitWarnings(p, levels, props.find((x) => x.id === p.propId)))]
+}
+
+/** Task F.37: what is wrong in the unit after a change that was not wrong before it. */
+export function newIssues(before: Unit, after: Unit, glass: GlassStyle, props: Props): string[] {
+  const known = new Set(unitIssues(before, glass, props))
+  return unitIssues(after, glass, props).filter((p) => !known.has(p))
 }
 
 /** From left of each free place for a base this wide on the deck (0) or a shelf: the start of a gap; in a niche opening, its middle. */
@@ -192,6 +199,33 @@ export function baseOnShelf(u: Unit, glass: GlassStyle, props: Props, index: num
     }
   }
   return first!
+}
+
+/** What stands on a tray level (deck = s0, shelf n = sn, base n's top = an), leaving out one group of trays (0…). */
+export const besideTrays = (taken: Footprint[], level: Level, glass: GlassStyle, but?: number) => taken.filter((f) => f.surface === surfaceOf(level, glass) && f.owner !== `Trays ${(but ?? -1) + 1}`)
+
+/** Where a group of trays of this width can start on that level (packed from the left, leaving room beside it), and up to where. */
+export function trayGap(boxes: Footprint[], level: Pick<Level, 'x0' | 'x1'>, widthMm: number): { fromLeftMm: number | null; end?: number } | null {
+  if (!boxes.length) return { fromLeftMm: 0 }
+  const gap = freeStretches(boxes, level.x0, level.x1).find(([a, b]) => b - a >= widthMm)
+  return gap ? { fromLeftMm: Math.round(gap[0] - level.x0), end: gap[1] } : null
+}
+
+/** Task F.26: where tray group k (0…) goes on another level: as it is when that fits, else the first free gap, else a row in front or behind; null = as it is. */
+export function trayOnLevel(u: Unit, glass: GlassStyle, props: Props, k: number, to: Pick<Level, 'shelf' | 'onBase'>): { fromLeftMm: number | null; fromFrontMm: number | null } | null {
+  const t = { ...u.trays![k]!, shelf: to.shelf, onBase: to.onBase ?? 0 }
+  const level = levelOfTray(trayLevels(u, glass), t)
+  if (!level || (t.standing && !t.onBase)) return null
+  const moved = { ...u, trays: u.trays!.map((x, i) => (i === k ? t : x)) }
+  if (trayFill(u, glass, t) >= t.count && !overlapWarnings(moved, glass, props).some((w) => w.includes(`Trays ${k + 1} `))) return null
+  // On a niche panel the dividers are in the way too, from front to back.
+  const cells = nicheCells(u, glass)
+  const dividers = cells.length ? freeStretches(cells, level.x0, level.x1).map(([x0, x1]) => box(surfaceOf(level, glass), '', 'board', (x0 + x1) / 2, (level.z0 + level.z1) / 2, x1 - x0, level.z1 - level.z0)) : []
+  const boxes = [...besideTrays(footprints(u, glass, props), level, glass, k), ...dividers]
+  const gap = trayGap(boxes, level, t.widthMm)
+  if (gap && trayFill(u, glass, { ...t, fromLeftMm: gap.fromLeftMm, fromFrontMm: null }, gap.end) >= t.count) return { fromLeftMm: gap.fromLeftMm, fromFrontMm: null }
+  const row = trayRow(level, boxes, t.widthMm, t.depthMm, t.count)
+  return row && { fromLeftMm: row.fromLeftMm, fromFrontMm: row.fromFrontMm }
 }
 
 /** What stands in the strip z0…z1 (front to back). */

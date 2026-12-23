@@ -297,6 +297,12 @@ Owner-managed list (Design library → Tray types, like base types): name, pads,
   - `baseOnShelf` (`scene/overlaps.ts`) finds the place on the new level: as it is, spread, then the free gaps (in a niche, the middle of a free opening). `newBaseAt` does the same for a new base, `spreadBases` for Spread evenly, level by level.
   - The stick-out check lets a removed **shelf** through and says what to move (`shelfGone`); this also holds for trays and props standing on it. A removed board, or shelf heights it cannot read, are refused.
   - Shelves are numbers, not names: taking out a middle shelf moves what stood above down one number, as for trays; only the highest number becomes *(gone)*.
+- **Up and down in 3D (F.37):**
+  - *Units:* `useUnitMoves` `liftStart` / `lift` / `liftEnd` round one press (`Nudge`), so a hold is one Undo. 10 mm a step; after 10 steps 10–50 mm by the clock (about 250 mm a second). Stops flush at units, openings, wall top and floor; 0 = On the wall off. Every wall type; not glass Box or free units. The pillar stays on the floor in 3D, elevation and PDF.
+  - *Things:* `props/nextLevel.ts`: decks and shelves only (a base top is never the target), past levels that are too low or full, with `baseOnShelf`, `trayOnLevel` and the props' own fit. One prop joins the same props there, a whole row stays its own row.
+  - *Undo* (`levelBack`) puts back only the thing, whatever else changed; refused when its old place or shelf is gone.
+  - *Ids:* `addPiece` never copies the row's id, and `withKnownIds` sends a repeated id as new. Before, one prop dragged to another shelf or swapped on the elevation overwrote the rest of its row at the next Save.
+  - *Phone:* the bar of the chosen thing is under the picture (`data-under-picture`; `Workspace` makes room) and messages come at the top.
 - **First view:** `roomView` in `geometry.ts` fits the whole room to the shape of the picture.
 
 ## 7. From design to quotation (pricing)

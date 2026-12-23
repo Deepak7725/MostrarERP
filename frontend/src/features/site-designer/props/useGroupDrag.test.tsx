@@ -107,3 +107,127 @@ describe('removing in 3D (task F.25)', () => {
     expect(new Set(list()[0]!.positions!.map((q) => q.x)).size).toBe(3)
   })
 })
+
+describe('up and down a level in 3D (task F.37)', () => {
+  beforeEach(() => toast.mockClear())
+  const case3 = { ...counter, glassHeightMm: 1100, heightMm: 2000, shelfHeights: '400, 800' }
+  const setup = (more: object = {}) => {
+    const { result } = renderHook(() => {
+      const form = useForm<SiteDesignValues>({ defaultValues: { walls: [], freeUnits: [{ ...case3, ...more }] } as unknown as SiteDesignValues })
+      return { form, drag: useGroupDrag(form, [{ id: 1, glass: 'Box' }] as UnitTypeOption[], [bust], () => true) }
+    })
+    const now = () => result.current.form.getValues('freeUnits.0')
+    const followed: GroupHit[] = []
+    const level = (hit: Partial<GroupHit>, way: 1 | -1) => act(() => result.current.drag.onLevel({ unit: 'freeUnits.0', rotationY: 0, ...hit }, way, (to) => followed.push(to)))
+    const undo = (call: number) => act(() => toast.mock.calls[call]![0].action.onClick())
+    return { form: () => result.current.form, drag: () => result.current.drag, now, level, undo, followed }
+  }
+  const count = (u: { placements: { quantity: number }[] }) => u.placements.reduce((n, p) => n + p.quantity, 0)
+
+  it('takes one prop up twice; the Undos step back exactly', () => {
+    const { now, level, undo, followed } = setup()
+    const start = structuredClone(now())
+    level({ placement: 0, piece: 0 }, 1)
+    expect(now().placements).toMatchObject([{ shelf: 0, quantity: 2 }, { shelf: 1, quantity: 1 }])
+    const mid = structuredClone(now())
+    level(followed[0]!, 1)
+    expect(now().placements).toMatchObject([{ shelf: 0, quantity: 2 }, { shelf: 2, quantity: 1 }])
+    expect(toast.mock.calls[1]![0].title).toBe('Bust · 20 cm moved to Shelf 2')
+    undo(1)
+    expect(now()).toEqual(mid)
+    undo(0)
+    expect(now()).toEqual(start)
+    expect(followed.at(-1)).toMatchObject({ placement: 0, piece: 0 })
+  })
+
+  it('Undo brings back only that prop when other things changed since', () => {
+    const { form, now, level, undo } = setup({ placements: [row(3), { ...row(1), id: 6, shelf: 1 }] })
+    level({ placement: 0, piece: 1 }, 1)
+    expect(now().placements).toMatchObject([{ quantity: 2 }, { quantity: 2 }])
+    act(() => form().setValue('freeUnits.0.trays', [{ shelf: 2, onBase: 0, count: 1, widthMm: 300, depthMm: 200, heightMm: 30 }] as never))
+    undo(0)
+    expect(now().placements).toMatchObject([{ shelf: 0, quantity: 3 }, { shelf: 1, quantity: 1 }])
+    expect(now().trays).toHaveLength(1)
+  })
+
+  it('Undo never puts a prop into another that took its place', () => {
+    const { form, now, level, undo } = setup({ placements: [row(1)] })
+    level({ placement: 0 }, 1)
+    act(() => form().setValue('freeUnits.0.placements', [...now().placements, { ...row(1), id: 9, bodyColourId: 3 }] as never))
+    undo(0)
+    expect(now().placements).toMatchObject([{ shelf: 1 }, { shelf: 0 }])
+    expect(toast.mock.lastCall![0].title).toBe('Bust · 20 cm row not put back')
+  })
+
+  it('an old drag Undo leaves a row alone that lost a prop to another level', () => {
+    const { drag, now, level, undo } = setup({ placements: [{ ...row(3), positions: [{ x: -400, z: 0 }, { x: 0, z: 0 }, { x: 400, z: 0 }] }] })
+    const hit = { unit: 'freeUnits.0', rotationY: 0, placement: 0, piece: 0 } as const
+    act(() => { drag().onStart(hit); drag().onMove(50, 0); drag().onEnd() })
+    level(hit, 1)
+    undo(0)
+    expect(now().placements[0]).toMatchObject({ quantity: 2 })
+    expect(now().placements[0]!.positions).toHaveLength(2)
+    expect(toast.mock.lastCall![0]).toMatchObject({ tone: 'error', description: 'It has changed since.' })
+    expect(count(now())).toBe(3)
+  })
+
+  it('takes a base up with what is on it; Undo after a new prop keeps that prop', () => {
+    const base = (onBase: number, widthMm: number) => ({ onBase, shelf: 0, shape: 'Rectangle', widthMm, depthMm: 300, heightMm: 40, tiers: 1, stepMm: 20, fromLeftMm: null })
+    const { form, now, level, undo } = setup({ bases: [base(0, 600), base(0, 400)], placements: [{ ...row(1), onBase: 1, positions: [{ x: -330, z: 0 }] }] })
+    const start = structuredClone(now())
+    level({ base: 0 }, 1)
+    expect(now().bases.map((b) => b.shelf)).toEqual([1, 0])
+    expect(toast.mock.lastCall![0]).toMatchObject({ title: 'Base 1 moved to Shelf 1', description: 'With everything on it.' })
+    act(() => form().setValue('freeUnits.0.placements.0.bodyColourId', 4))
+    undo(0)
+    expect(now().bases).toEqual(start.bases)
+    expect(now().placements).toEqual([{ ...start.placements[0], bodyColourId: 4 }])
+  })
+
+  it('moves trays and their Undo; says why when there is nowhere to go', () => {
+    const { now, level, undo } = setup({ placements: [], trays: [{ shelf: 0, onBase: 0, count: 3, widthMm: 300, depthMm: 200, heightMm: 30, fromLeftMm: 100, fromFrontMm: 20 }] })
+    level({ tray: 0 }, 1)
+    expect(now().trays[0]).toMatchObject({ shelf: 1, count: 3 })
+    undo(0)
+    expect(now().trays[0]).toMatchObject({ shelf: 0, fromLeftMm: 100, fromFrontMm: 20 })
+    level({ tray: 0 }, -1)
+    expect(toast.mock.lastCall![0]).toMatchObject({ title: 'Trays 1 not moved', description: 'There is no lower level for it.' })
+  })
+
+  it('review: Undo never puts a thing on a shelf that is gone', () => {
+    const { form, now, level, undo } = setup({ placements: [{ ...row(1), shelf: 2 }] })
+    level({ placement: 0 }, -1)
+    act(() => form().setValue('freeUnits.0.shelfHeights', '400'))
+    undo(0)
+    expect(now().placements[0]).toMatchObject({ shelf: 1 })
+    expect(toast.mock.lastCall![0].title).toBe('Bust · 20 cm row not put back')
+  })
+
+  it('review: Undo still works after a save, whatever order the saved fields come in', () => {
+    const { form, now, level, undo } = setup({ placements: [row(1), { ...row(1), id: null, shelf: 2 }] })
+    level({ placement: 0 }, 1)
+    const saved = now().placements.map((p, i) => ({ gapMm: null, ...Object.fromEntries(Object.entries(p).reverse()), id: 50 + i }))
+    act(() => form().setValue('freeUnits.0.placements', saved as never))
+    undo(0)
+    expect(now().placements).toMatchObject([{ id: 50, shelf: 0 }, { id: 51, shelf: 2 }])
+  })
+
+  it('review: tells which thing moved, so an Undo never takes the choice from another one', () => {
+    const calls: [GroupHit, GroupHit][] = []
+    const { drag, undo } = setup({ placements: [row(3), { ...row(1), id: 6, shelf: 1 }] })
+    act(() => drag().onLevel({ unit: 'freeUnits.0', rotationY: 0, placement: 0, piece: 0 }, 1, (to, from) => calls.push([to, from])))
+    undo(0)
+    expect(calls.map((c) => c.map((h) => [h.placement, h.piece]))).toEqual([[[1, 1], [0, 0]], [[0, 0], [1, 1]]])
+  })
+
+  it('review: Undo of trays keeps a price typed since; a new sub-base without a shelf is the same after a save', () => {
+    const sub = (more: object) => ({ onBase: 1, shape: 'Rectangle', widthMm: 100, depthMm: 100, heightMm: 40, tiers: 1, stepMm: 20, fromLeftMm: 0, ...more })
+    const main = { onBase: 0, shelf: 0, shape: 'Rectangle', widthMm: 900, depthMm: 400, heightMm: 40, tiers: 1, stepMm: 20, fromLeftMm: null }
+    const { form, now, level, undo } = setup({ placements: [], bases: [main, sub({})], trays: [{ shelf: 0, onBase: 1, count: 1, widthMm: 300, depthMm: 200, heightMm: 30, rate: 250, fromLeftMm: 500 }] })
+    level({ tray: 0 }, 1)
+    expect(now().trays[0]).toMatchObject({ shelf: 1, onBase: 0 })
+    act(() => { form().setValue('freeUnits.0.trays.0.rate', 300); form().setValue('freeUnits.0.bases', [main, sub({ shelf: 0 })] as never) })
+    undo(0)
+    expect(now().trays[0]).toMatchObject({ shelf: 0, onBase: 1, fromLeftMm: 500, rate: 300 })
+  })
+})

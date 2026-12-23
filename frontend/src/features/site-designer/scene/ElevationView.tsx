@@ -350,7 +350,7 @@ export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveB
               <text className={styles.label} x={u.fromLeftMm + u.widthMm / 2} y={yu(u.heightMm) - fs * 0.5} textAnchor="middle" textLength={label.length * fs * 0.55 > u.widthMm ? u.widthMm * 0.95 : undefined} lengthAdjust="spacingAndGlyphs">
                 {label}
               </text>
-              {u.pillarAfterMm > 0 && <rect className={styles.pillar} x={end} y={yu(u.heightMm)} width={u.pillarAfterMm} height={u.heightMm} />}
+              {u.pillarAfterMm > 0 && <rect className={styles.pillar} x={end} y={y(u.heightMm)} width={u.pillarAfterMm} height={u.heightMm} />}
               {pieceRects(u, k)}
             </g>
           )

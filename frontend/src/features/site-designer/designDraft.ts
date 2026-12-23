@@ -94,5 +94,5 @@ function visit(node: object, parent: string, row: (r: Row, key: string) => Row):
 export function withKnownIds(input: ShopDesignInput, saved: ShopDesign | null): ShopDesignInput {
   const known = new Set<string>()
   if (saved) visit(saved, '', (r, key) => { known.add(key); return r })
-  return visit(input, '', (r, key) => (r.id == null || known.has(key) ? r : { ...r, id: null })) as unknown as ShopDesignInput
+  return visit(input, '', (r, key) => (r.id == null || known.delete(key) ? r : { ...r, id: null })) as unknown as ShopDesignInput
 }
