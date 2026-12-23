@@ -26,7 +26,7 @@ const VIEW_NAMES: Record<DesignView, string> = { plan: '2D plan', '3d': '3D', wa
  * showing the customer (Esc or the button closes it). Task D.6 adds Walk (first person at the eye height) and, on the design
  * page, "Take snapshot" in 3D and Walk.
  */
-export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, onDrag, unitMoves, pickedUnit, onPick, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false, planNow = false, emptyAction, behindDialog = false, alone, onAlone, presentTitle }: {
+export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, onDrag, unitMoves, pickedUnit, onPick, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false, planNow = false, show3d = 0, emptyAction, behindDialog = false, alone, onAlone, presentTitle }: {
   /** The FloorPlan, drawn by the page (it may allow dragging counters); needed when the views include "plan". */
   plan?: ReactNode
   shop: SceneShop
@@ -53,6 +53,8 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
   fill?: boolean
   /** Task E.10: points are being marked on the plan picture, so the 2D plan stays in front. */
   planNow?: boolean
+  /** Task F.40: each new number opens the 3D view in this card (walls were just drawn); the person switches freely after. */
+  show3d?: number
   /** The editor: a button on the elevation while there are no walls (the plan has its own). */
   emptyAction?: ReactNode
   /** A dialog opened from this card is up: full screen would cover it, so it steps aside until the dialog closes. */
@@ -69,6 +71,12 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
   const view = planNow ? 'plan' : picked
   const [fullPicked, setFull] = useState(false)
   const full = fullPicked && !behindDialog
+  const [shown3d, setShown3d] = useState(show3d)
+  if (show3d !== shown3d) {
+    setShown3d(show3d)
+    setView('3d')
+    setFull(false) // the page's next step is in the boxes beside this card
+  }
   const [move, setMove] = useState<'one' | 'row'>('one') // task F.22
   const [snapping, setSnapping] = useState(false)
   const snapshotRef = useRef<TakeSnapshot | null>(null)

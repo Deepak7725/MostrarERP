@@ -312,10 +312,10 @@ export const NO_PANEL = { panelStyle: 'None', panelFromLeftMm: 0, panelWidthMm: 
 export const newOpening = () =>
   ({ id: null, type: 'Door', name: '', fromLeftMm: null, widthMm: null, fromFloorMm: 0, heightMm: null }) as unknown as OpeningValues
 
-/** A new design starts with the first active theme (decided 27 Nov 2026). */
+/** A new design starts with the first active theme (decided 27 Nov 2026) and the floor most shops have (task F.40). */
 export function toValues(design: ShopDesign | null, showroomId: number | null, firstThemeId: number | null = null): SiteDesignValues {
   return {
-    floorName: design?.floorName ?? '',
+    floorName: design ? design.floorName : 'Ground floor',
     showroomId: String(design ? (design.showroomId ?? '') : (showroomId ?? '')),
     assignedToId: design ? String(design.assignedToId) : '',
     notes: design?.notes ?? '',

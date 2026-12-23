@@ -13,7 +13,7 @@ import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { LibraryCard, SaveDialog } from './LibraryParts'
 import { useLibraryRights } from './libraryRights'
 import {
-  deleteProp, fileSize, LIBRARY_KEY, MAX_MODEL_BYTES, propSize, removeModel, saveProp, uploadModel, type DesignLibrary, type DesignProp,
+  deleteProp, fileSize, getLibrary, getModelFile, LIBRARY_KEY, MAX_MODEL_BYTES, propSize, removeModel, saveProp, uploadModel, type DesignLibrary, type DesignProp,
 } from './designLibraryApi'
 import { propSchema, type PropValues } from './designSchema'
 import { PropViewDialog } from './PropViewDialog'
@@ -34,7 +34,7 @@ export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
   const [editing, setEditing] = useState<DesignProp | 'new' | null>(null)
   const [deleting, setDeleting] = useState<DesignProp | null>(null)
   const [viewing, setViewing] = useState<DesignProp | null>(null)
-  const [busyId, setBusyId] = useState<number | null>(null)
+  const [busyIds, setBusyIds] = useState<number[]>([])
   const fileInput = useRef<HTMLInputElement>(null)
   const uploadFor = useRef<DesignProp | null>(null)
   const types = library?.options.propTypes ?? []
@@ -52,7 +52,7 @@ export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
       return
     }
 
-    setBusyId(prop.id)
+    setBusyIds((ids) => [...ids, prop.id])
     try {
       const saved = await uploadModel(prop.id, file)
       await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
@@ -64,20 +64,56 @@ export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
       const message = err instanceof ApiError ? (err.fieldErrors.file ?? err.message) : 'Could not upload the model. Try again.'
       toast({ tone: 'error', title: message })
     } finally {
-      setBusyId(null)
+      setBusyIds((ids) => ids.filter((id) => id !== prop.id))
     }
   }
 
+  /** The prop as it is on the server now: someone else may have changed it since this page was loaded. */
+  const latest = async (id: number) =>
+    (await queryClient.fetchQuery({ queryKey: LIBRARY_KEY, queryFn: ({ signal }) => getLibrary(signal), staleTime: 0 })).props.find((p) => p.id === id)
+
   const unload = async (prop: DesignProp) => {
-    setBusyId(prop.id)
+    setBusyIds((ids) => [...ids, prop.id])
     try {
+      const file = await getModelFile((await latest(prop.id)) ?? prop).catch((err: unknown) => {
+        if (err instanceof ApiError && err.status === 404) return null // missing on the server: a broken model can still be removed
+        throw err
+      })
       await removeModel(prop.id)
       await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
-      toast({ tone: 'success', title: 'Model removed: the prop shows as a grey block' })
+      toast({
+        tone: 'success',
+        title: '3D model removed. The prop shows as a grey block',
+        description: file ? undefined : 'Its file was missing on the server, so there is no Undo.',
+        action: file ? { label: 'Undo', onClick: () => void putBack(prop, file) } : undefined,
+      })
     } catch {
       toast({ tone: 'error', title: 'Could not remove the model. Try again.' })
     } finally {
-      setBusyId(null)
+      setBusyIds((ids) => ids.filter((id) => id !== prop.id))
+    }
+  }
+
+  const putBack = async (prop: DesignProp, file: File) => {
+    setBusyIds((ids) => [...ids, prop.id])
+    try {
+      const now = await latest(prop.id)
+      if (now?.source !== 'PhotoCard') {
+        toast({ tone: 'info', title: now ? `${prop.productName} already has a 3D model. It was not changed` : `${prop.productName} is no longer in the props` })
+        return
+      }
+      await uploadModel(prop.id, file)
+      await queryClient.invalidateQueries({ queryKey: LIBRARY_KEY })
+      toast({ tone: 'success', title: '3D model is back' })
+    } catch (err) {
+      toast({
+        tone: 'error',
+        title: `Could not put back the 3D model of ${prop.productName}`,
+        description: err instanceof ApiError ? (err.fieldErrors.file ?? err.message) : undefined,
+        action: { label: 'Try again', onClick: () => void putBack(prop, file) },
+      })
+    } finally {
+      setBusyIds((ids) => ids.filter((id) => id !== prop.id))
     }
   }
 
@@ -147,7 +183,7 @@ export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
                         size="sm"
                         variant="secondary"
                         icon={<Upload />}
-                        loading={busyId === p.id}
+                        loading={busyIds.includes(p.id)}
                         onClick={() => {
                           uploadFor.current = p
                           fileInput.current?.click()
@@ -156,7 +192,7 @@ export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
                         {p.source === 'PhotoCard' ? 'Upload .glb' : 'Replace .glb'}
                       </Button>
                       {p.source === 'Uploaded' && (
-                        <Button size="sm" variant="ghost" iconOnly icon={<X />} aria-label={`Remove the 3D model of ${p.productName}`} disabled={busyId === p.id} onClick={() => void unload(p)} />
+                        <Button size="sm" variant="ghost" iconOnly icon={<X />} aria-label={`Remove the 3D model of ${p.productName}`} disabled={busyIds.includes(p.id)} onClick={() => void unload(p)} />
                       )}
                     </>
                 )}

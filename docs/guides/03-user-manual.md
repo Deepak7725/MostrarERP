@@ -1015,7 +1015,7 @@ A **prop** is a product size from **Products** that the designer places in units
 
 1. **Add prop**: search the product, pick the size, the **prop type** (Necklace, Earring… from Settings → Lists → Prop types) and, if you like, how many usually go in one unit.
 2. Until it has a 3D model the prop shows **Needs 3D model**, and shop designs show it as a **plain grey block** of its real size.
-3. **Upload .glb** adds the 3D model: a glTF Binary file exported from Blender, **at most 1.5 MB and 20,000 triangles**. A bigger file is refused with the reason, for example "This model is 3.0 MB. The largest allowed is 1.5 MB: compress it (meshopt or Draco) or simplify it." The card then shows the file size and triangles. The × button removes the model (back to the grey block).
+3. **Upload .glb** adds the 3D model: a glTF Binary file exported from Blender, **at most 1.5 MB and 20,000 triangles**. A bigger file is refused with the reason, for example "This model is 3.0 MB. The largest allowed is 1.5 MB: compress it (meshopt or Draco) or simplify it." The card then shows the file size and triangles. The × button removes the model (back to the grey block). A wrong tap? Tap **Undo** in the message (6 seconds) and the model is back.
 4. **View 3D** shows the model beside the product photo. Drag to turn it; scroll or pinch to zoom. The floor squares are 1 cm, with a darker line every 10 cm, so you can see its real size. Under it, pick palette colours for the **Body** and **Metal** to see the prop in other finishes (this saves nothing; themes and designs pick the colours).
 5. **Size check:** every model is scaled to the **height** in Products. If its length or depth is then more than 10% off the size in Products, the card shows **Size check** and View 3D says by how much, for example "at 300 mm high the model is 310 × 120 mm (L × D), but the size is 250 × 120 mm". Fix the size in Products or the model in Blender.
 6. A product size that is a prop cannot be removed from the product; switch it off instead.
@@ -1058,7 +1058,7 @@ The first steps of the Site designer: in the customer's shop, type each wall (in
 
 **Start a design**
 1. Open the lead (or customer), go to the **Shop designs** tab and tap **New shop design**. Or use **New shop design** on the Site designs list and pick the customer or lead.
-2. Type the **Floor**, for example *First floor*. For a customer you can pick the showroom.
+2. The **Floor** starts as *Ground floor*. Change it if it is another floor, for example *First floor*. For a customer you can pick the showroom.
 3. Saving the first design of a lead moves it to **Requirement taken** (if it was New or Contacted).
 
 **Pick the unit (mm, cm or inch)**
@@ -1082,6 +1082,10 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 ![A 300 mm room is refused](images/design-f8-template-too-small.jpg)
 
 - The walls appear in order round the room with their names (*Back, Right, Front, Left*; A, B, C… for L and U) and the plan shows the room at once. L-shape: the back-right quarter is cut out (half the width × half the depth). U-shape: the middle third of the front goes in by half the depth. Change any wall after, like a typed one.
+- After **Draw walls** the **Units** tab opens by itself with the room in **3D** beside it. A line at the top says the next step: tap **Fill wall** on a wall. When the units are there, it points to the **Props** tab and **Fill empty levels**.
+
+![After Draw walls: the Units tab, the next step and the room in 3D](images/design-f40-next-step.jpg)
+
 - If walls are already drawn, the box says it **replaces** them (with their units); the message after has **Undo**.
 - Odd rooms are still typed wall by wall, below.
 
@@ -1514,7 +1518,7 @@ Open **Edit design** and the **Props** tab (beside *Units*). Props are what Most
 
 **Bases and sub-bases (on the deck or a shelf)**
 
-Bases are the velvet stands and risers that props stand on: a long slab on the counter, a round riser, a stepped round stand, small blocks. They sit at the top of the **Props** tab, under **Bases**, for the unit you picked.
+Bases are the velvet stands and risers that props stand on: a long slab on the counter, a round riser, a stepped round stand, small blocks. They sit on the **Props** tab, below the props, in the row **Bases and trays**. Tap the row to open it. When the unit already has some, the row is open and says how many, for example *Bases and trays · 2 bases, 6 trays*. A tap on a base or tray in **3D** opens it too.
 
 ![Bases on a front counter: a 3-tier round stand with two sub-bases and a printed top](images/design-e8a-bases.jpg)
 
@@ -1530,7 +1534,7 @@ Bases are the velvet stands and risers that props stand on: a long slab on the c
 - **Add sub-base** (on a base) puts the **Sub-base block** type on top of that base (when there are several sub-base types, pick one from the list). You can then change it like any base. A sub-base stands only on a base, not on another sub-base. Removing a base removes its sub-bases too.
 - Bases are spread evenly across the deck, or across their shelf, and centred front to back. Sub-bases are spread across the top of their base. The 3D view, the wall front view and the printed sheets (wall elevation and prop layout) show them at once.
 - **Move a base by hand**: type its **From left** (mm from the left end of the deck; for a sub-base, from the left end of its base's top). The grey number in the empty box is where it stands now. Or open the **Elevation** view and **drag the base** left or right (10 mm steps), or drag it in the editor's **3D** view (see *Moving a base with everything on it* below). Its sub-bases and the props on it move with it. **Spread evenly** (beside the Bases heading) puts every base back to the even spread, level by level (a level where that would make things overlap stays as it is). To swap two bases, drag one past the other.
-- **Props on a base**: below the Bases, the Props tab lists the **top of every base and sub-base** as a level of its own (*Base 1*, *Sub-base 2*…), listed **first**, before the **Deck (beside the bases)** (which is the deck space left around the bases), with its size and the room above it (for example *290 × 290 mm · 58 mm high*). Fill it like a shelf: pick the prop, the count, **Fill**. The top must be at least as wide and deep as the prop: a neck bust (J1 23 cm is 156 × 124 mm) does not fit the ready 120 × 120 mm sub-base and is refused (*Not changed: it would stick out*), so make that sub-base bigger first (for example 200 × 160 mm). On the Elevation view you can also drag a prop onto a base: it lands on the base only when it is right above it. A prop too tall for the room left under the glass is refused (*Too tall for Base 1: 60 mm, room for 58 mm*). On Mostrar's usual front counter (150 mm glass) a 3-tier round base leaves 58 mm, and a 50 mm sub-base on it leaves only 8 mm: use thin sub-bases (20 mm leaves 38 mm) or low props there.
+- **Props on a base**: at the top of the Props tab, above *Bases and trays*, you find the **top of every base and sub-base** as a level of its own (*Base 1*, *Sub-base 2*…), listed **first**, before the **Deck (beside the bases)** (which is the deck space left around the bases), with its size and the room above it (for example *290 × 290 mm · 58 mm high*). Fill it like a shelf: pick the prop, the count, **Fill**. The top must be at least as wide and deep as the prop: a neck bust (J1 23 cm is 156 × 124 mm) does not fit the ready 120 × 120 mm sub-base and is refused (*Not changed: it would stick out*), so make that sub-base bigger first (for example 200 × 160 mm). On the Elevation view you can also drag a prop onto a base: it lands on the base only when it is right above it. A prop too tall for the room left under the glass is refused (*Too tall for Base 1: 60 mm, room for 58 mm*). On Mostrar's usual front counter (150 mm glass) a 3-tier round base leaves 58 mm, and a 50 mm sub-base on it leaves only 8 mm: use thin sub-bases (20 mm leaves 38 mm) or low props there.
 - Removing a base here sends the props and trays on it to the deck or shelf it stood on, spread evenly; the props on other bases stay where they are.
 
 ![Two sub-bases on a 3-tier round base, moved right of centre, with rings on each, on the printed prop layout](images/design-e8c-pdf-front.jpg)
@@ -1564,7 +1568,7 @@ Bases are the velvet stands and risers that props stand on: a long slab on the c
 
 **Trays and pads (in a counter, on a showcase shelf or on a base)**
 
-Trays are the ring boxes and earring or pendant trays with their rows of pads. They sit on the **Props** tab under **Trays**, below the Bases, for the unit you picked.
+Trays are the ring boxes and earring or pendant trays with their rows of pads. They sit on the **Props** tab in the row **Bases and trays**, under **Trays**, for the unit you picked.
 
 ![Four ring trays inside a front counter and earring and pendant trays on the showcase shelves](images/design-e9-trays-3d.jpg)
 
@@ -1744,6 +1748,10 @@ Real counters mix them: a deck with ring trays on the left, a base with a bust i
 
 ![The prop layout PDF draws the rows and spacing the same way](images/design-e7-pdf.jpg)
 - On a filled level: change the **Count**, **Swap for** another prop (all of them on that level), the bin removes them all, and **Body** and **Metal** pick the props' colours (the first swatch = the theme's prop colours). Props in another colour are counted as a separate line.
+- **Props you can see:** when the theme's prop colour is too close to the back panel (navy on navy), **new** props start in the palette colour that stands out best, for example *Beige velvet*. You can change it under **Body**. Props already in the design never change colour by themselves, also when you pick another theme later: check their **Body** colour then. Behind a backdrop **picture** or a mirror the app cannot know the colour, so there the theme's colour is used.
+
+![Props first, in a colour that shows](images/design-f40-props-first.jpg)
+
 - **Warnings** (in red; you can still save): *Does not fit: 72 on Shelf 1, room for 28*, *Too tall for Shelf 1*, *Some props stand off the shelf*, or *Shelf 3 is not on this unit any more* after a shelf was taken away (move or remove those props).
 - A prop without a 3D model shows *Needs 3D model* and is a grey block of its real size in 3D.
 
@@ -1819,7 +1827,9 @@ On the design page, **Take snapshot** (shown in the 3D and Walk views) saves a p
 
 **Shown to customer**
 
-When the customer has seen the design, tap **Mark shown to customer** on the design page and confirm. The status becomes **Shown to customer** and the revision is **locked**: any change after this is made in a **New revision** (Rev B…), so there is always a record of what the customer saw. You can still walk through it and take snapshots.
+When the customer has seen the design, tap **More**, then **Mark shown to customer** on the design page and confirm. The status becomes **Shown to customer** and the revision is **locked**: any change after this is made in a **New revision** (Rev B…), so there is always a record of what the customer saw. You can still walk through it and take snapshots.
+
+![The design page on a phone: one main button and More](images/design-f40-phone-more.jpg)
 
 ![A revision shown to the customer](images/site-designs-16-shown.jpg)
 
@@ -1848,7 +1858,7 @@ Make a **New revision**, change it (for example W5 from 72 to 60 busts) and save
 
 **Print**
 
-Tap **Print** on the design page and pick a sheet. It downloads as a PDF of this revision, drawn from the design as it is now. None of the sheets show a price.
+On the design page tap **More**, then **Print**, and pick a sheet. It downloads as a PDF of this revision, drawn from the design as it is now. None of the sheets show a price.
 
 - **Wall elevation** (A3 landscape): one strip per wall, every wall drawn to the same scale. It shows each unit with its base, glass and shelves. Each unit's code is at its top, its base and glass heights on the left and its full height on the right. The section names are above, with neighbouring units of the same name sharing one bracket (for example *VESSELS* over W1 and W2). Under the wall is the chain of widths: units, 42 mm pillars and gaps, adding up to the wall's length. Doors and windows are dashed boxes; the Entrance is marked in gold.
 - **Prop layout** (A3 landscape): page 1 is the floor plan of the whole shop with the unit codes. Then comes one row per wall, and a row for the counters and islands. Each unit is drawn from the front, with its props as outlines at their real size, where the Props tab puts them. Under each unit is a label such as *Necklace bust x 18*. A unit whose props all stand on boards shows *NECKLACE · 2 boards x 4 props*. The **product key** at the end lists each prop type with its units, for example *Necklace C12–C14, W1–W5*.
@@ -1878,7 +1888,7 @@ Make the quotation from the design (**Make quotation**), then use the quotation'
 ![The 3D link on a phone](images/site-designs-23-shared-3d.jpg)
 
 **Revisions**
-- **New revision** copies the walls and openings into the next letter (Rev B, Rev C…) under the same number (SD/0001). The older revision is marked **Superseded** and can no longer be changed; the **Revisions** card links to each one. A revision can be copied while it is a Draft, after it was shown to the customer, or after it was quoted. Opening the edit page of a locked revision says why it is locked: the customer has seen it, a quotation was made from it, or a newer revision exists.
+- **New revision** (under **More** when it is not beside the main button) copies the walls and openings into the next letter (Rev B, Rev C…) under the same number (SD/0001). The older revision is marked **Superseded** and can no longer be changed; the **Revisions** card links to each one. A revision can be copied while it is a Draft, after it was shown to the customer, or after it was quoted. Opening the edit page of a locked revision says why it is locked: the customer has seen it, a quotation was made from it, or a newer revision exists.
 
 ![Why a revision is locked](images/design-f8-locked-reason.jpg)
 

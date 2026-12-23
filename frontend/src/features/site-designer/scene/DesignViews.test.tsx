@@ -30,6 +30,18 @@ it('a design with units opens on 3D, an empty one on the plan (task F.39)', () =
   expect(screen.getAllByRole('tab', { name: '2D plan' })[1]).toHaveAttribute('aria-selected', 'true')
 })
 
+it('a new show3d number opens 3D and leaves full screen; the person switches freely after (task F.40)', async () => {
+  const view = (show3d: number) => <DesignViews plan={<p>Plan</p>} shop={four([])} library={{} as never} unitTypes={[]} eyeHeightMm={1600} show3d={show3d} />
+  const { container, rerender } = render(view(0))
+  await userEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+  rerender(view(1))
+  expect(screen.getByRole('tab', { name: '3D' })).toHaveAttribute('aria-selected', 'true')
+  expect(container.querySelector('[data-full]')).toBeNull()
+  await userEvent.click(screen.getByRole('tab', { name: '2D plan' }))
+  rerender(view(1))
+  expect(screen.getByRole('tab', { name: '2D plan' })).toHaveAttribute('aria-selected', 'true')
+})
+
 it('Present tours by itself until the picture is touched, and Play starts it again (task F.39)', async () => {
   render(page([{}], 'Sri Lakshmi'))
   await userEvent.click(screen.getByRole('button', { name: 'Present' }))

@@ -35,6 +35,8 @@ interface UnitsPanelProps {
   onEditing: (unit: UnitRef | null) => void
   /** Task D.22: the wall last touched, highlighted on the plan. */
   onActiveWall: (wall: number) => void
+  /** Task F.40: new walls were just drawn: start at the first wall, wherever the tab before was scrolled to. */
+  fromTop: boolean
 }
 
 export type UnitRef = { wall: number; index: number }
@@ -43,13 +45,16 @@ export type UnitRef = { wall: number; index: number }
  * The Units tab of the shop design editor (task D.3, docs/06 §3 step 4): per wall, Fill wall and the units on it;
  * below, the free-standing units (counters, islands) with x, y and angle. Each unit opens in a dialog for all its sizes.
  */
-export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEditing, onActiveWall }: UnitsPanelProps) {
+export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEditing, onActiveWall, fromTop }: UnitsPanelProps) {
   const walls = useWatch({ control: form.control, name: 'walls' }) ?? []
   const free = useFieldArray({ control: form.control, name: 'freeUnits', keyName: 'key' })
   const freeValues = useWatch({ control: form.control, name: 'freeUnits' }) ?? []
   const active = unitTypes.filter((t) => t.isActive)
   const freeEditing = editing?.wall === -1 ? editing.index : null
   const toast = useToast()
+  const top = useRef<HTMLDivElement>(null)
+  const [atTop] = useState(fromTop && editing === null) // a unit tapped on the plan brings its own wall into view
+  useEffect(() => { if (atTop) top.current?.scrollIntoView?.({ block: 'start' }) }, [atTop])
 
   const usedCodes = () => [...form.getValues('walls').flatMap((w) => w.units.map((u) => u.code)), ...form.getValues('freeUnits').map((u) => u.code)]
   const addFree = (type: UnitTypeOption) => {
@@ -61,14 +66,17 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
     free.append(newUnit(type, nextCode(codeLetter(type.name), usedCodes()), place))
   }
 
+  const all = [...walls.flatMap((w) => w.units ?? []), ...freeValues]
   const letterOf = (u: UnitValues) => codeLetter(unitTypes.find((t) => t.id === Number(u.unitTypeId))?.name ?? 'U')
 
   if (walls.length === 0) return <p className={styles.meta}>Add the walls first; then fill them with units here.</p>
 
   return (
-    <div className={styles.unitsPanel}>
+    <div ref={top} className={`${styles.unitsPanel} ${styles.unitsTop}`}>
       <p className={styles.meta}>
-        Fill wall splits each free stretch of a wall into equal units with pillars between them. Then open any unit to change its name and sizes.
+        {/* Task F.40: the next step, until it is taken. */}
+        {all.length === 0 ? 'Next: tap Fill wall on a wall to line it with showcases.'
+          : `Fill wall splits each free stretch of a wall into equal units with pillars between them. Then open any unit to change its name and sizes.${library.props.length > 0 && all.every((u) => !u.placements?.length) ? ' Next: open the Props tab and tap Fill empty levels.' : ''}`}
       </p>
       {walls.map((_, i) => (
         <WallUnits key={i} form={form} index={i} unitTypes={unitTypes} library={library} warnings={warnings.wall[i] ?? []} usedCodes={usedCodes}

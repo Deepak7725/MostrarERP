@@ -1,5 +1,5 @@
 import { formatSize, type LengthUnit } from '../../shared/length/lengthUnit'
-import { apiFetch, apiUrl } from '../../shared/api/http'
+import { apiFetch, apiUrl, fetchFile } from '../../shared/api/http'
 import type { HsnOption, ListOption } from '../catalogue/productsApi'
 import type { CornerSide, DeckStyle } from '../site-designer/scene/geometry'
 import type { BaseShape } from '../site-designer/scene/bases'
@@ -281,6 +281,12 @@ export function uploadModel(id: number, file: File) {
 export const removeModel = (id: number) => apiFetch<DesignProp>(`/api/design/props/${id}/model`, { method: 'DELETE' })
 
 export const modelUrl = (p: Pick<DesignProp, 'id' | 'version'>) => apiUrl(`/api/design/props/${p.id}/model?v=${p.version}`)
+
+/** The prop's model as a file that uploadModel can send back (Undo after removing it). */
+export async function getModelFile(p: Pick<DesignProp, 'id' | 'version'>) {
+  const { blob } = await fetchFile(modelUrl(p))
+  return new File([blob], `prop-${p.id}.glb`, { type: blob.type })
+}
 
 export type ChargeInput = Omit<ExtraCharge, 'id' | 'version'> & { version: number | null }
 export const saveCharge = (id: number | null, input: ChargeInput) => save<ExtraCharge>('charges', id, input)

@@ -100,25 +100,24 @@ export async function apiFetch<T>(path: string, init: FetchInit = {}): Promise<T
   return read<T>(response)
 }
 
-/**
- * Downloads a file the API builds (Excel export, an attachment) and hands it to the browser as a saved file.
- * Same session renewal and error handling as apiFetch; the file name comes from the server.
- */
-export async function downloadFile(path: string): Promise<void> {
+/** Reads a file from the API, with the name the server gives it. Same session renewal and error handling as apiFetch. */
+export async function fetchFile(path: string): Promise<{ blob: Blob; name: string | null }> {
   let response = await send(path, {})
   if (response.status === 401) {
     if (await renewSession()) response = await send(path, {})
     else sessionEnded.dispatchEvent(new Event('ended'))
   }
-  if (!response.ok) {
-    await read(response)
-    return
-  }
-  const blob = await response.blob()
+  if (!response.ok) await read(response) // rejects with the server's message
+  return { blob: await response.blob(), name: fileNameOf(response.headers.get('content-disposition')) }
+}
+
+/** Downloads a file the API builds (Excel export, an attachment) and hands it to the browser as a saved file. */
+export async function downloadFile(path: string): Promise<void> {
+  const { blob, name } = await fetchFile(path)
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = fileNameOf(response.headers.get('content-disposition')) ?? 'download'
+  link.download = name ?? 'download'
   document.body.append(link)
   link.click()
   link.remove()

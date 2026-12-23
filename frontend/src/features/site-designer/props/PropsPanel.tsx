@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
-import { Copy, LayoutGrid, PackagePlus, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, Copy, LayoutGrid, PackagePlus, Plus, Trash2 } from 'lucide-react'
 import { Button, Field, NumberInput, Select } from '../../../shared/ui'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import { ColourField } from '../LookFields'
@@ -19,6 +19,7 @@ import { SamePropsDialog } from './SamePropsDialog'
 import { FillLevelsDialog } from './FillLevelsDialog'
 import { roomOn as roomBeside } from './fillLevels'
 import { unitAt } from './copyProps'
+import { newPropColour } from './newPropColour'
 import { PropChoice } from './PropChoice'
 import { ItemLine } from './ItemLine'
 import { lineProps, type ItemLines } from './openItem'
@@ -73,12 +74,41 @@ export function PropsPanel({ form, unitTypes, library, propTypes, unit, onUnit, 
       )}
       {filling && <FillLevelsDialog form={form} at={picked!.path} unitTypes={unitTypes} library={library} propTypes={propTypes} onClose={() => setFilling(false)} />}
       {copying && <SamePropsDialog form={form} from={picked!.path} unitTypes={unitTypes} library={library} onClose={() => setCopying(false)} />}
-      <BasesPanel key={`b${picked!.path}`} lines={lines} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} />
-      <TraysPanel key={`t${picked!.path}`} lines={lines} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} check={check} />
       {library.props.length === 0
         ? <p className={styles.meta}>The prop library is empty. The Owner adds props in Design library → Props.</p>
         : <UnitProps key={picked!.path} lines={lines} form={form} path={picked!.path} unitTypes={unitTypes} library={library} propTypes={propTypes} check={check} />}
+      <BasesAndTrays key={`b${picked!.path}`} form={form} path={picked!.path as `freeUnits.${number}`} open={open}>
+        <BasesPanel lines={lines} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} />
+        <TraysPanel lines={lines} form={form} path={picked!.path as `freeUnits.${number}`} unitTypes={unitTypes} library={library} check={check} />
+      </BasesAndTrays>
     </div>
+  )
+}
+
+/**
+ * Task F.40: props come first, bases and trays wait in one row below. It never hides them silently: it names how many there are and
+ * starts open with any; a base or tray tapped in 3D opens it, and a wrong box in it keeps it open.
+ */
+function BasesAndTrays({ form, path, open: item, children }: { form: UseFormReturn<SiteDesignValues>; path: `freeUnits.${number}`; open: ItemLines['open']; children: ReactNode }) {
+  const unit = useWatch({ control: form.control, name: path })
+  const [bases, trays] = [unit?.bases ?? [], unit?.trays ?? []]
+  const errors = form.getFieldState(path, form.formState).error as { bases?: unknown; trays?: unknown } | undefined
+  const [open, setOpen] = useState(bases.length + trays.length > 0)
+  const jump = item && item.kind !== 'placement' ? item.jump : undefined
+  const [jumped, setJumped] = useState<number>()
+  if (jump !== jumped) {
+    setJumped(jump)
+    if (jump) setOpen(true)
+  }
+  if ((errors?.bases || errors?.trays) && !open) setOpen(true)
+  const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
+  const counts = [bases.length && count(bases.length, 'base'), trays.length && count(trays.reduce((n, t) => n + (Number(t.count) || 0), 0), 'tray')].filter(Boolean).join(', ')
+  return (
+    <details className={styles.moreOptions} open={open}>
+      {/* The tap goes through the state only: left to the browser, the row and the state could disagree and a tap in 3D would not open it. */}
+      <summary onClick={(e) => { e.preventDefault(); setOpen(!open) }}><ChevronDown className={styles.moreIcon} aria-hidden />{`Bases and trays${counts ? ` · ${counts}` : ''}`}</summary>
+      <div className={styles.unitsPanel}>{children}</div>
+    </details>
   )
 }
 
@@ -103,7 +133,8 @@ function UnitProps({ form, path, unitTypes, library, propTypes, check, lines }: 
   const fill = (level: Level, propId: number, quantity: number) => {
     const { marginLeftMm, marginRightMm } = roomOn(level)
     placements.append({
-      id: null, propId, shelf: level.shelf, board: level.board, onBase: level.onBase ?? 0, quantity, positions: null, bodyColourId: null, metalColourId: null,
+      id: null, propId, shelf: level.shelf, board: level.board, onBase: level.onBase ?? 0, quantity, positions: null,
+      bodyColourId: newPropColour(library, Number(form.getValues('themeId')) || null, scene, glass, level), metalColourId: null, // task F.40
       ...(marginLeftMm !== undefined ? { marginLeftMm, marginRightMm } : {}),
     })
   }

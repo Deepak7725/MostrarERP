@@ -17,7 +17,17 @@ const api = vi.hoisted(() => ({ getSiteDesign: vi.fn(), updateSiteDesign: vi.fn(
 vi.mock('./siteDesignsApi', async (real) => ({ ...(await real<typeof import('./siteDesignsApi')>()), ...api }))
 vi.mock('../crm/leadsApi', async (real) => ({ ...(await real<typeof import('../crm/leadsApi')>()), getLead: async () => ({ id: 4, number: 'LD/0004', businessName: 'Sri Lakshmi' }) }))
 vi.mock('../auth/useSession', () => ({ useSession: () => ({ id: 2 }) }))
-vi.mock('./scene/DesignViews', () => ({ DesignViews: ({ plan }: { plan: ReactNode }) => <><p>3D view</p>{plan}</> })) // no WebGL here
+vi.mock('./scene/DesignViews', () => ({ // no WebGL here
+  DesignViews: ({ plan, show3d, alone, onAlone, onPick }: { plan: ReactNode; show3d: number; alone: boolean; onAlone: (alone: boolean) => void; onPick: (unit: string, thing: object) => void }) => (
+    <>
+      <p>3D view</p>
+      <p>Asked for 3D: {show3d}{alone ? ', alone' : ''}</p>
+      <button type="button" onClick={() => onAlone(true)}>Only the picture</button>
+      <button type="button" onClick={() => onPick('walls.0.units.0', { unit: 'walls.0.units.0', tray: 0 })}>Tap a tray in 3D</button>
+      {plan}
+    </>
+  ),
+}))
 vi.mock('./scene/UnitPreviewBox', async (real) => ({ ...(await real<typeof import('./scene/UnitPreviewBox')>()), WithShopPreview: () => null }))
 vi.mock('./plan/planFile', () => ({ isPdf: () => false, pdfPageCount: async () => 1, planPictureFrom: async () => ({ blob: new Blob(['x']), width: 100, height: 100 }) }))
 
@@ -297,11 +307,16 @@ describe('closing "Unsaved changes found" keeps the copy for later', () => {
 describe('Start from a template on the empty plan', () => {
   it('opens the box from any tab and the room is drawn', async () => {
     const { user } = open('/site-designs/new?leadId=4')
+    expect(await floor()).toHaveValue('Ground floor') // task F.40
+    await user.click(screen.getByRole('button', { name: 'Only the picture' }))
     await user.click(await screen.findByRole('button', { name: 'Start from a template' })) // on the Shop tab
     await user.click(within(await screen.findByRole('dialog', { name: 'Start from a template' })).getByRole('button', { name: 'Draw walls' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.queryByText(/Add the walls to see the plan/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Start from a template' })).toBeNull()
+    expect(screen.getByRole('tab', { name: 'Units' })).toHaveAttribute('aria-selected', 'true') // task F.40
+    expect(screen.getByText('Next: tap Fill wall on a wall to line it with showcases.')).toBeInTheDocument()
+    expect(screen.getByText('Asked for 3D: 1')).toBeInTheDocument() // and the boxes are back
     await user.click(screen.getByRole('tab', { name: 'Walls & openings' }))
     expect(screen.getAllByRole('textbox', { name: 'Wall name' }).length).toBeGreaterThan(2)
   })
@@ -463,6 +478,38 @@ describe('the shop design editor with units (task F.33)', () => {
     await save(user)
     await waitFor(() => expect(api.updateSiteDesign).toHaveBeenCalledTimes(2))
     expect(sentUnits().map((u) => u.code)).toEqual(['S1', 'S2', 'S3'])
+  })
+
+  it('Undo of a template brings the walls back with their units on the Units tab (task F.40)', async () => {
+    const { user } = await start(row(), 'Walls & openings')
+    await user.click(await screen.findByRole('button', { name: 'Start from a template' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Draw walls' }))
+    expect(await screen.findByText(/^Next: tap Fill wall/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByRole('button', { name: 'Edit S1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit S3' })).toBeInTheDocument()
+  })
+
+  const extras = () => screen.getByText(/^Bases and trays/).closest('details')!
+  it('bases and trays wait in a closed row on a unit without any (task F.40)', async () => {
+    const { user } = await start([unit(1, 'S1', 0), unit(2, 'S2', 1000, { trays: [{ ...tray, count: 6 }] })], 'Props')
+    expect(await screen.findByText('Bases and trays')).toBeInTheDocument()
+    expect(extras().open).toBe(false)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Unit' }), 'walls.0.units.1')
+    expect(screen.getByText('Bases and trays · 6 trays')).toBeInTheDocument()
+    expect(extras().open).toBe(true)
+  })
+
+  it('the row closes by a tap and opens again for a tray tapped in 3D, each time (task F.40)', async () => {
+    const { user } = await start([unit(1, 'S1', 0, { trays: [tray] })], 'Props')
+    await screen.findByText('Bases and trays · 1 tray')
+    for (let k = 0; k < 2; k++) {
+      await user.click(screen.getByText(/^Bases and trays/))
+      expect(extras().open).toBe(false)
+      await user.click(screen.getByRole('button', { name: 'Tap a tray in 3D' }))
+      expect(extras().open).toBe(true)
+      expect(line(/^Trays 1/)).toHaveAttribute('aria-expanded', 'true')
+    }
   })
 
   it('the Props tab stays on its unit when one before it is removed', async () => {

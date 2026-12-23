@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type ReactNode, type Ref } from 'react'
 import { DropdownMenu } from 'radix-ui'
 import { Check, Columns3, Download, Ellipsis } from 'lucide-react'
 import { Button } from '../Button/Button'
@@ -105,13 +105,13 @@ export interface MoreItem {
 }
 
 /** "More" menu of a page header (design §5.2): the rarely used actions (Hold, Cancel, Delete). Items the person may not use are `false`; no items, no button. */
-export function MoreMenu({ items }: { items: (MoreItem | false | null | undefined)[] }) {
+export function MoreMenu({ items, loading, ref }: { items: (MoreItem | false | null | undefined)[]; /** An item's work is under way (the menu itself has closed). */ loading?: boolean; ref?: Ref<HTMLButtonElement> }) {
   const shown = items.filter((i) => !!i)
   if (shown.length === 0) return null
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
-        <Button variant="secondary" icon={<Ellipsis />}>More</Button>
+        <Button ref={ref} variant="secondary" icon={<Ellipsis />} loading={loading}>More</Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className={styles.menu} align="end" sideOffset={6} collisionPadding={16}>

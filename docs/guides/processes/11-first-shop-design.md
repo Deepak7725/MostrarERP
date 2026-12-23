@@ -71,7 +71,7 @@ The editor has two halves:
 - **Right: the picture**, with four views: **2D plan** (from above), **3D**, **Walk** and **Elevation** (one wall from the front). It changes as soon as you type.
 
 **Step 7.** On the **Shop** tab:
-1. **Floor**: type `Ground floor`.
+1. **Floor**: it already says **Ground floor**. Leave it.
 2. **Theme**: pick **Gold, navy & …** (a ready colour set: navy back panels, gold pillars, beige cabinets). Every unit takes these colours by itself.
 3. Leave **Wall thickness** at 230 mm (a normal brick wall).
 
@@ -93,7 +93,7 @@ The editor has two halves:
 
 ![Start from a template](../images/first-06-template.jpg)
 
-You now have four walls: **Back**, **Right**, **Front** and **Left**. The plan on the right shows them, and the green line says **The room closes**.
+The **Units** tab opens by itself and the picture shows your room in **3D**. You now have four walls: **Back**, **Right**, **Front** and **Left**. We add a back door first: click the **Walls & openings** tab again, and **2D plan** on the right. The green line says **The room closes**.
 
 ![The four walls](../images/first-07-walls.jpg)
 
@@ -182,7 +182,7 @@ Click the **Props** tab. At the top, the **Unit** box chooses which unit you are
 
 ### Tray counters (C1, C3, C5 … C15)
 
-**Step 23.** In **Unit**, pick **C1 · Counter**. Scroll to **Trays** and click **Ring tray 4 × 5**. The counter fills with as many ring trays as fit, packed from the left. Type **4** in **Trays** to leave room on the right, then click **Earring tray 4 × 3**: it goes into the gap beside the ring trays.
+**Step 23.** In **Unit**, pick **C1 · Counter**. Scroll down and click the row **Bases and trays** to open it. Under **Trays**, click **Ring tray 4 × 5**. The counter fills with as many ring trays as fit, packed from the left. Type **4** in **Trays** to leave room on the right, then click **Earring tray 4 × 3**: it goes into the gap beside the ring trays.
 
 ![Trays on a counter](../images/first-13-trays.jpg)
 
@@ -190,7 +190,7 @@ Click the **Props** tab. At the top, the **Unit** box chooses which unit you are
 
 ### Base counters (C2, C4, C6 … C16)
 
-**Step 25.** In **Unit**, pick **C2 · Counter**. Under **Bases**, click **3-tier round**, **Hexagon riser**, **Oval riser** and **Round riser**. They are spread evenly along the counter by themselves.
+**Step 25.** In **Unit**, pick **C2 · Counter**. Open **Bases and trays**. Under **Bases**, click **3-tier round**, **Hexagon riser**, **Oval riser** and **Round riser**. They are spread evenly along the counter by themselves.
 
 **Step 26.** On one base, click **Add sub-base** to put a small block on top of it. That gives a second, higher level for one special piece.
 
@@ -202,7 +202,7 @@ Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Pr
 
 ### Fill the showcases too
 
-**Step 28.** In **Unit**, pick **W1 · Gold showcase** and click **Ring tray 4 × 5**. Repeat for every **Gold showcase** (not the Dikko boards). In a showcase a tray can also stand up against the back: set **Lies** to **Standing (against the back)**. Now both walls look full, like a real shop.
+**Step 28.** In **Unit**, pick **W1 · Gold showcase**, open **Bases and trays** and click **Ring tray 4 × 5**. Repeat for every **Gold showcase** (not the Dikko boards). In a showcase a tray can also stand up against the back: set **Lies** to **Standing (against the back)**. Now both walls look full, like a real shop.
 
 > **Busts and necklace stands (props):** when the Owner has added Mostrar's props in **Design library → Props**, this tab also shows them. The quickest start: **Fill empty levels…** → **Whole design** → **Fill** puts neat rows of necks and stands on every empty level; then change what you want. Or fill one showcase, then use **Same props on…** → **Every Gold showcase** to give all the others the same props. Use **Auto-fill** to put busts on every shelf, and **Every empty row** to hang necklaces on all the Dikko rows at once. Our example leaves this out.
 
@@ -235,9 +235,9 @@ Each base can have its own **Shape**, **Height**, **Tiers**, **Colour** and **Pr
 **Step 34.** Turn the 3D to the best view and click **Take snapshot**. The picture is saved with the design and printed on the customer's design sheet.
 
 **Step 35.** Click **Exit full screen**. On the design page you can now:
-- **Print**: the design sheet, wall drawings and prop layout as PDF (no prices).
+- **More → Print**: the design sheet, wall drawings and prop layout as PDF (no prices).
 - **Make quotation**: one click makes a quotation with every showcase, counter, base and tray at its price.
-- **Mark shown to customer**: records the date the customer saw it.
+- **More → Mark shown to customer**: records the date the customer saw it.
 
 ![The 2D plan with all sizes](../images/first-17-plan.jpg)
 

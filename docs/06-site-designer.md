@@ -73,7 +73,7 @@ flowchart LR
 
 | Step | Screen | What the salesperson does | What the app does |
 |---|---|---|---|
-| 1 | **New shop design** | Picks the lead or customer and the showroom, names the floor (for example "First floor"), and adds site photos | Creates design revision A, linked to the lead |
+| 1 | **New shop design** | Picks the lead or customer and the showroom, checks the floor (it starts as "Ground floor"), and adds site photos | Creates design revision A, linked to the lead |
 | 2 | **Floor plan** | Enters the walls **in order around the room**: name, length in mm, height in mm, and the turn to the next wall (90° by default; any angle allowed) | Draws the room outline in 2D from above and shows whether it closes |
 | 3 | **Openings** | On each wall, adds doors, the entrance, windows, pillars and gaps (name, mm from the left, width, height, mm from the floor). Examples are "Waiting area" and "Pooja photo". | Blocks those parts of the wall from units |
 | 4 | **Units** | Taps **Fill wall** and picks a unit type and width, then edits any unit: name (Vessels, Bridal…), width, height, depth, base height, glass height, shelves. Free-standing counters and islands are dragged onto the floor plan. | Splits the free length into units with pillars between them, and shows any left-over mm |
@@ -409,6 +409,14 @@ Found while filling the Design library with 30 new unit types and building the s
 - **Floor shine** (`FloorShine.tsx`) by floor material; it switches itself off below 24 fps. Tone mapping is Neutral, so palette colours stay true.
 - **Present** on the design page and the customer's link: straight camera shots with a fade between them (`scene/tour.ts`): in at the entrance, then along each wall with units from about 3 m, never through a unit, counter or wall. Touch or a walking key takes over.
 - A design with units **opens on 3D**.
+
+**Changed in F.40 (23 Dec 2026, owner's answers all recommended), front end only:** a new design without typing or dead ends.
+- **Floor** starts as *Ground floor* on a new design (`toValues`); saved designs, revisions and kept copies keep theirs.
+- **Draw walls** opens the Units tab and the 3D view (`DesignViews show3d`), with one line that says the next step until units, then props, are there.
+- **Props tab:** the levels first, then one *Bases and trays* row (`<details>`, the F.5 pattern). It names what is in it, starts open when the unit has any, and opens for a tap in 3D or a mistake.
+- **New props can be seen:** `props/newPropColour.ts` compares the theme's prop colour with the back panel (or the board the props are on). Below a contrast of 2, a **new** row (Fill, Fill empty levels) starts in the palette's prop colour that stands out most, the same material first. Rows already there, copies and moved props keep their colour; no theme = plain colours as before. Limit: behind a backdrop picture or a mirror the colour is not known, so the theme's stays.
+- **Design page header:** `designActions.ts` picks the main button (phone) or two (wider); the rest is under **More**. Delete is only ever in More.
+- **Design library → Props:** ✕ has **Undo**. The file is fetched before the removal and sent back through the normal upload (same Edit right and checks); a model added meanwhile is not overwritten.
 
 **Changed in F.5 (18 Dec 2026, owner):** the unit box shows only **Name** and **Width** (diameter or arm 1 length for counters) up front; every other field sits under a closed **More options** row (a `<details>` row, 44 px tap height, opens by itself when a field there has an error). On **Done** (or closing the box), number boxes left empty are filled from the unit type (`fillBlanks` in `siteDesignSchema.ts`; width and position keep their own error); the live 3D picture uses the same fill while a box is empty. Front end only.
 

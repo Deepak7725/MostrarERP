@@ -281,11 +281,16 @@
 .itemLine {
   gap: 0 var(--space-3);
   padding: 0;
+}
+
+.itemLine,
+.unitsTop {
   scroll-margin-top: calc(var(--topbar-height) + var(--ws-preview, 0px) + 4rem);
 }
 
 @media (min-width: 900px) {
-  .itemLine {
+  .itemLine,
+  .unitsTop {
     scroll-margin-top: var(--space-2);
   }
 }
@@ -405,7 +410,7 @@
   transition: transform 150ms var(--ease);
 }
 
-.moreOptions[open] .moreIcon {
+.moreOptions[open] > summary .moreIcon {
   transform: rotate(180deg);
 }
 

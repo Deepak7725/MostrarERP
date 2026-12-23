@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { Dialog as RadixDialog } from 'radix-ui'
 import { X } from 'lucide-react'
 import { cx } from '../../lib/cx'
@@ -20,11 +20,13 @@ export interface DialogProps {
    * The submit never reaches a form on the page behind the dialog.
    */
   onSubmit?: () => void
+  /** Without a trigger (opened from a menu): the button that gets the focus back on closing. */
+  returnTo?: RefObject<HTMLElement | null>
   children?: ReactNode
 }
 
 /** Design system §4 Dialog: scrim, raised surface, 14px radius, focus trapped, Esc closes. */
-export function Dialog({ open, onOpenChange, trigger, title, description, footer, wide = false, onSubmit, children }: DialogProps) {
+export function Dialog({ open, onOpenChange, trigger, title, description, footer, wide = false, onSubmit, returnTo, children }: DialogProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
@@ -32,6 +34,10 @@ export function Dialog({ open, onOpenChange, trigger, title, description, footer
         <RadixDialog.Overlay className={styles.overlay} />
         <RadixDialog.Content
           className={cx(styles.content, wide && styles.wide)}
+          onCloseAutoFocus={returnTo && ((e) => {
+            e.preventDefault()
+            returnTo.current?.focus()
+          })}
           onOpenAutoFocus={(e) => {
             // Start on the first field (or footer button for confirms), not on the close button. `data-first` on a button
             // wins: for a box whose first footer button would lose work on Enter.

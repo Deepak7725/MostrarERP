@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSession } from '../auth/useSession'
 import { Link, useNavigate, useParams } from 'react-router'
-import { CopyPlus, Eye, FileText, Pencil, Trash2 } from 'lucide-react'
+import { CopyPlus, Eye, FileText, Pencil, Printer, Trash2 } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, Dialog, KeyValueList, Notice, PageHeader, State, Tabs, TabsContent, TabsList,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, Dialog, KeyValueList, MoreMenu, Notice, PageHeader, State, Tabs, TabsContent, TabsList,
   TabsTrigger, useToast, type Column, type KeyValue,
 } from '../../shared/ui'
+import { useMediaQuery } from '../../shared/hooks/useMediaQuery'
 import { formatDate, formatDateTime } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
 import { getAttachments, recordKey, uploadAttachment } from '../../shared/records/recordsApi'
@@ -23,6 +24,7 @@ import { LengthUnitSelect } from '../../shared/length/LengthField'
 import { formatSize, useLengthUnit } from '../../shared/length/lengthUnit'
 import { mm } from './plan/plan'
 import { planUnits } from './plan/units'
+import { designButtons, type DesignAction } from './designActions'
 import { draftKey, readDraft } from './designDraft'
 import {
   deleteSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, markSiteDesignShown, newSiteDesignRevision, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
@@ -36,9 +38,12 @@ export function SiteDesignPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<DesignAction | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [showing, setShowing] = useState(false)
+  const [printing, setPrinting] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null) // More, or Print when it has a button of its own
+  const phone = useMediaQuery('(max-width: 640px)')
   const lengthUnit = useLengthUnit()
   const me = useSession()
   const { data: d, isError } = useQuery({ queryKey: siteDesignKey(id), queryFn: ({ signal }) => getSiteDesign(id, signal) })
@@ -49,7 +54,7 @@ export function SiteDesignPage() {
 
   const newest = d.revisions[d.revisions.length - 1]
   const revise = async () => {
-    setBusy(true)
+    setBusy('revise')
     try {
       const saved = await newSiteDesignRevision(d.id, d.version)
       queryClient.setQueryData(siteDesignKey(saved.id), saved)
@@ -62,12 +67,12 @@ export function SiteDesignPage() {
     } catch (err) {
       toast({ tone: 'error', title: saveProblem(err, 'shop design').message ?? 'Could not do that. Try again.' })
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
   const markShown = async () => {
-    setBusy(true)
+    setBusy('markShown')
     try {
       const saved = await markSiteDesignShown(d.id, d.version)
       queryClient.setQueryData(siteDesignKey(saved.id), saved)
@@ -80,13 +85,13 @@ export function SiteDesignPage() {
     } catch (err) {
       toast({ tone: 'error', title: saveProblem(err, 'shop design').message ?? 'Could not do that. Try again.' })
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
   // Make quotation (task D.7): a Draft counted from this revision, opened in the editor to add charges and discounts.
   const makeQuotation = async () => {
-    setBusy(true)
+    setBusy('makeQuotation')
     try {
       const quote = await makeQuotationFromDesign(d.id)
       queryClient.setQueryData(quotationKey(quote.id), quote)
@@ -100,8 +105,20 @@ export function SiteDesignPage() {
     } catch (err) {
       toast({ tone: 'error', title: saveProblem(err, 'quotation').message ?? 'Could not make the quotation. Try again.' })
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
+  }
+
+  const { header, more } = designButtons(d, phone)
+  // The three that save wait for each other.
+  const buttons: Record<DesignAction, { label: string; icon: ReactNode; disabled?: boolean; run: () => void }> = {
+    edit: { label: 'Edit design', icon: <Pencil />, run: () => void navigate(`/site-designs/${d.id}/edit`) },
+    makeQuotation: { label: 'Make quotation', icon: <FileText />, disabled: busy !== null, run: () => void makeQuotation() },
+    openQuotation: { label: `Open quotation ${d.quotation?.number}`, icon: <FileText />, run: () => void navigate(`/quotations/${d.quotation?.id}`) },
+    revise: { label: 'New revision', icon: <CopyPlus />, disabled: busy !== null, run: () => void revise() },
+    markShown: { label: 'Mark shown to customer', icon: <Eye />, disabled: busy !== null, run: () => setShowing(true) },
+    print: { label: 'Print', icon: <Printer />, run: () => setPrinting(true) },
+    delete: { label: 'Delete', icon: <Trash2 />, run: () => setDeleting(true) },
   }
 
   // Snapshots go to this revision's files as "Snapshot 1.png", "Snapshot 2.png"… (task D.6).
@@ -203,19 +220,12 @@ export function SiteDesignPage() {
         description={`${d.partyName} · ${d.floorName}`}
         actions={
           <>
-            {d.canEdit && <Button variant="primary" icon={<Pencil />} onClick={() => void navigate(`/site-designs/${d.id}/edit`)}>Edit design</Button>}
-            {d.canMakeQuotation && (
-              <Button variant={d.canEdit ? 'secondary' : 'primary'} icon={<FileText />} loading={busy} onClick={() => void makeQuotation()}>Make quotation</Button>
-            )}
-            {d.quotation && (
-              <Button variant="secondary" icon={<FileText />} onClick={() => void navigate(`/quotations/${d.quotation!.id}`)}>
-                Open quotation {d.quotation.number}
+            {header.map((key, i) => (
+              <Button key={key} ref={key === 'print' ? opener : undefined} variant={i === 0 ? 'primary' : 'secondary'} icon={buttons[key].icon} loading={busy === key} disabled={buttons[key].disabled} onClick={buttons[key].run}>
+                {buttons[key].label}
               </Button>
-            )}
-            <PrintSheets id={d.id} />
-            {d.canMarkShown && <Button variant="secondary" icon={<Eye />} onClick={() => setShowing(true)}>Mark shown to customer</Button>}
-            {d.canRevise && <Button variant="secondary" icon={<CopyPlus />} loading={busy} onClick={() => void revise()}>New revision</Button>}
-            {d.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>}
+            ))}
+            <MoreMenu ref={opener} loading={busy !== null && more.includes(busy)} items={more.map((key) => ({ label: buttons[key].label, icon: buttons[key].icon, disabled: buttons[key].disabled, onSelect: buttons[key].run }))} />
           </>
         }
       />
@@ -320,16 +330,18 @@ export function SiteDesignPage() {
           }
         />
       </div>
+      {printing && <PrintSheets id={d.id} onClose={() => setPrinting(false)} returnTo={opener} />}
       {showing && (
         <Dialog
           open
+          returnTo={opener}
           onOpenChange={(open) => !open && setShowing(false)}
           title={`Mark ${designNo(d)} as shown to the customer?`}
           description="The revision is then locked. Any change after this needs a new revision."
           footer={
             <>
               <Button variant="ghost" onClick={() => setShowing(false)}>Cancel</Button>
-              <Button variant="primary" loading={busy} onClick={() => void markShown()}>Mark shown</Button>
+              <Button variant="primary" loading={busy === 'markShown'} onClick={() => void markShown()}>Mark shown</Button>
             </>
           }
         />

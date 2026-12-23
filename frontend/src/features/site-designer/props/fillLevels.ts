@@ -1,10 +1,11 @@
 // Task F.19 (owner, 21 Dec 2026): "Fill empty levels" puts one tidy row of a sensible prop on every empty level, each level
 // through the E.12 stick-out guard. Plain functions so they can be tested.
 import type { DesignProp, GlassStyle } from '../../design-library/designLibraryApi'
-import { unitFromValues } from '../scene/look'
+import { unitFromValues, type Library } from '../scene/look'
 import { footprints, freeStretches, surfaceOf, type Footprint } from '../scene/overlaps'
 import type { SiteDesignValues } from '../siteDesignSchema'
 import { unitAt } from './copyProps'
+import { newPropColour } from './newPropColour'
 import { levelKey, levelsOf, oneRow, type Level, type UnitPath } from './props'
 
 /** Automatic: levels at least this high get necks (showcase shelves, Dikko rows); lower ones (a counter's deck) small stands. */
@@ -45,7 +46,8 @@ export interface FillResult {
 
 /** Fills every empty level of the given units; a level whose row brings a new stick-out problem stays empty. */
 export function fillEmptyLevels(values: SiteDesignValues, paths: UnitPath[], unitTypes: { id: number; glass: GlassStyle; fillPropTypeId?: number | null }[],
-  props: DesignProp[], propTypes: { id: number; name: string }[], problems: (v: SiteDesignValues) => string[]): FillResult {
+  library: Pick<Library, 'props' | 'colours' | 'themes' | 'backdrops'>, propTypes: { id: number; name: string }[], problems: (v: SiteDesignValues) => string[]): FillResult {
+  const { props } = library
   let now = values
   let known = new Set(problems(values))
   const units = new Set<UnitPath>()
@@ -67,7 +69,7 @@ export function fillEmptyLevels(values: SiteDesignValues, paths: UnitPath[], uni
       const after = prop && (() => {
         unitAt(next, path)!.placements = [...(unitAt(next, path)!.placements ?? []), {
           id: null, propId: prop.id, shelf: level.shelf, board: level.board, onBase: level.onBase ?? 0, quantity: oneRow(room, prop), positions: null,
-          bodyColourId: null, metalColourId: null, ...('marginLeftMm' in room ? { marginLeftMm: room.marginLeftMm, marginRightMm: room.marginRightMm } : {}),
+          bodyColourId: newPropColour(library, Number(values.themeId) || null, scene, glass, level), metalColourId: null, ...('marginLeftMm' in room ? { marginLeftMm: room.marginLeftMm, marginRightMm: room.marginRightMm } : {}),
         }]
         return problems(next)
       })()

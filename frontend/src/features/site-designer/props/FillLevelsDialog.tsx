@@ -30,10 +30,11 @@ export function FillLevelsDialog({ form, at, unitTypes, library, propTypes, onCl
   const wall = at.startsWith('walls') ? Number(at.split('.')[1]) : null
   const wallName = wall !== null ? values.walls?.[wall]?.name || `Wall ${wall + 1}` : null
   const [scope, setScope] = useState<'all' | 'wall'>('all')
+  const { props, colours, themes, backdrops } = library // the library itself is a new object at each render of the page
   const result = useMemo(() => {
     const paths = unitChoices(values).map((c) => c.path).filter((p) => scope === 'all' || p.startsWith(`walls.${wall}.`))
-    return fillEmptyLevels(values, paths, unitTypes, library.props, propTypes, (v) => stickOuts(fromValues(v), unitTypes, library.props))
-  }, [values, scope, wall, unitTypes, library.props, propTypes])
+    return fillEmptyLevels(values, paths, unitTypes, { props, colours, themes, backdrops }, propTypes, (v) => stickOuts(fromValues(v), unitTypes, props))
+  }, [values, scope, wall, unitTypes, props, colours, themes, backdrops, propTypes])
   const empty = result.leftEmpty
   const named = empty.length > 4 ? `${empty.slice(0, 4).join(', ')} and ${empty.length - 4} more` : empty.join(', ')
 

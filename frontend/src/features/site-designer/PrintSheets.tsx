@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { Printer } from 'lucide-react'
+import { useState, type RefObject } from 'react'
 import { Button, Dialog, useToast } from '../../shared/ui'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { downloadDesignSheet, type DesignSheet } from './siteDesignsApi'
@@ -12,7 +11,7 @@ const SHEETS: { sheet: DesignSheet; label: string; text: string }[] = [
 ]
 
 /** The Print box of a shop design (task D.8): each sheet downloads as a PDF of this revision. */
-export function PrintSheets({ id }: { id: number }) {
+export function PrintSheets({ id, onClose, returnTo }: { id: number; onClose: () => void; returnTo: RefObject<HTMLElement | null> }) {
   const [busy, setBusy] = useState<DesignSheet | null>(null)
   const toast = useToast()
   const unit = useLengthUnit()
@@ -30,9 +29,11 @@ export function PrintSheets({ id }: { id: number }) {
 
   return (
     <Dialog
+      open
+      returnTo={returnTo}
+      onOpenChange={(open) => !open && onClose()}
       title="Print"
       description={`Sheets of this revision, made from the design as it is now. Sizes print in ${unit} (change it on the design page).`}
-      trigger={<Button variant="secondary" icon={<Printer />}>Print</Button>}
     >
       <ul className={styles.sheetList}>
         {SHEETS.map((s) => (

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { apiFetch, ApiError, onSessionEnded } from './http'
+import { apiFetch, ApiError, fetchFile, onSessionEnded } from './http'
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -71,6 +71,28 @@ describe('apiFetch session renewal', () => {
     expect(error).toBeInstanceOf(ApiError)
     expect((error as ApiError).problem.code).toBe('wrong-login')
     expect(fetchMock).toHaveBeenCalledOnce()
+  })
+})
+
+describe('fetchFile', () => {
+  it('renews the session once on 401 and gives the file and its name, also for a full address', async () => {
+    const url = 'https://apimostrar.example.com/api/design/props/7/model?v=3'
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(401, { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 })) // /api/auth/refresh
+      .mockResolvedValueOnce(new Response('glTF', { headers: { 'Content-Disposition': 'attachment; filename=prop-7.glb' } }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const file = await fetchFile(url)
+    expect(file.name).toBe('prop-7.glb')
+    expect(file.blob.size).toBe(4)
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([url, '/api/auth/refresh', url])
+  })
+
+  it('rejects with the server message when the file is missing', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(404, { detail: 'The file is missing on the server.' })))
+    await expect(fetchFile('/api/x')).rejects.toMatchObject({ status: 404, message: 'The file is missing on the server.' })
   })
 })
 

@@ -163,6 +163,8 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
   const [editingUnit, setEditingUnit] = useState<UnitRef | null>(null)
   const [activeWall, setActiveWall] = useState<number | null>(null)
   const [templating, setTemplating] = useState(false)
+  const [drawn, setDrawn] = useState(0) // task F.40: each room drawn from a template opens the 3D view
+  const [wallsSwapped, setWallsSwapped] = useState(0) // a new Units tab then: its lists do not see their walls being replaced
   const [picked, setPicked] = useState<{ path: UnitPath; code: string; of: number } | null>(null) // the unit on the Props tab
   const [openItem, setOpenItem] = useState<OpenItem | null>(null) // task F.28: the one line open on the Props tab
   const form = useForm<SiteDesignValues>({
@@ -359,13 +361,18 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
     cornerDegrees: r.cornerDegrees,
     openings: r.entrance ? [{ ...newOpening(), type: 'Entrance' as const, name: 'Entrance', ...r.entrance }] : [],
   }))
+  const swapWalls = (to: SiteDesignValues['walls']) => { walls.replace(to); setWallsSwapped((n) => n + 1) }
   const applyTemplate = (room: RoomWall[], heightMm: number) => {
     const before = form.getValues('walls')
-    walls.replace(templateWalls(room, heightMm))
+    swapWalls(templateWalls(room, heightMm))
     setTemplating(false)
     setActiveWall(null)
+    // Task F.40: on to the next step: the Units tab beside the room in 3D.
+    setTab('units')
+    setPreviewOnly(false)
+    setDrawn((n) => n + 1)
     if (before.length > 0) {
-      toast({ tone: 'info', title: `${before.length} walls replaced`, action: { label: 'Undo', onClick: () => walls.replace(before) } })
+      toast({ tone: 'info', title: `${before.length} walls replaced`, action: { label: 'Undo', onClick: () => swapWalls(before) } })
     }
   }
 
@@ -375,9 +382,9 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
     replaceWalls: (traced) => {
       const before = form.getValues('walls')
       const heightMm = Number(before[0]?.heightMm) || DEFAULT_ROOM_HEIGHT_MM
-      walls.replace(traced.map((t, k) => ({ ...newWall(k, undefined), ...t, heightMm })))
+      swapWalls(traced.map((t, k) => ({ ...newWall(k, undefined), ...t, heightMm })))
       setActiveWall(null)
-      return () => walls.replace(before)
+      return () => swapWalls(before)
     },
   })
 
@@ -540,13 +547,13 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                     <Button variant="secondary" icon={<Plus />} onClick={() => walls.append(newWall(walls.fields.length, form.getValues(`walls.${walls.fields.length - 1}`)))}>
                       Add wall
                     </Button>
-                    <Button variant={walls.fields.length ? 'ghost' : 'primary'} icon={<LayoutTemplate />} onClick={() => setTemplating(true)}>
+                    <Button variant={walls.fields.length ? 'ghost' : 'primary'} icon={<LayoutTemplate />} disabled={picture.marking} onClick={() => setTemplating(true)}>
                       Start from a template
                     </Button>
                   </div>
                 </TabsContent>
                 <TabsContent value="units">
-                  <UnitsPanel form={form} unitTypes={options.unitTypes} library={library} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }}
+                  <UnitsPanel key={wallsSwapped} fromTop={wallsSwapped > 0} form={form} unitTypes={options.unitTypes} library={library} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }}
                     editing={editingUnit} onEditing={setEditingUnit} onActiveWall={setActiveWall} />
                 </TabsContent>
                 <TabsContent value="props" className={styles.formCards}>
@@ -564,6 +571,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                 alone={previewOnly}
                 onAlone={setPreviewOnly}
                 planNow={picture.marking}
+                show3d={drawn}
                 emptyAction={templateButton}
                 behindDialog={templating || editingUnit !== null}
                 plan={
