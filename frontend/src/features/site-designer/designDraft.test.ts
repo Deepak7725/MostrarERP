@@ -17,7 +17,10 @@ describe('the copy of unsaved work', () => {
     const draft = { at: '2026-12-23T05:12:00.000Z', version: 3, values }
     expect(keepDraft('k', draft)).toBe(true)
     expect(readDraft('k')).toEqual(draft)
-    dropDraft('k')
+    dropDraft('k', '2026-12-23T05:00:00.000Z') // another tab's copy stays
+    dropDraft('k', null)
+    expect(readDraft('k')).toEqual(draft)
+    dropDraft('k', draft.at)
     expect(readDraft('k')).toBeNull()
   })
 

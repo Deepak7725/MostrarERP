@@ -92,6 +92,6 @@ export function useNoStickOut(form: UseFormReturn<SiteDesignValues>, unitTypes: 
     return left.length ? `Nothing may stick out. Fix these first: ${left.join(' ')}` : null
   }
   /** Task F.27: the form was filled again (saved, or unsaved changes brought back): what is there now is the last good. */
-  const restart = () => { good.current = null }
+  const restart = () => { good.current = snapshot() } // task F.32: at once, or the next change became the last good one unchecked
   return { check, stillSticksOut, restart }
 }

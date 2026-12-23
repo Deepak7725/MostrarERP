@@ -58,7 +58,8 @@ export function SaveBar({
  * chooses to leave without saving.
  */
 export function LeaveGuard({ when, onLeave }: { when: boolean; onLeave?: () => void }) {
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => when && hasUnsavedWork() && currentLocation.pathname !== nextLocation.pathname)
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => when && hasUnsavedWork() && currentLocation.pathname !== nextLocation.pathname
+    && !(nextLocation.state as { samePage?: boolean } | null)?.samePage) // the same editor stays on screen, only its address changes (task F.32)
 
   useEffect(() => {
     if (!when) return

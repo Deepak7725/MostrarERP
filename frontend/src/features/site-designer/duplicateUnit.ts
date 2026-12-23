@@ -7,6 +7,7 @@ import { fromValues, type Library } from './scene/look'
 import { numeric, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
 import type { UnitTypeOption } from './siteDesignsApi'
 import { stickOuts } from './stickOut'
+import { unitByCode } from './unitByCode'
 import type { UnitRef } from './UnitsPanel'
 
 /** Task D.22: a copy of a unit (sizes, finishes, lights, props) as a new unit: no saved ids, its own code. */
@@ -64,7 +65,12 @@ export function duplicateUnit(form: UseFormReturn<SiteDesignValues>, toast: Retu
   toast({
     tone: 'info',
     title: `Copy ${code} of ${name} added ${where}`,
-    action: { label: 'Undo', onClick: () => form.setValue(path, (form.getValues(path) ?? []).filter((x) => x.code !== code), { shouldDirty: true }) },
+    action: { label: 'Undo', onClick: () => {
+      const now = unitByCode(form, free ? `freeUnits.${at}` : `walls.${ref.wall}.units.${at}`, code)
+      if (!now) return
+      const its = now.slice(0, now.lastIndexOf('.')) as 'freeUnits'
+      form.setValue(its, form.getValues(its).filter((x) => x.code !== code), { shouldDirty: true })
+    } },
   })
   return { wall: ref.wall, index: at }
 }

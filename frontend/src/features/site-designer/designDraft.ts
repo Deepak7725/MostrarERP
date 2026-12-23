@@ -36,9 +36,10 @@ export function keepDraft(key: string, draft: DesignDraft): boolean {
   }
 }
 
-export const dropDraft = (key: string) => {
+/** Removes the copy, but only the one kept at `at`: a newer one was kept by another tab of the same design (task F.32). */
+export const dropDraft = (key: string, at: string | null) => {
   try {
-    localStorage.removeItem(key)
+    if (at && readDraft(key)?.at === at) localStorage.removeItem(key)
   } catch {
     // storage is off: nothing was kept either
   }

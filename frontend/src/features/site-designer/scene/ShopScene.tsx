@@ -88,10 +88,11 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   const walking = mode === 'walk'
   const walk = useWalkInput()
   const [held, setHeld] = useState<GroupHit | null>(null) // what is being dragged now, outlined (task F.22)
-  const [tapped, setTapped] = useState<GroupHit | null>(null) // the prop, tray or base tapped, outlined with its Remove button (task F.25)
+  const [tappedHit, setTapped] = useState<(GroupHit & { code: string | null }) | null>(null) // the prop, tray or base tapped, outlined with its Remove button (task F.25)
   const pressed = useRef<GroupHit | null>(null) // what the last press could grab, a finger just beside it too
   const look = useMemo(() => makeLook(library, shop.themeId), [library, shop.themeId])
   const plan = useMemo(() => tracePlan(shop.walls), [shop.walls])
+  const codeAt = (path: UnitPath) => unitAt(shop, plan.points, path)?.unit.code || null
   const controls = useRef<CameraControls>(null)
   const material = useMaterials()
   const pieces = useMemo(() => scenePieces(shop, unitTypes, library.props), [shop, unitTypes, library.props])
@@ -141,6 +142,8 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
     const len = Math.hypot(dx, dz) || 1
     void c.setLookAt(at.x + (dx / len) * far, y + far * 0.6, at.z + (dz / len) * far, at.x, y, at.z, true)
   }
+  // Task F.32: units before it were removed or added, so its place now holds another unit: nothing is chosen.
+  const tapped = tappedHit && codeAt(tappedHit.unit) === tappedHit.code ? tappedHit : null
   // Task F.25: what Remove takes: the tray group, the base, the prop tapped or its row; gone when that is (removed on the Props tab, say).
   const chosen = tapped && !held && drag && !walking ? (wholeRow ? { ...tapped, piece: undefined } : tapped) : null
   const marked = held ?? chosen
@@ -160,7 +163,8 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
     const near = pressed.current
     const beside = near && near.base === undefined && (!seen || seen.base !== undefined) && (!path || near.unit === path)
     const thing = (beside ? near : seen) ?? null
-    setTapped(thing ?? (path && unitMoves ? { unit: path, rotationY: 0 } : null))
+    const next = thing ?? (path && unitMoves ? { unit: path, rotationY: 0 } : null)
+    setTapped(next && { ...next, code: codeAt(next.unit) })
     if (!thing && !path) return // the floor: the next thing under the finger is tried
     e.stopPropagation()
     onPick?.(thing?.unit ?? path!, thing)
@@ -248,7 +252,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
               <Button size="sm" variant="secondary" iconOnly icon={<RotateCw />} aria-label={`Turn the unit ${TURN_STEP}° right`} title={`Turn ${TURN_STEP}° right`} onClick={() => unitMoves!.turnBy(chosenUnit, TURN_STEP)} />
             </>
           )}
-          <Button size="sm" variant="secondary" icon={<CopyPlus />} aria-label="Duplicate the unit" onClick={() => { const copy = unitMoves!.duplicate(chosenUnit); if (copy) { setTapped({ unit: copy, rotationY: 0 }); onPick?.(copy, null) } }}><span className={styles.chosenWord}>Duplicate</span></Button>
+          <Button size="sm" variant="secondary" icon={<CopyPlus />} aria-label="Duplicate the unit" onClick={() => { const copy = unitMoves!.duplicate(chosenUnit); if (copy) { setTapped({ ...copy, rotationY: 0 }); onPick?.(copy.unit, null) } }}><span className={styles.chosenWord}>Duplicate</span></Button>
           <Button size="sm" variant="secondary" icon={<Trash2 />} aria-label="Remove the unit" onClick={() => { setTapped(null); unitMoves!.remove(chosenUnit) }}><span className={styles.chosenWord}>Remove</span></Button>
         </div>
       )}
@@ -381,7 +385,7 @@ function Grabbable({ drag, moves, chosenUnit, unitTurn, wholeRow, pressedRef, on
     return null
   }
   const down = (e: ThreeEvent<PointerEvent>) => {
-    if (e.button !== 0 || pressed.current === e.nativeEvent) return // handled on the first thing under the finger
+    if (dragging.current || e.button !== 0 || pressed.current === e.nativeEvent) return // handled on the first thing under the finger
     pressed.current = e.nativeEvent
     pressedRef.current = null
     // Anything grabbable straight under the finger (behind glass, not behind anything solid), else (finger or pen only) one just beside it.
@@ -396,17 +400,17 @@ function Grabbable({ drag, moves, chosenUnit, unitTurn, wholeRow, pressedRef, on
       pressedRef.current = found?.hit.unit === chosenUnit ? found.hit : null
       const free = chosenUnit.startsWith('free')
       return hold(e, onUnit, { unit: chosenUnit, rotationY: 0 }, free ? 0 : unitTurn, {
-        needsSlide: true, start: () => moves.start(chosenUnit), move: (dx, dz) => moves.moveBy(chosenUnit, dx, dz), end: () => moves.end(chosenUnit),
+        needsSlide: true, start: () => moves.start(chosenUnit), move: (dx, dz) => moves.moveBy(chosenUnit, dx, dz), end: () => moves.end(chosenUnit), cancel: () => moves.cancel(chosenUnit),
       })
     }
     if (!found) return // the camera turns
     pressedRef.current = found.hit
     const hit = wholeRow ? { ...found.hit, piece: undefined } : found.hit
     // Task F.23: a tap on a big base only picks its unit; it moves once the finger really slides.
-    hold(e, found.point, hit, hit.rotationY, { needsSlide: hit.base !== undefined, start: () => drag.onStart(hit), move: drag.onMove, end: drag.onEnd })
+    hold(e, found.point, hit, hit.rotationY, { needsSlide: hit.base !== undefined, start: () => drag.onStart(hit), move: drag.onMove, end: drag.onEnd, cancel: drag.onCancel })
   }
   /** Follows the finger flat at the height pressed until it lifts, the camera held still. */
-  const hold = (e: ThreeEvent<PointerEvent>, point: Vector3, hit: GroupHit, rotationY: number, go: { needsSlide: boolean; start: () => void; move: (dx: number, dz: number) => void; end: () => void }) => {
+  const hold = (e: ThreeEvent<PointerEvent>, point: Vector3, hit: GroupHit, rotationY: number, go: { needsSlide: boolean; start: () => void; move: (dx: number, dz: number) => void; end: () => void; cancel: () => void }) => {
     e.stopPropagation()
     const [id, start, plane, ray, at] = [e.pointerId, point.clone(), new Plane(new Vector3(0, 1, 0), -point.y), new Raycaster(), new Vector3()]
     holdCamera(controls.current, true) // stops the turn the camera began on the same press
@@ -416,8 +420,10 @@ function Grabbable({ drag, moves, chosenUnit, unitTurn, wholeRow, pressedRef, on
     go.start()
     onHold(hit)
     let slid = !go.needsSlide
+    let last = { x: e.clientX, y: e.clientY }
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== id) return
+      last = { x: ev.clientX, y: ev.clientY }
       slid ||= Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > TAP_PX
       if (!slid) return
       const r = el.getBoundingClientRect()
@@ -426,17 +432,27 @@ function Grabbable({ drag, moves, chosenUnit, unitTurn, wholeRow, pressedRef, on
       const { dx, dz } = toUnitMm(at.x - start.x, at.z - start.z, rotationY)
       go.move(dx, dz)
     }
-    const up = (ev: PointerEvent) => {
-      if (ev.pointerId !== id) return
+    const up = (ev: PointerEvent) => { if (ev.pointerId === id) finish(go.end) }
+    // Task F.32: a second finger means a pinch, not a drag: what moved goes back.
+    const second = (ev: PointerEvent) => {
+      if (ev.pointerId === id) return
+      pressed.current = ev // the scene hears this press after the canvas: it must not start a drag of its own
+      finish(go.cancel)
+      // The camera left the first finger alone: tell it where that is now, so the two together zoom.
+      el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: id, pointerType: e.pointerType, clientX: last.x, clientY: last.y, button: -1, buttons: 1, bubbles: true }))
+    }
+    const finish = (how: () => void) => {
+      el.removeEventListener('pointerdown', second)
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)
       el.removeEventListener('pointercancel', up)
       holdCamera(controls.current, false)
       setCursor(el, '')
       dragging.current = false
-      go.end()
+      how()
       onHold(null)
     }
+    el.addEventListener('pointerdown', second)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', up)

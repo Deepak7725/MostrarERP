@@ -1,6 +1,6 @@
 import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
 import { Layers, LayoutGrid, Plus, Trash2 } from 'lucide-react'
-import { Button, Field, MoneyInput, NumberInput, Select } from '../../../shared/ui'
+import { Button, Field, MoneyInput, NumberInput, Select, useToast } from '../../../shared/ui'
 import type { BaseType } from '../../design-library/designLibraryApi'
 import { formatSize, mmToUnit, useLengthUnit } from '../../../shared/length/lengthUnit'
 import { LengthField, LengthInput } from '../../../shared/length/LengthField'
@@ -8,12 +8,13 @@ import { ColourField } from '../LookFields'
 import { unitFromValues, type Library } from '../scene/look'
 import { footprints, freeStretches } from '../scene/overlaps'
 import {
-  BASE_PRINT_NAMES, BASE_PRINTS, BASE_SHAPE_NAMES, BASE_SHAPES, baseWarnings, basesNotAllowed, DEFAULT_STEP_MM, fromLeftOf, MAX_BASES, numbersAfterRemoving, propsAfterMove,
+  BASE_PRINT_NAMES, BASE_PRINTS, BASE_SHAPE_NAMES, BASE_SHAPES, baseWarnings, basesNotAllowed, DEFAULT_STEP_MM, fromLeftOf, baseName, MAX_BASES, numbersAfterRemoving, propsAfterMove,
   propsRenumbered, subBaseAt, traysRenumbered, withoutBase, withSubBase, type SceneBase,
 } from '../scene/bases'
 import { toNumber, type SiteDesignValues, type UnitValues } from '../siteDesignSchema'
 import { unitLevels, type Placement } from './props'
 import type { UnitTypeOption } from '../siteDesignsApi'
+import { unitByCode } from '../unitByCode'
 import { ItemLine } from './ItemLine'
 import { lineProps, type ItemLines } from './openItem'
 import styles from '../SiteDesigns.module.css'
@@ -44,6 +45,7 @@ export function BasesPanel({ form, path, unitTypes, library, lines }: {
   lines: ItemLines
 }) {
   const lengthUnit = useLengthUnit()
+  const toast = useToast()
   const array = useFieldArray({ control: form.control, name: `${path}.bases`, keyName: 'key' })
   const unit = useWatch({ control: form.control, name: path })
   if (!unit) return null
@@ -78,6 +80,30 @@ export function BasesPanel({ form, path, unitTypes, library, lines }: {
     next.forEach((b, k) => { if (b.fromLeftMm !== before[k]!.fromLeftMm) form.setValue(`${path}.bases.${k}.fromLeftMm`, b.fromLeftMm ?? null, { shouldDirty: true }) })
   }
 
+  /** What stood on the base goes back to the deck (in 3D it goes with the base). Task F.32: with Undo, like every other bin. */
+  const remove = (k: number) => {
+    const things = (at: typeof path) => {
+      const u = form.getValues(at)
+      return structuredClone({ bases: u.bases ?? [], trays: u.trays ?? [], placements: u.placements ?? [] })
+    }
+    const before = things(path)
+    const to = numbersAfterRemoving(bases, k)
+    replace(withoutBase(bases, k))
+    setProps(propsRenumbered(props, to))
+    renumberTrays(to)
+    lines.onOpen(null) // the lines after it have moved up
+    const after = JSON.stringify(things(path))
+    const name = baseName(scene.bases ?? [], k)
+    const undo = () => {
+      const at = unitByCode(form, path, unit.code) as typeof path | null
+      if (!at || JSON.stringify(things(at)) !== after) return toast({ tone: 'error', title: `${name} not put back`, description: 'The unit has changed since.' })
+      form.setValue(`${at}.bases`, before.bases, { shouldDirty: true })
+      form.setValue(`${at}.trays`, before.trays, { shouldDirty: true })
+      form.setValue(`${at}.placements`, before.placements, { shouldDirty: true })
+    }
+    toast({ tone: 'info', title: `${name} removed`, description: [...before.placements, ...before.trays].some((t) => t.onBase && to(Number(t.onBase)) === 0) ? 'What stood on it is on the deck now.' : undefined, action: { label: 'Undo', onClick: undo } })
+  }
+
   return (
     <section className={styles.wall} aria-label="Bases">
       <div className={styles.unitsHead}>
@@ -102,13 +128,7 @@ export function BasesPanel({ form, path, unitTypes, library, lines }: {
                 setProps(propsRenumbered(props, (no) => (no > at ? no + 1 : no)))
                 renumberTrays((no) => (no > at ? no + 1 : no))
               }}
-              line={lineProps(lines, 'base', k, !!errors?.[k])} onRemove={() => { // what stood on it goes back to the deck (in 3D it goes with the base)
-                const to = numbersAfterRemoving(bases, k)
-                replace(withoutBase(bases, k))
-                setProps(propsRenumbered(props, to))
-                renumberTrays(to)
-                lines.onOpen(null) // the lines after it have moved up
-              }} />
+              line={lineProps(lines, 'base', k, !!errors?.[k])} onRemove={() => remove(k)} />
           ))}
         </ul>
       )}

@@ -4,6 +4,7 @@ import { useToast } from '../../shared/ui'
 import { planUnits, slideWallUnit, snap, turn } from './plan/units'
 import { duplicateUnit } from './duplicateUnit'
 import { removeUnit } from './removeUnit'
+import { unitByCode } from './unitByCode'
 import type { Library } from './scene/look'
 import type { GroupHit } from './scene/drag'
 import { numeric, type SiteDesignValues } from './siteDesignSchema'
@@ -17,9 +18,11 @@ export interface UnitMoves {
   /** The unit dragged this far from where the drag began: mm on the floor for a free-standing one, along its wall (dx) for a wall unit. */
   moveBy: (unit: UnitPath, dxMm: number, dyMm: number) => void
   end: (unit: UnitPath) => void
+  /** A second finger came down (a pinch): the unit goes back to where the drag began. */
+  cancel: (unit: UnitPath) => void
   turnBy: (unit: UnitPath, degrees: number) => void
-  /** The copy's path, or null when there was no room. */
-  duplicate: (unit: UnitPath) => UnitPath | null
+  /** The copy's path and code, or null when there was no room. */
+  duplicate: (unit: UnitPath) => { unit: UnitPath; code: string | null } | null
   remove: (unit: UnitPath) => void
 }
 
@@ -80,24 +83,32 @@ export function useUnitMoves(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     return true
   }
   const start = (path: UnitPath) => { before.current = placeOf(path) }
+  const putBack = (path: UnitPath, was: ReturnType<typeof placeOf>) => {
+    const keys = path.startsWith('free') ? (['xMm', 'yMm', 'rotationDegrees'] as const) : (['fromLeftMm'] as const)
+    keys.forEach((k) => form.setValue(`${path}.${k}` as `freeUnits.${number}.${typeof k}`, was[k], { shouldDirty: true }))
+  }
+  const cancel = (path: UnitPath) => {
+    if (before.current) putBack(path, before.current)
+    before.current = null
+  }
   /** Each drag or turn can be undone from the toast (only the place and angle go back). */
   const end = (path: UnitPath) => {
     const was = before.current
     if (!check()) return // task E.12: refused, so nothing to undo
     const now = placeOf(path)
     if (!was || (Object.keys(now) as (keyof typeof now)[]).every((k) => now[k] === was[k])) return
-    const { wall, index } = refOf(path)
-    const keys = wall < 0 ? (['xMm', 'yMm', 'rotationDegrees'] as const) : (['fromLeftMm'] as const)
+    const code = form.getValues(path).code
     toast({
       tone: 'info',
-      title: `${form.getValues(path).code || 'Unit'} ${now.rotationDegrees !== was.rotationDegrees ? 'turned' : 'moved'}`,
-      action: { label: 'Undo', onClick: () => keys.forEach((k) => form.setValue((wall < 0 ? `freeUnits.${index}.${k}` : `walls.${wall}.units.${index}.${k}`) as `freeUnits.${number}.${typeof k}`, was[k], { shouldDirty: true })) },
+      title: `${code || 'Unit'} ${now.rotationDegrees !== was.rotationDegrees ? 'turned' : 'moved'}`,
+      action: { label: 'Undo', onClick: () => { const at = unitByCode(form, path, code); if (at) putBack(at, was) } },
     })
   }
 
   const in3d: UnitMoves = {
     start,
     end,
+    cancel,
     moveBy: (path, dx, dy) => {
       const [{ wall, index }, was] = [refOf(path), before.current]
       if (!was) return
@@ -113,7 +124,7 @@ export function useUnitMoves(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     },
     duplicate: (path) => {
       const copy = duplicateUnit(form, toast, unitTypes, props, refOf(path))
-      return copy && pathOf(copy)
+      return copy && { unit: pathOf(copy), code: form.getValues(pathOf(copy)).code || null }
     },
     remove: (path) => removeUnit(form, toast, refOf(path)),
   }

@@ -19,6 +19,8 @@ export interface GroupHit {
 export interface GroupDrag {
   canDrag: (hit: GroupHit) => boolean
   onStart: (hit: GroupHit) => void
+  /** A second finger came down (a pinch): what was dragged goes back. */
+  onCancel: () => void
   onMove: (dxMm: number, dzMm: number) => void
   onEnd: () => void
   /**

@@ -1135,9 +1135,15 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 - If the last wall does not end where the first one starts, the plan says **"The room does not close"** with the gap in mm and draws it as a red dashed line. Tape measurements are never exact, so a gap of up to **50 mm** still counts as closed. It is only a warning: you can save and fix it later.
 - **Save draft** keeps everything and **leaves the editor open** on the same tab, with the 3D view where it was, so you can carry on. A new design moves to its own edit page after the first save. To see the design page, click **Cancel** (nothing is lost once saved). You can come back from the office and continue.
 - **Your work is not lost before you save.** Every change is also kept on this device within a second. If the page closes (flat battery, a wrong tap, no internet), open the same design again on the **same device**: **Unsaved changes found** shows when you made them. **Bring back** restores them, **Throw away** opens the saved design. If someone saved the design in between, the box warns you. The copy is yours alone and goes away once you save.
-- **No internet?** Save says *Not saved. Your changes are still here*. Keep the page open and save again when you are connected.
+- **No internet?** Save says *Not saved. Your changes are still here*. Keep the page open and save again when you are connected. (For a **new** design, first look in the Site designs list: if the connection dropped just as you saved, it may be there already.)
+- **Someone else saved the same design while you were working?** Save shows **This design was saved meanwhile**. **Save mine** puts your version in place of theirs. **Use the newer one** opens theirs and throws your changes away. Close the box to keep working and decide later.
+- **The design was shown to the customer or quoted while you were working?** It is locked, but your changes are kept on this device. Tap **New revision with my changes**, then **Bring back**. When there is a newer revision already, the button is **Take my changes to Rev B**.
+- **"The design is saved, but its plan picture was not sent"**: only the picture is missing. Press **Save draft** again to send it.
+- Work on one design in **one browser tab** at a time. With two tabs open, only the last change is kept on the device.
 
 ![Unsaved changes found: Bring back or Throw away](images/design-unsaved-found.jpg)
+
+![This design was saved meanwhile: Save mine or Use the newer one](images/design-saved-meanwhile.jpg)
 
 
 ![A shop design](images/site-designs-3-design-page.jpg)
@@ -1201,7 +1207,7 @@ Every other type is **switched off**: it is hidden from the buttons and the unit
 
 - **Drag a wall unit along its wall** on the 2D plan. It moves in 10 mm steps and is pulled into place when it comes close to the end of the wall, the edge of a door or window, or the next unit (it keeps the pillar between them).
 - Units **cannot be pushed into each other** or over a door: the unit stops where it still fits. A box hung above a door can slide over it. A unit that already overlaps something can be dragged out.
-- **Drag a counter** anywhere in the room; it stops against other units and slides along them.
+- **Drag a counter** anywhere in the room; it stops against other units and the walls, however far your finger goes, and slides along them. To stand one outside the room, type its **X** and **Y**.
 - **Turn a counter:** tap it, then drag the round **gold handle** beside it. It turns 15° at a time (type the **Angle** for any other angle).
 - **Under the plan** you see the sizes while you drag: for a wall unit the distance from the left end of the wall and the free space on each side; for a counter X, Y, the angle and the gap to the nearest unit or wall (handy for walking space).
 - **Undo:** each move or turn shows a message with **Undo**, which puts the unit back. The 3D view follows the move straight away. Nothing is saved until **Save draft**.
@@ -1601,6 +1607,7 @@ You can also move props, trays and bases straight in the editor's **3D** view (t
 4. **Duplicate** puts a copy beside it, already chosen, so you can drag it to its place. **Remove** takes the unit away.
 
 - Each move, turn, copy or removal shows a message with **Undo**.
+- **Two fingers always zoom.** If you started to drag and put a second finger down, what you moved goes back.
 - Only the unit with the yellow box moves. Dragging anywhere else still turns the camera, so nothing moves by accident.
 - To pick a prop, tray or base of that unit, just tap it. Tap the floor to let go of the unit.
 - On a phone the buttons show only their pictures.

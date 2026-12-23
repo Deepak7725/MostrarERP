@@ -25,7 +25,7 @@ describe('moving units in 3D (task F.30)', () => {
     })
     return { get: () => result.current.form.getValues(), moves: () => result.current.moves, undo: () => act(() => toast.mock.lastCall![0].action.onClick()) }
   }
-  const drag = (moves: ReturnType<ReturnType<typeof setup>['moves']>, path: 'freeUnits.0' | 'walls.0.units.0', dx: number, dy: number) =>
+  const drag = (moves: ReturnType<ReturnType<typeof setup>['moves']>, path: 'freeUnits.0' | 'freeUnits.1' | 'walls.0.units.0', dx: number, dy: number) =>
     act(() => { moves.start(path); moves.moveBy(path, dx, dy); moves.end(path) })
 
   it('slides a counter over the floor; Undo puts it back', () => {
@@ -45,6 +45,35 @@ describe('moving units in 3D (task F.30)', () => {
     expect(get().freeUnits[0]!.xMm).toBeLessThanOrEqual(4250)
   })
 
+  it('stops against the wall however far the finger goes, and never jumps over it (task F.32)', () => {
+    for (const dx of [3000, 7000, -7000]) {
+      const { get, moves } = setup()
+      drag(moves(), 'freeUnits.0', dx, 0)
+      expect(Math.abs(get().freeUnits[0]!.xMm - 2500)).toBeGreaterThan(1700)
+      expect(Math.abs(get().freeUnits[0]!.xMm - 2500)).toBeLessThanOrEqual(1750)
+    }
+  })
+
+  it('Undo finds its own unit after one before it was removed, and does nothing when it is gone (task F.32)', () => {
+    const { get, moves } = setup()
+    drag(moves(), 'freeUnits.1', 300, 0)
+    const undoMove = toast.mock.lastCall![0].action.onClick
+    act(() => moves().remove('freeUnits.0'))
+    act(() => undoMove())
+    expect(get().freeUnits).toHaveLength(1)
+    expect(get().freeUnits[0]).toMatchObject({ code: 'C2', xMm: 2500 })
+    act(() => moves().remove('freeUnits.0'))
+    act(() => undoMove())
+    expect(get().freeUnits).toHaveLength(0)
+  })
+
+  it('a pinch puts the unit back where the drag began (task F.32)', () => {
+    const { get, moves } = setup()
+    act(() => { moves().start('freeUnits.0'); moves().moveBy('freeUnits.0', 300, 0); moves().cancel('freeUnits.0') })
+    expect(get().freeUnits[0]!.xMm).toBe(2500)
+    expect(toast).not.toHaveBeenCalled()
+  })
+
   it('moves a wall unit along its wall only, up to the next unit', () => {
     const { get, moves } = setup()
     drag(moves(), 'walls.0.units.0', 5000, 400)
@@ -59,9 +88,9 @@ describe('moving units in 3D (task F.30)', () => {
     act(() => moves().turnBy('freeUnits.0', 90))
     expect(get().freeUnits[0]!.rotationDegrees).toBe(0) // 1500 long: it would run into C2
     expect(toast.mock.lastCall![0].title).toBe('C1 not turned')
-    let copy: string | null = null
+    let copy: unknown = null
     act(() => { copy = moves().duplicate('freeUnits.0') })
-    expect(copy).toBe('freeUnits.1')
+    expect(copy).toMatchObject({ unit: 'freeUnits.1' })
     expect(get().freeUnits[1]).toMatchObject({ id: null, trays: [{ id: null }] })
     act(() => moves().remove('freeUnits.0'))
     expect(get().freeUnits).toHaveLength(2)

@@ -9,6 +9,7 @@ import { nudgeTrays, trayGroup, type SceneTray } from '../scene/trays'
 import { dragTo, type DragState, type GroupDrag, type GroupHit } from '../scene/drag'
 import type { SiteDesignValues, UnitValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
+import { unitByCode } from '../unitByCode'
 import { addPiece, levelKey, levelsOf, piecesOf, removePiece, propName, shiftPieces, type PiecePosition } from './props'
 
 type Check = (opts?: { quiet?: boolean }) => boolean
@@ -175,10 +176,12 @@ export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     if (!gone) return
     putThings(hit, gone.next)
     const after = JSON.stringify(thingsOf(hit))
+    const { code } = form.getValues(hit.unit)
     const undo = () => {
-      const now = thingsOf(hit)
+      const at = unitByCode(form, hit.unit, code)
+      const now = at && thingsOf({ ...hit, unit: at })
       const back = now && (JSON.stringify(now) === after ? before : gone.addTo(now)) // nothing else changed: exactly as it was
-      if (back) putThings(hit, back)
+      if (at && back) putThings({ ...hit, unit: at }, back)
       else toast({ tone: 'error', title: `${gone.name} not put back`, description: 'What it stood on has changed since.' })
     }
     toast({ tone: 'info', title: `${gone.name} removed`, description: gone.description, action: { label: 'Undo', onClick: undo } })
@@ -189,18 +192,20 @@ export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     canDrag: (hit) => (hit.base !== undefined ? !!baseOf(hit) : hit.tray !== undefined ? !!trayOf(hit) : !!propsOf(hit)),
     onStart: (hit) => {
       check({ quiet: true }) // the values as they are now are the last good ones
+      const { code } = form.getValues(hit.unit)
+      const later = (undo: (h: GroupHit) => void) => () => { const unit = unitByCode(form, hit.unit, code); if (unit) undo({ ...hit, unit }) } // task F.32
       if (hit.base !== undefined) {
         const { bases, base } = baseOf(hit)!
-        const undo = () => { const now = baseOf(hit); if (now) setBase(hit, now, base.fromLeftMm ?? null) } // props added since stay
+        const undo = later((h) => { const now = baseOf(h); if (now) setBase(h, now, base.fromLeftMm ?? null) }) // props added since stay
         run.current = { hit, name: baseName(bases, hit.base), undo, state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
       } else if (hit.tray !== undefined) {
         const t = trayOf(hit)!.t
         const before = { fromLeftMm: t.fromLeftMm ?? null, fromFrontMm: t.fromFrontMm ?? null }
-        run.current = { hit, name: `Trays ${hit.tray + 1}`, undo: () => setTray(hit, before), state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
+        run.current = { hit, name: `Trays ${hit.tray + 1}`, undo: later((h) => { if (trayOf(h)) setTray(h, before) }), state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
       } else {
         const { pl, prop } = propsOf(hit)!
         const before = pl.positions ? structuredClone(pl.positions) : null
-        run.current = { hit, name: hit.piece === undefined ? `${propName(prop)} row` : propName(prop), undo: () => setPieces(hit, before), state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
+        run.current = { hit, name: hit.piece === undefined ? `${propName(prop)} row` : propName(prop), undo: later((h) => { if (propsOf(h)) setPieces(h, before) }), state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
       }
     },
     onMove: (dx, dz) => {
@@ -208,6 +213,10 @@ export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: U
       if (!r) return
       const go = step(r.hit)
       r.state = dragTo({ dx, dz: r.hit.base === undefined ? dz : 0 }, r.state, (sx, sz) => go(sx, sz) || ((r.refused = true), false))
+    },
+    onCancel: () => {
+      run.current?.undo()
+      run.current = null
     },
     onEnd: () => {
       const r = run.current

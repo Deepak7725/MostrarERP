@@ -170,6 +170,7 @@ Goal: the fixes from the live role test of 18 Dec 2026 ([test-reports/2026-12-18
 | [x] | F.29 | **Bigger 3D**: picture and boxes half and half, *Hide the boxes* for the whole width, first view shows the whole room at any picture shape | [05 §7](05-design-system.md) | F.27 | S | Tablet: 3D from 13% to 22% of the screen, 51% with the boxes hidden; the Save bar stays free on a phone |
 | [x] | F.30 | **Units in 3D**: tap a unit, then drag, turn, duplicate or remove it, with Undo; Remove on the 2D plan too; a counter now stops at a wall | [06 §6](06-site-designer.md) | F.22 | M | Same rules and stops as the 2D plan; only the chosen unit moves, other drags turn the camera |
 | [x] | F.31 | **Soft shadows** everywhere the shop is shown in 3D | [06 §6](06-site-designer.md) | F.30 | S | SD/0007 (54 units): same frame rate and draw calls with and without |
+| [x] | F.32 | **Second review of F.27 to F.31**: a save that meets someone else's version, a lock, a failed picture or a failed refresh no longer loses work or saves twice; a counter cannot be dragged through a wall; Undo always finds its own unit; the first change after a save is checked; the base bin has Undo; two fingers zoom | [06 §6](06-site-designer.md) | F.31 | M | 10 of 10 review findings fixed; each fix's new test fails on the old code; checked in the browser |
 
 
 ---

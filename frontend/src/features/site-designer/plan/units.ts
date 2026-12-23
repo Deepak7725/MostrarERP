@@ -329,10 +329,17 @@ export function planUnits(walls: (Omit<ShapeWall, 'units'> & { units: PlanUnit[]
     ...walls.flatMap((w, i) => w.units.map((u, k) => ({ unit: u as Rise, parts: [layout.wall[i]![k]!] }))),
     ...placed.flatMap((u, k) => (k === j ? [] : [{ unit: u as Rise, parts: freeUnitParts(u) }])),
   ]
+  const inRoom = (p: Point) => plan.points.slice(1).reduce((inside, b, i) => {
+    const a = plan.points[i]!
+    return (a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x ? !inside : inside
+  }, false)
+  /** Task F.32: a drag may not jump over a wall: out of a closed room, or across a wall of an open one. Sizes can still be typed. */
+  const jumpsWall = (from: Point, to: Point) => (plan.closes ? inRoom(from) && !inRoom(to) : walls.some((_, i) => shapesOverlap([from, to], [plan.points[i]!, plan.points[i + 1]!])))
   /** Task E.5: true when free unit `j` may go to `change` (no overlap, not through a wall; one that already overlaps may move anywhere). */
   const canPlace = (j: number, change: Partial<FreeShape>) => {
-    if (layout.freeWarnings[j]!.includes('Overlaps another unit.')) return true
     const u = { ...placed[j]!, ...change }
+    if (jumpsWall({ x: placed[j]!.xMm, y: placed[j]!.yMm }, { x: u.xMm, y: u.yMm })) return false
+    if (layout.freeWarnings[j]!.includes('Overlaps another unit.')) return true
     const parts = freeUnitParts(u)
     // Task F.30: nor through a wall, so a drag past it stops against the wall instead of jumping back on release.
     const through = (list: Point[][]) => walls.some((_, i) => list.some((p) => shapesOverlap(p, [plan.points[i]!, plan.points[i + 1]!])))
