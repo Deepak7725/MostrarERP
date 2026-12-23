@@ -34,6 +34,40 @@ public class QuotationsTests(DatabasesFixture databases)
 {
     private static readonly DateOnly Today = IndiaTime.DateOf(DateTime.UtcNow);
 
+    /// <summary>Task F.43: the answer of the first save got lost (or both saves are on their way), so the same quotation is sent again.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task The_same_new_quotation_saved_again_is_never_made_twice(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        var lead = await LeadAsync(sales, "Ruby Jewels", "9847012345");
+        var request = Request(s, null, lead.Id, "33", [TypedLine(s, "Counter set", 1, 10000m, 0m)], []) with { ClientKey = Guid.NewGuid() };
+
+        var first = await SendAsync<QuotationDto>(sales, HttpMethod.Post, "/api/quotations", request);
+        var again = await SendAsync<QuotationDto>(sales, HttpMethod.Post, "/api/quotations", request with { Lines = [TypedLine(s, "Counter set", 3, 10000m, 0m)] });
+        Assert.Equal((first.Id, first.Number, 30000m), (again.Id, again.Number, again.Totals.Taxable));
+        Assert.Single(again.Lines);
+
+        // Another person's request, or another key, makes its own.
+        var others = await SendAsync<QuotationDto>(owner, HttpMethod.Post, "/api/quotations", request);
+        var next = await SendAsync<QuotationDto>(sales, HttpMethod.Post, "/api/quotations", request with { ClientKey = Guid.NewGuid() });
+        Assert.Equal(3, new[] { first.Id, others.Id, next.Id }.Distinct().Count());
+
+        // Five at the very same moment: one quotation; the others update it or are asked to save again.
+        var burst = request with { ClientKey = Guid.NewGuid(), Notes = "burst" };
+        var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => sales.PostAsJsonAsync(Uri("/api/quotations"), burst)));
+        Assert.Contains(answers, a => a.IsSuccessStatusCode);
+        Assert.All(answers, a => Assert.True(a.IsSuccessStatusCode || a.StatusCode == HttpStatusCode.Conflict, $"{a.StatusCode}"));
+        await using var db = await databases.CreateContextAsync(provider);
+        Assert.Equal(1, await db.Quotations.IgnoreQueryFilters().CountAsync(q => q.ClientKey == burst.ClientKey));
+
+        // A sent one is not changed by a late save, and no second one is made.
+        await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{again.Id}/send", Action(again));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await sales.PostAsJsonAsync(Uri("/api/quotations"), request)).StatusCode);
+    }
+
     [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
     public async Task A_discount_above_the_limit_needs_the_owner_and_revise_locks_the_old_version(DatabaseProvider provider)
     {

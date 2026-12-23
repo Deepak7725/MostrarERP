@@ -180,6 +180,7 @@ public sealed record SaveQuotationChargeRequest(string? Name, decimal Amount, lo
 /// <summary>
 /// Add or edit a Draft. <see cref="CustomerId"/> or <see cref="LeadId"/> is read only when adding (a quotation keeps its
 /// customer or lead). The date is set when the quotation is made; Valid till may move but not before it.
+/// <see cref="ClientKey"/> is read only when adding: the same key again updates the quotation it already made.
 /// </summary>
 public sealed record SaveQuotationRequest(
     long? CustomerId,
@@ -192,7 +193,8 @@ public sealed record SaveQuotationRequest(
     string? Notes,
     IReadOnlyList<SaveQuotationLineRequest> Lines,
     IReadOnlyList<SaveQuotationChargeRequest> Charges,
-    int? Version);
+    int? Version,
+    Guid? ClientKey = null);
 
 /// <summary>The live totals of an editor that has not been saved yet.</summary>
 public sealed record QuotationPreviewRequest(

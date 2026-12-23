@@ -116,6 +116,27 @@ describe('a quotation keeps unsaved work on the device', () => {
     expect(copies()).toEqual([])
   })
 
+  it('a new quotation keeps its key: a lost answer, a closed page and saving again never make a second one', async () => {
+    const first = open('/quotations/new?leadId=4')
+    await first.user.type(await notes(), 'New work')
+    await first.user.click(screen.getByRole('button', { name: 'Add typed line' }))
+    await waitFor(() => expect(readQuotationDraft(newLeadKey)).toMatchObject({ values: { notes: 'New work' } }))
+    const made = readQuotationDraft(newLeadKey)!
+    expect(made.clientKey).toMatch(/^[0-9a-f-]{36}$/)
+    cleanup()
+    keepDraft(made.key, { ...made, values: { ...made.values, lines: toValues(quotation(), { validTill: '', placeOfSupply: '33', terms: null, assignedToId: null }, []).lines } })
+
+    const again = open('/quotations/new?leadId=4')
+    await again.user.click((await box()).getByRole('button', { name: 'Bring back' }))
+    api.createQuotation.mockRejectedValueOnce(new ApiError(0, { detail: 'No connection.' })).mockResolvedValue(quotation())
+    const press = () => again.user.click(screen.getByRole('button', { name: 'Save quotation' }))
+    await press()
+    await screen.findByText(/^Not saved/)
+    await press()
+    await waitFor(() => expect(again.router.state.location.pathname).toBe('/quotations/3'))
+    expect(api.createQuotation.mock.calls.map(([input]) => input.clientKey)).toEqual([made.clientKey, made.clientKey])
+  })
+
   it('Leave without saving throws it away', async () => {
     const { user } = open()
     await typeMore(user)

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Controller, useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -221,10 +221,11 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
   const [noRoom, setNoRoom] = useState(false)
   const [editor] = useState(newKey)
   const myKey = ownKey(copyKey, editor) // another tab keeps its own
+  const clientKey = useRef(editor) // task F.43: a new quotation's own key, so saving it again after a lost answer never makes a second one
   const [newer, setNewer] = useState<Quotation | null>(null) // the version someone else saved, when Save found one
   const [finished, setFinished] = useState(false) // saved: this page is about to close
   const savedSince = !!kept && kept.version !== (quotation?.version ?? null)
-  const keepNow = () => keepDraft(myKey, { at: new Date().toISOString(), version: quotation?.version ?? null, values: form.getValues() })
+  const keepNow = () => keepDraft(myKey, { at: new Date().toISOString(), version: quotation?.version ?? null, values: form.getValues(), clientKey: clientKey.current })
   useEffect(() => onHolding(dirty || finished ? quotation : null), [dirty, finished, quotation, onHolding])
   const keepLater = useEffectEvent(() => { if (dirty && !kept) setNoRoom(!keepNow()) })
   useEffect(() => {
@@ -241,6 +242,7 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
   }, [])
   const bringBack = () => {
     form.reset(kept!.values, { keepDefaultValues: true })
+    clientKey.current = kept!.clientKey ?? clientKey.current
     if (keepNow()) dropDraft(kept!.key) // it is this editor's copy now
     setKept(null)
   }
@@ -260,7 +262,7 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
     setProblem(null)
     try {
       const input = toInput(v, { customerId: party.customerId, leadId: party.leadId }, version)
-      const saved = quotation ? await updateQuotation(quotation.id, input) : await createQuotation(input)
+      const saved = quotation ? await updateQuotation(quotation.id, input) : await createQuotation({ ...input, clientKey: clientKey.current })
       dropDraft(myKey)
       setFinished(true)
       form.reset(v)
@@ -287,7 +289,9 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
         if (known.has(field) || /^(lines|charges)\.\d+\./.test(field)) form.setError(field as keyof QuotationValues, { message: text })
         else other.push(text)
       }
-      const why = quotation && refused && err.status === 409 ? 'Someone else saved this quotation meanwhile. Press Save again to choose what to keep.' : message
+      const why = !refused || err.status !== 409 ? message
+        : quotation ? 'Someone else saved this quotation meanwhile. Press Save again to choose what to keep.'
+        : 'Your earlier Save has just arrived. Press Save again to add your latest changes.'
       setProblem(why ? `Not saved. Your changes are still here. ${why}` : (other.length > 0 ? other.join(' ') : null))
     }
   }

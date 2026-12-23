@@ -5632,6 +5632,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<Guid?>("ClientKey")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
 

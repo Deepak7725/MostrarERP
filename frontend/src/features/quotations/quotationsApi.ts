@@ -173,6 +173,8 @@ export interface QuotationInput {
   lines: QuotationLineInput[]
   charges: QuotationChargeInput[]
   version: number | null
+  /** Task F.43: a new quotation only: the same key sent again finds the quotation it already made. */
+  clientKey?: string
 }
 
 export interface QuotationPreview {

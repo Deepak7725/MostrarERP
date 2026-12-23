@@ -125,11 +125,14 @@ public class Quotation : BranchEntity, IAssignable
     /// </summary>
     public string? DesignFingerprint { get; private set; }
 
+    /// <summary>A key the editor picks for a new quotation (task F.43), so saving it again after a lost answer never makes a second one.</summary>
+    public Guid? ClientKey { get; private set; }
+
     private Quotation()
     {
     }
 
-    public Quotation(long? customerId, long? leadId, DateOnly quoteDate)
+    public Quotation(long? customerId, long? leadId, DateOnly quoteDate, Guid? clientKey = null)
     {
         if ((customerId is > 0) == (leadId is > 0))
         {
@@ -138,6 +141,7 @@ public class Quotation : BranchEntity, IAssignable
 
         CustomerId = customerId;
         LeadId = leadId;
+        ClientKey = clientKey;
         QuoteDate = quoteDate;
         ValidTill = quoteDate;
     }

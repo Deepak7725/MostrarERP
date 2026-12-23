@@ -224,6 +224,15 @@ internal sealed class QuotationService(
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
         await PartyChecks.CheckPartyAsync(db, me, request.CustomerId, request.LeadId, "This lead is now a customer. Quote the customer instead.", cancellationToken).ConfigureAwait(false);
+
+        // Task F.43: the same new quotation saved again because the first answer got lost: it is updated, not made twice.
+        if (request.ClientKey is { } key
+            && await db.Quotations.AsNoTracking().Where(q => q.ClientKey == key && q.CreatedById == me.UserId && q.CustomerId == request.CustomerId && q.LeadId == request.LeadId)
+                .Select(q => new { q.Id, q.Version }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false) is { } made)
+        {
+            return await UpdateAsync(made.Id, request with { Version = made.Version }, cancellationToken).ConfigureAwait(false);
+        }
+
         var id = await SaveNewAsync(me, request, null, cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
@@ -241,7 +250,7 @@ internal sealed class QuotationService(
         var seller = await SellerStateAsync(currentUser.BranchId, cancellationToken).ConfigureAwait(false);
         var totals = await CalculateAsync(seller, request.PlaceOfSupply, drafts, cancellationToken).ConfigureAwait(false);
 
-        var quotation = new Quotation(request.CustomerId, request.LeadId, Today());
+        var quotation = new Quotation(request.CustomerId, request.LeadId, Today(), request.ClientKey);
         DomainRules.Apply(() => quotation.Update(request.ValidTill, request.ShowroomId, request.PlaceOfSupply, assignedToId, request.Terms, request.Notes));
         quotation.SetTotals(seller, totals);
 
@@ -249,6 +258,13 @@ internal sealed class QuotationService(
         {
             db.Quotations.Add(quotation);
             quotation.SetNumber(await numbering.NextAsync(DocumentType.Quotation, currentUser.BranchId, cancellationToken).ConfigureAwait(false), 1);
+
+            // Taking the number waits for a first save still on its way, so its quotation is seen here.
+            if (request.ClientKey is { } key && await db.Quotations.AnyAsync(q => q.ClientKey == key && q.CreatedById == me.UserId, cancellationToken).ConfigureAwait(false))
+            {
+                throw new ConflictException("This quotation was just saved. Press Save again to keep your latest changes.");
+            }
+
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             SyncLines(quotation.Id, [], drafts, totals);
             if (inTransaction is not null)

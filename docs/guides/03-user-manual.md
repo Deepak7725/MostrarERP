@@ -870,7 +870,7 @@ Click **New quotation** on the list, or **New quotation** on the **Quotations** 
 **Your work is not lost before you save**
 
 - Every change is also kept on this device within a second. If the page closes (flat battery, a wrong tap, no internet), open the same quotation again on the **same device**; for a new one, start a quotation for the same customer or lead. **Unsaved changes found** shows when you made them: **Bring back** restores them, **Throw away** deletes them. Closing the box (**×**) keeps them for later.
-- **No internet?** Save says *Not saved. Your changes are still here.* Save again when you are connected. If the connection dropped just as you saved a **new** quotation, look in the quotations list first: it may already be there.
+- **No internet?** Save says *Not saved. Your changes are still here.* Save again when you are connected. A **new** quotation is never made twice, even if the connection dropped just as you saved.
 - **Someone else saved the same quotation while you were working?** Save shows **This quotation was saved meanwhile**. **Save mine** replaces what was saved. **Use the newer one** opens theirs and throws your changes away.
 - **The quotation was sent while you were working?** It is locked, but your changes are kept. Click **New version with my changes**, then **Bring back**. When there is a newer version already, the button is **Take my changes to v2**.
 
