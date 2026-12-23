@@ -1,5 +1,5 @@
 import { ArmFields, DeckFields, FaceFields, FittingFields } from './FittingFields'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form'
 import { ChevronDown, Copy, CopyPlus, Pencil, Plus, RotateCcw, RotateCw, Rows3, Trash2 } from 'lucide-react'
 import { Button, Checkbox, Dialog, Field, Input, NumberInput, Select, useToast, WorkspaceGroupHead } from '../../shared/ui'
@@ -14,6 +14,7 @@ import { evenRows, FIRST_ROW_MM, MAX_ROWS, ROW_GAP_MM } from './props/props'
 import { fromValues, unitFromValues, type Library, type SceneShop } from './scene/look'
 import { copyUnit, duplicateUnit } from './duplicateUnit'
 import { removeUnit } from './removeUnit'
+import { wallNow } from './unitByCode'
 import { WithShopPreview, WithUnitPreview } from './scene/UnitPreviewBox'
 import { fillBlanks, newUnit, numeric, parseShelves, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
 import styles from './SiteDesigns.module.css'
@@ -151,12 +152,17 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
 
   // Fill wall and Copy units replace the wall's units straight away; the toast's Undo puts the old ones back (UX task, 9 Dec 2026).
   const undoableReplace = () => {
-    const before = form.getValues(`walls.${i}.units`) ?? []
+    const was = { ...form.getValues(`walls.${i}`) }
+    const before = was.units ?? []
     if (before.length === 0) return
     toast({
       tone: 'info',
       title: `${before.length} units replaced on ${wallName}`,
-      action: { label: 'Undo', onClick: () => form.setValue(`walls.${i}.units`, before, { shouldDirty: true }) },
+      action: { label: 'Undo', onClick: () => {
+        const at = wallNow(form, i, was) // task F.33: walls may have been moved or removed since
+        if (at < 0) return toast({ tone: 'error', title: 'Units not put back', description: `${wallName} is gone.` })
+        form.setValue(`walls.${at}.units`, before, { shouldDirty: true })
+      } },
     })
   }
 
@@ -185,17 +191,20 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
     if (editing !== null) section.current?.scrollIntoView?.({ block: 'nearest' })
   }, [editing])
 
-  // Width or pillar changed in the dialog: the rest of the row in that stretch moves along (rowAfterEdit).
+  // Width or pillar changed in the dialog: the rest of the row in that stretch moves along (rowAfterEdit), from where it stood
+  // when the box opened. Task F.33: as soon as the size box is left, so the stick-out check sees the row moved, not an overlap.
+  const moveRow = (before: UnitBefore) => {
+    if (editing === null) return
+    const all = form.getValues(`walls.${i}.units`)
+    const asOpened = all.map((unit, k) => ({ ...numeric(unit), ...(k !== editing && before.row[k] !== undefined ? { fromLeftMm: before.row[k] } : {}) }))
+    const u = asOpened[editing]!
+    const stretch = freeStretches(length, openings).find((s) => u.fromLeftMm >= s.start && u.fromLeftMm < s.end)
+    rowAfterEdit(asOpened, editing, before, stretch?.end ?? length).forEach((m, k) => {
+      if (k !== editing && m.fromLeftMm !== Number(all[k]!.fromLeftMm)) form.setValue(`walls.${i}.units.${k}.fromLeftMm`, m.fromLeftMm, { shouldDirty: true })
+    })
+  }
   const closeEditor = (before: UnitBefore | null) => {
-    if (editing !== null && before) {
-      const all = form.getValues(`walls.${i}.units`)
-      const u = numeric(all[editing]!)
-      const stretch = freeStretches(length, openings).find((s) => u.fromLeftMm >= s.start && u.fromLeftMm < s.end)
-      const moved = rowAfterEdit(all.map(numeric), editing, before, stretch?.end ?? length)
-      moved.forEach((m, k) => {
-        if (m.fromLeftMm !== Number(all[k]!.fromLeftMm)) form.setValue(`walls.${i}.units.${k}.fromLeftMm`, m.fromLeftMm, { shouldDirty: true })
-      })
-    }
+    if (before) moveRow(before)
     onEditing(null)
   }
 
@@ -284,7 +293,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
         />
       )}
       {editing !== null && wall?.units?.[editing] && (
-        <UnitDialog form={form} path={`walls.${i}.units.${editing}`} unitTypes={unitTypes} library={library} onClose={closeEditor} />
+        <UnitDialog form={form} path={`walls.${i}.units.${editing}`} unitTypes={unitTypes} library={library} onResized={moveRow} onClose={closeEditor} />
       )}
     </section>
   )
@@ -453,19 +462,28 @@ function CopyDialog({ wallName, existing, sources, plan, onClose, onCopy }: {
 }
 
 /** All of a unit's fields, edited straight in the form; Done closes it (the form is saved with the design). */
-function UnitDialog({ form, path, unitTypes, library, free = false, onClose }: {
+function UnitDialog({ form, path, unitTypes, library, free = false, onResized, onClose }: {
   form: UseFormReturn<SiteDesignValues>
   path: `walls.${number}.units.${number}` | `freeUnits.${number}`
   unitTypes: UnitTypeOption[]
   library: Library
   free?: boolean
+  /** A box here was left with a new value (wall units). */
+  onResized?: (before: UnitBefore) => void
   onClose: (before: UnitBefore | null) => void
 }) {
   const p = path as `freeUnits.${number}`
   const [before] = useState(() => {
     const u = numeric(form.getValues(p))
-    return free ? null : { from: u.fromLeftMm, end: u.fromLeftMm + u.widthMm, pillar: u.pillarAfterMm }
+    return free ? null : { from: u.fromLeftMm, end: u.fromLeftMm + u.widthMm, pillar: u.pillarAfterMm, row: form.getValues(`walls.${Number(path.split('.')[1])}.units`).map((x) => Number(x.fromLeftMm) || 0) }
   })
+  // "change" as the browser means it (the box is left), which comes just before the stick-out check that waits for the same event.
+  const resized = useEffectEvent(() => { if (before && Number(form.getValues(p).widthMm) > 0) onResized?.(before) })
+  useEffect(() => {
+    const left = () => resized()
+    document.addEventListener('change', left, true)
+    return () => document.removeEventListener('change', left, true)
+  }, [])
   const unit = useWatch({ control: form.control, name: p })
   // Task F.8: say at once when the rail gap is impossible (the 3D just drew no rails), not only on Save.
   const railGap = Number(unit?.railGapMm)

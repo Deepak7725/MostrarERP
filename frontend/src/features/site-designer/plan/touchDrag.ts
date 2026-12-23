@@ -1,5 +1,12 @@
 import { useEffect, type RefObject } from 'react'
 
+/** A press that moves more pixels than this is a drag, not a tap: a finger is never quite still (tasks D.22, F.33). */
+export const DRAG_SLOP_PX = 6
+export interface Press { clientX: number; clientY: number }
+/** Where a press began (the event itself is not kept). */
+export const pressAt = ({ clientX, clientY }: Press): Press => ({ clientX, clientY })
+export const slidFrom = (press: Press, now: Press) => Math.hypot(now.clientX - press.clientX, now.clientY - press.clientY) > DRAG_SLOP_PX
+
 /** True when the touch starts on a shape (or a parent up to `root`) whose CSS says `touch-action: none`. */
 export function blocksScroll(target: EventTarget | null, root: Element): boolean {
   for (let el = target instanceof Element ? target : null; el; el = el === root ? null : el.parentElement) {

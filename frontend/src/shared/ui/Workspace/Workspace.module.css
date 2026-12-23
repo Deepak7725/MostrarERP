@@ -35,6 +35,11 @@
   padding: var(--space-4) var(--space-5) var(--space-5);
 }
 
+/* A box that gets the cursor (Tab key, or a refused Save) stops below the sticky preview and tabs, not under them (task F.33). */
+.body :is(input, select, textarea) {
+  scroll-margin-top: calc(var(--topbar-height) + var(--ws-preview) + 5rem);
+}
+
 /* Phones and portrait tablets: the preview comes first and sticks under the top bar. */
 .preview {
   order: -1;
@@ -96,6 +101,10 @@
   /* No padding above the content (tab panels bring their own): sticky group heads then stick flush to the top. */
   .body {
     padding-top: 0;
+  }
+
+  .body :is(input, select, textarea) {
+    scroll-margin-top: 4rem;
   }
 
   .preview {

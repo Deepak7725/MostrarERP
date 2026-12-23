@@ -13,7 +13,7 @@ import {
   archOf, archPaths, nicheCells, railHeights, DRAWER_GAP, drawersFit, hexHalfWidthAt, hexInner, hexPoints, holeOf, innerWidth, isWallType, LIGHT_BELOW, MAX_DRAWERS, openingOf, outlinePath, PANEL,
 } from './geometry'
 import type { Library, SceneUnit, SceneWall } from './look'
-import { useTouchDrag } from '../plan/touchDrag'
+import { pressAt, slidFrom, useTouchDrag, type Press } from '../plan/touchDrag'
 import styles from './ElevationView.module.css'
 
 /** Arrow keys move a picked piece this much (mm). */
@@ -45,8 +45,8 @@ export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveB
 }) {
   const [picked, setPicked] = useState(0)
   const [piece, setPiece] = useState<Picked | null>(null)
-  const [drag, setDrag] = useState<{ x: number; y: number; moved: boolean } | null>(null)
-  const [baseDrag, setBaseDrag] = useState<{ unit: number; base: number; from: number; dx: number } | null>(null)
+  const [drag, setDrag] = useState<{ x: number; y: number; press: Press; moved: boolean } | null>(null)
+  const [baseDrag, setBaseDrag] = useState<{ unit: number; base: number; from: number; dx: number; press: Press } | null>(null)
   const svg = useRef<SVGSVGElement>(null)
   const index = Math.min(picked, Math.max(0, walls.length - 1))
   const wall = walls[index]
@@ -234,14 +234,12 @@ export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveB
               e.stopPropagation()
               e.currentTarget.setPointerCapture(e.pointerId)
               setPiece(me)
-              setDrag({ x: centre + q.x, y: level.y + riseAt(level, q.z), moved: false })
+              setDrag({ x: centre + q.x, y: level.y + riseAt(level, q.z), press: pressAt(e), moved: false })
             } : undefined}
             onPointerMove={editable ? (e) => {
               if (!on || !drag) return
-              const p = toMm(e)
-              if (!p) return
-              const moved = drag.moved || Math.abs(p.x - (centre + q.x)) > 5 || Math.abs(p.up - level.y - riseAt(level, q.z)) > 30
-              setDrag({ x: p.x, y: p.up, moved })
+              const p = drag.moved || slidFrom(drag.press, e) ? toMm(e) : null
+              if (p) setDrag({ ...drag, x: p.x, y: p.up, moved: true })
             } : undefined}
             onPointerUp={editable ? () => {
               if (on && drag?.moved) moveTo(me, drag.x, drag.y)
@@ -324,10 +322,10 @@ export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveB
                       e.currentTarget.setPointerCapture(e.pointerId)
                       setPiece(null)
                       const p = toMm(e)
-                      if (p) setBaseDrag({ unit: k, base, from: p.x, dx: 0 })
+                      if (p) setBaseDrag({ unit: k, base, from: p.x, dx: 0, press: pressAt(e) })
                     } : undefined}
                     onPointerMove={canMove ? (e) => {
-                      const p = baseDrag?.unit === k && baseDrag.base === base ? toMm(e) : null
+                      const p = baseDrag?.unit === k && baseDrag.base === base && (baseDrag.dx !== 0 || slidFrom(baseDrag.press, e)) ? toMm(e) : null
                       if (p) setBaseDrag({ ...baseDrag!, dx: Math.round((p.x - baseDrag!.from) / 10) * 10 })
                     } : undefined}
                     onPointerUp={canMove ? () => {

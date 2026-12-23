@@ -132,14 +132,14 @@ export function shiftAfter<T extends WallUnit>(units: T[], index: number, oldEnd
   return units.map((u, i) => (i !== index && u.fromLeftMm >= oldEndMm && u.fromLeftMm < stretchEndMm ? { ...u, fromLeftMm: Math.max(0, u.fromLeftMm + deltaMm) } : u))
 }
 
-/** A wall unit's place when its edit box opened, in mm. */
-export type UnitBefore = { from: number; end: number; pillar: number }
+/** A wall unit's place when its edit box opened, and From left of every unit on its wall then, in mm. */
+export type UnitBefore = { from: number; end: number; pillar: number; row: number[] }
 
 /**
  * After the edit box closes: when unit `index` got wider or narrower (or its pillar changed), the units after it in its row
  * move along. A unit that was moved (From left changed) pushes nothing, and only units at its height are its row.
  */
-export function rowAfterEdit<T extends WallUnit>(units: T[], index: number, before: UnitBefore, stretchEndMm: number): T[] {
+export function rowAfterEdit<T extends WallUnit>(units: T[], index: number, before: Omit<UnitBefore, 'row'>, stretchEndMm: number): T[] {
   const u = units[index]!
   if (u.fromLeftMm !== before.from) return units
   const delta = u.widthMm + u.pillarAfterMm - (before.end - before.from + before.pillar)

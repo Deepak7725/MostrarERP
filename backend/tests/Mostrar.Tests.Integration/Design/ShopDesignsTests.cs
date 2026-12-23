@@ -125,6 +125,33 @@ public class ShopDesignsTests(DatabasesFixture databases)
     /// Task D.6: snapshots land on the design revision as files (Accounts, view only, cannot add them); "Mark shown to customer"
     /// locks the revision, a new revision is made from it; the walk eye height is 1,600 mm until the Owner changes it (1,000–2,000).
     /// </summary>
+    /// <summary>Task F.33: the answer to a first Save got lost, so the editor sends it again, perhaps with later changes.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task A_new_design_saved_again_is_not_made_twice(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            await db.SaveChangesAsync();
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var sales = await SignInAsync(api, company.Salesperson);
+        using var owner = await SignInAsync(api, company.Owner);
+        var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
+        var request = new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null, [Wall(null, "A", 5000)], null, ClientKey: Guid.NewGuid());
+
+        var first = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", request);
+        var again = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", request with { FloorName = "Ground floor", Walls = [Wall(null, "A", 5000), Wall(null, "B", 4000)] });
+        Assert.Equal((first.Id, first.Number, "Ground floor", 2), (again.Id, again.Number, again.FloorName, again.Walls.Count));
+
+        // Another person's request, or another key, makes its own.
+        var others = await SendAsync<ShopDesignDto>(owner, HttpMethod.Post, "/api/site-designs", request);
+        var next = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", request with { ClientKey = Guid.NewGuid() });
+        Assert.Equal(3, new[] { first.Id, others.Id, next.Id }.Distinct().Count());
+    }
+
     [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
     public async Task Snapshots_shown_to_customer_and_eye_height(DatabaseProvider provider)
     {

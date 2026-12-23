@@ -9,17 +9,43 @@ export interface DesignDraft {
   /** The saved version the changes were made on; null = a new design. */
   version: number | null
   values: SiteDesignValues
+  /** Task F.33: a new design's own key, so saving it again never makes a second design. */
+  clientKey?: string
 }
+/** A copy found on this device, and where it is kept. */
+export type KeptDraft = DesignDraft & { key: string }
 
 const PREFIX = 'mostrar.design-draft.'
 
-/** One copy per person and design; a new design's copy belongs to its customer or lead. */
+/** Where a person's copies of one design are kept; a new design's copy belongs to its customer or lead. */
 export const draftKey = (userId: number, designId: number | null, party: { customerId: number | null; leadId: number | null }) =>
   `${PREFIX}${userId}.${designId ?? (party.customerId ? `new-customer-${party.customerId}` : `new-lead-${party.leadId}`)}`
 
-export function readDraft(key: string): DesignDraft | null {
+/** Random, as the API wants a key; crypto.randomUUID is missing on a plain http address. */
+export const newKey = () =>
+  [...crypto.getRandomValues(new Uint8Array(16))].map((b, i) => `${[4, 6, 8, 10].includes(i) ? '-' : ''}${b.toString(16).padStart(2, '0')}`).join('')
+
+/** Task F.33: each open editor keeps its own copy, so two tabs with the same design never write over each other. */
+export const ownKey = (key: string, editor: string) => `${key}#${editor}`
+
+/** The newest copy of this design on this device, whichever tab kept it. */
+export function readDraft(key: string): KeptDraft | null {
+  let newest: KeptDraft | null = null
   try {
-    const d = JSON.parse(localStorage.getItem(key) ?? 'null') as DesignDraft | null
+    for (const k of Object.keys(localStorage)) {
+      if (k !== key && !k.startsWith(ownKey(key, ''))) continue
+      const d = parsed(localStorage.getItem(k))
+      if (d && (!newest || d.at > newest.at)) newest = { ...d, key: k }
+    }
+  } catch {
+    // storage is off: nothing was kept
+  }
+  return newest
+}
+
+function parsed(text: string | null): DesignDraft | null {
+  try {
+    const d = JSON.parse(text ?? 'null') as DesignDraft | null
     return d && typeof d.at === 'string' && Array.isArray(d.values?.walls) && Array.isArray(d.values.freeUnits) ? d : null
   } catch {
     return null
@@ -36,10 +62,10 @@ export function keepDraft(key: string, draft: DesignDraft): boolean {
   }
 }
 
-/** Removes the copy, but only the one kept at `at`: a newer one was kept by another tab of the same design (task F.32). */
-export const dropDraft = (key: string, at: string | null) => {
+/** Removes the copy kept under exactly this key. */
+export const dropDraft = (key: string) => {
   try {
-    if (at && readDraft(key)?.at === at) localStorage.removeItem(key)
+    localStorage.removeItem(key)
   } catch {
     // storage is off: nothing was kept either
   }

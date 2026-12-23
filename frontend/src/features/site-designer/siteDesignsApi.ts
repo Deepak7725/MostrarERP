@@ -271,6 +271,8 @@ export interface ShopDesignInput extends ShopFloor {
   wallThicknessMm: number
   /** Task E.10: null removes the picture. */
   planPicture: PlanPicture | null
+  /** Task F.33: a new design only: the same key sent again finds the design it already made. */
+  clientKey?: string
 }
 
 export interface ShopDesignOptions {
@@ -313,8 +315,10 @@ export const exportSiteDesigns = (q: ShopDesignListQuery, columns: string[]) =>
   downloadFile(`/api/site-designs/export?${queryString({ ...q, columns: columns.join(',') })}`)
 export const getSiteDesignOptions = (signal?: AbortSignal) => apiFetch<ShopDesignOptions>('/api/site-designs/options', { signal })
 export const getSiteDesign = (id: number, signal?: AbortSignal) => apiFetch<ShopDesign>(`/api/site-designs/${id}`, { signal })
-export const createSiteDesign = (input: ShopDesignInput) => apiFetch<ShopDesign>('/api/site-designs', { body: input })
-export const updateSiteDesign = (id: number, input: ShopDesignInput) => apiFetch<ShopDesign>(`/api/site-designs/${id}`, { method: 'PUT', body: input })
+// Task F.33: the editor waits for a save, so a stalled connection must end by itself; the changes stay and Save can be pressed again.
+const SAVE_MS = 60_000
+export const createSiteDesign = (input: ShopDesignInput) => apiFetch<ShopDesign>('/api/site-designs', { body: input, signal: AbortSignal.timeout(SAVE_MS) })
+export const updateSiteDesign = (id: number, input: ShopDesignInput) => apiFetch<ShopDesign>(`/api/site-designs/${id}`, { method: 'PUT', body: input, signal: AbortSignal.timeout(SAVE_MS) })
 export const newSiteDesignRevision = (id: number, version: number) => apiFetch<ShopDesign>(`/api/site-designs/${id}/new-revision`, { body: { version } })
 export const markSiteDesignShown = (id: number, version: number) => apiFetch<ShopDesign>(`/api/site-designs/${id}/mark-shown`, { body: { version } })
 /** Task E.10: the plan picture (a JPG made by planFile.ts) for a saved design. */
@@ -322,7 +326,7 @@ export function uploadPlanPicture(id: number, version: number, image: Blob) {
   const form = new FormData()
   form.append('image', image, 'plan.jpg')
   form.append('version', String(version))
-  return apiFetch<ShopDesign>(`/api/site-designs/${id}/plan-picture`, { method: 'PUT', body: form })
+  return apiFetch<ShopDesign>(`/api/site-designs/${id}/plan-picture`, { method: 'PUT', body: form, signal: AbortSignal.timeout(2 * SAVE_MS) })
 }
 export const planPictureUrl = (d: Pick<ShopDesign, 'id' | 'version'>) => apiUrl(`/api/site-designs/${d.id}/plan-picture?v=${d.version}`)
 export const deleteSiteDesign = (id: number) => apiFetch<void>(`/api/site-designs/${id}`, { method: 'DELETE' })

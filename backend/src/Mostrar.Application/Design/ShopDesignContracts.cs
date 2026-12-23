@@ -191,7 +191,8 @@ public sealed record SaveShopDesignRequest(
     int FloorBorderMm = 0,
     int FloorInlayMm = 0,
     long? FloorAccentColourId = null,
-    PlanPictureDto? PlanPicture = null);
+    PlanPictureDto? PlanPicture = null,
+    Guid? ClientKey = null);
 
 public sealed record ShopDesignActionRequest(int? Version);
 

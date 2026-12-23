@@ -1236,6 +1236,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<long?>("CeilingColourId")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("ClientKey")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
 

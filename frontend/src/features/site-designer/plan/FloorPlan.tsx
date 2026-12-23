@@ -4,7 +4,7 @@ import { Button, Notice } from '../../../shared/ui'
 import { along, floorPattern, mm, outward, tracePlan, type Point } from './plan'
 import { snap, turn, TURN_STEP } from './units'
 import { pictureCorners, pictureTransform, type PlanPicture } from './trace'
-import { useTouchDrag } from './touchDrag'
+import { pressAt, slidFrom, useTouchDrag, type Press } from './touchDrag'
 import styles from './FloorPlan.module.css'
 
 export interface FloorPlanWall {
@@ -79,7 +79,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<{ key: string; turn?: boolean; dx: number; dy: number } | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
-  const pressed = useRef<{ x: number; y: number; dragged: boolean } | null>(null)
+  const pressed = useRef<Press & { id: number; dragged: boolean } | null>(null)
   const wrap = useRef<HTMLDivElement>(null)
   const shownPicture = picture?.place.shown ? picture : null
   const drawn = walls.length > 0 || !!shownPicture
@@ -167,10 +167,11 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
     setDrag({ key: u.key, turn: turning, dx: u.wallIndex !== undefined && !u.at ? alongWall(u.wallIndex, p) - (u.fromLeftMm ?? 0) : p.x - c.x, dy: p.y - c.y })
     onDragStart?.(u)
   }
-  const endDrag = () => {
+  const endDrag = (e: PointerEvent<SVGSVGElement>) => {
+    if (drag && e.pointerId !== pressed.current?.id) return // another finger lifted
     const u = drag && units.find((x) => x.key === drag.key)
     setDrag(null)
-    if (u && (pressed.current?.dragged || drag?.turn)) onDragEnd?.(u)
+    if (u && pressed.current?.dragged) onDragEnd?.(u)
   }
   const dragged = drag ? units.find((x) => x.key === drag.key) : undefined
   const handleFor = units.find((u) => u.key === selected && u.freeIndex !== undefined && onTurnFree)
@@ -183,9 +184,11 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
         className={`${styles.plan} ${onPick ? styles.picking : ''}`}
         onClick={onPick ? (e) => { const p = toPlan(e); onPick({ x: p.x, y: p.y }, MAGNET_PX * 2 / scale()) } : undefined}
         onPointerMove={(e) => {
-          if (pressed.current && Math.hypot(e.clientX - pressed.current.x, e.clientY - pressed.current.y) > DRAG_SLOP_PX) pressed.current.dragged = true
-          const u = drag && units.find((x) => x.key === drag.key)
-          if (!u) return
+          const press = pressed.current
+          if (!press || press.id !== e.pointerId) return // task F.33: only the finger that took hold drags
+          press.dragged ||= slidFrom(press, e)
+          const u = press.dragged && drag && units.find((x) => x.key === drag.key)
+          if (!u) return // a tap is never quite still: it must not move the unit
           const p = toPlan(e)
           if (drag!.turn) {
             const c = u.at!
@@ -193,9 +196,9 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
           } else if (u.freeIndex !== undefined) onMoveFree?.(u.freeIndex, snap(p.x - drag!.dx), snap(p.y - drag!.dy))
           else onMoveWall?.(u.wallIndex!, u.unitIndex!, alongWall(u.wallIndex!, p) - drag!.dx, MAGNET_PX / scale())
         }}
-        onPointerDown={(e) => { if (!(e.target as Element).closest('[data-unit]')) setSelected(null) }}
-        onPointerUp={() => endDrag()}
-        onPointerCancel={() => endDrag()}
+        onPointerDown={(e) => { if (!drag && !(e.target as Element).closest('[data-unit]')) setSelected(null) }}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
         viewBox={viewBox}
         role="img"
         aria-label={`Floor plan with ${walls.length} walls. ${plan.closes ? 'The room closes.' : `Gap of ${mm(plan.gapMm)}.`}`}
@@ -241,7 +244,8 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
                 points={u.corners.map((p) => `${p.x},${p.y}`).join(' ')}
                 style={{ fill: u.colour }}
                 onPointerDown={(e) => {
-                  pressed.current = { x: e.clientX, y: e.clientY, dragged: false }
+                  if (drag) return // a second finger while one drags
+                  pressed.current = { ...pressAt(e), id: e.pointerId, dragged: false }
                   setSelected(u.key)
                   if (movable) startDrag(e, u)
                 }}
@@ -267,7 +271,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
                 className={styles.turnHit}
                 cx={h.x} cy={h.y} r={font * 1.3}
                 role="slider" aria-label={`Turn ${handleFor.label || 'unit'}`} aria-valuenow={handleFor.rotation ?? 0} aria-valuemin={0} aria-valuemax={359}
-                onPointerDown={(e) => { pressed.current = { x: e.clientX, y: e.clientY, dragged: false }; startDrag(e, handleFor, true) }}
+                onPointerDown={(e) => { if (drag) return; pressed.current = { ...pressAt(e), id: e.pointerId, dragged: false }; startDrag(e, handleFor, true) }}
               >
                 <title>Drag to turn (15° steps)</title>
               </circle>
@@ -318,8 +322,6 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
 const BAR_PX = 48
 const BAR_HALF_PX = 110
 
-/** A press that moves more than this is a drag, not a tap (task D.22). */
-const DRAG_SLOP_PX = 6
 
 /** Task E.5: a dragged wall unit is pulled to a wall end, an opening or the next unit within about a fingertip. */
 const MAGNET_PX = 12

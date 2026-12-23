@@ -21,6 +21,7 @@ import { onlyWhenChanged } from './shadows'
 import { boxOf, propName, scenePieces, type PropSize, type ScenePiece } from '../props/props'
 import type { UnitMoves } from '../useUnitMoves'
 import { TURN_STEP } from '../plan/units'
+import { DRAG_SLOP_PX, slidFrom } from '../plan/touchDrag'
 import { WalkControls, WalkPad } from './WalkControls'
 import { useWalkInput } from './useWalkInput'
 import { toUnitMm, type GroupDrag, type GroupHit } from './drag'
@@ -57,8 +58,6 @@ export interface ShopSceneProps {
 }
 
 type UnitPath = GroupHit['unit']
-/** Task F.18: a press that moves less than this (screen px) before it lifts is a tap, not a turn or a drag. */
-const TAP_PX = 6
 /** Task F.21: a finger or pen press this near (screen px, about 5 mm on an iPad) to a prop or tray grabs it; tune on a real tablet. */
 const FINGER_REACH_PX = 24
 const REACH_STEP_PX = 8
@@ -155,7 +154,7 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   // Task F.25: the prop, tray or base seen there is chosen too. A finger just beside a prop or tray takes that, as when
   // dragging.
   const tap = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > TAP_PX) return // the camera was turned or something was dragged
+    if (e.delta > DRAG_SLOP_PX) return // the camera was turned or something was dragged
     const g = e.object.userData.grab as GroupHit | GroupHit[] | undefined
     let path = (Array.isArray(g) ? g[e.instanceId ?? -1] : g)?.unit
     for (let o: Object3D | null = e.object; !path && o; o = o.parent) path = o.userData.unit as UnitPath | undefined
@@ -400,17 +399,16 @@ function Grabbable({ drag, moves, chosenUnit, unitTurn, wholeRow, pressedRef, on
       pressedRef.current = found?.hit.unit === chosenUnit ? found.hit : null
       const free = chosenUnit.startsWith('free')
       return hold(e, onUnit, { unit: chosenUnit, rotationY: 0 }, free ? 0 : unitTurn, {
-        needsSlide: true, start: () => moves.start(chosenUnit), move: (dx, dz) => moves.moveBy(chosenUnit, dx, dz), end: () => moves.end(chosenUnit), cancel: () => moves.cancel(chosenUnit),
+        start: () => moves.start(chosenUnit), move: (dx, dz) => moves.moveBy(chosenUnit, dx, dz), end: () => moves.end(chosenUnit), cancel: () => moves.cancel(chosenUnit),
       })
     }
     if (!found) return // the camera turns
     pressedRef.current = found.hit
     const hit = wholeRow ? { ...found.hit, piece: undefined } : found.hit
-    // Task F.23: a tap on a big base only picks its unit; it moves once the finger really slides.
-    hold(e, found.point, hit, hit.rotationY, { needsSlide: hit.base !== undefined, start: () => drag.onStart(hit), move: drag.onMove, end: drag.onEnd, cancel: drag.onCancel })
+    hold(e, found.point, hit, hit.rotationY, { start: () => drag.onStart(hit), move: drag.onMove, end: drag.onEnd, cancel: drag.onCancel })
   }
   /** Follows the finger flat at the height pressed until it lifts, the camera held still. */
-  const hold = (e: ThreeEvent<PointerEvent>, point: Vector3, hit: GroupHit, rotationY: number, go: { needsSlide: boolean; start: () => void; move: (dx: number, dz: number) => void; end: () => void; cancel: () => void }) => {
+  const hold = (e: ThreeEvent<PointerEvent>, point: Vector3, hit: GroupHit, rotationY: number, go: { start: () => void; move: (dx: number, dz: number) => void; end: () => void; cancel: () => void }) => {
     e.stopPropagation()
     const [id, start, plane, ray, at] = [e.pointerId, point.clone(), new Plane(new Vector3(0, 1, 0), -point.y), new Raycaster(), new Vector3()]
     holdCamera(controls.current, true) // stops the turn the camera began on the same press
@@ -419,12 +417,12 @@ function Grabbable({ drag, moves, chosenUnit, unitTurn, wholeRow, pressedRef, on
     dragging.current = true
     go.start()
     onHold(hit)
-    let slid = !go.needsSlide
+    let slid = false // task F.33: a tap only picks; whatever it is, it moves once the finger really slides
     let last = { x: e.clientX, y: e.clientY }
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== id) return
       last = { x: ev.clientX, y: ev.clientY }
-      slid ||= Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > TAP_PX
+      slid ||= slidFrom(e, ev)
       if (!slid) return
       const r = el.getBoundingClientRect()
       ray.setFromCamera(new Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera)

@@ -13,6 +13,9 @@ export const toNumber = (value: unknown) => (value === '' || value === null || v
 const whole = (what: string, min: number, max: number) =>
   z.number({ error: `Enter the ${what}.` }).int({ error: 'Whole mm only.' }).min(min, { error: `Enter the ${what}.` }).max(max, { error: `At most ${max.toLocaleString('en-IN')}.` })
 
+/** Task F.33: 19.99 × 100 is 1998.9999999999998 to a computer, so "is it whole" needs a little room. */
+const twoDecimals = (r: number) => Math.abs(Math.round(r * 100) - r * 100) < 1e-4
+
 const openingSchema = z.object({
   id: z.number().nullable(),
   type: z.enum(OPENING_TYPES, { error: 'Choose the type.' }),
@@ -64,7 +67,7 @@ const baseSchema = z
     printOn: z.enum(BASE_PRINTS),
     baseTypeId: z.number().nullable(),
     rate: z.number({ error: 'Enter the price.' }).min(0, { error: 'Enter the price.' }).max(99_999_999, { error: 'Too high.' })
-      .refine((r) => Math.round(r * 100) === r * 100, { error: 'At most two decimals.' }),
+      .refine(twoDecimals, { error: 'The price can have at most two decimals.' }),
   })
   .superRefine((b, ctx) => {
     if (!topFits({ ...b, depthMm: b.shape === 'Round' ? b.widthMm : b.depthMm })) ctx.addIssue({ code: 'custom', path: ['stepMm'], message: TOP_TOO_SMALL })
@@ -88,7 +91,7 @@ const traySchema = z.object({
   padColourId: z.number().nullable(),
   trayTypeId: z.number().nullable(),
   rate: z.number({ error: 'Enter the price.' }).min(0, { error: 'Enter the price.' }).max(99_999_999, { error: 'Too high.' })
-    .refine((r) => Math.round(r * 100) === r * 100, { error: 'At most two decimals.' }),
+    .refine(twoDecimals, { error: 'The price can have at most two decimals.' }),
   /** 21 Dec 2026: standing against the back panel; packed from From left (null = spread across the level). */
   standing: z.boolean(),
   fromLeftMm: z.number({ error: 'Enter the mm from the left end, or leave it blank.' }).int({ error: 'Whole mm only.' }).min(0, { error: 'Enter 0 or more.' }).nullable().optional(),
@@ -369,6 +372,18 @@ export function toInput(v: SiteDesignValues, party: { customerId: number | null;
 /** Server field key ("walls[0].openings[1]" or "Walls[0].LengthMm") → form path ("walls.0.openings.1"). */
 export const formPath = (key: string) =>
   key.replace(/\[(\d+)\]/g, '.$1').split('.').map((part) => part.charAt(0).toLowerCase() + part.slice(1)).join('.')
+
+/** Task F.33: the first message in react-hook-form's errors, and the box it belongs to ("freeUnits.0.trays.1.rate"). */
+export function firstError(errors: unknown, path = ''): { path: string; message: string } | null {
+  if (!errors || typeof errors !== 'object') return null
+  const { message } = errors as { message?: unknown }
+  if (typeof message === 'string' && message) return { path, message }
+  for (const [k, below] of Object.entries(errors)) {
+    const found = k === 'ref' ? null : firstError(below, path ? `${path}.${k}` : k) // ref = the box on the page
+    if (found) return found
+  }
+  return null
+}
 
 /** Form values (numbers may be null while typing) → plain numbers for the maths. */
 export function numeric(u: UnitValues) {

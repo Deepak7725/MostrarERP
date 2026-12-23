@@ -1135,11 +1135,14 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 - If the last wall does not end where the first one starts, the plan says **"The room does not close"** with the gap in mm and draws it as a red dashed line. Tape measurements are never exact, so a gap of up to **50 mm** still counts as closed. It is only a warning: you can save and fix it later.
 - **Save draft** keeps everything and **leaves the editor open** on the same tab, with the 3D view where it was, so you can carry on. A new design moves to its own edit page after the first save. To see the design page, click **Cancel** (nothing is lost once saved). You can come back from the office and continue.
 - **Your work is not lost before you save.** Every change is also kept on this device within a second. If the page closes (flat battery, a wrong tap, no internet), open the same design again on the **same device**: **Unsaved changes found** shows when you made them. **Bring back** restores them, **Throw away** opens the saved design. If someone saved the design in between, the box warns you. The copy is yours alone and goes away once you save.
-- **No internet?** Save says *Not saved. Your changes are still here*. Keep the page open and save again when you are connected. (For a **new** design, first look in the Site designs list: if the connection dropped just as you saved, it may be there already.)
+- **No internet?** Save says *Not saved. Your changes are still here*. Keep the page open and save again when you are connected. A **new** design is never made twice, even if the connection dropped just as you saved. A save that gets no answer stops by itself after a minute.
 - **Someone else saved the same design while you were working?** Save shows **This design was saved meanwhile**. **Save mine** puts your version in place of theirs. **Use the newer one** opens theirs and throws your changes away. Close the box to keep working and decide later.
 - **The design was shown to the customer or quoted while you were working?** It is locked, but your changes are kept on this device. Tap **New revision with my changes**, then **Bring back**. When there is a newer revision already, the button is **Take my changes to Rev B**.
 - **"The design is saved, but its plan picture was not sent"**: only the picture is missing. Press **Save draft** again to send it.
-- Work on one design in **one browser tab** at a time. With two tabs open, only the last change is kept on the device.
+- **Save says *Not saved* and names a unit or a wall** (for example *W2: The price can have at most two decimals*): the editor opens the right tab, the unit and the line for you. Correct the box and press Save again.
+- The same design open in **two browser tabs**? Each tab keeps its own copy on the device; the newest is offered first. It is still easier to work in one.
+
+![Not saved: the unit, the line and the box to correct are opened](images/design-not-saved-price.jpg)
 
 ![Unsaved changes found: Bring back or Throw away](images/design-unsaved-found.jpg)
 
@@ -1156,7 +1159,7 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 
 - **Fill wall** (one button per wall) splits the wall into equal units. Pick the **unit type** (it starts with the type you last added to that wall), a **name** (for example *Vessels*), the **unit width** and the **pillar** between units (starts at 42 mm). The box shows at once how many units fit and the mm **left over**, and a **3D picture of the shop with those units on the wall** changes as you type (on a phone it is at the top of the box). Nothing changes in the design until you click **Fill wall**. Each free stretch between openings (an entrance, a waiting area) is filled on its own. There is no pillar at the ends of a stretch.
 - Example: wall A of 18,760 mm with 1,490 mm units and 42 mm pillars gives **12 units and 418 mm left over**.
-- The left-over stays on screen under the wall. To use it up, open a unit and make it wider (for example the last one 1,908 mm). When you change a unit's width or pillar, the units after it in the same stretch and at the same height move along with it. Moving a unit (changing its From left) moves only that unit.
+- The left-over stays on screen under the wall. To use it up, open a unit and make it wider (for example the last one 1,908 mm). When you change a unit's width or pillar, the units after it in the same stretch and at the same height move along with it as soon as you leave the box. If the row then no longer fits the wall, nothing changes and a message says so. Moving a unit (changing its From left) moves only that unit.
 - A unit narrower than **300 mm** is refused: the box says *A unit must be at least 300 mm wide* and **Fill wall** stays grey until you fix it.
 
 ![Fill wall refuses a 50 mm unit](images/design-f8-fill-too-narrow.jpg)

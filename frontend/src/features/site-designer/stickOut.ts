@@ -43,6 +43,17 @@ export function stickOuts(shop: SceneShop, unitTypes: Types, props: Props): stri
   return [...out]
 }
 
+/** Task F.33: how many problems of each kind, whatever the sizes and names: 290 mm over and then 100 mm over is the same problem. */
+function kinds(problems: string[]) {
+  const count = new Map<string, number>()
+  for (const p of problems) {
+    const kind = kindOf(p)
+    count.set(kind, (count.get(kind) ?? 0) + 1)
+  }
+  return count
+}
+const kindOf = (problem: string) => problem.slice(problem.indexOf(': ') + 2).replace(/\d[\d,.]*(\s*(mm|cm|inch)\b)?/g, '#')
+
 /**
  * Watches the editor: after each change it refuses one that sticks out (old values back, alert). Returns the check (a drag
  * runs it before its Undo toast) and, for Save, what still sticks out (null when nothing does).
@@ -52,14 +63,18 @@ export function useNoStickOut(form: UseFormReturn<SiteDesignValues>, unitTypes: 
   const problemsOf = (v: SiteDesignValues) => stickOuts(fromValues(v), unitTypes, props)
   const snapshot = () => {
     const values = structuredClone(form.getValues())
-    return { values, problems: new Set(problemsOf(values)) }
+    return { values, problems: problemsOf(values) }
   }
   const good = useRef<ReturnType<typeof snapshot> | null>(null)
   /** Checks now: false when the change was refused (old values back, alert shown unless quiet: a 3D drag's steps, task F.15). */
   const check = (opts?: { quiet?: boolean }) => {
     good.current ??= snapshot()
     const now = form.getValues()
-    const fresh = problemsOf(now).filter((p) => !good.current!.problems.has(p))
+    // Only a new problem is refused: one the design already has may change size, so it can be put right step by step.
+    const [had, all] = [good.current.problems, problemsOf(now)]
+    const [before, after] = [kinds(had), kinds(all)]
+    const more = all.filter((p) => after.get(kindOf(p))! > (before.get(kindOf(p)) ?? 0))
+    const fresh = more.some((p) => !had.includes(p)) ? more.filter((p) => !had.includes(p)) : more
     if (fresh.length === 0) {
       good.current = snapshot()
       return true

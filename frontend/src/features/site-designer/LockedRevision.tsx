@@ -34,11 +34,12 @@ export function LockedRevision({ design }: { design: ShopDesign }) {
       // Locking is a change too, so one version on is only the lock. More = someone saved as well: without a version the editor
       // there warns that bringing these back replaces what was saved since.
       const onlyLocked = draft!.version !== null && design.version - draft!.version <= 1
-      if (!keepDraft(draftKey(me.id, id, design), { ...draft!, version: saved && onlyLocked ? saved.version : null })) {
+      const { key: from, ...copy } = draft!
+      if (!keepDraft(draftKey(me.id, id, design), { ...copy, version: saved && onlyLocked ? saved.version : null })) {
         toast({ tone: 'error', title: 'This device has no room to move the changes. They are still kept here.' })
         return
       }
-      dropDraft(key, draft!.at)
+      dropDraft(from)
       void queryClient.invalidateQueries({ queryKey: SITE_DESIGNS_KEY })
       void navigate(`/site-designs/${id}/edit`)
     } catch (err) {
@@ -55,7 +56,7 @@ export function LockedRevision({ design }: { design: ShopDesign }) {
       action={draft && (
         <>
           {canTake && <Button variant="primary" loading={busy} onClick={() => void take()}>{design.canRevise ? 'New revision with my changes' : `Take my changes to Rev ${next!.revision}`}</Button>}
-          <Button variant="ghost" disabled={busy} onClick={() => { dropDraft(key, draft.at); setDraft(null) }}>Throw my changes away</Button>
+          <Button variant="ghost" disabled={busy} onClick={() => { dropDraft(draft.key); setDraft(readDraft(key)) }}>Throw my changes away</Button>
         </>
       )}
     />

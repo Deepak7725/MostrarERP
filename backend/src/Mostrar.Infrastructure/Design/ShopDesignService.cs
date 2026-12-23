@@ -177,7 +177,16 @@ internal sealed class ShopDesignService(
         await PartyChecks.CheckPersonAsync(db, assignedToId, null, cancellationToken).ConfigureAwait(false);
         await PartyChecks.CheckShowroomAsync(db, request.CustomerId, request.ShowroomId, cancellationToken).ConfigureAwait(false);
 
-        var design = new ShopDesign(request.CustomerId, request.LeadId);
+        // Task F.33: the same new design saved again because the first answer got lost: it is updated, not made twice.
+        // shortcut: two requests at the very same moment could still both add; a unique key per company if that ever happens.
+        if (request.ClientKey is { } key
+            && await db.ShopDesigns.AsNoTracking().Where(d => d.ClientKey == key && d.CreatedById == me.UserId && d.CustomerId == request.CustomerId && d.LeadId == request.LeadId)
+                .Select(d => new { d.Id, d.Version }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false) is { } made)
+        {
+            return await UpdateAsync(made.Id, request with { Version = made.Version }, cancellationToken).ConfigureAwait(false);
+        }
+
+        var design = new ShopDesign(request.CustomerId, request.LeadId, request.ClientKey);
         DomainRules.Apply(() => design.Update(request.FloorName, request.ShowroomId, assignedToId, request.Notes));
         var look = await LookRules.LoadAsync(db, cancellationToken).ConfigureAwait(false);
         ApplyLook(design, request, look);

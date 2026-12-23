@@ -1236,6 +1236,9 @@ namespace Mostrar.Migrations.PostgreSql.Migrations
                     b.Property<long?>("CeilingColourId")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("ClientKey")
+                        .HasColumnType("uuid");
+
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
 

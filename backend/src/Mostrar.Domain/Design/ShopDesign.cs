@@ -115,6 +115,9 @@ public class ShopDesign : BranchEntity, IAssignable
 
     public string? Notes { get; private set; }
 
+    /// <summary>Task F.33: the editor's own key for a new design, so a Save repeated after its answer got lost does not make a second one.</summary>
+    public Guid? ClientKey { get; private set; }
+
     public ShopDesignStatus Status { get; private set; } = ShopDesignStatus.Draft;
 
     public const int DefaultWallThicknessMm = 230;
@@ -181,7 +184,7 @@ public class ShopDesign : BranchEntity, IAssignable
     {
     }
 
-    public ShopDesign(long? customerId, long? leadId)
+    public ShopDesign(long? customerId, long? leadId, Guid? clientKey = null)
     {
         if ((customerId is > 0) == (leadId is > 0))
         {
@@ -190,6 +193,7 @@ public class ShopDesign : BranchEntity, IAssignable
 
         CustomerId = customerId;
         LeadId = leadId;
+        ClientKey = clientKey;
     }
 
     public bool IsEditable => Status == ShopDesignStatus.Draft;

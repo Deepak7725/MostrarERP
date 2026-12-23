@@ -50,6 +50,19 @@ describe('apiFetch session renewal', () => {
     stop()
   })
 
+  it.each([
+    ['the connection drops', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['the server restarts', async () => json(503, {})],
+  ])('does not end the session when %s during the renewal (task F.33)', async (_, refresh) => {
+    vi.stubGlobal('fetch', vi.fn((path: string) => (path === '/api/auth/refresh' ? refresh() : Promise.resolve(json(401, { detail: 'Not signed in' })))))
+    const ended = vi.fn()
+    const stop = onSessionEnded(ended)
+
+    await expect(apiFetch('/api/leads')).rejects.toMatchObject({ status: 0 })
+    expect(ended).not.toHaveBeenCalled()
+    stop()
+  })
+
   it('never renews for a refused sign-in', async () => {
     const fetchMock = vi.fn().mockResolvedValue(json(401, { detail: 'Email or password is wrong.', code: 'wrong-login' }))
     vi.stubGlobal('fetch', fetchMock)

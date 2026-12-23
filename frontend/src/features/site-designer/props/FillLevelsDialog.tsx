@@ -6,6 +6,7 @@ import { fromValues, type Library } from '../scene/look'
 import type { SiteDesignValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { stickOuts } from '../stickOut'
+import { putBackOnUnits } from '../unitByCode'
 import { unitAt } from './copyProps'
 import { fillEmptyLevels } from './fillLevels'
 import { unitChoices, type UnitPath } from './props'
@@ -37,13 +38,16 @@ export function FillLevelsDialog({ form, at, unitTypes, library, propTypes, onCl
   const named = empty.length > 4 ? `${empty.slice(0, 4).join(', ')} and ${empty.length - 4} more` : empty.join(', ')
 
   const fill = () => {
-    const before = result.units.map((p) => ({ p, old: structuredClone(unitAt(form.getValues(), p)!.placements) }))
+    const before = result.units.map((path) => {
+      const { code, placements } = structuredClone(unitAt(form.getValues(), path)!)
+      return { path, code, old: { placements } }
+    })
     result.units.forEach((p) => form.setValue(`${p}.placements` as `freeUnits.0.placements`, structuredClone(unitAt(result.values, p)!.placements), { shouldDirty: true }))
     toast({
       tone: empty.length ? 'info' : 'success',
       title: `Props on ${result.filled} empty level${result.filled === 1 ? '' : 's'}`,
       description: empty.length ? `Left empty: ${named}.` : undefined,
-      action: { label: 'Undo', onClick: () => before.forEach(({ p, old }) => form.setValue(`${p}.placements` as `freeUnits.0.placements`, old, { shouldDirty: true })) },
+      action: { label: 'Undo', onClick: () => putBackOnUnits(form, toast, before) },
     })
     onClose()
   }

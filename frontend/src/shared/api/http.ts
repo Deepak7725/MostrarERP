@@ -62,16 +62,20 @@ let renewing: Promise<boolean> | null = null
 /**
  * Swaps the renewal cookie for fresh cookies. One renewal at a time: within this tab through a shared promise,
  * and across tabs through a browser lock, because each renewal key works only once.
+ * False = the server refused it: the session is over. No answer (connection dropped, server restarting) rejects instead:
+ * the session may be fine, so nobody is signed out for it (task F.33).
  */
 export function renewSession(): Promise<boolean> {
   renewing ??= (async () => {
     try {
-      const call = async () => (await fetch(apiUrl('/api/auth/refresh'), { method: 'POST', credentials: 'include' })).ok
+      const call = async () => {
+        const { ok, status } = await send('/api/auth/refresh', { method: 'POST', signal: AbortSignal.timeout(30_000) })
+        if (!ok && (status === 429 || status >= 500)) throw unreachable()
+        return ok
+      }
       return typeof navigator !== 'undefined' && navigator.locks
         ? await navigator.locks.request('mostrar-session-renewal', call)
         : await call()
-    } catch {
-      return false
     } finally {
       renewing = null
     }
@@ -160,9 +164,11 @@ async function send(path: string, init: FetchInit): Promise<Response> {
     })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
-    throw new ApiError(0, { title: 'The server could not be reached', detail: 'The server could not be reached. Check the internet connection and try again.' })
+    throw unreachable()
   }
 }
+
+const unreachable = () => new ApiError(0, { title: 'The server could not be reached', detail: 'The server could not be reached. Check the internet connection and try again.' })
 
 async function read<T>(response: Response): Promise<T> {
 

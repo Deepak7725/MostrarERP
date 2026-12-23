@@ -6,6 +6,7 @@ import { fromValues, type Library } from '../scene/look'
 import type { SiteDesignValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { stickOuts } from '../stickOut'
+import { putBackOnUnits } from '../unitByCode'
 import { copyProps, unitAt } from './copyProps'
 import { unitChoices, type UnitPath } from './props'
 import styles from '../SiteDesigns.module.css'
@@ -42,13 +43,16 @@ export function SamePropsDialog({ form, from, unitTypes, library, onClose }: {
   const parts = withTrays ? PARTS : PARTS.slice(0, 1)
 
   const copy = () => {
-    const before = result.took.map((p) => ({ p, old: parts.map((k) => structuredClone(unitAt(form.getValues(), p)![k])) }))
+    const before = result.took.map((path) => {
+      const unit = structuredClone(unitAt(form.getValues(), path)!)
+      return { path, code: unit.code, old: Object.fromEntries(parts.map((k) => [k, unit[k]])) }
+    })
     result.took.forEach((p) => parts.forEach((k) => form.setValue(`${p}.${k}` as `freeUnits.0.placements`, structuredClone(unitAt(result.values, p)![k]) as never, { shouldDirty: true })))
     toast({
       tone: result.noRoom.length ? 'info' : 'success',
       title: `${name}'s props copied to ${result.took.map(label).join(', ')}`,
       description: result.noRoom.length ? `No room on ${result.noRoom.map(label).join(', ')}: left as it was.` : undefined,
-      action: { label: 'Undo', onClick: () => before.forEach(({ p, old }) => parts.forEach((k, i) => form.setValue(`${p}.${k}` as `freeUnits.0.placements`, old[i] as never, { shouldDirty: true }))) },
+      action: { label: 'Undo', onClick: () => putBackOnUnits(form, toast, before) },
     })
     onClose()
   }

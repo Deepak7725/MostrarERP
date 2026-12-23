@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { draftKey, dropDraft, keepDraft, readDraft, withKnownIds } from './designDraft'
+import { draftKey, dropDraft, keepDraft, newKey, ownKey, readDraft, withKnownIds } from './designDraft'
 import type { ShopDesign, ShopDesignInput } from './siteDesignsApi'
 import type { SiteDesignValues } from './siteDesignSchema'
 
@@ -16,12 +16,24 @@ describe('the copy of unsaved work', () => {
   it('comes back as kept, and is gone once dropped', () => {
     const draft = { at: '2026-12-23T05:12:00.000Z', version: 3, values }
     expect(keepDraft('k', draft)).toBe(true)
-    expect(readDraft('k')).toEqual(draft)
-    dropDraft('k', '2026-12-23T05:00:00.000Z') // another tab's copy stays
-    dropDraft('k', null)
-    expect(readDraft('k')).toEqual(draft)
-    dropDraft('k', draft.at)
+    expect(readDraft('k')).toEqual({ ...draft, key: 'k' })
+    dropDraft('k')
     expect(readDraft('k')).toBeNull()
+  })
+
+  it('is one per tab: the newest is offered first and dropping it leaves the other (task F.33)', () => {
+    const [mine, theirs] = [ownKey('d.9', newKey()), ownKey('d.9', newKey())]
+    keepDraft(mine, { at: '2026-12-23T05:12:00.000Z', version: 3, values })
+    keepDraft(theirs, { at: '2026-12-23T05:13:00.000Z', version: 3, values })
+    keepDraft(ownKey('d.91', 'x'), { at: '2026-12-23T09:00:00.000Z', version: 3, values }) // another design
+    expect(readDraft('d.9')!.key).toBe(theirs)
+    dropDraft(theirs)
+    expect(readDraft('d.9')!.key).toBe(mine)
+  })
+
+  it('makes keys the API can read', () => {
+    expect(newKey()).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
+    expect(newKey()).not.toBe(newKey())
   })
 
   it('ignores a broken copy', () => {

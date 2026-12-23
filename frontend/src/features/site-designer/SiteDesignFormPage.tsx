@@ -28,6 +28,9 @@ import { pathOf, useUnitMoves } from './useUnitMoves'
 import { PropsPanel } from './props/PropsPanel'
 import { PropCount } from './props/PropCount'
 import { itemOf, type OpenItem } from './props/openItem'
+import { unitAt } from './props/copyProps'
+import { unitChoices, type UnitPath } from './props/props'
+import { findUnit } from './unitByCode'
 import { RoomTemplateDialog } from './RoomTemplateDialog'
 import { usePlanPicture } from './PlanPictureCard'
 import { DEFAULT_ROOM_HEIGHT_MM, type RoomWall } from './plan/rooms'
@@ -35,9 +38,9 @@ import {
   createSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, OPENING_TYPES, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
   updateSiteDesign, uploadPlanPicture, type ShopDesign, type ShopDesignOptions,
 } from './siteDesignsApi'
-import { formPath, newOpening, newWall, numeric, PANEL_SIZE, siteDesignSchema, toInput, toNumber, toValues, type SiteDesignValues } from './siteDesignSchema'
+import { firstError, formPath, newOpening, newWall, numeric, PANEL_SIZE, siteDesignSchema, toInput, toNumber, toValues, type SiteDesignValues } from './siteDesignSchema'
 import { useNoStickOut } from './stickOut'
-import { draftKey, dropDraft, keepDraft, readDraft, withKnownIds } from './designDraft'
+import { draftKey, dropDraft, keepDraft, newKey, ownKey, readDraft, withKnownIds } from './designDraft'
 import { LockedRevision } from './LockedRevision'
 import { ApiError } from '../../shared/api/http'
 import { useSession } from '../auth/useSession'
@@ -74,6 +77,7 @@ export function SiteDesignFormPage() {
   })
   // Task F.27: saving a new design moves to its edit address but keeps the same editor (3D view, camera, tab) on screen.
   const [madeId, setMadeId] = useState<number | null>(null)
+  const [holding, setHolding] = useState(false) // task F.33: unsaved changes this device has no room to keep are only in the editor
   const target = design ? { customerId: design.customerId, leadId: design.leadId } : picked
   const { data: party, isError: partyFailed } = useQuery({
     queryKey: ['site-designs', 'party', target?.customerId ?? 0, target?.leadId ?? 0],
@@ -94,7 +98,7 @@ export function SiteDesignFormPage() {
     return <State kind="error" title="Could not load this shop design" description="It may not exist, or you may not have access to it." />
   }
   if (!options || (designId !== null && !design)) return <PageSkeleton />
-  if (design && !design.canEdit) {
+  if (design && !design.canEdit && !holding) {
     return <LockedRevision key={design.id} design={design} />
   }
   if (!target) {
@@ -116,16 +120,18 @@ export function SiteDesignFormPage() {
       options={options}
       onChangeParty={design ? null : () => setPicked(null)}
       onMade={setMadeId}
+      onHolding={setHolding}
     />
   )
 }
 
-function DesignForm({ design: latest, party, options, onChangeParty, onMade }: {
+function DesignForm({ design: latest, party, options, onChangeParty, onMade, onHolding }: {
   design: ShopDesign | null
   party: Party
   options: ShopDesignOptions
   onChangeParty: (() => void) | null
   onMade: (id: number) => void
+  onHolding: (holding: boolean) => void
 }) {
   // The saved design this form was filled from. A newer version on the server never replaces unsaved changes (Save then says so).
   const [design, setDesign] = useState(latest)
@@ -133,7 +139,18 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade }: {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
-  const [problem, setProblem] = useState<string | null>(null)
+  // Task F.33: a new object each time, so every refused Save brings the wrong box (already focused), else the notice, into view: on a phone both can be far away.
+  const [problem, setShown] = useState<{ text: string } | null>(null)
+  const setProblem = (text: string | null) => setShown(text ? { text } : null)
+  const notice = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!problem) return
+    const timer = window.setTimeout(() => {
+      const box = document.activeElement?.closest('[aria-invalid="true"]')
+      ;(box ?? notice.current)?.scrollIntoView?.({ block: 'center' })
+    }, 100)
+    return () => window.clearTimeout(timer)
+  }, [problem])
   // The last tab used is kept for the next design; a new design starts on Shop (UX task, 9 Dec 2026).
   const [lastTab, rememberTab] = useRememberedTab('site-design-edit', 'walls')
   const [tab, showTab] = useState(design ? lastTab : 'shop')
@@ -146,7 +163,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade }: {
   const [editingUnit, setEditingUnit] = useState<UnitRef | null>(null)
   const [activeWall, setActiveWall] = useState<number | null>(null)
   const [templating, setTemplating] = useState(false)
-  const [propUnit, setPropUnit] = useState<`walls.${number}.units.${number}` | `freeUnits.${number}` | null>(null)
+  const [picked, setPicked] = useState<{ path: UnitPath; code: string; of: number } | null>(null) // the unit on the Props tab
   const [openItem, setOpenItem] = useState<OpenItem | null>(null) // task F.28: the one line open on the Props tab
   const form = useForm<SiteDesignValues>({
     resolver: zodResolver(siteDesignSchema),
@@ -164,6 +181,19 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade }: {
     groupDrag.onRemove(hit, one)
     if (!one) setOpenItem(null) // the lines after it have moved up
   }
+  // Task F.33: units before it may be removed and walls moved: the Props tab stays on the same unit, never on the one that took its place.
+  const all = watchedAll as SiteDesignValues
+  const setPropUnit = (path: UnitPath | null) => {
+    const v = form.getValues()
+    setPicked(path && { path, code: unitAt(v, path)?.code ?? '', of: unitChoices(v).length })
+  }
+  const found = picked && findUnit(all, picked.path, picked.code)
+  if (picked && found !== picked.path) {
+    const renamed = !found && unitChoices(all).length === picked.of
+    setPicked(found ? { ...picked, path: found } : renamed ? { ...picked, code: unitAt(all, picked.path)?.code ?? '' } : null)
+    if (!found && !renamed) setOpenItem(null)
+  }
+  const propUnit = picked?.path ?? null
   const e = form.formState.errors
   const [pictureWaiting, setPictureWaiting] = useState(false) // task F.32: the design was saved, its new plan picture was not
   const dirty = form.formState.isDirty || pictureWaiting
@@ -172,15 +202,15 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade }: {
   const copyKey = draftKey(me.id, design?.id ?? null, party)
   const [kept, setKept] = useState(() => readDraft(copyKey))
   const [noRoom, setNoRoom] = useState(false)
-  // Task F.32: which copy is this tab's (another tab may keep its own); and the version someone else saved, when Save found one.
-  // shortcut: two tabs changing the same design share one copy, the last change wins; a copy per tab if that ever loses work.
-  const myCopy = useRef(kept?.at ?? null)
+  // Task F.33: this editor's own copy (another tab keeps its own), and the key a new design is saved under.
+  const [editor] = useState(newKey)
+  const myKey = ownKey(copyKey, editor)
+  const clientKey = useRef(editor)
+  // Task F.32: the version someone else saved, when Save found one.
   const [newer, setNewer] = useState<ShopDesign | null>(null)
-  const keepNow = () => {
-    myCopy.current = new Date().toISOString()
-    return keepDraft(copyKey, { at: myCopy.current, version: design?.version ?? null, values: form.getValues() })
-  }
-  const dropMine = () => dropDraft(copyKey, myCopy.current)
+  const keepNow = () => keepDraft(myKey, { at: new Date().toISOString(), version: design?.version ?? null, values: form.getValues(), clientKey: clientKey.current })
+  const dropMine = () => dropDraft(myKey)
+  useEffect(() => onHolding(noRoom && dirty), [noRoom, dirty, onHolding])
   const refill = (saved: ShopDesign) => {
     setDesign(saved)
     form.reset(toValues(saved, null))
@@ -197,10 +227,10 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade }: {
   const keepLater = useEffectEvent(() => { if (dirty && !kept) setNoRoom(!keepNow()) })
   useEffect(() => {
     if (kept) return // the person has not chosen yet
-    if (!dirty) return dropDraft(copyKey, myCopy.current)
+    if (!dirty) return dropDraft(myKey)
     const timer = window.setTimeout(() => keepLater(), 500)
     return () => window.clearTimeout(timer)
-  }, [watchedAll, dirty, kept, copyKey])
+  }, [watchedAll, dirty, kept, myKey])
   // At once when the tab is hidden: a tablet may close it without another word.
   useEffect(() => {
     const hidden = () => { if (document.visibilityState === 'hidden') keepLater() }
@@ -210,7 +240,26 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade }: {
   const bringBack = () => {
     form.reset({ ...form.getValues(), ...kept!.values }, { keepDefaultValues: true })
     restart()
+    clientKey.current = kept!.clientKey ?? clientKey.current
+    if (keepNow()) dropDraft(kept!.key) // it is this editor's copy now
     setKept(null)
+  }
+
+  /** Task F.33: says what is wrong and where, and opens the tab (and on Props the unit and the line) with the box. */
+  const showProblem = (path: string, message: string) => {
+    const v = form.getValues()
+    const unit = /^(walls\.\d+\.units|freeUnits)\.\d+/.exec(path)?.[0] as UnitPath | undefined
+    const line = /\.(placement|base|tray)s(?:\.(\d+))?/.exec(path)
+    const wall = /^walls\.(\d+)/.exec(path)
+    const where = unit ? unitAt(v, unit)?.code || unitAt(v, unit)?.name : wall && (v.walls[Number(wall[1])]?.name || `Wall ${Number(wall[1]) + 1}`)
+    setProblem(`Not saved. Your changes are still here. ${where ? `${where}: ` : ''}${message}`)
+    if (!(path.split('.')[0]! in v)) return // not a box of this form
+    setPreviewOnly(false)
+    if (unit && line) {
+      setPropUnit(unit)
+      setOpenItem(line[2] ? { kind: line[1] as OpenItem['kind'], index: Number(line[2]), jump: Date.now() } : null)
+    }
+    setTab(unit && line ? 'props' : unit || path === 'freeUnits' ? 'units' : wall || path === 'walls' || path.startsWith('planPicture') ? 'walls' : 'shop')
   }
 
   /** `base` = the saved design these changes go on: the one opened, or (task F.32, Save mine) the one someone else saved since. */
@@ -218,9 +267,10 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade }: {
     const sticking = stillSticksOut(v)
     setProblem(sticking)
     if (sticking) return
+    const sent = JSON.stringify(form.getValues())
     try {
       const input = withKnownIds(toInput(v, { customerId: party.customerId, leadId: party.leadId }, base?.version ?? null), base)
-      let saved = base ? await updateSiteDesign(base.id, input) : await createSiteDesign(input)
+      let saved = base ? await updateSiteDesign(base.id, input) : await createSiteDesign({ ...input, clientKey: clientKey.current })
       // Task E.10: a new plan picture goes up once the design (and its place for the picture) is saved.
       // Task F.32: when only that fails the design is saved all the same; saying "not saved" made a second design.
       let pictureProblem: string | null = null
@@ -235,7 +285,13 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade }: {
       // Task F.7, F.27: Save keeps the editor open as it is; the form takes the server's rows (ids, so the next save does not
       // add them again) and the 3D view stays where it was.
       dropMine()
+      // Task F.33: a message's Undo can still be tapped while the save is on its way; what it changed stays, unsaved.
+      const now = structuredClone(form.getValues())
       refill(saved)
+      if (JSON.stringify(now) !== sent) {
+        form.reset(now, { keepDefaultValues: true })
+        restart()
+      }
       setPictureWaiting(false)
       if (!pictureProblem) picture.uploaded()
       queryClient.setQueryData(siteDesignKey(saved.id), saved)
@@ -258,14 +314,16 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade }: {
       if (now?.canEdit && err instanceof ApiError && err.status === 409) return setNewer(now)
       const { fields, message } = saveProblem(err, 'shop design')
       const other: string[] = []
+      const first = Object.entries(fields)[0]
       for (const [key, text] of Object.entries(fields)) {
         const path = formPath(key)
         if (/^(floorName|showroomId|assignedToId|notes|themeId|floorColourId|ceilingColourId|wallColourId|wallThicknessMm|floorTileMm|floorBorderMm|floorInlayMm|floorAccentColourId|freeUnits\.\d+\.\w+|walls(\.\d+(\.\w+(\.\d+(\.\w+)?)?)?)?)$/.test(path)) {
           form.setError(path as keyof SiteDesignValues, { message: text })
         } else other.push(text)
       }
-      const why = refused && design && err.status === 409 ? 'Someone else saved this design meanwhile. Press Save again to choose what to keep.' : message ?? (other.length > 0 ? other.join(' ') : null)
-      setProblem(why && `Not saved. Your changes are still here. ${why}`)
+      const why = refused && design && err.status === 409 ? 'Someone else saved this design meanwhile. Press Save again to choose what to keep.' : message
+      if (first) showProblem(formPath(first[0]), [first[1], ...other.filter((text) => text !== first[1])].join(' '))
+      else setProblem(`Not saved. Your changes are still here. ${why}`)
     }
   }
 
@@ -338,25 +396,19 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade }: {
       <PageHeader title={design ? `Edit ${designNo(design)}` : 'New shop design'} description={`${party.code} · ${party.name}`} compact />
       <form
         onSubmit={(ev) => void form.handleSubmit((v) => save(v), (errors) => {
-          // Show the tab with the problem: shop, look and floor fields on Shop, units' errors on Units, the rest on Walls.
-          const unitErrors = !!errors.freeUnits || (Array.isArray(errors.walls) && errors.walls.some((w) => w?.units))
-          const wallErrors = Array.isArray(errors.walls) && errors.walls.some((w) => w && Object.keys(w).some((k) => k !== 'units'))
-          const shopErrors = Object.keys(errors).some((k) => k !== 'walls' && k !== 'freeUnits')
-          setPreviewOnly(false)
-          if (shopErrors) setTab('shop')
-          else if (unitErrors && !wallErrors) setTab('units')
-          else if (wallErrors) setTab('walls')
+          const first = firstError(errors)
+          if (first) showProblem(first.path, first.message)
         })(ev)}
         noValidate
       >
         <LeaveGuard when={dirty} onLeave={dropMine} />
-        {problem && <Notice tone="bad">{problem}</Notice>}
+        {problem && <div ref={notice}><Notice tone="bad">{problem.text}</Notice></div>}
         {noRoom && dirty && <Notice tone="warn">This device has no room to keep a copy of your unsaved changes. Save often.</Notice>}
         {kept && (
           <Dialog open title="Unsaved changes found" description={`You changed this design on ${formatDateTime(kept.at)} and did not save.`}
             footer={
               <>
-                <Button variant="ghost" onClick={() => { dropMine(); setKept(null) }}>Throw away</Button>
+                <Button variant="ghost" onClick={() => { dropDraft(kept.key); setKept(readDraft(copyKey)) }}>Throw away</Button>
                 <Button variant="primary" onClick={bringBack}>Bring back</Button>
               </>
             }>
