@@ -26,6 +26,25 @@
   width: min(720px, 100vw - 2rem);
 }
 
+.roomy {
+  width: min(1200px, 100vw - 2rem);
+}
+
+@media (max-width: 640px) {
+  .roomy {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  /* The picture and the choices need the height. */
+  .roomy .header {
+    padding-block: var(--space-3) var(--space-1);
+  }
+}
+
 .content:focus-visible {
   outline: none;
 }

@@ -3,7 +3,7 @@ import { useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { ArrowDown, ArrowUp, LayoutTemplate, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, LayoutTemplate, Plus, Store, Trash2 } from 'lucide-react'
 import {
   Breadcrumbs, Button, Dialog, Field, Input, LeaveGuard, Notice, NumberInput, PageHeader, SaveBar, Select, State, Tabs, TabsContent,
   TabsList, TabsTrigger, Textarea, useRememberedTab, useToast, Workspace, WorkspaceGroupHead,
@@ -41,6 +41,8 @@ import {
 } from './siteDesignsApi'
 import { firstError, formPath, newOpening, newWall, numeric, PANEL_SIZE, siteDesignSchema, toInput, toNumber, toValues, type SiteDesignValues } from './siteDesignSchema'
 import { useNoStickOut } from './stickOut'
+import { useDesignHistory } from './useDesignHistory'
+import { EasyShopDialog } from './easy/EasyShopDialog'
 import { draftKey, dropDraft, keepDraft, newKey, ownKey, readDraft, withKnownIds } from './designDraft'
 import { LockedRevision } from './LockedRevision'
 import { ApiError } from '../../shared/api/http'
@@ -193,6 +195,15 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
   const library: Library = { colours: options.colours, themes: options.themes, backdrops: options.backdrops, props: options.props, baseTypes: options.baseTypes, trayTypes: options.trayTypes }
   const { check: keepsInside, stillSticksOut, restart } = useNoStickOut(form, options.unitTypes, options.props)
   const groupDrag = useGroupDrag(form, options.unitTypes, options.props, keepsInside) // task F.15: drag trays and props in 3D
+  const [easy, setEasy] = useState(false) // task F.53: the Make my shop box
+  const [face, setFace] = useState({ wall: 0, n: 0 }) // task F.53: the wall the 3D view turns to
+  const showWall = (wall: number) => setFace((f) => ({ wall, n: f.n + 1 }))
+  const [wallTapped, setWallTapped] = useState<{ wall: number; n: number } | null>(null)
+  const history = useDesignHistory(form, watchedAll, () => {
+    restart()
+    setEditingUnit(null)
+    setOpenItem(null)
+  })
   const moves = useUnitMoves(form, options.unitTypes, keepsInside)
   const removeThing: typeof groupDrag.onRemove = (hit, one) => {
     groupDrag.onRemove(hit, one)
@@ -243,7 +254,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
   useEffect(() => onHolding(noRoom && dirty), [noRoom, dirty, onHolding])
   const refill = (saved: ShopDesign) => {
     setDesign(saved)
-    form.reset(toValues(saved, null))
+    history.refill(() => form.reset(toValues(saved, null)))
     restart()
     setEditingUnit(null) // the newer version may not have that unit
   }
@@ -408,7 +419,32 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
     },
   })
 
-  const templateButton = <Button variant="secondary" icon={<LayoutTemplate />} onClick={() => setTemplating(true)}>Start from a template</Button>
+  // Task F.53: the whole shop at once, with one Undo (in the message, and the arrow that stays).
+  const useShop = (made: SiteDesignValues) => {
+    const before = structuredClone(form.getValues())
+    const had = before.walls.reduce((n, w) => n + w.units.length, before.freeUnits.length)
+    const put = (v: SiteDesignValues) => {
+      form.reset(structuredClone(v), { keepDefaultValues: true })
+      restart()
+      setPropUnit(null)
+      setOpenItem(null)
+      setActiveWall(null)
+      setWallsSwapped((n) => n + 1)
+    }
+    put(made)
+    setEasy(false)
+    setTab('units')
+    setPreviewOnly(false)
+    setDrawn((n) => n + 1)
+    if (had > 0) toast({ tone: 'info', title: `${count(had, 'unit')} replaced`, action: { label: 'Undo', onClick: () => put(before) } })
+  }
+
+  const emptyButtons = (
+    <span className={styles.emptyButtons}>
+      <Button variant="primary" className={styles.bigButton} icon={<Store />} onClick={() => setEasy(true)}>Make my shop</Button>
+      <Button variant="ghost" icon={<LayoutTemplate />} onClick={() => setTemplating(true)}>Start from a template</Button>
+    </span>
+  )
 
   const refOfUnit = (u: FloorPlanUnit) => (u.freeIndex !== undefined ? { wall: -1, index: u.freeIndex } : { wall: u.wallIndex!, index: u.unitIndex! })
   const unitPath = (u: FloorPlanUnit) => pathOf(refOfUnit(u))
@@ -472,6 +508,10 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
             preview={(room, heightMm) => fromValues({ ...form.getValues(), walls: templateWalls(room, heightMm) })}
             library={library} unitTypes={options.unitTypes} />
         )}
+        {easy && (
+          <EasyShopDialog values={form.getValues()} drawWalls={(room) => templateWalls(room, Number(form.getValues('walls.0.heightMm')) || DEFAULT_ROOM_HEIGHT_MM)}
+            unitTypes={options.unitTypes} library={library} propTypes={options.propTypes} onClose={() => setEasy(false)} onUse={useShop} />
+        )}
         {newer && (
           <Dialog open onOpenChange={(open) => !open && setNewer(null)} title="This design was saved meanwhile" description={`A newer version was saved on ${formatDateTime(newer.updatedAtUtc)}. Your changes are still here.`}
             footer={
@@ -493,7 +533,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
         )}
         {/* While a save is on its way nothing can be changed, or that change would be lost. */}
         <div inert={form.formState.isSubmitting}>
-        <Tabs value={tab} onValueChange={(next) => { setTab(next); showTop() }}>
+        <Tabs value={tab} onValueChange={(next) => { setTab(next); setWallTapped(null); showTop() }}>
           <Workspace
             label="Shop design editor"
             previewOnly={previewOnly}
@@ -578,7 +618,8 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                 </TabsContent>
                 <TabsContent value="units">
                   <UnitsPanel check={keepsInside} key={wallsSwapped} fromTop={wallsSwapped > 0} form={form} unitTypes={options.unitTypes} library={library} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }}
-                    editing={editingUnit} onEditing={setEditingUnit} onActiveWall={setActiveWall} onPick={(u) => pickInList(pathOf(u))} />
+                    editing={editingUnit} onEditing={setEditingUnit} onActiveWall={setActiveWall} onPick={(u) => pickInList(pathOf(u))}
+                    onEasy={() => setEasy(true)} onShow={showWall} tapped={wallTapped} />
                 </TabsContent>
                 <TabsContent value="props" className={styles.formCards}>
                   <PropsPanel form={form} unitTypes={options.unitTypes} library={library} propTypes={options.propTypes} unit={propUnit} onUnit={(u) => { pickInList(u); showTop() }} check={keepsInside}
@@ -596,15 +637,23 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                 onAlone={setPreviewOnly}
                 planNow={picture.marking}
                 show3d={drawn}
-                emptyAction={templateButton}
-                behindDialog={templating || editingUnit !== null || arranging !== null}
+                emptyAction={emptyButtons}
+                history={history}
+                face={face}
+                onWall={(wall) => { // task F.53: that wall's pictures
+                  setTab('units')
+                  setActiveWall(wall)
+                  showWall(wall)
+                  setWallTapped((t) => ({ wall, n: (t?.n ?? 0) + 1 }))
+                }}
+                behindDialog={easy || templating || editingUnit !== null || arranging !== null}
                 plan={
                   <FloorPlan
                     walls={plan}
                     units={shapes}
                     floor={scene}
                     active={activeWall}
-                    emptyAction={!picture.marking && templateButton}
+                    emptyAction={!picture.marking && emptyButtons}
                     onOpenUnit={(u) => {
                       setTab('units')
                       setEditingUnit(refOfUnit(u))

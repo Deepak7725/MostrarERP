@@ -1,0 +1,62 @@
+/* Task F.53: the small drawings on the picture tiles; they follow light and dark mode. */
+.cabinet {
+  fill: var(--ink-2);
+}
+
+.back,
+.counter {
+  fill: var(--gold-soft);
+  stroke: var(--gold);
+  stroke-width: 12;
+}
+
+.counter {
+  fill: var(--gold);
+  stroke: none;
+}
+
+.shelf {
+  fill: var(--ink);
+}
+
+.glass {
+  fill: var(--surface);
+  opacity: 0.25;
+}
+
+.drawer {
+  fill: var(--ink-3);
+}
+
+.light {
+  fill: var(--gold);
+}
+
+.floor {
+  stroke: var(--line-strong);
+  stroke-width: 40;
+}
+
+.room {
+  fill: var(--sunken);
+  stroke: var(--ink-2);
+  stroke-width: 2px;
+}
+
+.door {
+  stroke: var(--gold);
+  stroke-width: 6px;
+}
+
+.board {
+  stroke: var(--ink-2);
+  stroke-width: 2px;
+}
+
+.prop {
+  fill: var(--gold);
+}
+
+.prop2 {
+  fill: var(--ink-2);
+}

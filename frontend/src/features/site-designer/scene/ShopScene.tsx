@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Bounds, CameraControls, Edges, Environment, Grid, Lightformer, Line as GuideLine, OrbitControls, PerformanceMonitor } from '@react-three/drei'
 import { AdditiveBlending, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NeutralToneMapping, Path, PerspectiveCamera, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
@@ -13,7 +13,7 @@ import { itemOf } from '../props/openItem'
 import { Nudge, NUDGE_MM } from '../props/PlaceControls'
 import { lookOf } from '../../design-library/propLook'
 import { addFinish, finishMaterial } from '../../design-library/finish'
-import { floorPattern, tracePlan, type Point } from '../plan/plan'
+import { floorPattern, outward, tracePlan, type Point } from '../plan/plan'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import {
   ARCH_TRIM, archOf, cornerReach, GLASS, hasArea, headingOf, hexInner, hexPoints, holeOf, holesOf, isWallType, M, MAX_UNIT_LIGHTS, openingOf, outlineSlabs, PANEL, panelGrid, placeFreeUnit, placeWallPiece, placeWallUnit, roomView, unitLight, unitParts, unitSpot, wallPieces,
@@ -72,6 +72,10 @@ export interface ShopSceneProps {
   picked?: UnitPath | null
   /** Task F.18: a tap (no drag) on a unit picks it (the editor's 3D view only); task F.28: with the prop, tray or base tapped. */
   onPick?: (unit: UnitPath, thing: GroupHit | null) => void
+  /** Task F.53: a tap on a bare part of a wall. */
+  onWall?: (wall: number) => void
+  /** Task F.53: each new `n` turns the view until this wall's inside is seen (it stays when it is seen already). */
+  face?: { wall: number; n: number } | null
 }
 
 type UnitPath = GroupHit['unit']
@@ -105,7 +109,7 @@ const token = (name: string) => getComputedStyle(document.documentElement).getPr
 
 type GetMaterial = (paint: Paint, back?: boolean) => Material
 
-export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef, drag, unitMoves, wholeRow = false, picked, onPick, touring = false, onTakeOver }: ShopSceneProps) {
+export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', eyeHeightMm = 1600, snapshotRef, drag, unitMoves, wholeRow = false, picked, onPick, onWall, face, touring = false, onTakeOver }: ShopSceneProps) {
   const walking = mode === 'walk'
   const lengthUnit = useLengthUnit()
   // Drawn again after a light / dark switch, here or on the device: the background is read from the page's colours (task F.41).
@@ -150,6 +154,20 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
   }, [minX, minY, maxX, maxY, tallest, shop.wallThicknessMm])
   const goHome = useCallback((c: CameraControls | null, smooth: boolean) => void c?.setLookAt(...home((c.camera as PerspectiveCamera).aspect), smooth), [home])
   const reset = () => goHome(controls.current, true)
+  // Task F.53: units just put on a wall the camera looks at from behind cannot be seen: go round to the other side, as high and as far.
+  const faceWall = useEffectEvent(() => {
+    const c = controls.current
+    const [a, b] = face ? [plan.points[face.wall], plan.points[face.wall + 1]] : []
+    if (!c || !a || !b) return
+    const out = outward(a, b)
+    const cam = c.getPosition(new Vector3())
+    if ((cam.x - ((a.x + b.x) / 2) * M) * out.x + (cam.z - ((a.y + b.y) / 2) * M) * out.y <= 0) return
+    const [x, y, z, tx, ty, tz] = home((c.camera as PerspectiveCamera).aspect)
+    const far = Math.hypot(x - tx, z - tz)
+    void c.setLookAt(tx - out.x * far, y, tz - out.y * far, tx, ty, tz, true)
+  })
+  const faceNo = face?.n
+  useEffect(() => { if (faceNo) faceWall() }, [faceNo])
 
   // To the starting view when the controls first exist, and again when the room's size changes a lot (a new wall,
   // another design), not on every keystroke.
@@ -227,7 +245,16 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
     const thing = (beside ? near : seen) ?? null
     const next = thing ?? (path && unitMoves ? { unit: path, rotationY: 0 } : null)
     setTapped(next)
-    if (!thing && !path) return // the floor: the next thing under the finger is tried
+    if (!thing && !path) {
+      // The floor or a wall: the next thing under the finger is tried. Task F.53: a wall with nothing else there is tapped itself.
+      const wallOf = (o: Object3D | null): number | undefined => (o ? ((o.userData.wall as number | undefined) ?? wallOf(o.parent)) : undefined)
+      const wall = wallOf(e.object)
+      const unitBehind = e.intersections.some((h) => { for (let o: Object3D | null = h.object; o; o = o.parent) if (o.userData.unit || o.userData.grab) return true; return false })
+      if (wall === undefined || unitBehind || !onWall) return
+      e.stopPropagation()
+      onWall(wall)
+      return
+    }
     e.stopPropagation()
     onPick?.(thing?.unit ?? path!, thing)
   }
@@ -933,7 +960,7 @@ function Walls({ shop, look, material, cut }: { shop: SceneShop; look: Look; mat
     const paint = material(look.paint('wall', w.wall.colourId, shop.wallColourId))
     const [a, b] = [plan.points[i]!, plan.points[i + 1]!]
     return (
-      <group key={i}>
+      <group key={i} userData={{ wall: i }}>
         <group ref={(g) => void (groups.current[i] = g)}>
           {[...w.pieces, ...w.pillars].map((p, k) => (
             <mesh key={k} geometry={CUBE} position={p.position} rotation={[0, p.rotationY, 0]} scale={p.size} material={paint} />

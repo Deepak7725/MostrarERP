@@ -1,8 +1,9 @@
 import { Controller, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
-import { Field, Select, SwatchPicker } from '../../shared/ui'
+import { Field, PictureTiles, Select, SwatchPicker } from '../../shared/ui'
 import type { Surface } from '../design-library/designLibraryApi'
 import { coloursFor, makeLook, type Library, type ScenePart } from './scene/look'
 import type { SiteDesignValues } from './siteDesignSchema'
+import { ThemePicture } from './easy/pictures'
 import { LengthField } from '../../shared/length/LengthField'
 import styles from './SiteDesigns.module.css'
 
@@ -58,11 +59,11 @@ export function LookSection({ form, library }: { form: UseFormReturn<SiteDesignV
       <h3 id="look-title" className={styles.unitsTitle}>Look</h3>
       <p className={styles.meta}>Pick a theme for the whole floor, then change any surface. The 3D view shows it at once.</p>
         <div className={styles.formGrid}>
-          <Field label="Theme" error={e.themeId?.message}>
-            <Select {...form.register('themeId')}>
-              <option value="">None (plain colours)</option>
-              {themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </Select>
+          <Field label="Theme" className={styles.full} error={e.themeId?.message}>
+            <Controller control={form.control} name="themeId" render={({ field }) => (
+              <PictureTiles aria-label="Theme" value={field.value} onChange={field.onChange}
+                options={[...themes.map((t) => ({ value: String(t.id), label: t.name, picture: <ThemePicture theme={t} library={library} /> })), { value: '', label: 'Plain colours', picture: <ThemePicture theme={null} library={library} /> }]} />
+            )} />
           </Field>
           <LengthField form={form} name={'wallThicknessMm'} label="Wall thickness" hint="For drawing only. One thickness for every wall." error={e.wallThicknessMm?.message} />
           <ColourField form={form} name="floorColourId" label="Floor" surface="Floor" part="floor" library={library} />

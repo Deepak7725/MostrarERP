@@ -18,7 +18,7 @@ vi.mock('./siteDesignsApi', async (real) => ({ ...(await real<typeof import('./s
 vi.mock('../crm/leadsApi', async (real) => ({ ...(await real<typeof import('../crm/leadsApi')>()), getLead: async () => ({ id: 4, number: 'LD/0004', businessName: 'Sri Lakshmi' }) }))
 vi.mock('../auth/useSession', () => ({ useSession: () => ({ id: 2 }) }))
 vi.mock('./scene/DesignViews', () => ({ // no WebGL here
-  DesignViews: ({ plan, show3d, alone, onAlone, onPick, pickedUnit, unitMoves, shop, onPlacements }: { shop: { walls: { units: { placements: object[] }[] }[] }; onPlacements: (wall: number, unit: number, next: object[]) => void; pickedUnit?: string | null; unitMoves?: { listed?: number }; plan: ReactNode; show3d: number; alone: boolean; onAlone: (alone: boolean) => void; onPick: (unit: string, thing: object) => void }) => (
+  DesignViews: ({ plan, show3d, alone, onAlone, onPick, pickedUnit, unitMoves, shop, onPlacements, history, onWall }: { history?: { undo: boolean; redo: boolean; onUndo: () => void; onRedo: () => void }; onWall?: (wall: number) => void; shop: { walls: { units: { placements: object[] }[] }[] }; onPlacements: (wall: number, unit: number, next: object[]) => void; pickedUnit?: string | null; unitMoves?: { listed?: number }; plan: ReactNode; show3d: number; alone: boolean; onAlone: (alone: boolean) => void; onPick: (unit: string, thing: object) => void }) => (
     <>
       <p>3D view</p>
       <p>Asked for 3D: {show3d}{alone ? ', alone' : ''}</p>
@@ -27,6 +27,9 @@ vi.mock('./scene/DesignViews', () => ({ // no WebGL here
       <button type="button" onClick={() => onPlacements(0, 0, shop.walls[0]!.units[0]!.placements.slice(1))}>Remove the first row on the elevation</button>
       <button type="button" onClick={() => onAlone(true)}>Only the picture</button>
       <button type="button" onClick={() => onPick('walls.0.units.0', { unit: 'walls.0.units.0', tray: 0 })}>Tap a tray in 3D</button>
+      <button type="button" disabled={!history?.undo} onClick={history?.onUndo}>Step back</button>
+      <button type="button" disabled={!history?.redo} onClick={history?.onRedo}>Step forward</button>
+      <button type="button" onClick={() => onWall?.(1)}>Tap the second wall in 3D</button>
       {plan}
     </>
   ),
@@ -52,6 +55,10 @@ function open(path = '/site-designs/9/edit') {
   return { client, router, user: userEvent.setup() }
 }
 const floor = () => screen.findByRole('textbox', { name: 'Floor' })
+const swapFor = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) => {
+  await user.click(screen.getByRole('button', { name: 'Swap for' }))
+  await user.click(within(await screen.findByRole('dialog', { name: 'Swap for' })).getByRole('button', { name }))
+}
 const typeMore = async (user: ReturnType<typeof userEvent.setup>) => user.type(await floor(), ' plus')
 
 beforeEach(() => {
@@ -307,6 +314,60 @@ describe('closing "Unsaved changes found" keeps the copy for later', () => {
   })
 })
 
+describe('Anyone can design (task F.53)', () => {
+  const shelf = { id: 3, name: 'Shelf', widthMm: 900, heightMm: 2100, depthMm: 300, baseHeightMm: 100, glassHeightMm: 0, shelfHeights: [], planColour: '#ccc', isActive: true, glass: 'Front', shape: 'Flat', fromFloorMm: null } as unknown as UnitTypeOption
+  const units = () => screen.queryAllByRole('button', { name: /^Edit S\d+$/ }).length
+
+  it('Make my shop furnishes an empty design without a word typed; the arrows take it back and bring it again', async () => {
+    api.getSiteDesignOptions.mockResolvedValue({ ...options, unitTypes: [shelf] })
+    const { user } = open('/site-designs/new?leadId=4')
+    await user.click((await screen.findAllByRole('button', { name: 'Make my shop' }))[0]!)
+    await user.click(within(await screen.findByRole('dialog', { name: 'Make my shop' })).getByRole('button', { name: 'Use this shop' }))
+    await waitFor(() => expect(units()).toBeGreaterThan(5))
+    expect(screen.getByRole('tab', { name: 'Units' })).toHaveAttribute('aria-selected', 'true')
+    const made = units()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Step back' })).toBeEnabled())
+    await user.click(screen.getByRole('button', { name: 'Step back' }))
+    await waitFor(() => expect(units()).toBe(0))
+    expect(screen.getByRole('button', { name: 'Step back' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Step forward' }))
+    await waitFor(() => expect(units()).toBe(made))
+  })
+
+  it('on a design with units it replaces them, and the message brings them back', async () => {
+    api.getSiteDesignOptions.mockResolvedValue({ ...options, unitTypes: [shelf] })
+    const mine = { ...newUnit(shelf, 'S77', { fromLeftMm: 500 }), id: 1, shelfHeights: [] }
+    const wall = (id: number, name: string, u: object[] = []) => ({ id, name, lengthMm: 4000, heightMm: 2700, cornerDegrees: 90, openings: [], units: u, colourId: null })
+    api.getSiteDesign.mockResolvedValue(design({ walls: [wall(1, 'Back', [mine]), wall(2, 'Right'), wall(3, 'Front'), wall(4, 'Left')] as never }))
+    const { user } = open()
+    await user.click(await screen.findByRole('tab', { name: 'Units' }))
+    await user.click(await screen.findByRole('button', { name: 'Make my shop' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Make my shop' })).getByRole('button', { name: 'Use this shop' }))
+    await waitFor(() => expect(units()).toBeGreaterThan(1))
+    expect(screen.queryByRole('button', { name: 'Edit S77' })).toBeNull()
+    expect(screen.getByText('1 unit replaced')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('button', { name: 'Edit S77' })).toBeInTheDocument()
+    expect(units()).toBe(1)
+  })
+
+  it('a wall tapped in 3D opens Units; what was typed is one step back, also after Save', async () => {
+    const saved = design({ floorName: 'Ground plus', version: 2 })
+    api.updateSiteDesign.mockResolvedValue(saved)
+    const { user } = open()
+    await user.click(await screen.findByRole('tab', { name: 'Shop' }))
+    await typeMore(user)
+    api.getSiteDesign.mockResolvedValue(saved)
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled())
+    await user.click(screen.getByRole('button', { name: 'Step back' }))
+    expect(await floor()).toHaveValue('Ground')
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Tap the second wall in 3D' }))
+    expect(screen.getByRole('tab', { name: 'Units' })).toHaveAttribute('aria-selected', 'true')
+  })
+})
+
 describe('Start from a template on the empty plan', () => {
   it('opens the box from any tab and the room is drawn', async () => {
     const { user } = open('/site-designs/new?leadId=4')
@@ -318,7 +379,7 @@ describe('Start from a template on the empty plan', () => {
     expect(screen.queryByText(/Add the walls to see the plan/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Start from a template' })).toBeNull()
     expect(screen.getByRole('tab', { name: 'Units' })).toHaveAttribute('aria-selected', 'true') // task F.40
-    expect(screen.getByText('Next: tap Fill wall on a wall to line it with showcases.')).toBeInTheDocument()
+    expect(screen.getByText('Next: tap Make my shop. Or put units on each wall yourself below.')).toBeInTheDocument()
     expect(screen.getByText('Asked for 3D: 1')).toBeInTheDocument() // and the boxes are back
     await user.click(screen.getByRole('tab', { name: 'Walls & openings' }))
     expect(screen.getAllByRole('textbox', { name: 'Wall name' }).length).toBeGreaterThan(2)
@@ -423,13 +484,15 @@ describe('the shop design editor with units (task F.33)', () => {
     expect((await sentFloor(user)).find(([code]) => code === 'C6')).toEqual(['C6', 4000, 2800])
   })
 
-  it('+ Shelf on a full wall says there is no room and adds nothing (task F.49)', async () => {
+  it('+ Shelf in a gap too small for it makes a narrower one; then the wall is full and its buttons are grey (task F.53)', async () => {
     const { user } = await start([...row()], 'Units')
     await user.click((await screen.findAllByRole('button', { name: 'Shelf' }))[0]!)
     await checked()
-    expect(screen.getByText('No room on Back for a new Shelf')).toBeInTheDocument()
     expect(screen.queryByText(/it would stick out/)).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Edit S4' })).toBeNull()
+    expect(screen.getByText('S4 made 500 mm wide, to fit')).toBeInTheDocument()
+    expect((await screen.findAllByRole('button', { name: 'Shelf' }))[0]).toBeDisabled()
+    expect(screen.getByText('This wall is full.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit S4' })).toBeInTheDocument()
   })
 
   it('+ Shelf and Fill wall go round a counter that stands close to the wall (task F.49)', async () => {
@@ -576,7 +639,7 @@ describe('the shop design editor with units (task F.33)', () => {
     const { user } = await start(row(), 'Walls & openings')
     await user.click(await screen.findByRole('button', { name: 'Start from a template' }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Draw walls' }))
-    expect(await screen.findByText(/^Next: tap Fill wall/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Next: tap Make my shop/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     expect(await screen.findByRole('button', { name: 'Edit S1' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Edit S3' })).toBeInTheDocument()
@@ -727,17 +790,15 @@ describe('the shop design editor with units (task F.33)', () => {
     const { user } = open()
     await user.click(await screen.findByRole('tab', { name: 'Props' }))
     await user.click(await screen.findByRole('button', { name: /^8 × Bust/ }))
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Swap for' }), '8')
+    await swapFor(user, /^Neck/)
     await checked()
     expect(screen.getByRole('button', { name: /^3 × Neck/ })).toBeInTheDocument()
     expect(screen.queryByText(/it would stick out/)).toBeNull()
     expect(screen.getByText('Only 3 fit: count lowered from 8')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     expect(screen.getByRole('button', { name: /^8 × Bust/ })).toBeInTheDocument()
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Swap for' }), '9')
-    await checked()
-    expect(screen.getAllByText(/it would stick out/)).not.toHaveLength(0)
-    expect(screen.getByRole('button', { name: /^8 × Bust/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Swap for' }))
+    expect(within(await screen.findByRole('dialog', { name: 'Swap for' })).getByRole('button', { name: /^Giant/ })).toBeDisabled() // task F.53
   })
 
   it('Swap for on props placed by hand: spread beside the other row, and Undo puts each one back (task F.49, review)', async () => {
@@ -750,7 +811,7 @@ describe('the shop design editor with units (task F.33)', () => {
     const { user } = open()
     await user.click(await screen.findByRole('tab', { name: 'Props' }))
     await user.click(await screen.findByRole('button', { name: /^3 × Bust/ }))
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Swap for' }), '8')
+    await swapFor(user, /^Neck/)
     await checked()
     expect(screen.getByRole('button', { name: /^3 × Neck/ })).toBeInTheDocument() // in two rows, between the left side and the other neck
     expect(screen.getByText(/^Arranged evenly/)).toBeInTheDocument()
@@ -771,7 +832,7 @@ describe('the shop design editor with units (task F.33)', () => {
     const { user } = open()
     await user.click(await screen.findByRole('tab', { name: 'Props' }))
     await user.click(await screen.findByRole('button', { name: /^8 × Bust/ }))
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Swap for' }), '8')
+    await swapFor(user, /^Neck/)
     await user.click(screen.getByRole('button', { name: 'Remove Neck · null from Deck' }))
     const said = screen.getByText('Only 3 fit: count lowered from 8').closest('li')!
     await user.click(within(said).getByRole('button', { name: 'Undo' }))

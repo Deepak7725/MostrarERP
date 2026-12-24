@@ -38,6 +38,9 @@ export function feetInchesToMm(text: string): number | null {
   return mm > 0 ? Math.round(mm) : null
 }
 
+/** Task F.53: whole feet, for people who know their shop as "20 by 13"; only beside the real size. */
+export const mmToFeet = (mm: number) => Math.round(mm / 304.8)
+
 export function formatLength(mm: number, unit: LengthUnit): string {
   const text = Number(mmToUnit(mm, unit)).toLocaleString('en-IN', { maximumFractionDigits: DECIMALS[unit] })
   return `${text} ${unit}`

@@ -12,12 +12,15 @@ import styles from '../SiteDesigns.module.css'
  * Task F.20: Choose a prop for an empty level. A list window with a small photo per prop: the props that fit come first,
  * grouped by prop type (a search box on top finds one by name, task F.41); the ones too tall for the level come last, greyed, with their height (they cannot be picked).
  */
-export function PropChoice({ level, props, propTypes, value, onChange }: {
+export function PropChoice({ level, props, propTypes, value, onChange, label = `Prop for ${level.label}`, title = `Choose a prop for ${level.label}` }: {
   level: Level
   props: DesignProp[]
   propTypes: { id: number; name: string }[]
   value: DesignProp | undefined
   onChange: (prop: DesignProp) => void
+  /** The button's name, and the window's, when this swaps a prop (task F.53). */
+  label?: string
+  title?: string
 }) {
   const lengthUnit = useLengthUnit()
   const [open, setOpen] = useState(false)
@@ -40,10 +43,10 @@ export function PropChoice({ level, props, propTypes, value, onChange }: {
     </li>
   )
   return (
-    <Dialog open={open} onOpenChange={show} title={`Choose a prop for ${level.label}`}
+    <Dialog open={open} onOpenChange={show} title={title}
       description={Number.isFinite(level.clear) ? `Props up to ${formatLength(Math.floor(level.clear), lengthUnit)} high fit here.` : undefined}
       trigger={
-        <button type="button" className={styles.propPick} aria-label={`Prop for ${level.label}`}>
+        <button type="button" className={styles.propPick} aria-label={label}>
           {value ? propName(value) : 'Choose a prop…'}<ChevronDown size={16} aria-hidden="true" />
         </button>
       }>

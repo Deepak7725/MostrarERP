@@ -1,12 +1,12 @@
 import { ArmFields, DeckFields, FaceFields, FittingFields } from './FittingFields'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form'
-import { ChevronDown, Copy, CopyPlus, Pencil, Plus, RotateCcw, RotateCw, Rows3, Trash2 } from 'lucide-react'
-import { Button, Checkbox, Dialog, Field, Input, NumberInput, Select, useToast, WorkspaceGroupHead } from '../../shared/ui'
+import { ChevronDown, Copy, CopyPlus, Pencil, RotateCcw, RotateCw, Rows3, Store, Trash2 } from 'lucide-react'
+import { Button, Checkbox, Dialog, Field, Input, NumberInput, PictureButton, Select, useToast, WorkspaceGroupHead } from '../../shared/ui'
 import { mm, tracePlan } from './plan/plan'
 import { LengthField, LengthInput, ShelfField } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
-import { behind, besideSpots, codeLetter, copyOnto, fillWall, fillWithTowers, freeOnWall, freeSpot, freeStretches, freeTypes, isCounter, isDrawerUnit, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, wallBlocks, wallTypes, withGlass, type Block, type UnitBefore } from './plan/units'
+import { behind, besideSpots, codeLetter, copyOnto, fillWall, fillWithTowers, freeForUnit, freeOnWall, freeSpot, freeStretches, freeTypes, isCounter, isDrawerUnit, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, wallBlocks, wallTypes, withGlass, type Block, type UnitBefore } from './plan/units'
 import { shapeChoices, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
 import { hasOutline, isWallType, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE, railHeights } from './scene/geometry'
@@ -17,6 +17,7 @@ import { removeUnit } from './removeUnit'
 import { wallNow } from './unitByCode'
 import { WithShopPreview, WithUnitPreview } from './scene/UnitPreviewBox'
 import { fillBlanks, newUnit, numeric, parseShelves, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
+import { UnitPicture } from './easy/pictures'
 import styles from './SiteDesigns.module.css'
 import { count } from '../../shared/lib/count'
 
@@ -42,6 +43,12 @@ interface UnitsPanelProps {
   onPick: (unit: UnitRef) => void
   /** Task F.40: new walls were just drawn: start at the first wall, wherever the tab before was scrolled to. */
   fromTop: boolean
+  /** Task F.53: Make my shop, the picture way. */
+  onEasy: () => void
+  /** Task F.53: units were just put on this wall: the 3D view turns to it when it shows its back. */
+  onShow: (wall: number) => void
+  /** Task F.53: the wall tapped in 3D: its buttons come into view (another `n` for each tap). */
+  tapped: { wall: number; n: number } | null
 }
 
 export type UnitRef = { wall: number; index: number }
@@ -50,7 +57,7 @@ export type UnitRef = { wall: number; index: number }
  * The Units tab of the shop design editor (task D.3, docs/06 §3 step 4): per wall, Fill wall and the units on it;
  * below, the free-standing units (counters, islands) with x, y and angle. Each unit opens in a dialog for all its sizes.
  */
-export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEditing, check, onActiveWall, onPick, fromTop }: UnitsPanelProps) {
+export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEditing, check, onActiveWall, onPick, fromTop, onEasy, onShow, tapped }: UnitsPanelProps) {
   const walls = useWatch({ control: form.control, name: 'walls' }) ?? []
   const free = useFieldArray({ control: form.control, name: 'freeUnits', keyName: 'key' })
   const freeValues = useWatch({ control: form.control, name: 'freeUnits' }) ?? []
@@ -58,7 +65,7 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
   const freeEditing = editing?.wall === -1 ? editing.index : null
   const toast = useToast()
   const top = useRef<HTMLDivElement>(null)
-  const [atTop] = useState(fromTop && editing === null) // a unit tapped on the plan brings its own wall into view
+  const [atTop] = useState(fromTop && editing === null && !tapped) // a unit tapped on the plan brings its own wall into view
   useEffect(() => { if (atTop) top.current?.scrollIntoView?.({ block: 'start' }) }, [atTop])
 
   const usedCodes = () => [...form.getValues('walls').flatMap((w) => w.units.map((u) => u.code)), ...form.getValues('freeUnits').map((u) => u.code)]
@@ -94,13 +101,14 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
     <div ref={top} className={`${styles.unitsPanel} ${styles.unitsTop}`}>
       <p className={styles.meta}>
         {/* Task F.40: the next step, until it is taken. */}
-        {all.length === 0 ? 'Next: tap Fill wall on a wall to line it with showcases.'
+        {all.length === 0 ? 'Next: tap Make my shop. Or put units on each wall yourself below.'
           : `Fill wall splits each free stretch of a wall into equal units with pillars between them. Then open any unit to change its name and sizes.${library.props.length > 0 && all.every((u) => !u.placements?.length) ? ' Next: open the Props tab and tap Fill empty levels.' : ''}`}
       </p>
+      <Button variant={all.length === 0 ? 'primary' : 'secondary'} icon={<Store />} onClick={onEasy}>Make my shop</Button>
       {walls.map((_, i) => (
         <WallUnits key={i} form={form} check={check} index={i} unitTypes={unitTypes} library={library} warnings={warnings.wall[i] ?? []} usedCodes={usedCodes}
           letterOf={letterOf} editing={editing?.wall === i ? editing.index : null} onEditing={(j) => onEditing(j === null ? null : { wall: i, index: j })}
-          onActive={() => onActiveWall(i)} onPick={(j) => onPick({ wall: i, index: j })} />
+          onActive={() => onActiveWall(i)} onPick={(j) => onPick({ wall: i, index: j })} onShow={() => onShow(i)} tapped={tapped?.wall === i ? tapped.n : 0} />
       ))}
 
       <section className={styles.wall} aria-labelledby="free-units">
@@ -149,7 +157,7 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
 }
 
 /** One wall in the Units tab: Fill wall, its units in order, the left-over per free stretch and "Add unit". */
-function WallUnits({ form, check, index: i, unitTypes, library, warnings, usedCodes, letterOf, editing, onEditing, onActive, onPick }: {
+function WallUnits({ form, check, index: i, unitTypes, library, warnings, usedCodes, letterOf, editing, onEditing, onActive, onPick, onShow, tapped }: {
   form: UseFormReturn<SiteDesignValues>
   check: () => boolean
   index: number
@@ -162,6 +170,8 @@ function WallUnits({ form, check, index: i, unitTypes, library, warnings, usedCo
   onEditing: (index: number | null) => void
   onActive: () => void
   onPick: (index: number) => void
+  onShow: () => void
+  tapped: number
 }) {
   const units = useFieldArray({ control: form.control, name: `walls.${i}.units`, keyName: 'key' })
   const wall = useWatch({ control: form.control, name: `walls.${i}` })
@@ -216,18 +226,34 @@ function WallUnits({ form, check, index: i, unitTypes, library, warnings, usedCo
     const unit = newUnit(type, nextCode(codeLetter(type.name), usedCodes()))
     const shop = fromValues(form.getValues())
     const from = freeOnWall(shop.walls, i, withGlass(shop.freeUnits, unitTypes), unitFromValues(unit), shop.walls[i]!.units.at(-1))
-    if (from === null) {
+    // Task F.53: a gap too small for the whole width gets a narrower unit instead of a no.
+    const gap = from === null ? widestGap(type) : null
+    if (from === null && !gap) {
       toast({ tone: 'info', title: `No room on ${wallName} for a new ${type.name}`, description: 'Move or remove a unit, then try again.' })
       return
     }
-    units.append({ ...unit, fromLeftMm: from })
-    setTimeout(() => onPick(values.length))
+    units.append(gap ? { ...unit, fromLeftMm: gap.fromLeftMm, widthMm: gap.widthMm } : { ...unit, fromLeftMm: from! })
+    if (gap) toast({ tone: 'info', title: `${unit.code} made ${mm(gap.widthMm)} wide, to fit` })
+    setTimeout(() => { onPick(values.length); onShow() })
   }
+  /** Task F.53: the widest free place for this type, in whole 10 mm; null = none a unit could stand in. */
+  const widestGap = (type: UnitTypeOption) => {
+    const shop = fromValues(form.getValues())
+    const spans = freeForUnit(shop.walls, i, withGlass(shop.freeUnits, unitTypes), unitFromValues(newUnit(type, '')))
+    const best = spans.reduce<(typeof spans)[number] | null>((a, b) => (a && a.end - a.start >= b.end - b.start ? a : b), null)
+    const widthMm = best ? Math.min(type.widthMm, snap(best.end - best.start - 5)) : 0
+    return best && widthMm >= Math.min(MIN_FILL_UNIT_MM, type.widthMm) ? { fromLeftMm: best.start, widthMm } : null
+  }
+  const addable = wallTypes(active)
+  const full = length > 0 ? addable.filter((t) => !widestGap(t)) : addable
 
   // A unit opened from the plan (task D.22): bring its wall into view behind the box.
   useEffect(() => {
     if (editing !== null) section.current?.scrollIntoView?.({ block: 'nearest' })
   }, [editing])
+  useEffect(() => {
+    if (tapped) section.current?.scrollIntoView?.({ block: 'start' })
+  }, [tapped])
 
   // Width or pillar changed in the dialog: the rest of the row in that stretch moves along (rowAfterEdit), from where it stood
   // when the box opened. Task F.33: as soon as the size box is left, so the stick-out check sees the row moved, not an overlap.
@@ -247,7 +273,7 @@ function WallUnits({ form, check, index: i, unitTypes, library, warnings, usedCo
   }
 
   return (
-    <section ref={section} className={styles.wall} aria-label={`Units on ${wallName}`} onFocusCapture={onActive} onPointerDownCapture={onActive}>
+    <section ref={section} className={`${styles.wall} ${styles.unitsTop}`} aria-label={`Units on ${wallName}`} onFocusCapture={onActive} onPointerDownCapture={onActive}>
       <WorkspaceGroupHead className={styles.unitsHead}>
         <h3 className={styles.unitsTitle}>{wallName} <span className={styles.meta}>{mm(length)}</span></h3>
         <span className={styles.headActions}>
@@ -280,7 +306,8 @@ function WallUnits({ form, check, index: i, unitTypes, library, warnings, usedCo
           {l.mm >= 0 ? `${mm(l.mm)} left over` : `the units run over by ${mm(-l.mm)}`}
         </p>
       ))}
-      <AddButtons types={wallTypes(active)} onAdd={add} label={`Add to ${wallName}`} />
+      <AddButtons types={addable} full={full} onAdd={add} label={`Add to ${wallName}`} />
+      {addable.length > 0 && full.length === addable.length && length > 0 && <p className={styles.leftover}>This wall is full.</p>}
       {filling && (
         <FillDialog
           wallName={wallName}
@@ -301,6 +328,7 @@ function WallUnits({ form, check, index: i, unitTypes, library, warnings, usedCo
             undoableReplace()
             units.replace(filledUnits(filled))
             setFilling(false)
+            onShow()
           }}
         />
       )}
@@ -322,6 +350,7 @@ function WallUnits({ form, check, index: i, unitTypes, library, warnings, usedCo
               return copyUnit(u, code, {})
             }))
             setCopying(false)
+            onShow()
           }}
         />
       )}
@@ -691,14 +720,14 @@ function UnitProblems({ warnings, hasError }: { warnings: string[]; hasError: bo
 }
 
 /**
- * Task E.6: one tap adds a unit: a big button per switched-on type that fits here (Mostrar's main types; switched-off types
+ * Task E.6: one tap adds a unit: a big button (task F.53: with its picture) per switched-on type that fits here (Mostrar's main types; switched-off types
  * stay hidden, old designs still draw them).
  */
-function AddButtons({ types, onAdd, label }: { types: UnitTypeOption[]; onAdd: (type: UnitTypeOption) => void; label: string }) {
+function AddButtons({ types, full = [], onAdd, label }: { types: UnitTypeOption[]; /** No room for these. */ full?: UnitTypeOption[]; onAdd: (type: UnitTypeOption) => void; label: string }) {
   return (
-    <div className={styles.addUnit} role="group" aria-label={label}>
+    <div className={styles.addPictures} role="group" aria-label={label}>
       {types.map((t) => (
-        <Button key={t.id} variant="secondary" icon={<Plus />} onClick={() => onAdd(t)}>{t.name}</Button>
+        <PictureButton key={t.id} label={t.name} picture={<UnitPicture type={t} />} disabled={full.includes(t)} title={full.includes(t) ? 'No room here' : `Add ${t.name}`} onClick={() => onAdd(t)} />
       ))}
     </div>
   )

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
-import { ChevronDown, Copy, LayoutGrid, PackagePlus, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, Copy, LayoutGrid, PackagePlus, Trash2 } from 'lucide-react'
 import { Button, Field, NumberInput, Select, useToast } from '../../../shared/ui'
 import { count } from '../../../shared/lib/count'
 import type { DesignProp } from '../../design-library/designLibraryApi'
@@ -14,7 +14,7 @@ import { formatLength, formatSize, useLengthUnit } from '../../../shared/length/
 import { LengthField, LengthInput } from '../../../shared/length/LengthField'
 import { toNumber, type SiteDesignValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
-import { fitWarnings, unitChoices, levelKey, levelLabel, levelsOf, maxFit, piecesOf, propName, shiftPieces, suggestedCount, swapRow, type Level, type PiecePosition, type Spacing, type UnitPath } from './props'
+import { fitWarnings, unitChoices, levelKey, levelLabel, levelsOf, piecesOf, propName, shiftPieces, suggestedCount, swapRow, type Level, type PiecePosition, type Spacing, type UnitPath } from './props'
 import { PlaceControls } from './PlaceControls'
 import { SamePropsDialog } from './SamePropsDialog'
 import { FillLevelsDialog } from './FillLevelsDialog'
@@ -154,7 +154,7 @@ function UnitProps({ form, path, unitTypes, library, propTypes, check, lines, on
   })
 
   const row = (k: number) => (
-    <PlacementRow key={placements.fields[k]?.key ?? k} form={form} path={`${p}.placements.${k}`} library={library} levels={levels}
+    <PlacementRow key={placements.fields[k]?.key ?? k} form={form} path={`${p}.placements.${k}`} library={library} propTypes={propTypes} levels={levels}
       error={errors?.[k] ? 'Check these props.' : null} onRemove={() => lines.onRemove({ kind: 'placement', index: k })} line={lineProps(lines, 'placement', k, !!errors?.[k])} check={check} onArrange={() => onArrange(k)}
       beside={(level) => {
         const others = footprints({ ...scene, placements: scene.placements.filter((_, j) => j !== k) }, glass, library.props)
@@ -216,28 +216,21 @@ function UnitProps({ form, path, unitTypes, library, propTypes, check, lines, on
   )
 }
 
-/** An empty level: pick a prop and a count, then Fill. */
+/** An empty level: tap a prop and it stands there, as many as make a tidy row (task F.53: no count to type first; change it on its line). */
 function FillRow({ level, props, propTypes, onFill }: { level: Level; props: DesignProp[]; propTypes: { id: number; name: string }[]; onFill: (propId: number, quantity: number) => void }) {
-  const [prop, setProp] = useState<DesignProp>()
-  const [quantity, setQuantity] = useState<number | null>(null)
   return (
     <div className={styles.addUnit}>
-      <PropChoice level={level} props={props} propTypes={propTypes} value={prop} onChange={(next) => { setProp(next); setQuantity(suggestedCount(level, next)) }} />
-      <label className={styles.countLabel}>
-        How many
-        <NumberInput aria-label={`How many on ${level.label}`} className={styles.countInput} inputMode="numeric" value={quantity ?? ''} onChange={(e) => setQuantity(toNumber(e.target.value))} />
-      </label>
-      <Button variant="secondary" size="sm" icon={<Plus />} disabled={!prop || !quantity || quantity < 1 || quantity > 500} onClick={() => onFill(prop!.id, quantity!)}>Fill</Button>
-      {prop && <span className={styles.meta}>Room for {maxFit(level, prop)}{'marginLeftMm' in level ? ' beside what is here' : ''}</span>}
+      <PropChoice level={level} props={props} propTypes={propTypes} value={undefined} onChange={(prop) => onFill(prop.id, Math.max(1, suggestedCount(level, prop)))} />
     </div>
   )
 }
 
 /** One group of props on a level: count (or "moved by hand"), colours, swap and remove, with its warnings. */
-function PlacementRow({ form, path, library, levels, error, onRemove, onArrange, check, beside, line }: {
+function PlacementRow({ form, path, library, propTypes, levels, error, onRemove, onArrange, check, beside, line }: {
   form: UseFormReturn<SiteDesignValues>
   path: `freeUnits.${number}.placements.${number}`
   library: Library
+  propTypes: { id: number; name: string }[]
   levels: Level[]
   error: string | null
   onRemove: () => void
@@ -314,9 +307,9 @@ function PlacementRow({ form, path, library, levels, error, onRemove, onArrange,
         )}
       {level && !!prop?.lengthMm && !!prop.widthMm && <Button variant="secondary" icon={<LayoutGrid />} onClick={onArrange}>Arrange…</Button>}
       <Field label="Swap for">
-        <Select value={pl.propId} onChange={(e) => swap(Number(e.target.value))}>
-          {swapTo.map((x) => <option key={x.id} value={x.id}>{propName(x)}</option>)}
-        </Select>
+        {level
+          ? <PropChoice level={level} props={swapTo} propTypes={propTypes} value={prop} label="Swap for" title="Swap for" onChange={(x) => swap(x.id)} />
+          : <span className={styles.meta}>{name}</span>}
       </Field>
       {/* Task E.7: the spacing across the level, seen at once in the views; blank = automatic. Not on an L counter's two arms. */}
       {!pl.positions && level && !level.arm2 && (

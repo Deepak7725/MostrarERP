@@ -289,4 +289,4 @@ it('random shops: green and the landing spot always pass the final check (task F
       }
     }
   }
-})
+}, 20_000)

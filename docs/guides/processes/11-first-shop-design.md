@@ -70,9 +70,11 @@ The editor has two halves:
 - **Left: the editor**, with four tabs: **Shop**, **Walls & openings**, **Units**, **Props**. You work through them in this order.
 - **Right: the picture**, with four views: **2D plan** (from above), **3D**, **Walk** and **Elevation** (one wall from the front). It changes as soon as you type.
 
+> **Only need a quick picture?** Tap the big **Make my shop** button, tap a few pictures and then **Use this shop**: a furnished shop in 3D, nothing to type (user manual §18). This guide goes on by hand, to match a measured shop.
+
 **Step 7.** On the **Shop** tab:
 1. **Floor**: it already says **Ground floor**. Leave it.
-2. **Theme**: pick **Gold, navy & …** (a ready colour set: navy back panels, gold pillars, beige cabinets). Every unit takes these colours by itself.
+2. **Theme**: tap the picture **Gold, navy & …** (a ready colour set: navy back panels, gold pillars, beige cabinets). Every unit takes these colours by itself.
 3. Leave **Wall thickness** at 230 mm (a normal brick wall).
 
 ![The Shop tab](../images/first-05-shop-tab.jpg)

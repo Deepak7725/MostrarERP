@@ -192,20 +192,25 @@ function stripBlocks(points: Point[], i: number, depthMm: number, shapes: Point[
   })
 }
 
+/** The free stretches of wall `i` for a unit of this depth and height: clear of openings, units and pillars, counters, and the walls and units at a corner. */
+export function freeForUnit(walls: ShapeWall[], i: number, free: ShapeFree[], unit: { depthMm: number } & Rise): Span[] {
+  const wall = walls[i]!
+  const { points } = tracePlan(walls)
+  return freeStretches(wall.lengthMm, [
+    ...wall.openings.filter((o) => heightsOverlap(o, unit)),
+    ...wall.units.filter((u) => heightsOverlap(u, unit)).map((u) => ({ fromLeftMm: u.fromLeftMm, widthMm: u.widthMm + u.pillarAfterMm })),
+    ...wallBlocks(walls, i, free, unit),
+    ...stripBlocks(points, i, unit.depthMm, walls.flatMap((_, j) => (j === i ? [] : [[points[j]!, points[j + 1]!]]))),
+  ])
+}
+
 /**
  * Task F.49: From left for a new unit on wall `i`: right after `beside` (past its pillar) when that is free, else the free
  * spot nearest to it (no `beside`: nearest the start of the wall). Clear of openings, units and their pillars, counters,
  * and the walls and units at a corner. Null = no room. Other units never move.
  */
 export function freeOnWall(walls: ShapeWall[], i: number, free: ShapeFree[], unit: Omit<WallUnit, 'fromLeftMm'> & { depthMm: number }, beside?: WallUnit): number | null {
-  const wall = walls[i]!
-  const { points } = tracePlan(walls)
-  const stretches = freeStretches(wall.lengthMm, [
-    ...wall.openings.filter((o) => heightsOverlap(o, unit)),
-    ...wall.units.filter((u) => heightsOverlap(u, unit)).map((u) => ({ fromLeftMm: u.fromLeftMm, widthMm: u.widthMm + u.pillarAfterMm })),
-    ...wallBlocks(walls, i, free, unit),
-    ...stripBlocks(points, i, unit.depthMm, walls.flatMap((_, j) => (j === i ? [] : [[points[j]!, points[j + 1]!]]))),
-  ]).filter((s) => s.end - s.start >= unit.widthMm)
+  const stretches = freeForUnit(walls, i, free, unit).filter((s) => s.end - s.start >= unit.widthMm)
   const after = beside ? beside.fromLeftMm + beside.widthMm + beside.pillarAfterMm : 0
   if (stretches.some((s) => after >= s.start && after + unit.widthMm <= s.end)) return after
   const wanted = beside?.fromLeftMm ?? 0
@@ -246,8 +251,8 @@ export function inShop({ points, closes }: ReturnType<typeof tracePlan>, p: Poin
  * `first`, else the free spot nearest to where `unit` is, as turned, else turned 90°. Null = no room. Only shapes are
  * compared: checking the whole design (stickOuts) at each spot is too slow, and it does not see a unit outside the shop.
  */
-export function freeSpot(walls: ShapeWall[], free: ShapeFree[], unit: ShapeFree, first: Place[] = []): Place | null {
-  const STEP = 100 // shortcut: may miss a gap with less than 100 mm to spare; use a finer step if that is reported
+export function freeSpot(walls: ShapeWall[], free: ShapeFree[], unit: ShapeFree, first: Place[] = [], STEP = 100): Place | null {
+  // shortcut: may miss a gap with less than STEP (mm) to spare; use a finer step if that is reported
   const plan = tracePlan(walls)
   const { points, bounds, closes } = plan
   const taken = [

@@ -18,12 +18,26 @@ Measure walls ─► Add units (showcases, counters) ─► Props and backdrops 
 1. Open **Site designs** and click **New shop design**.
 2. Pick the **customer** (or a lead, if the shop is not a customer yet).
 3. The editor opens on the **Shop** tab. The **Floor** says *Ground floor*; change it for another floor. For a customer the **Showroom** is chosen for you.
-4. Further down the same tab, under **Look**, choose a **Theme** (a ready colour scheme) or leave it and pick colours later.
+4. Further down the same tab, under **Look**, tap the picture of a **Theme** (a ready colour scheme) or leave it and pick colours later.
 5. Check the **Wall thickness** (230 mm for brick walls).
 
 The plan / 3D card on the right stays in place while you work: on a computer or a tablet held sideways the page does not scroll, only the editor card on the left does. On a phone the plan stays at the top of the screen and the editor scrolls under it.
 
 ![New shop design](../images/proc03-2-new.jpg)
+
+## The easiest way: Make my shop
+
+For a first picture, before anything is measured, you only tap pictures. Nothing to type.
+
+1. Tap the big button **Make my shop** in the empty picture. A finished shop is there at once, in 3D.
+2. Tap the pictures until it looks right: **Room** (the shape), **Size** (in your unit, with feet under it; **−** and **+** change it by half a metre), **Door**, **Along the walls** (the showcase), **Counters** (how many), **Props** (*Mixed*, *One kind* or *Empty*) and **Colours**. The 3D picture follows each tap.
+3. Tap **Use this shop**. The furnished shop is in the design. Tap **Save shop design**.
+
+![The big button on an empty design](../images/design-f53-empty.jpg)
+
+![Make my shop: tap the pictures, the 3D follows](../images/design-f53-make-my-shop.jpg)
+
+Measured the walls first (next part)? Tap **Make my shop** at the top of the **Units** tab and leave **My room**: your walls and doors stay, and are furnished. The two bent arrows above the picture (**Undo** and **Redo**) take any step back.
 
 ## 2. Measure the walls
 

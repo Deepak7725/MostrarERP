@@ -15,6 +15,8 @@ export interface DialogProps {
   footer?: ReactNode
   /** 720px instead of 480px. */
   wide?: boolean
+  /** As big as the screen allows (the whole screen on a phone): a live picture with many choices beside it (task F.53). */
+  roomy?: boolean
   /** The footer stays in sight while the box scrolls (a picture and choices taller than a phone, task F.52). */
   stickyFooter?: boolean
   /**
@@ -28,14 +30,14 @@ export interface DialogProps {
 }
 
 /** Design system §4 Dialog: scrim, raised surface, 14px radius, focus trapped, Esc closes. */
-export function Dialog({ open, onOpenChange, trigger, title, description, footer, wide = false, stickyFooter = false, onSubmit, returnTo, children }: DialogProps) {
+export function Dialog({ open, onOpenChange, trigger, title, description, footer, wide = false, roomy = false, stickyFooter = false, onSubmit, returnTo, children }: DialogProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
       <RadixDialog.Portal>
         <RadixDialog.Overlay className={styles.overlay} />
         <RadixDialog.Content
-          className={cx(styles.content, wide && styles.wide, stickyFooter && styles.stickyFooter)}
+          className={cx(styles.content, wide && styles.wide, roomy && styles.roomy, stickyFooter && styles.stickyFooter)}
           onInteractOutside={(e) => e.preventDefault()} // a tap beside the box must not throw away what was typed (task F.48)
           onCloseAutoFocus={returnTo && ((e) => {
             e.preventDefault()

@@ -1,0 +1,84 @@
+/* Task F.53: Make my shop: the shop in 3D on the left, the pictures beside it; on a phone or an upright tablet the shop stays on top. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.picture {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-raised);
+}
+
+.picture > div > div {
+  aspect-ratio: auto;
+  height: calc(100dvh - 14rem);
+}
+
+.choices {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.choices section {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.choices h3 {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.steppers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stepper input {
+  width: 5rem;
+  text-align: center;
+}
+
+.stepName {
+  min-width: 3rem;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.status {
+  flex: 1 1 8rem;
+  align-self: center;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .picture > div > div {
+    height: 38dvh;
+  }
+}
+
+/* One line of buttons on a phone: the cross on top closes the box too. */
+@media (max-width: 480px) {
+  .cancel {
+    display: none;
+  }
+}

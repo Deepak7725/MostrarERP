@@ -19,6 +19,26 @@
   gap: var(--space-2);
 }
 
+/* Task F.53: one line of buttons on a phone, or the picture shrinks; Full screen hides the boxes there too. */
+@media (max-width: 480px) {
+  .actions,
+  .actions > .move {
+    gap: var(--space-1);
+  }
+
+  .hideBoxes {
+    display: none;
+  }
+
+  .actions > .move [role='radiogroup'] {
+    gap: var(--space-1);
+  }
+
+  .actions > .move [role='radiogroup'] > * {
+    padding-inline: var(--space-2);
+  }
+}
+
 /* Move: One prop | Whole row (task F.22). */
 .move {
   display: flex;
@@ -41,7 +61,16 @@
 
 /* 4:3 on tablets and laptops; taller than wide on phones so the room is not a sliver. */
 .stage {
+  position: relative;
   height: min(70vh, 560px);
+}
+
+/* Task F.53: an empty 3D view shows the way in too. */
+.emptyAction {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
 }
 
 .loading {

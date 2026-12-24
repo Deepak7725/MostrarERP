@@ -1101,7 +1101,27 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 
 ![The design page with sizes in inches](images/site-designs-30-unit-inch.jpg)
 
-**Start from a template (the quick way)**
+**Make my shop (the easiest way: pictures only, nothing to type)**
+
+1. Tap the big button **Make my shop** in the empty picture. A finished shop is there at once, in 3D.
+2. Tap the pictures until it looks right: **Room** (the shape), **Size** (in your unit, with feet under it; **−** and **+** change it by half a metre), **Door**, **Along the walls** (the showcase), **Counters** (how many), **Props** (*Mixed*, *One kind* or *Empty*) and **Colours**. The 3D picture follows each tap.
+3. Tap **Use this shop**. The furnished shop is in the design. Tap **Save shop design**.
+
+![The big button on an empty design](images/design-f53-empty.jpg)
+
+![Make my shop: tap the pictures, the 3D follows](images/design-f53-make-my-shop.jpg)
+
+- **It never says no.** The units are made equal and fill each wall from corner to corner; they keep clear of the door and the corners. When a counter does not fit it is made shorter, and if there is still no room there are fewer counters. The line at the bottom says how many units and props there are. The wall with the entrance stays free.
+- **Walls already drawn?** The same button is at the top of the **Units** tab. The first picture is then **My room**: your measured walls, doors and windows stay as they are and only get furnished. If the design has units, the box says how many it **replaces**; **Undo** brings them back.
+- Everything can be changed after that, in the same ways as before.
+
+![Make my shop on a phone, dark, on a design that has units](images/design-f53-phone-dark.jpg)
+
+**Undo and Redo (always there)**
+
+The two bent arrows above the picture take back the last change and bring it again, up to 30 steps, in every view and on every tab. A number or name you typed is one step. They also work after **Save** (save again to keep what you took back). They forget the steps when you leave the editor. The plan picture is the one thing they do not bring back. The **Undo** in a message still works too.
+
+**Start from a template (walls only)**
 - Click **Start from a template** on the empty plan, or on **Walls & openings**. Pick the **Shape**: *Rectangle*, *Shop front* (a rectangle with an entrance), *Corridor* (long and narrow, entrance on the short front end), *L-shape* or *U-shape*.
 - **The picture in the box shows the room you are about to draw in 3D**, with your shop's colours, and changes as you pick a shape or type a size. Turn it with a finger or the mouse; pinch or scroll to zoom. Tap **2D plan** above it for the flat plan with the wall names, their lengths and the entrance in gold. Each shape button has a small picture of its shape. On a phone the picture is at the top of the box. Nothing changes in the design until you click **Draw walls**.
 - Tap a **ready size** (for example 5,000 × 4,000 mm) or type the **Width** and **Depth**, the **Wall height** (starts at 3,000 mm) and, for Shop front and Corridor, the **Entrance width** (starts at 1,200 mm, put in the middle of the front). Click **Draw walls**. A width or depth under **1,500 mm** is refused with a red message under the box, and **Draw walls** stays grey.
@@ -1224,7 +1244,12 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 
 ![Quick fill: showcases with corner towers](images/site-designs-49-fill-presets.jpg)
 
-- **Add a unit with one tap.** Under each wall there is one big button per wall type that is switched on: **Wall showcase**, **Dikko board**, **Niche** and **Niche case**. Tapping one adds that unit, with Mostrar's usual sizes, **beside the last unit on that wall**. If there is no room there, it goes to the **nearest free spot** on the wall: clear of doors, corners, units on the next wall and counters that stand close. If nothing fits, a message says *No room on A for a new Wall showcase* and nothing is added: move or remove a unit first. Only unit types that are switched on show (see *Mostrar's main unit types* below).
+- **Add a unit with one tap.** Under each wall there is one button **with a picture** per wall type that is switched on: **Wall showcase**, **Dikko board**, **Niche** and **Niche case**. Tapping one adds that unit, with Mostrar's usual sizes, **beside the last unit on that wall**. If there is no room there, it goes to the **nearest free spot** on the wall: clear of doors, corners, units on the next wall and counters that stand close. If only a smaller gap is left, the unit is **made narrower to fit** and a message says so (*W4 made 500 mm wide, to fit*). A unit that does not fit at all has a **grey** picture; when nothing fits, the line *This wall is full.* shows.
+- **Tap a bare wall in 3D** and the **Units** tab opens at that wall. If you were looking at its back, the picture **turns round** to its inside. It also turns when you add units to a wall you cannot see.
+
+![A wall tapped in 3D: its pictures, and the view turned to its inside](images/design-f53-wall-tapped.jpg)
+
+- Only unit types that are switched on show (see *Mostrar's main unit types* below).
 
 ![One-tap buttons under a wall](images/design-e6-buttons.jpg)
 
@@ -1343,7 +1368,7 @@ The **Look** section (on the *Shop* tab when you edit a design) sets how the sho
 
 ![The Look card](images/site-designs-9-look.jpg)
 
-- **Theme**: one set of colours for the whole floor (for example *Gold, beige and acrylic*). A new design starts with the first theme; pick another or **None** for plain colours.
+- **Theme**: one set of colours for the whole floor (for example *Gold, beige and acrylic*). Each theme is a small picture of a showcase in its colours: tap one, or **Plain colours**. A new design starts with the first theme.
 - **Wall thickness**: one thickness for every wall, only for drawing (starts at 230 mm, a 9-inch brick wall).
 - **Floor**, **Walls** and **Ceiling**: tap a swatch. The first, faded swatch means "use the theme", and its name shows underneath (*Theme: Italian white marble*). The ceiling shows in **Walk** and **Present**; the 3D view from above leaves it off so you can see in.
 - **One wall in another colour** (a feature wall): under each wall on *Walls & openings*, the **Finish** swatches. The first swatch means "same as the shop walls".
@@ -1513,7 +1538,7 @@ Open **Edit design** and the **Props** tab (beside *Units*). Props are what Most
 
   ![The Props tab with short lines](images/props-short-lines.jpg)
 - Pick the **Unit** at the top (or tap it in 3D, above). Its **levels** are listed from the bottom: the **Deck** (the top of the base), each **Shelf** and each **Board**, with the space each one has (width × depth and the height free above it).
-- **Fill a level**: tap **Choose a prop…**, pick a prop, check the count, tap **Fill**. The list window shows a small photo and the size of each prop. The props that **fit the level's height** come first, grouped by prop type (Necklace, Earring, Ring…); the ones **too tall** for the level come last, greyed, with their height (*401 mm high · room for 392 mm*), and cannot be picked.
+- **Fill a level**: tap **Choose a prop…**, then tap a prop: it stands on the level at once, in a tidy row. The list window shows a small photo and the size of each prop. The props that **fit the level's height** come first, grouped by prop type (Necklace, Earring, Ring…); the ones **too tall** for the level come last, greyed, with their height (*401 mm high · room for 392 mm*), and cannot be picked.
 
   ![Choose a prop: props that fit the 392 mm deck grouped by type, Jumana Neck 40.1 cm and 48.1 cm greyed last](images/props-choose-prop.jpg)
 
@@ -1523,7 +1548,7 @@ Open **Edit design** and the **Props** tab (beside *Units*). Props are what Most
 
   ![Choose a prop: type part of the name](images/design-f41-prop-search.jpg)
 
-  The count (**How many**) starts at the prop's *Default per unit* from the Design library; if that is blank, at **one neat row** across the level, half a piece apart (for example 6 neck busts on a 1.3 m shelf). *Room for 28* still shows the most that fit; type a bigger number if you want more rows. The props are spread evenly, front row first. When the level already holds trays, bases or a board, *Room for* and the count only count the **free gap beside them** (*Room for 2 beside what is here*); the count never goes above what fits there. *Room for 0* means there is no room: **Fill** stays grey, so move or remove a tray first, or pick a smaller prop.
+  The count starts at the prop's *Default per unit* from the Design library; if that is blank, at **one neat row** across the level, half a piece apart (for example 6 neck busts on a 1.3 m shelf). For more or fewer, open the prop's line and change **Count**. The props are spread evenly, front row first. When the level already holds trays, bases or a board, the count only uses the **free gap beside them**. If there is no room at all, a message says so: move or remove a tray first, or pick a smaller prop.
 
   ![Props tab: a counter deck full of trays, Room for 0 beside what is here](images/props-room-for-beside.jpg)
 - **Same props on…** (under the Unit box, once the unit has props): copy this unit's props to other units in one go. Tick the units, or tap **Every Gold showcase (20)** to tick every unit of the same type. Every level, count, colour and place is copied, and it **replaces** the props on the ticked units. The 3D picture shows the result before you copy, and the line under the list says where it fits (*Fits on 7 of 15 · no room on C1, C3…*). A unit with no room (for example trays already fill its deck) is named and left as it was. Trays and bases stay as they are; tick **Also copy trays and bases** to copy those too. Tap **Copy props**; the message after it has **Undo** for the whole copy.
@@ -1844,6 +1869,7 @@ Real counters mix them: a deck with ring trays on the left, a base with a bust i
 
 ![The prop layout PDF draws the rows and spacing the same way](images/design-e7-pdf.jpg)
 - On a filled level: change the **Count**, **Swap for** another prop (all of them on that level), the bin removes them all, and **Body** and **Metal** pick the props' colours (the first swatch = the theme's prop colours). Props in another colour are counted as a separate line.
+- **Swap for** on the **Props** tab opens the same window with photos: tap the new prop. Props too tall for the level are grey. (On the **Elevation** it is still a list.)
 - **Swap for a bigger prop:** when fewer of the new prop fit, the count goes down by itself and a message says so (*Only 10 fit: count lowered from 14*). **Undo** on the message puts the old prop and count back. The count never goes up by itself. Props you placed by hand stay where they are when the new ones fit there; else they are arranged evenly. A prop that does not fit at all (too tall) is refused, with the reason.
 
 ![Swap for a bigger prop lowers the count](images/design-f49-swap-count.jpg)

@@ -61,6 +61,7 @@ describe('One tap with Undo (task F.46)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(moveJob).toHaveBeenCalledExactlyOnceWith(1, 'start', { version: 1 })
 
+    await waitFor(() => expect(getComputedStyle(screen.getByRole('button', { name: 'Undo' })).pointerEvents).not.toBe('none'), SLOW) // busy for a moment after the tap
     await user.click(await screen.findByRole('button', { name: 'Undo' }, SLOW))
     expect(moveJob).toHaveBeenLastCalledWith(1, 'undo-move', { version: 5 })
     expect(await screen.findByText('JC/0001: undone', undefined, SLOW)).toBeInTheDocument()

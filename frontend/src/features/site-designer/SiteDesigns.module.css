@@ -437,6 +437,27 @@
   gap: var(--space-2);
 }
 
+/* Task F.53: the way in on an empty design: one big button, the template under it. */
+.emptyButtons {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+
+.bigButton {
+  height: auto;
+  min-height: 4rem;
+  padding: var(--space-3) var(--space-6);
+  font-size: var(--text-lg);
+}
+
+/* Task F.53: a picture per unit type. */
+.addPictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: var(--space-2);
+}
+
 .addUnit > div {
   width: auto;
   min-width: 11rem;

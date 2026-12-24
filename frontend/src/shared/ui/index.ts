@@ -6,6 +6,7 @@ export { Card, CardBody, CardHeader, StatCard, type StatTone } from './Card/Card
 export { BarChart, type BarPoint } from './Chart/BarChart'
 export { Checkbox, type CheckboxProps } from './Checkbox/Checkbox'
 export { ChoiceChips, type ChoiceChip } from './ChoiceChips/ChoiceChips'
+export { PictureButton, PictureTiles, type PictureTile } from './PictureTiles/PictureTiles'
 export { SwatchPicker, type SwatchOption } from './SwatchPicker/SwatchPicker'
 export { Dialog, DialogClose, type DialogProps } from './Dialog/Dialog'
 export { Drawer, DrawerClose, type DrawerProps } from './Drawer/Drawer'

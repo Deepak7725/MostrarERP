@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   ChoiceChips,
+  PictureTiles,
   SwatchPicker,
   TYPED_KINDS,
   type TypedActivityKind,
@@ -86,6 +87,16 @@ const STATUS_MAP: Array<[BadgeVariant, string[]]> = [
   ['bad', ['Rejected', 'Overdue', 'Late']],
   ['gold', ['Featured', 'Converted', 'VIP customer']],
 ]
+
+/** Picture tiles sample: the way in of "Make my shop" (task F.53). */
+function PictureTilesDemo() {
+  const [value, setValue] = useState('Left')
+  const door = (x: number) => <svg viewBox="0 0 60 40"><path d={`M5 35V5H55V35H${x + 7}M${x - 7} 35H5`} fill="none" stroke="currentColor" strokeWidth="3" /></svg>
+  return (
+    <PictureTiles aria-label="Door" value={value} onChange={setValue}
+      options={[{ value: 'Left', label: 'Left', picture: door(17) }, { value: 'Middle', label: 'Middle', picture: door(30) }, { value: 'Right', label: 'Right', picture: door(43) }]} />
+  )
+}
 
 /** Swatch picker sample: a floor finish in the shop design's Look card (task D.4). */
 function SwatchDemo() {
@@ -272,6 +283,9 @@ export function UiKitPage() {
             </Field>
             <Field label="Floor finish (swatch picker: palette colours, first = use the theme)" className={styles.full}>
               <SwatchDemo />
+            </Field>
+            <Field label="Door (picture tiles: pick by the picture, for people who read little)" className={styles.full}>
+              <PictureTilesDemo />
             </Field>
           </CardBody>
         </Card>
