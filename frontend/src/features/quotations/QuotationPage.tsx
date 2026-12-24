@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Check, CopyPlus, FileDown, Image, Mail, MessageCircle, Pencil, RefreshCw, Send, ShieldCheck, ShoppingCart, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
@@ -6,7 +6,7 @@ import { SCREENS, usePermission } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
 import { ConvertToOrderDialog } from '../orders/ConvertToOrderDialog'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, KeyValueList, Notice, PageHeader, StatusSteps, State,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, KeyValueList, NextStep, Notice, PageHeader, StatusSteps, State,
   Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
@@ -26,6 +26,7 @@ import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { DesignPanel } from './DesignPanel'
 import { approvedDesign, designsKey, getDesigns } from './designsApi'
 import { quotationDraftKey, readQuotationDraft } from './quotationDraft'
+import { canSayYes, quotationNext, type QuotationStep } from './quotationNext'
 import { SendDialog, type SendChannel } from './SendDialog'
 import styles from './Quotations.module.css'
 
@@ -59,7 +60,7 @@ export function QuotationPage() {
   const [wasBack, setWasBack] = useState(false)
   if (cameBack !== wasBack) {
     setWasBack(cameBack)
-    if (cameBack && q.status === 'Approved' && q.customerId !== null && canMakeOrder) setConverting(true)
+    if (cameBack && q.customerId !== null && (canSayYes(q, canMakeOrder) || (q.status === 'Approved' && canMakeOrder))) setConverting(true)
   }
   // The marker goes at once, so refresh or Back never opens the box again.
   useEffect(() => {
@@ -77,6 +78,10 @@ export function QuotationPage() {
   const noPrice = noPriceWarning(q)
   const name = (key: string) => statusName(options, key)
   const step = STEPS.indexOf(q.status === 'PendingApproval' ? 'Draft' : (q.status as (typeof STEPS)[number]))
+
+  const sayYes = canSayYes(q, canMakeOrder)
+  const newest = q.versions.at(-1)
+  const { state: nextState, main } = quotationNext(q, { edit: canEditQuotations, order: canMakeOrder }, options.doers)
 
   const done = async (saved: Quotation, message: string) => {
     queryClient.setQueryData(quotationKey(saved.id), saved)
@@ -114,6 +119,26 @@ export function QuotationPage() {
     } finally {
       setBusy(null)
     }
+  }
+
+  const send = () => act('send', (s) => (s.status === 'PendingApproval' ? 'Sent to the Owner for approval' : 'Marked as sent'))
+  const steps: Record<QuotationStep, { label: string; icon: ReactNode; busy?: QuotationAction; run?: () => void; to?: string; href?: string }> = {
+    edit: { label: 'Edit', icon: <Pencil />, to: `/quotations/${q.id}/edit` },
+    askOwner: { label: 'Ask the Owner', icon: <ShieldCheck />, busy: 'send', run: () => void send() },
+    send: { label: 'Send on WhatsApp', icon: <MessageCircle />, run: () => setSending('whatsapp') },
+    approveDiscount: { label: 'Approve discount', icon: <Check />, busy: 'approve-discount', run: () => void act('approve-discount', () => 'Discount approved') },
+    tellOwner: { label: 'Tell the Owner on WhatsApp', icon: <MessageCircle size={16} aria-hidden="true" />, href: `https://wa.me/?text=${encodeURIComponent(askOwner)}` },
+    yes: { label: 'Customer said yes', icon: <ThumbsUp />, run: () => setConverting(true) },
+    approvedOnly: { label: 'Customer approved', icon: <ThumbsUp />, run: () => setApproving(true) },
+    order: { label: 'Convert to order', icon: <ShoppingCart />, run: () => setConverting(true) },
+    revise: { label: 'Revise', icon: <CopyPlus />, busy: 'revise', run: () => void act('revise', (s) => `Version ${s.versionNumber} made`) },
+    openOrder: { label: 'Open the order', icon: <ShoppingCart />, to: `/orders/${q.orderId}` },
+    openNewest: { label: `Open v${newest?.versionNumber}`, icon: <CopyPlus />, to: `/quotations/${newest?.id}` },
+  }
+  const button = (key: QuotationStep, variant: 'primary' | 'secondary' = 'secondary') => {
+    const { label, icon, busy: action, run, to, href } = steps[key]
+    if (href) return <Button key={key} asChild variant={variant}><a href={href} target="_blank" rel="noreferrer">{icon} {label}</a></Button>
+    return <Button key={key} variant={variant} icon={icon} loading={action !== undefined && busy === action} onClick={run ?? (() => void navigate(to!))}>{label}</Button>
   }
 
   const rows: KeyValue[] = [
@@ -157,71 +182,31 @@ export function QuotationPage() {
         description={q.partyName}
         actions={
           <>
-            {q.canShare && (
-              <>
-                <Button variant={q.canSend ? 'primary' : 'secondary'} icon={<MessageCircle />} onClick={() => setSending('whatsapp')}>Send on WhatsApp</Button>
-                <Button variant="secondary" icon={<Mail />} onClick={() => setSending('email')}>Email</Button>
-              </>
-            )}
-            {q.canSend && (
-              <Button variant={q.canShare ? 'secondary' : 'primary'} icon={q.needsApproval ? <ShieldCheck /> : <Send />} loading={busy === 'send'}
-                onClick={() => void act('send', (s) => (s.status === 'PendingApproval' ? 'Sent to the Owner for approval' : 'Marked as sent'))}>
-                {q.needsApproval ? 'Ask for approval' : 'Mark as sent'}
-              </Button>
-            )}
-            {q.status === 'PendingApproval' && !q.canApprove && canEditQuotations && (
-              <Button asChild variant="primary">
-                <a href={`https://wa.me/?text=${encodeURIComponent(askOwner)}`} target="_blank" rel="noreferrer">
-                  <MessageCircle size={16} aria-hidden="true" /> Tell the Owner on WhatsApp
-                </a>
-              </Button>
-            )}
-            {q.canApprove && (
-              <>
-                <Button variant="primary" icon={<Check />} loading={busy === 'approve-discount'} onClick={() => void act('approve-discount', () => 'Discount approved')}>
-                  Approve discount
-                </Button>
-                <Button variant="secondary" icon={<X />} onClick={() => setAsking('turn-down')}>Turn down</Button>
-              </>
-            )}
-            {q.canRecordAnswer && (
-              <>
-                <Button variant="primary" icon={<ThumbsUp />} onClick={() => setApproving(true)}>
-                  Customer approved
-                </Button>
-                <Button variant="secondary" icon={<ThumbsDown />} onClick={() => setAsking('customer-rejected')}>Customer rejected</Button>
-              </>
-            )}
-            {q.status === 'Approved' && canMakeOrder && (
-              <Button variant="primary" icon={<ShoppingCart />} onClick={() => setConverting(true)}>Convert to order</Button>
-            )}
-            {q.canRevise && (
-              <Button variant="secondary" icon={<CopyPlus />} loading={busy === 'revise'} onClick={() => void act('revise', (s) => `Version ${s.versionNumber} made`)}>
-                Revise
-              </Button>
-            )}
-            {q.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/quotations/${q.id}/edit`)}>Edit</Button>}
+            {q.canShare && main !== 'send' && button('send')}
+            {q.canShare && <Button variant="secondary" icon={<Mail />} onClick={() => setSending('email')}>Email</Button>}
+            {sayYes && main !== 'yes' && button('yes')}
+            {q.canSend && q.needsApproval && main !== 'askOwner' && button('askOwner')}
+            {q.canSend && !q.needsApproval && <Button variant="secondary" icon={<Send />} loading={busy === 'send'} onClick={() => void send()}>Mark as sent</Button>}
+            {q.canApprove && <Button variant="secondary" icon={<X />} onClick={() => setAsking('turn-down')}>Turn down</Button>}
+            {q.canRecordAnswer && <Button variant="secondary" icon={<ThumbsDown />} onClick={() => setAsking('customer-rejected')}>Customer rejected</Button>}
+            {q.canRevise && main !== 'revise' && button('revise')}
+            {q.canEdit && main !== 'edit' && button('edit')}
             <Button variant="secondary" icon={<FileDown />} loading={busy === 'pdf'} onClick={() => void pdf()}>PDF</Button>
             {q.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>}
           </>
         }
       />
+      <NextStep state={nextState} action={main && button(main, nextState.kind === 'done' ? 'secondary' : 'primary')} />
       {step >= 0 && <StatusSteps label="Quotation progress" steps={STEPS.map(name)} current={step} />}
       <div className={styles.stack}>
-        {!q.canEdit && readQuotationDraft(quotationDraftKey(me.id, q.id, q)) && (
+        {readQuotationDraft(quotationDraftKey(me.id, q.id, q)) && (
           <Notice tone="warn" title="You have unsaved changes on this device"
             action={<Button size="sm" onClick={() => void navigate(`/quotations/${q.id}/edit`)}>Show them</Button>}>
-            They were made while this quotation was still a Draft.
+            {q.canEdit ? 'They are not in this quotation yet: save them before you send it or make the order.' : 'They were made while this quotation was still a Draft.'}
           </Notice>
         )}
         {noPrice && <Notice tone="warn" {...noPrice} />}
         {q.turnedDownReason && <Notice tone="warn">Discount turned down: {q.turnedDownReason}. Change the discount and send again.</Notice>}
-        {q.status === 'PendingApproval' && (
-          <Notice tone="info">Waiting for the Owner to approve a discount of {q.totals.highestDiscountPercent}%. It cannot be sent until then.</Notice>
-        )}
-        {q.status === 'Draft' && q.needsApproval && !q.turnedDownReason && (
-          <Notice tone="info">A discount of {q.totals.highestDiscountPercent}% is above your limit, so it goes to the Owner for approval first.</Notice>
-        )}
         {notCarried && notCarried.length > 0 && (
           <Notice tone="warn" title="Check these lines">
             Not everything typed on the design lines fits the new design. Check the price and discount of:
@@ -331,7 +316,6 @@ export function QuotationPage() {
           onClose={() => setApproving(false)}
           onSave={async () => {
             await done(await actOnQuotation(q.id, 'customer-approved', q.version), 'Marked as approved by the customer')
-            if (canMakeOrder) setConverting(true)
           }}
         />
       )}

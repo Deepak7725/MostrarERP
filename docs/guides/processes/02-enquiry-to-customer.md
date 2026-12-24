@@ -67,7 +67,7 @@ Do this when the shop is serious: before you make a quotation for a final price,
 
 ![Convert to customer](../images/proc02-7-convert.jpg)
 
-1. On the lead page click **Convert to customer** (under **More**). When the customer says yes to a quotation, the **Convert to order** box brings you to the same form. The name, city, state, contact and mobile are filled in from the lead.
+1. On the lead page click **Convert to customer** (under **More**). When the customer says yes to a quotation, the **Customer said yes** box brings you to the same form. The name, city, state, contact and mobile are filled in from the lead.
 2. Add the **GSTIN** if they have one (the state and PAN are read from it) and the **billing address**.
 3. **Payment terms** start at **30 days** (days after the invoice date). Type 0 for payment on delivery.
 4. Under **First showroom**, keep **Add a showroom** ticked and type the showroom's name and address. This is the delivery and installation site. A shop with several branches gets more showrooms later on the customer page.

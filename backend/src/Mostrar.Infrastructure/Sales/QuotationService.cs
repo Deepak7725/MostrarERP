@@ -27,6 +27,7 @@ using Mostrar.Domain.Sales;
 using Mostrar.Domain.Tax;
 using Mostrar.Domain.Workflow;
 using Mostrar.Infrastructure.Crm;
+using Mostrar.Infrastructure.Identity;
 using Mostrar.Infrastructure.Persistence;
 using Mostrar.Infrastructure.Settings;
 
@@ -57,6 +58,14 @@ internal sealed partial class QuotationService(
     };
 
     private const string DefaultSort = "-number";
+
+    /// <summary>Who does the next step of a quotation (same keys as the front end's quotationNext.ts, task G.3).</summary>
+    private static readonly Dictionary<string, (string Screen, PermissionActions Action)> Steps = new(StringComparer.Ordinal)
+    {
+        ["edit"] = (Permissions.Quotations, PermissionActions.Edit),
+        ["approve"] = (Permissions.Quotations, PermissionActions.Approve),
+        ["order"] = (Permissions.Orders, PermissionActions.Create),
+    };
 
     /// <summary>A line before it is stored: what the request (or a stored line) resolves to.</summary>
     private sealed record Draft(
@@ -183,7 +192,8 @@ internal sealed partial class QuotationService(
             await ValidityDaysAsync(cancellationToken).ConfigureAwait(false),
             terms,
             await CrmDefaults.StateCodeAsync(db, me, cancellationToken).ConfigureAwait(false),
-            await ExtraChargeOptionsAsync(cancellationToken).ConfigureAwait(false));
+            await ExtraChargeOptionsAsync(cancellationToken).ConfigureAwait(false),
+            await StepDoers.NamesAsync(db, me, Steps, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>The Design library's extra charges for "Add charge" (task D.1); older databases get the starting ones first.</summary>
@@ -641,7 +651,34 @@ internal sealed partial class QuotationService(
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
         var quotation = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
-        var lines = await db.QuotationLines.AsNoTracking().Where(l => l.QuotationId == id && !l.IsCharge)
+        await SendStepAsync(me, quotation, mayAskOwner: true, cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Task G.3, "Customer said yes": the sent and approved steps of today, on a quotation the caller loaded, locked and saves with
+    /// its order. A Draft above the person's discount limit is refused, not sent to the Owner.
+    /// </summary>
+    internal async Task CustomerSaidYesAsync(EffectivePermissions me, Quotation quotation, CancellationToken cancellationToken)
+    {
+        if (!me.Can(Permissions.Quotations, PermissionActions.Edit))
+        {
+            throw new ForbiddenException("You may make an order from an approved quotation, but not record the customer's yes.");
+        }
+
+        if (quotation.Status == QuotationStatus.Draft)
+        {
+            await SendStepAsync(me, quotation, mayAskOwner: false, cancellationToken).ConfigureAwait(false);
+        }
+
+        await CustomerApprovedStepAsync(quotation, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Not saved here: the caller does.</summary>
+    private async Task SendStepAsync(EffectivePermissions me, Quotation quotation, bool mayAskOwner, CancellationToken cancellationToken)
+    {
+        var lines = await db.QuotationLines.AsNoTracking().Where(l => l.QuotationId == quotation.Id && !l.IsCharge)
             .Select(l => l.DiscountPercent).ToListAsync(cancellationToken).ConfigureAwait(false);
         if (lines.Count == 0)
         {
@@ -650,6 +687,11 @@ internal sealed partial class QuotationService(
 
         var highest = lines.Max();
         var needsApproval = quotation.NeedsApproval(highest, Limit(me));
+        if (needsApproval && !mayAskOwner)
+        {
+            throw new BusinessRuleException($"A discount of {Percent(highest)} is above your limit. Ask the Owner first.");
+        }
+
         await ChangeAsync(quotation, q => q.Send(needsApproval, Today(), clock.UtcNow),
             needsApproval ? $"discount {Percent(highest)}" : null, cancellationToken).ConfigureAwait(false);
 
@@ -657,9 +699,6 @@ internal sealed partial class QuotationService(
         {
             await MarkLeadQuotedAsync(leadId, quotation.Number, cancellationToken).ConfigureAwait(false);
         }
-
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<QuotationDto> ApproveDiscountAsync(long id, QuotationActionRequest request, CancellationToken cancellationToken)
@@ -690,6 +729,14 @@ internal sealed partial class QuotationService(
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
         var quotation = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        await CustomerApprovedStepAsync(quotation, cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Not saved here: the caller does.</summary>
+    private async Task CustomerApprovedStepAsync(Quotation quotation, CancellationToken cancellationToken)
+    {
         var late = quotation.ValidTill < Today() ? $" after valid till {quotation.ValidTill.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)}, old price kept" : string.Empty;
         await ChangeAsync(quotation, q => q.CustomerApproved(), $"customer approved{late}", cancellationToken).ConfigureAwait(false);
         if (quotation.ShopDesignId is { } designId)
@@ -697,9 +744,6 @@ internal sealed partial class QuotationService(
             // Task F.47 (question 8): the yes covers the 3D design it was counted from; that revision is locked already.
             activity.Add(ShopDesign.RecordKey, designId, ActivityKind.Note, $"Customer approved quotation {quotation.Number} v{quotation.VersionNumber}, so this revision is approved.");
         }
-
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<QuotationDto> CustomerRejectedAsync(long id, QuotationActionRequest request, CancellationToken cancellationToken)
@@ -1178,7 +1222,10 @@ internal sealed partial class QuotationService(
                 ? drafts.Any(d => !d.IsCharge) && !q.NeedsApproval(highest, Limit(me))
                 : q.Status is QuotationStatus.Sent or QuotationStatus.Approved && q.LinkState(Today()) == QuotationLinkState.Open),
             await DesignLinkAsync(q, canEdit, canRevise, cancellationToken).ConfigureAwait(false),
-            q.Version);
+            q.Version,
+            OrderId: q.Status == QuotationStatus.Converted
+                ? await db.SalesOrders.WithinScope(me, Permissions.Orders).Where(o => o.QuotationId == q.Id).Select(o => (long?)o.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+                : null);
     }
 
     /// <summary>

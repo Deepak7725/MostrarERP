@@ -5,7 +5,7 @@
 **Done when:** the order is **Confirmed** with the promised date, and the advance received is at least the share set in Settings → Workflow (for example 25%), so production can start.
 
 ```
-Approved quotation ─► Order: Confirmed ─► Advance received (≥ 25%) ─► Job cards can start
+Customer said yes ─► Order: Confirmed ─► Advance received (≥ 25%) ─► Job cards can start
                          ├─► On hold (and back)
                          └─► In production ─► Ready ─► Dispatched ─► Installed ─► Closed   (moves by itself)
 ```
@@ -61,7 +61,7 @@ All three are under **More** at the top of the order.
 
 ## Rules to remember
 
-- An order is always made from an approved quotation, never typed from scratch.
+- An order is always made from a quotation (**Customer said yes**), never typed from scratch.
 - The advance rule is the same for everyone and fixed on the day the order is made.
 - **Advance received** counts all money received for the order, also a payment on its invoice. So it can be more than the order's Receipts tab adds up to.
 - A credit note is not money received. If an invoice was credited and its order still needs the advance to start, receive the payment first.

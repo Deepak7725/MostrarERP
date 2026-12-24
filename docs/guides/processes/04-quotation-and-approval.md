@@ -6,9 +6,11 @@
 
 ```
 Draft ─► (discount above your limit?) ─► Pending approval ─► Owner approves ─► Draft
-  └──────────────► Sent ─► Customer approved ─► Convert to order
+  └──────────────► Sent ─► Customer said yes ─► Order made
                       └─► Customer rejected / Revise (new version)
 ```
+
+The line under the quotation number always says what is next, or who you are waiting for.
 
 ---
 
@@ -51,11 +53,11 @@ The totals show gross, discount, taxable value, CGST/SGST or IGST, round off and
 
 ## 3. Discount above your limit: ask the Owner
 
-If any line has more discount than your role allows, the **Send** buttons are hidden and **Ask for approval** shows instead.
+If any line has more discount than your role allows, the **Send** buttons are hidden and **Ask the Owner** shows instead.
 
 ![Waiting for approval](../images/proc04-6-pending.jpg)
 
-1. Click **Ask for approval**. The quotation becomes **Pending approval** and the Owner sees it on the dashboard ("Quotes waiting for approval").
+1. Click **Ask the Owner**. The quotation becomes **Pending approval** and the Owner sees it on the dashboard ("Quotes waiting for approval").
 2. Click **Tell the Owner on WhatsApp**: WhatsApp opens with the message and the link to the quotation ready. Choose the Owner and press send. The app itself does not alert the Owner, so do not skip this.
 3. The **Owner** opens it and clicks **Approve discount** (or **Turn down** with a reason).
 
@@ -84,7 +86,7 @@ On a phone the quotation shows as cards with the same buttons:
 
 ## 5. The customer answers
 
-- **Customer approved**: check the total and click **Yes, customer approved** (it cannot be undone). The quotation becomes **Approved** and the **Convert to order** box opens by itself. Its 3D design counts as approved too. If the quotation has expired, the same button still works and keeps the old price.
+- **Customer said yes**: one box makes the order (step 6). It also works on a **Draft**, when the customer says yes on the spot (it is then recorded as sent too), and on a sent quotation that has expired (the old price is kept). Its 3D design counts as approved too.
 - **Customer rejected**: pick a reason; the quotation closes.
 - **Revise**: the customer wants changes. A new version (QT/0001 v2) is made as a Draft; v1 is kept as **Revised** for the record.
 - **An order was already made?** Cancel the order first; then **Revise** works again on the quotation.
@@ -92,13 +94,14 @@ On a phone the quotation shows as cards with the same buttons:
 
 ![Check these lines](../images/quotations-17-check-lines.jpg)
 
-## 6. Convert to order
+## 6. Customer said yes: make the order
 
-![Convert to order](../images/proc04-8-convert.jpg)
+![Customer said yes](../images/proc04-8-convert.jpg)
 
-1. Click **Convert to order**. If the quotation is still on a lead, click **Add customer details**, save the customer, and you come straight back here.
-2. Type the **Promised delivery date** and tick **Installation required** if we fit it at the shop.
-3. Click **Make order**. The order (SO/0001…) is **Confirmed** with the same lines and prices. Continue with Process 5.
+1. Click **Customer said yes** and check the total. If the quotation is still on a lead, click **Add customer details**, save the customer, and you come straight back here.
+2. Tap the **delivery date**: 15, 30, 45 or 60 days, or pick a day in the calendar.
+3. Check **We fit it at the shop**. It is ticked by itself when the quotation has an installation or fitting charge.
+4. Click **Make order**. The order (SO/0001…) is **Confirmed** with the same lines and prices. Continue with Process 5.
 
 ---
 
@@ -116,6 +119,7 @@ On a phone the quotation shows as cards with the same buttons:
 | Kerala customer quoted with CGST + SGST | Check **Place of supply** before saving |
 | Editing a sent quotation by making a new one | Use **Revise**, so the versions stay linked |
 | Sending the PDF before the Owner approved the discount | Not possible: wait for approval |
+| Pressing **Mark as sent** first, for a customer who said yes at the shop | Not needed: **Customer said yes** records it |
 | Forgetting the transport charge | Add it as a charge, with its GST |
 | Save failed, so you start the quotation again from the beginning | Press **Save** again in the same page: it is never made twice |
 | You closed the page without saving | Open the quotation again on the **same device** and click **Bring back** |

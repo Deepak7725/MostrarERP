@@ -78,7 +78,7 @@ describe('one order (task F.47)', () => {
       const { user } = open(confirmed())
       expect(await screen.findByRole('button', { name: 'Make in parts' })).toBeInTheDocument()
       await user.dblClick(screen.getByRole('button', { name: 'Start making' }))
-      await user.click(await screen.findByRole('button', { name: 'Undo' }))
+      await user.click(await screen.findByRole('button', { name: 'Undo' }, { timeout: 4000 })) // the tap itself takes TAP_MS (600)
       expect(jobs.createJobCard).toHaveBeenCalledTimes(1)
       expect(jobs.createJobCard).toHaveBeenCalledWith(7, expect.objectContaining({ title: 'Sri Lakshmi · SO/0007', targetDate: '2027-01-18', components: [expect.objectContaining({ name: 'Counter set', quantity: 2 })] }), true)
       expect(jobs.moveJob).toHaveBeenCalledWith(4, 'undo-move', { version: 3 })

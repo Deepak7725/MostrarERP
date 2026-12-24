@@ -26,7 +26,7 @@ const EXPORT_KEYS: Record<string, string[]> = {
 }
 
 /**
- * Orders (task 2.2, spec §6). Orders are made from an Approved quotation (Convert to order on its page), so there is no
+ * Orders (task 2.2, spec §6). Orders are made from a quotation (Customer said yes on its page), so there is no
  * "New order" button. Filters: status, salesperson, due this week, late. Standard list kit.
  */
 export function OrdersPage() {
@@ -75,7 +75,7 @@ export function OrdersPage() {
 
   return (
     <>
-      <PageHeader title="Orders" description="Confirmed orders with their advance and promised delivery date. Make one from an approved quotation." />
+      <PageHeader title="Orders" description="Confirmed orders with their advance and promised delivery date. Make one from a quotation the customer said yes to." />
       <Card>
         <CardBody>
           <Toolbar
@@ -122,7 +122,7 @@ export function OrdersPage() {
                   list.isFiltered ? (
                     <State title="No order matches" description="Change the search or filters." />
                   ) : (
-                    <State title="No orders yet" description="Open an approved quotation and choose Convert to order." />
+                    <State title="No orders yet" description="Open the quotation and choose Customer said yes." />
                   )
                 }
               />

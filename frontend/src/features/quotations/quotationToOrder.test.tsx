@@ -10,11 +10,13 @@ import { QuotationPage } from './QuotationPage'
 import { noPriceWarning, returnQuotationId, type Quotation, type QuotationLine } from './quotationsApi'
 
 const api = vi.hoisted(() => ({ getQuotation: vi.fn(), actOnQuotation: vi.fn(), getQuotationShare: vi.fn() }))
+const orders = vi.hoisted(() => ({ convertToOrder: vi.fn() }))
 const crm = vi.hoisted(() => ({ convertLead: vi.fn(), findCustomerMatches: vi.fn() }))
 const lead = vi.hoisted(() => ({ status: 'New' }))
 const rights = vi.hoisted(() => ({ order: true, designs: true }))
 const manual = vi.hoisted(() => ({ items: [] as unknown[] }))
-vi.mock('./quotationsApi', async (real) => ({ ...(await real<typeof import('./quotationsApi')>()), ...api, getQuotationOptions: async () => ({ statuses: [] }) }))
+vi.mock('./quotationsApi', async (real) => ({ ...(await real<typeof import('./quotationsApi')>()), ...api, getQuotationOptions: async () => ({ statuses: [], doers: { edit: 'Salesperson', approve: 'the Owner', order: 'Salesperson' } }) }))
+vi.mock('../orders/ordersApi', async (real) => ({ ...(await real<typeof import('../orders/ordersApi')>()), ...orders }))
 vi.mock('./designsApi', async (real) => ({ ...(await real<typeof import('./designsApi')>()), getDesigns: async () => ({ items: manual.items }) }))
 vi.mock('./DesignPanel', () => ({ DesignPanel: () => <p>Design revisions</p> }))
 vi.mock('../../shared/records/RecordPanels', () => ({ RecordActivity: () => null, RecordAttachments: () => null }))
@@ -37,7 +39,7 @@ const quotation = (more: Partial<Quotation> = {}) => ({
   id: 3, number: 'QT/0003', versionNumber: 2, customerId: null, leadId: 4, partyName: 'Sri Lakshmi', partyCode: 'LD/0004', placeOfSupply: '33', quoteDate: '2026-12-20', validTill: '2027-01-10',
   createdAtUtc: '2026-12-20T05:00:00Z', approvedDiscountPercent: null, status: 'Approved', lines: [line(100)], charges: [], versions: [], shopDesign: null, version: 5,
   totals: { gross: 100, discount: 0, taxable: 100, cgst: 9, sgst: 9, igst: 0, roundOff: 0, grandTotal: 118, isInterState: false, amountInWords: '', highestDiscountPercent: 0 },
-  canRevise: true, ...more,
+  canRevise: true, orderId: null, ...more,
 }) as unknown as Quotation
 
 function open(path: string) {
@@ -52,9 +54,10 @@ function open(path: string) {
   return { unmount, router, user: userEvent.setup(), at: () => router.state.location.pathname + router.state.location.search }
 }
 const box = () => screen.findByRole('dialog', { name: 'Convert to order' })
+const yesBox = () => screen.findByRole('dialog', { name: 'Customer said yes' })
 
 beforeEach(() => {
-  ;[...Object.values(api), ...Object.values(crm)].forEach((f) => f.mockReset())
+  ;[...Object.values(api), ...Object.values(crm), ...Object.values(orders)].forEach((f) => f.mockReset())
   rights.order = true
   rights.designs = true
   manual.items = []
@@ -116,7 +119,7 @@ describe('a lead’s quotation becomes an order without a detour', () => {
   })
 
   it.each([
-    ['not approved', { status: 'Sent', customerId: 8 }, true],
+    ['above the discount limit', { status: 'Draft', canSend: true, needsApproval: true, customerId: 8 }, true],
     ['still on a lead', {}, true],
     ['no right to make orders', { customerId: 8 }, false],
   ] as [string, Partial<Quotation>, boolean][])('the marker does not open the box: %s', async (_, more, mayOrder) => {
@@ -163,7 +166,74 @@ describe('lines without a price', () => {
   })
 })
 
-describe('Customer approved', () => {
+describe('Customer said yes (task G.3)', () => {
+  const draft = { status: 'Draft', customerId: 8, canSend: true, canShare: true, canEdit: true, canRevise: false } as Partial<Quotation>
+  const made = (more = {}) => ({ id: 12, number: 'SO/0012', promisedDate: '', installationRequired: false, ...more })
+
+  it('one box from a Draft: the date by tap, We fit it ticked from the installation charge, then the order', async () => {
+    api.getQuotation.mockResolvedValue(quotation({ ...draft, charges: [{ ...line(500), description: 'Installation' }] }))
+    orders.convertToOrder.mockRejectedValueOnce(new ApiError(422, { detail: 'Valid till has passed.' }))
+      .mockImplementation(async (_: number, input: { promisedDate: string }) => made({ promisedDate: input.promisedDate, installationRequired: true }))
+    const { user, at } = open('/quotations/3')
+    await user.click(await screen.findByRole('button', { name: 'Customer said yes' }))
+    const ask = within(await yesBox())
+    expect(ask.getByText(/also recorded as sent/)).toBeInTheDocument()
+    for (const text of ['QT/0003 · v2', 'Sri Lakshmi', '₹118.00']) expect(ask.getByText(text)).toBeInTheDocument()
+    expect(ask.getByRole('checkbox', { name: /We fit it/ })).toBeChecked()
+    const before = (ask.getByLabelText(/Promised delivery date/) as HTMLInputElement).value
+    await user.click(ask.getByRole('button', { name: '45 days' }))
+    const date = (ask.getByLabelText(/Promised delivery date/) as HTMLInputElement).value
+    expect(date > before).toBe(true)
+    await user.click(ask.getByRole('button', { name: 'Make order' }))
+    expect(await ask.findByText('Valid till has passed.')).toBeInTheDocument()
+    await user.click(ask.getByRole('button', { name: 'Make order' }))
+    await waitFor(() => expect(at()).toBe('/orders/12'))
+    expect(orders.convertToOrder).toHaveBeenLastCalledWith(3, { promisedDate: date, installationRequired: true, notes: null, version: 5 })
+    expect(screen.getByText('Order SO/0012 made')).toBeInTheDocument()
+    expect(api.actOnQuotation).not.toHaveBeenCalled()
+  })
+
+  it('says so when another person made the order first', async () => {
+    api.getQuotation.mockResolvedValue(quotation({ customerId: 8, status: 'Sent', canRecordAnswer: true }))
+    orders.convertToOrder.mockResolvedValue(made({ promisedDate: '2026-01-01' }))
+    const { user } = open('/quotations/3')
+    await user.click(await screen.findByRole('button', { name: 'Customer said yes' }))
+    expect(within(await yesBox()).getByRole('checkbox', { name: /We fit it/ })).not.toBeChecked()
+    await user.click(within(await yesBox()).getByRole('button', { name: 'Make order' }))
+    expect(await screen.findByText('Order SO/0012 was already made')).toBeInTheDocument()
+  })
+
+  it('on a lead: customer details first, then back to this box', async () => {
+    api.getQuotation.mockResolvedValue(quotation({ status: 'Sent', canRecordAnswer: true }))
+    crm.convertLead.mockImplementation(async () => {
+      lead.status = 'Won'
+      api.getQuotation.mockResolvedValue(quotation({ status: 'Sent', canRecordAnswer: true, customerId: 8, version: 6 }))
+      return { customerId: 8, code: 'CU/0008' }
+    })
+    const { user, at } = open('/quotations/3')
+    await user.click(await screen.findByRole('button', { name: 'Customer said yes' }))
+    await user.click(within(await yesBox()).getByRole('button', { name: 'Add customer details' }))
+    await user.type(await screen.findByRole('textbox', { name: /Address line 1/ }), '12 Raja Street')
+    await user.click(screen.getByRole('button', { name: 'Convert to customer' }))
+    expect(within(await yesBox()).getByRole('button', { name: 'Make order' })).toBeEnabled()
+    expect(at()).toBe('/quotations/3')
+  })
+
+  it('above the limit the button is Ask the Owner, and yes is not offered', async () => {
+    api.getQuotation.mockResolvedValue(quotation({ ...draft, needsApproval: true, canShare: false }))
+    api.actOnQuotation.mockResolvedValue(quotation({ status: 'PendingApproval' }))
+    const { user } = open('/quotations/3')
+    await user.click(await screen.findByRole('button', { name: 'Ask the Owner' }))
+    expect(api.actOnQuotation).toHaveBeenCalledWith(3, 'send', 5)
+    expect(screen.queryByRole('button', { name: 'Customer said yes' })).toBeNull()
+  })
+})
+
+describe('Customer approved, for a person who may not make orders', () => {
+  beforeEach(() => {
+    rights.order = false
+  })
+
   it('asks first, and a failure stays in the box', async () => {
     api.getQuotation.mockResolvedValue(quotation({ status: 'Sent', canRecordAnswer: true }))
     api.actOnQuotation.mockRejectedValueOnce(new ApiError(422, { detail: 'This quotation has expired.' })).mockResolvedValue(quotation())
@@ -175,22 +245,8 @@ describe('Customer approved', () => {
     await user.click(within(ask).getByRole('button', { name: 'Yes, customer approved' }))
     expect(await within(ask).findByText('This quotation has expired.')).toBeInTheDocument()
     await user.click(within(ask).getByRole('button', { name: 'Yes, customer approved' }))
-    // The next step opens by itself (task F.47).
-    expect(within(await box()).getByRole('button', { name: 'Add customer details' })).toBeEnabled()
-    expect(screen.queryByRole('dialog', { name: 'Did the customer approve?' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(api.actOnQuotation).toHaveBeenLastCalledWith(3, 'customer-approved', 5)
-    await user.click(within(await box()).getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  })
-
-  it('opens no order box for a person who may not make orders', async () => {
-    rights.order = false
-    api.getQuotation.mockResolvedValueOnce(quotation({ status: 'Sent', canRecordAnswer: true }))
-    api.actOnQuotation.mockResolvedValue(quotation())
-    const { user } = open('/quotations/3')
-    await user.click(await screen.findByRole('button', { name: 'Customer approved' }))
-    await user.click(await screen.findByRole('button', { name: 'Yes, customer approved' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('says that an expired quotation keeps the old price', async () => {

@@ -115,6 +115,8 @@ export interface Quotation {
   shopDesign: QuotationDesignLink | null
   /** Only in the answer to Update from design: old lines whose typed values could not be kept (task F.47). */
   notCarried?: string[] | null
+  /** The order made from it, when this person may see it (task G.3). */
+  orderId: number | null
   version: number
 }
 
@@ -207,6 +209,8 @@ export interface QuotationOptions {
   sellerStateCode: string | null
   /** The Design library's extra charges (task D.1): a % is of the items' taxable value. */
   extraCharges: { id: number; name: string; defaultAmount: number | null; defaultPercent: number | null; taxRateId: number; hsnCodeId: number | null }[]
+  /** Next step → who may do it (task G.3); see quotationNext.ts. */
+  doers: Partial<Record<'edit' | 'approve' | 'order', string>>
 }
 
 export interface QuotationListQuery {
@@ -302,7 +306,7 @@ export function noPriceWarning(q: Pick<Quotation, 'status' | 'lines' | 'canEdit'
   }
 }
 
-// Convert to order on a lead's quotation: the customer form gets the quotation's id, and sends the person back with the box open.
+// Customer said yes or Convert to order on a lead's quotation: the customer form gets the quotation's id, and sends the person back with the box open.
 export const convertLeadPath = (leadId: number, quotationId: number) => `/leads/${leadId}/convert?quotationId=${quotationId}`
 export const CONVERT_PARAM = 'convert'
 export const backToConvertPath = (quotationId: number) => `/quotations/${quotationId}?${CONVERT_PARAM}=1`

@@ -14,7 +14,7 @@ You bring in the business: every enquiry, every follow-up, every quotation and e
 | Every new enquiry | Add it as a lead with a next follow-up date, the same day | Leads → Add lead | Process 2 |
 | When the requirement is clear | Make the quotation and send the PDF on WhatsApp | Quotations | Process 4 |
 | On site | Measure the shop and design it in 3D with the customer | Site designs | Process 3 |
-| When the customer says yes | Customer approved → Convert to order | Quotation page | Process 4 |
+| When the customer says yes | **Customer said yes**: tap the delivery date, **Make order** | Quotation page | Process 4 |
 | Now and then | Look up a customer: their quotations, orders, invoices, money owed | Customers | Process 2 |
 
 ## Your dashboard
@@ -36,7 +36,7 @@ The app works on a phone. Sign in once with **Keep me signed in** (30 days on th
 | You can | You cannot |
 |---|---|
 | Add and edit your leads, follow-ups, customers, site designs, quotations and orders | See other salespeople's records |
-| Give up to **5%** discount without approval | Approve your own discount above 5% (ask the Owner: **Ask for approval**) |
+| Give up to **5%** discount without approval | Approve your own discount above 5% (use **Ask the Owner**) |
 | Print and send quotations | See cost prices or margins |
 | Look at job cards, the board, dispatch, invoices, receipts and outstanding for your orders | Make job cards, record payments, make invoices |
 | Add backdrops (customer pictures) to the design library | Change products, prices, materials, settings |

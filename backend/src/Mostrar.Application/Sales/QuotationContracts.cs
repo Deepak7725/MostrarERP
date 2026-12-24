@@ -102,6 +102,7 @@ public sealed record QuotationVersionDto(long Id, int VersionNumber, string Stat
 /// <summary>
 /// A quotation as its page and editor show it, with what the person may do next. <c>CanShare</c> (task 1.9): Send on
 /// WhatsApp / Email is offered for a Draft that can go out without approval, and for a Sent or Approved one whose link works.
+/// <c>OrderId</c>: the order made from it, when the person may see that order (task G.3).
 /// </summary>
 public sealed record QuotationDto(
     long Id,
@@ -145,7 +146,8 @@ public sealed record QuotationDto(
     bool CanShare,
     QuotationDesignLinkDto? ShopDesign,
     int Version,
-    IReadOnlyList<string>? NotCarried = null);
+    IReadOnlyList<string>? NotCarried = null,
+    long? OrderId = null);
 
 /// <summary>
 /// The shop design revision a quotation was made from (task D.7). <see cref="Changed"/>: the newest revision of that design
@@ -210,6 +212,7 @@ public sealed record QuotationActionRequest(string? Reason, int? Version);
 
 /// <summary>Everything the Quotations pages need for their drop-downs.</summary>
 /// <param name="CanAssign">False for people who see only their own quotations: theirs are always theirs.</param>
+/// <param name="Doers">Next step → who may do it, for "Waiting for the Owner" (task G.3). No entry: the module is off.</param>
 /// <param name="MaxDiscountPercent">The person's own limit (null = no limit); above it a quotation needs approval.</param>
 public sealed record QuotationOptionsDto(
     IReadOnlyList<OptionDto> People,
@@ -223,7 +226,8 @@ public sealed record QuotationOptionsDto(
     int ValidityDays,
     string? DefaultTerms,
     string? SellerStateCode,
-    IReadOnlyList<ExtraChargeOptionDto> ExtraCharges);
+    IReadOnlyList<ExtraChargeOptionDto> ExtraCharges,
+    IReadOnlyDictionary<string, string> Doers);
 
 /// <summary>A charge from the Design library list (task D.1): a % is of the items' taxable value, worked out by the editor.</summary>
 public sealed record ExtraChargeOptionDto(long Id, string Name, decimal? DefaultAmount, decimal? DefaultPercent, long TaxRateId, long? HsnCodeId);

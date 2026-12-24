@@ -150,7 +150,8 @@ public static class DependencyInjection
         services.AddScoped<Application.Website.IWebsiteEnquiryService, Website.WebsiteEnquiryService>();
 
         // Quotations (task 1.8): service, attachments/activity, top-bar search, "in use" checks, and the hourly expiry.
-        services.AddScoped<Application.Sales.IQuotationService, Sales.QuotationService>();
+        services.AddScoped<Sales.QuotationService>(); // the order service records the customer's yes with it (task G.3)
+        services.AddScoped<Application.Sales.IQuotationService>(p => p.GetRequiredService<Sales.QuotationService>());
         services.AddScoped<Application.Sales.IQuotationDocuments, Sales.QuotationDocuments>();
         services.AddScoped<Application.Records.IRecordType, Sales.QuotationRecordType>();
         // Sales orders (task 2.2): service, attachments/activity and top-bar search.

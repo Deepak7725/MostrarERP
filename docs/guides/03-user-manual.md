@@ -4,7 +4,7 @@
 |---|---|
 | Who this is for | Mostrar's staff: Owner, Salesperson, Accounts |
 | Version | Grows with every build task. Each finished task adds its screens here. |
-| Last updated | 24 Dec 2026 (task F.51) |
+| Last updated | 24 Dec 2026 (task G.3) |
 
 > **What works today:** every module in this manual, chapters 1 to 34. For the move from the Excel sheets (sign-off checklist, training sheets per role, switch-over day) see the [Go-live pack](04-go-live.md).
 
@@ -773,7 +773,7 @@ Open the lead and click **Convert to customer**.
    - When you type a valid **GSTIN**, the **state is read from it** and the PAN is filled from it too. A wrong GSTIN (a mistyped character) is refused.
    - **Payment terms** are the days after the invoice date that payment is due. A new customer starts at **30**; type **0** for payment on delivery.
 3. The **first contact** is the person from the lead. The **first showroom** is ticked by default, with the lead's business name; leave its address blank to use the billing address, or type the shop's own.
-4. Click **Convert to customer**. The customer gets a code (CU/0001, CU/0002…), the lead becomes **Won**, and the customer opens. The lead's **shop designs** and **quotations** now belong to the customer too (they still show the lead in their history), so an approved quotation can go straight to **Convert to order**. If you came here from a quotation's **Convert to order**, you go straight back to it, with the order box open.
+4. Click **Convert to customer**. The customer gets a code (CU/0001, CU/0002…), the lead becomes **Won**, and the customer opens. The lead's **shop designs** and **quotations** now belong to the customer too (they still show the lead in their history), so an approved quotation can go straight to **Convert to order**. If you came here from a quotation's **Customer said yes**, you go straight back to it, with the order box open.
 
 **Already a customer?** If the mobile number or the GSTIN belongs to a customer you already have, the app asks before saving:
 
@@ -930,25 +930,28 @@ Click **New quotation** on the list, or **New quotation** on the **Quotations** 
 
 ![A quotation](images/quotations-4-page.jpg)
 
-- At the top: the number and version, the status, and the buttons for what can be done next. The lines and totals are shown as they will print. **Summary** on the right shows who it is for, the contact, showroom, place of supply, dates and salesperson. **Versions** lists the other versions; click one to open it.
+- **The line under the number always says what happens next**, as on an order (chapter 19): **Next:** what you can do now, with the dark button for it · **Waiting for** somebody else · **All done**, with a button to the order or the newer version.
+- At the top: the number and version, the status, and buttons for everything else you can do now. The lines and totals are shown as they will print. **Summary** on the right shows who it is for, the contact, showroom, place of supply, dates and salesperson. **Versions** lists the other versions; click one to open it.
 - **Activity** records every step by itself (sent, approved, revised, expired…); **Attachments** keeps photos or PDFs.
 - While it is a **Draft**: **Edit** changes it, **Delete** removes a Draft that was never sent (version 1 only; the number is not used again).
 
 ### Sending, discount approval and the customer's answer
 
 - **Send on WhatsApp** or **Email** sends it (see **Sending to the customer** below) and marks it **Sent**. **Mark as sent** is for a quotation you handed over another way, for example printed. Either way, if it is for a lead, the lead moves to **Quoted**.
-- **A discount above your limit** (Salesperson: 5%, set per role in Settings → Roles): the button says **Ask for approval** instead, and the quotation becomes **Pending approval**. It is locked and cannot be sent. **Tell the Owner on WhatsApp** opens WhatsApp with the discount, the total and the link ready; choose the Owner and press send. The app itself sends the Owner no alert.
+- **A discount above your limit** (Salesperson: 5%, set per role in Settings → Roles): the button is **Ask the Owner** instead, and the quotation becomes **Pending approval**. It is locked and cannot be sent. **Tell the Owner on WhatsApp** opens WhatsApp with the discount, the total and the link ready; choose the Owner and press send. The app itself sends the Owner no alert.
 - **The Owner** opens it (from **Waiting for approval**) and clicks **Approve discount**, or **Turn down** with a short reason. Either way it goes back to **Draft**: after approval the salesperson sends it; after a turn-down the reason shows at the top, the salesperson changes the discount and asks again. A discount the Owner approved stays approved on that quotation (and its next versions). It is asked again only when a discount above your limit is added or raised, or covers more pieces.
 
 ![Waiting for approval](images/quotations-5-approval.jpg)
 
-- On a **Sent** quotation, record the answer: **Customer approved**, or **Customer rejected** with the reason. **Customer approved** first asks **Did the customer approve?** and shows the total, because it cannot be undone (only a new version can change it). Then the **Convert to order** box opens by itself. When the quotation came from a shop design, that design revision counts as approved too and its Activity says so.
-- **A line without a price** (₹0.00) shows an amber note on the quotation, and again before you send it, record the approval or make the order. It does not stop you: some items are free on purpose.
+- **Customer said yes** closes the sale in one box: check the total, tap the delivery date, check **We fit it at the shop**, and **Make order** (chapter 19, *Make an order from a quotation*). It is there on a **Sent** quotation, on one that was sent and has expired, and on a **Draft** within your discount limit, for a customer who says yes on the spot. A Draft is then also recorded as sent. When the quotation came from a shop design, that design revision counts as approved too and its Activity says so.
+- **Customer rejected** records a no, with the reason.
+- Someone who may change quotations but not make orders sees **Customer approved** instead. It asks **Did the customer approve?**, and the quotation waits as **Approved** until somebody who may makes the order with **Convert to order**.
+- **A line without a price** (₹0.00) shows an amber note on the quotation, and again before you send it or make the order. It does not stop you: some items are free on purpose.
 
-![Did the customer approve?](images/quotations-8-customer-approved.jpg)
+![Customer said yes](images/quotations-18-said-yes.jpg)
 
 - **Revise** (on a Sent, Approved, Rejected or Expired quotation, and on a Converted one after its order is cancelled) makes the next version as a new **Draft**, dated today, with the same lines. The old version becomes **Revised** and can no longer change.
-- **Expired**: a Draft, Pending approval or Sent quotation becomes Expired by itself after its **Valid till** date. If it was sent and the customer still says yes, **Customer approved** keeps the old price: the box says that the quotation expired, and Activity records it. To quote a new price, use **Revise**.
+- **Expired**: a Draft, Pending approval or Sent quotation becomes Expired by itself after its **Valid till** date. If it was sent and the customer still says yes, **Customer said yes** keeps the old price: the box says that the quotation expired, and Activity records it. To quote a new price, use **Revise**.
 
 On a phone each line becomes a card and the page stacks:
 
@@ -963,7 +966,7 @@ On a phone each line becomes a card and the page stacks:
 
 - **Send on WhatsApp** opens a small box with the customer's mobile number (the main contact of a customer, the mobile of a lead) and the message from **Settings → Templates**, already filled in with the customer's name, the number, the amount, the valid-till date and the **link to the PDF**. Change the number or the words if needed, then click **Open WhatsApp**: WhatsApp opens (the app on a phone, WhatsApp Web on a computer) with the message ready; press send there. For a number outside India, type it with its country code.
 - **Email** opens the same box with the email address, subject and message. **Open email** opens your own mail app (Outlook, Gmail…) with everything filled in; press send there. The address may be left blank and chosen in the mail app. The app cannot see whether you really pressed send, so the quotation is marked sent when you click **Open email**.
-- Sending a **Draft** marks it **Sent**. If its discount needs the Owner's approval, the buttons are not shown; use **Ask for approval** first. A Sent or Approved quotation can be sent again (for example to another contact); nothing changes.
+- Sending a **Draft** marks it **Sent**. If its discount needs the Owner's approval, the buttons are not shown; use **Ask the Owner** first. A Sent or Approved quotation can be sent again (for example to another contact); nothing changes.
 
 ![The Send box](images/quotations-7-send.jpg)
 
@@ -2059,17 +2062,21 @@ Make the quotation from the design (**Make quotation**), then use the quotation'
 
 ## 19. Orders
 
-An order is a confirmed sale. It is made from an **Approved** quotation, so there is no "New order" button on the Orders screen.
+An order is a confirmed sale. It is made from a quotation, so there is no "New order" button on the Orders screen.
 
 ### Make an order from a quotation
 
-1. Open a quotation the customer has approved (status **Approved**: use **Customer approved** on a sent quotation).
-2. Choose **Convert to order**.
-3. Enter the **promised delivery date**, tick **Installation required** if it applies, and add a note if you like. Choose **Make order**.
+1. Open the quotation and choose **Customer said yes**.
+2. Check the customer and the **total**.
+3. **Promised delivery date**: tap **15**, **30**, **45** or **60 days**, or pick any day in the calendar. It starts at 30 days.
+4. **We fit it at the shop (installation)** is ticked by itself when the quotation has an installation or fitting charge. Change it if that is wrong.
+5. Add a note if you like, and choose **Make order**.
 
-![Convert to order](images/orders-2-convert.jpg)
+![Customer said yes](images/orders-2-convert.jpg)
 
-The lines and totals are copied from the quotation and do not change afterwards. The order gets the next number (SO/0001…), the quotation becomes **Converted**, and you land on the order's page. A quotation made for a lead can be converted only after the lead has been turned into a customer: on such a quotation the **Convert to order** box says so and its button is **Add customer details**, which opens the lead's conversion page (chapter 14). Save it and you come **straight back to the quotation with the order box open**: choose the date and **Make order**.
+One save records the quotation as sent and approved and makes the order. If something is wrong (the valid-till date has passed, the discount is above your limit), nothing is saved and the box says why. If a colleague made the order a moment before you, that order opens and a message says **was already made**: check its date and installation. There is never a second order. A quotation that is **Approved** already shows **Convert to order**, with the same box.
+
+The lines and totals are copied from the quotation and do not change afterwards. The order gets the next number (SO/0001…), the quotation becomes **Converted**, and you land on the order's page. A quotation made for a lead can become an order only after the lead has been turned into a customer: on such a quotation the box says so and its button is **Add customer details**, which opens the lead's conversion page (chapter 14). Save it and you come **straight back to the quotation with the order box open**: choose the date and **Make order**.
 
 ### The orders list
 

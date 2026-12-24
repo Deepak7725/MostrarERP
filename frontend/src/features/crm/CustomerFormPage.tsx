@@ -40,7 +40,7 @@ export function CustomerFormPage() {
 }
 
 /** Convert a lead (/leads/:id/convert): the same form, filled in from the lead (decided 25 Nov 2026).
- * Opened from a quotation's Convert to order box (?quotationId=3), it goes back there. */
+ * Opened from a quotation's Customer said yes box (?quotationId=3), it goes back there. */
 export function ConvertLeadPage() {
   const navigate = useNavigate()
   const quotationId = returnQuotationId(useSearchParams()[0])

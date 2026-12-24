@@ -11,6 +11,7 @@ using Mostrar.Application.Settings;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Masters;
+using Mostrar.Domain.Sales;
 using Mostrar.Infrastructure.Persistence;
 using Mostrar.Infrastructure.Settings;
 using Mostrar.Tests.Integration.Auth;
@@ -40,10 +41,6 @@ public class SalesOrdersTests(DatabasesFixture databases)
         var customer = await CustomerAsync(owner, "Ruby Jewels");
         var quotation = await QuotationAsync(owner, s, customer.Id, approve: false);
 
-        // Only an Approved quotation converts.
-        var early = await owner.PostAsJsonAsync(Uri($"/api/orders/from-quotation/{quotation.Id}"), new ConvertToOrderRequest(Today.AddDays(30), false, null, quotation.Version));
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, early.StatusCode);
-
         quotation = await ApproveAsync(owner, quotation);
         var past = await owner.PostAsJsonAsync(Uri($"/api/orders/from-quotation/{quotation.Id}"), new ConvertToOrderRequest(Today.AddDays(-1), false, null, quotation.Version));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, past.StatusCode);
@@ -70,9 +67,9 @@ public class SalesOrdersTests(DatabasesFixture databases)
         var converted = await GetQuotationAsync(owner, quotation.Id);
         Assert.Equal("Converted", converted.Status);
 
-        // One order per quotation: a second try is refused.
-        var again = await owner.PostAsJsonAsync(Uri($"/api/orders/from-quotation/{quotation.Id}"), new ConvertToOrderRequest(Today.AddDays(30), false, null, converted.Version));
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, again.StatusCode);
+        // One order per quotation: a second try gives the same one back, unchanged (task G.3).
+        var again = await SendAsync<SalesOrderDto>(owner, HttpMethod.Post, $"/api/orders/from-quotation/{quotation.Id}", new ConvertToOrderRequest(Today.AddDays(40), false, null, quotation.Version));
+        Assert.Equal((order.Id, order.PromisedDate, order.Version), (again.Id, again.PromisedDate, again.Version));
 
         // The order's Activity timeline starts with where it came from.
         var timeline = (await owner.GetFromJsonAsync<ActivityPageDto>(Uri($"/api/records/sales-order/{order.Id}/activity")))!;
@@ -130,12 +127,120 @@ public class SalesOrdersTests(DatabasesFixture databases)
 
     // ---- helpers ----
 
+    /// <summary>Task G.3 "Done when": a salesperson closes a sale in one save; above the limit or without the right it is refused and nothing changes; two at once make one order.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Customer_said_yes_records_sent_approved_and_the_order_in_one_save(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        var customer = await CustomerAsync(sales, "Yes Jewellers");
+        Task<HttpResponseMessage> Yes(HttpClient client, QuotationDto q, int days = 30) =>
+            client.PostAsJsonAsync(Uri($"/api/orders/from-quotation/{q.Id}"), new ConvertToOrderRequest(Today.AddDays(days), true, null, q.Version));
+        async Task<SalesOrderDto> Made(HttpResponseMessage answer)
+        {
+            Assert.True(answer.StatusCode == HttpStatusCode.OK, await answer.Content.ReadAsStringAsync());
+            return (await answer.Content.ReadFromJsonAsync<SalesOrderDto>())!;
+        }
+
+        async Task<int> Orders() => (await owner.GetFromJsonAsync<PagedResult<SalesOrderListItemDto>>(Uri("/api/orders")))!.Total;
+
+        // From a Draft, two taps at once: one order, and every step is on the quotation's Activity.
+        var draft = await QuotationAsync(sales, s, customer.Id, approve: false);
+        var both = await Task.WhenAll(Yes(sales, draft), Yes(owner, draft));
+        var order = await Made(both[0]);
+        Assert.Equal((order.Id, "Confirmed", true), ((await Made(both[1])).Id, order.Status, order.InstallationRequired));
+        Assert.Equal(1, await Orders());
+        var after = await GetQuotationAsync(sales, draft.Id);
+        Assert.Equal(("Converted", order.Id), (after.Status, after.OrderId));
+        var steps = (await owner.GetFromJsonAsync<ActivityPageDto>(Uri($"/api/records/quotation/{draft.Id}/activity")))!.Items.Select(a => a.Text).ToList();
+        foreach (var step in (string[])["Draft → Sent", "Sent → Approved (customer approved)", $"Approved → Converted to order (order {order.Number} made)"])
+        {
+            Assert.Contains(step, steps);
+        }
+
+        // From Sent, and from sent-then-expired: the old price is kept.
+        var sent = await QuotationAsync(sales, s, customer.Id, approve: false);
+        sent = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{sent.Id}/send", new QuotationActionRequest(null, sent.Version));
+        Assert.Equal(sent.Totals.GrandTotal, (await Made(await Yes(sales, sent))).Totals.GrandTotal);
+        var expired = await QuotationAsync(sales, s, customer.Id, approve: false);
+        expired = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{expired.Id}/send", new QuotationActionRequest(null, expired.Version));
+        var never = await QuotationAsync(sales, s, customer.Id, approve: false);
+        await using (var db = await databases.CreateContextAsync(provider, new TestUser(s.Company.Owner.Id, s.Company.CompanyId)))
+        {
+            await db.Quotations.Where(q => q.Id == expired.Id || q.Id == never.Id).ExecuteUpdateAsync(u => u.SetProperty(q => q.Status, QuotationStatus.Expired));
+        }
+
+        await Made(await Yes(sales, expired));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Yes(sales, never)).StatusCode);
+        Assert.Equal(3, await Orders());
+
+        // Above the salesperson's 5%: refused with the reason, and the Draft is as it was. The Owner may.
+        var high = await QuotationAsync(sales, s, customer.Id, approve: false, discount: 10m);
+        using (var refused = await Yes(sales, high))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+            Assert.Contains("above your limit", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        // A date in the past stops the whole save too, also the sent and approved steps.
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Yes(owner, high, days: -1)).StatusCode);
+        Assert.Equal(("Draft", high.Version), ((await GetQuotationAsync(sales, high.Id)).Status, (await GetQuotationAsync(sales, high.Id)).Version));
+        await Made(await Yes(owner, high));
+
+        // Orders Create is not enough: recording the yes needs Quotations Edit. An Approved quotation can still become an order.
+        var approved = await QuotationAsync(sales, s, customer.Id, approve: true);
+        var waiting = await QuotationAsync(owner, s, customer.Id, approve: false);
+        await using (var db = await databases.CreateContextAsync(provider, new TestUser(s.Company.Owner.Id, s.Company.CompanyId)))
+        {
+            var role = await db.Roles.SingleAsync(r => r.Name == Role.Salesperson);
+            (await db.RolePermissions.SingleAsync(p => p.RoleId == role.Id && p.ScreenKey == Application.Permissions.Quotations)).Change(PermissionActions.View, DataScope.All);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await Yes(sales, waiting)).StatusCode);
+        Assert.Equal("Draft", (await GetQuotationAsync(owner, waiting.Id)).Status);
+        await Made(await Yes(sales, approved));
+
+        // Its order was cancelled: nothing is handed back, and the way on is said.
+        await SendAsync<SalesOrderDto>(owner, HttpMethod.Post, $"/api/orders/{order.Id}/cancel", new SalesOrderActionRequest("Changed plan", order.Version));
+        using var gone = await Yes(owner, draft);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, gone.StatusCode);
+        Assert.Contains("Use Revise", await gone.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Task G.3: a quotation on a lead needs the customer first; then the same box makes the order.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Customer_said_yes_on_a_lead_needs_the_customer_first(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        var source = (await sales.GetFromJsonAsync<LeadOptionsDto>(Uri("/api/leads/options")))!.Sources[0].Id;
+        var lead = await SendAsync<LeadDto>(sales, HttpMethod.Post, "/api/leads", new SaveLeadRequest(source, "Lead Jewels", "Mr Raju", "9847012377", null, "Coimbatore", "33", null, null, Today.AddDays(1), null));
+        var q = await QuotationAsync(sales, s, null, approve: false, leadId: lead.Id);
+        using (var early = await sales.PostAsJsonAsync(Uri($"/api/orders/from-quotation/{q.Id}"), new ConvertToOrderRequest(Today.AddDays(30), false, null, q.Version)))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, early.StatusCode);
+            Assert.Contains("customer first", await early.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        Assert.Equal("Draft", (await GetQuotationAsync(sales, q.Id)).Status);
+        var customer = await CustomerAsync(sales, "Lead Jewels");
+        lead = (await sales.GetFromJsonAsync<LeadDto>(Uri($"/api/leads/{lead.Id}")))!;
+        await SendAsync<ConvertLeadResultDto>(sales, HttpMethod.Post, $"/api/leads/{lead.Id}/convert", new ConvertLeadRequest(customer.Id, null, lead.Version));
+        q = await GetQuotationAsync(sales, q.Id);
+        var order = await SendAsync<SalesOrderDto>(sales, HttpMethod.Post, $"/api/orders/from-quotation/{q.Id}", new ConvertToOrderRequest(Today.AddDays(30), false, null, q.Version));
+        Assert.Equal((customer.Id, q.Number), (order.CustomerId, order.QuotationNumber));
+    }
+
     private sealed record Setup(TestCompany Company, long Nos, long Gst, long Velvet, long Navy);
 
-    private static async Task<QuotationDto> QuotationAsync(HttpClient client, Setup s, long customerId, bool approve)
+    private static async Task<QuotationDto> QuotationAsync(HttpClient client, Setup s, long? customerId, bool approve, decimal discount = 0m, long? leadId = null)
     {
-        var request = new SaveQuotationRequest(customerId, null, null, Today.AddDays(15), "32", null, "Terms", null,
-            [new SaveQuotationLineRequest(null, "Counter set", s.Velvet, s.Navy, 1, s.Nos, 10000m, 0m, s.Gst, null, LengthMm: 2000, WidthMm: 500, HeightMm: 100)],
+        var request = new SaveQuotationRequest(customerId, leadId, null, Today.AddDays(15), "32", null, "Terms", null,
+            [new SaveQuotationLineRequest(null, "Counter set", s.Velvet, s.Navy, 1, s.Nos, 10000m, discount, s.Gst, null, LengthMm: 2000, WidthMm: 500, HeightMm: 100)],
             [new SaveQuotationChargeRequest("Transport", 1000m, s.Gst)], null);
         var created = await SendAsync<QuotationDto>(client, HttpMethod.Post, "/api/quotations", request);
         return approve ? await ApproveAsync(client, created) : created;

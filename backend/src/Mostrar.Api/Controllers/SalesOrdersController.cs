@@ -50,7 +50,7 @@ public sealed class SalesOrdersController(ISalesOrderService orders) : Controlle
     [HasPermission(Permissions.Orders, PermissionActions.View)]
     public Task<SalesOrderDto> Get(long id, CancellationToken cancellationToken) => orders.GetAsync(id, cancellationToken);
 
-    /// <summary>Convert to order: makes the order from an Approved quotation and marks the quotation Converted.</summary>
+    /// <summary>Customer said yes (task G.3) or Convert to order: makes the order, or returns the one already made. The service also checks Quotations Edit when the yes is still to be recorded.</summary>
     [HttpPost("from-quotation/{quotationId:long}")]
     [HasPermission(Permissions.Orders, PermissionActions.Create)]
     public async Task<SalesOrderDto> Convert(long quotationId, ConvertToOrderRequest request, [FromServices] IValidator<ConvertToOrderRequest> validator, CancellationToken cancellationToken)

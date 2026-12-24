@@ -31,10 +31,11 @@ namespace Mostrar.Infrastructure.Sales;
 
 /// <summary>
 /// Sales orders (task 2.2, spec §6). Rules decided 28 Nov 2026: see <see cref="SalesOrder"/>. An order is made from an
-/// Approved quotation in one transaction (number, copied lines, quotation → Converted).
+/// quotation in one transaction (number, copied lines, quotation → Converted; since task G.3 also its sent and approved steps).
 /// </summary>
 internal sealed class SalesOrderService(
     AppDbContext db,
+    QuotationService quotations,
     ICurrentPermissions permissions,
     INumberingService numbering,
     IActivityRecorder activity,
@@ -198,17 +199,27 @@ internal sealed class SalesOrderService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        // The quotation is read after the lock: of two people at once, the second finds the first one's order (task G.3).
+        await using var tx = await MoneyLock.BeginAsync(db, db.Quotations.Where(q => q.Id == quotationId)
+            .Select(q => q.CustomerId ?? db.Leads.Where(l => l.Id == q.LeadId).Select(l => l.CustomerId).FirstOrDefault() ?? 0L), cancellationToken).ConfigureAwait(false);
         var quotation = await db.Quotations.WithinScope(me, Permissions.Quotations).SingleOrDefaultAsync(q => q.Id == quotationId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That quotation was not found.");
-        Concurrency.Expect(db, quotation, request.Version);
-        if (quotation.Status != QuotationStatus.Approved)
+        if (quotation.Status == QuotationStatus.Converted)
         {
-            throw new BusinessRuleException("Only an Approved quotation can be converted to an order.");
+            var made = await db.SalesOrders.Where(o => o.QuotationId == quotationId && o.Status != SalesOrderStatus.Cancelled).Select(o => (long?)o.Id)
+                .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+                ?? throw new BusinessRuleException("The order made from this quotation was cancelled. Use Revise to make a new version.");
+            return await GetAsync(made, cancellationToken).ConfigureAwait(false);
         }
 
+        Concurrency.Expect(db, quotation, request.Version);
         var customerId = quotation.CustomerId
             ?? await db.Leads.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).Where(l => l.Id == quotation.LeadId).Select(l => l.CustomerId).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new BusinessRuleException("Turn the lead into a customer first, then convert its quotation to an order.");
+        if (quotation.Status != QuotationStatus.Approved)
+        {
+            await quotations.CustomerSaidYesAsync(me, quotation, cancellationToken).ConfigureAwait(false);
+        }
 
         var advancePercent = await db.WorkflowSettings.AsNoTracking().Select(w => (decimal?)w.AdvancePercent).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false) ?? 0m;
         var lines = await db.QuotationLines.AsNoTracking().Where(l => l.QuotationId == quotation.Id).OrderBy(l => l.SortOrder).ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -216,19 +227,16 @@ internal sealed class SalesOrderService(
         var quotationNames = await QuotationStatusNamesAsync(cancellationToken).ConfigureAwait(false);
         var order = DomainRules.Apply(() => new SalesOrder(quotation, customerId, Today(), request.PromisedDate, request.InstallationRequired, request.Notes, advancePercent));
 
-        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
-        {
-            db.SalesOrders.Add(order);
-            order.SetNumber(await numbering.NextAsync(DocumentType.SalesOrder, quotation.BranchId, cancellationToken).ConfigureAwait(false));
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            db.SalesOrderLines.AddRange(lines.Select(l => new SalesOrderLine(order.Id, l)));
-            var from = quotation.Status;
-            DomainRules.Apply(quotation.MarkConverted);
-            activity.Add(Quotation.RecordKey, quotation.Id, ActivityKind.StatusChange, $"{quotationNames[from.ToString()]} → {quotationNames[quotation.Status.ToString()]} (order {order.Number} made)");
-            activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Made from quotation {quotation.Number} v{quotation.VersionNumber}. Status: {names[order.Status.ToString()]}.");
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
-        }
+        db.SalesOrders.Add(order);
+        order.SetNumber(await numbering.NextAsync(DocumentType.SalesOrder, quotation.BranchId, cancellationToken).ConfigureAwait(false));
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        db.SalesOrderLines.AddRange(lines.Select(l => new SalesOrderLine(order.Id, l)));
+        var from = quotation.Status;
+        DomainRules.Apply(quotation.MarkConverted);
+        activity.Add(Quotation.RecordKey, quotation.Id, ActivityKind.StatusChange, $"{quotationNames[from.ToString()]} → {quotationNames[quotation.Status.ToString()]} (order {order.Number} made)");
+        activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Made from quotation {quotation.Number} v{quotation.VersionNumber}. Status: {names[order.Status.ToString()]}.");
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         return await GetAsync(order.Id, cancellationToken).ConfigureAwait(false);
     }

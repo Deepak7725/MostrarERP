@@ -161,7 +161,7 @@ public sealed record SalesOrderDto(
     SalesOrderProgressDto Progress = null!);
 
 /// <summary>
-/// Convert to order. <see cref="Version"/> is the quotation's, so a quotation changed meanwhile is not converted blind.
+/// Customer said yes, or Convert to order. <see cref="Version"/> is the quotation's, so a quotation changed meanwhile is not converted blind.
 /// </summary>
 public sealed record ConvertToOrderRequest(DateOnly PromisedDate, bool InstallationRequired, string? Notes, int? Version);
 
@@ -188,8 +188,10 @@ public interface ISalesOrderService
     Task<SalesOrderDto> GetAsync(long id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Makes an order from an Approved quotation (a lead's quotation needs the lead to be a customer by now): copies the lines,
-    /// gives the number, works out the advance and marks the quotation Converted, all in one transaction.
+    /// Makes an order from a quotation (a lead's quotation needs the lead to be a customer by now): copies the lines, gives the
+    /// number, works out the advance and marks the quotation Converted, all in one transaction. One that is not Approved yet (Draft,
+    /// Sent, or sent and expired) is recorded as sent and approved in the same save (task G.3; needs Quotations Edit). A repeat
+    /// returns the order already made.
     /// </summary>
     Task<SalesOrderDto> ConvertAsync(long quotationId, ConvertToOrderRequest request, CancellationToken cancellationToken);
 
