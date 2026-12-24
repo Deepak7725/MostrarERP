@@ -77,7 +77,7 @@ Tick each line when it works with your real data. Write any problem in *Notes*; 
 
 | Check | Who | Notes |
 |---|---|---|
-| ☐ A delivery challan prints; the order moves Dispatched → Installed → Closed (ch. 32) | Owner | |
+| ☐ A delivery challan prints; the order moves Dispatched → Installed (**Fitted**, with a photo) → Closed (ch. 32) | Owner | |
 | ☐ Three reports you check today match your own figures (ch. 33) | Owner | |
 | ☐ A salesperson sees only their own leads, quotations and reports | Owner | |
 | ☐ **System → Info** says **All files right** for the screens and the API, and shows no *Not the same release* | Our team | |

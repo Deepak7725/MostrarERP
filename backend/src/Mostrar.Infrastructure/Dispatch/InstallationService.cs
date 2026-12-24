@@ -16,6 +16,7 @@ using Mostrar.Domain.Identity;
 using Mostrar.Domain.Records;
 using Mostrar.Domain.Sales;
 using Mostrar.Domain.Workflow;
+using Mostrar.Infrastructure.Identity;
 using Mostrar.Infrastructure.Persistence;
 using Mostrar.Infrastructure.Sales;
 using Mostrar.Infrastructure.Settings;
@@ -224,11 +225,14 @@ internal sealed class InstallationService(
 
         var planned = i.Status == InstallationStatus.Planned;
         var edit = me.Can(Permissions.Dispatch, PermissionActions.Edit) && planned;
+        var doers = !planned || edit ? null
+            : await StepDoers.NamesAsync(db, me, new Dictionary<string, (string, PermissionActions)> { ["fitted"] = (Permissions.Dispatch, PermissionActions.Edit) }, cancellationToken).ConfigureAwait(false);
         return new InstallationDto(i.Id, i.SalesOrderId, orderNumber, i.CustomerId, customer.BusinessName, showroom?.Name,
             address.Length == 0 ? null : address, person, i.PlannedDate, i.DoneOn, i.DoneBy, i.Notes, i.SignOffName, i.Status.ToString(),
             CanEdit: edit,
             CanMarkDone: edit,
             CanDelete: me.Can(Permissions.Dispatch, PermissionActions.Delete) && planned,
+            WaitingFor: doers?.GetValueOrDefault("fitted"),
             i.Version);
     }
 

@@ -10,6 +10,7 @@ using Mostrar.Application.Dispatch;
 using Mostrar.Application.Inventory;
 using Mostrar.Application.Paging;
 using Mostrar.Application.Production;
+using Mostrar.Application.Records;
 using Mostrar.Application.Reports;
 using Mostrar.Application.Sales;
 using Mostrar.Domain.Common;
@@ -529,6 +530,55 @@ public class DispatchTests(DatabasesFixture databases)
         Assert.Equal("Dispatched", order.Status);
         order = await SendAsync<SalesOrderDto>(owner, HttpMethod.Put, $"/api/orders/{wrong.Id}", Same(order) with { InstallationRequired = false });
         Assert.Equal("Closed", order.Status);
+    }
+
+    /// <summary>
+    /// Task G.5: the Fitted box on a dispatched order (visit, photo, done), with no Delivered. Stopped after the photo it leaves a
+    /// planned visit that can be finished; someone who may only look reads who it waits for.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task A_dispatched_order_is_fitted_from_one_box_and_can_be_finished_later(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var accounts = await SignInAsync(api, s.Company.Accounts);
+        var (order, a, b) = await TwoJobsAsync(owner, s, installation: true);
+        foreach (var card in new[] { a, b })
+        {
+            await PackAsync(owner, card);
+            await DispatchAsync(owner, order.Id, card.Id);
+        }
+
+        // Signed by starts with the site's own contact, else the customer's main one.
+        async Task<string?> SiteContactAsync() => (await owner.GetFromJsonAsync<DispatchOptionsDto>(Uri($"/api/challans/order/{order.Id}")))!.SiteContactName;
+        Assert.Equal("Mr Ravi Kumar", await SiteContactAsync());
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            var showroom = await db.CustomerShowrooms.IgnoreQueryFilters().Where(x => x.CustomerId == order.CustomerId).Select(x => x.Id).SingleAsync();
+            await db.CustomerShowrooms.IgnoreQueryFilters().Where(x => x.Id == showroom).ExecuteUpdateAsync(x => x.SetProperty(r => r.ContactName, "Ms Latha"));
+            await db.SalesOrders.IgnoreQueryFilters().Where(o => o.Id == order.Id).ExecuteUpdateAsync(x => x.SetProperty(o => o.ShowroomId, showroom));
+        }
+
+        Assert.Equal("Ms Latha", await SiteContactAsync());
+
+        // Stopped after the photo.
+        var visit = await SendAsync<InstallationDto>(owner, HttpMethod.Post, "/api/installations", new SaveInstallationRequest(order.Id, Today, null, null, null));
+        await UploadAsync(owner, visit.Id);
+        order = (await owner.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{order.Id}")))!;
+        Assert.Equal(("Dispatched", visit.Id, false), (order.Status, order.Progress.InstallationId, order.Progress.InstallationDone));
+        var photos = (await owner.GetFromJsonAsync<AttachmentListDto>(Uri($"/api/records/installation/{visit.Id}/attachments")))!;
+        Assert.Single(photos.Items);
+        Assert.Equal((true, null), (visit.CanMarkDone, visit.WaitingFor));
+        var seen = (await accounts.GetFromJsonAsync<InstallationDto>(Uri($"/api/installations/{visit.Id}")))!;
+        Assert.False(seen.CanMarkDone);
+        Assert.Equal("the Owner", seen.WaitingFor);
+
+        // Finished later, with the version the visit was made with: a photo does not change it.
+        visit = await SendAsync<InstallationDto>(owner, HttpMethod.Post, $"/api/installations/{visit.Id}/done", new InstallationDoneRequest(Today, "Murugan", "Ms Latha", null, visit.Version));
+        Assert.Equal("Done", visit.Status);
+        Assert.Equal("Installed", await OrderStatusAsync(owner, order.Id));
+        Assert.Null((await accounts.GetFromJsonAsync<InstallationDto>(Uri($"/api/installations/{visit.Id}")))!.WaitingFor);
     }
 
     /// <summary>Task G.1: unticking and planning the visit at the same moment: exactly one of them, never a visit on an order without installation.</summary>

@@ -2,11 +2,14 @@ import type { NextStepState } from '../../shared/ui'
 import { formatINR } from '../../shared/lib/format'
 import type { Order } from './ordersApi'
 
-/** Same keys as SalesOrderService.Steps on the server; `start` (jobCard and job in one tap, task G.2) is known only here. */
-export type OrderStep = 'resume' | 'receive' | 'start' | 'jobCard' | 'job' | 'openChallan' | 'challan' | 'invoice' | 'planVisit' | 'openVisit' | 'refund'
+/**
+ * Same keys as SalesOrderService.Steps on the server. Known only here: `start` (jobCard and job in one tap, task G.2) and `fit`
+ * (planVisit and openVisit in one box, task G.5).
+ */
+export type OrderStep = 'resume' | 'receive' | 'start' | 'jobCard' | 'job' | 'openChallan' | 'challan' | 'invoice' | 'fit' | 'planVisit' | 'openVisit' | 'refund'
 
 /** Fixed order of the buttons beside the main one, so they never swap places. */
-const STEPS: OrderStep[] = ['resume', 'receive', 'jobCard', 'job', 'openChallan', 'challan', 'invoice', 'planVisit', 'openVisit', 'refund']
+const STEPS: OrderStep[] = ['resume', 'receive', 'jobCard', 'job', 'openChallan', 'challan', 'invoice', 'fit', 'planVisit', 'openVisit', 'refund']
 
 type AdvanceMoney = Pick<Order, 'advanceRequired' | 'advanceReceived' | 'leftToReceive'>
 type OrderFacts = Pick<Order, 'status' | 'installationRequired' | 'progress'> & AdvanceMoney
@@ -47,7 +50,8 @@ function stepText(step: OrderStep, o: OrderFacts): string {
     case 'openChallan': return 'send the goods; the challan is made'
     case 'invoice': return 'make the invoice'
     case 'planVisit': return 'plan the installation'
-    case 'openVisit': return 'fit it and mark the installation done'
+    case 'fit': return 'fit it at the shop, then add a photo and who signed'
+    case 'openVisit': return 'fit it at the shop'
     case 'refund': return `give back ${formatINR(o.progress.refundDue)} to the customer and mark it refunded`
   }
 }
@@ -64,9 +68,10 @@ export function orderNext(o: OrderFacts, can: Record<OrderStep, boolean>, doers:
   const tooEarly = o.status === 'Confirmed' && advanceDue(o) > 0
   const may = (s: OrderStep) => can[s] && !(s === 'job' && tooEarly)
   const step = open.find((s) => may(s) && !(tooEarly && starts(s))) ?? null
-  const main = step && oneTap && starts(step) ? 'start' : step
+  const visit = (s: OrderStep) => s === 'planVisit' || s === 'openVisit'
+  const main = step && oneTap && starts(step) ? 'start' : step && can.fit && visit(step) ? 'fit' : step
   const extra: OrderStep[] = ['receive', 'jobCard', 'invoice']
-  const others = STEPS.filter((s) => s !== main && may(s) && (open.includes(s) || extra.includes(s)))
+  const others = STEPS.filter((s) => s !== main && may(s) && (open.includes(s) || extra.includes(s) || (s === 'fit' && open.some(visit))))
   const first = open[0]
   const state: NextStepState = main ? { kind: 'next', text: stepText(main, o) }
     : first ? { kind: 'waiting', who: doers[first] ?? '', text: stepText(first, o) }

@@ -120,13 +120,22 @@ internal sealed class ChallanService(
             .Select(c => c.BusinessName).FirstAsync(cancellationToken).ConfigureAwait(false);
         var anySent = await db.DeliveryChallans.AnyAsync(c => c.SalesOrderId == orderId && c.Status != ChallanStatus.Ready, cancellationToken).ConfigureAwait(false);
         var planned = await db.Installations.AnyAsync(i => i.SalesOrderId == orderId, cancellationToken).ConfigureAwait(false);
+        var siteContact = await db.CustomerShowrooms.AsNoTracking().Where(s => s.Id == order.ShowroomId).Select(s => s.ContactName)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(siteContact))
+        {
+            siteContact = await db.CustomerContacts.AsNoTracking().Where(c => c.CustomerId == order.CustomerId).OrderByDescending(c => c.IsPrimary).ThenBy(c => c.Id)
+                .Select(c => c.Name).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         var create = me.Can(Permissions.Dispatch, PermissionActions.Create);
         var orderNames = await StatusNames.OfAsync(db, StatusRecord.SalesOrder, cancellationToken).ConfigureAwait(false);
         return new DispatchOptionsDto(order.Id, order.Number, customer, orderNames[order.Status.ToString()], order.InstallationRequired, order.ShowroomId, showrooms, free,
             jobs.Count(j => j.Status != JobCardStatus.Done),
             CanNewChallan: create && CanSend.Contains(order.Status) && free.Count > mine.Count,
             CanPlanInstallation: create && order.InstallationRequired && anySent && !planned
-                && order.Status is not (SalesOrderStatus.Cancelled or SalesOrderStatus.OnHold));
+                && order.Status is not (SalesOrderStatus.Cancelled or SalesOrderStatus.OnHold),
+            SiteContactName: siteContact);
     }
 
     public async Task<ChallanDto> GetAsync(long id, CancellationToken cancellationToken)

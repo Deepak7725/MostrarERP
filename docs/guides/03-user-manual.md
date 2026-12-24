@@ -2091,7 +2091,7 @@ The lines and totals are copied from the quotation and do not change afterwards.
 ![An order](images/orders-3-page.jpg)
 
 - **The line under the order number always says what happens next.** It is one of three:
-  - **Next:** what you can do now, with the dark button for it: **Receive payment** while the advance is due, **Start making** (chapter 21), **Open job** (or **Open the board** when several jobs are open), **New challan** or **Open challan**, **Make invoice**, **Plan installation**, **Open installation**, then **Receive payment** for the balance. **Resume** on an order that is on hold.
+  - **Next:** what you can do now, with the dark button for it: **Receive payment** while the advance is due, **Start making** (chapter 21), **Open job** (or **Open the board** when several jobs are open), **New challan** or **Open challan**, **Make invoice**, **Fitted** (chapter 32), then **Receive payment** for the balance. **Resume** on an order that is on hold.
   - **Waiting for** somebody else, for example *Waiting for Accounts: receive the advance of ₹50,000.00*. You have nothing to do. The name is the role that may do it (Settings → Roles & permissions).
   - **All done.** The order is closed or cancelled. **Back to orders** takes you to the list.
 
@@ -2106,7 +2106,7 @@ The lines and totals are copied from the quotation and do not change afterwards.
 ![Edit after production started](images/orders-7-edit-started.jpg)
 
 - The status follows the job cards by itself: the first job started makes the order **In production**; when every job card is **Packed** it becomes **Ready** (and back to In production if the Owner moves a job back). Deleting a job card counts too: if the ones left are all packed, the order is **Ready**.
-- After that, dispatch, installation and money move it on: **Dispatched** when every job card has gone on a dispatched challan, **Installed** when the installation visit is done, and **Closed** when it is fully invoiced and paid. The **Dispatch** tab is described in chapter 32.
+- After that, dispatch, installation and money move it on: **Dispatched** when every job card has gone on a dispatched challan, **Installed** when it is saved as **Fitted**, and **Closed** when it is fully invoiced and paid. The **Dispatch** tab is described in chapter 32.
 - **Cancel order** asks for a reason, which stays on the order. If money has been received on the order, it also asks what happens to it (see chapter 20). A cancelled order cannot be changed.
 - **The customer walks away after production started:** the **Owner** can cancel as long as nothing was dispatched and no invoice is raised. The job cards stop where they are and leave the production board; no more material can be issued to them. Bring unused material back with **Return** on each job card's **Materials** tab. To quote again, open the quotation and use **Revise**, or **Make quotation** on the shop design.
 - **Receive payment** and the **Receipts** tab are described in chapter 20.
@@ -2873,17 +2873,34 @@ When job cards are **Packed**, you make a **delivery challan** that goes with th
 - **Dispatch** (when the truck leaves) asks you to confirm. Its job cards become **Done**. When every job card of the order has been dispatched, the order becomes **Dispatched**.
 - A **Ready** challan can be changed or **deleted** (its job cards are free again). A dispatched challan cannot be deleted, but **Edit** still changes the transport details (for example a new vehicle number) until it is delivered.
 - **WhatsApp** opens WhatsApp with the **Dispatch** message from Settings → Templates. The message carries the order number, the challan number and the transport details.
-- **Mark delivered** asks for the date and the name of the person who received the goods. After that the challan cannot be changed.
+- **Mark delivered (optional)** asks for the date and the name of the person who received the goods. After that the challan cannot be changed. You can skip it: the order can be fitted, invoiced and closed without it.
 
 ![A dispatched challan](images/dispatch-2-challan.jpg)
 
 The invoice print also shows the numbers of the order's dispatched challans.
 
-### Installation visits
+### Fitted, in one box
 
-1. On the order's **Dispatch** tab, **Plan installation** shows once something has been dispatched, if the order has **Installation required** ticked. (Forgot the tick? **More → Edit** on the order, chapter 19.) Enter the planned date, the fitter if known, and notes.
-2. The visit page is made for a phone: the site, the person to meet (tap to call), and **Photos**. Add photos before and after the work, and a photo of the signed sheet.
-3. **Mark done** asks for the date, the fitter and the name of the person who signed off. At least one photo is needed. This cannot be undone. The order becomes **Installed**.
+When the order is **Dispatched** and has **Installation required** ticked, **Fitted** on the order records the finished work in one box. (Forgot the tick? **More → Edit** on the order, chapter 19.) If the order still has to be invoiced and you may do that, **Make invoice** is the dark button and **Fitted** is a lighter one at the top.
+
+- **Photos**: at least one, of the finished work or the signed sheet (JPG, PNG, WebP or PDF).
+- **Fitted on**: starts with today; it cannot be a later day.
+- **Fitted by**: starts with the fitter of the planned visit, if there is one.
+- **Signed by**: starts with the contact person at the delivery site, or the customer's main contact. Change it if somebody else signed.
+
+**Save as fitted** makes the order **Installed**. This cannot be undone.
+
+![The Fitted box](images/proc08-6-fitted.jpg)
+
+A photo is saved as soon as you add it. If you close the box after that, the order keeps a **Planned** visit with your photo, and **Fitted** continues it.
+
+**Who can use it:** someone with **Create** and **Edit** on **Dispatch**. For a visit that is planned already, **Edit** is enough.
+
+### Plan a visit for a later day (optional)
+
+1. **Plan installation** shows on the order's **Dispatch** tab once something has been dispatched, and as a lighter button at the top of the order once everything has gone. Enter the planned date, the fitter if known, and notes.
+2. The button on the order then says **Open installation**. The visit page is made for a phone: the site, the person to meet (tap to call), the notes and the photos. **Change** changes the date, the fitter and the notes. **Delete** removes a planned visit.
+3. The line at the top says **Next**, with the same **Fitted** button, or **Waiting for** the role that may do it. When it is done, it says **All done**, with **Back to the order**. Something to note after that goes in **Activity**.
 
 ![An installation visit on a phone](images/dispatch-3-installation.jpg)
 

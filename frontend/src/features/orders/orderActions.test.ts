@@ -3,9 +3,9 @@ import { advanceDue, orderNext, type OrderStep } from './orderActions'
 import type { Order, OrderProgress, OrderStatus } from './ordersApi'
 
 type Facts = Parameters<typeof orderNext>[0]
-const ALL: OrderStep[] = ['resume', 'receive', 'start', 'jobCard', 'job', 'openChallan', 'challan', 'invoice', 'planVisit', 'openVisit', 'refund']
+const ALL: OrderStep[] = ['resume', 'receive', 'start', 'jobCard', 'job', 'openChallan', 'challan', 'invoice', 'fit', 'planVisit', 'openVisit', 'refund']
 const rights = (...steps: OrderStep[]) => Object.fromEntries(ALL.map((s) => [s, steps.includes(s)])) as Record<OrderStep, boolean>
-const doers: Record<Exclude<OrderStep, 'start'>, string> = {
+const doers: Record<Exclude<OrderStep, 'start' | 'fit'>, string> = {
   resume: 'Salesperson', receive: 'Accounts', jobCard: 'the Owner', job: 'the Owner', openChallan: 'the Owner', challan: 'the Owner',
   invoice: 'Accounts', planVisit: 'the Owner', openVisit: 'the Owner', refund: 'Accounts',
 }
@@ -45,9 +45,9 @@ describe('what is next on an order', () => {
     ['sent, to bill', order('Dispatched', {}, sent),
       'invoice | next: make the invoice', 'invoice | next: make the invoice', '- | Waiting for Accounts: make the invoice'],
     ['sent and billed, to fit', order('Dispatched', { installationRequired: true }, { ...sent, leftToBill: false }),
-      'planVisit | next: plan the installation', 'receive | next: receive the balance of ₹500.00', '- | Waiting for the Owner: plan the installation'],
+      'fit | next: fit it at the shop, then add a photo and who signed', 'receive | next: receive the balance of ₹500.00', '- | Waiting for the Owner: plan the installation'],
     ['visit planned', order('Dispatched', { installationRequired: true, ...settled }, { ...sent, leftToBill: false, installationId: 3 }),
-      'openVisit | next: fit it and mark the installation done', '- | Waiting for the Owner: fit it and mark the installation done', '- | Waiting for the Owner: fit it and mark the installation done'],
+      'fit | next: fit it at the shop, then add a photo and who signed', '- | Waiting for the Owner: fit it at the shop', '- | Waiting for the Owner: fit it at the shop'],
     ['fitted, balance open', order('Installed', { installationRequired: true }, { ...sent, leftToBill: false, installationId: 3, installationDone: true }),
       'receive | next: receive the balance of ₹500.00', 'receive | next: receive the balance of ₹500.00', '- | Waiting for Accounts: receive the balance of ₹500.00'],
     ['closed', order('Closed', settled, { ...sent, leftToBill: false }),
@@ -87,7 +87,12 @@ describe('what is next on an order', () => {
     expect(orderNext(order('Confirmed', due, { jobs: 0 }), can, doers).others).toEqual(['jobCard', 'invoice'])
     expect(orderNext(order('InProduction'), can, doers).others).toEqual(['receive', 'jobCard', 'invoice'])
     expect(orderNext(order('Ready', due, sent), { ...can, jobCard: false }, doers)).toMatchObject({ main: 'receive', others: ['challan', 'invoice'] })
-    expect(orderNext(order('Dispatched', { installationRequired: true }, sent), { ...can, jobCard: false }, doers).others).toEqual(['receive', 'planVisit'])
+    expect(orderNext(order('Dispatched', { installationRequired: true }, sent), { ...can, jobCard: false }, doers).others).toEqual(['receive', 'fit', 'planVisit'])
+    // Billed: Fitted is the main button, and a visit can still be planned or opened beside it (task G.5).
+    const billed = { ...sent, leftToBill: false }
+    expect(orderNext(order('Dispatched', { installationRequired: true, ...settled }, billed), { ...can, receive: false, invoice: false, jobCard: false }, doers)).toMatchObject({ main: 'fit', others: ['planVisit'] })
+    expect(orderNext(order('Dispatched', { installationRequired: true, ...settled }, { ...billed, installationId: 3 }), { ...can, receive: false, invoice: false, jobCard: false }, doers)).toMatchObject({ main: 'fit', others: ['openVisit'] })
+    expect(sees(order('Dispatched', { installationRequired: true }, billed), rights('planVisit'))).toBe('planVisit | next: plan the installation')
   })
 
   it('waits for nobody when Dispatch is switched off', () => {

@@ -75,7 +75,7 @@ public sealed record ShowroomOptionDto(long Id, string Name);
 
 /// <summary>
 /// What the order's Dispatch tab and the challan form need: the Packed job cards not yet on another challan (plus the ones on
-/// <c>challanId</c> when editing), the customer's showrooms, and whether a new challan or an installation can be made.
+/// <c>challanId</c> when editing), the customer's showrooms, whether a new challan or an installation can be made, and who to meet at the site.
 /// </summary>
 public sealed record DispatchOptionsDto(
     long OrderId,
@@ -88,7 +88,8 @@ public sealed record DispatchOptionsDto(
     IReadOnlyList<ChallanJobDto> PackedJobs,
     int JobsLeft,
     bool CanNewChallan,
-    bool CanPlanInstallation);
+    bool CanPlanInstallation,
+    string? SiteContactName);
 
 public sealed record SaveChallanRequest(
     long OrderId,
@@ -141,6 +142,7 @@ public static class InstallationExport
     ];
 }
 
+/// <summary><c>WaitingFor</c>: who can finish a planned visit when this person cannot, for "Waiting for the Owner" (task G.5).</summary>
 public sealed record InstallationDto(
     long Id,
     long OrderId,
@@ -159,6 +161,7 @@ public sealed record InstallationDto(
     bool CanEdit,
     bool CanMarkDone,
     bool CanDelete,
+    string? WaitingFor,
     int Version);
 
 /// <summary><c>OrderId</c> is read only when the installation is planned.</summary>

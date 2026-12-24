@@ -2,11 +2,11 @@
 
 **Who:** the **Owner** (or a dispatch person given the rights) makes the delivery challan, dispatches and records delivery and installation. Salespeople and Accounts can look.
 **When:** when the order is **Ready** (all job cards packed, Process 6).
-**Done when:** the goods are delivered with a signed challan and, for orders that need it, the installation is done and signed off. The order shows **Installed** (or **Dispatched** when there is no installation).
+**Done when:** the goods have gone with a challan and, for orders that need it, the installation is done and signed off. The order shows **Installed** (or **Dispatched** when there is no installation).
 
 ```
-Order Ready ─► Delivery challan (Ready) ─► Dispatch ─► Delivered (received by)
-           ─► Plan installation ─► Photos ─► Mark done (signed off by) ─► Order Installed
+Order Ready ─► Delivery challan (Ready) ─► Dispatch ─► Delivered (received by, optional)
+           ─► Fitted (photo, fitted by, signed by) ─► Order Installed
 ```
 
 ---
@@ -36,9 +36,9 @@ When the vehicle leaves, click **Dispatch** and confirm. The challan becomes **D
 
 **WhatsApp** sends the customer the dispatch message from Settings → Templates (vehicle, driver's phone).
 
-## 3. Delivered
+## 3. Delivered (optional)
 
-When the goods arrive, click **Mark delivered**, check the date and type **Received by** (the person who signed the challan).
+To keep a record of who took the goods, click **Mark delivered (optional)** when they arrive, check the date and type **Received by** (the person who signed the challan). You can skip this: the order can be fitted, invoiced and closed without it.
 
 ![Mark delivered](../images/proc08-4-deliver.jpg)
 
@@ -48,13 +48,22 @@ When the goods arrive, click **Mark delivered**, check the date and type **Recei
 
 Only for orders with **Installation required**. If the tick was forgotten, set it now: **More → Edit** on the order.
 
-1. On the order click **Plan installation**: the **Planned date** and the **Fitter**.
-2. On the day, open the installation and add **photos** of the finished work in its Files.
-3. Click **Mark done**: date, fitter, **Signed off by** (the customer's person, as on the signed sheet) and notes. This cannot be undone. The order becomes **Installed**.
+When the work at the shop is finished, one box records it:
 
-![Plan installation](../images/proc08-6-plan-install.jpg)
+1. Open the order and click **Fitted**. If the order is not invoiced yet and you may make invoices, **Make invoice** is the dark button and **Fitted** is a lighter one at the top.
+2. Under **Photos**, add at least one: the finished work or the signed sheet.
+3. Check **Fitted on** (starts with today), type **Fitted by**, and check **Signed by** (starts with the contact person at the shop; change it if somebody else signed).
+4. Click **Save as fitted**. This cannot be undone. The order becomes **Installed**.
 
-![Mark installation done](../images/proc08-8-install-done.jpg)
+![Fitted, in one box](../images/proc08-6-fitted.jpg)
+
+![A finished installation](../images/proc08-8-install-done.jpg)
+
+**Stopped half-way?** A photo is saved as soon as you add it. If you close the box after that, the order keeps a **planned** visit with your photo. Click **Fitted** again to finish it.
+
+**Fitting on a later day? (optional)** Click **Plan installation** on the order and enter the **Planned date**, the **Fitter** if known, and notes. The visit then shows in **Dispatch → Installations**, with the address and the person to meet. On the day, click **Fitted** on the order or on the visit: it continues the same visit.
+
+![A planned visit](../images/proc08-7-installation.jpg)
 
 ![Dispatch list](../images/proc08-9-dispatch-list.jpg)
 
@@ -66,14 +75,14 @@ Only for orders with **Installation required**. If the tick was forgotten, set i
 
 - Only packed job cards go on a challan, and each job goes on one challan.
 - A challan can be edited until it is delivered, and deleted only before dispatch.
-- Installation is marked done only with the sign-off name; a photo is strongly recommended.
+- An installation is saved as fitted only with a photo, who fitted it and who signed.
 
 ## Common mistakes
 
 | Mistake | Do this instead |
 |---|---|
 | Sending goods without a challan | Always print the challan; the receiver signs it |
-| Forgetting Mark delivered | The order and dashboard keep showing it as on the way |
-| Installation done but not marked | Mark it done the same day with photos, so the invoice and sign-off match |
+| Fitted at the shop but not in the app | Click **Fitted** the same day with a photo. The order cannot close without it |
+| Deleting a planned visit because the day changed | Open the visit and use **Change** for the new date |
 
 More detail: User manual, chapter 32 (Dispatch and installation).

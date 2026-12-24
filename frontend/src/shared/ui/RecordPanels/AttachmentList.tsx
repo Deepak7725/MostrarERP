@@ -33,6 +33,8 @@ export function AttachmentList({
   onDelete,
   loading = false,
   error,
+  emptyTitle = 'No files yet',
+  emptyHint = 'Add drawings, photos or the customer’s PDFs.',
 }: {
   items: AttachmentItem[]
   canUpload: boolean
@@ -46,6 +48,8 @@ export function AttachmentList({
   onDelete?: (item: AttachmentItem) => Promise<void>
   loading?: boolean
   error?: string
+  emptyTitle?: string
+  emptyHint?: string
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -146,7 +150,7 @@ export function AttachmentList({
       ) : error ? (
         <State kind="error" title="Could not load the files" description={error} />
       ) : items.length === 0 ? (
-        <State icon={<Paperclip />} title="No files yet" description={canUpload ? 'Add drawings, photos or the customer’s PDFs.' : undefined} />
+        <State icon={<Paperclip />} title={emptyTitle} description={canUpload ? emptyHint : undefined} />
       ) : (
         <ul className={styles.files}>
           {items.map((f) => (

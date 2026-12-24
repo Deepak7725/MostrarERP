@@ -50,7 +50,7 @@ flowchart LR
 | 8 | Stages | Owner | Each stage marked done (see section 3); delays flagged automatically | Job card stages | In production (stage name) |
 | 9 | QC | Owner | Pass, or send back to a stage with a note | QC record | QC passed / Rework |
 | 10 | Packing & dispatch | Owner | Packed by counter; delivery challan printed | **Delivery challan** | Ready → Dispatched |
-| 11 | Installation | Owner | Visit date, photos, customer sign-off **[Confirm]** whether every order has installation | Installation record | Installed |
+| 11 | Installation | Owner | **Fitted**: photo, fitted by, signed by, in one box; planning a visit first is optional **[Confirm]** whether every order has installation | Installation record | Installed |
 | 12 | Invoice | Accounts | GST invoice from the order; CGST+SGST inside Tamil Nadu, IGST outside | **Invoice** | Raised |
 | 13 | Payment | Accounts | Receipts recorded against invoices; balance and ageing updated | **Receipt** | Part paid → Paid |
 | 14 | After sales | Salesperson | Repeat-order reminder, referral, complaint or repair if needed | Lead / Ticket | — |

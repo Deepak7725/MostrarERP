@@ -48,7 +48,7 @@ export function Dialog({ open, onOpenChange, trigger, title, description, footer
             // wins: for a box whose first footer button would lose work on Enter.
             const box = e.currentTarget as HTMLElement | null
             const first = box?.querySelector<HTMLElement>('[data-first]:not(:disabled)') ?? box?.querySelector<HTMLElement>(
-              `.${styles.body} :is(input, select, textarea):not(:disabled), .${styles.footer} button:not(:disabled)`,
+              `.${styles.body} :is(input, select, textarea):not(:disabled, [hidden]), .${styles.footer} button:not(:disabled)`,
             )
             if (first) {
               e.preventDefault()

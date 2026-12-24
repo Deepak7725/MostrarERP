@@ -135,9 +135,9 @@ export function ChallanPage() {
         actions={
           <>
             {c.canDispatch && <Button variant="primary" icon={<Truck />} onClick={() => setDialog('dispatch')}>Dispatch</Button>}
-            {c.canDeliver && <Button variant="primary" icon={<CircleCheck />} onClick={() => setDialog('deliver')}>Mark delivered</Button>}
             {c.canPrint && <Button variant="secondary" icon={<FileDown />} onClick={() => void print()}>Print</Button>}
             {c.status !== 'Ready' && canEdit && <Button variant="secondary" icon={<MessageCircle />} onClick={() => void whatsApp()}>WhatsApp</Button>}
+            {c.canDeliver && <Button variant="secondary" icon={<CircleCheck />} onClick={() => setDialog('deliver')}>Mark delivered (optional)</Button>}
             {c.canEditTransport && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/dispatch/challans/${c.id}/edit`)}>Edit</Button>}
             {c.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDialog('delete')}>Delete</Button>}
           </>

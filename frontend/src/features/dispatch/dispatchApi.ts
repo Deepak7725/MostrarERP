@@ -70,6 +70,8 @@ export interface DispatchOptions {
   jobsLeft: number
   canNewChallan: boolean
   canPlanInstallation: boolean
+  /** Who to meet at the site: the delivery site's contact, else the customer's main one. */
+  siteContactName: string | null
 }
 
 export interface ChallanInput {
@@ -115,6 +117,8 @@ export interface Installation {
   canEdit: boolean
   canMarkDone: boolean
   canDelete: boolean
+  /** Who can finish a planned visit, when this person cannot. */
+  waitingFor: string | null
   version: number
 }
 

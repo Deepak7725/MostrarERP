@@ -23,7 +23,7 @@ Customer said yes ─► Order: Confirmed ─► Advance received (≥ 25%) ─�
 ![An order](../images/proc05-2-order.jpg)
 
 - **The line under the order number says what happens next**: **Next:** with the dark button for you to press, **Waiting for** Accounts or the Owner when it is somebody else's turn, or **All done**.
-- The progress bar shows where the order is. It moves **by itself**: In production when the first job starts, Ready when every job is packed, Dispatched with the challan, Installed after installation.
+- The progress bar shows where the order is. It moves **by itself**: In production when the first job starts, Ready when every job is packed, Dispatched with the challan, Installed when it is saved as **Fitted** (Process 8).
 - **Advance**: how much is required (the % from Settings × the order value with GST) and how much has been received.
 - Tabs: **Lines**, **Design** (the approved design revision), **Job cards**, **Receipts**, **Invoices**, **Dispatch**, **Activity**, **Attachments**.
 - Buttons (depending on your rights): the dark one, on that line, is the next step. Lighter buttons at the top are other things you can do now. **More** holds **Edit** (promised date, installation, notes), **Hold** and **Cancel order**.

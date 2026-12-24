@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { CalendarPlus, ClipboardList, FileText, IndianRupee, Pause, Pencil, Play, SquareKanban, Truck, X } from 'lucide-react'
+import { CalendarPlus, CircleCheck, ClipboardList, FileText, IndianRupee, Pause, Pencil, Play, SquareKanban, Truck, X } from 'lucide-react'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, DetailLayout, Dialog, Field, Input, KeyValueList, MoreMenu, NextStep, Notice, PageHeader, Select,
   StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useRememberedTab, useToast, type KeyValue,
@@ -14,6 +14,7 @@ import { SCREENS, usePermission } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { createInvoice, INVOICES_KEY } from '../invoices/invoicesApi'
 import { DispatchPanel, InstallationDialog } from '../dispatch/DispatchPanel'
+import { FittedDialog } from '../dispatch/FittedDialog'
 import { InvoicesPanel } from '../invoices/InvoicesPage'
 import { JobCardsPanel } from '../job-cards/JobCardsPanel'
 import { useStartMaking } from '../job-cards/useStartMaking'
@@ -41,7 +42,7 @@ export function OrderPage() {
   const id = Number(useParams().id)
   const queryClient = useQueryClient()
   const toast = useToast()
-  const [dialog, setDialog] = useState<'edit' | 'cancel' | 'receive' | 'visit' | null>(null)
+  const [dialog, setDialog] = useState<'edit' | 'cancel' | 'receive' | 'visit' | 'fitted' | null>(null)
   const [busy, setBusy] = useState<OrderAction | null>(null)
   const canSeeReceipts = usePermission(SCREENS.receipts, 'view')
   const canReceive = usePermission(SCREENS.receipts, 'create')
@@ -111,7 +112,7 @@ export function OrderPage() {
   const { jobId, challanId, installationId } = o.progress
   const { state, main, others } = orderNext(o, {
     resume: o.canResume, receive: canTakePayment, start: canStart, jobCard: canMakeCard, job: canMoveJobs, challan: canMakeDispatch, openChallan: canEditDispatch, invoice: o.canInvoice,
-    planVisit: canMakeDispatch, openVisit: canEditDispatch, refund: canReceive,
+    fit: canEditDispatch && (installationId !== null || canMakeDispatch), planVisit: canMakeDispatch, openVisit: canEditDispatch, refund: canReceive,
   }, options.doers)
   const oneJob = jobId !== null && canSeeJobCards
   const buttons: Record<OrderStep, { label: string; icon: ReactNode; loading?: boolean; run: () => void }> = {
@@ -123,6 +124,7 @@ export function OrderPage() {
       ? { label: 'Open job', icon: <ClipboardList />, run: () => void navigate(`/job-cards/${jobId}`) }
       : { label: 'Open the board', icon: <SquareKanban />, run: () => void navigate('/production') },
     openChallan: { label: 'Open challan', icon: <Truck />, run: () => void navigate(`/dispatch/challans/${challanId}`) },
+    fit: { label: 'Fitted', icon: <CircleCheck />, run: () => setDialog('fitted') },
     planVisit: { label: 'Plan installation', icon: <CalendarPlus />, run: () => setDialog('visit') },
     openVisit: { label: 'Open installation', icon: <CalendarPlus />, run: () => void navigate(`/dispatch/installations/${installationId}`) },
     refund: { label: 'Show receipts', icon: <IndianRupee />, run: () => { rememberTab('receipts'); setTabJump(tabJump + 1) } },
@@ -286,6 +288,7 @@ export function OrderPage() {
       {dialog === 'edit' && <EditDialog order={o} options={options} onClose={() => setDialog(null)} onSaved={(saved) => done(saved, 'Order saved')} />}
       {dialog === 'receive' && <ReceiveDialog orderId={o.id} orderNumber={o.number} maxAmount={balance} advanceDue={advanceDue(o)} onClose={() => setDialog(null)} />}
       {dialog === 'visit' && <InstallationDialog orderId={o.id} installation={null} onClose={() => setDialog(null)} />}
+      {dialog === 'fitted' && <FittedDialog orderId={o.id} installationId={installationId} onClose={() => setDialog(null)} />}
       {dialog === 'cancel' && (
         <CancelDialog
           received={o.advanceReceived}
