@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowRightLeft, CalendarCheck, FileText, MessageCircle, Pencil, Plus, Ruler, Trash2, UserCheck } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, MoreMenu, Notice, PageHeader, Select,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, MoreMenu, NextStep, Notice, PageHeader, Select,
   StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate } from '../../shared/lib/format'
@@ -11,12 +11,12 @@ import { stateName } from '../../shared/lib/india'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
 import { recordKey } from '../../shared/records/recordsApi'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { isSwitchedOff, SCREENS, usePermission, usePermissions, useWho } from '../auth/permissions'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { FollowUpChips } from './FollowUpChips'
 import { FollowUpDoneDialog } from './FollowUpDoneDialog'
 import { whatsAppLink } from './followUpsApi'
-import { leadMainAction, type LeadAction } from './leadActions'
+import { leadNext, type LeadAction } from './leadActions'
 import { PartyQuotations } from '../quotations/QuotationsPage'
 import { PartySiteDesigns } from '../site-designer/SiteDesignsPage'
 import { getSiteDesigns, SITE_DESIGNS_KEY } from '../site-designer/siteDesignsApi'
@@ -48,6 +48,10 @@ export function LeadPage() {
   const canQuote = usePermission(SCREENS.quotations, 'create')
   const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
   const canDesign = usePermission(SCREENS.siteDesigns, 'create')
+  const canEditDesign = usePermission(SCREENS.siteDesigns, 'edit')
+  const canSeeCustomers = usePermission(SCREENS.customers, 'view')
+  const designsOff = isSwitchedOff(usePermissions().data, [SCREENS.siteDesigns])
+  const who = useWho()
   const { data: lead, isLoadingError: isError } = useQuery({ queryKey: leadKey(id), queryFn: ({ signal }) => getLead(id, signal) })
   const { data: options } = useQuery({ queryKey: LEAD_OPTIONS_KEY, queryFn: ({ signal }) => getLeadOptions(signal) })
   const needsDesign = canSeeDesigns && lead?.status === 'RequirementTaken'
@@ -66,9 +70,15 @@ export function LeadPage() {
   const open = lead.status !== 'Won' && lead.status !== 'Lost'
   const design = designs.data?.items[0]
   // Until this visit has asked for the designs the button waits, so it does not say New quotation and then change under a finger.
-  const finding = needsDesign && !design && !designs.isFetchedAfterMount
-  const main = leadMainAction(lead.status, {
-    newDesign: canDesign, openDesign: needsDesign && (finding || design !== undefined), newQuotation: canQuote, followUp: canFollowUp, convert: lead.canConvert,
+  const lookingUp = needsDesign && !design && !designs.isFetchedAfterMount
+  // Seeing the design is not enough: the step is to finish it or quote it.
+  const mayOpen = canEditDesign || canQuote
+  const finding = mayOpen && lookingUp
+  const { state: nextState, main } = leadNext(lead.status, {
+    newDesign: canDesign, openDesign: mayOpen && needsDesign && (finding || design !== undefined), newQuotation: canQuote, followUp: canFollowUp, convert: lead.canConvert,
+  }, {
+    ...(!designsOff && { newDesign: who(SCREENS.siteDesigns, 'create'), ...((design || lookingUp) && { openDesign: who(SCREENS.siteDesigns, 'edit') }) }),
+    newQuotation: who(SCREENS.quotations, 'create'), followUp: who(SCREENS.followUps, 'edit'), convert: who(SCREENS.customers, 'create'),
   })
   const convert = () => void navigate(`/leads/${lead.id}/convert`)
   const mainButtons: Record<LeadAction, { label: string; icon: ReactNode; run: () => void }> = {
@@ -109,11 +119,6 @@ export function LeadPage() {
         description={lead.businessName}
         actions={
           <>
-            {main && (
-              <Button variant="primary" icon={mainButtons[main].icon} loading={main === 'openDesign' && finding} onClick={mainButtons[main].run}>
-                {mainButtons[main].label}
-              </Button>
-            )}
             {open && canFollowUp && main !== 'followUp' && (
               <Button variant="secondary" icon={<CalendarCheck />} onClick={() => setFollowingUp(true)}>Follow-up done</Button>
             )}
@@ -132,6 +137,15 @@ export function LeadPage() {
             />
           </>
         }
+      />
+      <NextStep
+        state={finding ? { kind: 'next', text: 'open the design or make the quotation' } : nextState}
+        action={main ? (
+          <Button variant="primary" icon={mainButtons[main].icon} loading={main === 'openDesign' && finding} onClick={mainButtons[main].run}>
+            {mainButtons[main].label}
+          </Button>
+        ) : lead.status === 'Won' && lead.customerId && canSeeCustomers ? <Button asChild><Link to={`/customers/${lead.customerId}`}>Open the customer</Link></Button>
+          : !open && <Button asChild><Link to="/leads">Back to leads</Link></Button>}
       />
       {step >= 0 && <StatusSteps label="Lead progress" steps={STEPS.map(name)} current={step} />}
       <DetailLayout

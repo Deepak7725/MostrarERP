@@ -7,7 +7,7 @@ import {
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { formatDate, formatINR } from '../../shared/lib/format'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   BILL_OPTIONS_KEY, exportSupplierPayments, getBillOptions, getSupplierPayments, PAYMENT_STATUS_BADGE, SUPPLIER_PAYMENTS_KEY, type SupplierPaymentListItem,
 } from './payablesApi'
@@ -50,6 +50,7 @@ const columns: Column<SupplierPaymentListItem>[] = [
 /** Supplier payments (task 4.3, spec §10). "Pay supplier" asks which supplier, then opens the split box. */
 export function SupplierPaymentsPage() {
   const canCreate = usePermission(SCREENS.supplierPayments, 'create')
+  const who = useWho()
   const canExport = usePermission(SCREENS.supplierPayments, 'export')
   const [choosing, setChoosing] = useState(false)
   const [paying, setPaying] = useState<number | null>(null)
@@ -64,12 +65,13 @@ export function SupplierPaymentsPage() {
   })
   const exportColumns = columns.filter((c) => !list.hidden.includes(c.id)).flatMap((c) => EXPORT_KEYS[c.id] ?? [])
 
+  const add = canCreate && <Button variant="primary" icon={<IndianRupee />} onClick={() => setChoosing(true)}>Pay supplier</Button>
   return (
     <>
       <PageHeader
         title="Supplier payments"
         description="Money paid to suppliers, set against their bills."
-        actions={canCreate && <Button variant="primary" icon={<IndianRupee />} onClick={() => setChoosing(true)}>Pay supplier</Button>}
+        actions={add}
       />
       <Card>
         <CardBody>
@@ -111,7 +113,7 @@ export function SupplierPaymentsPage() {
                 empty={
                   list.isFiltered
                     ? <State title="No payment matches" description="Change the search or filters." />
-                    : <State title="No payments yet" description="Use “Pay supplier” here, or on a bill or the Payables screen." />
+                    : <State title="No payments yet" description={canCreate ? 'Choose the supplier, then the bills you paid.' : `Payments are recorded by ${who(SCREENS.supplierPayments, 'create')}.`} action={add} />
                 }
               />
               {data && data.total > 0 && (

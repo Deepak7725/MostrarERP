@@ -8,6 +8,8 @@ You look after the money: advances, invoices, payments, credit notes, supplier b
 
 ## Your day
 
+**Not sure what to do on a page?** Read the line under its heading. **Next** gives you the button, **Waiting for** says whose turn it is, and **All done** takes you on.
+
 | When | What | Where | Process guide |
 |---|---|---|---|
 | When an advance comes in | **Receive payment** on the order, so production can start | Order page | Process 5 |

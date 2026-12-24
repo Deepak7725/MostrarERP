@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { PackageCheck, Pencil, Receipt, Trash2 } from 'lucide-react'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { isSwitchedOff, SCREENS, usePermission, usePermissions, useWho } from '../auth/permissions'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, KeyValueList, Notice, PageHeader, State,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, KeyValueList, NextStep, Notice, PageHeader, State,
   Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
@@ -16,6 +16,7 @@ import { saveProblem } from '../settings/saveProblem'
 import {
   deleteGoodsReceipt, getGoodsReceipt, GOODS_RECEIPTS_KEY, goodsReceiptKey, GRN_STATUS_BADGE, postGoodsReceipt, PURCHASE_ORDERS_KEY, type GoodsReceipt,
 } from './purchaseApi'
+import { goodsReceiptNext } from './purchaseNext'
 import { MATERIALS_KEY } from '../materials/materialsApi'
 import styles from '../quotations/Quotations.module.css'
 
@@ -27,6 +28,9 @@ export function GoodsReceiptPage() {
   const toast = useToast()
   const canSeeLines = usePermission(SCREENS.goodsReceipts, 'view')
   const canBill = usePermission(SCREENS.supplierBills, 'create')
+  const billsOff = isSwitchedOff(usePermissions().data, [SCREENS.supplierBills])
+  const canSeeCost = usePermissions().data?.canSeeCost ?? false // the receipt form needs it
+  const who = useWho()
   const [posting, setPosting] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const { data: grn, isLoadingError: isError } = useQuery({ queryKey: goodsReceiptKey(id), queryFn: ({ signal }) => getGoodsReceipt(id, signal) })
@@ -40,6 +44,10 @@ export function GoodsReceiptPage() {
     { label: 'Date', value: formatDate(grn.grnDate) },
     { label: 'Supplier invoice', value: grn.supplierInvoiceNo ? `${grn.supplierInvoiceNo}${grn.supplierInvoiceDate ? ` · ${formatDate(grn.supplierInvoiceDate)}` : ''}` : '—' },
   ]
+  const { state, main } = goodsReceiptNext({ ...grn, canEdit: grn.canEdit && canSeeCost }, { bill: canBill, billsOff }, {
+    post: grn.canEdit ? 'the Owner' : who(SCREENS.goodsReceipts, 'edit'), bill: who(SCREENS.supplierBills, 'create'), delete: who(SCREENS.goodsReceipts, 'delete'),
+  })
+  const edit = () => void navigate(`/goods-receipts/${grn.id}/edit`)
   const rejectedTotal = grn.lines.some((l) => l.rejectedQuantity > 0)
 
   return (
@@ -56,15 +64,23 @@ export function GoodsReceiptPage() {
         description={grn.supplier}
         actions={
           <>
-            {grn.canPost && <Button variant="primary" icon={<PackageCheck />} onClick={() => setPosting(true)}>Post to stock</Button>}
-            {grn.status === 'Posted' && canBill && <Button variant="secondary" icon={<Receipt />} onClick={() => void navigate(`/supplier-bills/new?grn=${grn.id}`)}>Make supplier bill</Button>}
-            {grn.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/goods-receipts/${grn.id}/edit`)}>Edit</Button>}
-            {grn.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>}
+            {main !== 'edit' && grn.canEdit && canSeeCost && <Button variant="secondary" icon={<Pencil />} onClick={edit}>Edit</Button>}
+            {main !== 'delete' && grn.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>}
           </>
         }
       />
+      <NextStep
+        state={state}
+        action={
+          main === 'post' ? <Button variant="primary" icon={<PackageCheck />} onClick={() => setPosting(true)}>Post to stock</Button>
+          : main === 'edit' ? <Button variant="primary" icon={<Pencil />} onClick={edit}>Edit</Button>
+          : main === 'delete' ? <Button variant="primary" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>
+          : main === 'bill' ? <Button variant="primary" icon={<Receipt />} onClick={() => void navigate(`/supplier-bills/new?grn=${grn.id}`)}>Make supplier bill</Button>
+          : grn.billId !== null ? <Button asChild><Link to={`/supplier-bills/${grn.billId}`}>Open bill {grn.billNo}</Link></Button>
+          : state.kind === 'done' && <Button asChild><Link to="/goods-receipts">Back to goods receipts</Link></Button>
+        }
+      />
       <div className={styles.stack}>
-        {grn.status === 'Draft' && <Notice tone="info">Nothing has reached stock yet. Post the receipt when the goods are checked.</Notice>}
         {grn.status === 'Posted' && rejectedTotal && <Notice tone="warn">Some goods were rejected. They did not go into stock.</Notice>}
         <DetailLayout
           main={

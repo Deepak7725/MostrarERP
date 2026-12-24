@@ -203,3 +203,10 @@ a.title:focus-visible {
 .pageMoves {
   margin-top: var(--space-5);
 }
+
+/* The move button in the job card's next-step line: full width on phones, like every next step. */
+@media (max-width: 640px) {
+  .nextMove button {
+    width: 100%;
+  }
+}

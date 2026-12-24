@@ -7,7 +7,7 @@ import {
 } from '../../shared/ui'
 import { formatDateTime } from '../../shared/lib/format'
 import { useListState } from '../../shared/hooks/useListState'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   designNo, exportSiteDesigns, getSiteDesignOptions, getSiteDesigns, SITE_DESIGN_OPTIONS_KEY, SITE_DESIGNS_KEY, STATUS_BADGE, statusName,
   type ShopDesignListItem,
@@ -17,6 +17,7 @@ import styles from './SiteDesigns.module.css'
 /** Site designs (task D.2): the working revision of each shop design by default (superseded ones under "All revisions"). */
 export function SiteDesignsPage() {
   const canCreate = usePermission(SCREENS.siteDesigns, 'create')
+  const who = useWho()
   const canExport = usePermission(SCREENS.siteDesigns, 'export')
   const navigate = useNavigate()
   const list = useListState('sales.site-designs', { filters: FILTERS, sort: '-updatedAtUtc' })
@@ -96,7 +97,7 @@ export function SiteDesignsPage() {
                   list.isFiltered ? (
                     <State title="No design matches" description="Change the search or filters." />
                   ) : (
-                    <State title="No shop designs yet" description="Start one at the shop, from a lead, a customer or here." action={add} />
+                    <State title="No shop designs yet" description={canCreate ? 'Start one at the shop, from a lead, a customer or here.' : `Designs are made by ${who(SCREENS.siteDesigns, 'create')}.`} action={add} />
                   )
                 }
               />
@@ -129,6 +130,7 @@ const EXPORT_KEYS: Record<string, string[]> = {
  */
 export function PartySiteDesigns({ customerId, leadId, open = true }: { customerId?: number; leadId?: number; open?: boolean }) {
   const canCreate = usePermission(SCREENS.siteDesigns, 'create') && open
+  const who = useWho()
   const navigate = useNavigate()
   const params = {
     ...FILTERS, sort: '-updatedAtUtc', search: '', customerId: customerId ? String(customerId) : '', leadId: leadId ? String(leadId) : '', page: 1, pageSize: 50,
@@ -150,7 +152,7 @@ export function PartySiteDesigns({ customerId, leadId, open = true }: { customer
         </div>
       )}
       <DataTable caption="Shop designs" columns={columns} data={data?.items ?? []} getRowId={(d) => String(d.id)} loading={isPending}
-        empty={<State title="No shop designs yet" />} />
+        empty={<State title="No shop designs yet" description={!open ? undefined : canCreate ? 'Use New shop design to start the first one.' : `Designs are made by ${who(SCREENS.siteDesigns, 'create')}.`} />} />
     </div>
   )
 }

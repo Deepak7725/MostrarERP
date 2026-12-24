@@ -8,6 +8,7 @@ import {
 } from '../../shared/ui'
 import { formatDate } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
+import { OrderNextStep } from '../orders/OrderNextStep'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { saveProblem } from '../settings/saveProblem'
 import styles from '../quotations/Quotations.module.css'
@@ -84,13 +85,13 @@ export function InstallationPage() {
           </>
         }
       />
+      {i.status === 'Done' ? <OrderNextStep orderId={i.orderId} done={`Fitted, and signed by ${i.signOffName}.`} /> : (
       <NextStep
-        state={i.status === 'Done' ? { kind: 'done', text: `Fitted, and signed by ${i.signOffName}.` }
-          : i.canMarkDone ? { kind: 'next', text: 'fit it at the shop, then add a photo and who signed' }
+        state={i.canMarkDone ? { kind: 'next', text: 'fit it at the shop, then add a photo and who signed' }
           : { kind: 'waiting', who: i.waitingFor ?? 'the Owner', text: 'fit it at the shop' }}
-        action={i.status === 'Done' ? <Button asChild><Link to={`/orders/${i.orderId}`}>Back to the order</Link></Button>
-          : i.canMarkDone && <Button variant="primary" icon={<CircleCheck />} onClick={() => setDialog('fitted')}>Fitted</Button>}
+        action={i.canMarkDone && <Button variant="primary" icon={<CircleCheck />} onClick={() => setDialog('fitted')}>Fitted</Button>}
       />
+      )}
       <div className={styles.stack}>
         <DetailLayout
           main={

@@ -410,9 +410,9 @@ internal sealed class ChallanService(
     {
         var jobIds = await db.DeliveryChallanJobs.AsNoTracking().Where(j => j.ChallanId == c.Id).Select(j => j.JobCardId).ToListAsync(cancellationToken).ConfigureAwait(false);
         var jobNames = await StatusNames.OfAsync(db, StatusRecord.JobCard, cancellationToken).ConfigureAwait(false);
-        var jobs = (await db.JobCards.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(j => jobIds.Contains(j.Id)).OrderBy(j => j.Id)
-                .ToListAsync(cancellationToken).ConfigureAwait(false))
-            .Select(j => new ChallanJobDto(j.Id, j.Number, j.Title, jobNames[j.Status.ToString()])).ToList();
+        var cards = await db.JobCards.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(j => jobIds.Contains(j.Id)).OrderBy(j => j.Id)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var jobs = cards.Select(j => new ChallanJobDto(j.Id, j.Number, j.Title, jobNames[j.Status.ToString()])).ToList();
         var packages = await db.DeliveryChallanPackages.AsNoTracking().Where(p => p.ChallanId == c.Id).OrderBy(p => p.BoxNumber)
             .Select(p => new ChallanPackageDto(p.BoxNumber, p.Contents)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var customer = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(x => x.Id == c.CustomerId)
@@ -428,12 +428,15 @@ internal sealed class ChallanService(
             : Join(showroom.AddressLine1, showroom.AddressLine2, showroom.City, showroom.PinCode);
 
         var edit = me.Can(Permissions.Dispatch, PermissionActions.Edit);
+        var canGo = c.Status == ChallanStatus.Ready && order.Status != SalesOrderStatus.Cancelled;
+        var unpacked = canGo ? cards.FirstOrDefault(j => j.Status != JobCardStatus.Packed)?.Number : null; // DispatchAsync refuses it
         return new ChallanDto(c.Id, c.Number, c.ChallanDate, c.SalesOrderId, order.Number, c.CustomerId, customer.BusinessName, c.ShowroomId,
             showroom?.Name ?? customer.BusinessName, address.Length == 0 ? null : address, jobs, packages,
             c.Transporter, c.VehicleNumber, c.LrNumber, c.DriverPhone, c.Status.ToString(), c.DispatchedOn, c.DeliveredOn, c.ReceivedBy,
             CanEdit: edit && c.Status == ChallanStatus.Ready,
             CanEditTransport: edit && c.Status != ChallanStatus.Delivered,
-            CanDispatch: edit && c.Status == ChallanStatus.Ready && order.Status != SalesOrderStatus.Cancelled,
+            CanDispatch: edit && canGo && unpacked is null,
+            UnpackedJob: unpacked,
             CanDeliver: edit && c.Status == ChallanStatus.Dispatched,
             CanDelete: me.Can(Permissions.Dispatch, PermissionActions.Delete) && c.Status == ChallanStatus.Ready,
             CanPrint: me.Can(Permissions.Dispatch, PermissionActions.Print),

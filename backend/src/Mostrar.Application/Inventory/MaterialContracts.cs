@@ -53,6 +53,7 @@ public static class MaterialExport
 
 /// <param name="OpeningDate">Null when the material has no opening line.</param>
 /// <param name="CanChangeOpening">True while the opening line (or no line) is the whole ledger.</param>
+/// <param name="OpenOrderStatus">Some of it is still to come on a purchase order with this status (task G.6); null = on none. The order itself is named only to someone who may open it.</param>
 public sealed record MaterialDto(
     long Id,
     string Code,
@@ -78,6 +79,9 @@ public sealed record MaterialDto(
     [property: CostField] decimal? OpeningRate,
     bool CanChangeOpening,
     bool CanEdit,
+    string? OpenOrderStatus,
+    long? OpenOrderId,
+    string? OpenOrderNumber,
     int Version);
 
 /// <summary>

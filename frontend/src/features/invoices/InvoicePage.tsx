@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { FileDown, FileMinus, IndianRupee, Send, Trash2, Wallet, X } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, LeaveGuard, Notice, PageHeader, SaveBar, Select,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, LeaveGuard, NextStep, Notice, PageHeader, SaveBar, Select,
   State, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
@@ -16,16 +16,19 @@ import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPa
 import { recordKey } from '../../shared/records/recordsApi'
 import { useFormBase } from '../../shared/hooks/useFormBase'
 import { hasUnsavedWork } from '../../shared/lib/unsavedWork'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { todayIst } from '../crm/leadsApi'
-import { ORDERS_KEY } from '../orders/ordersApi'
+import { CheckingOrder } from '../orders/CheckingOrder'
+import { OrderNextStep } from '../orders/OrderNextStep'
+import { getOrder, orderKey, ORDERS_KEY } from '../orders/ordersApi'
 import { formField } from '../quotations/quotationSchema'
 import { RECEIPTS_KEY } from '../receipts/receiptsApi'
 import { CreditNoteDialog, ReceivePaymentDialog, UseCreditDialog } from '../collections/CollectionDialogs'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import { SettingsText } from '../settings/SettingsText'
+import { invoiceNext, missingHsn } from './invoiceNext'
 import {
   cancelInvoice, deleteInvoice, downloadInvoicePdf, getInvoice, getInvoiceStatuses, INVOICE_BADGE, INVOICE_STATUSES_KEY, invoiceKey, invoiceStatusName, INVOICES_KEY,
   raiseInvoice, updateInvoice, type Invoice, type InvoiceCopy,
@@ -81,9 +84,14 @@ function InvoiceView({ inv, statusName, dialog, setDialog, onReset }: {
   const queryClient = useQueryClient()
   const toast = useToast()
   const canPrint = usePermission(SCREENS.invoices, 'print')
+  const canSeeOrders = usePermission(SCREENS.orders, 'view')
+  const mayResume = usePermission(SCREENS.orders, 'edit')
+  const { data: order, isLoading: checkingOrder } = useQuery({ queryKey: orderKey(inv.orderId), queryFn: ({ signal }) => getOrder(inv.orderId, signal), enabled: canSeeOrders && inv.status === 'Draft' })
+  const who = useWho()
   const [problem, setProblem] = useState<string | null>(null)
   const form = useForm<InvoiceValues>({ resolver: zodResolver(invoiceSchema), defaultValues: toValues(inv) })
   const dirty = form.formState.isDirty
+  const step = invoiceNext(inv, dirty, { raise: who(SCREENS.invoices, 'edit'), receive: who(SCREENS.receipts, 'create'), resume: who(SCREENS.orders, 'edit') }, order?.status, mayResume)
   const title = inv.number ?? 'Draft invoice'
 
   const refresh = async (saved: Invoice | null) => {
@@ -144,8 +152,6 @@ function InvoiceView({ inv, statusName, dialog, setDialog, onReset }: {
         description={inv.customerName}
         actions={
           <>
-            {inv.canRaise && <Button variant="primary" icon={<Send />} disabled={dirty} onClick={() => setDialog('raise')}>Raise invoice</Button>}
-            {inv.canReceivePayment && <Button variant="primary" icon={<IndianRupee />} onClick={() => setDialog('pay')}>Receive payment</Button>}
             {inv.canUseCredit && <Button variant="secondary" icon={<Wallet />} onClick={() => setDialog('credit')}>Use credit</Button>}
             {inv.canCreditNote && <Button variant="ghost" icon={<FileMinus />} onClick={() => setDialog('creditNote')}>Make credit note</Button>}
             {canPrint && <Button variant="secondary" icon={<FileDown />} onClick={() => setDialog('print')}>PDF</Button>}
@@ -154,15 +160,24 @@ function InvoiceView({ inv, statusName, dialog, setDialog, onReset }: {
           </>
         }
       />
+      {step.done !== undefined ? <OrderNextStep orderId={inv.orderId} done={step.done} /> : checkingOrder ? <CheckingOrder /> : (
+        <NextStep
+          state={step.state}
+          action={
+            step.main === 'raise' ? <Button variant="primary" icon={<Send />} disabled={dirty || !inv.canRaise || missingHsn(inv)} onClick={() => setDialog('raise')}>Raise invoice</Button>
+              : step.main === 'pay' ? <Button variant="primary" icon={<IndianRupee />} onClick={() => setDialog('pay')}>Receive payment</Button>
+                : step.main === 'openOrder' && <Button asChild variant="primary"><Link to={`/orders/${inv.orderId}`}>Open the order</Link></Button>
+          }
+        />
+      )}
       <form onSubmit={form.handleSubmit(save)} noValidate>
         <LeaveGuard when={dirty} />
         <div className={styles.stack}>
           {problem && <Notice tone="bad">{problem}</Notice>}
           {inv.status === 'Draft' && (
             <Notice tone="info">
-              A Draft has no number yet. Check the quantities{inv.lines.some((l) => !l.hsnFromOrder) ? ' and type the missing HSN/SAC codes' : ''}, save, then Raise.
+              A Draft has no number yet; it gets one when it is raised.
               {inv.advanceAvailable > 0 && ` ${formatINR(inv.advanceAvailable)} advance received on the order is taken off when you raise it.`}
-              {dirty && ' Save your changes before raising.'}
             </Notice>
           )}
           {inv.status === 'Cancelled' && <Notice tone="bad">Cancelled: {inv.cancelReason}</Notice>}

@@ -6,7 +6,7 @@ import {
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { formatDate, formatINR } from '../../shared/lib/format'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   exportInvoices, getInvoices, getInvoiceStatuses, INVOICE_BADGE, INVOICE_STATUSES_KEY, invoiceStatusName, INVOICES_KEY, type InvoiceListItem, type StatusOption,
 } from './invoicesApi'
@@ -51,6 +51,9 @@ const invoiceColumns = (statuses: StatusOption[] | undefined): Column<InvoiceLis
 /** Invoices (task 4.1, spec §10). Invoices are made from an order ("Make invoice"), so there is no "New" button here. */
 export function InvoicesPage() {
   const canExport = usePermission(SCREENS.invoices, 'export')
+  const who = useWho()
+  const canCreate = usePermission(SCREENS.invoices, 'create')
+  const canSeeOrders = usePermission(SCREENS.orders)
   const [tallyOpen, setTallyOpen] = useState(false)
   const list = useListState('billing.invoices', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
@@ -104,7 +107,7 @@ export function InvoicesPage() {
                   list.isFiltered ? (
                     <State title="No invoice matches" description="Change the search or filters." />
                   ) : (
-                    <State title="No invoices yet" description="Open an order and use “Make invoice”." />
+                    <State title="No invoices yet" description={canCreate ? 'Open an order whose goods are ready and choose Make invoice.' : `Invoices are made from an order by ${who(SCREENS.invoices, 'create')}.`} action={canCreate && canSeeOrders && <Button asChild variant="primary"><Link to="/orders">Open orders</Link></Button>} />
                   )
                 }
               />
@@ -122,6 +125,8 @@ export function InvoicesPage() {
 
 /** The invoices of one order (its Invoices tab). */
 export function InvoicesPanel({ orderId }: { orderId: number }) {
+  const canCreate = usePermission(SCREENS.invoices, 'create')
+  const who = useWho()
   const params = { sort: '-number', search: '', status: '', from: '', to: '', orderId: String(orderId), page: 1, pageSize: 100 }
   const { data, isPending, isLoadingError: isError } = useQuery({ queryKey: [...INVOICES_KEY, 'list', params], queryFn: ({ signal }) => getInvoices(params, signal) })
   const { data: statuses } = useQuery({ queryKey: INVOICE_STATUSES_KEY, queryFn: ({ signal }) => getInvoiceStatuses(signal) })
@@ -133,7 +138,7 @@ export function InvoicesPanel({ orderId }: { orderId: number }) {
       data={data?.items ?? []}
       getRowId={(i) => String(i.id)}
       loading={isPending}
-      empty={<State title="No invoices yet" description="Use Make invoice to bill this order." />}
+      empty={<State title="No invoices yet" description={canCreate ? 'Use Make invoice once the goods are ready.' : `Invoices are made by ${who(SCREENS.invoices, 'create')}.`} />}
     />
   )
 }

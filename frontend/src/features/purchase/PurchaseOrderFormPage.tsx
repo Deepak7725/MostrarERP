@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Plus, Trash2 } from 'lucide-react'
 import {
   Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
@@ -19,36 +19,46 @@ import {
   createPurchaseOrder, getPurchaseOrder, getPurchaseOrderOptions, previewPurchaseOrder, PURCHASE_ORDER_OPTIONS_KEY, PURCHASE_ORDERS_KEY, purchaseOrderKey,
   updatePurchaseOrder, type PurchaseOrder, type PurchaseOrderOptions,
 } from './purchaseApi'
-import { newLine, purchaseOrderSchema, toInput, toPreview, toValues, type PurchaseOrderValues } from './purchaseOrderSchema'
+import { getMaterial, materialKey } from '../materials/materialsApi'
+import { lineOf, newLine, purchaseOrderSchema, toInput, toPreview, toValues, type PurchaseOrderValues } from './purchaseOrderSchema'
 import styles from '../quotations/Quotations.module.css'
 
 /** New purchase order (/purchase-orders/new) or edit a Draft (/purchase-orders/:id/edit). */
 export function PurchaseOrderFormPage() {
   const { id } = useParams()
   const poId = id ? Number(id) : null
-  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: PURCHASE_ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getPurchaseOrderOptions(signal) })
+  const { data: options, isLoadingError: optionsFailed, isFetchedAfterMount: optionsFresh } = useQuery({ queryKey: PURCHASE_ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getPurchaseOrderOptions(signal) })
   const { data: latest, isLoadingError: poFailed } = useQuery({
     queryKey: purchaseOrderKey(poId ?? 0),
     queryFn: ({ signal }) => getPurchaseOrder(poId!, signal),
     enabled: poId !== null,
   })
   const po = useFormBase(latest, poId)
+  const [search] = useSearchParams()
+  const materialId = poId === null ? Number(search.get('materialId')) || null : null // "Order this" on a low material (task G.6)
+  const supplierId = poId === null ? search.get('supplierId') : null // from the supplier's page
+  const material = useQuery({ queryKey: materialKey(materialId ?? 0), queryFn: ({ signal }) => getMaterial(materialId!, signal), enabled: materialId !== null })
   if (optionsFailed || poFailed) return <State kind="error" title="Could not load this purchase order" description="It may not exist, or you may not have access to it." />
-  if (!options || (poId !== null && !po)) return <PageSkeleton />
+  // The first line copies the rate and quantity once, so they must not come from an old copy on this device.
+  const waits = ((materialId !== null || supplierId !== null) && !optionsFresh) || (materialId !== null && !material.isFetchedAfterMount)
+  if (!options || (poId !== null && !po) || waits) return <PageSkeleton />
   if (!options.canSeeCost) return <State title="You need the “See cost” right" description="Purchase rates are costs. Ask the Owner to switch “See cost” on for your role." />
   if (po && !po.canEdit) return <State title="This purchase order cannot be changed" description="Only a Draft is edited. Cancel it and make a new one." />
-  return <PurchaseOrderForm key={po?.version ?? 'new'} po={po ?? null} options={options} />
+  const wanted = options.materials.find((m) => m.id === materialId && m.isActive)
+  const first = wanted ? lineOf(wanted, material.data?.reorderQuantity ?? null) : null
+  const supplier = options.suppliers.some((s) => String(s.id) === supplierId && s.isActive) ? supplierId : null
+  return <PurchaseOrderForm key={po?.version ?? 'new'} po={po ?? null} start={{ ...(supplier && { supplierId: supplier }), ...(first && { lines: [first] }) }} options={options} />
 }
 
 /** The active items, plus the one the line already has even if it was switched off since. */
 const active = <T extends { id: number; isActive: boolean }>(items: T[], current: string) => items.filter((i) => i.isActive || String(i.id) === current)
 
-function PurchaseOrderForm({ po, options }: { po: PurchaseOrder | null; options: PurchaseOrderOptions }) {
+function PurchaseOrderForm({ po, start, options }: { po: PurchaseOrder | null; start: Partial<PurchaseOrderValues>; options: PurchaseOrderOptions }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
   const [problem, setProblem] = useState<string | null>(null)
-  const form = useForm<PurchaseOrderValues>({ resolver: zodResolver(purchaseOrderSchema), defaultValues: toValues(po, options.defaultTerms) })
+  const form = useForm<PurchaseOrderValues>({ resolver: zodResolver(purchaseOrderSchema), defaultValues: { ...toValues(po, options.defaultTerms), ...start } })
   const lines = useFieldArray({ control: form.control, name: 'lines' })
   const values = useWatch({ control: form.control })
   const e = form.formState.errors

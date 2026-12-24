@@ -6,7 +6,7 @@ import {
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { formatINR, formatNumber } from '../../shared/lib/format'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { exportMaterials, getMaterialOptions, getMaterials, MATERIAL_OPTIONS_KEY, MATERIALS_KEY, type MaterialListItem } from './materialsApi'
 import styles from '../quotations/Quotations.module.css'
 
@@ -28,6 +28,7 @@ const EXPORT_KEYS: Record<string, string[]> = {
  */
 export function MaterialsPage() {
   const canCreate = usePermission(SCREENS.materials, 'create')
+  const who = useWho()
   const canExport = usePermission(SCREENS.materials, 'export')
   const navigate = useNavigate()
   const list = useListState('inventory.materials', { filters: FILTERS, sort: 'name' })
@@ -117,7 +118,7 @@ export function MaterialsPage() {
                   list.isFiltered ? (
                     <State title="No material matches" description="Change the search or filters." />
                   ) : (
-                    <State title="No materials yet" description="Add the first material with its opening stock." action={add} />
+                    <State title="No materials yet" description={canCreate ? 'Add the first material with its opening stock.' : `Materials are added by ${who(SCREENS.materials, 'create')}.`} action={add} />
                   )
                 }
               />

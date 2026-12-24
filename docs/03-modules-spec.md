@@ -355,6 +355,14 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 
 ### Rules
 - The quotation has the same next-step line (task G.3, `quotationNext.ts`).
+- **Every record page has it (task G.6)**, except products and suppliers (lists, not work): lead, customer, site design, job card, challan, installation, invoice, credit note, purchase order, goods receipt, supplier bill, supplier payment, expense, material. Rules that are new:
+  - A finished challan, installation, job card or invoice says *All done* and what its order needs next, with *Open the order*.
+  - Customer: overdue money first (who may receive it), else a new shop design.
+  - Site design: *Make quotation* once something we charge for stands in it; a newer revision is finished first, then the quotation is updated.
+  - Material: low stock offers *Order this* (the order form starts with it and its reorder quantity), unless it is on a purchase order already: that order is finished, approved, sent or waited for.
+  - Goods receipt: posted → *Make supplier bill*, until it is billed; a Draft whose purchase order takes no more goods can only be deleted.
+  - Challan: a job moved back after the challan was made stops *Dispatch* and is named.
+  - An empty list says how its first record is made, or which role makes it.
 - The **next-step line** (task G.1) names one step from the order's status, its open work and the person's rights: advance, job card, job, challan, invoice, installation, balance. Who has no right to it reads *Waiting for* the roles that do.
 - **Start making** (task G.2): one tap on a Confirmed order with the advance in makes one job card from all its product lines (title = customer · order number) and starts it, in one save. Needs Job cards Create and Production board Edit. An order that has a card starts that one or gets it back, never a second; if the advance is short no card is made. *Make in parts* opens the job card form. Undo leaves the card Open.
 - After production starts only the promised date and Installation required can change, until Closed or Cancelled; unticking is refused once an installation exists (task G.1).

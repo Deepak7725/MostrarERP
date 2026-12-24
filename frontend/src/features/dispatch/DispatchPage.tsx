@@ -1,11 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import {
   Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Tabs, TabsContent, TabsList,
   TabsTrigger, Toolbar,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   CHALLANS_KEY, exportChallans, exportInstallations, getChallans, getChallanStatuses, getInstallations, getInstallationStatuses, INSTALLATIONS_KEY,
 } from './dispatchApi'
@@ -51,6 +51,9 @@ export function DispatchPage() {
 
 function ChallanList() {
   const canExport = usePermission(SCREENS.dispatch, 'export')
+  const canCreate = usePermission(SCREENS.dispatch, 'create')
+  const canSeeOrders = usePermission(SCREENS.orders)
+  const who = useWho()
   const list = useListState('dispatch.challans', { filters: { status: '' }, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
@@ -94,7 +97,7 @@ function ChallanList() {
             loading={isPending}
             empty={list.isFiltered
               ? <State title="No challan matches" description="Change the search or filters." />
-              : <State title="No challans yet" description="Open an order with packed job cards and use New challan on its Dispatch tab." />}
+              : <State title="No challans yet" description={canCreate ? 'Open an order that is Ready and choose New challan.' : `Challans are made from an order by ${who(SCREENS.dispatch, 'create')}.`} action={canCreate && canSeeOrders && <Button asChild variant="primary"><Link to="/orders">Open orders</Link></Button>} />}
           />
           {data && data.total > 0 && (
             <Pagination page={list.page} pageSize={list.pageSize} total={data.total} onPageChange={list.setPage} onPageSizeChange={list.setPageSize} />
@@ -107,6 +110,9 @@ function ChallanList() {
 
 function InstallationList() {
   const canExport = usePermission(SCREENS.dispatch, 'export')
+  const canCreate = usePermission(SCREENS.dispatch, 'create')
+  const canSeeOrders = usePermission(SCREENS.orders)
+  const who = useWho()
   const list = useListState('dispatch.installations', { filters: { status: 'Planned' }, sort: 'plannedDate' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
@@ -150,7 +156,7 @@ function InstallationList() {
             loading={isPending}
             empty={list.isFiltered
               ? <State title="No installation matches" description="Change the search or filters." />
-              : <State title="No installations planned" description="Plan one from the Dispatch tab of an order that needs installation." />}
+              : <State title="No installations planned" description={canCreate ? 'Open a dispatched order and choose Plan installation.' : `Installations are planned from an order by ${who(SCREENS.dispatch, 'create')}.`} action={canCreate && canSeeOrders && <Button asChild variant="primary"><Link to="/orders">Open orders</Link></Button>} />}
           />
           {data && data.total > 0 && (
             <Pagination page={list.page} pageSize={list.pageSize} total={data.total} onPageChange={list.setPage} onPageSizeChange={list.setPageSize} />

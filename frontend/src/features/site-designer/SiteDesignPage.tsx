@@ -4,13 +4,13 @@ import { useSession } from '../auth/useSession'
 import { Link, useNavigate, useParams } from 'react-router'
 import { CopyPlus, Eye, FileText, Pencil, Printer, Trash2 } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, Dialog, KeyValueList, MoreMenu, Notice, PageHeader, State, Tabs, TabsContent, TabsList,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, Dialog, KeyValueList, MoreMenu, NextStep, Notice, PageHeader, State, Tabs, TabsContent, TabsList,
   TabsTrigger, useToast, type Column, type KeyValue,
 } from '../../shared/ui'
-import { useMediaQuery } from '../../shared/hooks/useMediaQuery'
 import { formatDate, formatDateTime } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
 import { getAttachments, recordKey, uploadAttachment } from '../../shared/records/recordsApi'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
@@ -24,7 +24,7 @@ import { LengthUnitSelect } from '../../shared/length/LengthField'
 import { formatSize, useLengthUnit } from '../../shared/length/lengthUnit'
 import { mm } from './plan/plan'
 import { planUnits } from './plan/units'
-import { designButtons, type DesignAction } from './designActions'
+import { designButtons, designNext, hasLinesToQuote, type DesignAction } from './designActions'
 import { draftKey, readDraft } from './designDraft'
 import {
   deleteSiteDesign, designNo, getSiteDesign, getSiteDesignOptions, markSiteDesignShown, newSiteDesignRevision, SITE_DESIGN_OPTIONS_KEY, siteDesignKey, SITE_DESIGNS_KEY,
@@ -43,14 +43,17 @@ export function SiteDesignPage() {
   const [showing, setShowing] = useState(false)
   const [printing, setPrinting] = useState(false)
   const opener = useRef<HTMLButtonElement>(null) // More, or Print when it has a button of its own
-  const phone = useMediaQuery('(max-width: 640px)')
+  const canEditQuote = usePermission(SCREENS.quotations, 'edit')
+  const canApprove = usePermission(SCREENS.quotations, 'approve')
+  const canOrder = usePermission(SCREENS.orders, 'create')
+  const who = useWho()
   const lengthUnit = useLengthUnit()
   const me = useSession()
   const { data: d, isLoadingError: isError } = useQuery({ queryKey: siteDesignKey(id), queryFn: ({ signal }) => getSiteDesign(id, signal) })
-  const { data: options } = useQuery({ queryKey: SITE_DESIGN_OPTIONS_KEY, queryFn: ({ signal }) => getSiteDesignOptions(signal) })
+  const { data: options, isPending: loadingOptions } = useQuery({ queryKey: SITE_DESIGN_OPTIONS_KEY, queryFn: ({ signal }) => getSiteDesignOptions(signal) })
 
   if (isError) return <State kind="error" title="Could not open this shop design" description="It may have been deleted, or you may not have access to it." />
-  if (!d) return <PageSkeleton />
+  if (!d || loadingOptions) return <PageSkeleton /> // the theme's backdrop counts for the next step
 
   const newest = d.revisions[d.revisions.length - 1]
   const revise = async () => {
@@ -111,7 +114,16 @@ export function SiteDesignPage() {
     }
   }
 
-  const { header, more } = designButtons(d, phone)
+  const { state: nextState, main } = designNext(
+    d,
+    hasLinesToQuote([...d.walls.flatMap((w) => w.units), ...d.freeUnits], options?.themes.find((t) => t.id === d.themeId)?.backdropId ?? null),
+    { editQuote: canEditQuote, approve: canApprove, order: canOrder },
+    {
+      design: who(SCREENS.siteDesigns, 'edit'), quote: who(SCREENS.quotations, 'create'), editQuote: who(SCREENS.quotations, 'edit'),
+      approve: who(SCREENS.quotations, 'approve'), order: who(SCREENS.orders, 'create'),
+    },
+  )
+  const { header, more } = designButtons(d, main)
   // The three that save wait for each other.
   const buttons: Record<DesignAction, { label: string; icon: ReactNode; disabled?: boolean; run: () => void }> = {
     edit: { label: 'Edit design', icon: <Pencil />, run: () => void navigate(`/site-designs/${d.id}/edit`) },
@@ -222,14 +234,24 @@ export function SiteDesignPage() {
         description={`${d.partyName} · ${d.floorName}`}
         actions={
           <>
-            {header.map((key, i) => (
-              <Button key={key} ref={key === 'print' ? opener : undefined} variant={i === 0 ? 'primary' : 'secondary'} icon={buttons[key].icon} loading={busy === key} disabled={buttons[key].disabled} onClick={buttons[key].run}>
+            {header.map((key) => (
+              <Button key={key} ref={key === 'print' ? opener : undefined} variant="secondary" icon={buttons[key].icon} loading={busy === key} disabled={buttons[key].disabled} onClick={buttons[key].run}>
                 {buttons[key].label}
               </Button>
             ))}
             <MoreMenu ref={opener} loading={busy !== null && more.includes(busy)} items={more.map((key) => ({ label: buttons[key].label, icon: buttons[key].icon, disabled: buttons[key].disabled, onSelect: buttons[key].run }))} />
           </>
         }
+      />
+      <NextStep
+        state={nextState}
+        action={main === 'openNewest'
+          ? newest && newest.id !== d.id && <Button asChild><Link to={`/site-designs/${newest.id}`}>Open Rev {newest.revision}</Link></Button>
+          : main && (
+            <Button variant={nextState.kind === 'next' ? 'primary' : 'secondary'} icon={buttons[main].icon} loading={busy === main} disabled={buttons[main].disabled} onClick={buttons[main].run}>
+              {buttons[main].label}
+            </Button>
+          )}
       />
       <div className={styles.stack}>
         <div className={styles.unitPick}><LengthUnitSelect /></div>
@@ -238,11 +260,6 @@ export function SiteDesignPage() {
         )}
         {d.status === 'Quoted' && (
           <Notice tone="info">A quotation was made from this revision, so it is locked.{d.canRevise && ' Use New revision to make changes; the quotation then offers Update quotation.'}</Notice>
-        )}
-        {d.status === 'Superseded' && newest && newest.id !== d.id && (
-          <Notice tone="info">
-            This is an older revision. <Link className={styles.link} to={`/site-designs/${newest.id}`}>Open Rev {newest.revision}</Link> to make changes.
-          </Notice>
         )}
         {!d.canEdit && readDraft(draftKey(me.id, d.id, d)) && (
           <Notice tone="warn" title="You have unsaved changes on this device"

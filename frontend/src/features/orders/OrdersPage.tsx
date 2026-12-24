@@ -6,7 +6,7 @@ import {
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { useListState } from '../../shared/hooks/useListState'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import quotationStyles from '../quotations/Quotations.module.css'
 import {
   exportOrders, getOrderOptions, getOrders, ORDER_BADGE, ORDER_OPTIONS_KEY, orderStatusName, ORDERS_KEY, type OrderListItem,
@@ -32,6 +32,9 @@ const EXPORT_KEYS: Record<string, string[]> = {
 export function OrdersPage() {
   const canSeeInvoices = usePermission(SCREENS.invoices, 'view')
   const canExport = usePermission(SCREENS.orders, 'export')
+  const who = useWho()
+  const canCreate = usePermission(SCREENS.orders, 'create')
+  const canSeeQuotations = usePermission(SCREENS.quotations)
   const list = useListState('sales.orders', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
@@ -122,7 +125,7 @@ export function OrdersPage() {
                   list.isFiltered ? (
                     <State title="No order matches" description="Change the search or filters." />
                   ) : (
-                    <State title="No orders yet" description="Open the quotation and choose Customer said yes." />
+                    <State title="No orders yet" description={canCreate ? 'Open the quotation and choose Customer said yes.' : `Orders are made from a quotation by ${who(SCREENS.orders, 'create')}.`} action={canCreate && canSeeQuotations && <Button asChild variant="primary"><Link to="/quotations">Open quotations</Link></Button>} />
                   )
                 }
               />

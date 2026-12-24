@@ -8,6 +8,8 @@ You bring in the business: every enquiry, every follow-up, every quotation and e
 
 ## Your day
 
+**Not sure what to do on a page?** Read the line under its heading. **Next** gives you the button, **Waiting for** says whose turn it is, and **All done** takes you on.
+
 | When | What | Where | Process guide |
 |---|---|---|---|
 | First thing | Open **My follow-ups**: overdue, today, next 7 days. Call or WhatsApp each one, then **Done** with what happened and the next date | Follow-ups | Process 2 |

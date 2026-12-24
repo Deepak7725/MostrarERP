@@ -3,13 +3,17 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { FileDown, Pencil, Trash2 } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, KeyValueList, Notice, PageHeader, State, Tabs, TabsContent, TabsList,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, KeyValueList, NextStep, PageHeader, State, Tabs, TabsContent, TabsList,
   TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatDateTime } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
-import { isSwitchedOff, SCREENS, usePermission, usePermissions } from '../auth/permissions'
+import { isSwitchedOff, SCREENS, usePermission, usePermissions, useWho } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
+import { advanceDue } from '../orders/orderActions'
+import { CheckingOrder } from '../orders/CheckingOrder'
+import { OrderNextStep } from '../orders/OrderNextStep'
+import { getOrder, orderKey } from '../orders/ordersApi'
 import quotationStyles from '../quotations/Quotations.module.css'
 import { saveProblem } from '../settings/saveProblem'
 import {
@@ -18,7 +22,8 @@ import {
 } from './jobCardsApi'
 import { JobBadges } from './BoardPage'
 import { JobMaterials } from './JobMaterials'
-import { JobMoves, type MoveTarget } from './JobMoves'
+import { jobCardDone, jobCardNext } from './jobCardNext'
+import { JobMoves, MoveDialog, type Mode, type MoveTarget } from './JobMoves'
 import moveStyles from './JobMoves.module.css'
 
 const styles = quotationStyles
@@ -30,10 +35,18 @@ export function JobCardPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const canPrint = usePermission(SCREENS.jobCards, 'print')
+  const canSeeOrders = usePermission(SCREENS.orders, 'view')
+  const may = { editOrder: usePermission(SCREENS.orders, 'edit'), receive: usePermission(SCREENS.receipts, 'create') }
+  const who = useWho()
   const stock = !isSwitchedOff(usePermissions().data, [SCREENS.materials]) // Inventory & purchase module (task 3.4 Materials tab)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [asking, setAsking] = useState<Mode | null>(null) // kept here: the line's button goes away while the order is on hold, what was typed stays
   const [busy, setBusy] = useState(false)
   const { data: j, isLoadingError: isError } = useQuery({ queryKey: jobCardKey(id), queryFn: ({ signal }) => getJobCard(id, signal) })
+  // The server starts no job before the advance is in: say so before the tap.
+  const order = useQuery({
+    queryKey: orderKey(j?.orderId ?? 0), queryFn: ({ signal }) => getOrder(j!.orderId, signal), enabled: canSeeOrders && j?.status === 'Open',
+  })
   const { data: options } = useQuery({ queryKey: JOB_CARD_OPTIONS_KEY, queryFn: ({ signal }) => getJobCardOptions(signal) })
 
   if (isError) return <State kind="error" title="Could not open this job card" description="It may not exist, or you may not have access to it." />
@@ -61,6 +74,12 @@ export function JobCardPage() {
       setBusy(false)
     }
   }
+
+  const done = jobCardDone(j)
+  const { state, main } = jobCardNext(
+    j, may, { editOrder: who(SCREENS.orders, 'edit'), receive: who(SCREENS.receipts, 'create'), move: who(SCREENS.productionBoard, 'edit') },
+    order.data ? advanceDue(order.data) : 0,
+  )
 
   const rows: KeyValue[] = [
     { label: 'Order', value: <Link className={styles.link} to={`/orders/${j.orderId}`}>{j.orderNumber}</Link> },
@@ -92,8 +111,16 @@ export function JobCardPage() {
           </>
         }
       />
+      {done !== null ? <OrderNextStep orderId={j.orderId} done={done} /> : order.isLoading ? <CheckingOrder /> : (
+        <NextStep
+          state={state}
+          action={
+            main === 'openOrder' ? <Button asChild variant="primary"><Link to={`/orders/${j.orderId}`}>Open the order</Link></Button>
+              : main === 'move' && <div className={moveStyles.nextMove}><JobMoves job={pageTarget(j)} canMove canMoveBack={false} size="md" onAsk={setAsking} /></div>
+          }
+        />
+      )}
       <div className={styles.stack}>
-        {j.orderStatus === 'Cancelled' && <Notice tone="bad">Order cancelled. Work on this job has stopped.</Notice>}
         <DetailLayout
           main={
             <Card>
@@ -147,6 +174,7 @@ export function JobCardPage() {
           }
         />
       </div>
+      {asking && <MoveDialog job={pageTarget(j)} mode={asking} onClose={() => setAsking(null)} />}
       {confirmDelete && (
         <Dialog
           open
@@ -217,7 +245,7 @@ function pageTarget(card: JobCard): MoveTarget {
   }
 }
 
-/** Task 2.4: the stages as a timeline (planned days, started, done, notes) with the move buttons below. */
+/** Task 2.4: the stages as a timeline (planned days, started, done, notes) with Move back below (Owner); the next move is the page's main button. */
 function Stages({ card }: { card: JobCard }) {
   if (card.stages.length === 0) return <State title="No stages" description="Add production stages in Settings → Workflow; new job cards copy them." />
   const status = (s: JobCard['stages'][number]) => s.status === 'Done' ? 'Done' : s.status === 'InProgress' ? 'In progress' : 'Waiting'
@@ -238,7 +266,7 @@ function Stages({ card }: { card: JobCard }) {
         ))}
       </ol>
       <div className={moveStyles.pageMoves}>
-        <JobMoves job={pageTarget(card)} canMove={card.canMove} canMoveBack={card.canMoveBack} size="md" />
+        <JobMoves job={pageTarget(card)} canMove={false} canMoveBack={card.canMoveBack} size="md" />
       </div>
     </>
   )

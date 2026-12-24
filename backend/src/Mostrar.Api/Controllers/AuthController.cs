@@ -78,6 +78,11 @@ public sealed class AuthController(IAuthService auth, ICurrentUser currentUser) 
     public async Task<PermissionsView> MyPermissions([FromServices] ICurrentPermissions permissions, CancellationToken cancellationToken) =>
         PermissionsView.From(await permissions.GetAsync(cancellationToken));
 
+    /// <summary>Who may do each step, by right ("billing.receipt.create" → "Accounts"): the names after "Waiting for" (task G.6).</summary>
+    [HttpGet("doers")]
+    public Task<IReadOnlyDictionary<string, string>> Doers([FromServices] ICurrentPermissions permissions, CancellationToken cancellationToken) =>
+        permissions.DoersAsync(cancellationToken);
+
     /// <summary>
     /// The signed-in user chooses a new password (required at first sign-in). Signs out their other devices and
     /// returns the user with fresh cookies for this one.

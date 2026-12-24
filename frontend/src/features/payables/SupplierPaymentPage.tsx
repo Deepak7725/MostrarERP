@@ -4,13 +4,14 @@ import { Link, useParams } from 'react-router'
 import { Ban } from 'lucide-react'
 import { SCREENS, usePermission } from '../auth/permissions'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, KeyValueList, Notice, PageHeader, State,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, KeyValueList, NextStep, Notice, PageHeader, State,
   Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { cancelSupplierPayment, getSupplierPayment, PAYMENT_STATUS_BADGE, paymentKey, refreshPayables } from './payablesApi'
+import { supplierPaymentNext } from './payablesNext'
 import { ReasonDialog } from './PayablesDialogs'
 import styles from '../quotations/Quotations.module.css'
 
@@ -20,6 +21,8 @@ export function SupplierPaymentPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const canSee = usePermission(SCREENS.supplierPayments, 'view')
+  const canSeeBills = usePermission(SCREENS.supplierBills, 'view')
+  const canSeePayables = usePermission(SCREENS.payables, 'view')
   const [cancelling, setCancelling] = useState(false)
   const { data: p, isLoadingError: isError } = useQuery({ queryKey: paymentKey(id), queryFn: ({ signal }) => getSupplierPayment(id, signal) })
 
@@ -49,8 +52,15 @@ export function SupplierPaymentPage() {
         description={p.supplier}
         actions={p.canCancel && <Button variant="ghost" icon={<Ban />} onClick={() => setCancelling(true)}>Cancel payment</Button>}
       />
+      <NextStep
+        state={supplierPaymentNext(p)}
+        action={
+          p.bills.length === 1 && canSeeBills ? <Button asChild><Link to={`/supplier-bills/${p.bills[0].billId}`}>Open bill {p.bills[0].billNo}</Link></Button>
+          : canSeePayables && <Button asChild><Link to="/payables">Open Payables</Link></Button>
+        }
+      />
       <div className={styles.stack}>
-        {p.status === 'Cancelled' && <Notice tone="warn">This payment is cancelled{p.cancelReason ? `: ${p.cancelReason}` : '.'} Its bills owe the money again.</Notice>}
+        {p.status === 'Cancelled' && p.cancelReason && <Notice tone="warn">Cancelled: {p.cancelReason}</Notice>}
         <DetailLayout
           main={
             <Card>

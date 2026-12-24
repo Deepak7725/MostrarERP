@@ -5,7 +5,7 @@ import {
   Badge, Button, Card, CardBody, Checkbox, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, State, Toolbar, type Column,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { exportSuppliers, getSuppliers, SUPPLIERS_KEY, type SupplierListItem } from './purchaseApi'
 import styles from '../quotations/Quotations.module.css'
 
@@ -22,6 +22,7 @@ const EXPORT_KEYS: Record<string, string[]> = {
 /** Suppliers (task 3.2, spec §8): who Mostrar buys from. Standard list kit (server search, sort, paging, columns, Export). */
 export function SuppliersPage() {
   const canCreate = usePermission(SCREENS.suppliers, 'create')
+  const who = useWho()
   const canExport = usePermission(SCREENS.suppliers, 'export')
   const navigate = useNavigate()
   const list = useListState('purchase.suppliers', { filters: FILTERS, sort: 'name' })
@@ -89,7 +90,7 @@ export function SuppliersPage() {
                   list.isFiltered ? (
                     <State title="No supplier matches" description="Change the search or filters." />
                   ) : (
-                    <State title="No suppliers yet" description="Add the first supplier." action={add} />
+                    <State title="No suppliers yet" description={canCreate ? 'Add the first supplier you buy from.' : `Suppliers are added by ${who(SCREENS.suppliers, 'create')}.`} action={add} />
                   )
                 }
               />

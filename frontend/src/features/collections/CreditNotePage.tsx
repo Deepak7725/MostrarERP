@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { FileDown, X } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, KeyValueList, Notice, PageHeader, State, Tabs, TabsContent, TabsList, TabsTrigger,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, KeyValueList, NextStep, Notice, PageHeader, State, Tabs, TabsContent, TabsList, TabsTrigger,
   useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
@@ -13,6 +13,7 @@ import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { saveProblem } from '../settings/saveProblem'
 import { CancelCreditNoteDialog } from './CollectionDialogs'
 import { CREDIT_NOTE_BADGE, creditNoteKey, downloadCreditNotePdf, getCreditNote, type CreditNote } from './collectionsApi'
+import { creditNoteDone } from './creditNoteNext'
 import styles from '../quotations/Quotations.module.css'
 
 /** One credit note (/credit-notes/:id): read only, with PDF and Cancel (Owner). */
@@ -27,6 +28,7 @@ export function CreditNotePage() {
 function CreditNoteView({ note }: { note: CreditNote }) {
   const toast = useToast()
   const canPrint = usePermission(SCREENS.creditNotes, 'print')
+  const canSeeInvoices = usePermission(SCREENS.invoices, 'view')
   const [cancelling, setCancelling] = useState(false)
   const t = note.totals
   const credit = note.status === 'Issued' ? t.grandTotal - note.applied : 0
@@ -66,6 +68,10 @@ function CreditNoteView({ note }: { note: CreditNote }) {
             {note.canCancel && <Button variant="ghost" icon={<X />} onClick={() => setCancelling(true)}>Cancel credit note</Button>}
           </>
         }
+      />
+      <NextStep
+        state={{ kind: 'done', text: creditNoteDone(note.status, credit) }}
+        action={canSeeInvoices && <Button asChild><Link to={`/invoices/${note.invoiceId}`}>Back to the invoice</Link></Button>}
       />
       <div className={styles.stack}>
         {note.status === 'Cancelled' && <Notice tone="bad">Cancelled: {note.cancelReason}</Notice>}

@@ -27,6 +27,8 @@ Order ─► Make invoice (Draft) ─► check quantities and HSN ─► Raise (
 
 ## 2. Raise it
 
+The line at the top of the invoice always says the next step: **Raise invoice**, then **Receive payment**, then what the order still needs.
+
 Click **Raise invoice** and confirm. The box shows the total and how much advance will be taken off.
 
 ![Raise the invoice](../images/proc09-4-raise.jpg)

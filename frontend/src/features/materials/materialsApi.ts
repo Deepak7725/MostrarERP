@@ -45,6 +45,10 @@ export interface Material {
   openingRate?: number | null
   canChangeOpening: boolean
   canEdit: boolean
+  /** More is on a purchase order with this status; null = on none. Its number only for someone who may open it. */
+  openOrderStatus: 'Draft' | 'PendingApproval' | 'Approved' | 'Sent' | 'PartReceived' | null
+  openOrderId: number | null
+  openOrderNumber: string | null
   version: number
 }
 

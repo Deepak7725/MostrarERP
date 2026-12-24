@@ -48,6 +48,7 @@ export function OutstandingPage() {
   const canExport = usePermission(SCREENS.outstanding, 'export')
   const canPrint = usePermission(SCREENS.outstanding, 'print')
   const canReceive = usePermission(SCREENS.receipts, 'create')
+  const canSeeInvoices = usePermission(SCREENS.invoices)
   const [paying, setPaying] = useState<number | null>(null)
   const list = useListState('billing.outstanding', { filters: FILTERS, sort: '-total' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
@@ -154,7 +155,7 @@ export function OutstandingPage() {
                 empty={
                   list.isFiltered
                     ? <State title="No customer matches" description="Change the search or filters." />
-                    : <State title="Nothing is owed" description="Raised invoices with a balance show here." />
+                    : <State title="Nothing is owed" description="A raised invoice shows here until it is paid." action={canSeeInvoices && <Button asChild variant="primary"><Link to="/invoices">Open invoices</Link></Button>} />
                 }
               />
               {data && data.total > 0 && (

@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Ban, Check, FileDown, PackageCheck, Lock, Mail, MessageCircle, Pencil, Send, Trash2, Undo2 } from 'lucide-react'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, usePermissions, useWho } from '../auth/permissions'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, KeyValueList, Notice, PageHeader, StatusSteps, State,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, KeyValueList, NextStep, Notice, PageHeader, StatusSteps, State,
   Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
@@ -17,6 +17,7 @@ import {
   actOnPurchaseOrder, deletePurchaseOrder, downloadPurchaseOrderPdf, getPurchaseOrder, getPurchaseOrderOptions, PO_STATUS_BADGE, poStatusName,
   PURCHASE_ORDER_OPTIONS_KEY, PURCHASE_ORDERS_KEY, purchaseOrderKey, type PurchaseOrder, type PurchaseOrderAction,
 } from './purchaseApi'
+import { purchaseOrderNext, type PurchaseOrderStep } from './purchaseNext'
 import { SendPoDialog, type SendChannel } from './SendPoDialog'
 import styles from '../quotations/Quotations.module.css'
 
@@ -31,6 +32,9 @@ export function PurchaseOrderPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const canPdf = usePermission(SCREENS.purchaseOrders, 'print')
+  const canSeeReceipts = usePermission(SCREENS.goodsReceipts, 'view')
+  const canSeeCost = usePermissions().data?.canSeeCost ?? false // the order and receipt forms need it
+  const who = useWho()
   const [asking, setAsking] = useState<'return' | 'cancel' | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [busy, setBusy] = useState<PurchaseOrderAction | 'pdf' | null>(null)
@@ -81,7 +85,23 @@ export function PurchaseOrderPage() {
     ...(po.approvedBy ? [{ label: 'Approved by', value: `${po.approvedBy}${po.approvedAtUtc ? ` on ${formatDate(po.approvedAtUtc)}` : ''}` }] : []),
     ...(po.sentAtUtc ? [{ label: 'Sent on', value: formatDate(po.sentAtUtc) }] : []),
   ]
-  const approvalNote = po.status === 'Draft' && po.canSubmit && po.willWaitForApproval
+  const { state, main } = purchaseOrderNext({ ...po, canEdit: po.canEdit && canSeeCost, canReceive: po.canReceive && canSeeCost }, {
+    edit: po.canEdit ? 'the Owner' : who(SCREENS.purchaseOrders, 'edit'), approve: who(SCREENS.purchaseOrders, 'approve'),
+    receive: po.canReceive ? 'the Owner' : who(SCREENS.goodsReceipts, 'create'),
+  })
+  const buttons: Record<PurchaseOrderStep, { label: string; icon: ReactNode; can: boolean; run: () => void }> = {
+    edit: { label: 'Edit', icon: <Pencil />, can: po.canEdit && canSeeCost, run: () => void navigate(`/purchase-orders/${po.id}/edit`) },
+    submit: {
+      label: po.willWaitForApproval ? 'Send for approval' : 'Approve', icon: po.willWaitForApproval ? <Send /> : <Check />, can: po.canSubmit,
+      run: () => void act('submit', (s) => (s.status === 'PendingApproval' ? 'Sent to the Owner for approval' : 'Purchase order approved')),
+    },
+    approve: { label: 'Approve', icon: <Check />, can: po.canApprove, run: () => void act('approve', () => 'Purchase order approved') },
+    send: { label: 'Send on WhatsApp', icon: <MessageCircle />, can: po.canSend, run: () => setSending('whatsapp') },
+    receive: { label: 'Receive goods', icon: <PackageCheck />, can: po.canReceive && canSeeCost, run: () => void navigate(`/goods-receipts/new?po=${po.id}`) },
+  }
+  const stepButton = (step: PurchaseOrderStep, variant: 'primary' | 'secondary') => (
+    <Button key={step} variant={variant} icon={buttons[step].icon} loading={busy === step} onClick={buttons[step].run}>{buttons[step].label}</Button>
+  )
 
   return (
     <>
@@ -97,25 +117,11 @@ export function PurchaseOrderPage() {
         description={po.supplier}
         actions={
           <>
-            {po.canSend && (
-              <>
-                <Button variant="primary" icon={<MessageCircle />} onClick={() => setSending('whatsapp')}>Send on WhatsApp</Button>
-                <Button variant="secondary" icon={<Mail />} onClick={() => setSending('email')}>Email</Button>
-              </>
-            )}
-            {po.canReceive && <Button variant="primary" icon={<PackageCheck />} onClick={() => void navigate(`/goods-receipts/new?po=${po.id}`)}>Receive goods</Button>}
+            {(['submit', 'receive'] as const).filter((s) => s !== main && buttons[s].can).map((s) => stepButton(s, 'secondary'))}
+            {po.canSend && <Button variant="secondary" icon={<Mail />} onClick={() => setSending('email')}>Email</Button>}
             {po.canClose && <Button variant="secondary" icon={<Lock />} loading={busy === 'close'} onClick={() => void act('close', () => 'Purchase order closed')}>Close order</Button>}
-            {po.canSubmit && (
-              <Button variant="primary" icon={po.willWaitForApproval ? <Send /> : <Check />} loading={busy === 'submit'}
-                onClick={() => void act('submit', (s) => (s.status === 'PendingApproval' ? 'Sent to the Owner for approval' : 'Purchase order approved'))}>
-                {po.willWaitForApproval ? 'Send for approval' : 'Approve'}
-              </Button>
-            )}
-            {po.canApprove && (
-              <Button variant="primary" icon={<Check />} loading={busy === 'approve'} onClick={() => void act('approve', () => 'Purchase order approved')}>Approve</Button>
-            )}
             {po.canReturn && <Button variant="secondary" icon={<Undo2 />} onClick={() => setAsking('return')}>Return</Button>}
-            {po.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/purchase-orders/${po.id}/edit`)}>Edit</Button>}
+            {main !== 'edit' && buttons.edit.can && stepButton('edit', 'secondary')}
             {canPdf && t && <Button variant="secondary" icon={<FileDown />} loading={busy === 'pdf'} onClick={() => void pdf()}>PDF</Button>}
             {po.canCancel && <Button variant="ghost" icon={<Ban />} onClick={() => setAsking('cancel')}>Cancel order</Button>}
             {po.canSend && <Button variant="ghost" icon={<Send />} loading={busy === 'sent'} onClick={() => void act('sent', () => 'Marked as sent')}>Mark as sent</Button>}
@@ -123,10 +129,17 @@ export function PurchaseOrderPage() {
           </>
         }
       />
+      <NextStep
+        state={state}
+        action={
+          main ? stepButton(main, 'primary')
+          : state.kind === 'done' && (po.status === 'Received' && canSeeReceipts
+            ? <Button asChild><Link to="/goods-receipts">Goods receipts</Link></Button>
+            : <Button asChild><Link to="/purchase-orders">Back to purchase orders</Link></Button>)
+        }
+      />
       {po.status !== 'Cancelled' && <StatusSteps label="Purchase order progress" steps={STEPS.map((s) => poStatusName(options, s))} current={STEP_OF[po.status] ?? 0} />}
       <div className={styles.stack}>
-        {po.status === 'PendingApproval' && <Notice tone="warn">This order is above the approval limit of the person who made it. {po.canApprove ? 'You can approve it or return it.' : 'It waits for someone with a higher limit.'}</Notice>}
-        {approvalNote && <Notice tone="info">The total is above your approval limit, so this goes to the Owner for approval.</Notice>}
         {po.returnedReason && po.status === 'Draft' && <Notice tone="warn">Returned: {po.returnedReason}</Notice>}
         {po.cancelledReason && <Notice tone="bad">Cancelled: {po.cancelledReason}</Notice>}
         <DetailLayout

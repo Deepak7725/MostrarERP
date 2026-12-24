@@ -21,6 +21,10 @@ Open a material to see its **stock ledger**: every receipt, issue, return and ad
 
 ![A material and its ledger](../images/proc07-2-material.jpg)
 
+**Running low?** The line at the top of the material says **Next: stock is low**, with **Order this**. It opens a new purchase order with the material and its reorder quantity filled in. If more is already on order, the line names that purchase order instead.
+
+![Low stock: Order this](../images/proc07-13-order-this.jpg)
+
 **Add material**: code, name, category, unit, minimum stock, reorder quantity, GST; and the **opening stock** (quantity, rate, date) when you start using the app.
 
 ## 2. Purchase order
@@ -32,7 +36,7 @@ Open a material to see its **stock ledger**: every receipt, issue, return and ad
 
 ![New purchase order](../images/proc07-4-new-po.jpg)
 
-5. Click **Approve**. A purchase order above your approval limit waits for the Owner (the Owner has no limit).
+5. The line at the top now leads you through the order: **Approve**, **Send on WhatsApp**, then **Receive goods**. Click **Approve**. A purchase order above your approval limit waits for the Owner (the Owner has no limit).
 6. Send it: **Send on WhatsApp**, **Email**, **PDF** or **Mark as sent**.
 
 ![An approved purchase order](../images/proc07-6-po-approved.jpg)
@@ -49,6 +53,8 @@ When the material arrives:
 4. Click **Save receipt** (Draft), check it, then **Post to stock**.
 
 ![Goods receipt](../images/proc07-7-grn-form.jpg)
+
+Next, the same line offers **Make supplier bill** (Process 10), or says who makes it.
 
 Posting adds the accepted quantity to stock and works out the new **average cost**. The purchase order becomes **Part received** or **Received**.
 

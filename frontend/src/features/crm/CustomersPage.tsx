@@ -6,7 +6,7 @@ import {
   type Column,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { CUSTOMER_OPTIONS_KEY, CUSTOMERS_KEY, exportCustomers, getCustomerOptions, getCustomers, type CustomerListItem } from './customersApi'
 import styles from './Leads.module.css'
 
@@ -16,6 +16,7 @@ import styles from './Leads.module.css'
  */
 export function CustomersPage() {
   const canCreate = usePermission(SCREENS.customers, 'create')
+  const who = useWho()
   const canExport = usePermission(SCREENS.customers, 'export')
   const navigate = useNavigate()
   const list = useListState('crm.customers', { filters: CUSTOMER_FILTERS, sort: 'businessName' })
@@ -113,7 +114,7 @@ export function CustomersPage() {
                   ) : (
                     <State
                       title="No customers yet"
-                      description="Customers come from converting a won lead, or add one here."
+                      description={canCreate ? 'Customers come from a lead who buys, or add one here.' : `Customers are added by ${who(SCREENS.customers, 'create')}.`}
                       action={canCreate && <Button variant="primary" icon={<Plus />} onClick={() => void navigate('/customers/new')}>Add customer</Button>}
                     />
                   )

@@ -69,6 +69,19 @@ public class PermissionsTests(DatabasesFixture databases)
         Assert.Empty(superAdmin.Screens);
     }
 
+    /// <summary>Task G.6: the names after "Waiting for", the same for everyone.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Doers_name_the_roles_that_hold_each_right(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        await using var api = await StartApiAsync(provider);
+        var doers = await GetJsonAsync(api, company.Salesperson, "/api/auth/doers");
+        Assert.Equal("Accounts", doers.GetProperty("billing.receipt.create").GetString());
+        Assert.Equal("the Owner", doers.GetProperty("purchase.order.approve").GetString());
+        Assert.False(doers.TryGetProperty("billing.receipt.edit", out _)); // no such box
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(api, null, HttpMethod.Get, "/api/auth/doers"));
+    }
+
     [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
     public async Task A_blocked_call_gets_403(DatabaseProvider provider)
     {

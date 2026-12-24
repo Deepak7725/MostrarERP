@@ -282,6 +282,12 @@ export interface GoodsReceipt {
   canEdit: boolean
   canPost: boolean
   canDelete: boolean
+  /** A Draft whose purchase order takes no more goods: it can only be deleted. */
+  orderClosed: boolean
+  /** It has a supplier bill that is not cancelled; its number only for someone who may open it. */
+  isBilled: boolean
+  billId: number | null
+  billNo: string | null
   version: number
 }
 

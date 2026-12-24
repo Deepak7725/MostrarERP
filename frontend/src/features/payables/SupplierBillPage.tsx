@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Ban, IndianRupee, Pencil } from 'lucide-react'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, KeyValueList, Notice, PageHeader, State,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, KeyValueList, NextStep, Notice, PageHeader, State,
   Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
@@ -12,6 +12,7 @@ import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPa
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { PoTotals } from '../purchase/PurchaseOrderPage'
 import { billKey, BILL_STATUS_BADGE, BILL_STATUS_NAME, cancelBill, getBill, refreshPayables, type SupplierBill } from './payablesApi'
+import { supplierBillNext } from './payablesNext'
 import { PaySupplierDialog, ReasonDialog } from './PayablesDialogs'
 import styles from '../quotations/Quotations.module.css'
 
@@ -22,6 +23,9 @@ export function SupplierBillPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const canSee = usePermission(SCREENS.supplierBills, 'view')
+  const canSeePayables = usePermission(SCREENS.payables, 'view')
+  const canSeeReceipts = usePermission(SCREENS.goodsReceipts, 'view')
+  const who = useWho()
   const [paying, setPaying] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const { data: bill, isLoadingError: isError } = useQuery({ queryKey: billKey(id), queryFn: ({ signal }) => getBill(id, signal) })
@@ -29,6 +33,7 @@ export function SupplierBillPage() {
   if (isError) return <State kind="error" title="Could not open this bill" description="It may not exist, or you may not have access to it." />
   if (!bill || !canSee) return <PageSkeleton />
 
+  const { state, main } = supplierBillNext(bill, who(SCREENS.supplierPayments, 'create'))
   const rows: KeyValue[] = [
     { label: 'Supplier', value: <Link className={styles.link} to={`/suppliers/${bill.supplierId}`}>{bill.supplier}</Link> },
     { label: 'Bill date', value: formatDate(bill.billDate) },
@@ -52,14 +57,21 @@ export function SupplierBillPage() {
         description={bill.supplier}
         actions={
           <>
-            {bill.canPay && <Button variant="primary" icon={<IndianRupee />} onClick={() => setPaying(true)}>Pay supplier</Button>}
             {bill.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/supplier-bills/${bill.id}/edit`)}>Edit</Button>}
             {bill.canCancel && <Button variant="ghost" icon={<Ban />} onClick={() => setCancelling(true)}>Cancel bill</Button>}
           </>
         }
       />
+      <NextStep
+        state={state}
+        action={
+          main ? <Button variant="primary" icon={<IndianRupee />} onClick={() => setPaying(true)}>Pay supplier</Button>
+          : bill.status === 'Cancelled' && bill.goodsReceiptId !== null && canSeeReceipts ? <Button asChild><Link to={`/goods-receipts/${bill.goodsReceiptId}`}>Open {bill.goodsReceiptNumber}</Link></Button>
+          : state.kind === 'done' && canSeePayables && <Button asChild><Link to="/payables">Open Payables</Link></Button>
+        }
+      />
       <div className={styles.stack}>
-        {bill.status === 'Cancelled' && <Notice tone="warn">This bill is cancelled{bill.cancelReason ? `: ${bill.cancelReason}` : '.'}</Notice>}
+        {bill.status === 'Cancelled' && bill.cancelReason && <Notice tone="warn">Cancelled: {bill.cancelReason}</Notice>}
         <DetailLayout
           main={
             <Card>

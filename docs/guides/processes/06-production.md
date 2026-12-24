@@ -45,6 +45,8 @@ Use **Make in parts** when the shop is made in pieces that move on the board sep
 
 ## 3. Move jobs on the production board
 
+You can also move a job from its own page: the line at the top always has the next move (**Start**, **Done →**, **QC check**). When the job is packed, the line says what the order needs next.
+
 ![Production board](../images/proc06-3-board.jpg)
 
 Each column is a stage; each card is a job with its customer, order and target date. Late jobs are marked.

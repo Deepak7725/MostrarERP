@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { CalendarPlus, Truck } from 'lucide-react'
 import { Button, DataTable, Dialog, Field, Input, Notice, State, Textarea, useToast } from '../../shared/ui'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { ORDERS_KEY } from '../orders/ordersApi'
 import { saveProblem } from '../settings/saveProblem'
 import { todayIst } from '../crm/leadsApi'
@@ -17,6 +18,8 @@ import {
 export function DispatchPanel({ orderId }: { orderId: number }) {
   const navigate = useNavigate()
   const [planning, setPlanning] = useState(false)
+  const canCreate = usePermission(SCREENS.dispatch, 'create')
+  const who = useWho()
   const params = { sort: 'number', search: '', status: '', orderId: String(orderId), page: 1, pageSize: 100 }
   const { data: options, isLoadingError: isError } = useQuery({ queryKey: dispatchOptionsKey(orderId), queryFn: ({ signal }) => getDispatchOptions(orderId, undefined, signal) })
   const challans = useQuery({ queryKey: [...CHALLANS_KEY, 'list', params], queryFn: ({ signal }) => getChallans(params, signal) })
@@ -45,7 +48,7 @@ export function DispatchPanel({ orderId }: { orderId: number }) {
         data={challans.data?.items ?? []}
         getRowId={(c) => String(c.id)}
         loading={challans.isPending}
-        empty={<State title="No challans yet" description="When job cards are packed, use New challan." />}
+        empty={<State title="No challans yet" description={canCreate ? 'When job cards are packed, use New challan.' : `Challans are made by ${who(SCREENS.dispatch, 'create')}.`} />}
       />
       {options?.installationRequired && (
         <DataTable
@@ -54,7 +57,7 @@ export function DispatchPanel({ orderId }: { orderId: number }) {
           data={visits.data?.items ?? []}
           getRowId={(i) => String(i.id)}
           loading={visits.isPending}
-          empty={<State title="No installation planned" description="Use Plan installation once something has been dispatched." />}
+          empty={<State title="No installation planned" description={canCreate ? 'Use Plan installation once something has been dispatched.' : `Installations are planned by ${who(SCREENS.dispatch, 'create')}.`} />}
         />
       )}
       {planning && <InstallationDialog orderId={orderId} installation={null} onClose={() => setPlanning(false)} />}

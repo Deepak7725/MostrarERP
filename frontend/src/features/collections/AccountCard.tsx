@@ -1,26 +1,21 @@
-import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { IndianRupee } from 'lucide-react'
 import { Button, Card, CardBody, CardHeader, KeyValueList, State } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { ApiError } from '../../shared/api/http'
-import { SCREENS, usePermission } from '../auth/permissions'
-import { ReceivePaymentDialog } from './CollectionDialogs'
 import { accountKey, getAccount } from './collectionsApi'
 import styles from '../quotations/Quotations.module.css'
 
-/** The customer page's money card (task 4.2): owed, overdue, credit, the open invoices and Receive payment. */
-export function AccountCard({ customerId }: { customerId: number }) {
-  const canReceive = usePermission(SCREENS.receipts, 'create')
-  const [paying, setPaying] = useState(false)
+/** The customer page's money card (task 4.2): owed, overdue, credit and the open invoices. `onReceive`: Receive payment, when it is not the page's main button. */
+export function AccountCard({ customerId, onReceive }: { customerId: number; onReceive?: () => void }) {
   const { data: account, isLoadingError: isError, error } = useQuery({ queryKey: accountKey(customerId), queryFn: ({ signal }) => getAccount(customerId, signal) })
   const notMine = error instanceof ApiError && error.status === 404 // task F.50: outside this person's Outstanding records
   return (
     <Card>
       <CardHeader
         title="Money"
-        actions={canReceive && !notMine && <Button variant="secondary" size="sm" icon={<IndianRupee />} onClick={() => setPaying(true)}>Receive payment</Button>}
+        actions={onReceive && !notMine && <Button variant="secondary" size="sm" icon={<IndianRupee />} onClick={onReceive}>Receive payment</Button>}
       />
       <CardBody>
         {notMine ? (
@@ -49,7 +44,6 @@ export function AccountCard({ customerId }: { customerId: number }) {
           </div>
         )}
       </CardBody>
-      {paying && <ReceivePaymentDialog customerId={customerId} onClose={() => setPaying(false)} />}
     </Card>
   )
 }

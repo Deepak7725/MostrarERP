@@ -7,7 +7,7 @@ import {
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { formatDate, formatINR } from '../../shared/lib/format'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   BILL_OPTIONS_KEY, BILL_STATUS_BADGE, BILL_STATUS_NAME, BILLS_KEY, exportBills, getBillOptions, getBills, type SupplierBillListItem,
 } from './payablesApi'
@@ -53,6 +53,7 @@ export function SupplierBillsPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const canCreate = usePermission(SCREENS.supplierBills, 'create')
+  const who = useWho()
   const canExport = usePermission(SCREENS.supplierBills, 'export')
   const list = useListState('billing.supplierBills', { filters: FILTERS, sort: '-billDate' })
   const { setFilters } = list
@@ -73,12 +74,13 @@ export function SupplierBillsPage() {
   })
   const exportColumns = columns.filter((c) => !list.hidden.includes(c.id)).flatMap((c) => EXPORT_KEYS[c.id] ?? [])
 
+  const add = canCreate && <Button variant="primary" icon={<Plus />} onClick={() => void navigate('/supplier-bills/new')}>Add bill</Button>
   return (
     <>
       <PageHeader
         title="Supplier bills"
         description="What suppliers have billed us and what is still to pay."
-        actions={canCreate && <Button variant="primary" icon={<Plus />} onClick={() => void navigate('/supplier-bills/new')}>Add bill</Button>}
+        actions={add}
       />
       <Card>
         <CardBody>
@@ -123,7 +125,7 @@ export function SupplierBillsPage() {
                 empty={
                   list.isFiltered
                     ? <State title="No bill matches" description="Change the search or filters." />
-                    : <State title="No supplier bills yet" description="Add a bill from a goods receipt or type one in." />
+                    : <State title="No supplier bills yet" description={canCreate ? 'Add a bill from a goods receipt or type one in.' : `Bills are added by ${who(SCREENS.supplierBills, 'create')}.`} action={add} />
                 }
               />
               {data && data.total > 0 && (

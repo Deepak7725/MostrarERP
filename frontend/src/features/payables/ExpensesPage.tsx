@@ -6,7 +6,7 @@ import {
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { formatDate, formatINR } from '../../shared/lib/format'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { EXPENSE_OPTIONS_KEY, EXPENSES_KEY, exportExpenses, getExpenseOptions, getExpenses, type ExpenseListItem } from './payablesApi'
 import styles from '../quotations/Quotations.module.css'
 
@@ -47,6 +47,7 @@ const columns: Column<ExpenseListItem>[] = [
 export function ExpensesPage() {
   const navigate = useNavigate()
   const canCreate = usePermission(SCREENS.expenses, 'create')
+  const who = useWho()
   const canExport = usePermission(SCREENS.expenses, 'export')
   const list = useListState('billing.expenses', { filters: FILTERS, sort: '-expenseDate' })
   const { data: options } = useQuery({ queryKey: EXPENSE_OPTIONS_KEY, queryFn: ({ signal }) => getExpenseOptions(signal) })
@@ -59,12 +60,13 @@ export function ExpensesPage() {
   })
   const exportColumns = columns.filter((c) => !list.hidden.includes(c.id)).flatMap((c) => EXPORT_KEYS[c.id] ?? [])
 
+  const add = canCreate && <Button variant="primary" icon={<Plus />} onClick={() => void navigate('/expenses/new')}>Add expense</Button>
   return (
     <>
       <PageHeader
         title="Expenses"
         description="Day-to-day business expenses, by head."
-        actions={canCreate && <Button variant="primary" icon={<Plus />} onClick={() => void navigate('/expenses/new')}>Add expense</Button>}
+        actions={add}
       />
       <Card>
         <CardBody>
@@ -101,7 +103,7 @@ export function ExpensesPage() {
                 empty={
                   list.isFiltered
                     ? <State title="No expense matches" description="Change the search or filters." />
-                    : <State title="No expenses yet" description="Add the first one with “Add expense”." />
+                    : <State title="No expenses yet" description={canCreate ? 'Add the first expense, with a photo of its bill.' : `Expenses are added by ${who(SCREENS.expenses, 'create')}.`} action={add} />
                 }
               />
               {data && data.total > 0 && (

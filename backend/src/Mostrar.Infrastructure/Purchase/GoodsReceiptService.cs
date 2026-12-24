@@ -362,8 +362,8 @@ internal sealed class GoodsReceiptService(
     {
         var supplier = await db.Suppliers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(s => s.Id == grn.SupplierId)
             .Select(s => s.Name).FirstAsync(cancellationToken).ConfigureAwait(false);
-        var poNumber = grn.PurchaseOrderId is { } poId
-            ? await db.PurchaseOrders.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(p => p.Id == poId).Select(p => p.Number).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+        var po = grn.PurchaseOrderId is { } poId
+            ? await db.PurchaseOrders.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(p => p.Id == poId).Select(p => new { p.Number, p.Status }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             : null;
         var rows = await db.GoodsReceiptLines.AsNoTracking().Where(l => l.GoodsReceiptId == grn.Id).OrderBy(l => l.SortOrder).ToListAsync(cancellationToken).ConfigureAwait(false);
         var materialIds = rows.Select(l => l.MaterialId).ToList();
@@ -384,12 +384,22 @@ internal sealed class GoodsReceiptService(
                 l.ReceivedQuantity, l.AcceptedQuantity, l.RejectedQuantity, l.Rate, l.Note);
         }).ToList();
 
-        var edit = me.Can(Permissions.GoodsReceipts, PermissionActions.Edit) && grn.IsEditable;
-        return new GoodsReceiptDto(grn.Id, grn.Number, grn.GrnDate, grn.SupplierId, supplier, grn.PurchaseOrderId, poNumber, grn.SupplierInvoiceNo,
+        // The live bill of this receipt (task G.6). Its number only for someone who may open it.
+        var bills = db.SupplierBills.AsNoTracking().Where(b => b.GoodsReceiptId == grn.Id && b.Status != SupplierBillStatus.Cancelled);
+        var bill = me.Can(Permissions.SupplierBills, PermissionActions.View)
+            ? await bills.WithinScope(me, Permissions.SupplierBills).Select(b => new { b.Id, b.BillNo }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            : null;
+        var orderClosed = grn.IsEditable && po is not null && !PurchaseOrder.CanReceive(po.Status); // saving and posting are refused then
+        var edit = me.Can(Permissions.GoodsReceipts, PermissionActions.Edit) && grn.IsEditable && !orderClosed;
+        return new GoodsReceiptDto(grn.Id, grn.Number, grn.GrnDate, grn.SupplierId, supplier, grn.PurchaseOrderId, po?.Number, grn.SupplierInvoiceNo,
             grn.SupplierInvoiceDate, grn.Notes, grn.Status.ToString(), lines,
             CanEdit: edit,
             CanPost: edit && lines.Count > 0,
             CanDelete: me.Can(Permissions.GoodsReceipts, PermissionActions.Delete) && grn.IsEditable,
+            OrderClosed: orderClosed,
+            IsBilled: bill is not null || await bills.AnyAsync(cancellationToken).ConfigureAwait(false),
+            BillId: bill?.Id,
+            BillNo: bill?.BillNo,
             grn.Version);
     }
 

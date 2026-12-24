@@ -53,6 +53,8 @@ public sealed record GoodsReceiptLineDto(
     [property: CostField] decimal Rate,
     string? Note);
 
+/// <param name="OrderClosed">A Draft whose purchase order takes no more goods (all received, closed or cancelled): it can only be deleted (task G.6).</param>
+/// <param name="IsBilled">It has a supplier bill that is not cancelled (task G.6). The bill itself is named only to someone who may open it.</param>
 public sealed record GoodsReceiptDto(
     long Id,
     string Number,
@@ -69,6 +71,10 @@ public sealed record GoodsReceiptDto(
     bool CanEdit,
     bool CanPost,
     bool CanDelete,
+    bool OrderClosed,
+    bool IsBilled,
+    long? BillId,
+    string? BillNo,
     int Version);
 
 public sealed record SaveGoodsReceiptLineRequest(

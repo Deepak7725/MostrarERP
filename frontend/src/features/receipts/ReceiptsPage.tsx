@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import {
   Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, Input, PageHeader, Pagination, SearchInput, Select, State, Toolbar,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import styles from './Receipts.module.css'
 import { CancelReceiptDialog, RefundedDialog } from './ReceiptDialogs'
 import { receiptColumns, useReceiptPdf } from './receiptColumns'
@@ -27,6 +28,9 @@ const EXPORT_KEYS: Record<string, string[]> = {
  */
 export function ReceiptsPage() {
   const canExport = usePermission(SCREENS.receipts, 'export')
+  const who = useWho()
+  const canCreate = usePermission(SCREENS.receipts, 'create')
+  const canSeeOrders = usePermission(SCREENS.orders)
   const canPrint = usePermission(SCREENS.receipts, 'print')
   const pdf = useReceiptPdf()
   const [cancelling, setCancelling] = useState<Receipt | null>(null)
@@ -94,7 +98,7 @@ export function ReceiptsPage() {
                   list.isFiltered ? (
                     <State title="No receipt matches" description="Change the search or filters." />
                   ) : (
-                    <State title="No receipts yet" description="Open an order and choose Receive payment." />
+                    <State title="No receipts yet" description={canCreate ? 'Open an order and choose Receive payment.' : `Payments are received by ${who(SCREENS.receipts, 'create')}.`} action={canCreate && canSeeOrders && <Button asChild variant="primary"><Link to="/orders">Open orders</Link></Button>} />
                   )
                 }
               />

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Mostrar.Application;
 using Mostrar.Application.Auth;
 using Mostrar.Application.Inventory;
 using Mostrar.Application.Paging;
@@ -68,6 +69,19 @@ public class PayablesTests(DatabasesFixture databases)
         var bill1 = await PostAsync<SupplierBillDto>(accounts, "/api/supplier-bills", Bill(supplier.Id, "SB-101", Today, null, grn.Id, 10m, 100m));
         Assert.Equal((1180m, 1180m, Today.AddDays(30), "Open"), (bill1.Totals.GrandTotal, bill1.Balance, bill1.DueDate, bill1.Status));
         Assert.Equal(grn.Number, bill1.GoodsReceiptNumber);
+
+        // Task G.6: the receipt names its live bill; someone who may not see bills only learns that it is billed.
+        async Task<(bool, long?, string?)> BilledAsync(HttpClient who) =>
+            (await who.GetFromJsonAsync<GoodsReceiptDto>(Uri($"/api/goods-receipts/{grn.Id}"))) is { } g ? (g.IsBilled, g.BillId, g.BillNo) : default;
+        Assert.Equal((true, bill1.Id, "SB-101"), await BilledAsync(accounts));
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            var role = await db.Roles.IgnoreQueryFilters().Where(r => r.CompanyId == company.CompanyId && r.Name == Role.Salesperson).Select(r => r.Id).SingleAsync();
+            db.RolePermissions.Add(new RolePermission(company.CompanyId, role, Permissions.GoodsReceipts, PermissionActions.View, DataScope.All));
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal((true, null, null), await BilledAsync(sales));
         Assert.DoesNotContain(grn.Id, (await accounts.GetFromJsonAsync<SupplierBillOptionsDto>(Uri("/api/supplier-bills/options")))!.Receipts.Select(r => r.Id));
 
         // One live bill per receipt and per supplier bill number; no future dates; the Salesperson has no access.
@@ -127,6 +141,7 @@ public class PayablesTests(DatabasesFixture databases)
         // A bill with nothing paid can be edited and cancelled; its receipt can then be billed again.
         bill1 = await PostAsync<SupplierBillDto>(accounts, $"/api/supplier-bills/{bill1.Id}/cancel", new CancelSupplierBillRequest("Duplicate entry", bill1.Version));
         Assert.Equal("Cancelled", bill1.Status);
+        Assert.Equal((false, null, null), await BilledAsync(accounts));
         Assert.Contains(grn.Id, (await accounts.GetFromJsonAsync<SupplierBillOptionsDto>(Uri("/api/supplier-bills/options")))!.Receipts.Select(r => r.Id));
         Assert.Equal(1770m, (await accounts.GetFromJsonAsync<PayablesPageDto>(Uri("/api/payables")))!.Totals.Total);
         var list = (await accounts.GetFromJsonAsync<PagedResult<SupplierBillListItemDto>>(Uri("/api/supplier-bills?status=unpaid")))!;

@@ -7,7 +7,7 @@ import {
 } from '../../shared/ui'
 import { formatDate } from '../../shared/lib/format'
 import { useListState } from '../../shared/hooks/useListState'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   exportLeads, getLeadOptions, getLeads, LEAD_OPTIONS_KEY, LEADS_KEY, STATUS_BADGE, statusName, todayIst, type LeadListItem,
 } from './leadsApi'
@@ -19,6 +19,7 @@ import styles from './Leads.module.css'
  */
 export function LeadsPage() {
   const canCreate = usePermission(SCREENS.leads, 'create')
+  const who = useWho()
   const canExport = usePermission(SCREENS.leads, 'export')
   const navigate = useNavigate()
   const list = useListState('crm.leads', { filters: LEAD_FILTERS, sort: '-createdAtUtc' })
@@ -140,8 +141,8 @@ export function LeadsPage() {
                     <State title="No lead matches" description="Change the search or filters." />
                   ) : (
                     <State
-                      title="No leads yet"
-                      description="Add your first enquiry."
+                      title="No open leads"
+                      description={canCreate ? 'Add an enquiry as soon as someone calls or visits.' : `Leads are added by ${who(SCREENS.leads, 'create')}.`}
                       action={canCreate && <Button variant="primary" icon={<Plus />} onClick={() => void navigate('/leads/new')}>Add lead</Button>}
                     />
                   )

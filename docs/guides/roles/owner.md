@@ -8,6 +8,8 @@ You run the company in the app. The **Owner** role has every right, sees every r
 
 ## Your day
 
+**Not sure what to do on a page?** Read the line under its heading. **Next** gives you the button, **Waiting for** says whose turn it is, and **All done** takes you on.
+
 | When | What | Where | Process guide |
 |---|---|---|---|
 | Morning | Look at the dashboard: follow-ups, quotes waiting for approval, late orders, late jobs, money due, low stock | Dashboard | — |

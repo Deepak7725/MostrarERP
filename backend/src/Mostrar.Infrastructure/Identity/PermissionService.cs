@@ -24,6 +24,14 @@ internal sealed class PermissionService(IServiceProvider services, ICurrentUser 
         return _loaded ??= await LoadAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyDictionary<string, string>> DoersAsync(CancellationToken cancellationToken = default)
+    {
+        var steps = Permissions.Screens
+            .SelectMany(s => Enum.GetValues<PermissionActions>().Where(a => a != PermissionActions.None && s.Actions.HasFlag(a)).Select(a => (Screen: s.Key, Action: a)))
+            .ToDictionary(s => Permissions.Key(s.Screen, s.Action), StringComparer.Ordinal);
+        return await StepDoers.NamesAsync(services.GetRequiredService<AppDbContext>(), await GetAsync(cancellationToken).ConfigureAwait(false), steps, cancellationToken).ConfigureAwait(false);
+    }
+
     private async Task<EffectivePermissions> LoadAsync(CancellationToken cancellationToken)
     {
         if (currentUser.UserId is not { } userId)

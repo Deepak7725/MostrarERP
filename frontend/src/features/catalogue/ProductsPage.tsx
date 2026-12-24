@@ -6,7 +6,7 @@ import {
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { attachmentUrl } from '../../shared/records/recordsApi'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { priceRange } from './productSchema'
 import { exportProducts, getProductOptions, getProducts, PRODUCT_OPTIONS_KEY, PRODUCTS_KEY, type ProductListItem } from './productsApi'
 import styles from './Catalogue.module.css'
@@ -19,6 +19,7 @@ const FILTERS = { categoryId: '', modelId: '', showInactive: false }
  */
 export function ProductsPage() {
   const canCreate = usePermission(SCREENS.products, 'create')
+  const who = useWho()
   const canEdit = usePermission(SCREENS.products, 'edit')
   const canExport = usePermission(SCREENS.products, 'export')
   const navigate = useNavigate()
@@ -91,7 +92,7 @@ export function ProductsPage() {
             list.isFiltered ? (
               <State title="No product matches" description="Change the search or filters." />
             ) : (
-              <State title="No products yet" description="Add the first product, then its sizes and photos." action={add} />
+              <State title="No products yet" description={canCreate ? 'Add the first product, then its sizes and photos.' : `Products are added by ${who(SCREENS.products, 'create')}.`} action={add} />
             )
           ) : (
             <>

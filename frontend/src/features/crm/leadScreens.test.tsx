@@ -15,7 +15,10 @@ const designs = vi.hoisted(() => ({ getSiteDesigns: vi.fn() }))
 vi.mock('./leadsApi', async (real) => ({ ...(await real<typeof import('./leadsApi')>()), ...crm, todayIst: () => '2026-12-30' }))
 vi.mock('./followUpsApi', async (real) => ({ ...(await real<typeof import('./followUpsApi')>()), getFollowUpOptions: () => crm.getLeadOptions() }))
 vi.mock('../site-designer/siteDesignsApi', async (real) => ({ ...(await real<typeof import('../site-designer/siteDesignsApi')>()), ...designs }))
-vi.mock('../auth/permissions', async (real) => ({ ...(await real<typeof import('../auth/permissions')>()), usePermission: () => true }))
+const refused = vi.hoisted(() => new Set<string>())
+vi.mock('../auth/permissions', async (real) => ({
+  ...(await real<typeof import('../auth/permissions')>()), usePermission: (screen: string, action = 'view') => !refused.has(`${screen}.${action}`), useWho: () => () => 'Salesperson',
+}))
 vi.mock('../auth/useSession', () => ({ useSession: () => ({ id: 2, fullName: 'Asha' }) }))
 vi.mock('../../shared/records/RecordPanels', () => ({ RecordActivity: () => null, RecordAttachments: () => null }))
 
@@ -44,6 +47,7 @@ const list = (items: object[]) => ({ items, total: items.length })
 
 beforeEach(() => {
   localStorage.clear()
+  refused.clear()
   ;[...Object.values(crm), ...Object.values(designs)].forEach((f) => f.mockReset())
   crm.getLeadOptions.mockResolvedValue(options)
   crm.getLead.mockResolvedValue(lead())
@@ -63,6 +67,20 @@ describe('the lead page', () => {
     answer(list([{ id: 9, number: 'SD/0009' }, { id: 8, number: 'SD/0008' }]))
     await user.click(await screen.findByRole('button', { name: 'Open design SD/0009' }))
     expect(router.state.location.pathname).toBe('/site-designs/9')
+  })
+
+  it('someone who may only look at the design waits for the salesperson, also while it is looked up', async () => {
+    for (const right of ['design.site.create', 'design.site.edit', 'sales.quotation.create', 'crm.followup.edit']) refused.add(right)
+    crm.getLead.mockResolvedValue(lead({ canConvert: false }))
+    let answer: (v: unknown) => void = () => {}
+    designs.getSiteDesigns.mockReturnValue(new Promise((r) => { answer = r }))
+    open('/leads/4')
+    expect(await screen.findByText('Waiting for Salesperson:')).toBeInTheDocument()
+    answer(list([{ id: 9, number: 'SD/0009' }]))
+    await waitFor(() => expect(designs.getSiteDesigns).toHaveBeenCalled())
+    expect(screen.getByText(/finish the design, then make the quotation/)).toBeInTheDocument()
+    expect(screen.queryByText('Next:')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Next step|Open design/ })).toBeNull()
   })
 
   it('shares its request with the Shop designs tab', async () => {

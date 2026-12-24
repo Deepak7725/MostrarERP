@@ -7,7 +7,7 @@ import {
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { useListState } from '../../shared/hooks/useListState'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   docNo, exportQuotations, getQuotationOptions, getQuotations, QUOTATION_OPTIONS_KEY, QUOTATIONS_KEY, STATUS_BADGE, statusName, type QuotationListItem,
 } from './quotationsApi'
@@ -19,6 +19,7 @@ import styles from './Quotations.module.css'
  */
 export function QuotationsPage() {
   const canCreate = usePermission(SCREENS.quotations, 'create')
+  const who = useWho()
   const canExport = usePermission(SCREENS.quotations, 'export')
   const navigate = useNavigate()
   const list = useListState('sales.quotations', { filters: FILTERS, sort: '-number' })
@@ -111,7 +112,7 @@ export function QuotationsPage() {
                   list.isFiltered ? (
                     <State title="No quotation matches" description="Change the search or filters." />
                   ) : (
-                    <State title="No quotations yet" description="Make one from a lead, a customer or here." action={add} />
+                    <State title="No quotations yet" description={canCreate ? 'Make one from a lead, a customer or here.' : `Quotations are made by ${who(SCREENS.quotations, 'create')}.`} action={add} />
                   )
                 }
               />
@@ -144,6 +145,7 @@ const EXPORT_KEYS: Record<string, string[]> = {
  */
 export function PartyQuotations({ customerId, leadId, open = true }: { customerId?: number; leadId?: number; open?: boolean }) {
   const canCreate = usePermission(SCREENS.quotations, 'create') && open
+  const who = useWho()
   const navigate = useNavigate()
   const params = {
     ...FILTERS, sort: '-number', search: '', customerId: customerId ? String(customerId) : '', leadId: leadId ? String(leadId) : '', page: 1, pageSize: 50,
@@ -176,7 +178,7 @@ export function PartyQuotations({ customerId, leadId, open = true }: { customerI
         data={data?.items ?? []}
         getRowId={(q) => String(q.id)}
         loading={isPending}
-        empty={<State title="No quotations yet" />}
+        empty={<State title="No quotations yet" description={!open ? undefined : canCreate ? 'Use New quotation to make the first one.' : `Quotations are made by ${who(SCREENS.quotations, 'create')}.`} />}
       />
     </div>
   )

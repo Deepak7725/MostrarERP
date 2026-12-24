@@ -50,10 +50,27 @@ public class GoodsReceiptsTests(DatabasesFixture databases)
         var tn = await PostAsync<SupplierDto>(owner, "/api/suppliers", new SaveSupplierRequest("Sri Board Traders", null, null, null, null, null, null, null, null, "33", 30, null, true, null));
         var po = await PostAsync<PurchaseOrderDto>(owner, "/api/purchase-orders", new SavePurchaseOrderRequest(tn.Id, null, null, null, [new(mdf.Id, 10m, 100m, rate)], null));
 
+        // Task G.6: the material says which order brings it; someone who may not see orders only learns that it is coming.
+        async Task<(string?, long?, string?)> ComingAsync(HttpClient who) =>
+            (await who.GetFromJsonAsync<MaterialDto>(Uri($"/api/materials/{mdf.Id}"))) is { } m ? (m.OpenOrderStatus, m.OpenOrderId, m.OpenOrderNumber) : default;
+        Assert.Equal(("Draft", po.Id, po.Number), await ComingAsync(owner));
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            var role = await db.Roles.IgnoreQueryFilters().Where(r => r.CompanyId == company.CompanyId && r.Name == Role.Salesperson).Select(r => r.Id).SingleAsync();
+            db.RolePermissions.Add(new RolePermission(company.CompanyId, role, Permissions.Materials, PermissionActions.View, DataScope.All));
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(("Draft", null, null), await ComingAsync(sales));
+
         // A Draft order cannot receive goods; once Approved it can.
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.GetAsync(Uri($"/api/goods-receipts/order/{po.Id}"))).StatusCode);
         po = await ActAsync(owner, po.Id, "submit");
         Assert.Equal(("Approved", true), (po.Status, po.CanReceive));
+        // An order that is further on is named before a newer Draft.
+        var newer = await PostAsync<PurchaseOrderDto>(owner, "/api/purchase-orders", new SavePurchaseOrderRequest(tn.Id, null, null, null, [new(mdf.Id, 1m, 100m, rate)], null));
+        Assert.Equal(("Approved", po.Id, po.Number), await ComingAsync(owner));
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(Uri($"/api/purchase-orders/{newer.Id}"))).StatusCode);
         var poLine = (await owner.GetFromJsonAsync<GoodsReceiptOrderDto>(Uri($"/api/goods-receipts/order/{po.Id}")))!.Lines.Single();
         Assert.Equal((10m, 0m, 10m), (poLine.Ordered, poLine.AcceptedBefore, poLine.Balance));
 
@@ -81,6 +98,7 @@ public class GoodsReceiptsTests(DatabasesFixture databases)
         Assert.Equal(("Posted", false), (posted.Status, posted.CanEdit));
         var material = (await owner.GetFromJsonAsync<MaterialDto>(Uri($"/api/materials/{mdf.Id}")))!;
         Assert.Equal((5m, 110m, 110m), (material.StockOnHand, material.LastPurchaseRate, material.AverageCost));
+        Assert.Equal(po.Id, material.OpenOrderId); // 5 still to come
         Assert.Equal("PartReceived", (await owner.GetFromJsonAsync<PurchaseOrderDto>(Uri($"/api/purchase-orders/{po.Id}")))!.Status);
 
         // A posted receipt is never edited or deleted.
@@ -93,11 +111,20 @@ public class GoodsReceiptsTests(DatabasesFixture databases)
         Assert.Equal(5m, rest.Balance);
         var second = await PostAsync<GoodsReceiptDto>(owner, "/api/goods-receipts",
             new SaveGoodsReceiptRequest(null, tn.Id, po.Id, null, null, null, [new(mdf.Id, rest.PurchaseOrderLineId, 5m, 5m, 100m, null)], null));
+        var late = await PostAsync<GoodsReceiptDto>(owner, "/api/goods-receipts",
+            new SaveGoodsReceiptRequest(null, tn.Id, po.Id, null, null, null, [new(mdf.Id, rest.PurchaseOrderLineId, 5m, 5m, 100m, null)], null));
+        Assert.Equal((false, true, true), (late.OrderClosed, late.CanEdit, late.CanPost));
         await PostAsync<GoodsReceiptDto>(owner, $"/api/goods-receipts/{second.Id}/post", new GoodsReceiptActionRequest(second.Version));
+
+        // Task G.6: the other receipt took the last of the order; this Draft can only be deleted.
+        late = (await owner.GetFromJsonAsync<GoodsReceiptDto>(Uri($"/api/goods-receipts/{late.Id}")))!;
+        Assert.Equal((true, false, false, true), (late.OrderClosed, late.CanEdit, late.CanPost, late.CanDelete));
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(Uri($"/api/goods-receipts/{late.Id}"))).StatusCode);
         material = (await owner.GetFromJsonAsync<MaterialDto>(Uri($"/api/materials/{mdf.Id}")))!;
         Assert.Equal((10m, 100m, 105m), (material.StockOnHand, material.LastPurchaseRate, material.AverageCost)); // (5×110 + 5×100) ÷ 10
         po = (await owner.GetFromJsonAsync<PurchaseOrderDto>(Uri($"/api/purchase-orders/{po.Id}")))!;
         Assert.Equal(("Received", true), (po.Status, po.CanClose));
+        Assert.Equal((null, null, null), await ComingAsync(owner));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.GetAsync(Uri($"/api/goods-receipts/order/{po.Id}"))).StatusCode);
         Assert.Equal("Closed", (await ActAsync(owner, po.Id, "close")).Status);
 

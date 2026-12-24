@@ -60,7 +60,8 @@ export function FollowUpsPage() {
         <State
           icon={<CalendarCheck />}
           title="Nothing due"
-          description="No open lead has a follow-up date in the next 7 days. Later dates are in the Leads list."
+          description="No open lead has a follow-up in the next 7 days. Give a lead its next date and it shows here."
+          action={canOpenLead && <Button asChild variant="primary"><Link to="/leads">Open leads</Link></Button>}
         />
       ) : (
         <div className={styles.groups}>

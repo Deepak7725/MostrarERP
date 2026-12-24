@@ -1,10 +1,74 @@
-import type { ShopDesign } from './siteDesignsApi'
+import type { NextStepState } from '../../shared/ui'
+import type { QuotationStatus } from '../quotations/quotationsApi'
+import type { ShopDesign, ShopUnit } from './siteDesignsApi'
 
 export type DesignAction = 'edit' | 'makeQuotation' | 'openQuotation' | 'revise' | 'markShown' | 'print' | 'delete'
+type DesignMain = DesignAction | 'openNewest'
 
-/** The design's header buttons (the first is the main one) and the rest for More, in one fixed order. Delete is only ever in More. */
+type NextFacts = Pick<ShopDesign, 'status' | 'canEdit' | 'canMakeQuotation' | 'canRevise' | 'quotation'>
+
+/** Make quotation has something to count (DesignQuoteLines on the server): a prop, base, tray or backdrop, the theme's backdrop too. */
+export const hasLinesToQuote = (units: Pick<ShopUnit, 'placements' | 'bases' | 'trays' | 'backdropId'>[], themeBackdropId: number | null) =>
+  units.some((u) => u.placements.length > 0 || !!u.bases?.length || !!u.trays?.length || (u.backdropId ?? themeBackdropId) !== null)
+
+/**
+ * The design's next-step line and its main button (task G.6, the same idea as quotationNext). `ready`: hasLinesToQuote.
+ * Once there is a quotation, the line is the quotation's. `may`: rights on quotations and orders. `who`: names after "Waiting for".
+ */
+export function designNext(
+  d: NextFacts, ready: boolean, may: { editQuote: boolean; approve: boolean; order: boolean }, who: Record<'design' | 'quote' | 'editQuote' | 'approve' | 'order', string>,
+): { state: NextStepState; main: DesignMain | null } {
+  const next = (main: DesignMain, text: string) => ({ state: { kind: 'next', text } as const, main })
+  const waiting = (name: string, text: string, main: DesignMain | null = null) => ({ state: { kind: 'waiting', who: name, text } as const, main })
+  const done = (text: string, main: DesignMain | null = null) => ({ state: { kind: 'done', text } as const, main })
+  if (d.status === 'Superseded') return done('A newer revision replaced this one.', 'openNewest')
+
+  if (d.quotation && (d.status === 'Draft' || d.status === 'ShownToCustomer')) {
+    // A revision made after the quotation (its own would be Quoted): the quotation takes the changes with its Update quotation button,
+    // unless it became an order; with that order cancelled, Make quotation does it.
+    const ordered = d.quotation.status === 'Converted' && !d.canMakeQuotation
+    if (d.status === 'Draft') {
+      const text = ordered ? 'finish the changes; the order already made does not change'
+        : `finish the changes, then use ${d.canMakeQuotation ? 'Make quotation' : 'Update quotation on the quotation'}`
+      return d.canEdit ? next('edit', text) : waiting(who.design, text, 'openQuotation')
+    }
+    if (!ordered && !d.canMakeQuotation) {
+      const text = 'check the quotation; it offers Update quotation if the design changed'
+      return may.editQuote ? next('openQuotation', text) : waiting(who.editQuote, text, 'openQuotation')
+    }
+  }
+
+  if (d.quotation) {
+    // Its order was cancelled: Make quotation makes the next version.
+    if (d.canMakeQuotation) return next('makeQuotation', 'its order was cancelled; make a new version of the quotation')
+    const step = (can: boolean, name: string, text: string) => can ? next('openQuotation', text) : waiting(name, text, 'openQuotation')
+    const status = d.quotation.status as QuotationStatus
+    switch (status) {
+      case 'Draft': return step(may.editQuote, who.editQuote, 'finish the quotation and send it')
+      case 'PendingApproval': return step(may.approve, who.approve, 'allow the discount on the quotation, or turn it down')
+      case 'Sent': return step(may.editQuote, who.editQuote, 'record what the customer says')
+      case 'Expired': return step(may.editQuote, who.editQuote, 'the quotation has expired; open it to record a yes or make a new version')
+      case 'Approved': return step(may.order, who.order, 'make the order')
+      case 'Converted': return done('The order is made.', 'openQuotation')
+      case 'Revised': return done('The quotation has a newer version.', 'openQuotation')
+      case 'Rejected': return done('The customer said no to the quotation.', 'openQuotation')
+    }
+  }
+
+  switch (d.status) {
+    case 'Quoted':
+      return done('The quotation is made.') // this person may not see it
+    case 'Draft':
+    case 'ShownToCustomer':
+      if (ready) return d.canMakeQuotation ? next('makeQuotation', 'make the quotation') : waiting(who.quote, 'make the quotation')
+      if (d.canEdit) return next('edit', 'draw the shop and fill the units with props')
+      return d.canRevise ? next('revise', 'make a new revision and fill the units with props') : waiting(who.design, 'draw the shop and fill the units with props')
+  }
+}
+
+/** The design's header buttons and the rest for More, in one fixed order. The main one stands in the next-step line. Delete is only ever in More. */
 export function designButtons(
-  d: Pick<ShopDesign, 'canEdit' | 'canMakeQuotation' | 'quotation' | 'canRevise' | 'canMarkShown' | 'canDelete'>, phone: boolean,
+  d: Pick<ShopDesign, 'canEdit' | 'canMakeQuotation' | 'quotation' | 'canRevise' | 'canMarkShown' | 'canDelete'>, main: DesignMain | null,
 ): { header: DesignAction[]; more: DesignAction[] } {
   const wanted: (DesignAction | false)[] = [
     d.canEdit && 'edit',
@@ -14,7 +78,6 @@ export function designButtons(
     d.canMarkShown && 'markShown',
     'print',
   ]
-  const actions = wanted.filter((a) => a !== false)
-  const shown = phone ? 1 : 2
-  return { header: actions.slice(0, shown), more: [...actions.slice(shown), ...(d.canDelete ? ['delete' as const] : [])] }
+  const actions = wanted.filter((a) => a !== false && a !== main) as DesignAction[]
+  return { header: actions.slice(0, 1), more: [...actions.slice(1), ...(d.canDelete ? ['delete' as const] : [])] }
 }

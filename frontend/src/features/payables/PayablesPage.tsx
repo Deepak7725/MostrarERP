@@ -41,6 +41,7 @@ export function PayablesPage() {
   const canExport = usePermission(SCREENS.payables, 'export')
   const canPrint = usePermission(SCREENS.payables, 'print')
   const canPay = usePermission(SCREENS.supplierPayments, 'create')
+  const canSeeBills = usePermission(SCREENS.supplierBills)
   const [paying, setPaying] = useState<number | null>(null)
   const list = useListState('billing.payables', { filters: FILTERS, sort: '-total' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
@@ -126,7 +127,7 @@ export function PayablesPage() {
                 empty={
                   list.isFiltered
                     ? <State title="No supplier matches" description="Change the search or filters." />
-                    : <State title="Nothing is owed" description="Open supplier bills with a balance show here." />
+                    : <State title="Nothing is owed" description="A supplier bill shows here until it is paid." action={canSeeBills && <Button asChild variant="primary"><Link to="/supplier-bills">Open supplier bills</Link></Button>} />
                 }
               />
               {data && data.total > 0 && (

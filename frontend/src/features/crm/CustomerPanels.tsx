@@ -80,7 +80,7 @@ export function ContactsPanel({ customer }: { customer: Customer }) {
           <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setEditing('new')}>Add contact</Button>
         </div>
       )}
-      <DataTable caption="Contacts" columns={columns} data={customer.contacts} getRowId={(c) => String(c.id)} empty={<State title="No contacts" />} />
+      <DataTable caption="Contacts" columns={columns} data={customer.contacts} getRowId={(c) => String(c.id)} empty={<State title="No contacts yet" description={customer.canEdit ? 'Use Add contact for the person we call.' : undefined} />} />
       {editing && (
         <ContactDialog
           customer={customer}
@@ -236,7 +236,7 @@ export function ShowroomsPanel({ customer }: { customer: Customer }) {
         columns={columns}
         data={customer.showrooms}
         getRowId={(s) => String(s.id)}
-        empty={<State title="No showrooms yet" description="Add the shops where we deliver and install." />}
+        empty={<State title="No showrooms yet" description={customer.canEdit ? 'Use Add showroom for each shop where we deliver and install.' : undefined} />}
       />
       {editing && (
         <ShowroomDialog

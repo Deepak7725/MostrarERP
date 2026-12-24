@@ -3,20 +3,23 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { CircleCheck, FileDown, MessageCircle, Pencil, Trash2, Truck } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, Notice, PageHeader, State, StatusSteps,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, NextStep, Notice, PageHeader, State, StatusSteps,
   Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate } from '../../shared/lib/format'
 import { RecordActivity } from '../../shared/records/RecordPanels'
 import { recordKey } from '../../shared/records/recordsApi'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { todayIst } from '../crm/leadsApi'
 import { JOB_CARDS_KEY } from '../job-cards/jobCardsApi'
-import { ORDERS_KEY } from '../orders/ordersApi'
+import { CheckingOrder } from '../orders/CheckingOrder'
+import { OrderNextStep } from '../orders/OrderNextStep'
+import { getOrder, orderKey, ORDERS_KEY } from '../orders/ordersApi'
 import { whatsAppLink } from '../quotations/quotationsApi'
 import { saveProblem } from '../settings/saveProblem'
 import styles from '../quotations/Quotations.module.css'
+import { challanDone, challanNext } from './challanNext'
 import {
   CHALLAN_BADGE, CHALLANS_KEY, challanKey, deleteChallan, deliverChallan, dispatchChallan, downloadChallanPdf, getChallan, getChallanStatuses,
   makeDispatchMessage, statusName, type Challan, type ChallanStatus,
@@ -33,7 +36,14 @@ export function ChallanPage() {
   const [dialog, setDialog] = useState<'dispatch' | 'deliver' | 'delete' | null>(null)
   const [busy, setBusy] = useState(false)
   const canEdit = usePermission(SCREENS.dispatch, 'edit')
+  const canSeeOrders = usePermission(SCREENS.orders, 'view')
+  const mayResume = usePermission(SCREENS.orders, 'edit')
+  const who = useWho()
   const { data: c, isLoadingError: isError } = useQuery({ queryKey: challanKey(id), queryFn: ({ signal }) => getChallan(id, signal) })
+  // A held or cancelled order sends nothing.
+  const { data: order, isLoading: checkingOrder } = useQuery({
+    queryKey: orderKey(c?.orderId ?? 0), queryFn: ({ signal }) => getOrder(c!.orderId, signal), enabled: canSeeOrders && c?.status === 'Ready',
+  })
   const { data: statuses } = useQuery({ queryKey: [...CHALLANS_KEY, 'statuses'], queryFn: ({ signal }) => getChallanStatuses(signal) })
 
   if (isError) return <State kind="error" title="Could not open this challan" description="It may not exist, or you may not have access to it." />
@@ -104,6 +114,9 @@ export function ChallanPage() {
     }
   }
 
+  const done = challanDone(c, order?.status)
+  const { state, main } = challanNext(c, order?.status, mayResume, { dispatch: who(SCREENS.dispatch, 'edit'), resume: who(SCREENS.orders, 'edit') })
+
   const rows: KeyValue[] = [
     { label: 'Order', value: <Link className={styles.link} to={`/orders/${c.orderId}`}>{c.orderNumber}</Link> },
     { label: 'Customer', value: <Link className={styles.link} to={`/customers/${c.customerId}`}>{c.customerName}</Link> },
@@ -134,15 +147,24 @@ export function ChallanPage() {
         description={c.customerName}
         actions={
           <>
-            {c.canDispatch && <Button variant="primary" icon={<Truck />} onClick={() => setDialog('dispatch')}>Dispatch</Button>}
             {c.canPrint && <Button variant="secondary" icon={<FileDown />} onClick={() => void print()}>Print</Button>}
             {c.status !== 'Ready' && canEdit && <Button variant="secondary" icon={<MessageCircle />} onClick={() => void whatsApp()}>WhatsApp</Button>}
             {c.canDeliver && <Button variant="secondary" icon={<CircleCheck />} onClick={() => setDialog('deliver')}>Mark delivered (optional)</Button>}
-            {c.canEditTransport && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/dispatch/challans/${c.id}/edit`)}>Edit</Button>}
+            {c.canEditTransport && main !== 'edit' && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/dispatch/challans/${c.id}/edit`)}>Edit</Button>}
             {c.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDialog('delete')}>Delete</Button>}
           </>
         }
       />
+      {done !== null ? <OrderNextStep orderId={c.orderId} done={done} /> : checkingOrder ? <CheckingOrder /> : (
+        <NextStep
+          state={state}
+          action={
+            main === 'dispatch' ? <Button variant="primary" icon={<Truck />} onClick={() => setDialog('dispatch')}>Dispatch</Button>
+              : main === 'edit' ? <Button variant="primary" icon={<Pencil />} onClick={() => void navigate(`/dispatch/challans/${c.id}/edit`)}>Edit challan</Button>
+              : main === 'openOrder' && <Button asChild variant="primary"><Link to={`/orders/${c.orderId}`}>Open the order</Link></Button>
+          }
+        />
+      )}
       <StatusSteps label="Challan progress" steps={STEPS.map((s) => statusName(statuses, s))} current={STEPS.indexOf(c.status)} />
       <div className={styles.stack}>
         <DetailLayout

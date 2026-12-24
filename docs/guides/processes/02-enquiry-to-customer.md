@@ -35,7 +35,7 @@ Enquiries sent from the **website form** arrive as leads by themselves (source W
 
 ![A lead](../images/proc02-3-lead-page.jpg)
 
-- The dark button is the next step (**New shop design**, then **Open design** or **New quotation**, then **Follow-up done** once it is quoted). Beside it: **Follow-up done**, **WhatsApp**, and **More** with **Change status** and **Edit**.
+- The line under the number says what happens next, with the dark button for it (**New shop design**, then **Open design** or **New quotation**, then **Follow-up done** once it is quoted). Beside it: **Follow-up done**, **WhatsApp**, and **More** with **Change status** and **Edit**.
 - The status line shows how far the lead has come.
 - **Activity** lists every call, visit, WhatsApp and note, newest first. **Attachments** keeps photos of the shop or a sketch.
 - **WhatsApp** opens a chat with the number filled in. On a phone, tap the **mobile number** to call.

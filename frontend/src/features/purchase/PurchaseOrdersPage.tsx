@@ -6,7 +6,7 @@ import {
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { formatDate, formatINR } from '../../shared/lib/format'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   exportPurchaseOrders, getPurchaseOrderOptions, getPurchaseOrders, PO_STATUS_BADGE, poStatusName, PURCHASE_ORDER_OPTIONS_KEY, PURCHASE_ORDERS_KEY,
   type PurchaseOrderListItem, type PurchaseOrderOptions,
@@ -52,6 +52,7 @@ function columnsFor(options: PurchaseOrderOptions | undefined, showSupplier: boo
 /** Purchase orders (task 3.2, spec §8). Standard list kit (server search, sort, paging, columns, Export). */
 export function PurchaseOrdersPage() {
   const canCreate = usePermission(SCREENS.purchaseOrders, 'create')
+  const who = useWho()
   const canExport = usePermission(SCREENS.purchaseOrders, 'export')
   const canApprove = usePermission(SCREENS.purchaseOrders, 'approve')
   const navigate = useNavigate()
@@ -122,7 +123,7 @@ export function PurchaseOrdersPage() {
                   list.isFiltered ? (
                     <State title="No purchase order matches" description="Change the search or filters." />
                   ) : (
-                    <State title="No purchase orders yet" description="Make the first order to a supplier." action={add} />
+                    <State title="No purchase orders yet" description={canCreate ? 'Make the first order to a supplier.' : `Purchase orders are made by ${who(SCREENS.purchaseOrders, 'create')}.`} action={add} />
                   )
                 }
               />
@@ -139,11 +140,15 @@ export function PurchaseOrdersPage() {
 
 /** A supplier's purchase orders, newest first (the table on the supplier page). */
 export function PurchaseOrdersPanel({ supplierId }: { supplierId: number }) {
+  const navigate = useNavigate()
+  const canCreate = usePermission(SCREENS.purchaseOrders, 'create')
+  const who = useWho()
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...PURCHASE_ORDERS_KEY, 'supplier', supplierId],
     queryFn: ({ signal }) => getPurchaseOrders({ ...FILTERS, supplierId: String(supplierId), sort: '-number', search: '', page: 1, pageSize: 50 }, signal),
   })
   const { data: options } = useQuery({ queryKey: PURCHASE_ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getPurchaseOrderOptions(signal) })
+  const canAdd = canCreate && options?.suppliers.find((s) => s.id === supplierId)?.isActive === true
   const columns = columnsFor(options, false)
   if (isError) return <State kind="error" title="Could not load the purchase orders" action={<Button onClick={() => void refetch()}>Try again</Button>} />
   return (
@@ -153,7 +158,8 @@ export function PurchaseOrdersPanel({ supplierId }: { supplierId: number }) {
       data={data?.items ?? []}
       getRowId={(p) => String(p.id)}
       loading={isPending}
-      empty={<State title="No purchase orders yet" description="Orders made to this supplier appear here." />}
+      empty={<State title="No purchase orders yet" description={canAdd ? 'Make the first order to this supplier.' : canCreate ? 'Orders to this supplier show here.' : `Purchase orders are made by ${who(SCREENS.purchaseOrders, 'create')}.`}
+        action={canAdd && <Button variant="primary" icon={<Plus />} onClick={() => void navigate(`/purchase-orders/new?supplierId=${supplierId}`)}>New purchase order</Button>} />}
     />
   )
 }

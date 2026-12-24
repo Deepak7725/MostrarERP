@@ -1,21 +1,25 @@
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Pencil } from 'lucide-react'
+import { FileText, IndianRupee, Pencil, Plus } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, KeyValueList, PageHeader, State,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, KeyValueList, NextStep, PageHeader, State,
   Tabs, TabsContent, TabsList, TabsTrigger, type Column, type KeyValue,
 } from '../../shared/ui'
 import { formatDate } from '../../shared/lib/format'
 import { stateName } from '../../shared/lib/india'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { isSwitchedOff, SCREENS, usePermission, usePermissions, useWho } from '../auth/permissions'
 import { ContactsPanel, ShowroomsPanel } from './CustomerPanels'
 import { customerKey, getCustomer, getCustomerLeads, type CustomerLead } from './customersApi'
 import { STATUS_BADGE } from './leadsApi'
 import { PartyQuotations } from '../quotations/QuotationsPage'
 import { ReceiptsPanel } from '../receipts/ReceiptsPanel'
 import { AccountCard } from '../collections/AccountCard'
+import { ReceivePaymentDialog } from '../collections/CollectionDialogs'
+import { accountKey, getAccount } from '../collections/collectionsApi'
+import { customerNext, type CustomerStep } from './customerNext'
 import { PartySiteDesigns } from '../site-designer/SiteDesignsPage'
 import styles from './Leads.module.css'
 
@@ -31,10 +35,28 @@ export function CustomerPage() {
   const canSeeReceipts = usePermission(SCREENS.receipts, 'view')
   const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
   const canSeeMoney = usePermission(SCREENS.outstanding, 'view')
+  const canReceive = usePermission(SCREENS.receipts, 'create')
+  const canDesign = usePermission(SCREENS.siteDesigns, 'create')
+  const canQuote = usePermission(SCREENS.quotations, 'create')
+  const designsOff = isSwitchedOff(usePermissions().data, [SCREENS.siteDesigns])
+  const who = useWho()
+  const [paying, setPaying] = useState(false)
+  const account = useQuery({ queryKey: accountKey(id), queryFn: ({ signal }) => getAccount(id, signal), enabled: canSeeMoney })
   const { data: customer, isLoadingError: isError } = useQuery({ queryKey: customerKey(id), queryFn: ({ signal }) => getCustomer(id, signal) })
 
   if (isError) return <State kind="error" title="Could not open this customer" description="It may not exist, or you may not have access to it." />
-  if (!customer) return <PageSkeleton />
+  if (!customer || account.isLoading) return <PageSkeleton /> // the money decides the next step
+
+  const { state: nextState, main } = customerNext(
+    { isActive: customer.isActive, overdue: account.data?.overdue ?? null },
+    { receive: canReceive, newDesign: canDesign, newQuotation: canQuote },
+    { receive: who(SCREENS.receipts, 'create'), newDesign: designsOff ? undefined : who(SCREENS.siteDesigns, 'create'), newQuotation: who(SCREENS.quotations, 'create') },
+  )
+  const steps: Record<CustomerStep, { label: string; icon: ReactNode; run: () => void }> = {
+    receive: { label: 'Receive payment', icon: <IndianRupee />, run: () => setPaying(true) },
+    newDesign: { label: 'New shop design', icon: <Plus />, run: () => void navigate(`/site-designs/new?customerId=${customer.id}`) },
+    newQuotation: { label: 'New quotation', icon: <FileText />, run: () => void navigate(`/quotations/new?customerId=${customer.id}`) },
+  }
 
   const primary = customer.contacts.find((c) => c.isPrimary)
   const rows: KeyValue[] = [
@@ -61,6 +83,7 @@ export function CustomerPage() {
         description={customer.businessName}
         actions={customer.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/customers/${customer.id}/edit`)}>Edit</Button>}
       />
+      <NextStep state={nextState} action={main && <Button variant="primary" icon={steps[main].icon} onClick={steps[main].run}>{steps[main].label}</Button>} />
       <DetailLayout
         main={
           <Card>
@@ -120,7 +143,7 @@ export function CustomerPage() {
                 <KeyValueList rows={rows} />
               </CardBody>
             </Card>
-            {canSeeMoney && <AccountCard customerId={customer.id} />}
+            {canSeeMoney && <AccountCard customerId={customer.id} onReceive={canReceive && main !== 'receive' ? () => setPaying(true) : undefined} />}
             {customer.notes && (
               <Card>
                 <CardHeader title="Notes" />
@@ -132,6 +155,7 @@ export function CustomerPage() {
           </div>
         }
       />
+      {paying && <ReceivePaymentDialog customerId={customer.id} onClose={() => setPaying(false)} />}
     </>
   )
 }

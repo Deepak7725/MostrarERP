@@ -15,6 +15,7 @@ using Mostrar.Domain.Common;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Inventory;
 using Mostrar.Domain.Masters;
+using Mostrar.Domain.Purchase;
 using Mostrar.Infrastructure.Persistence;
 using Mostrar.Infrastructure.Settings;
 
@@ -117,6 +118,19 @@ internal sealed class MaterialService(
         var names = await db.MasterItems.AsNoTracking().Where(i => ids.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.Name, cancellationToken).ConfigureAwait(false);
         var hsn = await db.HsnCodes.AsNoTracking().Where(h => h.Id == m.HsnCodeId).Select(h => h.Code).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var gst = await db.TaxRates.AsNoTracking().Where(t => t.Id == m.TaxRateId).Select(t => t.Name).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        // Already ordered and still to come (task G.6): the furthest one, then the newest. Its number only for someone who may open it.
+        var coming = db.PurchaseOrders.AsNoTracking().Where(p =>
+            p.Status != PurchaseOrderStatus.Received && p.Status != PurchaseOrderStatus.Closed && p.Status != PurchaseOrderStatus.Cancelled
+            && db.PurchaseOrderLines.Any(l => l.PurchaseOrderId == p.Id && l.MaterialId == id
+                && l.Quantity > db.GoodsReceiptLines
+                    .Where(r => r.PurchaseOrderLineId == l.Id && db.GoodsReceipts.Any(g => g.Id == r.GoodsReceiptId && g.Status == GoodsReceiptStatus.Posted))
+                    .Sum(r => r.AcceptedQuantity)));
+        var orders = coming
+            .OrderBy(p => p.Status == PurchaseOrderStatus.Sent || p.Status == PurchaseOrderStatus.PartReceived ? 0 : p.Status == PurchaseOrderStatus.Approved ? 1 : 2)
+            .ThenByDescending(p => p.Id);
+        var first = await orders.Select(p => new { p.Id, p.Number, p.Status }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var order = first is not null && me.Can(Permissions.PurchaseOrders, PermissionActions.View)
+            && await db.PurchaseOrders.WithinScope(me, Permissions.PurchaseOrders).AnyAsync(p => p.Id == first.Id, cancellationToken).ConfigureAwait(false) ? first : null;
         return new MaterialDto(
             m.Id, m.Code, m.Name, m.CategoryId, names.GetValueOrDefault(m.CategoryId, string.Empty), m.UnitId, names.GetValueOrDefault(m.UnitId, string.Empty),
             m.MinimumStock, m.ReorderQuantity, m.HsnCodeId, hsn, m.TaxRateId, gst, m.LastPurchaseRate, m.AverageCost,
@@ -124,6 +138,9 @@ internal sealed class MaterialService(
             opening?.Date, opening?.QuantityIn, opening?.Rate,
             CanChangeOpening: lines.All(s => s.Type == StockMovementType.Opening),
             CanEdit: me.Can(Permissions.Materials, PermissionActions.Edit),
+            OpenOrderStatus: first?.Status.ToString(),
+            OpenOrderId: order?.Id,
+            OpenOrderNumber: order?.Number,
             m.Version);
     }
 

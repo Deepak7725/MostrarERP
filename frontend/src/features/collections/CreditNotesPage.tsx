@@ -5,7 +5,7 @@ import {
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { formatDate, formatINR } from '../../shared/lib/format'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { CREDIT_NOTE_BADGE, CREDIT_NOTES_KEY, exportCreditNotes, getCreditNotes, type CreditNoteListItem } from './collectionsApi'
 import styles from '../quotations/Quotations.module.css'
 
@@ -45,6 +45,9 @@ const columns: Column<CreditNoteListItem>[] = [
 /** Credit notes (task 4.2, spec §10). They are made from an invoice ("Make credit note"), so there is no "New" button here. */
 export function CreditNotesPage() {
   const canExport = usePermission(SCREENS.creditNotes, 'export')
+  const who = useWho()
+  const canCreate = usePermission(SCREENS.creditNotes, 'create')
+  const canSeeInvoices = usePermission(SCREENS.invoices)
   const list = useListState('billing.creditNotes', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
@@ -94,7 +97,7 @@ export function CreditNotesPage() {
                 empty={
                   list.isFiltered
                     ? <State title="No credit note matches" description="Change the search or filters." />
-                    : <State title="No credit notes yet" description="Open a raised invoice and use “Make credit note”." />
+                    : <State title="No credit notes yet" description={canCreate ? 'Open a raised invoice and choose Make credit note.' : `Credit notes are made from an invoice by ${who(SCREENS.creditNotes, 'create')}.`} action={canCreate && canSeeInvoices && <Button asChild variant="primary"><Link to="/invoices">Open invoices</Link></Button>} />
                 }
               />
               {data && data.total > 0 && (

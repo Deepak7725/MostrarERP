@@ -166,4 +166,7 @@ public sealed class EffectivePermissions
 public interface ICurrentPermissions
 {
     Task<EffectivePermissions> GetAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>"crm.lead.create" → the roles that may do it, for "Waiting for Accounts" on every record page (task G.6). No entry: its module is off.</summary>
+    Task<IReadOnlyDictionary<string, string>> DoersAsync(CancellationToken cancellationToken = default);
 }

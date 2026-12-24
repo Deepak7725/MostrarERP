@@ -26,6 +26,7 @@ import { Totals } from '../quotations/QuotationPage'
 import { sizeText } from '../catalogue/productSchema'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
 import quotationStyles from '../quotations/Quotations.module.css'
+import { useOrderRights } from './useOrderRights'
 import { advanceDue, orderNext, type OrderStep } from './orderActions'
 import {
   actOnOrder, getOrder, getOrderOptions, ORDER_BADGE, ORDER_OPTIONS_KEY, orderKey, orderStatusName, ORDERS_KEY, updateOrder, type Order, type OrderAction,
@@ -45,14 +46,10 @@ export function OrderPage() {
   const [dialog, setDialog] = useState<'edit' | 'cancel' | 'receive' | 'visit' | 'fitted' | null>(null)
   const [busy, setBusy] = useState<OrderAction | null>(null)
   const canSeeReceipts = usePermission(SCREENS.receipts, 'view')
-  const canReceive = usePermission(SCREENS.receipts, 'create')
   const canSeeJobCards = usePermission(SCREENS.jobCards, 'view')
-  const canMakeJobCard = usePermission(SCREENS.jobCards, 'create')
   const canSeeInvoices = usePermission(SCREENS.invoices, 'view')
   const canSeeDispatch = usePermission(SCREENS.dispatch, 'view')
-  const canMoveJobs = usePermission(SCREENS.productionBoard, 'edit')
-  const canMakeDispatch = usePermission(SCREENS.dispatch, 'create')
-  const canEditDispatch = usePermission(SCREENS.dispatch, 'edit')
+  const mayOnOrder = useOrderRights()
   const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
   const [invoicing, setInvoicing] = useState(false)
   const making = useStartMaking()
@@ -68,11 +65,6 @@ export function OrderPage() {
   const name = (key: string) => orderStatusName(options, key)
   const step = STEPS.indexOf(o.status)
   const balance = o.leftToReceive
-  const canTakePayment = canReceive && o.status !== 'Cancelled' && o.status !== 'Closed' && balance > 0
-  const canMakeCard = canMakeJobCard && (o.status === 'Confirmed' || o.status === 'InProduction')
-
-  // One card takes 1 to 100 components; any other order goes through the form.
-  const canStart = canMakeCard && canMoveJobs && o.lines.length > 0 && o.lines.length <= 100
 
   const done = async (saved: Order, message: string) => {
     queryClient.setQueryData(orderKey(saved.id), saved)
@@ -110,16 +102,14 @@ export function OrderPage() {
   }
 
   const { jobId, challanId, installationId } = o.progress
-  const { state, main, others } = orderNext(o, {
-    resume: o.canResume, receive: canTakePayment, start: canStart, jobCard: canMakeCard, job: canMoveJobs, challan: canMakeDispatch, openChallan: canEditDispatch, invoice: o.canInvoice,
-    fit: canEditDispatch && (installationId !== null || canMakeDispatch), planVisit: canMakeDispatch, openVisit: canEditDispatch, refund: canReceive,
-  }, options.doers)
+  const may = mayOnOrder(o)
+  const { state, main, others } = orderNext(o, may, options.doers)
   const oneJob = jobId !== null && canSeeJobCards
   const buttons: Record<OrderStep, { label: string; icon: ReactNode; loading?: boolean; run: () => void }> = {
     resume: { label: 'Resume', icon: <Play />, loading: busy === 'resume', run: () => void act('resume', 'Order resumed') },
     receive: { label: 'Receive payment', icon: <IndianRupee />, run: () => setDialog('receive') },
     start: { label: 'Start making', icon: <Play />, loading: making.starting, run: () => void making.start(o) },
-    jobCard: { label: canStart && o.progress.jobs === 0 ? 'Make in parts' : 'Make job card', icon: <ClipboardList />, run: () => void navigate(`/job-cards/new?orderId=${o.id}`) },
+    jobCard: { label: may.start && o.progress.jobs === 0 ? 'Make in parts' : 'Make job card', icon: <ClipboardList />, run: () => void navigate(`/job-cards/new?orderId=${o.id}`) },
     job: oneJob
       ? { label: 'Open job', icon: <ClipboardList />, run: () => void navigate(`/job-cards/${jobId}`) }
       : { label: 'Open the board', icon: <SquareKanban />, run: () => void navigate('/production') },

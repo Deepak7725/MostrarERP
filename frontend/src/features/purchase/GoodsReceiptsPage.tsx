@@ -6,7 +6,7 @@ import {
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { formatDate } from '../../shared/lib/format'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   exportGoodsReceipts, getGoodsReceiptOptions, getGoodsReceipts, GOODS_RECEIPT_OPTIONS_KEY, GOODS_RECEIPTS_KEY, GRN_STATUS_BADGE, type GoodsReceiptListItem,
 } from './purchaseApi'
@@ -46,6 +46,7 @@ const columns: Column<GoodsReceiptListItem>[] = [
 /** Goods receipts (task 3.3, spec §8). Standard list kit (server search, sort, paging, columns, Export). */
 export function GoodsReceiptsPage() {
   const canCreate = usePermission(SCREENS.goodsReceipts, 'create')
+  const who = useWho()
   const canExport = usePermission(SCREENS.goodsReceipts, 'export')
   const navigate = useNavigate()
   const list = useListState('purchase.receipts', { filters: FILTERS, sort: '-number' })
@@ -103,7 +104,7 @@ export function GoodsReceiptsPage() {
                   list.isFiltered ? (
                     <State title="No goods receipt matches" description="Change the search or filters." />
                   ) : (
-                    <State title="No goods receipts yet" description="Record the first delivery from a supplier." action={add} />
+                    <State title="No goods receipts yet" description={canCreate ? 'Record the first delivery from a supplier.' : `Deliveries are recorded by ${who(SCREENS.goodsReceipts, 'create')}.`} action={add} />
                   )
                 }
               />

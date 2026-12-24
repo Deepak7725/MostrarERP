@@ -42,6 +42,7 @@ public sealed record ChallanJobDto(long JobCardId, string Number, string Title, 
 
 public sealed record ChallanPackageDto(int BoxNumber, string Contents);
 
+/// <summary><c>UnpackedJob</c>: on a Ready challan, a job card on it that was moved back and is no longer packed, so it cannot go (task G.6).</summary>
 public sealed record ChallanDto(
     long Id,
     string Number,
@@ -66,6 +67,7 @@ public sealed record ChallanDto(
     bool CanEdit,
     bool CanEditTransport,
     bool CanDispatch,
+    string? UnpackedJob,
     bool CanDeliver,
     bool CanDelete,
     bool CanPrint,

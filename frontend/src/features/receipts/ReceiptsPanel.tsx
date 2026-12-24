@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { DataTable, State } from '../../shared/ui'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { CancelReceiptDialog, RefundedDialog } from './ReceiptDialogs'
 import { receiptColumns, useReceiptPdf } from './receiptColumns'
 import { getReceipts, RECEIPTS_KEY, type Receipt } from './receiptsApi'
@@ -9,6 +9,8 @@ import { getReceipts, RECEIPTS_KEY, type Receipt } from './receiptsApi'
 /** The receipts of one order or one customer (their Receipts tab). */
 export function ReceiptsPanel({ orderId, customerId }: { orderId?: number; customerId?: number }) {
   const canPrint = usePermission(SCREENS.receipts, 'print')
+  const canCreate = usePermission(SCREENS.receipts, 'create')
+  const who = useWho()
   const pdf = useReceiptPdf()
   const [cancelling, setCancelling] = useState<Receipt | null>(null)
   const [refunding, setRefunding] = useState<Receipt | null>(null)
@@ -25,7 +27,7 @@ export function ReceiptsPanel({ orderId, customerId }: { orderId?: number; custo
         data={data?.items ?? []}
         getRowId={(r) => String(r.id)}
         loading={isPending}
-        empty={<State title="No receipts yet" description={orderId ? 'Use Receive payment to record an advance.' : undefined} />}
+        empty={<State title="No receipts yet" description={canCreate ? 'Use Receive payment to record the first one.' : `Payments are received by ${who(SCREENS.receipts, 'create')}.`} />}
       />
       {cancelling && <CancelReceiptDialog receipt={cancelling} onClose={() => setCancelling(null)} />}
       {refunding && <RefundedDialog receipt={refunding} onClose={() => setRefunding(null)} />}

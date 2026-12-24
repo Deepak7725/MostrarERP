@@ -49,6 +49,8 @@ export interface Challan {
   /** Dispatched: only the transport details can change. */
   canEditTransport: boolean
   canDispatch: boolean
+  /** On a Ready challan: a job card on it that was moved back and is no longer packed, so it cannot go. */
+  unpackedJob: string | null
   canDeliver: boolean
   canDelete: boolean
   canPrint: boolean

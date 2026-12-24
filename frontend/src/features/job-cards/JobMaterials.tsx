@@ -49,7 +49,7 @@ export function JobMaterials({ jobCardId, jobNumber }: { jobCardId: number; jobN
       {(data?.canIssue || data?.canReturn) && (
         <div className={styles.actions}>
           {data.canReturn && <Button size="sm" variant="secondary" icon={<PackagePlus />} onClick={() => setKind('return')}>Return</Button>}
-          {data.canIssue && <Button size="sm" variant="primary" icon={<PackageMinus />} onClick={() => setKind('issue')}>Issue material</Button>}
+          {data.canIssue && <Button size="sm" variant="secondary" icon={<PackageMinus />} onClick={() => setKind('issue')}>Issue material</Button>}
         </div>
       )}
       <DataTable

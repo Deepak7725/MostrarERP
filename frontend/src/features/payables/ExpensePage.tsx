@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { Pencil, Trash2 } from 'lucide-react'
 import { SCREENS, usePermission } from '../auth/permissions'
 import {
-  Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, KeyValueList, PageHeader, State, Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
+  Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, KeyValueList, NextStep, PageHeader, State, Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
@@ -20,6 +20,7 @@ export function ExpensePage() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const canSee = usePermission(SCREENS.expenses, 'view')
+  const canAdd = usePermission(SCREENS.expenses, 'create')
   const [deleting, setDeleting] = useState(false)
   const { data: x, isLoadingError: isError } = useQuery({ queryKey: expenseKey(id), queryFn: ({ signal }) => getExpense(id, signal) })
 
@@ -48,6 +49,10 @@ export function ExpensePage() {
             {x.canDelete && <Button variant="ghost" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>}
           </>
         }
+      />
+      <NextStep
+        state={{ kind: 'done', text: 'The expense is saved. A photo of the bill can go under Files.' }}
+        action={canAdd && <Button asChild><Link to="/expenses/new">New expense</Link></Button>}
       />
       <DetailLayout
         main={

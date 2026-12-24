@@ -131,7 +131,7 @@ function ColoursTab({ library }: { library: DesignLibrary | undefined }) {
         data={rows}
         getRowId={(c) => String(c.id)}
         loading={!library}
-        empty={<State title={q ? 'No colour matches' : 'No colours yet'} />}
+        empty={<State title={q ? 'No colour matches' : 'No colours yet'} description={canCreate && !q ? 'Use Add colour to make the first one.' : undefined} />}
       />
       {editing && library && <ColourDialog library={library} colour={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {deleting && (

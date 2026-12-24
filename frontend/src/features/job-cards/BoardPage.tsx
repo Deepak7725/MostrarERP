@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { Badge, Button, Card, CardBody, ChoiceChips, PageHeader, State } from '../../shared/ui'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { formatDate } from '../../shared/lib/format'
 import { BOARD_KEY, getBoard, type BoardCard } from './jobCardsApi'
@@ -16,12 +17,15 @@ export function BoardPage() {
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({ queryKey: BOARD_KEY, queryFn: ({ signal }) => getBoard(signal), refetchInterval: 60_000 })
   const [picked, setPicked] = useState<string | null>(null)
   const [asking, setAsking] = useState<{ job: BoardCard; mode: Mode } | null>(null)
+  const who = useWho()
+  const canCreate = usePermission(SCREENS.jobCards, 'create')
+  const canSeeOrders = usePermission(SCREENS.orders)
 
   const header = <PageHeader title="Production board" description="Every job by stage. Tap the button on a card to move it on." />
   if (isError) return <>{header}<State kind="error" title="Could not load the board" action={<Button variant="secondary" onClick={() => void refetch()}>Try again</Button>} /></>
   if (isPending) return <PageSkeleton />
   if (data.cards.length === 0 && !asking) {
-    return <>{header}<Card><CardBody><State title="No jobs in production" description="Make a job card from a Confirmed order; it shows here under Not started." /></CardBody></Card></>
+    return <>{header}<Card><CardBody><State title="No jobs in production" description={canCreate ? 'Open a Confirmed order and choose Start making; its job shows here.' : `Jobs are started from an order by ${who(SCREENS.jobCards, 'create')}.`} action={canCreate && canSeeOrders && <Button asChild variant="primary"><Link to="/orders">Open orders</Link></Button>} /></CardBody></Card></>
   }
 
   const byColumn = (key: string) => data.cards.filter((c) => c.column === key)

@@ -519,10 +519,48 @@ Every module works the same way.
 
 ![Scrolled down a customer: the number, status and Edit stay at the top](images/app-sticky-detail.jpg)
 - **Progress dots** show where the job is: Quotation → Order → Production → Dispatch → Invoice → Paid. Done steps are gold. On a phone the row slides by itself so the current step is in view.
-- **One dark button** at the top is the usual next step. Things you need rarely are under **More**.
+- **The line under the heading always says what happens next** (see *What next?* below), with the page's one dark button. Things you need rarely are under **More**.
 - **Left:** tabs with the record's details, its **Activity** and its **Attachments**. **Right:** a summary card. On a tablet held upright and on a phone the tabs (or the drawing) come first and the summary is below them.
 - **Activity:** choose **Note** or **Call**, type what happened and click **Add note** / **Add call**. Status changes and files added or removed appear by themselves. Newest is at the top; **Show more** loads older lines. A saved note **cannot be changed or deleted**: to correct one, add a new note.
 - You can add notes and files only if you are allowed to edit the record; otherwise you can read them.
+
+**What next? The line on every record page**
+
+Under the number of every record there is one line. You never have to remember the next step. It is one of three:
+
+- **Next:** what you can do now, with the dark button for it.
+- **Waiting for** somebody else, for example *Waiting for Accounts*. You have nothing to do here. The name is the role that may do it (Settings → Roles & permissions).
+- **All done.** Nothing is left on this record. A button takes you on, for example to its order.
+
+![Next, on a customer whose payment is overdue](images/next-1-customer.jpg)
+
+![Waiting for somebody else](images/next-2-waiting.jpg)
+
+![All done here, and what the order needs](images/next-3-done.jpg)
+
+| Page | What the line leads you through |
+|---|---|
+| **Lead** | New shop design → Open design or New quotation → Follow-up done. Won opens the customer |
+| **Customer** | **Receive payment** when money is overdue (for people who may receive it), else **New shop design** |
+| **Shop design** | **Edit design** until something from us stands in it → **Make quotation** → then it follows the quotation |
+| **Quotation** | Send → Customer said yes → Open the order (chapter 16) |
+| **Order** | Every step from the advance to the last payment (chapter 19) |
+| **Job card** | Start → each stage → QC check. Packed: what the order needs next |
+| **Challan** | **Dispatch**, then what the order needs next |
+| **Installation** | **Fitted**, then what the order needs next |
+| **Invoice** | **Raise invoice** → **Receive payment** → what the order needs next |
+| **Credit note** | All done, with **Back to the invoice** |
+| **Purchase order** | Approve (or Send for approval) → Send on WhatsApp → Receive goods |
+| **Goods receipt** | **Post to stock** → **Make supplier bill** |
+| **Supplier bill** | **Pay supplier** until it is paid |
+| **Supplier payment, expense** | All done, with the way on |
+| **Material** | **Order this** when stock is low. If it is on a purchase order already, the line names that order, so nobody orders it twice |
+
+Products, suppliers, settings and reports have no such line: nothing is ever waiting there.
+
+**An empty list** tells you how its first record is made, with the button for it. If you may not make it, it says who does.
+
+![An empty list](images/next-4-empty.jpg)
 
 **Attachments**
 
@@ -694,7 +732,7 @@ Check it is not the same enquiry (click the name to open that lead, if it is you
 - **Summary** on the right: contact, mobile (tap it on a phone to call), email, place, source, who it is assigned to, the next follow-up and who added it. **Notes** sit below.
 - **Activity**: log a **call**, **visit**, **WhatsApp** message or **note** after every conversation. Status changes are added here by themselves. Lines can't be changed once saved; add a new one to correct a mistake.
 - **Attachments**: add photos of the shop or a PDF (chapter 7, *Record pages*).
-- **The dark button is the next step**: **New shop design** on a new or contacted lead, **Open design** (or **New quotation** when there is no design) once the requirement is taken, and **Follow-up done** once it is quoted, while you wait for the answer. **Convert to customer** is under **More**.
+- **The line under the number says the next step** (chapter 7, *What next?*), with its dark button: **New shop design** on a new or contacted lead, **Open design** (or **New quotation** when there is no design) once the requirement is taken, and **Follow-up done** once it is quoted, while you wait for the answer. **Convert to customer** is under **More**.
 - **Follow-up done** (chapter 13) logs what happened and sets the next date in one step. **WhatsApp** opens a chat with the contact.
 - **More** holds the rest: **Edit** changes the details and **Change status** changes the status by hand.
 - **Convert to customer** (chapter 14) turns a lead that is going ahead into a customer, or links it to one you already have. The lead becomes **Won** and shows the customer's code and name in its Summary.
@@ -792,6 +830,7 @@ Click **Add customer** on the list. It is the same form (business, billing addre
 
 ![A customer](images/customers-4-page.jpg)
 
+- **The line under the code says the next step** (chapter 7, *What next?*): **Receive payment** when money is overdue and you may receive it, else **New shop design**, or **New quotation** when you may not design.
 - At the top: the customer code and whether it is **Active**. **Edit** changes the details. Untick **Active** in the form to switch a customer off; it is hidden from the lists, never deleted.
 - **Summary** on the right: the main contact (tap the mobile to call), GSTIN, PAN, billing address, salesperson, payment terms and who added it. **Notes** sit below.
 - **Contacts**, **Showrooms**, **Leads**, **Shop designs**, **Quotations**, **Activity** and **Attachments** are the tabs. Orders, invoices and payments will appear here as those parts of the app are built.
@@ -2219,7 +2258,8 @@ The order has a **Job cards** tab listing its cards, and each card also writes a
 
 ![The job card page](images/job-cards-3-page.jpg)
 
-- **Components** and **Stages**, plus **Activity** and **Attachments** (reference pictures, drawings). The **Stages** tab shows each stage with its planned days, when it started and finished, and any QC or rework note, with the same move buttons as the Production board (chapter 22). Every move writes a line in **Activity**.
+- **The line at the top moves the job on**: **Start**, then **Done →** the next stage, then **QC check**, the same buttons as on the Production board (chapter 22). While the advance is still due or the order is on hold, it says that instead. When the job is **Packed**, it says what the order needs next.
+- **Components** and **Stages**, plus **Activity** and **Attachments** (reference pictures, drawings). The **Stages** tab shows each stage with its planned days, when it started and finished, and any QC or rework note; the Owner's **Move back** is there too. Every move writes a line in **Activity**.
 - **Print** makes the A4 workshop copy. **Edit** and **Delete** show only while the card is **Open**; once production starts a card can no longer be changed. A deleted card disappears from the lists and its number is not used again.
 - Only people with the right on **Job cards** see these screens. A salesperson sees only the cards of their own orders (view only by default).
 
@@ -2315,6 +2355,7 @@ The job card's **Stages** tab shows the same steps as a timeline: done stages in
 
 ![A material with its stock ledger](images/materials-3-page.jpg)
 
+- **The line at the top** says whether stock is enough. When it is low, **Order this** opens a new purchase order with this material and its reorder quantity filled in. If it is already on a purchase order, the line names that order and what it needs (finish, approve, send, or wait for the goods), so it is not ordered twice.
 - **Stock ledger**: every stock movement, newest first: the date, the kind (Opening stock and Goods receipt now; issues to job cards, returns and adjustments as those screens arrive), the quantity **In** or **Out**, the **Balance** after the line and, with See cost, the **rate**. Stock on hand is always the sum of these lines.
 - **Activity** and **Files**, as on other records.
 - The **Summary** shows stock on hand, minimum and reorder quantity, and with See cost the average cost, stock value and last purchase rate.
@@ -2372,7 +2413,7 @@ Rates, amounts and totals are costs, so only people with **See cost** can make a
 
 ### Approval
 
-A **Draft** can be edited or deleted. When you are ready, choose the button at the top:
+A **Draft** can be edited or deleted. When you are ready, choose the dark button on the line at the top:
 
 - **Approve**, when the total is **within your PO approval limit** (the Owner has no limit; so does a role whose limit is left blank). The order becomes **Approved** at once.
 - **Send for approval**, when the total is **above your limit**. The order becomes **Pending approval**. On the Purchase orders list, people who can approve see "N purchase orders wait for approval" with a **Show them** button.
@@ -2444,7 +2485,7 @@ A **posted receipt cannot be changed or deleted.** If a quantity was wrong, corr
 
 ### Bill it
 
-On a **posted** receipt, **Make supplier bill** starts the supplier's bill from what was accepted (chapter 29).
+On a **posted** receipt, **Make supplier bill** is the next step: it starts the supplier's bill from what was accepted (chapter 29). Once the bill is made, the line says **All done** and opens the bill.
 
 ### On a phone
 
@@ -2503,7 +2544,7 @@ Removing more than is in stock is refused (unless negative stock is allowed). Th
 
 ### Low stock alert
 
-When a material falls **to or below its minimum stock**, the Owner gets a **Low stock** alert in the bell (chapter 4). Click it to open the material. It goes away by itself once the stock is above the minimum again (after a goods receipt or a return).
+When a material falls **to or below its minimum stock**, the Owner gets a **Low stock** alert in the bell (chapter 4). Click it to open the material, then **Order this**. It goes away by itself once the stock is above the minimum again (after a goods receipt or a return).
 
 ### On a phone
 
@@ -2620,6 +2661,8 @@ A customer has credit when:
 Credit is never used by itself. When the customer owes on an invoice, its page shows a note and a **Use credit** button: type how much to use (up to the credit and the balance) and click **Use credit**. The oldest credit is used first.
 
 ### The invoice page
+
+The line at the top says the next step: **Raise invoice** on a Draft (after typing any missing HSN/SAC code and saving), then **Receive payment** with the balance, or **Waiting for** the role that receives it. Once it is paid, it says what the order still needs and opens the order.
 
 The **Totals** card lists everything taken off the invoice: the advance, each payment (**Paid RC/…**), credit used, and each **credit note**, then the **Balance due**. The printed invoice shows the same lines.
 
@@ -2871,6 +2914,8 @@ When job cards are **Packed**, you make a **delivery challan** that goes with th
 
 - **Print** gives the challan PDF: customer, delivery address, the job cards, the boxes, the transport details, and lines to sign. It shows **no prices**.
 - **Dispatch** (when the truck leaves) asks you to confirm. Its job cards become **Done**. When every job card of the order has been dispatched, the order becomes **Dispatched**.
+- After that, the line at the top says **All done** and what the order needs next, for example the invoice, with **Open the order**.
+- Was a job moved back to the workshop after the challan was made? The line names it: finish that job, or **Edit challan** and take it off.
 - A **Ready** challan can be changed or **deleted** (its job cards are free again). A dispatched challan cannot be deleted, but **Edit** still changes the transport details (for example a new vehicle number) until it is delivered.
 - **WhatsApp** opens WhatsApp with the **Dispatch** message from Settings → Templates. The message carries the order number, the challan number and the transport details.
 - **Mark delivered (optional)** asks for the date and the name of the person who received the goods. After that the challan cannot be changed. You can skip it: the order can be fitted, invoiced and closed without it.
@@ -2900,7 +2945,7 @@ A photo is saved as soon as you add it. If you close the box after that, the ord
 
 1. **Plan installation** shows on the order's **Dispatch** tab once something has been dispatched, and as a lighter button at the top of the order once everything has gone. Enter the planned date, the fitter if known, and notes.
 2. The button on the order then says **Open installation**. The visit page is made for a phone: the site, the person to meet (tap to call), the notes and the photos. **Change** changes the date, the fitter and the notes. **Delete** removes a planned visit.
-3. The line at the top says **Next**, with the same **Fitted** button, or **Waiting for** the role that may do it. When it is done, it says **All done**, with **Back to the order**. Something to note after that goes in **Activity**.
+3. The line at the top says **Next**, with the same **Fitted** button, or **Waiting for** the role that may do it. When it is done, it says **All done**, and what the order still needs, for example the invoice. Something to note after that goes in **Activity**.
 
 ![An installation visit on a phone](images/dispatch-3-installation.jpg)
 

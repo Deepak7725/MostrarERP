@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { PurchaseOrder, PurchaseOrderInput, PurchaseOrderLineInput } from './purchaseApi'
+import type { PoMaterialOption, PurchaseOrder, PurchaseOrderInput, PurchaseOrderLineInput } from './purchaseApi'
 
 // Same rules as the API's validator (Application/Purchase/PurchaseOrderContracts.cs). The server checks again.
 
@@ -25,6 +25,11 @@ export type PurchaseOrderValues = z.infer<typeof purchaseOrderSchema>
 export type PoLineValues = PurchaseOrderValues['lines'][number]
 
 export const newLine = (): PoLineValues => ({ materialId: '', quantity: '', rate: '', taxRateId: '' })
+
+/** "Order this" on a material (task G.6): its reorder quantity, usual GST rate and last purchase rate, all still changeable. */
+export const lineOf = (m: PoMaterialOption, quantity: number | null): PoLineValues => ({
+  materialId: String(m.id), quantity: quantity ? String(quantity) : '', rate: m.lastPurchaseRate == null ? '' : String(m.lastPurchaseRate), taxRateId: m.taxRateId ? String(m.taxRateId) : '',
+})
 
 export function toValues(po: PurchaseOrder | null, defaultTerms: string | null): PurchaseOrderValues {
   return {

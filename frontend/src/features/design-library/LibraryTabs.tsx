@@ -71,7 +71,7 @@ export function UnitTypesTab({ library }: { library: DesignLibrary | undefined }
       description="Wall showcases, niches, counters… with the starting sizes a new unit gets. Each unit in a design can still be changed. The starting sizes are a first guess from the CMR sheets: check them."
       action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add unit type</Button>}
     >
-      <DataTable caption="Unit types" columns={columns} data={library?.unitTypes ?? []} getRowId={(u) => String(u.id)} loading={!library} empty={<State title="No unit types yet" />} />
+      <DataTable caption="Unit types" columns={columns} data={library?.unitTypes ?? []} getRowId={(u) => String(u.id)} loading={!library} empty={<State title="No unit types yet" description={canCreate ? 'Use Add unit type to make the first one.' : undefined} />} />
       {editing && library && <UnitTypeDialog unit={editing === 'new' ? null : editing} library={library} propTypes={library.options.propTypes} onClose={() => setEditing(null)} />}
       {viewing && library && (
         <Dialog
@@ -322,7 +322,7 @@ export function ChargesTab({ library }: { library: DesignLibrary | undefined }) 
       description="Offered by “Add charge” in the quotation editor. The amount is changed on each quotation, because it varies by customer."
       action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add charge</Button>}
     >
-      <DataTable caption="Extra charges" columns={columns} data={library?.charges ?? []} getRowId={(c) => String(c.id)} loading={!library} empty={<State title="No charges yet" />} />
+      <DataTable caption="Extra charges" columns={columns} data={library?.charges ?? []} getRowId={(c) => String(c.id)} loading={!library} empty={<State title="No charges yet" description={canCreate ? 'Use Add charge to make the first one.' : undefined} />} />
       {editing && library && <ChargeDialog library={library} charge={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {deleting && (
         <ConfirmDelete
@@ -452,7 +452,7 @@ export function BaseTypesTab({ library }: { library: DesignLibrary | undefined }
       description="Offered in one tap on the Site designer's Props tab. The price of one goes on the quotation; it can be changed on each base."
       action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add base type</Button>}
     >
-      <DataTable caption="Base types" columns={columns} data={library?.baseTypes ?? []} getRowId={(t) => String(t.id)} loading={!library} empty={<State title="No base types yet" />} />
+      <DataTable caption="Base types" columns={columns} data={library?.baseTypes ?? []} getRowId={(t) => String(t.id)} loading={!library} empty={<State title="No base types yet" description={canCreate ? 'Use Add base type to make the first one.' : undefined} />} />
       {editing && library && <BaseTypeDialog type={editing === 'new' ? null : editing} library={library} onClose={() => setEditing(null)} />}
       {deleting && (
         <ConfirmDelete
@@ -583,7 +583,7 @@ export function TrayTypesTab({ library }: { library: DesignLibrary | undefined }
       description="Offered in one tap on the Site designer's Props tab. The price of one tray (pads included) goes on the quotation; it can be changed on each design."
       action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add tray type</Button>}
     >
-      <DataTable caption="Tray types" columns={columns} data={library?.trayTypes ?? []} getRowId={(t) => String(t.id)} loading={!library} empty={<State title="No tray types yet" />} />
+      <DataTable caption="Tray types" columns={columns} data={library?.trayTypes ?? []} getRowId={(t) => String(t.id)} loading={!library} empty={<State title="No tray types yet" description={canCreate ? 'Use Add tray type to make the first one.' : undefined} />} />
       {editing && library && <TrayTypeDialog type={editing === 'new' ? null : editing} library={library} onClose={() => setEditing(null)} />}
       {deleting && (
         <ConfirmDelete

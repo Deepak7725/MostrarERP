@@ -132,7 +132,7 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
                 <Button size="sm" variant="secondary" icon={<Camera />} loading={snapping} onClick={() => void snap()}>Take snapshot</Button>
               )}
               {presentTitle !== undefined && shop.walls.length > 2 && (
-                <Button size="sm" variant="primary" icon={<Play />} onClick={() => setPresenting(true)}>Present</Button>
+                <Button size="sm" variant="secondary" icon={<Play />} onClick={() => setPresenting(true)}>Present</Button>
               )}
               {onAlone && !full && (
                 <Button size="sm" className={alone ? undefined : styles.hideBoxes} variant={alone ? 'primary' : 'secondary'} iconOnly={!alone} icon={alone ? <PanelLeftOpen /> : <PanelLeftClose />}

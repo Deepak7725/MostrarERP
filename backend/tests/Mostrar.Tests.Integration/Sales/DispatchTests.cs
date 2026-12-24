@@ -581,6 +581,30 @@ public class DispatchTests(DatabasesFixture databases)
         Assert.Null((await accounts.GetFromJsonAsync<InstallationDto>(Uri($"/api/installations/{visit.Id}")))!.WaitingFor);
     }
 
+    /// <summary>Task G.6: a job moved back while its challan is Ready: the challan names it and cannot go until it is packed again.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task A_ready_challan_names_the_job_that_is_no_longer_packed(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        var (order, a, _) = await TwoJobsAsync(owner, s);
+        a = await PackAsync(owner, a);
+        var challan = await SendAsync<ChallanDto>(owner, HttpMethod.Post, "/api/challans", Challan(order.Id, null, a.Id));
+        Assert.Equal((true, null), (challan.CanDispatch, challan.UnpackedJob));
+
+        a = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{a.Id}/move-back", new JobCardMoveRequest(a.Version, "Scratched", 1));
+        challan = (await owner.GetFromJsonAsync<ChallanDto>(Uri($"/api/challans/{challan.Id}")))!;
+        Assert.Equal((true, false, a.Number), (challan.CanEdit, challan.CanDispatch, challan.UnpackedJob));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/challans/{challan.Id}/dispatch"), new ChallanActionRequest(challan.Version))).StatusCode);
+
+        await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{a.Id}/finish-stage", new JobCardMoveRequest(a.Version, null, null));
+        challan = (await owner.GetFromJsonAsync<ChallanDto>(Uri($"/api/challans/{challan.Id}")))!;
+        Assert.Equal((true, null), (challan.CanDispatch, challan.UnpackedJob));
+        challan = await SendAsync<ChallanDto>(owner, HttpMethod.Post, $"/api/challans/{challan.Id}/dispatch", new ChallanActionRequest(challan.Version));
+        Assert.Equal((false, null), (challan.CanDispatch, challan.UnpackedJob)); // Done now, not "no longer packed"
+    }
+
     /// <summary>Task G.1: unticking and planning the visit at the same moment: exactly one of them, never a visit on an order without installation.</summary>
     [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
     public async Task Unticking_and_planning_the_installation_at_once_one_wins(DatabaseProvider provider)

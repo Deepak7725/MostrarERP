@@ -101,6 +101,15 @@ export function usePermission(screen: string, action: PermissionAction = 'view')
 }
 
 /**
+ * Who does a step this person cannot, for "Waiting for Accounts" (task G.6): `who(SCREENS.receipts, 'create')`.
+ * The Owner until the names are here: the Owner may do everything.
+ */
+export function useWho(): (screen: string, action: PermissionAction) => string {
+  const { data } = useQuery({ queryKey: ['doers'], queryFn: ({ signal }) => apiFetch<Record<string, string>>('/api/auth/doers', { signal }), staleTime: 5 * 60_000 })
+  return (screen, action) => data?.[`${screen}.${action}`] || 'the Owner'
+}
+
+/**
  * The right an Add or Edit page needs on top of View: ".../new" needs Create, ".../edit" and "Update prices" need Edit
  * (role test, 30 Nov 2026: a Salesperson could open the Add product form). Null for every other page.
  */

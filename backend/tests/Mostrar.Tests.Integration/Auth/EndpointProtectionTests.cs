@@ -36,6 +36,7 @@ public class EndpointProtectionTests
     [
         "AuthController.Me",
         "AuthController.MyPermissions",
+        "AuthController.Doers", // role names only, the same for everyone in the company (task G.6)
         "AuthController.ChangePassword",
         "AlertsController.Mine",
         "AlertsController.Read",

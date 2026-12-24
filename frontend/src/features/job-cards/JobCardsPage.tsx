@@ -1,9 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import {
   Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
-import { SCREENS, usePermission } from '../auth/permissions'
+import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { jobCardColumns } from './jobCardColumns'
 import { exportJobCards, getJobCardOptions, getJobCards, JOB_CARD_OPTIONS_KEY, jobCardStatusName, JOB_CARDS_KEY } from './jobCardsApi'
 
@@ -22,6 +23,9 @@ const EXPORT_KEYS: Record<string, string[]> = {
  */
 export function JobCardsPage() {
   const canExport = usePermission(SCREENS.jobCards, 'export')
+  const who = useWho()
+  const canCreate = usePermission(SCREENS.jobCards, 'create')
+  const canSeeOrders = usePermission(SCREENS.orders)
   const list = useListState('production.jobcards', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
@@ -71,7 +75,7 @@ export function JobCardsPage() {
                   list.isFiltered ? (
                     <State title="No job card matches" description="Change the search or filters." />
                   ) : (
-                    <State title="No job cards yet" description="Open an order and choose Start making." />
+                    <State title="No job cards yet" description={canCreate ? 'Open an order and choose Start making.' : `Job cards are made from an order by ${who(SCREENS.jobCards, 'create')}.`} action={canCreate && canSeeOrders && <Button asChild variant="primary"><Link to="/orders">Open orders</Link></Button>} />
                   )
                 }
               />

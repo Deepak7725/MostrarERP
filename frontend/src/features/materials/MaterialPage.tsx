@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useNavigate, useParams } from 'react-router'
-import { Pencil } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { Pencil, ShoppingCart } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, KeyValueList, PageHeader, Pagination, State,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, KeyValueList, NextStep, PageHeader, Pagination, State,
   Tabs, TabsContent, TabsList, TabsTrigger, type Column, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR, formatNumber } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
-import { usePermissions } from '../auth/permissions'
+import { SCREENS, usePermission, usePermissions, useWho } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { AdjustStock } from './AdjustStock'
+import { materialNext } from './materialNext'
 import { getLedger, getMaterial, materialKey, MOVEMENT_TEXT, type LedgerLine, type Material } from './materialsApi'
 import styles from '../quotations/Quotations.module.css'
 
@@ -18,6 +19,10 @@ import styles from '../quotations/Quotations.module.css'
 export function MaterialPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
+  const canOrder = usePermission(SCREENS.purchaseOrders, 'create')
+  const canEditOrders = usePermission(SCREENS.purchaseOrders, 'edit')
+  const canApproveOrders = usePermission(SCREENS.purchaseOrders, 'approve')
+  const who = useWho()
   const isOwner = usePermissions().data?.isFullAccess ?? false // stock adjustment is Owner only (spec §8)
   const { data: m, isLoadingError: isError } = useQuery({ queryKey: materialKey(id), queryFn: ({ signal }) => getMaterial(id, signal) })
 
@@ -26,6 +31,10 @@ export function MaterialPage() {
 
   const qty = (n: number | null) => (n == null ? '—' : `${formatNumber(n)} ${m.unit}`)
   const cost = m.averageCost !== undefined
+  const { state, main } = materialNext(m, { create: canOrder && cost, edit: canEditOrders, approve: canApproveOrders }, {
+    create: canOrder ? 'the Owner' : who(SCREENS.purchaseOrders, 'create'), // the order form needs See cost
+    edit: who(SCREENS.purchaseOrders, 'edit'), approve: who(SCREENS.purchaseOrders, 'approve'),
+  })
   const rows: KeyValue[] = [
     { label: 'Stock on hand', value: <span className={styles.nowrap}>{qty(m.stockOnHand)} {m.isLow && <Badge variant="warn">Low</Badge>}</span> },
     { label: 'Minimum stock', value: qty(m.minimumStock) },
@@ -59,6 +68,14 @@ export function MaterialPage() {
             {isOwner && m.isActive && <AdjustStock material={m} />}
             {m.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/materials/${m.id}/edit`)}>Edit</Button>}
           </>
+        }
+      />
+      <NextStep
+        state={state}
+        action={
+          main === 'order' ? <Button variant="primary" icon={<ShoppingCart />} onClick={() => void navigate(`/purchase-orders/new?materialId=${m.id}`)}>Order this</Button>
+          : state.kind === 'done' ? <Button asChild><Link to="/materials">Back to materials</Link></Button>
+          : m.openOrderId !== null && <Button asChild variant={main ? 'primary' : 'secondary'}><Link to={`/purchase-orders/${m.openOrderId}`}>Open {m.openOrderNumber}</Link></Button>
         }
       />
       <DetailLayout
