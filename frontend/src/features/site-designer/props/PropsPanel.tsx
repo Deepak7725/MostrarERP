@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
 import { ChevronDown, Copy, LayoutGrid, PackagePlus, Plus, Trash2 } from 'lucide-react'
-import { Button, Field, NumberInput, Select } from '../../../shared/ui'
+import { Button, Field, NumberInput, Select, useToast } from '../../../shared/ui'
 import { count } from '../../../shared/lib/count'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import { ColourField } from '../LookFields'
@@ -14,12 +14,13 @@ import { formatLength, formatSize, useLengthUnit } from '../../../shared/length/
 import { LengthField, LengthInput } from '../../../shared/length/LengthField'
 import { toNumber, type SiteDesignValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
-import { boxOf, fitWarnings, unitChoices, levelKey, levelLabel, levelsOf, maxFit, piecesOf, placeOf, placeProps, propName, shiftPieces, suggestedCount, type Level, type PiecePosition, type UnitPath } from './props'
+import { boxOf, fitWarnings, unitChoices, levelKey, levelLabel, levelsOf, maxFit, piecesOf, placeOf, placeProps, propName, shiftPieces, suggestedCount, swapRow, type Level, type PiecePosition, type Spacing, type UnitPath } from './props'
 import { PlaceControls } from './PlaceControls'
 import { SamePropsDialog } from './SamePropsDialog'
 import { FillLevelsDialog } from './FillLevelsDialog'
 import { roomOn as roomBeside } from './fillLevels'
 import { unitAt } from './copyProps'
+import { unitByCode } from '../unitByCode'
 import { newPropColour } from './newPropColour'
 import { PropChoice } from './PropChoice'
 import { ItemLine } from './ItemLine'
@@ -152,7 +153,12 @@ function UnitProps({ form, path, unitTypes, library, propTypes, check, lines }: 
 
   const row = (k: number) => (
     <PlacementRow key={placements.fields[k]?.key ?? k} form={form} path={`${p}.placements.${k}`} library={library} levels={levels}
-      error={errors?.[k] ? 'Check these props.' : null} onRemove={() => lines.onRemove({ kind: 'placement', index: k })} line={lineProps(lines, 'placement', k, !!errors?.[k])} check={check} />
+      error={errors?.[k] ? 'Check these props.' : null} onRemove={() => lines.onRemove({ kind: 'placement', index: k })} line={lineProps(lines, 'placement', k, !!errors?.[k])} check={check}
+      beside={(level) => {
+        const others = footprints({ ...scene, placements: scene.placements.filter((_, j) => j !== k) }, glass, library.props)
+        const { marginLeftMm, marginRightMm } = roomBeside(level, others.map((f) => (f.kind === 'prop' ? { ...f, owner: 'other props' } : f)), glass)
+        return marginLeftMm !== undefined ? { marginLeftMm, marginRightMm } : {}
+      }} />
   )
 
   return (
@@ -226,7 +232,7 @@ function FillRow({ level, props, propTypes, onFill }: { level: Level; props: Des
 }
 
 /** One group of props on a level: count (or "moved by hand"), colours, swap and remove, with its warnings. */
-function PlacementRow({ form, path, library, levels, error, onRemove, check, line }: {
+function PlacementRow({ form, path, library, levels, error, onRemove, check, beside, line }: {
   form: UseFormReturn<SiteDesignValues>
   path: `freeUnits.${number}.placements.${number}`
   library: Library
@@ -234,9 +240,12 @@ function PlacementRow({ form, path, library, levels, error, onRemove, check, lin
   error: string | null
   onRemove: () => void
   check: () => boolean
+  /** The margins that keep props clear of what else stands on the level (trays, bases, another row). */
+  beside: (level: Level) => Spacing
   line: ReturnType<typeof lineProps>
 }) {
   const lengthUnit = useLengthUnit()
+  const toast = useToast()
   const pl = useWatch({ control: form.control, name: path })
   if (!pl) return null
   const prop = library.props.find((x) => x.id === pl.propId)
@@ -249,6 +258,39 @@ function PlacementRow({ form, path, library, levels, error, onRemove, check, lin
   const placeable = !!level && !level.arm2 && !level.hang && !!prop?.lengthMm && !!prop.widthMm
   const pieces = () => piecesOf(form.getValues(path), levels, prop)
   const setPositions = (positions: PiecePosition[] | null) => form.setValue(`${path}.positions`, positions, { shouldDirty: true })
+  // Task F.49: a bigger prop may lower the count; said once, with Undo.
+  const swap = (propId: number) => {
+    const next = library.props.find((x) => x.id === propId)
+    if (!next) return
+    const was = { propId: pl.propId, quantity: pl.quantity, positions: pl.positions, marginLeftMm: pl.marginLeftMm, marginRightMm: pl.marginRightMm }
+    const to = swapRow(placement, levels, next, level && beside(level))
+    const put = (at: typeof path, v: typeof was) => {
+      form.setValue(`${at}.propId`, v.propId, { shouldDirty: true })
+      form.setValue(`${at}.quantity`, v.quantity, { shouldDirty: true })
+      form.setValue(`${at}.positions`, v.positions, { shouldDirty: true })
+      form.setValue(`${at}.marginLeftMm`, v.marginLeftMm, { shouldDirty: true })
+      form.setValue(`${at}.marginRightMm`, v.marginRightMm, { shouldDirty: true })
+    }
+    const had = pl.positions?.length ?? placement.quantity
+    const fewer = to.quantity < had
+    const spread = !!pl.positions && !to.positions
+    put(path, { ...was, ...to, quantity: fewer || spread ? to.quantity : pl.quantity })
+    if (!check() || (!fewer && !spread)) return
+    const [unitPath, k] = path.split('.placements.') as [UnitPath, string]
+    const code = unitAt(form.getValues(), unitPath)?.code ?? null
+    toast({
+      tone: 'info',
+      title: fewer ? `Only ${to.quantity} fit: count lowered from ${had}` : 'Arranged evenly: the new ones did not fit where the old ones stood',
+      action: { label: 'Undo', onClick: () => {
+        const now = unitByCode(form, unitPath, code)
+        const at = `${now}.placements.${k}` as typeof path
+        const there = now && form.getValues(at)
+        // Rows may have gone or changed since: only the row as the swap left it.
+        if (there && there.propId === propId && levelKey(there) === levelKey(pl) && Number(there.quantity) === to.quantity) put(at, was)
+        else toast({ tone: 'error', title: 'Swap not undone', description: 'These props were changed or removed since.' })
+      } },
+    })
+  }
   return (
     <ItemLine title={`${pl.positions?.length ?? placement.quantity} × ${name}`} {...line} problem={[error, ...warnings].filter(Boolean).join(' ') || null}
       detail={prop && <>{prop.lengthMm && prop.widthMm && prop.heightMm ? formatSize([prop.lengthMm, prop.widthMm, prop.heightMm], lengthUnit) : ''}{prop.source === 'PhotoCard' ? ' · Needs 3D model' : ''}</>}
@@ -266,7 +308,7 @@ function PlacementRow({ form, path, library, levels, error, onRemove, check, lin
           </Field>
         )}
       <Field label="Swap for">
-        <Select value={pl.propId} onChange={(e) => form.setValue(`${path}.propId`, Number(e.target.value), { shouldDirty: true })}>
+        <Select value={pl.propId} onChange={(e) => swap(Number(e.target.value))}>
           {swapTo.map((x) => <option key={x.id} value={x.id}>{propName(x)}</option>)}
         </Select>
       </Field>

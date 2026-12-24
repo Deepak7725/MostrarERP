@@ -73,8 +73,8 @@ export function makeLook(library: Library, themeId: number | null) {
     themeColour: (part: ScenePart) => colour(theme?.picks[SLOT[part]]),
     /** The first pick that is set wins; then the theme; then the neutral stand-in. */
     paint(part: ScenePart, ...picks: (number | null | undefined)[]): Paint {
-      const c = picks.map(colour).find(Boolean) ?? colour(theme?.picks[SLOT[part]])
-      return c ? { hex: c.hex, material: c.material } : NEUTRAL[part]
+      // Task F.49: the colour itself, not a copy: a new object each time made every model on screen new materials.
+      return picks.map(colour).find(Boolean) ?? colour(theme?.picks[SLOT[part]]) ?? NEUTRAL[part]
     },
     /** The unit's backdrop, else the theme's default; null = the plain back panel colour. */
     backdrop: (id: number | null | undefined) => library.backdrops.find((b) => b.id === (id ?? theme?.backdropId)) ?? null,

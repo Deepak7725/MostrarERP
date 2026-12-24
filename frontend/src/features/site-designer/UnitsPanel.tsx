@@ -6,12 +6,12 @@ import { Button, Checkbox, Dialog, Field, Input, NumberInput, Select, useToast, 
 import { mm, tracePlan } from './plan/plan'
 import { LengthField, LengthInput, ShelfField } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
-import { behind, besideSpots, codeLetter, copyOnto, cornerClearance, fillWall, fillWithTowers, freeSpot, freeStretches, freeTypes, isCounter, isDrawerUnit, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, wallTypes, type UnitBefore } from './plan/units'
+import { behind, besideSpots, codeLetter, copyOnto, fillWall, fillWithTowers, freeOnWall, freeSpot, freeStretches, freeTypes, isCounter, isDrawerUnit, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, wallBlocks, wallTypes, withGlass, type Block, type UnitBefore } from './plan/units'
 import { shapeChoices, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
 import { hasOutline, isWallType, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE, railHeights } from './scene/geometry'
 import { evenRows, FIRST_ROW_MM, MAX_ROWS, ROW_GAP_MM } from './props/props'
-import { fromValues, unitFromValues, type Library, type SceneShop, type SceneUnit } from './scene/look'
+import { fromValues, unitFromValues, type Library, type SceneShop } from './scene/look'
 import { copyUnit, duplicateUnit } from './duplicateUnit'
 import { removeUnit } from './removeUnit'
 import { wallNow } from './unitByCode'
@@ -34,6 +34,8 @@ interface UnitsPanelProps {
   /** Task D.22: the unit whose box is open (wall -1 = free-standing); the page opens it when a unit is tapped on the plan. */
   editing: UnitRef | null
   onEditing: (unit: UnitRef | null) => void
+  /** The stick-out check, run now: false = the change was refused, with a message. */
+  check: () => boolean
   /** Task D.22: the wall last touched, highlighted on the plan. */
   onActiveWall: (wall: number) => void
   /** Task F.41: a unit's name tapped: it is the one the 3D buttons act on. */
@@ -48,7 +50,7 @@ export type UnitRef = { wall: number; index: number }
  * The Units tab of the shop design editor (task D.3, docs/06 §3 step 4): per wall, Fill wall and the units on it;
  * below, the free-standing units (counters, islands) with x, y and angle. Each unit opens in a dialog for all its sizes.
  */
-export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEditing, onActiveWall, onPick, fromTop }: UnitsPanelProps) {
+export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEditing, check, onActiveWall, onPick, fromTop }: UnitsPanelProps) {
   const walls = useWatch({ control: form.control, name: 'walls' }) ?? []
   const free = useFieldArray({ control: form.control, name: 'freeUnits', keyName: 'key' })
   const freeValues = useWatch({ control: form.control, name: 'freeUnits' }) ?? []
@@ -72,9 +74,8 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
     const middle = centreOf(now.walls)
     const unit = newUnit(type, nextCode(codeLetter(type.name), usedCodes()), back ?? { xMm: middle.x, yMm: middle.y })
     const beside = same ? besideSpots(numeric(same)).slice(0, 2).map((p) => ({ ...p, rotationDegrees: numeric(same).rotationDegrees })) : []
-    const shape = (u: SceneUnit) => ({ ...u, glass: typeOf(u)?.glass })
     const shop = fromValues({ ...now, freeUnits: [...now.freeUnits, unit] })
-    const units = shop.freeUnits.map(shape)
+    const units = withGlass(shop.freeUnits, unitTypes)
     const spot = freeSpot(shop.walls, units.slice(0, -1), units.at(-1)!, back ? [back] : beside)
     if (!spot) {
       toast({ tone: 'info', title: `No room for a new ${type.name}`, description: 'Move or remove a unit, then try again.' })
@@ -97,7 +98,7 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
           : `Fill wall splits each free stretch of a wall into equal units with pillars between them. Then open any unit to change its name and sizes.${library.props.length > 0 && all.every((u) => !u.placements?.length) ? ' Next: open the Props tab and tap Fill empty levels.' : ''}`}
       </p>
       {walls.map((_, i) => (
-        <WallUnits key={i} form={form} index={i} unitTypes={unitTypes} library={library} warnings={warnings.wall[i] ?? []} usedCodes={usedCodes}
+        <WallUnits key={i} form={form} check={check} index={i} unitTypes={unitTypes} library={library} warnings={warnings.wall[i] ?? []} usedCodes={usedCodes}
           letterOf={letterOf} editing={editing?.wall === i ? editing.index : null} onEditing={(j) => onEditing(j === null ? null : { wall: i, index: j })}
           onActive={() => onActiveWall(i)} onPick={(j) => onPick({ wall: i, index: j })} />
       ))}
@@ -129,7 +130,7 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
                     <Button variant="ghost" size="sm" icon={<RotateCw />} aria-label={`Turn ${name} ${TURN_STEP}° right`}
                       onClick={() => form.setValue(`freeUnits.${j}.rotationDegrees`, turn(Number(u?.rotationDegrees) || 0, TURN_STEP), { shouldDirty: true })} />
                     <Button variant="ghost" size="sm" icon={<Pencil />} aria-label={`Edit ${name}`} onClick={() => onEditing({ wall: -1, index: j })} />
-                    <Button variant="ghost" size="sm" icon={<CopyPlus />} aria-label={`Duplicate ${name}`} onClick={() => duplicateUnit(form, toast, unitTypes, library.props, { wall: -1, index: j })} />
+                    <Button variant="ghost" size="sm" icon={<CopyPlus />} aria-label={`Duplicate ${name}`} onClick={() => duplicateUnit(form, toast, unitTypes, check, { wall: -1, index: j })} />
                     <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={() => removeUnit(form, toast, { wall: -1, index: j })} />
                   </span>
                   <UnitProblems warnings={warnings.free[j] ?? []} hasError={!!err} />
@@ -148,8 +149,9 @@ export function UnitsPanel({ form, unitTypes, library, warnings, editing, onEdit
 }
 
 /** One wall in the Units tab: Fill wall, its units in order, the left-over per free stretch and "Add unit". */
-function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, letterOf, editing, onEditing, onActive, onPick }: {
+function WallUnits({ form, check, index: i, unitTypes, library, warnings, usedCodes, letterOf, editing, onEditing, onActive, onPick }: {
   form: UseFormReturn<SiteDesignValues>
+  check: () => boolean
   index: number
   unitTypes: UnitTypeOption[]
   library: Library
@@ -193,6 +195,12 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
     })
   }
 
+  /** Task F.49: where a unit of this size would hit a counter or a unit on another wall. */
+  const blocksFor = (unit: Parameters<typeof wallBlocks>[3]) => {
+    const shop = fromValues(form.getValues())
+    return wallBlocks(shop.walls, i, withGlass(shop.freeUnits, unitTypes), unit)
+  }
+
   // The units Fill wall puts on this wall, with new codes (the wall's own old codes may be used again).
   const filledUnits = (filled: Filled[]) => {
     const used = usedCodes().filter((c) => !(wall?.units ?? []).some((u) => u.code === c))
@@ -205,12 +213,14 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
 
   const add = (type: UnitTypeOption) => {
     setAddType(String(type.id))
-    const last = values[values.length - 1]
-    // An empty wall starts after the corner a unit on the next wall already fills, as Fill wall does.
-    const [clearStart, clearEnd] = cornerClearance(shapeWalls(form.getValues('walls')), i, { widthMm: type.widthMm, depthMm: type.depthMm, heightMm: type.heightMm, fromFloorMm: type.fromFloorMm })
-    const corners = [{ fromLeftMm: 0, widthMm: clearStart }, { fromLeftMm: length - clearEnd, widthMm: clearEnd }]
-    const from = last ? last.fromLeftMm + last.widthMm + last.pillarAfterMm : (freeStretches(length, [...openings, ...corners])[0]?.start ?? 0)
-    units.append(newUnit(type, nextCode(codeLetter(type.name), usedCodes()), { fromLeftMm: from }))
+    const unit = newUnit(type, nextCode(codeLetter(type.name), usedCodes()))
+    const shop = fromValues(form.getValues())
+    const from = freeOnWall(shop.walls, i, withGlass(shop.freeUnits, unitTypes), unitFromValues(unit), shop.walls[i]!.units.at(-1))
+    if (from === null) {
+      toast({ tone: 'info', title: `No room on ${wallName} for a new ${type.name}`, description: 'Move or remove a unit, then try again.' })
+      return
+    }
+    units.append({ ...unit, fromLeftMm: from })
     setTimeout(() => onPick(values.length))
   }
 
@@ -255,7 +265,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
                 <UnitSummary unit={u} unitTypes={unitTypes} onPick={() => onPick(j)} detail={`from ${mm(Number(u?.fromLeftMm) || 0)} · pillar ${Number(u?.pillarAfterMm) || 0}`} />
                 <span className={styles.wallActions}>
                   <Button variant="ghost" size="sm" icon={<Pencil />} aria-label={`Edit ${name}`} onClick={() => onEditing(j)} />
-                  <Button variant="ghost" size="sm" icon={<CopyPlus />} aria-label={`Duplicate ${name}`} onClick={() => duplicateUnit(form, toast, unitTypes, library.props, { wall: i, index: j })} />
+                  <Button variant="ghost" size="sm" icon={<CopyPlus />} aria-label={`Duplicate ${name}`} onClick={() => duplicateUnit(form, toast, unitTypes, check, { wall: i, index: j })} />
                   <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove ${name}`} onClick={() => removeUnit(form, toast, { wall: i, index: j })} />
                 </span>
                 <UnitProblems warnings={warnings[j] ?? []} hasError={!!form.formState.errors.walls?.[i]?.units?.[j]} />
@@ -279,7 +289,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
           unitTypes={active}
           typeId={addType}
           existing={units.fields.length}
-          clearance={(type, widthMm) => cornerClearance(shapeWalls(form.getValues('walls')), i, { widthMm, depthMm: type.depthMm, heightMm: type.heightMm, fromFloorMm: type.fromFloorMm })}
+          blocksFor={blocksFor}
           onClose={() => setFilling(false)}
           preview={(filled) => {
             const all = form.getValues()
@@ -300,12 +310,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
           existing={units.fields.length}
           sources={others}
           plan={(k) => {
-            const all = form.getValues('walls')
-            const shaped = shapeWalls(all)
-            return copyOnto(length, openings, all[k]!.units, (u) => {
-              const n = numeric(u)
-              return cornerClearance(shaped, i, { widthMm: n.widthMm, depthMm: n.depthMm, heightMm: n.heightMm, fromFloorMm: n.fromFloorMm })
-            })
+            return copyOnto(length, openings, form.getValues(`walls.${k}.units`), (u) => blocksFor(numeric(u)))
           }}
           onClose={() => setCopying(false)}
           onCopy={(fit) => {
@@ -330,7 +335,7 @@ function WallUnits({ form, index: i, unitTypes, library, warnings, usedCodes, le
 /** Fill wall: unit type, name, width and pillar, with a live count and left-over; replacing units can be undone from the toast. */
 type Filled = { type: UnitTypeOption; name: string; fromLeftMm: number; widthMm: number; pillarAfterMm: number }
 
-function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, existing, clearance, preview, library, allTypes, onClose, onFill }: {
+function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, existing, blocksFor, preview, library, allTypes, onClose, onFill }: {
   wallName: string
   lengthMm: number
   openings: { fromLeftMm: number; widthMm: number }[]
@@ -338,8 +343,8 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
   /** The type picked beside the wall (Add unit); the dialog starts with it (live walk-through, 1 Dec 2026). */
   typeId: string
   existing: number
-  /** Task D.19: mm to keep free at each corner, where units on the next wall would overlap. */
-  clearance: (type: UnitTypeOption, widthMm: number) => [number, number]
+  /** The parts of the wall where a unit of this type would hit a counter or a unit on another wall (tasks D.19 and F.49). */
+  blocksFor: (type: UnitTypeOption) => Block[]
   /** Task F.7: the shop as it would be with these units, for the live 3D picture (nothing changes until Fill wall). */
   preview: (filled: Filled[]) => SceneShop
   library: Library
@@ -374,13 +379,11 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
   }
   const tooNarrow = !!width && width < MIN_FILL_UNIT_MM
   const sizesOk = !!width && !tooNarrow && pillar !== null && pillar >= 0
-  // With corner towers the corners to keep free are the towers'; else the filled units'.
-  const [clearStart, clearEnd] = towers ? (towerType ? clearance(towerType, towerType.widthMm) : [0, 0]) : type && width && width > 0 ? clearance(type, width) : [0, 0]
-  // The corners to keep free are filled around like openings; the left-over still counts them (they are real free wall).
-  const corners = [{ fromLeftMm: 0, widthMm: clearStart }, { fromLeftMm: lengthMm - clearEnd, widthMm: clearEnd }].filter((c) => c.widthMm > 0)
+  // What stands in the way is filled around like openings; the left-over still counts it (it is real free wall).
+  const blocks = type ? blocksFor(type) : []
   const filled = !sizesOk || !type ? []
-    : towers ? (towerType ? fillWithTowers(lengthMm, openings, width, pillar, towerType.widthMm, [clearStart, clearEnd]) : [])
-    : fillWall(lengthMm, [...openings, ...corners], width, pillar).map((f) => ({ ...f, tower: false }))
+    : towers ? (towerType ? fillWithTowers(lengthMm, openings, width, pillar, towerType.widthMm, blocksFor(towerType), blocks) : [])
+    : fillWall(lengthMm, [...openings, ...blocks], width, pillar).map((f) => ({ ...f, tower: false }))
   const left = leftovers(lengthMm, openings, filled)
   const towerCount = filled.filter((f) => f.tower).length
   const ready = !!type && name.trim().length > 0 && filled.length > 0
@@ -442,7 +445,7 @@ function FillDialog({ wallName, lengthMm, openings, unitTypes, typeId: picked, e
       <p className={styles.fillResult} role="status">
         {filled.length > 0
           ? `${count(filled.length, 'unit')}${towerCount ? ` (${count(towerCount, 'tower')})` : ''} · ${left.map((l) => `${mm(l.mm)} left over`).join(', ')}${existing > 0 ? ` · replaces the ${count(existing, 'unit')} now on the wall (Undo in the message after)` : ''}`
-          : tooNarrow ? 'Make the units wider.' : 'No unit fits. Check the width.'}
+          : tooNarrow ? 'Make the units wider.' : blocks.length > 0 ? 'No unit fits: something stands in front of this wall or in its corner. Move it, or make the units narrower.' : 'No unit fits. Check the width.'}
       </p>
       </WithShopPreview>
     </Dialog>
@@ -483,7 +486,7 @@ function CopyDialog({ wallName, existing, sources, plan, onClose, onCopy }: {
       <p className={styles.fillResult} role="status">
         {fit.length > 0 ? `${count(fit.length, 'unit')} ${fit.length === 1 ? 'fits' : 'fit'}.` : 'No unit fits on this wall.'}
         {existing > 0 && ` ${fit.length === 1 ? 'It replaces' : 'They replace'} the ${count(existing, 'unit')} on ${wallName} (Undo in the message after).`}
-        {out.length > 0 && ` Left out (past the end, over an opening or in a corner): ${out.map((u) => u.code || u.name).join(', ')}.`}
+        {out.length > 0 && ` Left out (past the end, over an opening, in a corner or behind a counter): ${out.map((u) => u.code || u.name).join(', ')}.`}
       </p>
     </Dialog>
   )
@@ -700,15 +703,6 @@ function AddButtons({ types, onAdd, label }: { types: UnitTypeOption[]; onAdd: (
     </div>
   )
 }
-
-/** Task D.19: the walls with their units in mm, for the corner check of Fill wall. */
-const shapeWalls = (walls: SiteDesignValues['walls']) =>
-  walls.map((w) => ({
-    lengthMm: Number(w.lengthMm) || 0,
-    cornerDegrees: Number(w.cornerDegrees) || 90,
-    openings: [],
-    units: (w.units ?? []).map(numeric), // as the overlap warnings read them
-  }))
 
 /** Roughly the middle of the room: the average of the wall corners, in whole 10 mm. */
 function centreOf(walls: SiteDesignValues['walls']) {

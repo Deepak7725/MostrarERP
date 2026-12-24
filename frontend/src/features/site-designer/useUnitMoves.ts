@@ -6,7 +6,6 @@ import { planUnits, slideWallUnit, snap, turn } from './plan/units'
 import { duplicateUnit } from './duplicateUnit'
 import { removeUnit } from './removeUnit'
 import { unitByCode } from './unitByCode'
-import type { Library } from './scene/look'
 import type { GroupHit } from './scene/drag'
 import { numeric, type SiteDesignValues } from './siteDesignSchema'
 import type { UnitTypeOption } from './siteDesignsApi'
@@ -58,7 +57,7 @@ const MAGNET_3D_MM = 60
  * Moving, turning, copying and removing a unit, shared by the 2D plan (task E.5) and the 3D view (task F.30): the same steps,
  * the same stops and the same Undo. Everything reads the form's latest values, because a drag steps faster than the page draws.
  */
-export function useUnitMoves(form: UseFormReturn<SiteDesignValues>, unitTypes: UnitTypeOption[], props: Library['props'], check: (opts?: { quiet?: boolean }) => boolean) {
+export function useUnitMoves(form: UseFormReturn<SiteDesignValues>, unitTypes: UnitTypeOption[], check: (opts?: { quiet?: boolean }) => boolean) {
   const toast = useToast()
   const placeOf = (path: UnitPath) => {
     const v = form.getValues(path)
@@ -212,7 +211,7 @@ export function useUnitMoves(form: UseFormReturn<SiteDesignValues>, unitTypes: U
       else toast({ tone: 'error', title: `${form.getValues(path).code || 'Unit'} not turned`, description: 'There is no room: it would overlap another unit. Move it first.' })
     },
     duplicate: (path) => {
-      const copy = duplicateUnit(form, toast, unitTypes, props, refOf(path))
+      const copy = duplicateUnit(form, toast, unitTypes, check, refOf(path))
       return copy && { unit: pathOf(copy), code: form.getValues(pathOf(copy)).code || null }
     },
     remove: (path) => removeUnit(form, toast, refOf(path)),

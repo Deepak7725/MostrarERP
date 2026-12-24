@@ -3,7 +3,7 @@ import { stickOuts } from '../stickOut'
 import type { SceneUnit } from '../scene/look'
 import { roomWalls } from './rooms'
 import { inRoom, tracePlan } from './plan'
-import { besideSpots, freeSpot, inShop, behind, freeTypes, isDrawerUnit, wallTypes, codeLetter, planUnits, shapeGap, slideWallUnit, wallGaps, copyOnto, cornerClearance, duplicateAt, fillWall, fillWithTowers, unitLayout, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallUnitCorners, wallUnitWarnings } from './units'
+import { besideSpots, freeSpot, inShop, behind, freeTypes, isDrawerUnit, wallTypes, codeLetter, planUnits, shapeGap, slideWallUnit, wallGaps, copyOnto, fillWall, fillWithTowers, unitLayout, freeOnWall, freeStretches, freeUnitCorners, leftovers, nextCode, rowAfterEdit, shapesOverlap, shiftAfter, turn, wallBlocks, wallUnitCorners, wallUnitWarnings } from './units'
 
 describe('Fill wall (task D.3)', () => {
   it('fills CMR wall A with 12 units of 1490 and 42 mm pillars, 418 mm left over', () => {
@@ -168,19 +168,18 @@ describe('Fill wall at a slanted corner (task D.19)', () => {
   it('keeps clear of the units already on the next wall, so nothing overlaps', () => {
     for (const corner of [120, 90, 60]) {
       const a = fillWall(4926, [], 1200, 42) // 4 units right up to the corner
-      const [start, end] = cornerClearance([wall(4926, corner, a), wall(6000, 90)], 1, unit)
-      expect(end).toBe(0)
-      expect(start).toBeGreaterThan(0)
-      const b = fillWall(6000, [{ fromLeftMm: 0, widthMm: start }], 1200, 42)
-      expect(b[0]!.fromLeftMm).toBe(start)
+      const b = fillWall(6000, wallBlocks([wall(4926, corner, a), wall(6000, 90)], 1, [], unit), 1200, 42)
+      expect(b[0]!.fromLeftMm).toBeGreaterThan(0)
+      expect(b[0]!.fromLeftMm).toBeLessThan(1500)
+      expect(b).toHaveLength(4)
       const layout = unitLayout([wall(4926, corner, a), wall(6000, 90, b)], [])
       expect(layout.wallWarnings.flat().flat()).toEqual([])
     }
   })
 
   it('needs no room where the next wall is empty or turns away', () => {
-    expect(cornerClearance([wall(6000, 120), wall(6000, 90)], 1, unit)).toEqual([0, 0])
-    expect(cornerClearance([wall(4926, 270, fillWall(4926, [], 1200, 42)), wall(6000, 90)], 1, unit)).toEqual([0, 0])
+    expect(wallBlocks([wall(6000, 120), wall(6000, 90)], 1, [], unit)).toEqual([])
+    expect(wallBlocks([wall(4926, 270, fillWall(4926, [], 1200, 42)), wall(6000, 90)], 1, [], unit)).toEqual([])
   })
 })
 
@@ -190,15 +189,22 @@ describe('Duplicate and Copy units from (task D.22)', () => {
     { fromLeftMm: 1042, widthMm: 1000, pillarAfterMm: 0 },
   ]
 
+  const on = (lengthMm: number, openings: { fromLeftMm: number; widthMm: number; fromFloorMm?: number; heightMm?: number }[], units: { fromLeftMm: number; widthMm: number; pillarAfterMm: number; heightMm?: number; fromFloorMm?: number }[], k: number) =>
+    freeOnWall([{ lengthMm, cornerDegrees: 90, openings, units: units.map((u) => ({ ...u, depthMm: 450 })) }], 0, [], { ...units[k]!, depthMm: 450 }, units[k])
+
   it('puts the copy right after the unit when that is free', () => {
-    expect(duplicateAt(5000, [], row, 1)).toBe(2042)
+    expect(on(5000, [], row, 1)).toBe(2042)
   })
 
-  it('takes the first gap that fits when the space after is taken, else null', () => {
-    expect(duplicateAt(5000, [], row, 0)).toBe(2042)
-    expect(duplicateAt(2500, [], row, 0)).toBeNull()
+  it('takes the nearest gap that fits when the space after is taken, else null', () => {
+    expect(on(5000, [], row, 0)).toBe(2042)
+    expect(on(2500, [], row, 0)).toBeNull()
     // A door from 2100: the gap after it fits, the stretch before it does not.
-    expect(duplicateAt(5000, [{ fromLeftMm: 2100, widthMm: 1500, fromFloorMm: 0, heightMm: 2400 }], row, 1)).toBe(3600)
+    expect(on(5000, [{ fromLeftMm: 2100, widthMm: 1500, fromFloorMm: 0, heightMm: 2400 }], row, 1)).toBe(3600)
+    // Near the end of the wall: the gap on its left, a pillar between them, not the far end of the wall.
+    expect(on(6000, [], [{ fromLeftMm: 4468, widthMm: 1490, pillarAfterMm: 42 }], 0)).toBe(2936)
+    // An exact gap is used even when the copy's own pillar has no room.
+    expect(on(4470, [], [{ fromLeftMm: 0, widthMm: 1490, pillarAfterMm: 0 }, { fromLeftMm: 2980, widthMm: 1490, pillarAfterMm: 42 }], 1)).toBe(1490)
   })
 
   it('puts a free-standing copy touching it: right, left, back, front along its angle (task F.4)', () => {
@@ -209,21 +215,21 @@ describe('Duplicate and Copy units from (task D.22)', () => {
 
   it('lets a hanging box go above a door', () => {
     const box = [{ fromLeftMm: 0, widthMm: 400, pillarAfterMm: 100, heightMm: 400, fromFloorMm: 2500 }]
-    expect(duplicateAt(1000, [{ fromLeftMm: 500, widthMm: 500, fromFloorMm: 0, heightMm: 2400 }], box, 0)).toBe(500)
+    expect(on(1000, [{ fromLeftMm: 500, widthMm: 500, fromFloorMm: 0, heightMm: 2400 }], box, 0)).toBe(500)
   })
 
   it('copies units at the same From left and leaves out what does not fit', () => {
     const units = [...row, { fromLeftMm: 3000, widthMm: 1000, pillarAfterMm: 0 }]
-    const { fit, out } = copyOnto(3500, [{ fromLeftMm: 1500, widthMm: 300 }], units, () => [0, 0])
+    const { fit, out } = copyOnto(3500, [{ fromLeftMm: 1500, widthMm: 300 }], units, () => [])
     expect(fit).toEqual([units[0]])
     expect(out).toEqual([units[1], units[2]])
-    expect(copyOnto(5000, [], units, () => [500, 0]).out).toEqual([units[0]])
+    expect(copyOnto(5000, [], units, () => [{ fromLeftMm: 0, widthMm: 500 }]).out).toEqual([units[0]])
   })
 })
 
 describe('fillWithTowers (task E.4)', () => {
   it('puts a tower in each corner and fills between them with a pillar beside each tower', () => {
-    const units = fillWithTowers(6000, [], 1490, 42, 600, [0, 0])
+    const units = fillWithTowers(6000, [], 1490, 42, 600, [], [])
     expect(units.map((u) => [u.fromLeftMm, u.widthMm, u.pillarAfterMm, u.tower])).toEqual([
       [0, 600, 42, true], [642, 1490, 42, false], [2174, 1490, 42, false], [3706, 1490, 42, false], [5400, 600, 0, true],
     ])
@@ -231,9 +237,93 @@ describe('fillWithTowers (task E.4)', () => {
   })
 
   it('leaves out a tower where an opening takes the corner, and keeps the corner clearance', () => {
-    const units = fillWithTowers(6000, [{ fromLeftMm: 5000, widthMm: 1000 }], 1490, 42, 600, [230, 0])
+    const units = fillWithTowers(6000, [{ fromLeftMm: 5000, widthMm: 1000 }], 1490, 42, 600, [{ fromLeftMm: 0, widthMm: 230 }], [])
     expect(units.filter((u) => u.tower).map((u) => u.fromLeftMm)).toEqual([230])
     expect(units.every((u) => u.fromLeftMm + u.widthMm <= 5000)).toBe(true)
+  })
+})
+
+describe('free spots on a wall (task F.49)', () => {
+  const show = { widthMm: 1490, depthMm: 600, heightMm: 2225, pillarAfterMm: 0 }
+  const at = (fromLeftMm: number, more = {}) => ({ ...show, fromLeftMm, ...more })
+  const wall = (lengthMm = 6000, units: ReturnType<typeof at>[] = [], openings: { fromLeftMm: number; widthMm: number }[] = [], cornerDegrees = 90) => ({ lengthMm, cornerDegrees, openings, units })
+  const counter = (xMm: number, yMm: number, widthMm: number, depthMm: number, more = {}) => ({ xMm, yMm, widthMm, depthMm, rotationDegrees: 0, heightMm: 1000, glass: 'Box' as const, ...more })
+  const cornerTaken = [wall(6000, []), wall(4000, [at(0)])] // the next wall's unit fills the end corner, 600 deep
+  const free = (walls: ReturnType<typeof wall>[], units: ReturnType<typeof at>[], counters: ReturnType<typeof counter>[] = []) =>
+    freeOnWall([{ ...walls[0]!, units }, ...walls.slice(1)], 0, counters, at(0), units.at(-1))
+
+  it('a new unit goes beside the last one, else to the nearest free spot', () => {
+    expect(free([wall()], [at(4510)])).toBe(3020) // not past the end of the wall
+    expect(free([wall(6000, [], [{ fromLeftMm: 1600, widthMm: 900 }])], [at(0)])).toBe(2500) // past the door
+    expect(free([wall(6000, [], [{ fromLeftMm: 1000, widthMm: 900 }])], [])).toBe(1900)
+    expect(free([wall()], [], [counter(1000, 400, 2000, 500)])).toBe(2000)
+    expect(free(cornerTaken, [at(1530), at(3020)])).toBe(40)
+    expect(free(cornerTaken, [at(3020)])).toBe(1530)
+    expect(free([wall()], [at(0)], [counter(2500, 400, 2000, 500)])).toBe(3500)
+    expect(free([wall(2500)], [at(0)])).toBeNull()
+  })
+
+  it('sees the open corner of an L-shaped counter, a turned counter, and one that is too far away', () => {
+    const ell = counter(2700, 900, 1800, 1800, { topShape: 'LShape' as const, arm1DepthMm: 600, arm2DepthMm: 600, cornerSide: 'Left' as const })
+    expect(free([wall()], [at(0)], [ell])).toBe(2400)
+    expect(free([wall()], [], [counter(300, 1000, 2000, 500, { rotationDegrees: 90 })])).toBe(550)
+    expect(free([wall()], [], [counter(1000, 850, 2000, 500)])).toBe(0) // touches its front
+  })
+
+  it('stands clear of the next wall in a sharp corner, and nothing overlaps in any corner', () => {
+    expect(freeOnWall([wall(4000, [], [], 60), wall(4000)], 1, [], at(0))).toBe(347) // 600 deep / tan 60°
+    for (const corner of [45, 60, 90, 120, 135]) {
+      const walls = [wall(4926, [at(3436)], [], corner), wall(6000)]
+      const from = freeOnWall(walls, 1, [], at(0))!
+      expect(unitLayout([walls[0]!, wall(6000, [at(from)])], []).wallWarnings.flat().flat()).toEqual([])
+    }
+  })
+
+  it('a counter at any angle and place: a new unit and a filled wall never touch it (review)', () => {
+    const unit = { widthMm: 1200, depthMm: 450, heightMm: 2100, pillarAfterMm: 0 }
+    const clean = (units: { fromLeftMm: number }[], c: ReturnType<typeof counter>) =>
+      unitLayout([wall(6000, units.map((u) => ({ ...unit, ...u }))), wall(4000), wall(6000), wall(4000)], [c]).wallWarnings.flat().flat()
+    for (let turned = 0; turned < 180; turned += 15) {
+      for (let x = 300; x <= 5700; x += 337) {
+        for (let y = 350; y <= 900; y += 55) {
+          const c = counter(x, y, 1200, 600, { rotationDegrees: turned })
+          const walls = [wall(), wall(4000), wall(6000), wall(4000)]
+          const from = freeOnWall(walls, 0, [c], unit)
+          const filled = fillWall(6000, wallBlocks(walls, 0, [c], unit), 1200, 0)
+          expect([turned, x, y, ...(from === null ? [] : clean([{ fromLeftMm: from }], c)), ...clean(filled, c)]).toEqual([turned, x, y])
+        }
+      }
+    }
+  })
+
+  it('a hung unit may go above a counter', () => {
+    expect(freeOnWall([wall()], 0, [counter(1000, 400, 2000, 500)], at(0, { heightMm: 600, fromFloorMm: 1200 }))).toBe(0)
+  })
+
+  it('Fill wall and Copy units leave out only what would hit a counter', () => {
+    const near = counter(2600, 600, 600, 600)
+    const unit = { widthMm: 900, depthMm: 450, heightMm: 2100, pillarAfterMm: 42 }
+    const walls = [wall(3000)]
+    const filled = fillWall(3000, wallBlocks(walls, 0, [near], unit), 900, 42)
+    expect(filled.map((u) => u.fromLeftMm)).toEqual([0, 942])
+    expect(unitLayout([{ ...walls[0]!, units: filled.map((u) => ({ ...u, depthMm: 450 })) }], [near]).wallWarnings.flat().flat()).toEqual([])
+    expect(wallBlocks(walls, 0, [{ ...near, yMm: 800 }], unit)).toEqual([]) // 500 mm off the wall
+    const units = [0, 942, 1884].map((fromLeftMm) => ({ ...unit, fromLeftMm }))
+    expect(copyOnto(3000, [], units, (u) => wallBlocks(walls, 0, [near], u))).toEqual({ fit: units.slice(0, 2), out: units.slice(2) })
+  })
+
+  it('a corner tower that would have to stand past a counter is left out, so the units keep their wall (review)', () => {
+    const [tower, unit] = [{ depthMm: 600, heightMm: 2100 }, { depthMm: 450, heightMm: 2100 }]
+    const fill = (c: ReturnType<typeof counter>) => fillWithTowers(6000, [], 900, 42, 600, wallBlocks([wall()], 0, [c], tower), wallBlocks([wall()], 0, [c], unit))
+    // The counter stands 500 mm off the wall: units fit behind it, a 600 mm deep tower does not.
+    expect(fill(counter(2700, 800, 5000, 600)).map((u) => [u.fromLeftMm, u.tower])).toEqual([[0, false], [942, false], [1884, false], [2826, false], [3768, false], [5400, true]])
+    expect(fill(counter(1600, 800, 3000, 600)).map((u) => [u.fromLeftMm, u.tower])).toEqual([[0, false], [942, false], [1884, false], [2826, false], [3768, false], [5400, true]])
+  })
+
+  it('corner towers with a counter by the wall: no unit and no pillar runs into it', () => {
+    const blocks = [{ fromLeftMm: 2500, widthMm: 1000 }]
+    const units = fillWithTowers(6000, [], 900, 42, 600, blocks, blocks)
+    expect(units.map((u) => [u.fromLeftMm, u.pillarAfterMm])).toEqual([[0, 42], [642, 42], [1584, 0], [3500, 42], [4442, 42], [5400, 0]])
   })
 })
 

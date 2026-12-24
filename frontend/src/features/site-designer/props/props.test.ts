@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { unitParts, type SceneUnitShape } from '../scene/geometry'
-import { arrange, boxOf, oneRow, countProps, placeOf, placeProps, shiftPieces, evenRows, fitWarnings, levelAt, levelsOf, maxFit, movePiece, piecesOf, removePiece, riseAt, suggestedCount, swapPiece, withoutPiece, type Placement } from './props'
+import { arrange, boxOf, oneRow, countProps, placeOf, placeProps, shiftPieces, evenRows, fitWarnings, levelAt, levelsOf, maxFit, movePiece, piecesOf, removePiece, riseAt, suggestedCount, swapPiece, swapRow, withoutPiece, type Placement } from './props'
 
 const showcase: SceneUnitShape = {
   widthMm: 1200, heightMm: 2100, depthMm: 600, baseHeightMm: 900, glassHeightMm: 900, shelfHeights: [450],
@@ -58,6 +58,25 @@ describe('props on units', () => {
     expect(suggestedCount(gap, { ...bust, defaultPerUnit: null })).toBe(1)
     expect(suggestedCount({ ...shelf, x0: shelf.x1 - 100 }, { ...bust, defaultPerUnit: 24 })).toBe(0)
     expect(suggestedCount(shelf, { ...bust, heightMm: 500, defaultPerUnit: null })).toBe(0)
+  })
+
+  it('swapping a row for a bigger prop lowers the count to what fits (task F.49)', () => {
+    const [deck, shelf] = levelsOf(showcase, 'Front') as [ReturnType<typeof levelsOf>[0], ReturnType<typeof levelsOf>[0]]
+    const big = { id: 2, lengthMm: 300, widthMm: 300, heightMm: 300 }
+    const p = place({ quantity: 10, bodyColourId: 4 })
+    expect(swapRow(p, [deck, shelf], big)).toEqual({ ...p, propId: 2, quantity: 3 })
+    expect(swapRow({ ...p, quantity: 2 }, [deck, shelf], big).quantity).toBe(2) // never raised
+    expect(swapRow({ ...p, marginLeftMm: 500 }, [deck, shelf], big).quantity).toBe(2) // between its margins
+    expect(swapRow(p, [deck, shelf], { ...big, heightMm: 900 })).toEqual({ ...p, propId: 2 }) // no room at all: the guard says why
+    // Placed by hand: kept where the new ones stand clear, else spread evenly.
+    const hand = (...xs: number[]) => place({ quantity: xs.length, positions: xs.map((x) => ({ x, z: 0 })) })
+    expect(swapRow(hand(-300, 300), [deck, shelf], big).positions).toEqual([{ x: -300, z: 0 }, { x: 300, z: 0 }])
+    expect(swapRow(hand(-300, 0, 300), [deck, shelf], big).positions).toHaveLength(3) // side by side
+    expect(swapRow(hand(-150, -50, 50, 150), [deck, shelf], big)).toMatchObject({ positions: null, quantity: 3 })
+    // Something else stands on the right half: spread over what is free (roomOn's margins).
+    expect(swapRow(hand(-500, -380, -260), [deck, shelf], big, { marginLeftMm: 0, marginRightMm: 500 })).toMatchObject({ positions: null, quantity: 2, marginRightMm: 500 })
+    expect(swapRow(hand(-150, -50), [deck, shelf], big, { marginLeftMm: 1164, marginRightMm: 0 })).toEqual({ ...hand(-150, -50), propId: 2 }) // nothing free beside: as it was, no hidden margins
+    expect(swapRow(hand(-500, 0), [deck, shelf], big)).toMatchObject({ positions: null, quantity: 2 }) // would stand off the deck
   })
 
   it('spreads pieces evenly, front row first', () => {

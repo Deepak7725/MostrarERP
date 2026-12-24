@@ -414,6 +414,37 @@ describe('the shop design editor with units (task F.33)', () => {
     expect(await sentFloor(user)).toEqual([['C1', 3400, 2000], ['C2', 2200, 2000]])
   })
 
+  it('a copy of a counter goes to the nearest free spot when its four sides are taken (task F.49)', async () => {
+    const at = (code: string, x: number, y: number) => ({ ...floorUnit(x, y), code })
+    const { user } = await startFloor([[8000, 90], [8000, 90], [8000, 90], [8000, 90]], [at('C1', 4000, 4000), at('C2', 5200, 4000), at('C3', 2800, 4000), at('C4', 4000, 4600), at('C5', 4000, 3400)])
+    await user.click(await screen.findByRole('button', { name: 'Duplicate C1' }))
+    await checked()
+    expect(screen.getByText('Copy C6 of C1 added in the nearest free spot')).toBeInTheDocument()
+    expect((await sentFloor(user)).find(([code]) => code === 'C6')).toEqual(['C6', 4000, 2800])
+  })
+
+  it('+ Shelf on a full wall says there is no room and adds nothing (task F.49)', async () => {
+    const { user } = await start([...row()], 'Units')
+    await user.click((await screen.findAllByRole('button', { name: 'Shelf' }))[0]!)
+    await checked()
+    expect(screen.getByText('No room on Back for a new Shelf')).toBeInTheDocument()
+    expect(screen.queryByText(/it would stick out/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit S4' })).toBeNull()
+  })
+
+  it('+ Shelf and Fill wall go round a counter that stands close to the wall (task F.49)', async () => {
+    const { user } = await startFloor(square, [floorUnit(1400, 350)]) // over 800–2000 of wall A
+    await user.click((await screen.findAllByRole('button', { name: 'Shelf' }))[0]!)
+    await checked()
+    expect(screen.getByText(/from 2,000 mm/)).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: 'Fill wall' })[0]!)
+    const box = within(await screen.findByRole('dialog'))
+    await user.click(box.getByRole('button', { name: 'Fill wall' }))
+    await checked()
+    expect(screen.queryByText(/it would stick out/)).toBeNull()
+    expect(screen.getByText(/from 2,000 mm/)).toBeInTheDocument()
+  })
+
   it('a drawer unit goes behind its counter, or inside the shop when the counter is against the wall', async () => {
     const { user } = await startFloor(square, [floorUnit(2000, 300)])
     await user.click(await screen.findByRole('button', { name: 'Drawer unit' }))
@@ -610,11 +641,11 @@ describe('the shop design editor with units (task F.33)', () => {
   })
 
   it('a unit just added is the one the 3D buttons act on, not the one chosen before (task F.41)', async () => {
-    const { user } = await start(row(), 'Units')
+    const { user } = await start(row().slice(0, 2), 'Units')
     await user.click(await screen.findByRole('button', { name: /^S2 · / }))
     const adds = within(screen.getAllByRole('group', { name: /^Add / })[0]!).getAllByRole('button')
     await user.click(adds[0]!)
-    await waitFor(() => state('Picked: walls.0.units.3,'))
+    await waitFor(() => state('Picked: walls.0.units.2,'))
   })
 
   it('another tab or unit starts at the top, a line tapped in 3D and typing do not (task F.41)', async () => {
@@ -686,6 +717,106 @@ describe('the shop design editor with units (task F.33)', () => {
     await user.click(screen.getByRole('button', { name: 'Remove the first row on the elevation' }))
     expect(screen.getAllByRole('button', { name: /^1 × Bust/ })).toHaveLength(1)
     isOpen(/^1 × Bust/, false)
+  })
+
+  it('Swap for a bigger prop lowers the count to what fits and says so; Undo puts both back (task F.49)', async () => {
+    const small = { id: 7, productName: 'Bust', variantLabel: null, lengthMm: 100, widthMm: 300, heightMm: 100, isActive: true, source: 'Model' }
+    api.getSiteDesignOptions.mockResolvedValue({ ...options, unitTypes: [type], props: [small, { ...small, id: 8, productName: 'Neck', lengthMm: 300 }, { ...small, id: 9, productName: 'Giant', heightMm: 5000 }] })
+    const placed = { id: 1, propId: 7, shelf: 0, board: 0, onBase: 0, quantity: 8, positions: null, bodyColourId: null, metalColourId: null, marginLeftMm: null, marginRightMm: null, gapMm: null }
+    api.getSiteDesign.mockResolvedValue(room([unit(1, 'S1', 0, { glassHeightMm: 1500, placements: [placed] })]))
+    const { user } = open()
+    await user.click(await screen.findByRole('tab', { name: 'Props' }))
+    await user.click(await screen.findByRole('button', { name: /^8 × Bust/ }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Swap for' }), '8')
+    await checked()
+    expect(screen.getByRole('button', { name: /^3 × Neck/ })).toBeInTheDocument()
+    expect(screen.queryByText(/it would stick out/)).toBeNull()
+    expect(screen.getByText('Only 3 fit: count lowered from 8')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('button', { name: /^8 × Bust/ })).toBeInTheDocument()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Swap for' }), '9')
+    await checked()
+    expect(screen.getAllByText(/it would stick out/)).not.toHaveLength(0)
+    expect(screen.getByRole('button', { name: /^8 × Bust/ })).toBeInTheDocument()
+  })
+
+  it('Swap for on props placed by hand: spread beside the other row, and Undo puts each one back (task F.49, review)', async () => {
+    const small = { id: 7, productName: 'Bust', variantLabel: null, lengthMm: 100, widthMm: 100, heightMm: 100, isActive: true, source: 'Model' }
+    api.getSiteDesignOptions.mockResolvedValue({ ...options, unitTypes: [type], props: [small, { ...small, id: 8, productName: 'Neck', lengthMm: 300 }] })
+    const placed = (id: number, propId: number, xs: number[]) => ({ id, propId, shelf: 0, board: 0, onBase: 0, quantity: xs.length, positions: xs.map((x) => ({ x, z: 0 })), bodyColourId: null, metalColourId: null, marginLeftMm: null, marginRightMm: null, gapMm: null })
+    const shop = room([unit(1, 'S1', 0, { glassHeightMm: 1500, placements: [placed(1, 7, [-400, -280, -160]), placed(2, 8, [300])] })])
+    api.getSiteDesign.mockResolvedValue(shop)
+    api.updateSiteDesign.mockResolvedValue(shop)
+    const { user } = open()
+    await user.click(await screen.findByRole('tab', { name: 'Props' }))
+    await user.click(await screen.findByRole('button', { name: /^3 × Bust/ }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Swap for' }), '8')
+    await checked()
+    expect(screen.getByRole('button', { name: /^3 × Neck/ })).toBeInTheDocument() // in two rows, between the left side and the other neck
+    expect(screen.getByText(/^Arranged evenly/)).toBeInTheDocument()
+    expect(Number(screen.getByRole<HTMLInputElement>('textbox', { name: /^Right margin/ }).value)).toBeGreaterThan(300)
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await user.click(screen.getByRole('tab', { name: 'Shop' }))
+    await typeMore(user)
+    await save(user)
+    await waitFor(() => expect(api.updateSiteDesign).toHaveBeenCalled())
+    expect(api.updateSiteDesign.mock.lastCall![1].walls[0].units[0].placements[0]).toMatchObject({ propId: 7, quantity: 3, marginRightMm: null, positions: [{ x: -400, z: 0 }, { x: -280, z: 0 }, { x: -160, z: 0 }] })
+  })
+
+  it('Undo of a swap never changes another row that moved into its place (review)', async () => {
+    const small = { id: 7, productName: 'Bust', variantLabel: null, lengthMm: 100, widthMm: 300, heightMm: 100, isActive: true, source: 'Model' }
+    api.getSiteDesignOptions.mockResolvedValue({ ...options, unitTypes: [type], props: [small, { ...small, id: 8, productName: 'Neck', lengthMm: 300 }] })
+    const placed = (id: number, propId: number, shelf: number, quantity: number) => ({ id, propId, shelf, board: 0, onBase: 0, quantity, positions: null, bodyColourId: null, metalColourId: null, marginLeftMm: null, marginRightMm: null, gapMm: null })
+    api.getSiteDesign.mockResolvedValue(room([unit(1, 'S1', 0, { glassHeightMm: 1500, shelfHeights: [500], placements: [placed(1, 7, 0, 8), placed(2, 8, 1, 2)] })]))
+    const { user } = open()
+    await user.click(await screen.findByRole('tab', { name: 'Props' }))
+    await user.click(await screen.findByRole('button', { name: /^8 × Bust/ }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Swap for' }), '8')
+    await user.click(screen.getByRole('button', { name: 'Remove Neck · null from Deck' }))
+    const said = screen.getByText('Only 3 fit: count lowered from 8').closest('li')!
+    await user.click(within(said).getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('button', { name: /^2 × Neck/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^8 × Bust/ })).toBeNull()
+    expect(screen.getByText('Swap not undone')).toBeInTheDocument()
+  })
+
+  it('Duplicate of a counter whose props do not fit is refused with the reason, not called added (review)', async () => {
+    const prop = { id: 7, productName: 'Bust', variantLabel: null, lengthMm: 100, widthMm: 100, heightMm: 50, isActive: true, source: 'Model' }
+    const full = { id: 1, propId: 7, shelf: 0, board: 0, onBase: 0, quantity: 400, positions: null, bodyColourId: null, metalColourId: null, marginLeftMm: null, marginRightMm: null, gapMm: null }
+    api.getSiteDesignOptions.mockResolvedValue({ ...options, unitTypes: [type, counter], props: [prop] })
+    api.getSiteDesign.mockResolvedValue(design({ walls: 'ABCD'.split('').map((n, i) => ({ ...wall(i + 1, n), lengthMm: 6000 })) as never, freeUnits: [{ ...floorUnit(3000, 3000), placements: [full] }] as never }))
+    const { user } = open()
+    await user.click(await screen.findByRole('tab', { name: 'Units' }))
+    await user.click(await screen.findByRole('button', { name: 'Duplicate C1' }))
+    await checked()
+    expect(screen.queryByText(/^Copy C2 of C1 added/)).toBeNull()
+    expect(screen.getAllByText(/it would stick out/)).not.toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Edit C2' })).toBeNull()
+  })
+
+  it('Copy units from leaves out only the unit behind a counter and names it (task F.49)', async () => {
+    api.getSiteDesignOptions.mockResolvedValue({ ...options, unitTypes: [type, counter, drawers] })
+    api.getSiteDesign.mockResolvedValue(design({ walls: [wall(1, 'Back'), wall(2, 'Right'), wall(3, 'Front', row()), wall(4, 'Left')] as never, freeUnits: [{ ...floorUnit(2650, 350) }] as never })) // over 2050–3250 of Back
+    const { user } = open()
+    await user.click(await screen.findByRole('tab', { name: 'Units' }))
+    await user.click((await screen.findAllByRole('button', { name: 'Copy units from' }))[0]!)
+    const box = within(await screen.findByRole('dialog'))
+    expect(box.getByRole('status')).toHaveTextContent(/^2 units fit\..*behind a counter\): S3\.$/)
+    await user.click(box.getByRole('button', { name: 'Copy units' }))
+    await checked()
+    expect(screen.queryByText(/it would stick out/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Edit S5' })).toBeInTheDocument()
+  })
+
+  it('Duplicate on a wall goes past a counter, then says there is no room (task F.49)', async () => {
+    const { user } = await startFloor(square, [floorUnit(1700, 350)]) // over 1100–2300 of wall A
+    await user.click((await screen.findAllByRole('button', { name: 'Shelf' }))[0]!)
+    await user.click(await screen.findByRole('button', { name: 'Duplicate S1' }))
+    await checked()
+    expect(screen.getByText(/^from 2,300 mm|· from 2,300 mm/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Duplicate S1' }))
+    expect(screen.getByText('No room on A for a copy of S1')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit S3' })).toBeNull()
   })
 
   it('the first unit goes, none was picked: the next one does not show with a line open', async () => {

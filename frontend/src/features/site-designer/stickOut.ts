@@ -102,7 +102,7 @@ export function useNoStickOut(form: UseFormReturn<SiteDesignValues>, unitTypes: 
     const gone = fresh.filter(shelfGone)
     const unreadable = [...now.walls.flatMap((w) => w.units), ...now.freeUnits].some((u) => !parseShelves(u.shelfHeights ?? '') && gone.some((p) => p.split(': ')[0]!.endsWith(u.code || u.name)))
     if (fresh.length === gone.length && !unreadable) {
-      good.current = snapshot()
+      good.current = { values: structuredClone(now), problems: all }
       const more = gone.length > 2 ? ` And ${gone.length - 2} more.` : ''
       if (gone.length && !opts?.quiet) toast({ tone: 'error', title: 'Kept, but its shelf is gone', description: `Move it on the Props tab before you save. ${gone.slice(0, 2).join(' ')}${more}` })
       return true

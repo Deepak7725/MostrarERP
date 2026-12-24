@@ -191,7 +191,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
   const library: Library = { colours: options.colours, themes: options.themes, backdrops: options.backdrops, props: options.props, baseTypes: options.baseTypes, trayTypes: options.trayTypes }
   const { check: keepsInside, stillSticksOut, restart } = useNoStickOut(form, options.unitTypes, options.props)
   const groupDrag = useGroupDrag(form, options.unitTypes, options.props, keepsInside) // task F.15: drag trays and props in 3D
-  const moves = useUnitMoves(form, options.unitTypes, options.props, keepsInside)
+  const moves = useUnitMoves(form, options.unitTypes, keepsInside)
   const removeThing: typeof groupDrag.onRemove = (hit, one) => {
     groupDrag.onRemove(hit, one)
     if (!one) setOpenItem(null) // the lines after it have moved up
@@ -572,7 +572,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                   </div>
                 </TabsContent>
                 <TabsContent value="units">
-                  <UnitsPanel key={wallsSwapped} fromTop={wallsSwapped > 0} form={form} unitTypes={options.unitTypes} library={library} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }}
+                  <UnitsPanel check={keepsInside} key={wallsSwapped} fromTop={wallsSwapped > 0} form={form} unitTypes={options.unitTypes} library={library} warnings={{ wall: layout.wallWarnings, free: layout.freeWarnings }}
                     editing={editingUnit} onEditing={setEditingUnit} onActiveWall={setActiveWall} onPick={(u) => pickInList(pathOf(u))} />
                 </TabsContent>
                 <TabsContent value="props" className={styles.formCards}>
@@ -606,7 +606,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                       if (u.wallIndex !== undefined) setActiveWall(u.wallIndex)
                     }}
                     onDuplicate={(u) => {
-                      const copy = duplicateUnit(form, toast, options.unitTypes, options.props, refOfUnit(u))
+                      const copy = duplicateUnit(form, toast, options.unitTypes, keepsInside, refOfUnit(u))
                       if (copy && copy.wall >= 0) setActiveWall(copy.wall)
                       return copy && (copy.wall < 0 /* keys as planUnits makes them */ ? `f${copy.index}` : `w${copy.wall}-${copy.index}`)
                     }}

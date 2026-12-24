@@ -8,6 +8,9 @@ import { fromDesign, type Library } from '../scene/look'
 import { getSharedDesign, sharedDesignKey, sharedFiles } from './sharedDesignApi'
 import styles from './SharedDesignPage.module.css'
 
+// Task F.49: the 3D part loads while the design is still on its way. A failed download is shown by DesignViews, which asks again.
+void import('../scene/ShopScene').catch(() => {})
+
 /**
  * The customer's 3D view (task D.9, decided 27 Nov 2026): opened from the WhatsApp or email link without signing in.
  * 3D and Walk only, view only, no prices. The link follows its quotation:

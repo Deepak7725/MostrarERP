@@ -497,6 +497,28 @@ export function swapPiece(list: Placement[], levels: Level[], props: PropList, r
 }
 
 /**
+ * Task F.49: a whole row swapped for another prop: never more than fit; props placed by hand are spread evenly when the new
+ * ones would touch each other or stand off the level, beside what else is there (`beside`: the margins of roomOn). No room at all: the count stays, and the stick-out check says why.
+ */
+export function swapRow(p: Placement, levels: Level[], prop: PropSize & { id: number }, beside: Spacing = {}): Placement {
+  const next = { ...p, propId: prop.id }
+  const level = levels.find((l) => levelKey(l) === levelKey(p))
+  if (!level) return next
+  if (p.positions) {
+    const box = (q: PiecePosition) => {
+      const [w, d] = onArm2(level, q) ? [prop.widthMm ?? 0, prop.lengthMm ?? 0] : [prop.lengthMm ?? 0, prop.widthMm ?? 0]
+      return { ...q, w, d }
+    }
+    const boxes = p.positions.map(box)
+    const overlap = boxes.some((a, i) => boxes.slice(i + 1).some((b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 1 && Math.abs(a.z - b.z) < (a.d + b.d) / 2 - 1))
+    if (!overlap && fitWarnings(next, levels, prop).length === 0) return next
+  }
+  const margins = p.positions ? beside : {}
+  const room = maxFit(level, prop, { ...p, ...margins })
+  return room === 0 ? next : { ...next, ...margins, positions: null, quantity: Math.min(p.positions?.length ?? p.quantity, room) }
+}
+
+/**
  * Task F.20: the Choose a prop list for one level. Active props that fit come first, grouped by prop type in the
  * master list's order (types not in it go under Other); props too tall for the level come last, lowest first.
  */

@@ -3,7 +3,9 @@ import { useForm } from 'react-hook-form'
 import { expect, it, vi } from 'vitest'
 import { toValues, type SiteDesignValues } from './siteDesignSchema'
 import { useNoStickOut } from './stickOut'
+import { unitLayout } from './plan/units'
 
+vi.mock('./plan/units', async (real) => { const m = await real<typeof import('./plan/units')>(); return { ...m, unitLayout: vi.fn(m.unitLayout) } })
 vi.mock('../../shared/ui', () => ({ useToast: () => vi.fn() }))
 
 const unit = { id: 1, unitTypeId: 1, name: 'Shelf', code: 'S1', widthMm: 900, heightMm: 2100, depthMm: 450, baseHeightMm: 100, glassHeightMm: 0, shelfHeights: '', pillarAfterMm: 0, fromLeftMm: 0, boardCount: 0, onWall: false, fromFloorMm: null, topShape: 'Flat', placements: [], bases: [], trays: [] }
@@ -24,6 +26,13 @@ it('lets a design that already sticks out be put right step by step, but not get
   expect(change(result, 'walls.0.units.1.fromLeftMm', 2500)).toBe(false)
   expect(change(result, 'walls.0.units.0.fromLeftMm', 2100)).toBe(true)
   expect(change(result, 'walls.0.units.0.fromLeftMm', 2200)).toBe(false) // put right once, it stays right
+})
+
+it('works out the problems once for a change that is kept (task F.49)', () => {
+  const result = setup([unit])
+  vi.mocked(unitLayout).mockClear()
+  expect(change(result, 'walls.0.units.0.fromLeftMm', 100)).toBe(true)
+  expect(unitLayout).toHaveBeenCalledTimes(1)
 })
 
 it('checks the very first change after a save too (task F.32)', () => {

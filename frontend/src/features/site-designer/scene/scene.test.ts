@@ -130,6 +130,10 @@ describe('look', () => {
     expect(look.paint('floor', null).material).toBe('Marble') // nothing picked: stand-in
   })
 
+  it('the same colour is the same paint every time, so a model on screen is not painted anew (task F.49)', () => {
+    expect(makeLook({ ...library }, 7).paint('cabinet', null)).toBe(makeLook(library, 7).paint('cabinet', null))
+  })
+
   it('a new design starts with the first theme and a 230 mm wall', () => {
     const v = toValues(null, null, 7)
     expect([v.themeId, v.wallThicknessMm]).toEqual(['7', 230])

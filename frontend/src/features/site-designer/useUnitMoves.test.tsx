@@ -22,7 +22,7 @@ describe('moving units in 3D (task F.30)', () => {
   const setup = () => {
     const { result } = renderHook(() => {
       const form = useForm<SiteDesignValues>({ defaultValues: values() })
-      return { form, moves: useUnitMoves(form, [{ id: 1, glass: 'Box', name: 'Counter' }] as UnitTypeOption[], [], () => true).in3d }
+      return { form, moves: useUnitMoves(form, [{ id: 1, glass: 'Box', name: 'Counter' }] as UnitTypeOption[], () => true).in3d }
     })
     return { get: () => result.current.form.getValues(), moves: () => result.current.moves, undo: () => act(() => toast.mock.lastCall![0].action.onClick()) }
   }
@@ -107,7 +107,7 @@ describe('up and down a wall (task F.37)', () => {
       const form = useForm<SiteDesignValues>({ defaultValues: { ...values(), walls: [{ ...wall(5000, units), heightMm }, wall(4000), wall(5000), wall(4000)] } as unknown as SiteDesignValues })
       const types = [{ id: 1, glass: 'Front', name: 'Showcase' }] as UnitTypeOption[]
       const { check } = useNoStickOut(form, types, [])
-      return { form, moves: useUnitMoves(form, types, [], check).in3d }
+      return { form, moves: useUnitMoves(form, types, check).in3d }
     })
     const at = () => { const { onWall, fromFloorMm } = result.current.form.getValues('walls.0.units.0'); return [onWall, fromFloorMm] }
     /** One press that makes up to `steps` steps, as the arrow does: it ends when refused. */

@@ -1209,6 +1209,9 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 
 - Tapping **Fill wall** again on a wall that has units says in the box that it **replaces the 12 units now on the wall**. Click **Fill wall** (or press Enter) and the message that follows has **Undo**, which puts the old units back.
 - **Corners** (any angle, also slanted walls): Fill wall stops short of a corner where its units would run into units already on the next wall, so the two walls never overlap there. The first wall you fill runs into the corner; the next one leaves the room it needs. That gap counts in the **left over**. Units already on a wall never move.
+- **A counter close to the wall**: Fill wall leaves out only the units that would hit it and fills the rest of the wall. The free wall behind the counter counts in the **left over**. If nothing fits, the box says so: move the counter, or make the units narrower.
+
+![Fill wall goes round a counter that stands close to the wall](images/design-f49-fill-counter.jpg)
 
 ![Fill wall](images/site-designs-5-fill-wall.jpg)
 
@@ -1216,12 +1219,12 @@ Open **Edit design** and the **Units** tab (beside *Walls & openings*). The plan
 
 ![Fill wall on a phone, dark](images/design-f7-fill-phone-dark.jpg)
 
-- **Quick fill** buttons at the top of the Fill wall box fill in the type and width for you: **Full showcase wall** (the *Wall showcase* type), **Niche run** (the *Niche* type) and **Showcases with corner towers** (showcases, plus a *High tower* in each corner with a pillar beside it). The buttons find the types by name; change the type, width or pillar after tapping if you like. A button is greyed out when no unit type of that name is switched on.
+- **Quick fill** buttons at the top of the Fill wall box fill in the type and width for you: **Full showcase wall** (the *Wall showcase* type), **Niche run** (the *Niche* type) and **Showcases with corner towers** (showcases, plus a *High tower* in each corner with a pillar beside it). The buttons find the types by name; change the type, width or pillar after tapping if you like. A corner where a counter leaves no place for the tower gets showcases instead. A button is greyed out when no unit type of that name is switched on.
 - **A tower in each corner** can also be ticked by hand, with the **Tower type** to use. A corner taken by an opening (for example the entrance) gets no tower. Widening a showcase later moves the units after it along, the corner tower too.
 
 ![Quick fill: showcases with corner towers](images/site-designs-49-fill-presets.jpg)
 
-- **Add a unit with one tap.** Under each wall there is one big button per wall type that is switched on: **Wall showcase**, **Dikko board**, **Niche** and **Niche case**. Tapping one adds that unit, with Mostrar's usual sizes, after the last unit on that wall. On an empty wall the first unit starts clear of a corner that a unit on the next wall already fills (as **Fill wall** does), so a niche case on a side wall does not hit the back wall's corner showcase. Only unit types that are switched on show (see *Mostrar's main unit types* below).
+- **Add a unit with one tap.** Under each wall there is one big button per wall type that is switched on: **Wall showcase**, **Dikko board**, **Niche** and **Niche case**. Tapping one adds that unit, with Mostrar's usual sizes, **beside the last unit on that wall**. If there is no room there, it goes to the **nearest free spot** on the wall: clear of doors, corners, units on the next wall and counters that stand close. If nothing fits, a message says *No room on A for a new Wall showcase* and nothing is added: move or remove a unit first. Only unit types that are switched on show (see *Mostrar's main unit types* below).
 
 ![One-tap buttons under a wall](images/design-e6-buttons.jpg)
 
@@ -1241,8 +1244,8 @@ Every other type is **switched off**: it is hidden from the buttons and the unit
 
 **Faster unit editing**
 
-- **Duplicate** (the double-square button between the pencil and the bin) copies a unit with everything on it: sizes, finishes, lights and props. The copy gets the next free code (W3 → W8) and goes **straight after the unit** if there is room there, otherwise into the **first free gap on that wall** that fits it (at its height, so a box hung above a door is fine). No other unit moves. If nothing fits, a message says **"No room on A for a copy of W3"** and nothing is added. A free-standing counter's copy goes **right beside it, touching**: on its right if there is room, else its left, back or front. If no side has room, a message says **"No room beside C1 for a copy"** and nothing is added. The message after a copy has **Undo**, which takes the copy away.
-- **Copy units from** (beside **Fill wall**) copies all the units of another wall onto this one, for example the same showcases on two facing walls. Pick the wall; the box says how many units fit. Each unit keeps its **distance from the wall's left end**; units that would run past the end, cover an opening or run into a corner are left out and named in the box. The copies get new codes. If this wall already has units, the box says they will be replaced; the message after copying has **Undo**.
+- **Duplicate** (the double-square button between the pencil and the bin) copies a unit with everything on it: sizes, finishes, lights and props. The copy gets the next free code (W3 → W8) and goes **straight after the unit** if there is room there, otherwise into the **nearest free gap on that wall** that fits it (at its height, so a box hung above a door is fine), clear of corners and counters. No other unit moves. If nothing fits, a message says **"No room on A for a copy of W3"** and nothing is added. A free-standing counter's copy goes **right beside it, touching**: on its right if there is room, else its left, back or front. If no side has room, it goes to the **nearest free spot in the shop**. If the shop is full, a message says **"No room for a copy of C1"** and nothing is added. The message after a copy has **Undo**, which takes the copy away.
+- **Copy units from** (beside **Fill wall**) copies all the units of another wall onto this one, for example the same showcases on two facing walls. Pick the wall; the box says how many units fit. Each unit keeps its **distance from the wall's left end**; units that would run past the end, cover an opening, run into a corner or hit a counter are left out and named in the box. The copies get new codes. If this wall already has units, the box says they will be replaced; the message after copying has **Undo**.
 - **Tap a unit on the plan** (wall showcase, Dikko board, niche, counter): two buttons appear just above it, **Edit** and **Duplicate**. A unit moves when you drag it; a tap without moving shows the buttons. Tap an empty part of the plan to hide them.
   - **Edit** opens its unit box, from any tab: the editor switches to **Units** by itself.
   - **Duplicate** copies it in **one tap**, the same way as the Duplicate button in the list (above): same type, sizes, finishes, lights and props, placed next to it. The copy is then the tapped unit, so tap **Duplicate** again to make a row of them. **Undo** on the message takes each copy back.
@@ -1791,6 +1794,9 @@ Real counters mix them: a deck with ring trays on the left, a base with a bust i
 
 ![The prop layout PDF draws the rows and spacing the same way](images/design-e7-pdf.jpg)
 - On a filled level: change the **Count**, **Swap for** another prop (all of them on that level), the bin removes them all, and **Body** and **Metal** pick the props' colours (the first swatch = the theme's prop colours). Props in another colour are counted as a separate line.
+- **Swap for a bigger prop:** when fewer of the new prop fit, the count goes down by itself and a message says so (*Only 10 fit: count lowered from 14*). **Undo** on the message puts the old prop and count back. The count never goes up by itself. Props you placed by hand stay where they are when the new ones fit there; else they are arranged evenly. A prop that does not fit at all (too tall) is refused, with the reason.
+
+![Swap for a bigger prop lowers the count](images/design-f49-swap-count.jpg)
 - **Props you can see:** when the theme's prop colour is too close to the back panel (navy on navy), **new** props start in the palette colour that stands out best, for example *Beige velvet*. You can change it under **Body**. Props already in the design never change colour by themselves, also when you pick another theme later: check their **Body** colour then. Behind a backdrop **picture** or a mirror the app cannot know the colour, so there the theme's colour is used.
 
 ![Props first, in a colour that shows](images/design-f40-props-first.jpg)
