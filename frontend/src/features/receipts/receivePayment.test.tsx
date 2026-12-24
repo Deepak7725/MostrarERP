@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
@@ -65,8 +65,27 @@ describe('receipt rules', () => {
 })
 
 describe('Receive payment on an order', () => {
+  it('starts with the advance still due and the last mode used here; else the balance (task G.1)', async () => {
+    const user = show(<ReceiveDialog orderId={5} orderNumber="SO/5" maxAmount={1000} advanceDue={400} onClose={() => {}} />)
+    expect(amount()).toHaveValue(400)
+    await paidBy(user, 'UPI')
+    await user.click(screen.getByRole('button', { name: 'Save receipt' }))
+    await waitFor(() => expect(localStorage.getItem('mostrar.paymentMode')).toBe('2'))
+    cleanup()
+    show(<ReceiveDialog orderId={5} orderNumber="SO/5" maxAmount={600} onClose={() => {}} />)
+    expect(amount()).toHaveValue(600)
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /^Paid by/ })).toHaveDisplayValue('UPI'))
+    expect(screen.getByRole('combobox', { name: /^Bank account/ })).toHaveDisplayValue('HDFC')
+    cleanup()
+    api.getReceiptOptions.mockResolvedValue({ ...options, modes: [options.modes[0]] }) // that mode was removed from the list
+    show(<ReceiveDialog orderId={5} orderNumber="SO/5" maxAmount={600} onClose={() => {}} />)
+    await screen.findByRole('option', { name: 'Cash' })
+    expect(screen.getByRole('combobox', { name: /^Paid by/ })).toHaveDisplayValue('Choose…')
+  })
+
   it('fills the balance with one tap and has the only bank chosen', async () => {
     const user = show(<ReceiveDialog orderId={5} orderNumber="SO/5" maxAmount={1000.1 - 645.8} onClose={() => {}} />)
+    await user.clear(amount())
     await user.click(screen.getByRole('button', { name: 'Save receipt' }))
     expect(screen.getByText('Enter the amount.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Full balance ₹354.30' }))
@@ -81,6 +100,7 @@ describe('Receive payment on an order', () => {
 
   it('sends no bank for cash, also after a bank was shown', async () => {
     const user = show(<ReceiveDialog orderId={5} orderNumber="SO/5" maxAmount={100} onClose={() => {}} />)
+    await user.clear(amount())
     await user.type(amount(), '50')
     await paidBy(user, 'UPI')
     await user.selectOptions(screen.getByRole('combobox', { name: /^Bank account/ }), 'HDFC')

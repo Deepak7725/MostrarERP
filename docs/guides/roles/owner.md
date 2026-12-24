@@ -30,6 +30,7 @@ Each tile opens the list behind it with the right filter:
 | Follow-ups today | Calls due today for everyone | Check the salespeople are on them |
 | Quotes waiting for approval | Discounts above a salesperson's limit | Open and **Approve discount** or **Turn down** |
 | Orders in production / Late orders | Orders past their promised date and not sent | Talk to the workshop; change the promised date with the customer |
+| Ready to send | Everything is packed, not sent yet | Open the order and make the challan |
 | Late jobs | Job cards past their target date | Move or re-plan on the board |
 | Outstanding / Overdue invoices | Money owed, and past its due date | Ask Accounts to call; see Outstanding |
 | Not yet invoiced | Ready, dispatched or installed orders still to bill | Ask Accounts to invoice |

@@ -10,7 +10,7 @@ Job card: Open ─► Start ─► Material issue ─► Cutting / CNC / laser �
                 └► (Rework) back to an earlier stage
 ```
 
-The stages and their standard days come from Settings → Workflow.
+The stages and their standard days come from Settings → Workflow. The Owner can bring them down to three (Making, Finishing, QC): see chapter 3 of the User manual, *Workflow*. With three stages, a **Pass** at QC means packed.
 
 ---
 

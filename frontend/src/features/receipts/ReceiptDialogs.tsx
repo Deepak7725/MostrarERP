@@ -9,15 +9,24 @@ import { SettingsText } from '../settings/SettingsText'
 import styles from '../quotations/Quotations.module.css'
 import { FullBalanceButton } from './FullBalanceButton'
 import { NoAnswerDialog } from './NoAnswerDialog'
-import { bankChoice } from './receiptRules'
+import { bankChoice, keepMode, lastMode, paiseText } from './receiptRules'
 import { cancelReceipt, createReceipt, getReceiptOptions, markReceiptRefunded, RECEIPT_OPTIONS_KEY, type Receipt } from './receiptsApi'
 import { onceText, useSafeSave } from './useSafeSave'
 
 // F.9: an order receipt can now pay a raised invoice, so invoices and Outstanding are fetched again too.
 const refresh = refreshMoney
 
-/** Receive payment (task 2.1): an advance against one order. The server stops a total above the order total. */
-export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { orderId: number; orderNumber: string; maxAmount: number; onClose: () => void }) {
+/**
+ * Receive payment (task 2.1): an advance against one order. The server stops a total above the order total.
+ * It starts with the advance still due, else the balance, and the last payment mode used here; a kept, unanswered payment wins (task G.1).
+ */
+export function ReceiveDialog({ orderId, orderNumber, maxAmount, advanceDue = 0, onClose }: {
+  orderId: number
+  orderNumber: string
+  maxAmount: number
+  advanceDue?: number
+  onClose: () => void
+}) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const safe = useSafeSave({
@@ -25,6 +34,7 @@ export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { or
     post: createReceipt,
     refresh: () => refresh(queryClient),
     onSaved: (receipt, again) => {
+      keepMode(modeId)
       toast({ tone: 'success', title: `Receipt ${receipt.number} saved`, description: onceText(again) })
       onClose()
     },
@@ -36,8 +46,9 @@ export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { or
   const kept = safe.kept
   const { data: options } = useQuery({ queryKey: RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getReceiptOptions(signal), refetchOnWindowFocus: true }) // a bank account may just have been added in another tab
   const [date, setDate] = useState(kept?.receiptDate ?? todayIst())
-  const [amount, setAmount] = useState(kept ? String(kept.amount) : '')
-  const [modeId, setModeId] = useState(kept ? String(kept.paymentModeId) : '')
+  const [amount, setAmount] = useState(kept ? String(kept.amount) : maxAmount > 0 ? paiseText(advanceDue || maxAmount) : '')
+  const [pickedMode, setPickedMode] = useState(kept ? String(kept.paymentModeId) : null)
+  const modeId = pickedMode ?? lastMode(options)
   const [bankId, setBankId] = useState(kept?.bankAccountId ? String(kept.bankAccountId) : '')
   const [reference, setReference] = useState(kept?.reference ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -89,7 +100,7 @@ export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { or
           <Input type="date" max={todayIst()} value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Field label="Paid by" required error={errors.paymentModeId}>
-          <Select value={modeId} onChange={(e) => setModeId(e.target.value)}>
+          <Select value={modeId} onChange={(e) => setPickedMode(e.target.value)}>
             <option value="">Choose…</option>
             {options?.modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </Select>

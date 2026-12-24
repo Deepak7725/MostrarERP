@@ -121,6 +121,7 @@ internal sealed class InvoiceService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginAsync(db, db.SalesOrders.Where(o => o.Id == request.OrderId).Select(o => o.CustomerId), cancellationToken).ConfigureAwait(false);
         var order = await db.SalesOrders.WithinScope(me, Permissions.Orders).AsNoTracking().SingleOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That order was not found.");
         CheckOrder(order.Status);
@@ -132,17 +133,21 @@ internal sealed class InvoiceService(
             throw new BusinessRuleException("Everything on this order is already invoiced.");
         }
 
+        // One draft per order at a time (task G.1): a second tap opens the draft there is, as it was left.
+        if (await Visible(me).Where(i => i.SalesOrderId == order.Id && i.Status == InvoiceStatus.Draft).OrderBy(i => i.Id).Select(i => (long?)i.Id)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false) is { } draftId)
+        {
+            return await GetAsync(draftId, cancellationToken).ConfigureAwait(false);
+        }
+
         var invoice = new Invoice(order);
         DomainRules.Apply(() => invoice.Update(Today(), order.PlaceOfSupply, 0));
-        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
-        {
-            db.Invoices.Add(invoice);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await ApplyAsync(invoice, Today(), order.PlaceOfSupply, [.. open.Select(x => (x.Line, x.Left, (string?)null))], [], cancellationToken).ConfigureAwait(false);
-            activity.Add(Invoice.RecordKey, invoice.Id, ActivityKind.Note, $"Draft made from order {order.Number}.");
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
-        }
+        db.Invoices.Add(invoice);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await ApplyAsync(invoice, Today(), order.PlaceOfSupply, [.. open.Select(x => (x.Line, x.Left, (string?)null))], [], cancellationToken).ConfigureAwait(false);
+        activity.Add(Invoice.RecordKey, invoice.Id, ActivityKind.Note, $"Draft made from order {order.Number}.");
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         return await GetAsync(invoice.Id, cancellationToken).ConfigureAwait(false);
     }

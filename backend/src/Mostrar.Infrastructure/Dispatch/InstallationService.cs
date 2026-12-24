@@ -102,6 +102,7 @@ internal sealed class InstallationService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginAsync(db, db.SalesOrders.Where(o => o.Id == request.OrderId).Select(o => o.CustomerId), cancellationToken).ConfigureAwait(false);
         var order = await db.SalesOrders.WithinScope(me, Permissions.Dispatch).AsNoTracking().SingleOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That order was not found.");
         if (!order.InstallationRequired)
@@ -131,6 +132,7 @@ internal sealed class InstallationService(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Installation planned for {Date(request.PlannedDate)}.");
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(installation.Id, cancellationToken).ConfigureAwait(false);
     }
 

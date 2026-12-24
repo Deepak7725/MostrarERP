@@ -309,6 +309,15 @@ How the work flows: a few rules, the production stages, and your own names for s
 ![The QC check tick on a stage](images/production-6-qc-setting.jpg)
 - The bin icon deletes a stage that no job card uses. Once job cards use a stage, switch it off instead.
 
+**Fewer taps in the workshop: three stages instead of seven.** Same 12 days, set once by the Owner:
+
+1. Click **Material issue**: change the name to **Making** and the days to **8.5**. **Save**.
+2. Leave **Finishing** as it is (**2** days).
+3. Click **QC**: change the days to **1.5** and check that **QC check** is ticked. **Save**.
+4. Switch off **Cutting / CNC / laser**, **Assembly**, **Wrapping** and **Packing** one by one.
+
+New job cards then go Making → Finishing → QC, and a **Pass** at QC means packed. Job cards already made keep their seven stages until they are finished.
+
 **Status names**
 
 ![Status names](images/workflow-3-status-names.jpg)
@@ -2074,11 +2083,21 @@ The lines and totals are copied from the quotation and do not change afterwards.
 
 ![An order](images/orders-3-page.jpg)
 
-- At the top: the number, the status and the buttons for what can be done. **The dark button is the next step**: **Receive payment** while the advance is due, then **Make job card**, then **Make invoice**, then **Receive payment** again; **Resume** on an order that is on hold. **Edit**, **Hold** and **Cancel order** are under **More**. The progress bar shows Confirmed → In production → Ready → Dispatched → Installed → Closed. The later steps are set by themselves as job cards, dispatch and invoices are built.
+- **The line under the order number always says what happens next.** It is one of three:
+  - **Next:** what you can do now, with the dark button for it: **Receive payment** while the advance is due, **Make job card**, **Open job** (or **Open the board** when several jobs are open), **New challan** or **Open challan**, **Make invoice**, **Plan installation**, **Open installation**, then **Receive payment** for the balance. **Resume** on an order that is on hold.
+  - **Waiting for** somebody else, for example *Waiting for Accounts: receive the advance of ₹50,000.00*. You have nothing to do. The name is the role that may do it (Settings → Roles & permissions).
+  - **All done.** The order is closed or cancelled. **Back to orders** takes you to the list.
+
+![Waiting for somebody else](images/orders-6-waiting.jpg)
+
+- Other things you can do now are the lighter buttons at the top. **Edit**, **Hold** and **Cancel order** are under **More**. The progress bar shows Confirmed → In production → Ready → Dispatched → Installed → Closed. The later steps are set by themselves as job cards, dispatch and invoices are built.
 - **Advance** (right) shows the **advance required** and the **advance received**. The required amount is the advance % in **Settings → Workflow** applied to the order total on the day the order was made (nothing is required when the % is 0). It cannot be changed on one order. The received amount is the total of the order's receipts (see chapter 20). **Balance on order** is what the customer still owes: it also takes off what was paid or credited on the order's invoices.
 - **Lines** tab: the items, charges and totals copied from the quotation. **Design** tab: the 3D design revision the customer approved with the quotation, with **Open 3D design** (or the approved design revision of an older quotation). A newer revision of the design does not change it (picture below). **Activity** records every step by itself; **Attachments** keeps photos or PDFs.
-- **New challan** is the next step on a **Ready** order, once the advance is in.
-- **Edit** changes the promised delivery date, installation, notes and (for people who see everyone's orders) the salesperson. **Hold** pauses an order (Confirmed, In production or Ready); while it is on hold its jobs cannot move on the Production board. **Resume** puts it back in step with its jobs (all packed = **Ready**). An order whose production has started can no longer be edited, and only the **Owner** can cancel it.
+- **Edit** changes the promised delivery date, installation, notes and (for people who see everyone's orders) the salesperson. **Hold** pauses an order (Confirmed, In production or Ready); while it is on hold its jobs cannot move on the Production board. **Resume** puts it back in step with its jobs (all packed = **Ready**). Once production has started, only the **Owner** can cancel the order.
+- **Forgot Installation required, or the date moved?** **More → Edit** lets you change the **promised delivery date** and **Installation required** until the order is Closed or Cancelled, also after production started. The notes and the salesperson are fixed once production starts. Once an installation is planned, the tick stays: delete the planned installation first if it is not needed.
+
+![Edit after production started](images/orders-7-edit-started.jpg)
+
 - The status follows the job cards by itself: the first job started makes the order **In production**; when every job card is **Packed** it becomes **Ready** (and back to In production if the Owner moves a job back). Deleting a job card counts too: if the ones left are all packed, the order is **Ready**.
 - After that, dispatch, installation and money move it on: **Dispatched** when every job card has gone on a dispatched challan, **Installed** when the installation visit is done, and **Closed** when it is fully invoiced and paid. The **Dispatch** tab is described in chapter 32.
 - **Cancel order** asks for a reason, which stays on the order. If money has been received on the order, it also asks what happens to it (see chapter 20). A cancelled order cannot be changed.
@@ -2097,7 +2116,7 @@ A receipt records money received from a customer. This chapter covers the **adva
 ### Receive a payment
 
 1. Open the order and choose **Receive payment**. (Only people with the Create right on **Receipts** see the button. By default that is the Owner and Accounts.)
-2. Enter the **amount** (**Full balance** under the box fills in all that is still owed), the **date** (today or earlier), **Paid by** (Cash, UPI, Bank transfer, Cheque or Card, from Settings → Lists), and the **reference** (UTR or cheque number).
+2. Check the **amount**: it starts with the advance still due, or with the balance once the advance is in. Type another amount if the customer paid something else (**Full balance** fills in all that is still owed). Check the **date** (today or earlier) and **Paid by** (Cash, UPI, Bank transfer, Cheque or Card, from Settings → Lists; it starts with the one last used on this device), and type the **reference** (UTR or cheque number).
 3. For every mode except Cash, choose the **bank account** the money went to. The bank accounts come from Settings → Company. If there is only one, it is already chosen.
 4. Choose **Save receipt**. It gets the next number (RC/0001…). If the internet drops while you save, see *No answer from the server* in chapter 28.
 
@@ -2483,7 +2502,7 @@ The Materials tab shows each material as a small card; the boxes fit the screen.
 
 ### Make an invoice
 
-1. Open the order and click **Make invoice**. The button shows only while something on the order is still left to bill, and not on a cancelled order or an order on hold.
+1. Open the order and click **Make invoice**. The button shows only while something on the order is still left to bill, and not on a cancelled order or an order on hold. If the order already has a draft, the button opens that draft, so there is never a second one.
 
    ![Make invoice on the order](images/invoices-2-make.jpg)
 
@@ -2732,7 +2751,7 @@ The cards come in three rows:
 | Row | Cards |
 |---|---|
 | **Sales** | Follow-ups today (and how many are overdue), Open leads (and how many are new this month), Quotes waiting for approval (and the value of all open quotes), Sales this month (and last month), before GST, less the credit notes issued that month |
-| **Production** | Orders in production, Late orders (promised date passed, not yet sent), Deliveries due this week, Late jobs (on the production board) |
+| **Production** | Orders in production, Ready to send (everything packed, not sent yet), Late orders (promised date passed, not yet sent), Deliveries due this week, Late jobs (on the production board) |
 | **Money** | Outstanding (and how much is overdue), Overdue invoices, Collections this month, Not yet invoiced (Ready, Dispatched or Installed orders with something still to bill), Payables due this week, Expenses this month, Low stock |
 
 **Click any card** to open the list behind it, already filtered the same way. For example *Late orders* opens Orders with the "Late" filter, and *Overdue invoices* opens Outstanding with **Overdue only** ticked. The number on the card and the list always agree. (One exception: *Not yet invoiced* opens Orders filtered to **Ready**, because the list has one status filter. Dispatched and Installed orders still to bill are counted on the card, so check them under those filters.)
@@ -2839,7 +2858,7 @@ The invoice print also shows the numbers of the order's dispatched challans.
 
 ### Installation visits
 
-1. On the order's **Dispatch** tab, **Plan installation** shows once something has been dispatched, if the order has **Installation required** ticked. Enter the planned date, the fitter if known, and notes.
+1. On the order's **Dispatch** tab, **Plan installation** shows once something has been dispatched, if the order has **Installation required** ticked. (Forgot the tick? **More → Edit** on the order, chapter 19.) Enter the planned date, the fitter if known, and notes.
 2. The visit page is made for a phone: the site, the person to meet (tap to call), and **Photos**. Add photos before and after the work, and a photo of the signed sheet.
 3. **Mark done** asks for the date, the fitter and the name of the person who signed off. At least one photo is needed. This cannot be undone. The order becomes **Installed**.
 

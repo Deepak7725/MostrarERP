@@ -10,6 +10,26 @@ export function fullBalance(account: { owed: number; openInvoices: { id: number;
   return Math.min(account.openInvoices.find((i) => i.id === invoiceId)?.balance ?? 0, account.owed)
 }
 
+const LAST_MODE = 'mostrar.paymentMode'
+
+/** The payment mode last used on this device, when it is still in the list (task G.1). */
+export function lastMode(options: ReceiptOptions | undefined): string {
+  try {
+    const id = localStorage.getItem(LAST_MODE) ?? ''
+    return options?.modes.some((m) => String(m.id) === id) ? id : ''
+  } catch {
+    return '' // storage is off
+  }
+}
+
+export function keepMode(id: string) {
+  try {
+    localStorage.setItem(LAST_MODE, id)
+  } catch {
+    // storage is off: it is chosen by hand next time
+  }
+}
+
 /** The bank account in the box: the one picked, or the only one there is. */
 export const bankChoice = (options: ReceiptOptions | undefined, picked: string): string =>
   picked || (options?.bankAccounts.length === 1 ? String(options.bankAccounts[0].id) : '')

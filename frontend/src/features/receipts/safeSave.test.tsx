@@ -134,6 +134,20 @@ describe('no answer to a money save', () => {
     expect(await box()).toHaveTextContent('₹500.00')
   })
 
+  it('the kept payment wins over the filled-in advance and mode (task G.1)', async () => {
+    localStorage.setItem('mostrar.paymentMode', '2')
+    api.createReceipt.mockReturnValue(new Promise(() => {}))
+    let user = show(order())
+    await fill(user, '500')
+    await press(user, 'Save receipt')
+    cleanup()
+    user = show(<ReceiveDialog orderId={5} orderNumber="SO/5" maxAmount={1000} advanceDue={300} onClose={() => {}} />)
+    await box()
+    await press(user, /^Change/)
+    expect(await amount()).toHaveValue(500)
+    expect(screen.getByRole('combobox', { name: /^Paid by/ })).toHaveDisplayValue('Cash')
+  })
+
   it('works when the balance already shows the payment', async () => {
     api.receivePayment.mockRejectedValueOnce(lost())
     const user = show(<ReceivePaymentDialog customerId={3} onClose={() => {}} />)
@@ -170,7 +184,7 @@ describe('no answer to a money save', () => {
     expect(keys[1]).toBe(keys[0])
     expect(keys[2]).toBe(keys[0])
     expect(keys[3]).not.toBe(keys[0])
-    expect(localStorage).toHaveLength(0)
+    expect(Object.keys(localStorage)).toEqual(['mostrar.paymentMode']) // nothing unanswered is kept
   })
 
   it('opened again, Change details still has what was typed', async () => {

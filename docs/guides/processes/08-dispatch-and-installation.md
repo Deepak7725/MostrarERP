@@ -13,7 +13,7 @@ Order Ready ─► Delivery challan (Ready) ─► Dispatch ─► Delivered (re
 
 ## 1. Make the delivery challan
 
-1. Open the order, go to the **Dispatch** tab and click **New challan**.
+1. Open the order (dashboard tile **Ready to send** lists them) and click **New challan**. If a challan is made but not sent yet, the button says **Open challan**.
 2. Check the **Challan date** and choose **Deliver to** (the showroom, or the customer's own address).
 3. Tick the **job cards** going in this delivery. Only **packed** jobs can be ticked. One order can go in several deliveries.
 4. List the **boxes**: one line per box with what is in it ("Box 1: 2 counter sets, glass packed separately"). **Add box** for more.
@@ -46,9 +46,9 @@ When the goods arrive, click **Mark delivered**, check the date and type **Recei
 
 ## 4. Installation
 
-Only for orders with **Installation required**:
+Only for orders with **Installation required**. If the tick was forgotten, set it now: **More → Edit** on the order.
 
-1. On the order's **Dispatch** tab click **Plan installation**: the **Planned date** and the **Fitter**.
+1. On the order click **Plan installation**: the **Planned date** and the **Fitter**.
 2. On the day, open the installation and add **photos** of the finished work in its Files.
 3. Click **Mark done**: date, fitter, **Signed off by** (the customer's person, as on the signed sheet) and notes. This cannot be undone. The order becomes **Installed**.
 

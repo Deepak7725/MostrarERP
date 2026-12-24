@@ -95,7 +95,23 @@ public sealed record SalesOrderDesignDto(string Revision, DateOnly? ApprovedOn, 
 public sealed record SalesOrderShopDesignDto(long Id, string Number, string Revision);
 
 /// <summary>
-/// An order as its page shows it, with what the person may do next. <see cref="AdvanceReceived"/> is all money received for
+/// How far the order is, for its next-step line (task G.1; the front end's orderActions.ts picks the step). <see cref="JobsLeft"/>:
+/// job cards not packed yet, <see cref="JobId"/> when it is just one. <see cref="ChallanId"/>: made but not dispatched.
+/// <see cref="RefundDue"/>: money of a cancelled order still to give back.
+/// </summary>
+public sealed record SalesOrderProgressDto(
+    int Jobs,
+    int JobsLeft,
+    long? JobId,
+    long? ChallanId,
+    long? InstallationId,
+    bool InstallationDone,
+    bool LeftToBill,
+    decimal RefundDue);
+
+/// <summary>
+/// An order as its page shows it, with what the person may do next. <see cref="CanEdit"/>: the promised date and the installation
+/// tick (until Closed or Cancelled); <see cref="CanEditAll"/>: also the salesperson and notes (before production starts). <see cref="AdvanceReceived"/> is all money received for
 /// the order, also on its invoices, not credit notes (task F.46); <see cref="AdvanceRequired"/> comes from the Settings advance rule on the day the order was made.
 /// <see cref="LeftToReceive"/> also takes off what was paid or credited on the order's invoices.
 /// </summary>
@@ -140,14 +156,16 @@ public sealed record SalesOrderDto(
     [property: Mostrar.Application.Authorization.CostField] decimal MaterialCost = 0m,
     bool CanInvoice = false,
     decimal LeftToReceive = 0m,
-    SalesOrderShopDesignDto? ShopDesign = null);
+    SalesOrderShopDesignDto? ShopDesign = null,
+    bool CanEditAll = false,
+    SalesOrderProgressDto Progress = null!);
 
 /// <summary>
 /// Convert to order. <see cref="Version"/> is the quotation's, so a quotation changed meanwhile is not converted blind.
 /// </summary>
 public sealed record ConvertToOrderRequest(DateOnly PromisedDate, bool InstallationRequired, string? Notes, int? Version);
 
-/// <summary>The header of an open order (Confirmed or On hold). <see cref="AssignedToId"/> is read only for people who see only their own orders.</summary>
+/// <summary>The header of an order. Once production has started only the date and the tick may differ (task G.1). <see cref="AssignedToId"/> is read only for people who see only their own orders.</summary>
 public sealed record SaveSalesOrderRequest(DateOnly PromisedDate, bool InstallationRequired, long? AssignedToId, string? Notes, int? Version);
 
 /// <summary>
@@ -156,7 +174,8 @@ public sealed record SaveSalesOrderRequest(DateOnly PromisedDate, bool Installat
 /// </summary>
 public sealed record SalesOrderActionRequest(string? Reason, int? Version, string? ReceiptsOutcome = null);
 
-public sealed record SalesOrderOptionsDto(IReadOnlyList<OptionDto> People, IReadOnlyList<StatusOptionDto> Statuses, bool CanAssign);
+/// <summary><see cref="Doers"/>: next step → who may do it, for "Waiting for Accounts" (task G.1). No entry: nobody can (the module is off).</summary>
+public sealed record SalesOrderOptionsDto(IReadOnlyList<OptionDto> People, IReadOnlyList<StatusOptionDto> Statuses, bool CanAssign, IReadOnlyDictionary<string, string> Doers);
 
 public interface ISalesOrderService
 {

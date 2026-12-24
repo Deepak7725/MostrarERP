@@ -119,8 +119,11 @@ public class SalesOrder : BranchEntity, IAssignable
     /// <summary>The status the order was in when it was put on hold; Resume goes back to it.</summary>
     public SalesOrderStatus? HeldFrom { get; private set; }
 
-    /// <summary>Confirmed, or On hold from Confirmed: the header can change and the order can be cancelled.</summary>
+    /// <summary>Confirmed, or On hold from Confirmed: the whole header can change and the order can be cancelled.</summary>
     public bool IsOpen => Status is SalesOrderStatus.Confirmed || (Status == SalesOrderStatus.OnHold && HeldFrom is null or SalesOrderStatus.Confirmed);
+
+    /// <summary>Task G.1: the promised date and the installation tick can be put right until the order is over; the rest only while <see cref="IsOpen"/>.</summary>
+    public bool CanEdit => Status is not (SalesOrderStatus.Closed or SalesOrderStatus.Cancelled);
 
     /// <summary>Task F.47: also after production started (then only the Owner may, and nothing may be dispatched or invoiced: the service checks).</summary>
     public bool CanCancel => Status is SalesOrderStatus.Confirmed or SalesOrderStatus.InProduction or SalesOrderStatus.Ready or SalesOrderStatus.OnHold;
@@ -137,8 +140,18 @@ public class SalesOrder : BranchEntity, IAssignable
 
     public void Update(DateOnly promisedDate, bool installationRequired, long assignedToId, string? notes)
     {
-        EnsureOpen("be changed");
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(assignedToId);
+        if (!CanEdit)
+        {
+            throw new ArgumentException($"This order can no longer be changed (it is {Status}).", nameof(promisedDate));
+        }
+
+        notes = TextRules.Optional(notes, NotesMaxLength);
+        if (!IsOpen && (assignedToId != AssignedToId || notes != Notes))
+        {
+            throw new ArgumentException("Production has started: only the promised date and Installation required can still be changed.", nameof(notes));
+        }
+
         if (promisedDate < OrderDate)
         {
             throw new ArgumentException("The promised delivery date cannot be before the order date.", nameof(promisedDate));
@@ -147,7 +160,7 @@ public class SalesOrder : BranchEntity, IAssignable
         PromisedDate = promisedDate;
         InstallationRequired = installationRequired;
         AssignedToId = assignedToId;
-        Notes = TextRules.Optional(notes, NotesMaxLength);
+        Notes = notes;
     }
 
     public void Hold()
@@ -230,14 +243,6 @@ public class SalesOrder : BranchEntity, IAssignable
 
         CancelReason = TextRules.Required(reason, ReasonMaxLength, nameof(reason));
         Status = SalesOrderStatus.Cancelled;
-    }
-
-    private void EnsureOpen(string action)
-    {
-        if (!IsOpen)
-        {
-            throw new ArgumentException($"This order can no longer {action} (it is {Status}).", nameof(action));
-        }
     }
 
     private void EnsureStatus(string action, SalesOrderStatus expected)

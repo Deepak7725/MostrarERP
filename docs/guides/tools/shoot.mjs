@@ -32,7 +32,7 @@ for (let i = 0; i < 50 && !targets; i++) {
   await sleep(200)
   targets = await fetch(`http://127.0.0.1:${PORT}/json/list`).then((r) => r.json()).catch(() => null)
 }
-const page = targets.find((t) => t.type === 'page')
+const page = targets.find((t) => t.type === 'page' && t.url === 'about:blank') // not a tab an Edge extension opened
 const ws = new WebSocket(page.webSocketDebuggerUrl)
 await new Promise((r) => ws.addEventListener('open', r, { once: true }))
 let nextId = 1
@@ -101,7 +101,7 @@ for (const shot of plan.shots) {
       // A window as tall as the page, so fixed parts (sidebar, top bar) are drawn once at their real size.
       const h = Math.min(await evaluate('return Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)'), phone ? 2600 : 2400)
       await send('Emulation.setDeviceMetricsOverride', { width: phone ? 390 : 1280, height: h, deviceScaleFactor: 1, mobile: phone })
-      await sleep(600)
+      await sleep(1500) // the page margin and charts slide into place
       clip = { x: 0, y: 0, width: phone ? 390 : 1280, height: h, scale: phone ? 1 : 0.625 }
     } else {
       clip = { x: 0, y: 0, width: phone ? 390 : 1280, height: phone ? 844 : 800, scale: phone ? 1 : 0.625 }

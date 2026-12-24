@@ -1,0 +1,52 @@
+.line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--sunken);
+  color: var(--ink-2);
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.text strong {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.next {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.next .icon {
+  color: var(--accent);
+}
+
+.done {
+  background: var(--ok-soft);
+  border-color: color-mix(in srgb, var(--ok) 25%, transparent);
+}
+
+.done .icon {
+  color: var(--ok);
+}
+
+/* Phones: the button gets its own full-width row, easy to hit with a thumb. */
+@media (max-width: 640px) {
+  .action,
+  .action > * {
+    width: 100%;
+  }
+}

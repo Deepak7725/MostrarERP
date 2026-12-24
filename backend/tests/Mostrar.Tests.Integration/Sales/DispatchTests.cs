@@ -465,6 +465,165 @@ public class DispatchTests(DatabasesFixture databases)
         Assert.Equal(list.Total, (await DashboardAsync(owner)).Orders!.NotInvoiced);
     }
 
+    /// <summary>Task G.1: a missed Installation tick is put right after production started, and the order still closes; other fields stay locked.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task A_missed_installation_tick_is_put_right_after_production_started(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        Task<SalesOrderDto> GetAsync(long id) => owner.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{id}"))!;
+        static SaveSalesOrderRequest Same(SalesOrderDto o) => new(o.PromisedDate, o.InstallationRequired, o.AssignedToId, o.Notes, o.Version);
+        Task<HttpResponseMessage> Put(SalesOrderDto o, SaveSalesOrderRequest r) => owner.PutAsJsonAsync(Uri($"/api/orders/{o.Id}"), r);
+
+        var (made, a, b) = await TwoJobsAsync(owner, s);
+        a = await PackAsync(owner, a);
+        var order = await GetAsync(made.Id);
+        Assert.Equal(("InProduction", true, false), (order.Status, order.CanEdit, order.CanEditAll));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Put(order, Same(order) with { Notes = "New note" })).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Put(order, Same(order) with { AssignedToId = s.Company.Salesperson.Id })).StatusCode);
+        order = await SendAsync<SalesOrderDto>(owner, HttpMethod.Put, $"/api/orders/{order.Id}", Same(order) with { PromisedDate = Today.AddDays(60) });
+        Assert.Equal((Today.AddDays(60), "InProduction"), (order.PromisedDate, order.Status));
+
+        // On hold from In production: the same two fields.
+        await ActAsync(owner, order.Id, "hold");
+        order = await GetAsync(order.Id);
+        Assert.Equal((true, false), (order.CanEdit, order.CanEditAll));
+        await ActAsync(owner, order.Id, "resume");
+
+        // Everything is sent; only now the tick is missed.
+        b = await PackAsync(owner, b);
+        await DispatchAsync(owner, order.Id, a.Id);
+        await DispatchAsync(owner, order.Id, b.Id);
+        order = await GetAsync(order.Id);
+        Assert.Equal("Dispatched", order.Status);
+        order = await SendAsync<SalesOrderDto>(owner, HttpMethod.Put, $"/api/orders/{order.Id}", Same(order) with { InstallationRequired = true });
+        var visit = await SendAsync<InstallationDto>(owner, HttpMethod.Post, "/api/installations", new SaveInstallationRequest(order.Id, Today, "Murugan", null, null));
+        order = await GetAsync(order.Id);
+        Assert.Equal((visit.Id, false), (order.Progress.InstallationId, order.Progress.InstallationDone));
+        using (var refused = await Put(order, Same(order) with { InstallationRequired = false }))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+            Assert.Contains("already has an installation", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        await UploadAsync(owner, visit.Id);
+        await SendAsync<InstallationDto>(owner, HttpMethod.Post, $"/api/installations/{visit.Id}/done", new InstallationDoneRequest(Today, "Murugan", "Mr Ravi", null, visit.Version));
+        var invoice = await RaiseAsync(owner, order.Id);
+        await SendAsync<ReceiptDto>(owner, HttpMethod.Post, "/api/receipts/payments", Pay(order.CustomerId, s.Cash, invoice.Balance, invoice.Id));
+        order = await GetAsync(order.Id);
+        Assert.Equal(("Closed", false), (order.Status, order.CanEdit));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Put(order, Same(order) with { PromisedDate = Today.AddDays(90) })).StatusCode);
+
+        // Ticked by mistake, sent and paid: unticking closes the order at once.
+        var (wrong, c, d) = await TwoJobsAsync(owner, s, installation: true);
+        foreach (var card in new[] { c, d })
+        {
+            await PackAsync(owner, card);
+            await DispatchAsync(owner, wrong.Id, card.Id);
+        }
+
+        invoice = await RaiseAsync(owner, wrong.Id);
+        await SendAsync<ReceiptDto>(owner, HttpMethod.Post, "/api/receipts/payments", Pay(wrong.CustomerId, s.Cash, invoice.Balance, invoice.Id));
+        order = await GetAsync(wrong.Id);
+        Assert.Equal("Dispatched", order.Status);
+        order = await SendAsync<SalesOrderDto>(owner, HttpMethod.Put, $"/api/orders/{wrong.Id}", Same(order) with { InstallationRequired = false });
+        Assert.Equal("Closed", order.Status);
+    }
+
+    /// <summary>Task G.1: unticking and planning the visit at the same moment: exactly one of them, never a visit on an order without installation.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Unticking_and_planning_the_installation_at_once_one_wins(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        var (made, a, _) = await TwoJobsAsync(owner, s, installation: true);
+        a = await PackAsync(owner, a);
+        await DispatchAsync(owner, made.Id, a.Id);
+        var order = (await owner.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{made.Id}")))!;
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity], await databases.AtOnceAsync(provider,
+            db => db.SalesOrders.IgnoreQueryFilters().Where(o => o.Id == order.Id).ExecuteUpdateAsync(x => x.SetProperty(o => o.Version, o => o.Version)),
+            () => owner.PutAsJsonAsync(Uri($"/api/orders/{order.Id}"), new SaveSalesOrderRequest(order.PromisedDate, false, order.AssignedToId, order.Notes, order.Version)),
+            () => owner.PostAsJsonAsync(Uri("/api/installations"), new SaveInstallationRequest(order.Id, Today, null, null, null))));
+    }
+
+    /// <summary>Task G.1: two taps on Make invoice give one draft; after it is raised in part, the next tap makes the next one.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Make_invoice_opens_the_draft_there_is(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var accounts = await SignInAsync(api, s.Company.Accounts);
+        var (order, _, _) = await TwoJobsAsync(owner, s);
+
+        var taps = await Task.WhenAll(new[] { owner, accounts, owner, accounts }.Select(who => SendAsync<InvoiceDto>(who, HttpMethod.Post, "/api/invoices", new CreateInvoiceRequest(order.Id))));
+        var draft = taps[0];
+        Assert.All(taps, t => Assert.Equal(draft.Id, t.Id));
+        Assert.Equal(1, (await owner.GetFromJsonAsync<PagedResult<InvoiceListItemDto>>(Uri($"/api/invoices?orderId={order.Id}")))!.Total);
+
+        // The draft keeps what was typed in it.
+        draft = await SendAsync<InvoiceDto>(accounts, HttpMethod.Put, $"/api/invoices/{draft.Id}",
+            new SaveInvoiceRequest(draft.InvoiceDate, draft.PlaceOfSupply, [new SaveInvoiceLineRequest(draft.Lines[0].SalesOrderLineId, 1m, "4421")], draft.Version));
+        var again = await SendAsync<InvoiceDto>(accounts, HttpMethod.Post, "/api/invoices", new CreateInvoiceRequest(order.Id));
+        Assert.Equal((draft.Id, draft.Balance), (again.Id, again.Balance));
+
+        await SendAsync<InvoiceDto>(accounts, HttpMethod.Post, $"/api/invoices/{draft.Id}/raise", new InvoiceActionRequest(draft.Version));
+        var next = await SendAsync<InvoiceDto>(accounts, HttpMethod.Post, "/api/invoices", new CreateInvoiceRequest(order.Id));
+        Assert.NotEqual(draft.Id, next.Id);
+    }
+
+    /// <summary>Task G.1: what the next-step line of the order is worked out from, and whose name stands after "Waiting for".</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task The_order_says_how_far_it_is_and_who_may_do_the_next_step(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        async Task<SalesOrderProgressDto> ProgressAsync(long id) => (await owner.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{id}")))!.Progress;
+
+        var doers = (await sales.GetFromJsonAsync<SalesOrderOptionsDto>(Uri("/api/orders/options")))!.Doers;
+        Assert.Equal(("Accounts", "Accounts", "the Owner", "the Owner", "Salesperson"), (doers["receive"], doers["invoice"], doers["job"], doers["challan"], doers["resume"]));
+
+        // Nobody active in Accounts: the Owner does it. A module that is off: nobody does.
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.Users.IgnoreQueryFilters().Where(u => u.Id == s.Company.Accounts.Id || u.Id == s.Company.SalesAndAccounts.Id).ExecuteUpdateAsync(x => x.SetProperty(u => u.IsActive, false));
+            db.ModuleSwitches.Add(new Mostrar.Domain.Platform.ModuleSwitch(s.Company.CompanyId, Mostrar.Application.Modules.Dispatch, false));
+            await db.SaveChangesAsync();
+        }
+
+        doers = (await sales.GetFromJsonAsync<SalesOrderOptionsDto>(Uri("/api/orders/options")))!.Doers;
+        Assert.Equal("the Owner", doers["receive"]);
+        Assert.False(doers.ContainsKey("challan"));
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.ModuleSwitches.IgnoreQueryFilters().Where(m => m.CompanyId == s.Company.CompanyId).ExecuteDeleteAsync();
+        }
+
+        var (order, a, b) = await TwoJobsAsync(owner, s);
+        Assert.Equal(new SalesOrderProgressDto(2, 2, null, null, null, false, true, 0m), await ProgressAsync(order.Id));
+        a = await PackAsync(owner, a);
+        Assert.Equal(new SalesOrderProgressDto(2, 1, b.Id, null, null, false, true, 0m), await ProgressAsync(order.Id));
+        var challan = await SendAsync<ChallanDto>(owner, HttpMethod.Post, "/api/challans", Challan(order.Id, null, a.Id));
+        Assert.Equal(challan.Id, (await ProgressAsync(order.Id)).ChallanId);
+        await SendAsync<ChallanDto>(owner, HttpMethod.Post, $"/api/challans/{challan.Id}/dispatch", new ChallanActionRequest(challan.Version));
+        await RaiseAsync(owner, order.Id);
+        Assert.Equal(new SalesOrderProgressDto(2, 1, b.Id, null, null, false, false, 0m), await ProgressAsync(order.Id));
+
+        // Cancelled with money to give back, until it is marked refunded.
+        var (gone, _, _) = await TwoJobsAsync(owner, s);
+        var receipt = await SendAsync<ReceiptDto>(owner, HttpMethod.Post, "/api/receipts", new CreateReceiptRequest(gone.Id, Today, s.Cash, null, null, 5000m));
+        gone = (await owner.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{gone.Id}")))!;
+        gone = await SendAsync<SalesOrderDto>(owner, HttpMethod.Post, $"/api/orders/{gone.Id}/cancel", new SalesOrderActionRequest("Customer walked away", gone.Version, "Refund"));
+        Assert.Equal(5000m, gone.Progress.RefundDue);
+        receipt = (await owner.GetFromJsonAsync<ReceiptDto>(Uri($"/api/receipts/{receipt.Id}")))!;
+        await SendAsync<ReceiptDto>(owner, HttpMethod.Post, $"/api/receipts/{receipt.Id}/refunded", new MarkRefundedRequest(Today, s.Cash, null, receipt.Version));
+        Assert.Equal(0m, (await ProgressAsync(gone.Id)).RefundDue);
+    }
+
     // ---- helpers ----
 
     private static async Task<(SalesOrderDto Order, JobCardDto A, JobCardDto B)> TwoJobsAsync(HttpClient client, Setup s, bool installation = false, long? person = null)

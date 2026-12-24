@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import {
-  Clock, Factory, FileClock, HandCoins, Hourglass, IndianRupee, PackageMinus, PhoneCall, ReceiptText, Scale, TrendingUp, TriangleExclamationPoint, Truck, Users, Wallet,
+  Clock, Factory, FileClock, HandCoins, Hourglass, IndianRupee, PackageCheck, PackageMinus, PhoneCall, ReceiptText, Scale, TrendingUp, TriangleExclamationPoint, Truck, Users, Wallet,
 } from 'lucide-react'
 import type { StatTone } from '../../shared/ui'
 import { formatINR, formatNumber } from '../../shared/lib/format'
@@ -43,6 +43,7 @@ export function dashboardTiles(d: Dashboard): { sales: Tile[]; production: Tile[
   if (d.orders) {
     production.push(
       { key: 'inProduction', to: '/orders?status=InProduction', icon: <Factory />, label: 'Orders in production', value: formatNumber(d.orders.inProduction), tone: 'neutral' },
+      { key: 'ready', to: '/orders?status=Ready', icon: <PackageCheck />, label: 'Ready to send', value: formatNumber(d.orders.byStatus.find((s) => s.key === 'Ready')?.count ?? 0), footnote: 'Everything is packed' },
       { key: 'lateOrders', to: '/orders?due=late', icon: <TriangleExclamationPoint />, label: 'Late orders', value: formatNumber(d.orders.late), footnote: 'Promised date passed, not yet sent', tone: d.orders.late > 0 ? 'bad' : 'default' },
       { key: 'dueWeek', to: '/orders?due=week', icon: <Truck />, label: 'Deliveries due this week', value: formatNumber(d.orders.dueThisWeek), footnote: 'Promised in the next 7 days' },
     )

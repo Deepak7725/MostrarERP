@@ -14,6 +14,7 @@ using Mostrar.Application.Settings;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Masters;
+using Mostrar.Domain.Sales;
 using Mostrar.Infrastructure.Jobs;
 using Mostrar.Infrastructure.Persistence;
 using Mostrar.Infrastructure.Settings;
@@ -272,14 +273,14 @@ public class CollectionsTests(DatabasesFixture databases)
         var order = await OrderAsync(owner, s, customer.Id);
         (await Receive(order.Id, 8380m)).EnsureSuccessStatusCode();
         var a = await DraftAsync(owner, order.Id, 2m);
-        var b = await DraftAsync(owner, order.Id, 2m);
+        var b = await SecondDraftAsync(a, 2m);
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK], await databases.AtOnceAsync(provider, HoldNumbers, () => Raise(a), () => Raise(b)));
         Assert.Equal(8380m, (await InvoiceAsync(owner, a.Id)).AdvanceAdjusted + (await InvoiceAsync(owner, b.Id)).AdvanceAdjusted);
 
         // Two invoices of the same 4 sets: only one is raised.
         order = await OrderAsync(owner, s, customer.Id);
         a = await DraftAsync(owner, order.Id, 4m);
-        b = await DraftAsync(owner, order.Id, 4m);
+        b = await SecondDraftAsync(a, 4m);
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity], await databases.AtOnceAsync(provider, HoldNumbers, () => Raise(a), () => Raise(b)));
 
         // Two receipts of ₹30,000 on an order of ₹48,380: only one is saved.
@@ -293,6 +294,22 @@ public class CollectionsTests(DatabasesFixture databases)
             () => owner.PostAsJsonAsync(Uri($"/api/orders/{order.Id}/cancel"), new SalesOrderActionRequest("Gone", order.Version, null)));
         Assert.Equal(HttpStatusCode.OK, results[0]);
         Assert.Contains(results[1], new[] { HttpStatusCode.BadRequest, HttpStatusCode.UnprocessableEntity });
+
+        // Make invoice opens the draft there is (task G.1), but orders from before that can still have two: the first is put aside for a moment.
+        async Task<InvoiceDto> SecondDraftAsync(InvoiceDto first, decimal quantity)
+        {
+            async Task StatusAsync(InvoiceStatus status)
+            {
+                await using var db = await databases.CreateContextAsync(provider);
+                await db.Invoices.IgnoreQueryFilters().Where(i => i.Id == first.Id).ExecuteUpdateAsync(x => x.SetProperty(i => i.Status, status));
+            }
+
+            await StatusAsync(InvoiceStatus.Cancelled);
+            var second = await DraftAsync(owner, first.OrderId, quantity);
+            await StatusAsync(InvoiceStatus.Draft);
+            Assert.NotEqual(first.Id, second.Id);
+            return second;
+        }
 
         Task HoldNumbers(AppDbContext db) => db.NumberCounters.IgnoreQueryFilters().Where(c => c.CompanyId == s.Company.CompanyId)
             .ExecuteUpdateAsync(x => x.SetProperty(c => c.Version, c => c.Version));

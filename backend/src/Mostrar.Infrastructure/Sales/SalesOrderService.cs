@@ -18,10 +18,12 @@ using Mostrar.Domain.Dispatch;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Masters;
 using Mostrar.Domain.Numbering;
+using Mostrar.Domain.Production;
 using Mostrar.Domain.Records;
 using Mostrar.Domain.Sales;
 using Mostrar.Domain.Tax;
 using Mostrar.Domain.Workflow;
+using Mostrar.Infrastructure.Identity;
 using Mostrar.Infrastructure.Persistence;
 using Mostrar.Infrastructure.Settings;
 
@@ -50,6 +52,21 @@ internal sealed class SalesOrderService(
     };
 
     private const string DefaultSort = "-number";
+
+    /// <summary>The order's next steps and the right each one needs (same keys as the front end's orderActions.ts, task G.1).</summary>
+    private static readonly Dictionary<string, (string Screen, PermissionActions Action)> Steps = new(StringComparer.Ordinal)
+    {
+        ["resume"] = (Permissions.Orders, PermissionActions.Edit),
+        ["receive"] = (Permissions.Receipts, PermissionActions.Create),
+        ["jobCard"] = (Permissions.JobCards, PermissionActions.Create),
+        ["job"] = (Permissions.ProductionBoard, PermissionActions.Edit),
+        ["challan"] = (Permissions.Dispatch, PermissionActions.Create),
+        ["openChallan"] = (Permissions.Dispatch, PermissionActions.Edit),
+        ["invoice"] = (Permissions.Invoices, PermissionActions.Create),
+        ["planVisit"] = (Permissions.Dispatch, PermissionActions.Create),
+        ["openVisit"] = (Permissions.Dispatch, PermissionActions.Edit),
+        ["refund"] = (Permissions.Receipts, PermissionActions.Create),
+    };
 
     private sealed record Row(
         long Id, string Number, DateOnly OrderDate, DateOnly PromisedDate, string CustomerName, string? AssignedTo, string QuotationNumber,
@@ -166,7 +183,7 @@ internal sealed class SalesOrderService(
         var statuses = Enum.GetValues<SalesOrderStatus>()
             .Select(s => new StatusOptionDto(s.ToString(), names.GetValueOrDefault(s.ToString(), s.ToString()), s is not (SalesOrderStatus.Closed or SalesOrderStatus.Cancelled), false))
             .ToList();
-        return new SalesOrderOptionsDto(people, statuses, CanAssign(me));
+        return new SalesOrderOptionsDto(people, statuses, CanAssign(me), await StepDoers.NamesAsync(db, me, Steps, cancellationToken).ConfigureAwait(false));
     }
 
     public async Task<SalesOrderDto> GetAsync(long id, CancellationToken cancellationToken)
@@ -220,6 +237,8 @@ internal sealed class SalesOrderService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        // The tick decides which status is the order's last one, so it takes turns with payments, dispatch and installations (task G.1).
+        await using var tx = await MoneyLock.BeginAsync(db, db.SalesOrders.Where(o => o.Id == id).Select(o => o.CustomerId), cancellationToken).ConfigureAwait(false);
         var order = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
         var assignedToId = CanAssign(me) ? request.AssignedToId ?? order.AssignedToId!.Value : order.AssignedToId!.Value;
         if (assignedToId != order.AssignedToId)
@@ -227,8 +246,16 @@ internal sealed class SalesOrderService(
             await PartyChecks.CheckPersonAsync(db, assignedToId, null, cancellationToken).ConfigureAwait(false);
         }
 
+        if (order.InstallationRequired && !request.InstallationRequired
+            && await db.Installations.AnyAsync(i => i.SalesOrderId == id, cancellationToken).ConfigureAwait(false))
+        {
+            throw new BusinessRuleException("This order already has an installation, so Installation required stays ticked. If it is only planned and not needed, delete it first.");
+        }
+
         DomainRules.Apply(() => order.Update(request.PromisedDate, request.InstallationRequired, assignedToId, request.Notes));
+        await OrderProgress.FollowAsync(db, activity, id, request.InstallationRequired ? "installation required" : "no installation", cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 
@@ -397,7 +424,7 @@ internal sealed class SalesOrderService(
             .ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken).ConfigureAwait(false);
 
         var canAct = me.Can(Permissions.Orders, PermissionActions.Edit);
-        var canEdit = o.IsOpen && canAct;
+        var progress = await ProgressAsync(o, stored, cancellationToken).ConfigureAwait(false);
         var jobIds = await db.JobCards.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(j => j.SalesOrderId == o.Id)
             .Select(j => j.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var materialCost = (await Inventory.StockCost.PerMaterialAsync(db, jobIds, cancellationToken).ConfigureAwait(false)).Values
@@ -436,16 +463,33 @@ internal sealed class SalesOrderService(
             design,
             o.CreatedAtUtc,
             o.CreatedById is { } by ? people.GetValueOrDefault(by) : null,
-            canEdit,
+            canAct && o.CanEdit,
             canAct && o.Status is SalesOrderStatus.Confirmed or SalesOrderStatus.InProduction or SalesOrderStatus.Ready,
             canAct && o.Status == SalesOrderStatus.OnHold,
             canAct && (o.IsOpen || (me.IsFullAccess && o.CanCancel)),
             o.Version,
             materialCost,
             CanInvoice: me.Can(Permissions.Invoices, PermissionActions.Create) && o.Status is not (SalesOrderStatus.Cancelled or SalesOrderStatus.OnHold)
-                && await LeftToBillAsync(stored, cancellationToken).ConfigureAwait(false),
+                && progress.LeftToBill,
             LeftToReceive: await OrderMoney.LeftToReceiveAsync(db, o, cancellationToken).ConfigureAwait(false),
-            ShopDesign: shopDesign);
+            ShopDesign: shopDesign,
+            CanEditAll: canAct && o.IsOpen,
+            Progress: progress);
+    }
+
+    private async Task<SalesOrderProgressDto> ProgressAsync(SalesOrder o, List<SalesOrderLine> lines, CancellationToken cancellationToken)
+    {
+        var jobs = await db.JobCards.AsNoTracking().Where(j => j.SalesOrderId == o.Id).Select(j => new { j.Id, j.Status }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var left = jobs.Where(j => j.Status is not (JobCardStatus.Packed or JobCardStatus.Done)).ToList();
+        var challanId = await db.DeliveryChallans.Where(c => c.SalesOrderId == o.Id && c.Status == ChallanStatus.Ready).OrderBy(c => c.Id)
+            .Select(c => (long?)c.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var visit = await db.Installations.AsNoTracking().Where(i => i.SalesOrderId == o.Id).Select(i => new { i.Id, i.Status })
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var refundDue = o.Status != SalesOrderStatus.Cancelled ? 0m : await db.Receipts
+            .Where(r => r.SalesOrderId == o.Id && r.Status == ReceiptStatus.Received && r.OrderCancelOutcome == ReceiptOutcome.Refund && r.RefundedOn == null)
+            .SumAsync(r => r.Amount, cancellationToken).ConfigureAwait(false);
+        return new SalesOrderProgressDto(jobs.Count, left.Count, left.Count == 1 ? left[0].Id : null, challanId, visit?.Id, visit?.Status == InstallationStatus.Done,
+            await LeftToBillAsync(lines, cancellationToken).ConfigureAwait(false), refundDue);
     }
 }
 

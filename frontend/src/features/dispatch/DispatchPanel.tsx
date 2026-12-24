@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { CalendarPlus, Truck } from 'lucide-react'
 import { Button, DataTable, Dialog, Field, Input, Notice, State, Textarea, useToast } from '../../shared/ui'
+import { ORDERS_KEY } from '../orders/ordersApi'
 import { saveProblem } from '../settings/saveProblem'
 import { todayIst } from '../crm/leadsApi'
 import styles from '../quotations/Quotations.module.css'
@@ -86,6 +87,7 @@ export function InstallationDialog({ orderId, installation: live, onClose }: { o
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: INSTALLATIONS_KEY }),
         queryClient.invalidateQueries({ queryKey: CHALLANS_KEY }),
+        queryClient.invalidateQueries({ queryKey: ORDERS_KEY }), // the order's next step
       ])
       toast({ tone: 'success', title: installation ? 'Installation saved' : 'Installation planned' })
       onClose()

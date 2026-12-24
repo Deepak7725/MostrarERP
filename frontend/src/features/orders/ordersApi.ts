@@ -2,6 +2,7 @@ import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
 import type { Option } from '../crm/leadsApi'
 import type { Paged } from '../settings/settingsApi'
+import type { OrderStep } from './orderActions'
 
 // API types for Sales orders (task 2.2). Same shapes as Application/Sales/SalesOrderContracts.cs.
 
@@ -102,12 +103,32 @@ export interface Order {
   materialCost?: number
   /** Invoices: the person may make one and something is still left to bill (task 4.1). */
   canInvoice: boolean
+  /** Before production starts; after that `canEdit` covers only the promised date and the installation tick (task G.1). */
+  canEditAll: boolean
+  progress: OrderProgress
+}
+
+/** How far the order is, for its next-step line (task G.1). */
+export interface OrderProgress {
+  jobs: number
+  /** Job cards not packed yet; `jobId` when it is just one. */
+  jobsLeft: number
+  jobId: number | null
+  /** Made but not dispatched. */
+  challanId: number | null
+  installationId: number | null
+  installationDone: boolean
+  leftToBill: boolean
+  /** Money of a cancelled order still to give back. */
+  refundDue: number
 }
 
 export interface OrderOptions {
   people: Option[]
   statuses: { key: OrderStatus; name: string; isOpen: boolean }[]
   canAssign: boolean
+  /** Next step → who may do it, for "Waiting for Accounts" (task G.1). */
+  doers: Partial<Record<OrderStep, string>>
 }
 
 export interface OrderListQuery {

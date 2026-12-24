@@ -1,28 +1,74 @@
+import type { NextStepState } from '../../shared/ui'
+import { formatINR } from '../../shared/lib/format'
 import type { Order } from './ordersApi'
 
-export type OrderButton = 'resume' | 'receive' | 'jobCard' | 'challan' | 'invoice'
+/** Same keys as SalesOrderService.Steps on the server. */
+export type OrderStep = 'resume' | 'receive' | 'jobCard' | 'job' | 'openChallan' | 'challan' | 'invoice' | 'planVisit' | 'openVisit' | 'refund'
 
-/** Fixed order of the header buttons, so the ones beside the main button never swap places. */
-const BUTTONS: OrderButton[] = ['resume', 'receive', 'jobCard', 'challan', 'invoice']
+/** Fixed order of the buttons beside the main one, so they never swap places. */
+const STEPS: OrderStep[] = ['resume', 'receive', 'jobCard', 'job', 'openChallan', 'challan', 'invoice', 'planVisit', 'openVisit', 'refund']
 
 type AdvanceMoney = Pick<Order, 'advanceRequired' | 'advanceReceived' | 'leftToReceive'>
+type OrderFacts = Pick<Order, 'status' | 'installationRequired' | 'progress'> & AdvanceMoney
 
 /** The advance still to come: never more than the customer still owes, as they may have paid on the invoice instead. */
 export const advanceDue = (o: AdvanceMoney): number =>
   Math.max(Math.min(o.advanceRequired - o.advanceReceived, o.leftToReceive), 0)
 
-/** The order's main button (the next step) and the other steps the person can take now. */
-export function orderButtons(
-  o: Pick<Order, 'status'> & AdvanceMoney, can: Record<OrderButton, boolean>,
-): { main: OrderButton | null; others: OrderButton[] } {
-  const wanted: (OrderButton | false)[] = [
-    'resume',
+/** What is still open on the order, most urgent first, whoever does it. Goods go out before the bill until task G.4. */
+function openSteps(o: OrderFacts): OrderStep[] {
+  const p = o.progress
+  if (o.status === 'OnHold') return ['resume']
+  if (o.status === 'Cancelled') return p.refundDue > 0 ? ['refund'] : []
+  if (o.status === 'Closed') return []
+  const making = o.status === 'Confirmed' || o.status === 'InProduction'
+  const steps: (OrderStep | false)[] = [
     advanceDue(o) > 0 && 'receive',
-    o.status === 'Confirmed' && 'jobCard',
-    'challan',
-    'invoice',
-    'receive',
+    making && (p.jobs === 0 ? 'jobCard' : 'job'),
+    o.status === 'Ready' && (p.challanId === null ? 'challan' : 'openChallan'),
+    !making && p.leftToBill && 'invoice',
+    o.status === 'Dispatched' && o.installationRequired && !p.installationDone && (p.installationId === null ? 'planVisit' : 'openVisit'),
+    !making && o.leftToReceive > 0 && 'receive',
   ]
-  const main = wanted.find((b): b is OrderButton => b !== false && can[b]) ?? null
-  return { main, others: BUTTONS.filter((b) => b !== main && can[b]) }
+  return [...new Set(steps.filter((s) => s !== false))]
+}
+
+function stepText(step: OrderStep, o: OrderFacts): string {
+  switch (step) {
+    case 'resume': return 'resume the order to carry on'
+    case 'receive': {
+      const advance = advanceDue(o)
+      return advance > 0 ? `receive the advance of ${formatINR(advance)}` : `receive the balance of ${formatINR(o.leftToReceive)}`
+    }
+    case 'jobCard': return 'make the job card for the workshop'
+    case 'job': return o.status === 'Confirmed' ? 'start the work' : o.progress.jobsLeft > 1 ? `finish the ${o.progress.jobsLeft} jobs in the workshop` : 'finish the job in the workshop'
+    case 'challan': return 'make the challan to send the goods'
+    case 'openChallan': return 'send the goods; the challan is made'
+    case 'invoice': return 'make the invoice'
+    case 'planVisit': return 'plan the installation'
+    case 'openVisit': return 'fit it and mark the installation done'
+    case 'refund': return `give back ${formatINR(o.progress.refundDue)} to the customer and mark it refunded`
+  }
+}
+
+/**
+ * The order's next-step line, its button and the other steps this person can take now (task G.1).
+ * `can`: the right and the moment for each step. `doers`: who may do it, from the server; no entry means that module is off.
+ */
+export function orderNext(o: OrderFacts, can: Record<OrderStep, boolean>, doers: Partial<Record<OrderStep, string>>): { state: NextStepState; main: OrderStep | null; others: OrderStep[] } {
+  const open = openSteps(o).filter((s) => doers[s])
+  // The server starts no job before the advance is in.
+  const may = (s: OrderStep) => can[s] && !(s === 'job' && o.status === 'Confirmed' && advanceDue(o) > 0)
+  const main = open.find(may) ?? null
+  const extra: OrderStep[] = ['receive', 'jobCard', 'invoice']
+  const others = STEPS.filter((s) => s !== main && may(s) && (open.includes(s) || extra.includes(s)))
+  const first = open[0]
+  const state: NextStepState = main ? { kind: 'next', text: stepText(main, o) }
+    : first ? { kind: 'waiting', who: doers[first] ?? '', text: stepText(first, o) }
+    : o.status === 'Cancelled' ? { kind: 'done', text: 'This order was cancelled.' }
+    : o.status === 'Closed' ? { kind: 'done', text: 'The order is sent, billed and paid.' }
+    // Nothing open here and still not closed: an invoice has a balance of its own (rounding, or money set against another one).
+    : o.status === 'Ready' ? { kind: 'done', text: 'The order is billed and paid.' }
+    : { kind: 'waiting', who: doers.receive ?? 'the Owner', text: 'settle its invoices (Invoices tab), then the order closes by itself' }
+  return { state, main, others }
 }

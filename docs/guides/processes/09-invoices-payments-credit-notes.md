@@ -14,7 +14,7 @@ Order ─► Make invoice (Draft) ─► check quantities and HSN ─► Raise (
 
 ## 1. Make the invoice
 
-1. Open the order and click **Make invoice**. A **Draft** invoice opens with every line still to bill.
+1. Open the order and click **Make invoice**. A **Draft** invoice opens with every line still to bill. If the order already has a draft, that draft opens.
 
 ![The order, with Make invoice](../images/proc09-1-make-invoice.jpg)
 

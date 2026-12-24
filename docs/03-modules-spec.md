@@ -354,6 +354,9 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 - **Order detail** with tabs: Lines, Design, Job cards, Receipts, Invoices, Dispatch, Activity.
 
 ### Rules
+- The **next-step line** (task G.1) names one step from the order's status, its open work and the person's rights: advance, job card, job, challan, invoice, installation, balance. Who has no right to it reads *Waiting for* the roles that do.
+- After production starts only the promised date and Installation required can change, until Closed or Cancelled; unticking is refused once an installation exists (task G.1).
+- An order has one draft invoice at a time: *Make invoice* opens the draft there is (task G.1).
 - Status moves automatically from the linked records: first job card started → In production; all job cards packed → Ready; challan dispatched → Dispatched; installation signed → Installed; fully invoiced and paid → Closed.
 - Production cannot start until advance received ≥ advance required. Nobody can override it, not even the Owner (decided 19 Nov 2026, confirmed 28 Nov 2026 for task 2.4); with the default 0% there is no rule.
 - On hold works from Confirmed, In production or Ready, and Resume returns to the status it was held from (task 2.4).

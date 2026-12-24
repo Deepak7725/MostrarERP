@@ -35,7 +35,7 @@ vi.mock('./crm/leadsApi', async (real) => ({
 }))
 vi.mock('./crm/followUpsApi', async (real) => ({ ...(await real<typeof import('./crm/followUpsApi')>()), followUpDone: api.followUpDone, getFollowUpOptions: async () => ({ statuses: STATUSES, lostReasons: [], followUpRequired: false }) }))
 vi.mock('./invoices/invoicesApi', async (real) => ({ ...(await real<typeof import('./invoices/invoicesApi')>()), getInvoice: api.getInvoice, updateInvoice: api.updateInvoice, cancelInvoice: api.cancelInvoice, getInvoiceStatuses: async () => [] }))
-vi.mock('./orders/ordersApi', async (real) => ({ ...(await real<typeof import('./orders/ordersApi')>()), getOrder: api.getOrder, updateOrder: api.updateOrder, getOrderOptions: async () => ({ statuses: [], people: [], canAssign: false }) }))
+vi.mock('./orders/ordersApi', async (real) => ({ ...(await real<typeof import('./orders/ordersApi')>()), getOrder: api.getOrder, updateOrder: api.updateOrder, getOrderOptions: async () => ({ statuses: [], people: [], canAssign: false, doers: {} }) }))
 vi.mock('./dispatch/dispatchApi', async (real) => ({ ...(await real<typeof import('./dispatch/dispatchApi')>()), getDispatchOptions: async () => ({ canNewChallan: false }) }))
 vi.mock('./job-cards/jobCardsApi', async (real) => ({ ...(await real<typeof import('./job-cards/jobCardsApi')>()), getBoard: api.getBoard, moveJob: api.moveJob }))
 vi.mock('./settings/settingsApi', async (real) => ({ ...(await real<typeof import('./settings/settingsApi')>()), getCompany: api.getCompany, saveCompany: api.saveCompany, getBankAccounts: async () => [] }))
@@ -227,7 +227,8 @@ it('the order Edit box sends the version it was filled from', async () => {
   const order = (more: object) => ({
     id: 7, number: 'SO/0007', orderDate: '2026-12-20', promisedDate: '2027-01-20', customerId: 8, customerName: 'Sri Lakshmi', customerCode: 'CU/0008', quotationId: 3, quotationNumber: 'QT/0003', quotationVersion: 2,
     placeOfSupply: '33', status: 'Confirmed', lines: [], charges: [], advanceRequired: 0, advanceReceived: 0, leftToReceive: 100, approvedDesign: null, shopDesign: null, installationRequired: false, assignedToId: 2, notes: null,
-    totals: { gross: 100, discount: 0, taxable: 100, cgst: 9, sgst: 9, igst: 0, roundOff: 0, grandTotal: 118, isInterState: false, amountInWords: '' }, createdAtUtc: '2026-12-20T05:00:00Z', canEdit: true, version: 1, ...more,
+    totals: { gross: 100, discount: 0, taxable: 100, cgst: 9, sgst: 9, igst: 0, roundOff: 0, grandTotal: 118, isInterState: false, amountInWords: '' }, createdAtUtc: '2026-12-20T05:00:00Z', canEdit: true, canEditAll: true, version: 1, ...more,
+    progress: { jobs: 0, jobsLeft: 0, jobId: null, challanId: null, installationId: null, installationDone: false, leftToBill: true, refundDue: 0 },
   })
   api.getOrder.mockResolvedValue(order({}))
   api.updateOrder.mockRejectedValue(stale())

@@ -22,16 +22,17 @@ Approved quotation ─► Order: Confirmed ─► Advance received (≥ 25%) ─
 
 ![An order](../images/proc05-2-order.jpg)
 
-- The status line shows where the order is. It moves **by itself**: In production when the first job starts, Ready when every job is packed, Dispatched with the challan, Installed after installation.
+- **The line under the order number says what happens next**: **Next:** with the dark button for you to press, **Waiting for** Accounts or the Owner when it is somebody else's turn, or **All done**.
+- The progress bar shows where the order is. It moves **by itself**: In production when the first job starts, Ready when every job is packed, Dispatched with the challan, Installed after installation.
 - **Advance**: how much is required (the % from Settings × the order value with GST) and how much has been received.
 - Tabs: **Lines**, **Design** (the approved design revision), **Job cards**, **Receipts**, **Invoices**, **Dispatch**, **Activity**, **Attachments**.
-- Buttons (depending on your rights): the dark one is the next step (**Receive payment** while the advance is due, **Make job card**, **New challan** on a ready order, **Make invoice**). **More** holds **Edit** (promised date, installation, notes), **Hold** and **Cancel order**.
+- Buttons (depending on your rights): the dark one, on that line, is the next step. Lighter buttons at the top are other things you can do now. **More** holds **Edit** (promised date, installation, notes), **Hold** and **Cancel order**.
 
 ## 3. Record the advance (Accounts)
 
 1. Open the order and click **Receive payment**.
-2. Type the **Amount** (**Full balance** fills in all that is owed), check the **Date** (today; it can be earlier, never later).
-3. Choose **Paid by**: Cash, UPI, Bank transfer, Cheque or Card. For anything except cash, choose the **Bank account** it went into (the only one is chosen for you).
+2. Check the **Amount**: it starts with the advance still due (**Full balance** fills in all that is owed). Check the **Date** (today; it can be earlier, never later).
+3. Check **Paid by**: Cash, UPI, Bank transfer, Cheque or Card (it starts with the one last used on this device). For anything except cash, choose the **Bank account** it went into (the only one is chosen for you).
 4. Type the **Reference** (UTR, cheque number) for anything except cash.
 5. Click **Save receipt**. It gets a number (RC/0001…). If the internet drops, press **Try again**: the money is not recorded twice.
 
@@ -52,7 +53,7 @@ If the advance received is less than required, **Start** on a job card is refuse
 All three are under **More** at the top of the order.
 
 - **Hold**: the customer asked to wait. Production cannot move while the order is on hold. **Resume** takes it back to where it was.
-- **Edit**: change the promised date, installation or notes (lines and prices come from the quotation; revise the quotation before the order if they change).
+- **Edit**: change the promised date, installation or notes (lines and prices come from the quotation; revise the quotation before the order if they change). After production started you can still change the **promised date** and **Installation required**, until the order is closed.
 - **Cancel order**: only while nothing is dispatched or invoiced. Once production has started, only the **Owner** can do it: the job cards stop, and unused material goes back with **Return** on each job card's **Materials** tab. Cancelling keeps the order in the list as Cancelled and asks whether the money received is refunded or kept as customer credit.
 - **Mark refunded**: when you have paid a "To be refunded" receipt back, click **Mark refunded** on it (Receipts tab) and enter the date, how it was paid back and the UTR/cheque number. It then shows **Refunded** and no longer counts in Collections. Tell your accountant: a refund does not reach Tally by itself.
 

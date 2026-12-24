@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ClipboardList, FileText, IndianRupee, Pause, Pencil, Play, Truck, X } from 'lucide-react'
+import { CalendarPlus, ClipboardList, FileText, IndianRupee, Pause, Pencil, Play, SquareKanban, Truck, X } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, DetailLayout, Dialog, Field, Input, KeyValueList, MoreMenu, Notice, PageHeader, Select,
-  StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, DetailLayout, Dialog, Field, Input, KeyValueList, MoreMenu, NextStep, Notice, PageHeader, Select,
+  StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useRememberedTab, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { stateName } from '../../shared/lib/india'
@@ -13,8 +13,7 @@ import { recordKey } from '../../shared/records/recordsApi'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { createInvoice, INVOICES_KEY } from '../invoices/invoicesApi'
-import { dispatchOptionsKey, getDispatchOptions } from '../dispatch/dispatchApi'
-import { DispatchPanel } from '../dispatch/DispatchPanel'
+import { DispatchPanel, InstallationDialog } from '../dispatch/DispatchPanel'
 import { InvoicesPanel } from '../invoices/InvoicesPage'
 import { JobCardsPanel } from '../job-cards/JobCardsPanel'
 import { ReceiveDialog } from '../receipts/ReceiptDialogs'
@@ -25,7 +24,7 @@ import { Totals } from '../quotations/QuotationPage'
 import { sizeText } from '../catalogue/productSchema'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
 import quotationStyles from '../quotations/Quotations.module.css'
-import { advanceDue, orderButtons, type OrderButton } from './orderActions'
+import { advanceDue, orderNext, type OrderStep } from './orderActions'
 import {
   actOnOrder, getOrder, getOrderOptions, ORDER_BADGE, ORDER_OPTIONS_KEY, orderKey, orderStatusName, ORDERS_KEY, updateOrder, type Order, type OrderAction,
   type OrderLine, type OrderOptions, type OrderStatus,
@@ -41,7 +40,7 @@ export function OrderPage() {
   const id = Number(useParams().id)
   const queryClient = useQueryClient()
   const toast = useToast()
-  const [dialog, setDialog] = useState<'edit' | 'cancel' | 'receive' | null>(null)
+  const [dialog, setDialog] = useState<'edit' | 'cancel' | 'receive' | 'visit' | null>(null)
   const [busy, setBusy] = useState<OrderAction | null>(null)
   const canSeeReceipts = usePermission(SCREENS.receipts, 'view')
   const canReceive = usePermission(SCREENS.receipts, 'create')
@@ -49,14 +48,16 @@ export function OrderPage() {
   const canMakeJobCard = usePermission(SCREENS.jobCards, 'create')
   const canSeeInvoices = usePermission(SCREENS.invoices, 'view')
   const canSeeDispatch = usePermission(SCREENS.dispatch, 'view')
+  const canMoveJobs = usePermission(SCREENS.productionBoard, 'edit')
+  const canMakeDispatch = usePermission(SCREENS.dispatch, 'create')
+  const canEditDispatch = usePermission(SCREENS.dispatch, 'edit')
   const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
   const [invoicing, setInvoicing] = useState(false)
   const navigate = useNavigate()
   const { data: o, isLoadingError: isError } = useQuery({ queryKey: orderKey(id), queryFn: ({ signal }) => getOrder(id, signal) })
   const { data: options } = useQuery({ queryKey: ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getOrderOptions(signal) })
-  const { data: dispatch } = useQuery({
-    queryKey: dispatchOptionsKey(id), queryFn: ({ signal }) => getDispatchOptions(id, undefined, signal), enabled: canSeeDispatch && o?.status === 'Ready',
-  })
+  const [, rememberTab] = useRememberedTab('order', 'lines')
+  const [tabJump, setTabJump] = useState(0) // a new number opens the tabs again on the remembered one
 
   if (isError) return <State kind="error" title="Could not open this order" description="It may not exist, or you may not have access to it." />
   if (!o || !options) return <PageSkeleton />
@@ -102,15 +103,27 @@ export function OrderPage() {
     }
   }
 
-  const { main, others } = orderButtons(o, { resume: o.canResume, receive: canTakePayment, jobCard: canMakeCard, challan: o.status === 'Ready' && dispatch?.canNewChallan === true, invoice: o.canInvoice })
-  const buttons: Record<OrderButton, { label: string; icon: ReactNode; loading?: boolean; run: () => void }> = {
+  const { jobId, challanId, installationId } = o.progress
+  const { state, main, others } = orderNext(o, {
+    resume: o.canResume, receive: canTakePayment, jobCard: canMakeCard, job: canMoveJobs, challan: canMakeDispatch, openChallan: canEditDispatch, invoice: o.canInvoice,
+    planVisit: canMakeDispatch, openVisit: canEditDispatch, refund: canReceive,
+  }, options.doers)
+  const oneJob = jobId !== null && canSeeJobCards
+  const buttons: Record<OrderStep, { label: string; icon: ReactNode; loading?: boolean; run: () => void }> = {
     resume: { label: 'Resume', icon: <Play />, loading: busy === 'resume', run: () => void act('resume', 'Order resumed') },
     receive: { label: 'Receive payment', icon: <IndianRupee />, run: () => setDialog('receive') },
     jobCard: { label: 'Make job card', icon: <ClipboardList />, run: () => void navigate(`/job-cards/new?orderId=${o.id}`) },
+    job: oneJob
+      ? { label: 'Open job', icon: <ClipboardList />, run: () => void navigate(`/job-cards/${jobId}`) }
+      : { label: 'Open the board', icon: <SquareKanban />, run: () => void navigate('/production') },
+    openChallan: { label: 'Open challan', icon: <Truck />, run: () => void navigate(`/dispatch/challans/${challanId}`) },
+    planVisit: { label: 'Plan installation', icon: <CalendarPlus />, run: () => setDialog('visit') },
+    openVisit: { label: 'Open installation', icon: <CalendarPlus />, run: () => void navigate(`/dispatch/installations/${installationId}`) },
+    refund: { label: 'Show receipts', icon: <IndianRupee />, run: () => { rememberTab('receipts'); setTabJump(tabJump + 1) } },
     challan: { label: 'New challan', icon: <Truck />, run: () => void navigate(`/dispatch/challans/new?orderId=${o.id}`) },
     invoice: { label: 'Make invoice', icon: <FileText />, loading: invoicing, run: () => void makeInvoice() },
   }
-  const stepButton = (key: OrderButton, variant: 'primary' | 'secondary') => (
+  const stepButton = (key: OrderStep, variant: 'primary' | 'secondary') => (
     <Button key={key} variant={variant} icon={buttons[key].icon} loading={buttons[key].loading} onClick={buttons[key].run}>{buttons[key].label}</Button>
   )
 
@@ -153,7 +166,6 @@ export function OrderPage() {
         description={o.customerName}
         actions={
           <>
-            {main && stepButton(main, 'primary')}
             {others.map((key) => stepButton(key, 'secondary'))}
             <MoreMenu
               items={[
@@ -165,15 +177,18 @@ export function OrderPage() {
           </>
         }
       />
+      <NextStep
+        state={state}
+        action={main ? stepButton(main, 'primary') : state.kind === 'done' && <Button asChild><Link to="/orders">Back to orders</Link></Button>}
+      />
       {step >= 0 && <StatusSteps label="Order progress" steps={STEPS.map(name)} current={step} />}
       <div className={styles.stack}>
         {o.status === 'Cancelled' && <Notice tone="bad">Order cancelled: {o.cancelReason}</Notice>}
-        {o.status === 'OnHold' && <Notice tone="warn">This order is on hold. Resume it to carry on.</Notice>}
         <DetailLayout
           main={
             <Card>
               <CardBody>
-                <Tabs remember="order" defaultValue="lines">
+                <Tabs key={tabJump} remember="order" defaultValue="lines">
                   <TabsList aria-label="Order">
                     <TabsTrigger value="lines">Lines</TabsTrigger>
                     <TabsTrigger value="design">Design</TabsTrigger>
@@ -263,7 +278,8 @@ export function OrderPage() {
         />
       </div>
       {dialog === 'edit' && <EditDialog order={o} options={options} onClose={() => setDialog(null)} onSaved={(saved) => done(saved, 'Order saved')} />}
-      {dialog === 'receive' && <ReceiveDialog orderId={o.id} orderNumber={o.number} maxAmount={balance} onClose={() => setDialog(null)} />}
+      {dialog === 'receive' && <ReceiveDialog orderId={o.id} orderNumber={o.number} maxAmount={balance} advanceDue={advanceDue(o)} onClose={() => setDialog(null)} />}
+      {dialog === 'visit' && <InstallationDialog orderId={o.id} installation={null} onClose={() => setDialog(null)} />}
       {dialog === 'cancel' && (
         <CancelDialog
           received={o.advanceReceived}
@@ -332,6 +348,7 @@ function EditDialog({ order: live, options, onClose, onSaved }: {
   const [notes, setNotes] = useState(order.notes ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  const visitMade = order.installationRequired && order.progress.installationId !== null
   const save = async () => {
     setBusy(true)
     try {
@@ -361,20 +378,29 @@ function EditDialog({ order: live, options, onClose, onSaved }: {
     >
       <div className={styles.stack}>
         {errors.form && <Notice tone="bad">{errors.form}</Notice>}
+        {!order.canEditAll && <Notice>Work has started, so only the date and the installation can change.</Notice>}
         <Field label="Promised delivery date" required error={errors.promisedDate}>
           <Input type="date" min={order.orderDate} value={promisedDate} onChange={(e) => setPromisedDate(e.target.value)} />
         </Field>
-        <Checkbox label="Installation required" checked={installation} onChange={(e) => setInstallation(e.target.checked)} />
-        {options.canAssign && (
+        <Checkbox
+          label="Installation required"
+          hint={visitMade ? 'Its installation is already planned or done.' : undefined}
+          disabled={visitMade}
+          checked={installation}
+          onChange={(e) => setInstallation(e.target.checked)}
+        />
+        {order.canEditAll && options.canAssign && (
           <Field label="Salesperson" error={errors.assignedToId}>
             <Select value={assignedToId} onChange={(e) => setAssignedToId(e.target.value)}>
               {options.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </Select>
           </Field>
         )}
-        <Field label="Notes" error={errors.notes}>
-          <Textarea rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </Field>
+        {order.canEditAll && (
+          <Field label="Notes" error={errors.notes}>
+            <Textarea rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </Field>
+        )}
       </div>
     </Dialog>
   )

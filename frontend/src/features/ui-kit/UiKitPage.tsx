@@ -19,6 +19,7 @@ import {
   Field,
   Input,
   MoneyInput,
+  NextStep,
   Notice,
   NumberInput,
   PageHeader,
@@ -455,6 +456,14 @@ export function UiKitPage() {
             INV/26-27/0081 is 12 days past due.
           </Notice>
           <Notice tone="ok">Design Rev B approved by the customer.</Notice>
+        </div>
+      </Section>
+
+      <Section title="Next step">
+        <div className={styles.stack}>
+          <NextStep state={{ kind: 'next', text: 'receive the advance of ₹50,000.00' }} action={<Button variant="primary">Receive payment</Button>} />
+          <NextStep state={{ kind: 'waiting', who: 'Accounts', text: 'receive the advance of ₹50,000.00' }} />
+          <NextStep state={{ kind: 'done', text: 'The order is sent, billed and paid.' }} action={<Button>Back to orders</Button>} />
         </div>
       </Section>
 
