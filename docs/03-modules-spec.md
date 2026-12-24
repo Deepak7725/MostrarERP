@@ -537,6 +537,8 @@ Decided 25 Nov 2026: the ERP does **not** publish products, photos or a gallery 
 
 **Placing units and props** (task F.49, 24 Dec 2026): a new or copied unit always goes to a free spot, else a plain *No room* message and nothing is added; Fill wall and Copy units from leave out only what would hit a counter or a corner; Swap for lowers the count to what fits and says so. Details: 06, *Changed in F.49*.
 
+**Arranging props** (task F.52, 24 Dec 2026): a row of props is put in a pattern (Rows, Centre piece, Staggered, Zig-zag, Curve, V, Pyramid, Groups, Diagonal, Circle) or tidied as it stands, seen in 3D first, on this level, this unit or all units of the type. The count never drops without the button saying so; one Undo. Details: 06, *Changed in F.52*.
+
 The full spec is in [06-site-designer.md](06-site-designer.md): records (Shop design, Wall, Opening, Unit, Placement), libraries (props, backdrops, themes), the 3D view and walk mode, design → quotation (per prop plus extra charges), the printed sheets (wall elevation, prop layout, design sheet), permissions, settings and acceptance checks.
 
 Rules in short:

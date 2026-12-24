@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Bounds, CameraControls, Edges, Environment, Grid, Lightformer, OrbitControls, PerformanceMonitor } from '@react-three/drei'
 import { AdditiveBlending, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, MeshBasicMaterial, Object3D, PlaneGeometry, ExtrudeGeometry, Group, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NeutralToneMapping, Path, PerspectiveCamera, Plane, Raycaster, RepeatWrapping, Shape, SRGBColorSpace, Texture, TextureLoader, Vector2, Vector3 } from 'three'
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { ArrowDown, ArrowUp, CopyPlus, Focus, House, RotateCcw, RotateCw, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowDown, ArrowUp, CopyPlus, Focus, House, LayoutGrid, RotateCcw, RotateCw, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '../../../shared/ui'
 import { formatLength, useLengthUnit } from '../../../shared/length/lengthUnit'
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery'
@@ -25,7 +25,7 @@ import { trayBoxes, trayGroup, trayPlaces, traySize, type SceneTray, type TrayBo
 import { PropInstances } from './PropInstances'
 import { Shade, Sun } from './Shade'
 import { onlyWhenChanged } from './shadows'
-import { boxOf, propName, scenePieces, type PropSize, type ScenePiece } from '../props/props'
+import { boxOf, propName, scenePieces, type Level, type PropSize, type ScenePiece } from '../props/props'
 import type { UnitMoves } from '../useUnitMoves'
 import { TURN_STEP } from '../plan/units'
 import { DRAG_SLOP_PX, slidFrom } from '../plan/touchDrag'
@@ -307,6 +307,9 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
             <Nudge key={way} label={`Move the unit ${way > 0 ? 'up' : 'down'}`} icon={way > 0 ? <ArrowUp /> : <ArrowDown />}
               onStart={() => unitMoves!.liftStart(chosenUnit!)} step={() => unitMoves!.lift(chosenUnit!, way * NUDGE_MM)} onEnd={unitMoves!.liftEnd}><span className={styles.chosenWord}>{way > 0 ? 'Up' : 'Down'}</span></Nudge>
           ))}
+          {bar && drag!.onArrange && sized(chosen!, markedAt!.unit, library) && (
+            <Button variant="secondary" icon={<LayoutGrid />} onClick={() => drag!.onArrange!(chosen!)}>Arrange row</Button>
+          )}
           {/* Well away from Up and Down, so a hurried finger never removes. */}
           <span className={styles.chosenEnd}>
             {bar?.buttons.map(({ label, one }) => (
@@ -336,13 +339,24 @@ export default function ShopScene({ shop, library, unitTypes, mode = 'orbit', ey
  * Task D.12: one unit on its own, redrawn as its box changes (unit type box, list View, Site designer unit box).
  * Drawn by the same Unit as the shop, so every shape and glass style matches the design exactly.
  */
-export function UnitPreview({ unit, glass, library, themeId = null, piece }: { unit?: SceneUnit; glass?: GlassStyle; library: Library; themeId?: number | null; piece?: LonePiece }) {
+export function UnitPreview({ unit, glass, library, themeId = null, piece, level }: {
+  unit?: SceneUnit
+  glass?: GlassStyle
+  library: Library
+  themeId?: number | null
+  piece?: LonePiece
+  /** Task F.52: the unit with its props, seen close at this level (mm in the unit's frame), from as high as the level above lets one look in. */
+  level?: Pick<Level, 'x0' | 'x1' | 'z0' | 'z1' | 'y' | 'clear'>
+}) {
   const look = useMemo(() => makeLook(library, themeId), [library, themeId])
   const material = useMaterials()
   const types = useMemo(() => [{ id: unit?.unitTypeId, glass }] as UnitTypeOption[], [unit?.unitTypeId, glass])
   const ok = !!unit && unit.widthMm > 0 && unit.heightMm > 0 && unit.depthMm > 0
+  const pieces = useMemo(() => (level && unit ? scenePieces({ walls: [], freeUnits: [{ ...unit, xMm: 0, yMm: 0, rotationDegrees: 0 }] } as unknown as SceneShop, types, library.props) : []), [level, unit, types, library.props])
+  const high = level ? Math.min(400, level.clear) : 0
+  const up = level ? Math.min(1.1, level.clear / Math.max(1, level.z1 - level.z0)) : 0
   return (
-    <Canvas role="img" aria-label="3D picture of the unit. Drag to turn, pinch or scroll to zoom." gl={{ toneMapping: NeutralToneMapping }} dpr={[1, 1.75]} camera={{ fov: 35, position: [1.6, 1.4, 3.2] }}>
+    <Canvas role="img" aria-label="3D picture of the unit. Drag to turn, pinch or scroll to zoom." gl={{ toneMapping: NeutralToneMapping }} dpr={[1, 1.75]} camera={{ fov: 35, position: level ? [0.5, level.y * M + 3 * up, 3] : [1.6, 1.4, 3.2] }}>
       <color attach="background" args={[token('--sunken') || '#EEEEEE']} />
       <hemisphereLight args={['#FFFFFF', '#8A8378', 1.4]} />
       <directionalLight position={[3, 5, 4]} intensity={1.6} />
@@ -353,10 +367,21 @@ export function UnitPreview({ unit, glass, library, themeId = null, piece }: { u
         <Lightformer intensity={1} position={[0, 1, 5]} scale={[10, 2, 1]} />
       </Environment>
       {/* Refits when the size changes (a lone tray or base by a new key); a blank or 0 size draws nothing until it is typed. */}
-      <Bounds key={piece ? JSON.stringify(piece) : undefined} fit clip observe margin={1.15}>
-        {piece ? <Lone piece={piece} look={look} material={material} />
-          : ok && <Unit unit={unit!} at={{ x: 0, z: 0, rotationY: 0 }} look={look} material={material} unitTypes={types} lit spotLit />}
-      </Bounds>
+      {level && ok ? (
+        <>
+          <Unit unit={unit!} at={{ x: 0, z: 0, rotationY: 0 }} look={look} material={material} unitTypes={types} lit spotLit />
+          <PropInstances pieces={pieces} props={library.props} look={look} />
+          <OutlineBox colour="#C9A24A" rotationY={0} position={[((level.x0 + level.x1) / 2) * M, level.y * M, ((level.z0 + level.z1) / 2) * M]} scale={[(level.x1 - level.x0) * M, 2 * M, (level.z1 - level.z0) * M]} />
+          <Bounds fit observe margin={1.05}>
+            <mesh visible={false} geometry={CUBE} position={[((level.x0 + level.x1) / 2) * M, (level.y + high / 2) * M, ((level.z0 + level.z1) / 2) * M]} scale={[(level.x1 - level.x0) * M, high * M, (level.z1 - level.z0) * M]} />
+          </Bounds>
+        </>
+      ) : (
+        <Bounds key={piece ? JSON.stringify(piece) : undefined} fit clip observe margin={1.15}>
+          {piece ? <Lone piece={piece} look={look} material={material} />
+            : ok && <Unit unit={unit!} at={{ x: 0, z: 0, rotationY: 0 }} look={look} material={material} unitTypes={types} lit spotLit />}
+        </Bounds>
+      )}
       {/* 10 cm squares, a stronger line every metre, on the floor. */}
       <Grid infiniteGrid cellSize={0.1} sectionSize={1} cellColor={token('--line')} sectionColor={token('--line-strong')} fadeDistance={12} />
       <OrbitControls makeDefault maxPolarAngle={Math.PI / 2 - 0.05} />
@@ -575,6 +600,12 @@ function removeBar(hit: GroupHit, unit: SceneUnit, pieces: ScenePiece[], library
   }
   const row = hit.placement !== undefined ? piecesOfHit(pieces, hit) : []
   return row[0] ? { name: propName(library.props.find((x) => x.id === row[0]!.propId)), buttons: [{ label: hit.piece === undefined ? `Remove row (${row.length})` : 'Remove' }] } : null
+}
+
+/** Task F.52: a prop whose size is known can be arranged in patterns. */
+const sized = (hit: GroupHit, unit: SceneUnit, library: Library) => {
+  const prop = hit.placement !== undefined ? library.props.find((x) => x.id === unit.placements[hit.placement!]?.propId) : undefined
+  return !!prop?.lengthMm && !!prop.widthMm
 }
 
 /** The pieces a hit means: one prop, or its whole row. */

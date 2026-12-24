@@ -1542,7 +1542,7 @@ Open **Edit design** and the **Props** tab (beside *Units*). Props are what Most
 
 ![All rows: 5 necks with a 20 mm gap on every row](images/design-e7-all-rows.jpg)
 
-- **Spacing** (each filled level: deck, shelf, row or board): **Left margin**, **Right margin** and **Between props**, in the length unit you chose. Blank means even, as before. With margins typed, the first and last prop sit at the margins and the rest spread evenly between them; with *Between props* typed, the props keep that gap and the group stays centred between the margins. The views move as you type, and *Room for* and the *Does not fit* warning count with the spacing. Spacing is not shown on an L counter, or once props were moved by hand (**Arrange evenly** brings it back).
+- **Spacing** (each filled level: deck, shelf, row or board; under **More options** on the row): **Left margin**, **Right margin** and **Between props**, in the length unit you chose. Blank means even, as before. With margins typed, the first and last prop sit at the margins and the rest spread evenly between them; with *Between props* typed, the props keep that gap and the group stays centred between the margins. The views move as you type, and *Room for* and the *Does not fit* warning count with the spacing. Spacing is not shown on an L counter, or once props were moved by hand (**Spread evenly** brings it back).
 
 ![Between props 20 mm on Row 1: its 4 necks close up in the middle; rows 2 and 3 stay even](images/design-e7-spacing.jpg)
 
@@ -1636,19 +1636,40 @@ Trays are the ring boxes and earring or pendant trays with their rows of pads. T
 - Trays need a **flat deck**, a shelf or a base top. A Dikko board's rows take props only (its deck takes all three).
 - A standing tray is drawn standing in the 3D view, Walk, the wall front view and the printed sheets; it takes less depth but more height (a 350 × 250 × 40 mm tray stands about 255 mm tall). The 2D plan shows units only, as before. The quotation counts standing and flat trays the same.
 
-**Placing and moving trays or a row of props by hand (Place and the arrows)**
+**Arranging a row of props in a pattern (Arrange)**
 
-Counters have no front view to drag in, so every tray group, and every row of props on a flat level (deck, shelf or base top), has **Place** and **Move** on the Props tab:
+Puts a whole row in a curve, a V, a zig-zag and more, without moving props one by one:
 
-- **Place**: **Left**, **Centre**, **Right** or **Spread**. *Centre* puts three ring trays in the middle of Base 1, or a bust in the middle of its riser.
+![Tap a prop in 3D, then Arrange row](images/arrange-button.jpg)
+
+1. In the **3D** view, tap a prop, then **Arrange row** above the picture. Or open the row on the **Props** tab and tap **Arrange…**.
+2. Tap a picture button: **Rows**, **Centre piece**, **Staggered**, **Zig-zag**, **Curve**, **V**, **Pyramid**, **Groups**, **Diagonal** or **Circle**. Each small drawing shows your own props from above, with the front of the shelf at the bottom. The 3D picture shows the shelf (gold line) with the pattern. A grey button says why it cannot be used, for example *Needs 6 or more*.
+3. If you like, change it with **Closer**, **Wider**, **Flatter**, **Deeper** and **Flip** (for Rows: **Fewer rows** and **More rows**).
+4. Tap **Place**. Nothing changes in the design before that. **Undo** in the message puts everything back.
+
+![The Arrange box: patterns on the left, the shelf in 3D on the right](images/arrange-box.jpg)
+
+![The Arrange box on a phone (dark mode)](images/arrange-box-phone.jpg)
+
+- **The count never goes down by itself.** When not all props fit, the button says it, for example **Place 55, remove 5**.
+- **Which levels:** **This level**, **This unit** (all its filled levels) or **All 7 × Wall showcase** (every unit of that type with props). Only the pattern is copied: each level keeps its own props and count. The button says how many levels change; a level where the pattern does not fit stays as it is and is named.
+- **As now** keeps the row as it stands and shows buttons to tidy it: **Left**, **Centre**, **Right**, **Front**, **Middle**, **Back** and **Equal gaps**.
+- **With bases:** the top of a base is a level of its own, so its props get their own pattern. Props on the deck or shelf around a base keep clear of it and of trays. Arrange never moves a base or a tray.
+- An arranged row stands where you put it. When you make the unit narrower or copy the props to a smaller unit, arrange it again.
+- Props of the same size on one level (for example the same neck in two colours) are arranged together.
+- On a Dikko board's rows and an L counter you can use the patterns, but not the tidy buttons under **As now**.
+
+**Moving trays or a row of props by hand (Place and the arrows)**
+
+Counters have no front view to drag in, so every tray group, and every row of props on a flat level (deck, shelf or base top), has **Move** on the Props tab. Tray groups also have **Place**; for props use **Arrange** (above):
+
+- **Place**: **Left**, **Centre**, **Right** or **Spread**. *Centre* puts three ring trays in the middle of Base 1.
 - **Move** ◀ ▶ ▲ ▼: 10 mm a tap; hold to keep moving. ▲ = towards the back, ▼ = towards the front.
-- Props placed with Place or the arrows become *placed by hand* (their count is then fixed; **Spread** arranges them evenly again and gives the count back).
+- Props placed with Arrange or the arrows become *placed by hand* (their count is then fixed; **Spread evenly** spreads them out again and gives the count back).
 - Every step is checked: *Not changed: it would stick out — C2: Sub-base 3 and the props on Base 2 overlap: move one* means that spot is taken (here a sub-base sits in the middle of Base 2, so the props cannot be centred there).
 - Not on a Dikko board's rows or an L counter's two arms (those keep the even layout and the Elevation view).
 
 ![Place and Move on a tray group on Base 4 (desktop)](images/design-tray-place-desktop.jpg)
-
-![Place and Move on a row of props on a base top, on a phone (dark mode)](images/design-prop-place-phone.jpg)
 
 **Dragging trays, props and bases in the 3D view**
 
@@ -1812,7 +1833,7 @@ On the **Elevation** view (beside the editor), each prop is drawn on its shelf.
 
 - **Tap a prop** to pick it (it turns gold). Underneath, **Swap this one for** changes just that piece to another prop, and **Remove this one** takes it away.
 - **Drag a prop** left or right along its shelf, or up or down onto another shelf of the same unit. With a keyboard: pick it, then the arrow keys (left/right 10 mm, up/down a shelf).
-- Once you move, swap or remove a single piece, that level shows *14 placed by hand*. **Arrange evenly** on the Props tab spreads them out again.
+- Once you move, swap or remove a single piece, that level shows *14 placed by hand*. **Spread evenly** on the Props tab spreads them out again.
 - Counters and islands are not on a wall's elevation: change their props on the Props tab.
 
 ![Props in 3D](images/site-designs-13-3d-props.jpg)

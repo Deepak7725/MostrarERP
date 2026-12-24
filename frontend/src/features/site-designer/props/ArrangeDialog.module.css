@@ -1,0 +1,178 @@
+/* Task F.52: the Arrange box: picture buttons on the left, the level in 3D on the right; on a phone the picture stays on top. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.picture {
+  grid-area: 1 / 2;
+}
+
+.choices {
+  grid-area: 1 / 1;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.tile,
+.tool {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation; /* quick taps on Closer must not zoom the page */
+}
+
+.tile {
+  align-content: start;
+}
+
+.tile:hover:not(:disabled),
+.tool:hover:not(:disabled) {
+  background: var(--sunken);
+}
+
+.tile:focus-visible,
+.tool:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.tile > svg {
+  width: 100%;
+  height: 2.5rem;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 0;
+}
+
+.tile line {
+  stroke-width: 1.5px;
+}
+
+.on {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+  background: var(--gold-soft);
+  font-weight: 600;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.name svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.tile:disabled,
+.tool:disabled {
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+
+.tile:disabled svg,
+.tool:disabled svg {
+  opacity: 0.45;
+}
+
+.badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0 var(--space-1);
+  border-radius: 0 var(--radius-md) 0 var(--radius-md);
+  background: var(--bad);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr));
+  gap: var(--space-2);
+}
+
+.tool svg {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.status {
+  flex: 1 1 12rem;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.status svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--ok);
+}
+
+.status[data-warn] svg {
+  color: var(--bad);
+}
+
+@media (max-width: 640px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .picture {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    grid-area: auto;
+    background: var(--surface-raised);
+  }
+
+  .picture > div > div {
+    aspect-ratio: auto;
+    height: 12rem;
+  }
+
+  .choices {
+    grid-area: auto;
+  }
+
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .tile > svg {
+    height: 1.75rem;
+  }
+
+  .status {
+    flex-basis: 100%;
+  }
+}

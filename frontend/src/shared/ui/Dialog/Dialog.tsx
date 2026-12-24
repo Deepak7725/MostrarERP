@@ -15,6 +15,8 @@ export interface DialogProps {
   footer?: ReactNode
   /** 720px instead of 480px. */
   wide?: boolean
+  /** The footer stays in sight while the box scrolls (a picture and choices taller than a phone, task F.52). */
+  stickyFooter?: boolean
   /**
    * Makes the body and footer one form, so Enter in a field saves: give the footer's main button `type="submit"`.
    * The submit never reaches a form on the page behind the dialog.
@@ -26,14 +28,14 @@ export interface DialogProps {
 }
 
 /** Design system §4 Dialog: scrim, raised surface, 14px radius, focus trapped, Esc closes. */
-export function Dialog({ open, onOpenChange, trigger, title, description, footer, wide = false, onSubmit, returnTo, children }: DialogProps) {
+export function Dialog({ open, onOpenChange, trigger, title, description, footer, wide = false, stickyFooter = false, onSubmit, returnTo, children }: DialogProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
       <RadixDialog.Portal>
         <RadixDialog.Overlay className={styles.overlay} />
         <RadixDialog.Content
-          className={cx(styles.content, wide && styles.wide)}
+          className={cx(styles.content, wide && styles.wide, stickyFooter && styles.stickyFooter)}
           onInteractOutside={(e) => e.preventDefault()} // a tap beside the box must not throw away what was typed (task F.48)
           onCloseAutoFocus={returnTo && ((e) => {
             e.preventDefault()
@@ -43,7 +45,7 @@ export function Dialog({ open, onOpenChange, trigger, title, description, footer
             // Start on the first field (or footer button for confirms), not on the close button. `data-first` on a button
             // wins: for a box whose first footer button would lose work on Enter.
             const box = e.currentTarget as HTMLElement | null
-            const first = box?.querySelector<HTMLElement>('[data-first]') ?? box?.querySelector<HTMLElement>(
+            const first = box?.querySelector<HTMLElement>('[data-first]:not(:disabled)') ?? box?.querySelector<HTMLElement>(
               `.${styles.body} :is(input, select, textarea):not(:disabled), .${styles.footer} button:not(:disabled)`,
             )
             if (first) {

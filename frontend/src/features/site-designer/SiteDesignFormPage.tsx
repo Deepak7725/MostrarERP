@@ -25,6 +25,7 @@ import { planUnits } from './plan/units'
 import { UnitsPanel, type UnitRef } from './UnitsPanel'
 import { duplicateUnit } from './duplicateUnit'
 import { pathOf, useUnitMoves } from './useUnitMoves'
+import { ArrangeDialog } from './props/ArrangeDialog'
 import { PropsPanel } from './props/PropsPanel'
 import { PropCount } from './props/PropCount'
 import { followItem, itemOf, type OpenItem } from './props/openItem'
@@ -179,6 +180,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
   const [wallsSwapped, setWallsSwapped] = useState(0) // a new Units tab then: its lists do not see their walls being replaced
   const [picked, setPicked] = useState<PickedUnit | null>(null) // the unit on the Props tab, outlined in 3D
   const [listed, setListed] = useState(0) // task F.41: goes up with each pick in a list
+  const [arranging, setArranging] = useState<{ unit: UnitPath; index: number } | null>(null) // task F.52: the row in the Arrange box
   const [openItem, setOpenItem] = useState<OpenItem | null>(null) // task F.28: the one line open on the Props tab
   const form = useForm<SiteDesignValues>({
     resolver: zodResolver(siteDesignSchema),
@@ -461,6 +463,9 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
             </div>
           </Dialog>
         )}
+        {arranging && form.getValues(`${arranging.unit}.placements` as `freeUnits.0.placements`)?.[arranging.index] && (
+          <ArrangeDialog form={form} path={arranging.unit} index={arranging.index} unitTypes={options.unitTypes} library={library} check={keepsInside} onClose={() => setArranging(null)} />
+        )}
         {templating && (
           <RoomTemplateDialog existing={walls.fields.length} heightMm={Number(form.getValues('walls.0.heightMm')) || null}
             onClose={() => setTemplating(false)} onUse={applyTemplate}
@@ -577,7 +582,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                 </TabsContent>
                 <TabsContent value="props" className={styles.formCards}>
                   <PropsPanel form={form} unitTypes={options.unitTypes} library={library} propTypes={options.propTypes} unit={propUnit} onUnit={(u) => { pickInList(u); showTop() }} check={keepsInside}
-                    open={openItem} onOpen={(unit, item) => { if (item && unit !== propUnit) setPropUnit(unit); setOpenItem(item) }} onRemove={(unit, { kind, index }) => removeThing({ unit, [kind]: index, rotationY: 0 })} />
+                    open={openItem} onOpen={(unit, item) => { if (item && unit !== propUnit) setPropUnit(unit); setOpenItem(item) }} onRemove={(unit, { kind, index }) => removeThing({ unit, [kind]: index, rotationY: 0 })} onArrange={(unit, index) => setArranging({ unit, index })} />
                   <PropCount placements={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.placements)} library={library} themeId={scene.themeId}
                     bases={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.bases ?? [])}
                     trays={scene.walls.flatMap((w) => w.units).concat(scene.freeUnits).flatMap((u) => u.trays ?? [])} />
@@ -592,7 +597,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                 planNow={picture.marking}
                 show3d={drawn}
                 emptyAction={templateButton}
-                behindDialog={templating || editingUnit !== null}
+                behindDialog={templating || editingUnit !== null || arranging !== null}
                 plan={
                   <FloorPlan
                     walls={plan}
@@ -620,7 +625,7 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
                   />
                 }
                 shop={scene}
-                onDrag={{ ...groupDrag, onRemove: removeThing, onLevel: moveLevel }}
+                onDrag={{ ...groupDrag, onRemove: removeThing, onLevel: moveLevel, onArrange: ({ unit, placement }) => setArranging({ unit, index: placement! }) }}
                 unitMoves={{ ...moves.in3d, listed, pick: followed?.pick, remove: (u) => { moves.in3d.remove(u); setPropUnit(null); setOpenItem(null) } }}
                 pickedUnit={tab === 'props' || tab === 'units' ? propUnit : null}
                 onPick={(u, thing) => { // task F.18: a tap on a unit in 3D opens its props; task F.28: on a prop, tray or base, that line

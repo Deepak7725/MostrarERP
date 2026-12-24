@@ -15,8 +15,9 @@ const [FIRST_REPEAT_MS, REPEAT_MS] = [400, 80]
  */
 export function PlaceControls({ place, onPlace, onNudge, check, frontBack, name }: {
   /** The Place it is at now; null = moved by hand. */
-  place: Place | null
-  onPlace: (place: Place) => void
+  place?: Place | null
+  /** Trays only: props have the Arrange box (task F.52). */
+  onPlace?: (place: Place) => void
   /** Moves the group by dx (to the right) and dz (to the front), mm, reading the latest values. */
   onNudge: (dx: number, dz: number) => void
   /** The stick-out guard: false when the step was refused (and undone). */
@@ -32,9 +33,9 @@ export function PlaceControls({ place, onPlace, onNudge, check, frontBack, name 
   }
   return (
     <div className={styles.propColours}>
-      <Field label="Place" hint={place ? undefined : 'Moved by hand'}>
+      {onPlace && <Field label="Place" hint={place ? undefined : 'Moved by hand'}>
         <ChoiceChips aria-label={`Place ${name}`} options={PLACES.map((p) => ({ value: p, label: p }))} value={(place ?? '') as Place} onChange={onPlace} />
-      </Field>
+      </Field>}
       <Field label="Move" hint={`${NUDGE_MM} mm a tap; hold to keep moving`}>
         <span className={styles.addUnit} role="group" aria-label={`Move ${name}`}>
           <Nudge label={`Move ${name} left`} icon={<ArrowLeft />} step={() => step(-NUDGE_MM, 0)} />

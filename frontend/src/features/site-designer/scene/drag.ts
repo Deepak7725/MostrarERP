@@ -33,6 +33,8 @@ export interface GroupDrag {
    * the lists afterwards, after its Undo too: a prop that leaves its row is another line.
    */
   onLevel: (hit: GroupHit, way: 1 | -1, follow: (to: GroupHit, from: GroupHit) => void) => void
+  /** Task F.52: opens the Arrange box for the tapped prop's row. */
+  onArrange?: (hit: GroupHit) => void
 }
 
 export const STEP_MM = 10
