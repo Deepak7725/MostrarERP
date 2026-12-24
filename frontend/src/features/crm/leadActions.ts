@@ -7,7 +7,8 @@ const NEXT_STEPS: Record<LeadStatus, LeadAction[]> = {
   New: ['newDesign', 'followUp', 'newQuotation', 'convert'],
   Contacted: ['newDesign', 'followUp', 'newQuotation', 'convert'],
   RequirementTaken: ['openDesign', 'newQuotation', 'followUp', 'convert'],
-  Quoted: ['convert', 'followUp'],
+  // The wait is for the customer's answer; Convert to order asks for the customer details when it is yes (task F.47).
+  Quoted: ['followUp', 'convert'],
   OnHold: ['followUp', 'convert'],
   Won: [],
   Lost: [],

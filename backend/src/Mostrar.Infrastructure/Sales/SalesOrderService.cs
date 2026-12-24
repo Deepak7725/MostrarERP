@@ -14,6 +14,7 @@ using Mostrar.Application.Sales;
 using Mostrar.Application.Search;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Crm;
+using Mostrar.Domain.Dispatch;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Masters;
 using Mostrar.Domain.Numbering;
@@ -84,7 +85,16 @@ internal sealed class SalesOrderService(
         var customers = db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
         var quotations = db.Quotations.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
 
-        if (!string.IsNullOrWhiteSpace(filter.Status) && !string.Equals(filter.Status, SalesOrderListFilters.All, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(filter.Status, SalesOrderListFilters.ToBill, StringComparison.OrdinalIgnoreCase))
+        {
+            // Same rule as "Make invoice" (InvoiceBalances.BilledAsync): a line still has quantity not on a raised invoice.
+            query = query.Where(o => (o.Status == SalesOrderStatus.Ready || o.Status == SalesOrderStatus.Dispatched || o.Status == SalesOrderStatus.Installed)
+                && db.SalesOrderLines.Any(l => l.SalesOrderId == o.Id && l.Quantity > (db.InvoiceLines
+                    .Where(b => b.SalesOrderLineId == l.Id && db.Invoices.Any(i => i.Id == b.InvoiceId
+                        && (i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid || i.Status == InvoiceStatus.Paid)))
+                    .Sum(b => (decimal?)b.Quantity) ?? 0m)));
+        }
+        else if (!string.IsNullOrWhiteSpace(filter.Status) && !string.Equals(filter.Status, SalesOrderListFilters.All, StringComparison.OrdinalIgnoreCase))
         {
             var wanted = Enum.TryParse<SalesOrderStatus>(filter.Status, ignoreCase: true, out var s) && Enum.IsDefined(s)
                 ? s
@@ -244,7 +254,22 @@ internal sealed class SalesOrderService(
             ? throw new InputValidationException("reason", "Say why the order is cancelled.")
             : request.Reason.Trim();
 
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
         await using var tx = await MoneyLock.BeginAsync(db, db.SalesOrders.Where(o => o.Id == id).Select(o => o.CustomerId), cancellationToken).ConfigureAwait(false);
+        var found = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
+        if (!found.IsOpen && found.CanCancel && !me.IsFullAccess)
+        {
+            throw new ForbiddenException("Only the Owner can cancel an order once production has started.");
+        }
+
+        // Also while the order is In production: part of its goods may be out (task F.47).
+        var sent = await db.DeliveryChallans.Where(c => c.SalesOrderId == id && c.Status != ChallanStatus.Ready).Select(c => c.Number)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (sent is not null)
+        {
+            throw new BusinessRuleException($"Goods of this order were already dispatched (challan {sent}), so it cannot be cancelled.");
+        }
+
         if (await db.Invoices.AnyAsync(i => i.SalesOrderId == id && (i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid || i.Status == InvoiceStatus.Paid), cancellationToken).ConfigureAwait(false))
         {
             throw new BusinessRuleException("This order has raised invoices. Cancel them first.");
@@ -361,7 +386,9 @@ internal sealed class SalesOrderService(
                 .Select(s => s.Name).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             : null;
         var quotation = await db.Quotations.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(q => q.Id == o.QuotationId)
-            .Select(q => new { q.Number, q.VersionNumber }).FirstAsync(cancellationToken).ConfigureAwait(false);
+            .Select(q => new { q.Number, q.VersionNumber, q.ShopDesignId }).FirstAsync(cancellationToken).ConfigureAwait(false);
+        var shopDesign = await db.ShopDesigns.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(d => d.Id == quotation.ShopDesignId)
+            .Select(d => new SalesOrderShopDesignDto(d.Id, d.Number, d.Revision)).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var design = await db.QuotationDesigns.AsNoTracking()
             .Where(d => d.QuotationNumber == quotation.Number && d.Status == DesignStatus.Approved)
             .Select(d => new SalesOrderDesignDto(d.Revision, d.ApprovedOn, d.ApprovedBy)).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
@@ -412,12 +439,13 @@ internal sealed class SalesOrderService(
             canEdit,
             canAct && o.Status is SalesOrderStatus.Confirmed or SalesOrderStatus.InProduction or SalesOrderStatus.Ready,
             canAct && o.Status == SalesOrderStatus.OnHold,
-            canEdit,
+            canAct && (o.IsOpen || (me.IsFullAccess && o.CanCancel)),
             o.Version,
             materialCost,
             CanInvoice: me.Can(Permissions.Invoices, PermissionActions.Create) && o.Status is not (SalesOrderStatus.Cancelled or SalesOrderStatus.OnHold)
                 && await LeftToBillAsync(stored, cancellationToken).ConfigureAwait(false),
-            LeftToReceive: await OrderMoney.LeftToReceiveAsync(db, o, cancellationToken).ConfigureAwait(false));
+            LeftToReceive: await OrderMoney.LeftToReceiveAsync(db, o, cancellationToken).ConfigureAwait(false),
+            ShopDesign: shopDesign);
     }
 }
 

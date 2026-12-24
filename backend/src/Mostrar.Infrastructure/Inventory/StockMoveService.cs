@@ -8,6 +8,7 @@ using Mostrar.Domain.Common;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Inventory;
 using Mostrar.Domain.Production;
+using Mostrar.Domain.Sales;
 using Mostrar.Infrastructure.Persistence;
 using Mostrar.Infrastructure.Settings;
 
@@ -33,12 +34,19 @@ internal sealed class StockMoveService(AppDbContext db, ICurrentPermissions perm
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        // The same lock as cancelling the order, so nothing is issued while it is being cancelled (task F.47).
+        await using var tx = await MoneyLock.BeginAsync(db, db.SalesOrders.Where(o => db.JobCards.Any(j => j.Id == jobCardId && j.SalesOrderId == o.Id)).Select(o => o.CustomerId), cancellationToken).ConfigureAwait(false);
         var job = await FindJobAsync(me, jobCardId, cancellationToken).ConfigureAwait(false);
         if (!(issue ? CanIssue(job.Status) : CanReturn(job.Status)))
         {
             throw new BusinessRuleException(issue
                 ? "Material can be issued only while the job is not Packed or Done."
                 : "Material can be returned only until the job is Done.");
+        }
+
+        if (issue && await OrderCancelledAsync(job, cancellationToken).ConfigureAwait(false))
+        {
+            throw new BusinessRuleException("The order was cancelled, so no more material can be issued to this job.");
         }
 
         var ids = request.Lines.Select(l => l.MaterialId).ToList();
@@ -71,6 +79,7 @@ internal sealed class StockMoveService(AppDbContext db, ICurrentPermissions perm
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await ToDtoAsync(me, job, cancellationToken).ConfigureAwait(false);
     }
 
@@ -94,6 +103,9 @@ internal sealed class StockMoveService(AppDbContext db, ICurrentPermissions perm
     }
 
     private static bool CanIssue(JobCardStatus s) => s is not (JobCardStatus.Packed or JobCardStatus.Done);
+
+    private Task<bool> OrderCancelledAsync(JobCard job, CancellationToken cancellationToken) =>
+        db.SalesOrders.AnyAsync(o => o.Id == job.SalesOrderId && o.Status == SalesOrderStatus.Cancelled, cancellationToken);
 
     private static bool CanReturn(JobCardStatus s) => s != JobCardStatus.Done;
 
@@ -128,12 +140,13 @@ internal sealed class StockMoveService(AppDbContext db, ICurrentPermissions perm
         }).OrderBy(l => l.Code, StringComparer.OrdinalIgnoreCase).ToList();
 
         var canMove = me.Can(Permissions.Materials, PermissionActions.Edit);
-        IReadOnlyList<IssueChoiceDto> choices = canMove && CanIssue(job.Status)
+        var canIssue = canMove && CanIssue(job.Status) && !await OrderCancelledAsync(job, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<IssueChoiceDto> choices = canIssue
             ? await db.Materials.AsNoTracking().Where(m => m.IsActive).OrderBy(m => m.Code)
                 .Select(m => new IssueChoiceDto(m.Id, m.Code, m.Name, units.Where(u => u.Id == m.UnitId).Select(u => u.Name).FirstOrDefault() ?? string.Empty, m.StockOnHand))
                 .ToListAsync(cancellationToken).ConfigureAwait(false)
             : [];
-        return new JobMaterialsDto(lines, lines.Sum(l => l.Cost), canMove && CanIssue(job.Status), canMove && CanReturn(job.Status) && lines.Any(l => l.Net > 0m), choices);
+        return new JobMaterialsDto(lines, lines.Sum(l => l.Cost), canIssue, canMove && CanReturn(job.Status) && lines.Any(l => l.Net > 0m), choices);
     }
 }
 

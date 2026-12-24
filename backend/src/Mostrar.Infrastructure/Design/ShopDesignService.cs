@@ -325,6 +325,11 @@ internal sealed class ShopDesignService(
         if (previous is not null)
         {
             previous.Reopen();
+            if (await db.Quotations.AnyAsync(q => q.ShopDesignId == previous.Id, cancellationToken).ConfigureAwait(false))
+            {
+                previous.MarkQuoted(); // task F.47: what the customer was quoted stays locked
+            }
+
             activity.Add(ShopDesign.RecordKey, previous.Id, ActivityKind.Note, $"Rev {design.Revision} was deleted; this is the working revision again.");
         }
 
@@ -824,6 +829,10 @@ internal sealed class ShopDesignService(
                 .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             : null;
 
+        // Task F.47: its order was cancelled, so Make quotation makes the next version (that needs the Edit right too).
+        var orderCancelled = quotation is not null && me.Can(Permissions.Quotations, PermissionActions.Edit)
+            && await Sales.QuotationService.OrderCancelledAsync(db, quotation.Id, Enum.Parse<QuotationStatus>(quotation.Status), cancellationToken).ConfigureAwait(false);
+
         var canEdit = d.IsEditable && me.Can(Permissions.SiteDesigns, PermissionActions.Edit);
         return new ShopDesignDto(
             d.Id,
@@ -862,7 +871,7 @@ internal sealed class ShopDesignService(
             d.Version,
             canEdit,
             quotation,
-            quotation is null && d.Status != ShopDesignStatus.Superseded && me.Can(Permissions.Quotations, PermissionActions.Create),
+            (quotation is null || orderCancelled) && d.Status != ShopDesignStatus.Superseded && me.Can(Permissions.Quotations, PermissionActions.Create),
             d.FloorTileMm, d.FloorBorderMm, d.FloorInlayMm, d.FloorAccentColourId,
             d.PlanPictureKey is null ? null : new PlanPictureDto(d.PlanPictureMmPerPx, d.PlanPictureXMm, d.PlanPictureYMm, d.PlanPictureAngle, d.PlanPictureShown));
     }

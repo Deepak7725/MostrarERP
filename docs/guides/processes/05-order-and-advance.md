@@ -25,7 +25,7 @@ Approved quotation ─► Order: Confirmed ─► Advance received (≥ 25%) ─
 - The status line shows where the order is. It moves **by itself**: In production when the first job starts, Ready when every job is packed, Dispatched with the challan, Installed after installation.
 - **Advance**: how much is required (the % from Settings × the order value with GST) and how much has been received.
 - Tabs: **Lines**, **Design** (the approved design revision), **Job cards**, **Receipts**, **Invoices**, **Dispatch**, **Activity**, **Attachments**.
-- Buttons (depending on your rights): the dark one is the next step (**Receive payment** while the advance is due, **Make job card**, **Make invoice**). **More** holds **Edit** (promised date, installation, notes), **Hold** and **Cancel order**.
+- Buttons (depending on your rights): the dark one is the next step (**Receive payment** while the advance is due, **Make job card**, **New challan** on a ready order, **Make invoice**). **More** holds **Edit** (promised date, installation, notes), **Hold** and **Cancel order**.
 
 ## 3. Record the advance (Accounts)
 
@@ -53,7 +53,7 @@ All three are under **More** at the top of the order.
 
 - **Hold**: the customer asked to wait. Production cannot move while the order is on hold. **Resume** takes it back to where it was.
 - **Edit**: change the promised date, installation or notes (lines and prices come from the quotation; revise the quotation before the order if they change).
-- **Cancel order**: only while nothing is invoiced. Cancelling keeps the order in the list as Cancelled and asks whether the money received is refunded or kept as customer credit.
+- **Cancel order**: only while nothing is dispatched or invoiced. Once production has started, only the **Owner** can do it: the job cards stop, and unused material goes back with **Return** on each job card's **Materials** tab. Cancelling keeps the order in the list as Cancelled and asks whether the money received is refunded or kept as customer credit.
 - **Mark refunded**: when you have paid a "To be refunded" receipt back, click **Mark refunded** on it (Receipts tab) and enter the date, how it was paid back and the UTR/cheque number. It then shows **Refunded** and no longer counts in Collections. Tell your accountant: a refund does not reach Tally by itself.
 
 ---

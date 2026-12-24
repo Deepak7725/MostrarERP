@@ -89,6 +89,8 @@ export interface Order {
   /** The order total less all the customer paid or was credited, on the order or on its invoices. */
   leftToReceive: number
   approvedDesign: { revision: string; approvedOn: string | null; approvedBy: string | null } | null
+  /** The 3D design revision its quotation was counted from (task F.47). */
+  shopDesign?: { id: number; number: string; revision: string } | null
   createdAtUtc: string
   createdBy: string | null
   canEdit: boolean

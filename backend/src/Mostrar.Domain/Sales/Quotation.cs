@@ -31,7 +31,8 @@ public enum QuotationLinkState
 /// <summary>
 /// A quotation (spec §5, task 1.8). Decided 25 Nov 2026 with the owner: for a lead or a customer; discount % per line,
 /// checked against the sender's limit when it is sent (above it = Pending approval; the Owner approves, or turns it down
-/// back to Draft with a reason); only a Draft can be edited; Revise (from Sent, Approved, Rejected or Expired) makes the
+/// back to Draft with a reason); only a Draft can be edited; Revise (from Sent, Approved, Rejected or Expired, and from Converted
+/// once its order is cancelled, task F.47) makes the
 /// next version with the same number and marks this one Revised; only a Draft v1 can be deleted.
 /// Totals are worked out by <see cref="GstCalculator"/> on every save and stored, so a later change in Settings never
 /// changes a quotation already made.
@@ -170,8 +171,16 @@ public class Quotation : BranchEntity, IAssignable
     public static string NewShareToken() =>
         Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
-    public static bool CanRevise(QuotationStatus status) =>
-        status is QuotationStatus.Sent or QuotationStatus.Approved or QuotationStatus.Rejected or QuotationStatus.Expired;
+    /// <param name="orderCancelled">Task F.47: the order made from a Converted quotation was cancelled.</param>
+    public static bool CanRevise(QuotationStatus status, bool orderCancelled = false) =>
+        status is QuotationStatus.Sent or QuotationStatus.Approved or QuotationStatus.Rejected or QuotationStatus.Expired
+        || (status == QuotationStatus.Converted && orderCancelled);
+
+    /// <summary>
+    /// The customer's yes or no can be recorded: once sent, also after Valid till (task F.47: the old price is kept). One that
+    /// expired before it was sent has no answer: its discount may never have been approved.
+    /// </summary>
+    public bool CanRecordAnswer => Status == QuotationStatus.Sent || (Status == QuotationStatus.Expired && SentAtUtc is not null);
 
     public void SetNumber(string number, int versionNumber)
     {
@@ -286,6 +295,25 @@ public class Quotation : BranchEntity, IAssignable
         Status = QuotationStatus.Draft;
     }
 
+    /// <summary>Task F.47: the Owner typed a higher discount on an approved quotation themself, which is their approval.</summary>
+    public void RaiseApproval(decimal highestLineDiscount, long approvedById)
+    {
+        EnsureEditable();
+        if (highestLineDiscount > ApprovedDiscountPercent)
+        {
+            ApprovedDiscountPercent = highestLineDiscount;
+            DiscountApprovedById = approvedById;
+        }
+    }
+
+    /// <summary>Task F.47: a discount above the limit now goes further than what the Owner allowed, so they are asked again.</summary>
+    public void DropApproval()
+    {
+        EnsureEditable();
+        ApprovedDiscountPercent = null;
+        DiscountApprovedById = null;
+    }
+
     /// <summary>The Owner turns the discount down: back to Draft with the reason.</summary>
     public void TurnDown(string reason)
     {
@@ -296,7 +324,7 @@ public class Quotation : BranchEntity, IAssignable
 
     public void CustomerApproved()
     {
-        EnsureStatus("mark approved", QuotationStatus.Sent);
+        EnsureCanRecordAnswer("be marked approved");
         Status = QuotationStatus.Approved;
     }
 
@@ -309,7 +337,7 @@ public class Quotation : BranchEntity, IAssignable
 
     public void CustomerRejected(string reason)
     {
-        EnsureStatus("mark rejected", QuotationStatus.Sent);
+        EnsureCanRecordAnswer("be marked rejected");
         RejectedReason = TextRules.Required(reason, ReasonMaxLength, nameof(reason));
         Status = QuotationStatus.Rejected;
     }
@@ -325,15 +353,17 @@ public class Quotation : BranchEntity, IAssignable
     }
 
     /// <summary>A copy of this quotation as the next version (a Draft dated today); this one becomes Revised.</summary>
-    public Quotation Revise(DateOnly today, int validityDays)
+    public Quotation Revise(DateOnly today, int validityDays, bool orderCancelled = false)
     {
-        if (!CanRevise(Status))
+        if (!CanRevise(Status, orderCancelled))
         {
             throw new ArgumentException("Only a sent, approved, rejected or expired quotation can be revised.", nameof(today));
         }
 
-        var next = new Quotation(CustomerId, LeadId, today)
+        // A lead that became a customer has both; a new record takes one, and the lead link stays as history.
+        var next = new Quotation(CustomerId, CustomerId is null ? LeadId : null, today)
         {
+            LeadId = LeadId,
             BranchId = BranchId,
             Number = Number,
             VersionNumber = VersionNumber + 1,
@@ -366,6 +396,14 @@ public class Quotation : BranchEntity, IAssignable
         if (!IsEditable)
         {
             throw new InvalidOperationException("Only a Draft can be changed. Use Revise to make a new version.");
+        }
+    }
+
+    private void EnsureCanRecordAnswer(string action)
+    {
+        if (!CanRecordAnswer)
+        {
+            throw new ArgumentException($"This quotation cannot {action}: it was not sent, or it already has an answer.", nameof(action));
         }
     }
 

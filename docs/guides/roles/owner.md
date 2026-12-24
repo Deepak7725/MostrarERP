@@ -11,7 +11,7 @@ You run the company in the app. The **Owner** role has every right, sees every r
 | When | What | Where | Process guide |
 |---|---|---|---|
 | Morning | Look at the dashboard: follow-ups, quotes waiting for approval, late orders, late jobs, money due, low stock | Dashboard | — |
-| Morning | Approve discounts and purchase orders waiting for you | Dashboard → Quotes waiting for approval; bell | Process 4, 7 |
+| Morning | Approve discounts and purchase orders waiting for you | Dashboard → Quotes waiting for approval, or the WhatsApp link from the salesperson | Process 4, 7 |
 | During the day | Move job cards on the production board, from your phone in the workshop | Production board | Process 6 |
 | When material arrives | Receive goods, post to stock | Purchase orders → Receive goods | Process 7 |
 | When an order is ready | Challan, dispatch, delivery, installation | Order → Dispatch | Process 8 |
@@ -44,6 +44,7 @@ Below the tiles: sales by month, open alerts, new leads by source, the quotation
 - **Approve discounts** above a role's limit (Process 4).
 - **Approve purchase orders** above a role's limit (Process 7).
 - **Move a job back** on the board (Process 6).
+- **Cancel an order whose production has started**, while nothing is dispatched or invoiced.
 - **Cancel** a receipt, a customer payment, a credit note or a supplier payment (each needs a reason and is kept in the audit log).
 - **Adjust stock** after a physical count.
 - **Profit reports**: Order profitability, Customer-wise sales and margin.

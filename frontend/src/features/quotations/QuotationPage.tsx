@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Check, CopyPlus, FileDown, Image, Mail, MessageCircle, Pencil, RefreshCw, Send, ShieldCheck, ShoppingCart, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
@@ -45,10 +45,14 @@ export function QuotationPage() {
   const [converting, setConverting] = useState(false)
   const canMakeOrder = usePermission(SCREENS.orders, 'create')
   const [busy, setBusy] = useState<QuotationAction | 'pdf' | null>(null)
+  const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
+  const canEditQuotations = usePermission(SCREENS.quotations, 'edit')
+  // Kept with the page address, so it outlives the reload of the quotation and goes with the next change.
+  const notCarried = (useLocation().state as { notCarried?: string[] | null } | null)?.notCarried
   const [sending, setSending] = useState<SendChannel | null>(null)
   const { data: q, isError } = useQuery({ queryKey: quotationKey(id), queryFn: ({ signal }) => getQuotation(id, signal) })
   const { data: options } = useQuery({ queryKey: QUOTATION_OPTIONS_KEY, queryFn: ({ signal }) => getQuotationOptions(signal) })
-  const { data: designs } = useQuery({ queryKey: designsKey(id), queryFn: ({ signal }) => getDesigns(id, signal) })
+  const { data: designs, isError: designsFailed } = useQuery({ queryKey: designsKey(id), queryFn: ({ signal }) => getDesigns(id, signal) })
   const [params, setParams] = useSearchParams()
   const cameBack = q !== undefined && params.has(CONVERT_PARAM)
   // Back from the customer form: open the box once.
@@ -82,7 +86,9 @@ export function QuotationPage() {
       queryClient.invalidateQueries({ queryKey: LEADS_KEY }),
     ])
     toast({ tone: 'success', title: message })
-    if (saved.id !== q.id) void navigate(`/quotations/${saved.id}`)
+    if (saved.id !== q.id || saved.notCarried || notCarried) {
+      void navigate(`/quotations/${saved.id}`, { replace: saved.id === q.id, state: { notCarried: saved.notCarried } })
+    }
   }
 
   const act = async (action: QuotationAction, message: (saved: Quotation) => string) => {
@@ -96,6 +102,8 @@ export function QuotationPage() {
       setBusy(null)
     }
   }
+
+  const askOwner = `Please approve a discount of ${q.totals.highestDiscountPercent}% on quotation ${docNo(q)} for ${q.partyName}, total ${formatINR(q.totals.grandTotal)}. ${window.location.origin}/quotations/${q.id}`
 
   const pdf = async () => {
     setBusy('pdf')
@@ -120,7 +128,9 @@ export function QuotationPage() {
     ...(q.shopDesign
       ? [{
           label: 'Shop design',
-          value: <Link className={styles.link} to={`/site-designs/${q.shopDesign.id}`}>{q.shopDesign.number} · Rev {q.shopDesign.revision}</Link>,
+          value: canSeeDesigns
+            ? <Link className={styles.link} to={`/site-designs/${q.shopDesign.id}`}>{q.shopDesign.number} · Rev {q.shopDesign.revision}</Link>
+            : `${q.shopDesign.number} · Rev ${q.shopDesign.revision}`,
         }]
       : []),
     { label: 'Place of supply', value: `${stateName(q.placeOfSupply)} (${q.placeOfSupply})` },
@@ -157,6 +167,13 @@ export function QuotationPage() {
               <Button variant={q.canShare ? 'secondary' : 'primary'} icon={q.needsApproval ? <ShieldCheck /> : <Send />} loading={busy === 'send'}
                 onClick={() => void act('send', (s) => (s.status === 'PendingApproval' ? 'Sent to the Owner for approval' : 'Marked as sent'))}>
                 {q.needsApproval ? 'Ask for approval' : 'Mark as sent'}
+              </Button>
+            )}
+            {q.status === 'PendingApproval' && !q.canApprove && canEditQuotations && (
+              <Button asChild variant="primary">
+                <a href={`https://wa.me/?text=${encodeURIComponent(askOwner)}`} target="_blank" rel="noreferrer">
+                  <MessageCircle size={16} aria-hidden="true" /> Tell the Owner on WhatsApp
+                </a>
               </Button>
             )}
             {q.canApprove && (
@@ -205,6 +222,12 @@ export function QuotationPage() {
         {q.status === 'Draft' && q.needsApproval && !q.turnedDownReason && (
           <Notice tone="info">A discount of {q.totals.highestDiscountPercent}% is above your limit, so it goes to the Owner for approval first.</Notice>
         )}
+        {notCarried && notCarried.length > 0 && (
+          <Notice tone="warn" title="Check these lines">
+            Not everything typed on the design lines fits the new design. Check the price and discount of:
+            <ul>{notCarried.map((line, i) => <li key={i}>{line}</li>)}</ul>
+          </Notice>
+        )}
         {q.shopDesign?.changed && (
           <Notice
             tone="warn"
@@ -223,6 +246,9 @@ export function QuotationPage() {
           </Notice>
         )}
         {q.rejectedReason && q.status === 'Rejected' && <Notice tone="bad">Customer said no: {q.rejectedReason}</Notice>}
+        {q.shopDesign && (q.status === 'Approved' || q.status === 'Converted') && (
+          <Notice tone="ok">3D design {q.shopDesign.number} Rev {q.shopDesign.revision} was approved with this quotation.</Notice>
+        )}
         {approved && (
           <Notice tone="ok">
             Design Rev {approved.revision} is approved{approved.approvedBy ? ` by ${approved.approvedBy}` : ''}{approved.approvedOn ? ` on ${formatDate(approved.approvedOn)}` : ''}.
@@ -237,7 +263,8 @@ export function QuotationPage() {
         <DetailLayout
           main={
             <div className={styles.stack}>
-              <DesignPanel quotationId={q.id} />
+              {/* The older design list is for quotations without a 3D design, or that already use it (task F.47). */}
+              {(!q.shopDesign || designsFailed || (designs?.items.length ?? 0) > 0) && <DesignPanel quotationId={q.id} />}
               <Card>
                 <CardBody>
                   <Tabs remember="quotation" defaultValue="activity">
@@ -302,7 +329,10 @@ export function QuotationPage() {
         <CustomerApprovedDialog
           q={q}
           onClose={() => setApproving(false)}
-          onSave={async () => done(await actOnQuotation(q.id, 'customer-approved', q.version), 'Marked as approved by the customer')}
+          onSave={async () => {
+            await done(await actOnQuotation(q.id, 'customer-approved', q.version), 'Marked as approved by the customer')
+            if (canMakeOrder) setConverting(true)
+          }}
         />
       )}
       {asking && (
@@ -471,6 +501,7 @@ function CustomerApprovedDialog({ q, onClose, onSave }: { q: Quotation; onClose:
     >
       <div className={styles.stack}>
         {error && <Notice tone="bad">{error}</Notice>}
+        {q.status === 'Expired' && <Notice tone="warn">This quotation expired on {formatDate(q.validTill)}. Yes keeps the old price.</Notice>}
         <KeyValueList
           rows={[
             { label: 'Quotation', value: docNo(q), mono: true },

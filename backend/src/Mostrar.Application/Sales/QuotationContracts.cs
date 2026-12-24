@@ -144,7 +144,8 @@ public sealed record QuotationDto(
     bool CanRevise,
     bool CanShare,
     QuotationDesignLinkDto? ShopDesign,
-    int Version);
+    int Version,
+    IReadOnlyList<string>? NotCarried = null);
 
 /// <summary>
 /// The shop design revision a quotation was made from (task D.7). <see cref="Changed"/>: the newest revision of that design

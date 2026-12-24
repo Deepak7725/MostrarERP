@@ -22,6 +22,7 @@ describe('dashboard', () => {
       orders: { inProduction: 0, late: 0, dueThisWeek: 0, byStatus: [], notInvoiced: 2 },
     })
     expect(accounts.money.map((t) => t.key)).toEqual(['outstanding', 'overdue', 'collections', 'notInvoiced', 'expenses'])
+    expect(accounts.money.find((t) => t.key === 'notInvoiced')?.to).toBe('/orders?status=ToBill')
     expect(accounts.money.find((t) => t.key === 'overdue')?.to).toBe('/outstanding?overdueOnly=true')
     expect(accounts.money.find((t) => t.key === 'collections')?.to).toBe('/receipts?from=2026-11-01&to=2026-11-29')
     expect(accounts.money.find((t) => t.key === 'overdue')?.tone).toBe('bad')

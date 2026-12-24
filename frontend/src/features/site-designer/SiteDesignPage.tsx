@@ -101,6 +101,8 @@ export function SiteDesignPage() {
         queryClient.invalidateQueries({ queryKey: recordKey('shop-design', d.id) }),
       ])
       toast({ tone: 'success', title: `Quotation ${quote.number} made from ${designNo(d)}` })
+      // Lines that lost typed values are named on the quotation's page, so go there first (task F.47).
+      if (quote.notCarried) return void navigate(`/quotations/${quote.id}`, { state: { notCarried: quote.notCarried } })
       void navigate(quote.canEdit ? `/quotations/${quote.id}/edit` : `/quotations/${quote.id}`)
     } catch (err) {
       toast({ tone: 'error', title: saveProblem(err, 'quotation').message ?? 'Could not make the quotation. Try again.' })

@@ -818,7 +818,8 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var v2 = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{quote.Id}/update-from-design", new QuotationActionRequest(null, banner.Version));
         Assert.Equal((2, "Draft"), (v2.VersionNumber, v2.Status));
         Assert.Equal([84m, 1m, 2m, sqft, 1m], v2.Lines.Select(l => l.Quantity));
-        Assert.Equal(2m, v2.Lines[0].DiscountPercent);
+        Assert.Equal((2m, 0m), (v2.Lines[0].DiscountPercent, v2.Lines[2].DiscountPercent)); // the plain busts of the same size never had it
+        Assert.Null(v2.NotCarried);
         Assert.Equal("Fitting at site", v2.Lines[4].Description);
         Assert.Equal("Transport", Assert.Single(v2.Charges).Description);
         Assert.Equal((revB.Id, "B", false), (v2.ShopDesign!.Id, v2.ShopDesign.Revision, v2.ShopDesign.Changed));
@@ -828,6 +829,196 @@ public class ShopDesignsTests(DatabasesFixture databases)
         // Nothing changed since: Update is refused.
         using var again = await sales.PostAsJsonAsync(Uri($"/api/quotations/{v2.Id}/update-from-design"), new QuotationActionRequest(null, v2.Version));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, again.StatusCode);
+    }
+
+    /// <summary>
+    /// Task F.47: Update from design keeps the rate, discount, HSN and GST typed on bases, trays and backdrops, takes a price
+    /// changed in the design, and names what it could not keep. Then the road on: the customer's yes also accepts the 3D design,
+    /// the order shows the revision quoted, and after the order is cancelled Make quotation makes the next version.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Hand_set_prices_survive_and_a_cancelled_order_opens_the_road_again(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        long backdropId, gst5, hsnId;
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            var backdrop = new Backdrop("Fluted beige", null, null, null, BackdropPricing.PerSqFt, 150m);
+            SetCompany(backdrop, company.CompanyId);
+            db.Backdrops.Add(backdrop);
+            var five = new TaxRate(company.CompanyId, 5m, 2, true);
+            var hsn = new HsnCode(company.CompanyId, "9403", "Display fixtures", null);
+            db.TaxRates.AddRange(new TaxRate(company.CompanyId, 18m, 1, true), five);
+            db.HsnCodes.Add(hsn);
+            await db.SaveChangesAsync();
+            (backdropId, gst5, hsnId) = (backdrop.Id, five.Id, hsn.Id);
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, company.Owner);
+        using var sales = await SignInAsync(api, company.Salesperson);
+        Task<QuotationDto> QuoteAsync(long id) => sales.GetFromJsonAsync<QuotationDto>(Uri($"/api/quotations/{id}"))!;
+        Task<ShopDesignDto> DesignAsync(long id) => sales.GetFromJsonAsync<ShopDesignDto>(Uri($"/api/site-designs/{id}"))!;
+        Task<QuotationDto> StepAsync(QuotationDto q, string action) => SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{q.Id}/{action}", new QuotationActionRequest(null, q.Version));
+
+        var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
+        var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
+        var counterType = options.UnitTypes.Single(t => t.Name == "Counter");
+        var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
+        var tray = new SaveShopTrayRequest(null, 1, 1, "RingSlot", 350, 250, 40, 4, 5, Rate: 50m);
+        var c1 = Unit(counterType, "C1", 2000, 0) with
+        {
+            XMm = 3000, YMm = 2000,
+            Bases = [
+                new SaveShopBaseRequest(null, 0, "Rectangle", 120, 120, 80, Rate: 100m), // typed over
+                new SaveShopBaseRequest(null, 0, "Rectangle", 200, 200, 50, Rate: 200m), // left alone; the design's price changes
+                new SaveShopBaseRequest(null, 0, "Oval", 500, 300, 40, Rate: 300m), // typed over, then resized
+                new SaveShopBaseRequest(null, 0, "Hexagon", 90, 90, 30, Rate: 10m), // two with the same text and other prices
+                new SaveShopBaseRequest(null, 0, "Hexagon", 90, 90, 30, Rate: 20m),
+            ],
+        };
+        var w1 = Unit(showcase, "W1", 1200, 0) with { BackdropId = backdropId, Trays = [tray] };
+        var design = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null,
+            [Wall(null, "A", 6000) with { Units = [w1] }, Wall(null, "B", 4000), Wall(null, "C", 6000)], null, [c1]));
+        var quote = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/from-design/{design.Id}", new { });
+        SaveQuotationLineRequest Typed(QuotationLineDto l) => l switch
+        {
+            { Description: var d } when d.Contains("120 × 120", StringComparison.Ordinal) => ToSave(l) with { Rate = 450m, DiscountPercent = 5m, TaxRateId = gst5, HsnCodeId = hsnId },
+            { Description: var d } when d.Contains("Oval", StringComparison.Ordinal) => ToSave(l) with { Rate = 999m },
+            { Rate: 20m } => ToSave(l) with { DiscountPercent = 4m },
+            { Description: var d } when d.StartsWith("Tray", StringComparison.Ordinal) => ToSave(l) with { Rate = 60m, DiscountPercent = 3m, TaxRateId = gst5, HsnCodeId = hsnId },
+            { Description: var d } when d.StartsWith("Backdrop", StringComparison.Ordinal) => ToSave(l) with { Rate = 175m, DiscountPercent = 2m, TaxRateId = gst5, HsnCodeId = hsnId },
+            _ => ToSave(l),
+        };
+        quote = await SendAsync<QuotationDto>(sales, HttpMethod.Put, $"/api/quotations/{quote.Id}", new SaveQuotationRequest(null, null, null, quote.ValidTill, quote.PlaceOfSupply, null,
+            quote.Terms, null, [.. quote.Lines.Select(Typed)], [], quote.Version));
+
+        // Rev B: two of the first base and two trays, another price on the second base, the oval resized, the backdrop on a second unit.
+        var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{design.Id}/new-revision", new ShopDesignActionRequest((await DesignAsync(design.Id)).Version));
+        var counter = ToSave(revB.FreeUnits[0]);
+        var bases = counter.Bases!;
+        var wall = ToSave(revB.Walls[0].Units[0]);
+        revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revB.Id}", Save(revB) with
+        {
+            FreeUnits = [counter with { Bases = [bases[0], bases[1] with { Rate = 250m }, bases[2] with { WidthMm = 600 }, bases[3], bases[4], bases[0] with { Id = null }] }],
+            Walls = [Save(revB).Walls[0] with { Units = [wall with { Trays = [wall.Trays![0] with { Count = 2 }] }, Unit(showcase, "W2", 1200, 0) with { FromLeftMm = 1300, BackdropId = backdropId }] }, .. Save(revB).Walls.Skip(1)],
+        });
+        quote = await StepAsync(await QuoteAsync(quote.Id), "update-from-design");
+        QuotationLineDto Line(string part) => quote.Lines.Single(l => l.Description.Contains(part, StringComparison.Ordinal));
+        (decimal, decimal, decimal, string?, decimal) Values(QuotationLineDto l) => (l.Quantity, l.Rate, l.DiscountPercent, l.HsnCode, l.GstPercent);
+        Assert.Equal((2m, 450m, 5m, "9403", 5m), Values(Line("120 × 120")));
+        Assert.Equal((2m, 60m, 3m, "9403", 5m), Values(Line("Tray:")));
+        Assert.Equal((175m, 2m, "9403", 5m), (Line("Backdrop:").Rate, Line("Backdrop:").DiscountPercent, Line("Backdrop:").HsnCode, Line("Backdrop:").GstPercent));
+        Assert.Contains("2 units", Line("Backdrop:").Description, StringComparison.Ordinal);
+        Assert.Equal((1m, 250m, 0m, null, 18m), Values(Line("200 × 200")));
+        Assert.Equal((1m, 300m, 0m, null, 18m), Values(Line("Oval")));
+        Assert.Equal([(10m, 0m), (20m, 4m)], quote.Lines.Where(l => l.Description.Contains("90 × 90", StringComparison.Ordinal)).Select(l => (l.Rate, l.DiscountPercent)));
+        Assert.EndsWith("kept ₹175.00, the Design library says ₹150.00", quote.NotCarried![1], StringComparison.Ordinal);
+        Assert.Equal(2, quote.NotCarried.Count);
+        var lost = quote.NotCarried[0];
+        Assert.StartsWith("Base: Base – Oval 500 × 300 × 40 mm", lost, StringComparison.Ordinal);
+        Assert.Contains("999", lost, StringComparison.Ordinal);
+        Assert.Contains((await sales.GetFromJsonAsync<ActivityPageDto>(Uri($"/api/records/quotation/{quote.Id}/activity")))!.Items, x => x.Text.Contains(lost, StringComparison.Ordinal));
+        Assert.Null((await QuoteAsync(quote.Id)).NotCarried);
+
+        // The customer says yes: Rev B is accepted with it, Rev A is not.
+        quote = await StepAsync(await StepAsync(quote, "send"), "customer-approved");
+        async Task<bool> AcceptedAsync(long id) => (await sales.GetFromJsonAsync<ActivityPageDto>(Uri($"/api/records/shop-design/{id}/activity")))!.Items
+            .Any(x => x.Text.Contains($"Customer approved quotation {quote.Number}", StringComparison.Ordinal));
+        Assert.Equal((false, true), (await AcceptedAsync(design.Id), await AcceptedAsync(revB.Id)));
+
+        var leadNow = (await sales.GetFromJsonAsync<LeadDto>(Uri($"/api/leads/{lead.Id}")))!;
+        await SendAsync<ConvertLeadResultDto>(sales, HttpMethod.Post, $"/api/leads/{lead.Id}/convert", new ConvertLeadRequest(null,
+            new NewCustomerRequest(new SaveCustomerRequest("CMR Jewellery", null, null, "12 Main Road", null, "Coimbatore", null, "33", null, 30, null, true, null),
+                new SaveContactRequest("Mr Raju", "Owner", "9847012345", null, true, null), null), leadNow.Version));
+        async Task<SalesOrderDto> OrderAsync(long quotationId) => await SendAsync<SalesOrderDto>(sales, HttpMethod.Post, $"/api/orders/from-quotation/{quotationId}",
+            new ConvertToOrderRequest(Today.AddDays(30), false, null, (await QuoteAsync(quotationId)).Version));
+        Task<SalesOrderDto> CancelAsync(SalesOrderDto o) => SendAsync<SalesOrderDto>(sales, HttpMethod.Post, $"/api/orders/{o.Id}/cancel", new SalesOrderActionRequest("Customer walked away", o.Version));
+        var order = await OrderAsync(quote.Id);
+        Assert.Equal((revB.Id, revB.Number, "B"), (order.ShopDesign!.Id, order.ShopDesign.Number, order.ShopDesign.Revision));
+
+        // A newer revision changes nothing on the order; deleting it does not open the accepted one for changes.
+        var revC = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{revB.Id}/new-revision", new ShopDesignActionRequest((await DesignAsync(revB.Id)).Version));
+        Assert.Equal("B", (await sales.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{order.Id}")))!.ShopDesign!.Revision);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(Uri($"/api/site-designs/{revC.Id}"))).StatusCode);
+        var accepted = await DesignAsync(revB.Id);
+        Assert.Equal(("Quoted", false, false), (accepted.Status, accepted.CanEdit, accepted.CanMakeQuotation));
+
+        // Make quotation: opens the converted one while its order lives; after the cancel it makes the next version.
+        Task<QuotationDto> MakeAsync(long designId) => SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/from-design/{designId}", new { });
+        Assert.Equal(quote.Id, (await MakeAsync(revB.Id)).Id);
+        await CancelAsync(order);
+        Assert.True((await DesignAsync(revB.Id)).CanMakeQuotation);
+        var next = await MakeAsync(revB.Id);
+        Assert.Equal((quote.Number, quote.VersionNumber + 1, "Draft"), (next.Number, next.VersionNumber, next.Status));
+        Assert.Equal(next.Id, (await MakeAsync(revB.Id)).Id); // a second tap opens it
+
+        // The same with a design that changed meanwhile: counted again.
+        next = await StepAsync(await StepAsync(next, "send"), "customer-approved");
+        await CancelAsync(await OrderAsync(next.Id));
+        var revD = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{revB.Id}/new-revision", new ShopDesignActionRequest((await DesignAsync(revB.Id)).Version));
+        await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revD.Id}", Save(revD) with { FreeUnits = [] });
+        var last = await MakeAsync(revD.Id);
+        Assert.Equal((next.VersionNumber + 1, revD.Id), (last.VersionNumber, last.ShopDesign!.Id));
+        Assert.Equal(["Tray:", "Backdrop:"], last.Lines.Select(l => l.Description.Split(' ')[0]));
+        Assert.Equal((60m, 175m), (last.Lines[0].Rate, last.Lines[1].Rate));
+    }
+
+    /// <summary>
+    /// Review of F.47: a backdrop price is kept when the Design library's price differs, but named (typed or old: nobody can tell);
+    /// lines with the same text follow their own price, never their place; a line taken out of the design is named.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Update_from_design_names_a_library_price_change_and_never_mixes_up_equal_lines(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        long backdropId;
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            var backdrop = new Backdrop("Fluted beige", null, null, null, BackdropPricing.PerPiece, 150m);
+            SetCompany(backdrop, company.CompanyId);
+            db.Backdrops.Add(backdrop);
+            db.TaxRates.Add(new TaxRate(company.CompanyId, 18m, 1, true));
+            await db.SaveChangesAsync();
+            backdropId = backdrop.Id;
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var sales = await SignInAsync(api, company.Salesperson);
+        var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
+        var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
+        SaveShopBaseRequest Hexagon(decimal rate) => new(null, 0, "Hexagon", 90, 90, 30, Rate: rate);
+        var c1 = Unit(options.UnitTypes.Single(t => t.Name == "Counter"), "C1", 2000, 0) with
+        {
+            XMm = 3000, YMm = 2000, Bases = [Hexagon(10m), Hexagon(20m), new SaveShopBaseRequest(null, 0, "Oval", 500, 300, 40, Rate: 300m)],
+        };
+        var w1 = Unit(options.UnitTypes.Single(t => t.Name == "Wall showcase"), "W1", 1200, 0) with { BackdropId = backdropId };
+        var design = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, null,
+            [Wall(null, "A", 6000) with { Units = [w1] }, Wall(null, "B", 4000), Wall(null, "C", 6000)], null, [c1]));
+        var quote = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/from-design/{design.Id}", new { });
+        quote = await SendAsync<QuotationDto>(sales, HttpMethod.Put, $"/api/quotations/{quote.Id}", new SaveQuotationRequest(null, null, null, quote.ValidTill, quote.PlaceOfSupply, null,
+            quote.Terms, null, [.. quote.Lines.Select(l => l.Rate switch { 20m => ToSave(l) with { DiscountPercent = 4m }, 300m => ToSave(l) with { Rate = 333m }, _ => ToSave(l) })], [], quote.Version));
+
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.Backdrops.IgnoreQueryFilters().Where(b => b.Id == backdropId).ExecuteUpdateAsync(x => x.SetProperty(b => b.Rate, 180m));
+        }
+
+        // Rev B: the 10 rupee base and the oval go, one at 30 rupees comes; the 20 rupee base is now the first.
+        var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{design.Id}/new-revision",
+            new ShopDesignActionRequest((await sales.GetFromJsonAsync<ShopDesignDto>(Uri($"/api/site-designs/{design.Id}")))!.Version));
+        var counter = ToSave(revB.FreeUnits[0]);
+        await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revB.Id}", Save(revB) with { FreeUnits = [counter with { Bases = [counter.Bases![1], Hexagon(30m)] }] });
+        quote = (await sales.GetFromJsonAsync<QuotationDto>(Uri($"/api/quotations/{quote.Id}")))!;
+        quote = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{quote.Id}/update-from-design", new QuotationActionRequest(null, quote.Version));
+
+        Assert.Equal([(20m, 4m), (30m, 0m)], quote.Lines.Where(l => l.Description.Contains("90 × 90", StringComparison.Ordinal)).OrderBy(l => l.Rate).Select(l => (l.Rate, l.DiscountPercent)));
+        Assert.Equal(150m, quote.Lines.Single(l => l.Description.StartsWith("Backdrop", StringComparison.Ordinal)).Rate);
+        Assert.Equal(2, quote.NotCarried!.Count);
+        Assert.Contains(quote.NotCarried, x => x.Contains("Oval", StringComparison.Ordinal) && x.Contains("333.00", StringComparison.Ordinal));
+        Assert.Contains(quote.NotCarried, x => x.EndsWith("kept ₹150.00, the Design library says ₹180.00", StringComparison.Ordinal));
     }
 
     /// <summary>

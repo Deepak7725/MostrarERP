@@ -62,7 +62,7 @@ export function dashboardTiles(d: Dashboard): { sales: Tile[]; production: Tile[
     moneyTiles.push({ key: 'collections', to: `/receipts?${thisMonth}`, icon: <HandCoins />, label: 'Collections this month', value: money(d.collections) })
   }
   if (d.orders?.notInvoiced != null) {
-    moneyTiles.push({ key: 'notInvoiced', to: '/orders?status=Ready', icon: <ReceiptText />, label: 'Not yet invoiced', value: formatNumber(d.orders.notInvoiced),
+    moneyTiles.push({ key: 'notInvoiced', to: '/orders?status=ToBill', icon: <ReceiptText />, label: 'Not yet invoiced', value: formatNumber(d.orders.notInvoiced),
       footnote: 'Ready, dispatched or installed orders still to bill', tone: d.orders.notInvoiced > 0 ? 'warn' : 'default' })
   }
   if (d.payables) {

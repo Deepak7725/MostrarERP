@@ -485,7 +485,10 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
                   {preview.data?.needsApproval && (
                     <Notice tone="info">
                       A discount of {preview.data.totals.highestDiscountPercent}% is above your limit
-                      {options.maxDiscountPercent !== null ? ` of ${options.maxDiscountPercent}%` : ''}. The Owner approves it before it can be sent.
+                      {options.maxDiscountPercent !== null ? ` of ${options.maxDiscountPercent}%` : ''}.{' '}
+                      {(quotation?.approvedDiscountPercent ?? 0) >= preview.data.totals.highestDiscountPercent
+                        ? `The Owner allowed up to ${quotation?.approvedDiscountPercent}%. They are asked again only if you add or raise a discount above your limit, or give it on more pieces.`
+                        : 'The Owner approves it before it can be sent.'}
                     </Notice>
                   )}
                 </div>

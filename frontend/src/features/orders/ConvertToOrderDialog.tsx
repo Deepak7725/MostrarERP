@@ -65,6 +65,14 @@ export function ConvertToOrderDialog({ q, onClose }: { q: Quotation; onClose: ()
       <div className={styles.stack}>
         {leadId !== null && <Notice tone="warn">This quotation is still on a lead. Save the lead as a customer first; you then come straight back here to make the order.</Notice>}
         {noPrice && <Notice tone="warn" {...noPrice} />}
+        {q.shopDesign?.changed && (
+          <Notice tone="warn">
+            The design changed after this quotation.{' '}
+            {q.shopDesign.revision === q.shopDesign.newestRevision
+              ? 'The order uses the quotation as it was made. To use the change, cancel here and choose Update quotation.'
+              : `The order uses Rev ${q.shopDesign.revision}, not Rev ${q.shopDesign.newestRevision}. To use Rev ${q.shopDesign.newestRevision}, cancel here and choose Update quotation.`}
+          </Notice>
+        )}
         {errors.form && <Notice tone="bad">{errors.form}</Notice>}
         {leadId === null && (
           <>

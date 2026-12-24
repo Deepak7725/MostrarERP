@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { FileDown, Pencil, Trash2 } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, KeyValueList, PageHeader, State, Tabs, TabsContent, TabsList,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, KeyValueList, Notice, PageHeader, State, Tabs, TabsContent, TabsList,
   TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatDateTime } from '../../shared/lib/format'
@@ -93,6 +93,7 @@ export function JobCardPage() {
         }
       />
       <div className={styles.stack}>
+        {j.orderStatus === 'Cancelled' && <Notice tone="bad">Order cancelled. Work on this job has stopped.</Notice>}
         <DetailLayout
           main={
             <Card>

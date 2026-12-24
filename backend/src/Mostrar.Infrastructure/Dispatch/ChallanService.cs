@@ -371,6 +371,11 @@ internal sealed class ChallanService(
             throw new BusinessRuleException($"Order {order.Number} is on hold. Resume the order first.");
         }
 
+        if (order.Status == SalesOrderStatus.Cancelled)
+        {
+            throw new BusinessRuleException($"Order {order.Number} was cancelled, so nothing can be dispatched.");
+        }
+
         if (!CanSend.Contains(order.Status))
         {
             throw new BusinessRuleException($"Order {order.Number} has nothing packed to dispatch (it is {order.Status}).");
@@ -403,8 +408,8 @@ internal sealed class ChallanService(
             .Select(p => new ChallanPackageDto(p.BoxNumber, p.Contents)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var customer = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(x => x.Id == c.CustomerId)
             .Select(x => new { x.BusinessName, x.AddressLine1, x.AddressLine2, x.City, x.PinCode }).FirstAsync(cancellationToken).ConfigureAwait(false);
-        var orderNumber = await db.SalesOrders.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(o => o.Id == c.SalesOrderId)
-            .Select(o => o.Number).FirstAsync(cancellationToken).ConfigureAwait(false);
+        var order = await db.SalesOrders.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(o => o.Id == c.SalesOrderId)
+            .Select(o => new { o.Number, o.Status }).FirstAsync(cancellationToken).ConfigureAwait(false);
         var showroom = c.ShowroomId is { } showroomId
             ? await db.CustomerShowrooms.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(s => s.Id == showroomId)
                 .Select(s => new { s.Name, s.AddressLine1, s.AddressLine2, s.City, s.PinCode }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
@@ -414,12 +419,12 @@ internal sealed class ChallanService(
             : Join(showroom.AddressLine1, showroom.AddressLine2, showroom.City, showroom.PinCode);
 
         var edit = me.Can(Permissions.Dispatch, PermissionActions.Edit);
-        return new ChallanDto(c.Id, c.Number, c.ChallanDate, c.SalesOrderId, orderNumber, c.CustomerId, customer.BusinessName, c.ShowroomId,
+        return new ChallanDto(c.Id, c.Number, c.ChallanDate, c.SalesOrderId, order.Number, c.CustomerId, customer.BusinessName, c.ShowroomId,
             showroom?.Name ?? customer.BusinessName, address.Length == 0 ? null : address, jobs, packages,
             c.Transporter, c.VehicleNumber, c.LrNumber, c.DriverPhone, c.Status.ToString(), c.DispatchedOn, c.DeliveredOn, c.ReceivedBy,
             CanEdit: edit && c.Status == ChallanStatus.Ready,
             CanEditTransport: edit && c.Status != ChallanStatus.Delivered,
-            CanDispatch: edit && c.Status == ChallanStatus.Ready,
+            CanDispatch: edit && c.Status == ChallanStatus.Ready && order.Status != SalesOrderStatus.Cancelled,
             CanDeliver: edit && c.Status == ChallanStatus.Dispatched,
             CanDelete: me.Can(Permissions.Dispatch, PermissionActions.Delete) && c.Status == ChallanStatus.Ready,
             CanPrint: me.Can(Permissions.Dispatch, PermissionActions.Print),

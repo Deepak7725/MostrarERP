@@ -648,7 +648,7 @@ Check it is not the same enquiry (click the name to open that lead, if it is you
 - **Summary** on the right: contact, mobile (tap it on a phone to call), email, place, source, who it is assigned to, the next follow-up and who added it. **Notes** sit below.
 - **Activity**: log a **call**, **visit**, **WhatsApp** message or **note** after every conversation. Status changes are added here by themselves. Lines can't be changed once saved; add a new one to correct a mistake.
 - **Attachments**: add photos of the shop or a PDF (chapter 7, *Record pages*).
-- **The dark button is the next step**: **New shop design** on a new or contacted lead, **Open design** (or **New quotation** when there is no design) once the requirement is taken, and **Convert to customer** once it is quoted.
+- **The dark button is the next step**: **New shop design** on a new or contacted lead, **Open design** (or **New quotation** when there is no design) once the requirement is taken, and **Follow-up done** once it is quoted, while you wait for the answer. **Convert to customer** is under **More**.
 - **Follow-up done** (chapter 13) logs what happened and sets the next date in one step. **WhatsApp** opens a chat with the contact.
 - **More** holds the rest: **Edit** changes the details and **Change status** changes the status by hand.
 - **Convert to customer** (chapter 14) turns a lead that is going ahead into a customer, or links it to one you already have. The lead becomes **Won** and shows the customer's code and name in its Summary.
@@ -891,18 +891,18 @@ Click **New quotation** on the list, or **New quotation** on the **Quotations** 
 ### Sending, discount approval and the customer's answer
 
 - **Send on WhatsApp** or **Email** sends it (see **Sending to the customer** below) and marks it **Sent**. **Mark as sent** is for a quotation you handed over another way, for example printed. Either way, if it is for a lead, the lead moves to **Quoted**.
-- **A discount above your limit** (Salesperson: 5%, set per role in Settings → Roles): the button says **Ask for approval** instead, and the quotation becomes **Pending approval**. It is locked and cannot be sent.
-- **The Owner** opens it (from **Waiting for approval**) and clicks **Approve discount**, or **Turn down** with a short reason. Either way it goes back to **Draft**: after approval the salesperson sends it; after a turn-down the reason shows at the top, the salesperson changes the discount and asks again. A discount the Owner approved stays approved on that quotation (and its next versions); going higher asks again.
+- **A discount above your limit** (Salesperson: 5%, set per role in Settings → Roles): the button says **Ask for approval** instead, and the quotation becomes **Pending approval**. It is locked and cannot be sent. **Tell the Owner on WhatsApp** opens WhatsApp with the discount, the total and the link ready; choose the Owner and press send. The app itself sends the Owner no alert.
+- **The Owner** opens it (from **Waiting for approval**) and clicks **Approve discount**, or **Turn down** with a short reason. Either way it goes back to **Draft**: after approval the salesperson sends it; after a turn-down the reason shows at the top, the salesperson changes the discount and asks again. A discount the Owner approved stays approved on that quotation (and its next versions). It is asked again only when a discount above your limit is added or raised, or covers more pieces.
 
 ![Waiting for approval](images/quotations-5-approval.jpg)
 
-- On a **Sent** quotation, record the answer: **Customer approved**, or **Customer rejected** with the reason. **Customer approved** first asks **Did the customer approve?** and shows the total, because it cannot be undone (only a new version can change it).
+- On a **Sent** quotation, record the answer: **Customer approved**, or **Customer rejected** with the reason. **Customer approved** first asks **Did the customer approve?** and shows the total, because it cannot be undone (only a new version can change it). Then the **Convert to order** box opens by itself. When the quotation came from a shop design, that design revision counts as approved too and its Activity says so.
 - **A line without a price** (₹0.00) shows an amber note on the quotation, and again before you send it, record the approval or make the order. It does not stop you: some items are free on purpose.
 
 ![Did the customer approve?](images/quotations-8-customer-approved.jpg)
 
-- **Revise** (on a Sent, Approved, Rejected or Expired quotation) makes the next version as a new **Draft**, dated today, with the same lines. The old version becomes **Revised** and can no longer change.
-- **Expired**: a Draft, Pending approval or Sent quotation becomes Expired by itself after its **Valid till** date. Revise it to quote again.
+- **Revise** (on a Sent, Approved, Rejected or Expired quotation, and on a Converted one after its order is cancelled) makes the next version as a new **Draft**, dated today, with the same lines. The old version becomes **Revised** and can no longer change.
+- **Expired**: a Draft, Pending approval or Sent quotation becomes Expired by itself after its **Valid till** date. If it was sent and the customer still says yes, **Customer approved** keeps the old price: the box says that the quotation expired, and Activity records it. To quote a new price, use **Revise**.
 
 On a phone each line becomes a card and the page stacks:
 
@@ -930,6 +930,8 @@ On a phone each line becomes a card and the page stacks:
 ![What the customer sees on an old link](images/quotations-9-link-replaced.jpg)
 
 ### Design revisions
+
+A quotation made from a **shop design** does not show this card (unless it was already used): the 3D design has its own revisions (chapter 18). The card is for quotations without one.
 
 A customer rarely approves the first design. The **Design revisions** card on the quotation page keeps every try: **Rev A**, **Rev B**, **Rev C**… with the pictures, what the customer said and the final approval. The revisions belong to the quotation **number**, so v1, v2 and v3 of QT/0001 all show the same card (a new price does not start the design again).
 
@@ -1869,7 +1871,7 @@ When the props are placed, tap **Make quotation** on the design page. The app co
 - Cabinets, glass and lighting are never priced.
 - **Extra charges** are not added by themselves: add the ones you need with **Add from list…** in the editor and type the amount. Set any discount within your limit, then save and send as usual.
 
-The quotation shows **Shop design SD/0001 · Rev A** in its summary, and the revision becomes **Quoted** and is **locked**. The design page then shows **Open quotation** instead of Make quotation; each design has one quotation (later revisions open the same one). If that quotation was made by mistake, delete it while it is still a Draft that was never sent: the revision goes back to **Draft**, so you can change it and tap Make quotation again.
+The quotation shows **Shop design SD/0001 · Rev A** in its summary, and the revision becomes **Quoted** and is **locked**. The design page then shows **Open quotation** instead of Make quotation; each design has one quotation (later revisions open the same one). Once the order made from it is cancelled, **Make quotation** makes its next version. If that quotation was made by mistake, delete it while it is still a Draft that was never sent: the revision goes back to **Draft**, so you can change it and tap Make quotation again.
 
 ![Make quotation on a shop design](images/site-designs-17-make-quotation.jpg)
 
@@ -1877,7 +1879,11 @@ The quotation shows **Shop design SD/0001 · Rev A** in its summary, and the rev
 
 Make a **New revision**, change it (for example W5 from 72 to 60 busts) and save. If the new revision counts other props or backdrops, the quotation shows **Design changed after this quotation** with an **Update quotation** button. Moving a unit or changing a wall colour does not show it; only a change in what is priced does.
 
-**Update quotation** counts the design lines again from the newest revision. Your typed lines and charges stay, and each product keeps its discount %. A **Draft** is updated as it is; a **Sent, Approved, Rejected or Expired** quotation becomes the **next version** (v2) with the new counts, just like Revise. The newest revision then becomes Quoted.
+**Update quotation** counts the design lines again from the newest revision. Your typed lines and charges stay. Each product keeps its discount %; bases, trays and backdrops also keep the price, HSN and GST you typed (a price you never changed follows the design). Lines that changed in the design, so that nothing could be kept, are named under **Check these lines** and in Activity, with what was typed before; so are backdrops whose price in the Design library is not the one on the line.
+
+![Check these lines](images/quotations-17-check-lines.jpg)
+
+ A **Draft** is updated as it is; a **Sent, Approved, Rejected or Expired** quotation becomes the **next version** (v2) with the new counts, just like Revise. The newest revision then becomes Quoted.
 
 ![The design changed after quoting](images/quotations-14-design-changed.jpg)
 
@@ -1940,7 +1946,7 @@ The lines and totals are copied from the quotation and do not change afterwards.
 ### The orders list
 
 - **Menu → Sales → Orders.** Each row shows the customer, the order and quotation numbers, the status, the total, the dates and the salesperson. A red **Late** mark shows when the promised date has passed and the goods have not gone out.
-- Filter by **status**, **salesperson** (people who see everyone's orders), and **Due this week** or **Late**. Search by customer, order number or quotation number. Choose columns and **Export** as on the other lists.
+- Filter by **status** (**Not yet invoiced** shows ready, dispatched and installed orders with something left to bill), **salesperson** (people who see everyone's orders), and **Due this week** or **Late**. Search by customer, order number or quotation number. Choose columns and **Export** as on the other lists.
 - A salesperson sees only their own orders.
 
 ![The orders list](images/orders-1-list.jpg)
@@ -1951,13 +1957,17 @@ The lines and totals are copied from the quotation and do not change afterwards.
 
 - At the top: the number, the status and the buttons for what can be done. **The dark button is the next step**: **Receive payment** while the advance is due, then **Make job card**, then **Make invoice**, then **Receive payment** again; **Resume** on an order that is on hold. **Edit**, **Hold** and **Cancel order** are under **More**. The progress bar shows Confirmed → In production → Ready → Dispatched → Installed → Closed. The later steps are set by themselves as job cards, dispatch and invoices are built.
 - **Advance** (right) shows the **advance required** and the **advance received**. The required amount is the advance % in **Settings → Workflow** applied to the order total on the day the order was made (nothing is required when the % is 0). It cannot be changed on one order. The received amount is the total of the order's receipts (see chapter 20). **Balance on order** is what the customer still owes: it also takes off what was paid or credited on the order's invoices.
-- **Lines** tab: the items, charges and totals copied from the quotation. **Design** tab: the approved design revision, if any (designs are kept on the quotation). **Activity** records every step by itself; **Attachments** keeps photos or PDFs.
-- **Edit** changes the promised delivery date, installation, notes and (for people who see everyone's orders) the salesperson. **Hold** pauses an order (Confirmed, In production or Ready); while it is on hold its jobs cannot move on the Production board. **Resume** puts it back in step with its jobs (all packed = **Ready**). An order whose production has started can no longer be edited or cancelled.
+- **Lines** tab: the items, charges and totals copied from the quotation. **Design** tab: the 3D design revision the customer approved with the quotation, with **Open 3D design** (or the approved design revision of an older quotation). A newer revision of the design does not change it (picture below). **Activity** records every step by itself; **Attachments** keeps photos or PDFs.
+- **New challan** is the next step on a **Ready** order, once the advance is in.
+- **Edit** changes the promised delivery date, installation, notes and (for people who see everyone's orders) the salesperson. **Hold** pauses an order (Confirmed, In production or Ready); while it is on hold its jobs cannot move on the Production board. **Resume** puts it back in step with its jobs (all packed = **Ready**). An order whose production has started can no longer be edited, and only the **Owner** can cancel it.
 - The status follows the job cards by itself: the first job started makes the order **In production**; when every job card is **Packed** it becomes **Ready** (and back to In production if the Owner moves a job back). Deleting a job card counts too: if the ones left are all packed, the order is **Ready**.
 - After that, dispatch, installation and money move it on: **Dispatched** when every job card has gone on a dispatched challan, **Installed** when the installation visit is done, and **Closed** when it is fully invoiced and paid. The **Dispatch** tab is described in chapter 32.
 - **Cancel order** asks for a reason, which stays on the order. If money has been received on the order, it also asks what happens to it (see chapter 20). A cancelled order cannot be changed.
+- **The customer walks away after production started:** the **Owner** can cancel as long as nothing was dispatched and no invoice is raised. The job cards stop where they are and leave the production board; no more material can be issued to them. Bring unused material back with **Return** on each job card's **Materials** tab. To quote again, open the quotation and use **Revise**, or **Make quotation** on the shop design.
 - **Receive payment** and the **Receipts** tab are described in chapter 20.
 - **Make invoice** and the **Invoices** tab are described in chapter 27. An order with a raised invoice cannot be cancelled until its invoices are cancelled.
+
+![The 3D design on an order](images/orders-5-design-tab.jpg)
 
 ![A cancelled order](images/orders-4-cancelled.jpg)
 

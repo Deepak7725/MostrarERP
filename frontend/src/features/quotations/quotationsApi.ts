@@ -113,6 +113,8 @@ export interface Quotation {
   canShare: boolean
   /** The shop design revision it was counted from (task D.7). */
   shopDesign: QuotationDesignLink | null
+  /** Only in the answer to Update from design: old lines whose typed values could not be kept (task F.47). */
+  notCarried?: string[] | null
   version: number
 }
 

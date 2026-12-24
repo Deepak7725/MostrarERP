@@ -12,10 +12,11 @@ import { noPriceWarning, returnQuotationId, type Quotation, type QuotationLine }
 const api = vi.hoisted(() => ({ getQuotation: vi.fn(), actOnQuotation: vi.fn(), getQuotationShare: vi.fn() }))
 const crm = vi.hoisted(() => ({ convertLead: vi.fn(), findCustomerMatches: vi.fn() }))
 const lead = vi.hoisted(() => ({ status: 'New' }))
-const rights = vi.hoisted(() => ({ order: true }))
+const rights = vi.hoisted(() => ({ order: true, designs: true }))
+const manual = vi.hoisted(() => ({ items: [] as unknown[] }))
 vi.mock('./quotationsApi', async (real) => ({ ...(await real<typeof import('./quotationsApi')>()), ...api, getQuotationOptions: async () => ({ statuses: [] }) }))
-vi.mock('./designsApi', async (real) => ({ ...(await real<typeof import('./designsApi')>()), getDesigns: async () => ({ items: [] }) }))
-vi.mock('./DesignPanel', () => ({ DesignPanel: () => null }))
+vi.mock('./designsApi', async (real) => ({ ...(await real<typeof import('./designsApi')>()), getDesigns: async () => ({ items: manual.items }) }))
+vi.mock('./DesignPanel', () => ({ DesignPanel: () => <p>Design revisions</p> }))
 vi.mock('../../shared/records/RecordPanels', () => ({ RecordActivity: () => null, RecordAttachments: () => null }))
 vi.mock('../crm/leadsApi', async (real) => ({
   ...(await real<typeof import('../crm/leadsApi')>()),
@@ -26,9 +27,11 @@ vi.mock('../crm/customersApi', async (real) => ({
 }))
 vi.mock('../auth/useSession', () => ({ useSession: () => ({ id: 2, fullName: 'Lakshmi' }) }))
 vi.mock('../auth/permissions', async (real) => ({
-  ...(await real<typeof import('../auth/permissions')>()), usePermission: (screenKey: string) => screenKey !== 'sales.order' || rights.order,
+  ...(await real<typeof import('../auth/permissions')>()), usePermission: (screenKey: string) => screenKey === 'sales.order' ? rights.order : screenKey !== SITE_DESIGNS || rights.designs,
 }))
 
+const SITE_DESIGNS = 'design.site'
+const linked = { id: 9, number: 'SD/0001', revision: 'B', newestId: 9, newestRevision: 'B', changed: false, canUpdate: false }
 const line = (rate: number, productVariantId: number | null = null) => ({ description: 'Tray', quantity: 1, rate, productVariantId, gstPercent: 18, taxable: rate }) as QuotationLine
 const quotation = (more: Partial<Quotation> = {}) => ({
   id: 3, number: 'QT/0003', versionNumber: 2, customerId: null, leadId: 4, partyName: 'Sri Lakshmi', partyCode: 'LD/0004', placeOfSupply: '33', quoteDate: '2026-12-20', validTill: '2027-01-10',
@@ -41,18 +44,20 @@ function open(path: string) {
   const router = createMemoryRouter([
     { path: '/quotations/:id', element: <QuotationPage /> }, { path: '/leads/:id/convert', element: <ConvertLeadPage /> }, { path: '*', element: <p>Elsewhere</p> },
   ], { initialEntries: [path] })
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ToastProvider><RouterProvider router={router} /></ToastProvider>
     </QueryClientProvider>,
   )
-  return { router, user: userEvent.setup(), at: () => router.state.location.pathname + router.state.location.search }
+  return { unmount, router, user: userEvent.setup(), at: () => router.state.location.pathname + router.state.location.search }
 }
 const box = () => screen.findByRole('dialog', { name: 'Convert to order' })
 
 beforeEach(() => {
   ;[...Object.values(api), ...Object.values(crm)].forEach((f) => f.mockReset())
   rights.order = true
+  rights.designs = true
+  manual.items = []
   lead.status = 'New'
   api.getQuotation.mockResolvedValue(quotation())
   crm.findCustomerMatches.mockResolvedValue([])
@@ -170,7 +175,88 @@ describe('Customer approved', () => {
     await user.click(within(ask).getByRole('button', { name: 'Yes, customer approved' }))
     expect(await within(ask).findByText('This quotation has expired.')).toBeInTheDocument()
     await user.click(within(ask).getByRole('button', { name: 'Yes, customer approved' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // The next step opens by itself (task F.47).
+    expect(within(await box()).getByRole('button', { name: 'Add customer details' })).toBeEnabled()
+    expect(screen.queryByRole('dialog', { name: 'Did the customer approve?' })).toBeNull()
     expect(api.actOnQuotation).toHaveBeenLastCalledWith(3, 'customer-approved', 5)
+    await user.click(within(await box()).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('opens no order box for a person who may not make orders', async () => {
+    rights.order = false
+    api.getQuotation.mockResolvedValueOnce(quotation({ status: 'Sent', canRecordAnswer: true }))
+    api.actOnQuotation.mockResolvedValue(quotation())
+    const { user } = open('/quotations/3')
+    await user.click(await screen.findByRole('button', { name: 'Customer approved' }))
+    await user.click(await screen.findByRole('button', { name: 'Yes, customer approved' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('says that an expired quotation keeps the old price', async () => {
+    api.getQuotation.mockResolvedValue(quotation({ status: 'Expired', canRecordAnswer: true }))
+    const { user } = open('/quotations/3')
+    await user.click(await screen.findByRole('button', { name: 'Customer approved' }))
+    expect(within(await screen.findByRole('dialog')).getByText('This quotation expired on 10-Jan-2027. Yes keeps the old price.')).toBeInTheDocument()
+  })
+})
+
+describe('waiting for the Owner', () => {
+  it('writes the Owner a WhatsApp message with the discount, the total and the link', async () => {
+    api.getQuotation.mockResolvedValue(quotation({ status: 'PendingApproval', totals: { ...quotation().totals, highestDiscountPercent: 12 } }))
+    open('/quotations/3')
+    const link = await screen.findByRole('link', { name: 'Tell the Owner on WhatsApp' })
+    const url = new URL(link.getAttribute('href')!)
+    expect(url.origin + url.pathname).toBe('https://wa.me/')
+    expect(url.searchParams.get('text')).toBe(`Please approve a discount of 12% on quotation QT/0003 · v2 for Sri Lakshmi, total ₹118.00. ${window.location.origin}/quotations/3`)
+  })
+
+  it('does not offer it to the Owner', async () => {
+    api.getQuotation.mockResolvedValue(quotation({ status: 'PendingApproval', canApprove: true }))
+    open('/quotations/3')
+    await screen.findByRole('button', { name: 'Approve discount' })
+    expect(screen.queryByRole('link', { name: /WhatsApp/ })).toBeNull()
+  })
+})
+
+describe('a quotation from a 3D design', () => {
+  it('names the lines whose typed values could not be kept, until the next change', async () => {
+    api.getQuotation.mockResolvedValue(quotation({ status: 'Draft', canSend: true, shopDesign: { ...linked, changed: true, canUpdate: true } }))
+    api.actOnQuotation.mockResolvedValueOnce({ ...quotation({ status: 'Draft', canSend: true }), notCarried: ['Base: Oval (₹999.00, discount 0%, GST 18%)'] })
+      .mockResolvedValue(quotation({ status: 'Sent' }))
+    const { user } = open('/quotations/3')
+    await user.click(await screen.findByRole('button', { name: 'Update quotation' }))
+    expect(await screen.findByText('Base: Oval (₹999.00, discount 0%, GST 18%)')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Mark as sent' }))
+    await waitFor(() => expect(screen.queryByText(/Base: Oval/)).toBeNull())
+  })
+
+  it('hides the old design list, unless it holds something', async () => {
+    api.getQuotation.mockResolvedValue(quotation({ shopDesign: linked }))
+    const first = open('/quotations/3')
+    expect(await screen.findByText(/3D design SD\/0001 Rev B was approved with this quotation/)).toBeInTheDocument()
+    expect(screen.queryByText('Design revisions')).toBeNull()
+    first.unmount()
+    manual.items = [{ id: 1, revision: 'A', status: 'InDesign' }]
+    open('/quotations/3')
+    expect(await screen.findByText('Design revisions')).toBeInTheDocument()
+  })
+
+  it('says it plainly when only the theme changed', async () => {
+    api.getQuotation.mockResolvedValue(quotation({ customerId: 8, shopDesign: { ...linked, changed: true } }))
+    const { user } = open('/quotations/3')
+    await user.click(await screen.findByRole('button', { name: 'Convert to order' }))
+    expect(within(await box()).getByText(/The order uses the quotation as it was made/)).toBeInTheDocument()
+    expect(screen.queryByText(/not Rev B/)).toBeNull()
+  })
+
+  it('links the design only for who may open it, and warns in the order box when it changed', async () => {
+    rights.designs = false
+    api.getQuotation.mockResolvedValue(quotation({ customerId: 8, shopDesign: { ...linked, newestRevision: 'C', changed: true } }))
+    const { user } = open('/quotations/3')
+    await user.click(await screen.findByRole('button', { name: 'Convert to order' }))
+    expect(within(await box()).getByText(/The order uses Rev B, not Rev C/)).toBeInTheDocument()
+    expect(document.querySelector('a[href="/site-designs/9"]')).toBeNull()
+    expect(screen.getByText('SD/0001 · Rev B')).toBeInTheDocument()
   })
 })

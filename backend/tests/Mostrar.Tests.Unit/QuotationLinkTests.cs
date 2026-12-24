@@ -31,6 +31,16 @@ public class QuotationLinkTests
     }
 
     [Fact]
+    public void A_lead_that_became_a_customer_can_still_get_a_new_version()
+    {
+        var q = new Quotation(null, 4, Day);
+        q.LinkCustomer(8);
+        q.Send(false, Day, DateTime.UtcNow);
+        var next = q.Revise(Day, 15);
+        Assert.Equal(((long?)8, (long?)4), (next.CustomerId, next.LeadId));
+    }
+
+    [Fact]
     public void Keys_are_43_url_safe_characters()
     {
         var keys = Enumerable.Range(0, 200).Select(_ => Quotation.NewShareToken()).ToList();

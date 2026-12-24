@@ -1,9 +1,9 @@
 import type { Order } from './ordersApi'
 
-export type OrderButton = 'resume' | 'receive' | 'jobCard' | 'invoice'
+export type OrderButton = 'resume' | 'receive' | 'jobCard' | 'challan' | 'invoice'
 
 /** Fixed order of the header buttons, so the ones beside the main button never swap places. */
-const BUTTONS: OrderButton[] = ['resume', 'receive', 'jobCard', 'invoice']
+const BUTTONS: OrderButton[] = ['resume', 'receive', 'jobCard', 'challan', 'invoice']
 
 type AdvanceMoney = Pick<Order, 'advanceRequired' | 'advanceReceived' | 'leftToReceive'>
 
@@ -19,6 +19,7 @@ export function orderButtons(
     'resume',
     advanceDue(o) > 0 && 'receive',
     o.status === 'Confirmed' && 'jobCard',
+    'challan',
     'invoice',
     'receive',
   ]

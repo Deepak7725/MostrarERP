@@ -7,8 +7,10 @@ using Mostrar.Application.Auth;
 using Mostrar.Application.Crm;
 using Mostrar.Application.Dashboard;
 using Mostrar.Application.Dispatch;
+using Mostrar.Application.Inventory;
 using Mostrar.Application.Paging;
 using Mostrar.Application.Production;
+using Mostrar.Application.Reports;
 using Mostrar.Application.Sales;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Identity;
@@ -287,15 +289,191 @@ public class DispatchTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/challans/{challan.Id}/dispatch"), new ChallanActionRequest(challan.Version))).StatusCode);
     }
 
+    /// <summary>
+    /// Task F.47: the customer walks away after production started. Only the Owner may cancel, and only while nothing is dispatched
+    /// or invoiced; the work stops, material can still come back, and the quotation gets a new version.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task The_owner_cancels_a_started_order_and_the_quotation_can_be_revised(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        Task<SalesOrderDto> OrderAsync(HttpClient who, long id) => who.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{id}"))!;
+        Task<QuotationDto> QuoteAsync(long id) => sales.GetFromJsonAsync<QuotationDto>(Uri($"/api/quotations/{id}"))!;
+        SalesOrderActionRequest Cancel(SalesOrderDto o, string? outcome = null) => new("Customer walked away", o.Version, outcome);
+
+        var (order, a, b) = await TwoJobsAsync(owner, s, person: s.Company.Salesperson.Id);
+        long board;
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            board = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == s.Company.CompanyId && m.List == MasterList.MaterialCategory).Select(m => m.Id).FirstAsync();
+        }
+
+        var mdf = await SendAsync<MaterialDto>(owner, HttpMethod.Post, "/api/materials", new SaveMaterialRequest("MDF", "MDF board", board, s.Nos, null, null, null, null, true, 10m, 100m, Today, null));
+        var move = new JobStockMoveRequest([new(mdf.Id, 2m)], null);
+        await SendAsync<JobMaterialsDto>(owner, HttpMethod.Post, $"/api/job-cards/{a.Id}/materials/issue", move);
+        await SendAsync<ReceiptDto>(owner, HttpMethod.Post, "/api/receipts", new CreateReceiptRequest(order.Id, Today, s.Cash, null, null, 5000m));
+        a = await PackAsync(owner, a);
+        var challan = await SendAsync<ChallanDto>(owner, HttpMethod.Post, "/api/challans", Challan(order.Id, null, a.Id)); // made, not sent
+
+        // While the order lives its quotation stays as it is, and a salesperson cannot cancel started work.
+        var quote = await QuoteAsync(order.QuotationId);
+        Assert.Equal(("Converted", false), (quote.Status, quote.CanRevise));
+        using (var refused = await sales.PostAsJsonAsync(Uri($"/api/quotations/{quote.Id}/revise"), new QuotationActionRequest(null, quote.Version)))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+            Assert.Contains("Cancel the order first", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        var theirs = await OrderAsync(sales, order.Id);
+        Assert.Equal(("InProduction", false), (theirs.Status, theirs.CanCancel));
+        Assert.Equal(HttpStatusCode.Forbidden, (await sales.PostAsJsonAsync(Uri($"/api/orders/{order.Id}/cancel"), Cancel(theirs, "Refund"))).StatusCode);
+
+        var live = await OrderAsync(owner, order.Id);
+        Assert.True(live.CanCancel);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync(Uri($"/api/orders/{order.Id}/cancel"), Cancel(live))).StatusCode); // money received: refund or credit?
+        var cancelled = await SendAsync<SalesOrderDto>(owner, HttpMethod.Post, $"/api/orders/{order.Id}/cancel", Cancel(live, "Refund"));
+        Assert.Equal(("Cancelled", false), (cancelled.Status, cancelled.CanCancel));
+
+        // The work has stopped: off the board and the reports, no move, no material out, no dispatch; material may come back.
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/job-cards/{b.Id}/start"), new JobCardMoveRequest(b.Version, null, null))).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/job-cards/{b.Id}/materials/issue"), move)).StatusCode);
+        Assert.False((await owner.GetFromJsonAsync<JobMaterialsDto>(Uri($"/api/job-cards/{b.Id}/materials")))!.CanIssue);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/challans/{challan.Id}/dispatch"), new ChallanActionRequest(challan.Version))).StatusCode);
+        Assert.False((await owner.GetFromJsonAsync<ChallanDto>(Uri($"/api/challans/{challan.Id}")))!.CanDispatch);
+        await SendAsync<JobMaterialsDto>(owner, HttpMethod.Post, $"/api/job-cards/{a.Id}/materials/return", move);
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.JobCards.IgnoreQueryFilters().Where(j => j.Id == b.Id).ExecuteUpdateAsync(x => x.SetProperty(j => j.TargetDate, Today.AddDays(-5)));
+        }
+
+        foreach (var report in new[] { "jobs-by-stage", "job-delays" })
+        {
+            Assert.Empty((await owner.GetFromJsonAsync<ReportResultDto>(Uri($"/api/reports/{report}")))!.Rows);
+        }
+
+        // Deleting the card never started does not bring the order back.
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(Uri($"/api/job-cards/{b.Id}?version={b.Version}"))).StatusCode);
+        Assert.Equal("Cancelled", await OrderStatusAsync(owner, order.Id));
+
+        // The quotation gets a new version, once, and that one becomes a new order.
+        quote = await QuoteAsync(quote.Id);
+        Assert.Equal(("Converted", true), (quote.Status, quote.CanRevise));
+        var v2 = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{quote.Id}/revise", new QuotationActionRequest(null, quote.Version));
+        Assert.Equal((2, "Draft"), (v2.VersionNumber, v2.Status));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await sales.PostAsJsonAsync(Uri($"/api/quotations/{quote.Id}/revise"), new QuotationActionRequest(null, quote.Version))).StatusCode);
+        v2 = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{v2.Id}/send", new QuotationActionRequest(null, v2.Version));
+        v2 = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{v2.Id}/customer-approved", new QuotationActionRequest(null, v2.Version));
+        var again = await SendAsync<SalesOrderDto>(sales, HttpMethod.Post, $"/api/orders/from-quotation/{v2.Id}", new ConvertToOrderRequest(Today.AddDays(30), false, null, v2.Version));
+        Assert.Equal(("Confirmed", 2), (again.Status, again.QuotationVersion));
+    }
+
+    /// <summary>Task F.47: goods gone out or an invoice raised rule out a cancel; on hold and Ready do not; dispatch and cancel at once: one of them.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task A_started_order_with_goods_out_or_an_invoice_is_not_cancelled(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        async Task<HttpResponseMessage> CancelAsync(long orderId)
+        {
+            var o = (await owner.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{orderId}")))!;
+            return await owner.PostAsJsonAsync(Uri($"/api/orders/{orderId}/cancel"), new SalesOrderActionRequest("Customer walked away", o.Version));
+        }
+
+        // Part of the goods out: the order is still In production.
+        var (part, a, _) = await TwoJobsAsync(owner, s);
+        a = await PackAsync(owner, a);
+        await DispatchAsync(owner, part.Id, a.Id);
+        Assert.Equal("InProduction", await OrderStatusAsync(owner, part.Id));
+        using (var refused = await CancelAsync(part.Id))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+            Assert.Contains("already dispatched", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        // Invoiced.
+        var (billed, c, d) = await TwoJobsAsync(owner, s);
+        await PackAsync(owner, c);
+        await RaiseAsync(owner, billed.Id);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await CancelAsync(billed.Id)).StatusCode);
+
+        // On hold from In production, and Ready: yes.
+        var (held, e, _) = await TwoJobsAsync(owner, s);
+        await PackAsync(owner, e, last: false);
+        await ActAsync(owner, held.Id, "hold");
+        Assert.Equal(HttpStatusCode.OK, (await CancelAsync(held.Id)).StatusCode);
+        var (ready, f, g) = await TwoJobsAsync(owner, s);
+        f = await PackAsync(owner, f);
+        g = await PackAsync(owner, g);
+        var challan = await SendAsync<ChallanDto>(owner, HttpMethod.Post, "/api/challans", Challan(ready.Id, null, f.Id));
+
+        // Sent and cancelled at the same moment: exactly one wins.
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity], await databases.AtOnceAsync(provider,
+            db => db.JobCards.IgnoreQueryFilters().Where(j => j.CompanyId == s.Company.CompanyId).ExecuteUpdateAsync(x => x.SetProperty(j => j.Version, j => j.Version)),
+            () => owner.PostAsJsonAsync(Uri($"/api/challans/{challan.Id}/dispatch"), new ChallanActionRequest(challan.Version)),
+            () => CancelAsync(ready.Id)));
+    }
+
+    /// <summary>Task F.47: the dashboard's "Not yet invoiced" and the list it opens count the same orders.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Not_yet_invoiced_opens_exactly_the_orders_it_counts(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        async Task<SalesOrderDto> ReadyAsync(bool send)
+        {
+            var (order, a, b) = await TwoJobsAsync(owner, s);
+            foreach (var card in new[] { a, b })
+            {
+                await PackAsync(owner, card);
+                if (send)
+                {
+                    await DispatchAsync(owner, order.Id, card.Id);
+                }
+            }
+
+            return order;
+        }
+
+        var ready = await ReadyAsync(send: false);
+        var sent = await ReadyAsync(send: true);
+        var billed = await ReadyAsync(send: false);
+        await RaiseAsync(owner, billed.Id);
+        await TwoJobsAsync(owner, s); // Confirmed: nothing to bill yet
+
+        // Part of the sent order is billed: still something left.
+        var draft = await SendAsync<InvoiceDto>(owner, HttpMethod.Post, "/api/invoices", new CreateInvoiceRequest(sent.Id));
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.InvoiceLines.IgnoreQueryFilters().Where(l => l.InvoiceId == draft.Id).ExecuteUpdateAsync(x => x.SetProperty(l => l.Quantity, 1m));
+        }
+
+        await SendAsync<InvoiceDto>(owner, HttpMethod.Post, $"/api/invoices/{draft.Id}/raise", new InvoiceActionRequest(draft.Version));
+
+        // An invoice that was cancelled bills nothing.
+        var undone = await ReadyAsync(send: false);
+        var wrong = await RaiseAsync(owner, undone.Id);
+        await SendAsync<InvoiceDto>(owner, HttpMethod.Post, $"/api/invoices/{wrong.Id}/cancel", new CancelInvoiceRequest("Wrong GSTIN", wrong.Version));
+
+        var list = (await owner.GetFromJsonAsync<PagedResult<SalesOrderListItemDto>>(Uri("/api/orders?status=ToBill")))!;
+        Assert.Equal([undone.Id, sent.Id, ready.Id], list.Items.Select(o => o.Id));
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync(Uri("/api/orders/export?status=ToBill&columns=number"))).StatusCode);
+        Assert.Equal(list.Total, (await DashboardAsync(owner)).Orders!.NotInvoiced);
+    }
+
     // ---- helpers ----
 
-    private static async Task<(SalesOrderDto Order, JobCardDto A, JobCardDto B)> TwoJobsAsync(HttpClient client, Setup s, bool installation = false)
+    private static async Task<(SalesOrderDto Order, JobCardDto A, JobCardDto B)> TwoJobsAsync(HttpClient client, Setup s, bool installation = false, long? person = null)
     {
         var customer = await SendAsync<CustomerDto>(client, HttpMethod.Post, "/api/customers", new NewCustomerRequest(
             new SaveCustomerRequest("Gold House " + Random.Shared.Next(100000, 999999), null, null, "Cross Cut Road", null, "Coimbatore", null, "33", null, 30, null, true, null),
             new SaveContactRequest("Mr Ravi Kumar", "Proprietor", "98" + Random.Shared.Next(10000000, 99999999), null, true, null),
             new SaveShowroomRequest("Main showroom", "Cross Cut Road", null, "Coimbatore", null, "33", null, null, null)));
-        var q = await SendAsync<QuotationDto>(client, HttpMethod.Post, "/api/quotations", new SaveQuotationRequest(customer.Id, null, null, Today.AddDays(15), "33", null, "Terms", null,
+        var q = await SendAsync<QuotationDto>(client, HttpMethod.Post, "/api/quotations", new SaveQuotationRequest(customer.Id, null, null, Today.AddDays(15), "33", person, "Terms", null,
             [new SaveQuotationLineRequest(null, "Counter set", null, null, 4, s.Nos, 10000m, 0m, s.Gst, s.Hsn)], [], null));
         q = await SendAsync<QuotationDto>(client, HttpMethod.Post, $"/api/quotations/{q.Id}/send", new QuotationActionRequest(null, q.Version));
         q = await SendAsync<QuotationDto>(client, HttpMethod.Post, $"/api/quotations/{q.Id}/customer-approved", new QuotationActionRequest(null, q.Version));

@@ -224,7 +224,8 @@ internal static partial class ReportDefinitions
 
     private static async Task<ReportTable> JobsByStage(ReportContext c)
     {
-        var jobs = await c.Scope(c.Db.JobCards, Permissions.JobCards).Where(j => j.Status != JobCardStatus.Done)
+        var jobs = await c.Scope(c.Db.JobCards, Permissions.JobCards)
+            .Where(j => j.Status != JobCardStatus.Done && !c.Db.SalesOrders.Any(o => o.Id == j.SalesOrderId && o.Status == SalesOrderStatus.Cancelled))
             .Select(j => new { j.Id, j.Status, j.TargetDate }).ToListAsync(c.Ct).ConfigureAwait(false);
         var ids = jobs.Select(j => j.Id).ToList();
         var stages = (await c.Db.JobCardStages.AsNoTracking().Where(s => ids.Contains(s.JobCardId)).Select(s => new { s.JobCardId, s.SortOrder, s.Name, s.Status })
@@ -252,7 +253,8 @@ internal static partial class ReportDefinitions
     private static async Task<ReportTable> JobDelays(ReportContext c)
     {
         var jobs = await c.Scope(c.Db.JobCards, Permissions.JobCards)
-            .Where(j => j.Status != JobCardStatus.Done && j.Status != JobCardStatus.Packed && j.TargetDate < c.Today).OrderBy(j => j.TargetDate)
+            .Where(j => j.Status != JobCardStatus.Done && j.Status != JobCardStatus.Packed && j.TargetDate < c.Today
+                && !c.Db.SalesOrders.Any(o => o.Id == j.SalesOrderId && o.Status == SalesOrderStatus.Cancelled)).OrderBy(j => j.TargetDate)
             .Select(j => new { j.Number, j.SalesOrderId, j.Title, j.TargetDate, j.Status }).ToListAsync(c.Ct).ConfigureAwait(false);
         var orderIds = jobs.Select(j => j.SalesOrderId).Distinct().ToList();
         var orders = await c.Db.SalesOrders.AsNoTracking().Where(o => orderIds.Contains(o.Id)).Select(o => new { o.Id, o.Number, o.CustomerId }).ToDictionaryAsync(o => o.Id, c.Ct).ConfigureAwait(false);

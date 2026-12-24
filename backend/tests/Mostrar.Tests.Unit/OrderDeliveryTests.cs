@@ -24,4 +24,29 @@ public class OrderDeliveryTests
         Assert.Equal(from != expected, order.FollowDelivery(allDispatched, installed, settled));
         Assert.Equal(expected, order.Status);
     }
+
+    /// <summary>Task F.47: also after production started, never once everything has gone out.</summary>
+    [Theory]
+    [InlineData(SalesOrderStatus.Confirmed, true)]
+    [InlineData(SalesOrderStatus.InProduction, true)]
+    [InlineData(SalesOrderStatus.Ready, true)]
+    [InlineData(SalesOrderStatus.OnHold, true)]
+    [InlineData(SalesOrderStatus.Dispatched, false)]
+    [InlineData(SalesOrderStatus.Installed, false)]
+    [InlineData(SalesOrderStatus.Closed, false)]
+    [InlineData(SalesOrderStatus.Cancelled, false)]
+    public void An_order_can_be_cancelled_until_it_has_gone_out(SalesOrderStatus from, bool allowed)
+    {
+        var order = (SalesOrder)Activator.CreateInstance(typeof(SalesOrder), nonPublic: true)!;
+        typeof(SalesOrder).GetProperty(nameof(SalesOrder.Status))!.SetValue(order, from);
+        if (allowed)
+        {
+            order.Cancel("Customer walked away");
+            Assert.Equal(SalesOrderStatus.Cancelled, order.Status);
+        }
+        else
+        {
+            Assert.Throws<ArgumentException>(() => order.Cancel("Customer walked away"));
+        }
+    }
 }

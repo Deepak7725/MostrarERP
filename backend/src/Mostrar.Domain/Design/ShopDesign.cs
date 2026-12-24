@@ -347,8 +347,10 @@ public class ShopDesign : BranchEntity, IAssignable
             throw new InvalidOperationException("This revision is superseded. Open the newest revision.");
         }
 
-        var next = new ShopDesign(CustomerId, LeadId)
+        // A lead that became a customer has both; a new record takes one, and the lead link stays as history.
+        var next = new ShopDesign(CustomerId, CustomerId is null ? LeadId : null)
         {
+            LeadId = LeadId,
             BranchId = BranchId,
             Number = Number,
             Revision = TextRules.Required(revision, RevisionMaxLength, nameof(revision)),

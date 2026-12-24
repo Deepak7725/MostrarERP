@@ -32,6 +32,9 @@ public sealed record SalesOrderListFilter(string? Status, long? AssignedToId, lo
 public static class SalesOrderListFilters
 {
     public const string All = "all";
+
+    /// <summary>Ready, Dispatched or Installed with something still to invoice (the dashboard's "Not yet invoiced").</summary>
+    public const string ToBill = "ToBill";
     public const string Week = "week";
     public const string Late = "late";
 }
@@ -88,6 +91,9 @@ public sealed record SalesOrderTotalsDto(
 /// <summary>The approved design revision of the quotation, for the Design tab (null when none is approved).</summary>
 public sealed record SalesOrderDesignDto(string Revision, DateOnly? ApprovedOn, string? ApprovedBy);
 
+/// <summary>The 3D design revision the order's quotation was counted from: what the customer approved (task F.47).</summary>
+public sealed record SalesOrderShopDesignDto(long Id, string Number, string Revision);
+
 /// <summary>
 /// An order as its page shows it, with what the person may do next. <see cref="AdvanceReceived"/> is all money received for
 /// the order, also on its invoices, not credit notes (task F.46); <see cref="AdvanceRequired"/> comes from the Settings advance rule on the day the order was made.
@@ -133,7 +139,8 @@ public sealed record SalesOrderDto(
     int Version,
     [property: Mostrar.Application.Authorization.CostField] decimal MaterialCost = 0m,
     bool CanInvoice = false,
-    decimal LeftToReceive = 0m);
+    decimal LeftToReceive = 0m,
+    SalesOrderShopDesignDto? ShopDesign = null);
 
 /// <summary>
 /// Convert to order. <see cref="Version"/> is the quotation's, so a quotation changed meanwhile is not converted blind.

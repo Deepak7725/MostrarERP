@@ -122,6 +122,9 @@ public class SalesOrder : BranchEntity, IAssignable
     /// <summary>Confirmed, or On hold from Confirmed: the header can change and the order can be cancelled.</summary>
     public bool IsOpen => Status is SalesOrderStatus.Confirmed || (Status == SalesOrderStatus.OnHold && HeldFrom is null or SalesOrderStatus.Confirmed);
 
+    /// <summary>Task F.47: also after production started (then only the Owner may, and nothing may be dispatched or invoiced: the service checks).</summary>
+    public bool CanCancel => Status is SalesOrderStatus.Confirmed or SalesOrderStatus.InProduction or SalesOrderStatus.Ready or SalesOrderStatus.OnHold;
+
     public void SetNumber(string number)
     {
         if (Number.Length > 0)
@@ -220,7 +223,11 @@ public class SalesOrder : BranchEntity, IAssignable
 
     public void Cancel(string reason)
     {
-        EnsureOpen("be cancelled");
+        if (!CanCancel)
+        {
+            throw new ArgumentException($"This order can no longer be cancelled (it is {Status}).", nameof(reason));
+        }
+
         CancelReason = TextRules.Required(reason, ReasonMaxLength, nameof(reason));
         Status = SalesOrderStatus.Cancelled;
     }

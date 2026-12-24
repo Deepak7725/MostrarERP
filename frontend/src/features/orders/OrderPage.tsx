@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ClipboardList, FileText, IndianRupee, Pause, Pencil, Play, X } from 'lucide-react'
+import { ClipboardList, FileText, IndianRupee, Pause, Pencil, Play, Truck, X } from 'lucide-react'
 import {
   Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, DetailLayout, Dialog, Field, Input, KeyValueList, MoreMenu, Notice, PageHeader, Select,
   StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
@@ -13,6 +13,7 @@ import { recordKey } from '../../shared/records/recordsApi'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { createInvoice, INVOICES_KEY } from '../invoices/invoicesApi'
+import { dispatchOptionsKey, getDispatchOptions } from '../dispatch/dispatchApi'
 import { DispatchPanel } from '../dispatch/DispatchPanel'
 import { InvoicesPanel } from '../invoices/InvoicesPage'
 import { JobCardsPanel } from '../job-cards/JobCardsPanel'
@@ -48,10 +49,14 @@ export function OrderPage() {
   const canMakeJobCard = usePermission(SCREENS.jobCards, 'create')
   const canSeeInvoices = usePermission(SCREENS.invoices, 'view')
   const canSeeDispatch = usePermission(SCREENS.dispatch, 'view')
+  const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
   const [invoicing, setInvoicing] = useState(false)
   const navigate = useNavigate()
   const { data: o, isError } = useQuery({ queryKey: orderKey(id), queryFn: ({ signal }) => getOrder(id, signal) })
   const { data: options } = useQuery({ queryKey: ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getOrderOptions(signal) })
+  const { data: dispatch } = useQuery({
+    queryKey: dispatchOptionsKey(id), queryFn: ({ signal }) => getDispatchOptions(id, undefined, signal), enabled: canSeeDispatch && o?.status === 'Ready',
+  })
 
   if (isError) return <State kind="error" title="Could not open this order" description="It may not exist, or you may not have access to it." />
   if (!o || !options) return <PageSkeleton />
@@ -97,11 +102,12 @@ export function OrderPage() {
     }
   }
 
-  const { main, others } = orderButtons(o, { resume: o.canResume, receive: canTakePayment, jobCard: canMakeCard, invoice: o.canInvoice })
+  const { main, others } = orderButtons(o, { resume: o.canResume, receive: canTakePayment, jobCard: canMakeCard, challan: o.status === 'Ready' && dispatch?.canNewChallan === true, invoice: o.canInvoice })
   const buttons: Record<OrderButton, { label: string; icon: ReactNode; loading?: boolean; run: () => void }> = {
     resume: { label: 'Resume', icon: <Play />, loading: busy === 'resume', run: () => void act('resume', 'Order resumed') },
     receive: { label: 'Receive payment', icon: <IndianRupee />, run: () => setDialog('receive') },
     jobCard: { label: 'Make job card', icon: <ClipboardList />, run: () => void navigate(`/job-cards/new?orderId=${o.id}`) },
+    challan: { label: 'New challan', icon: <Truck />, run: () => void navigate(`/dispatch/challans/new?orderId=${o.id}`) },
     invoice: { label: 'Make invoice', icon: <FileText />, loading: invoicing, run: () => void makeInvoice() },
   }
   const stepButton = (key: OrderButton, variant: 'primary' | 'secondary') => (
@@ -182,17 +188,23 @@ export function OrderPage() {
                     <LinesView order={o} />
                   </TabsContent>
                   <TabsContent value="design">
-                    {o.approvedDesign ? (
+                    {o.shopDesign && (
+                      <Notice tone="ok" action={canSeeDesigns && <Button asChild size="sm" variant="secondary"><Link to={`/site-designs/${o.shopDesign.id}`}>Open 3D design</Link></Button>}>
+                        3D design {o.shopDesign.number} Rev {o.shopDesign.revision} is what the customer approved.
+                      </Notice>
+                    )}
+                    {o.approvedDesign && (
                       <Notice tone="ok">
                         Design Rev {o.approvedDesign.revision} is approved{o.approvedDesign.approvedBy ? ` by ${o.approvedDesign.approvedBy}` : ''}
                         {o.approvedDesign.approvedOn ? ` on ${formatDate(o.approvedDesign.approvedOn)}` : ''}.
                       </Notice>
-                    ) : (
-                      <State title="No approved design" description="Design revisions are kept on the quotation." />
                     )}
-                    <p className={styles.notes}>
-                      <Link className={styles.link} to={`/quotations/${o.quotationId}`}>Open quotation {o.quotationNumber}</Link> to see every design revision.
-                    </p>
+                    {!o.shopDesign && !o.approvedDesign && <State title="No approved design" description="Design revisions are kept on the quotation." />}
+                    {(!o.shopDesign || o.approvedDesign) && (
+                      <p className={styles.notes}>
+                        <Link className={styles.link} to={`/quotations/${o.quotationId}`}>Open quotation {o.quotationNumber}</Link> to see every design revision.
+                      </p>
+                    )}
                   </TabsContent>
                   {canSeeJobCards && (
                     <TabsContent value="job-cards">
@@ -405,6 +417,7 @@ function CancelDialog({ received, onClose, onSave }: { received: number; onClose
       }
     >
       <div className={styles.stack}>
+        <Notice tone="warn">If work has started, the job cards stop where they are. Return unused material on each job card's Materials tab.</Notice>
         <Field label="Why is it cancelled?" required error={error ?? undefined}>
           <Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>

@@ -157,6 +157,56 @@ public class QuotationsTests(DatabasesFixture databases)
         Assert.Contains("Sent → Revised (v2 made)", lines);
     }
 
+    /// <summary>
+    /// Task F.47: after the Owner allowed a discount they are asked again only when one above the limit is added, raised or
+    /// covers more pieces; fewer pieces, another order of the lines or a discount within the limit ask nothing.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task An_approved_discount_is_asked_again_only_when_it_goes_further(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        var lead = await LeadAsync(sales, "Ruby Jewels", "9847012345");
+        var tray = TypedLine(s, "Tray", 10, 1000m, 8m);
+        var counter = TypedLine(s, "Counter set", 1, 10000m, 0m);
+
+        // The Owner (no limit) approves 8% on 10 trays.
+        async Task<QuotationDto> ApprovedAsync()
+        {
+            var q = await SendAsync<QuotationDto>(sales, HttpMethod.Post, "/api/quotations", Request(s, null, lead.Id, "33", [tray, counter], []));
+            q = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{q.Id}/send", Action(q));
+            q = await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{q.Id}/approve-discount", Action(q));
+            Assert.False((await GetAsync(sales, q.Id)).NeedsApproval);
+            return q;
+        }
+
+        Task<QuotationDto> SaveAsync(HttpClient who, QuotationDto q, params SaveQuotationLineRequest[] lines) =>
+            SendAsync<QuotationDto>(who, HttpMethod.Put, $"/api/quotations/{q.Id}", Save(s, q) with { Lines = lines });
+
+        var kept = await ApprovedAsync();
+        kept = await SaveAsync(sales, kept, counter with { DiscountPercent = 5m }, tray); // other order, 5% is within the limit
+        Assert.False(kept.NeedsApproval);
+        kept = await SaveAsync(sales, kept, tray with { Quantity = 4 }, tray with { Quantity = 6, DiscountPercent = 7m }, counter); // split and lowered
+        Assert.False(kept.NeedsApproval);
+        kept = await SaveAsync(sales, kept, tray with { Quantity = 4 }, counter); // fewer
+        Assert.False(kept.NeedsApproval);
+        kept = await SaveAsync(sales, kept, tray with { Quantity = 5 }, counter); // more again
+        Assert.True(kept.NeedsApproval);
+        Assert.Null(kept.ApprovedDiscountPercent);
+        Assert.Equal("PendingApproval", (await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{kept.Id}/send", Action(kept))).Status);
+
+        Assert.True((await SaveAsync(sales, await ApprovedAsync(), tray, counter with { DiscountPercent = 8m })).NeedsApproval); // added on another line
+        Assert.True((await SaveAsync(sales, await ApprovedAsync(), tray with { DiscountPercent = 9m }, counter)).NeedsApproval); // raised
+
+        // The Owner's own change is the Owner's word.
+        var byOwner = await SaveAsync(owner, await ApprovedAsync(), tray with { Quantity = 20 }, counter);
+        Assert.False((await GetAsync(sales, byOwner.Id)).NeedsApproval);
+        byOwner = await SaveAsync(owner, byOwner, tray with { DiscountPercent = 12m }, counter);
+        Assert.Equal((12m, false), (byOwner.ApprovedDiscountPercent!.Value, (await GetAsync(sales, byOwner.Id)).NeedsApproval));
+    }
+
     [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
     public async Task Igst_turn_down_answers_expiry_and_scope(DatabaseProvider provider)
     {
@@ -237,16 +287,31 @@ public class QuotationsTests(DatabasesFixture databases)
                 .ExecuteUpdateAsync(u => u.SetProperty(q => q.ValidTill, Today.AddDays(-1)));
         }
 
+        var neverSent = await SendAsync<QuotationDto>(sales, HttpMethod.Post, "/api/quotations", Request(s, null, lead.Id, "33", [ProductLine(bust.Variants[0].Id, 1, 10m)], []));
+
         await using (var scope = api.Services.CreateAsyncScope())
         {
             scope.ServiceProvider.GetRequiredService<JobCompany>().CompanyId = s.Company.CompanyId;
             Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<IQuotationService>().ExpireDueAsync(CancellationToken.None));
         }
 
-        Assert.Equal("Expired", (await GetAsync(sales, old.Id)).Status);
+        // Task F.47: said yes the day after: the old price may be kept, but only when it was really sent.
+        var late = await GetAsync(sales, old.Id);
+        Assert.Equal(("Expired", true), (late.Status, late.CanRecordAnswer));
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.Quotations.IgnoreQueryFilters().Where(q => q.Id == neverSent.Id).ExecuteUpdateAsync(u => u.SetProperty(q => q.Status, QuotationStatus.Expired));
+        }
+
+        var never = await GetAsync(sales, neverSent.Id);
+        Assert.Equal(("Expired", false), (never.Status, never.CanRecordAnswer));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await sales.PostAsJsonAsync(Uri($"/api/quotations/{never.Id}/customer-approved"), Action(never))).StatusCode);
         Assert.Equal("Approved", (await GetAsync(owner, v2.Id)).Status);
         var expiredLine = (await sales.GetFromJsonAsync<ActivityPageDto>(Uri($"/api/records/quotation/{old.Id}/activity")))!.Items[0];
         Assert.StartsWith("Sent → Expired (valid till", expiredLine.Text, StringComparison.Ordinal);
+        var honoured = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{old.Id}/customer-approved", Action(late));
+        Assert.Equal(("Approved", old.Totals.GrandTotal), (honoured.Status, honoured.Totals.GrandTotal));
+        Assert.Contains("old price kept", (await sales.GetFromJsonAsync<ActivityPageDto>(Uri($"/api/records/quotation/{old.Id}/activity")))!.Items[0].Text, StringComparison.Ordinal);
 
         // Export works for the Owner; the Salesperson has no Export right.
         Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync(Uri("/api/quotations/export"))).StatusCode);

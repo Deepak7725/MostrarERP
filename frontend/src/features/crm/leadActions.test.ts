@@ -9,14 +9,14 @@ describe('the main button of a lead', () => {
     expect(leadMainAction('Contacted', all)).toBe('newDesign')
     expect(leadMainAction('RequirementTaken', all)).toBe('openDesign')
     expect(leadMainAction('RequirementTaken', { ...all, openDesign: false })).toBe('newQuotation')
-    expect(leadMainAction('Quoted', all)).toBe('convert')
+    expect(leadMainAction('Quoted', all)).toBe('followUp')
     expect(leadMainAction('OnHold', all)).toBe('followUp')
   })
 
   it('falls back to what the person may do', () => {
     expect(leadMainAction('New', { ...all, newDesign: false })).toBe('followUp')
     expect(leadMainAction('RequirementTaken', { ...all, openDesign: false, newQuotation: false })).toBe('followUp')
-    expect(leadMainAction('Quoted', { ...all, convert: false })).toBe('followUp')
+    expect(leadMainAction('Quoted', { ...all, followUp: false })).toBe('convert')
     expect(leadMainAction('New', { newDesign: false, openDesign: false, newQuotation: false, convert: false, followUp: false })).toBeNull()
   })
 

@@ -127,15 +127,7 @@ internal sealed class DashboardService(
         int? notInvoiced = null;
         if (seesInvoices)
         {
-            // Same rule as "Make invoice": a line still has quantity not on a raised invoice.
-            var lines = await (
-                    from l in db.SalesOrderLines.AsNoTracking()
-                    join o in scoped on l.SalesOrderId equals o.Id
-                    where o.Status == SalesOrderStatus.Ready || o.Status == SalesOrderStatus.Dispatched || o.Status == SalesOrderStatus.Installed
-                    select new { l.Id, l.SalesOrderId, l.Quantity })
-                .ToListAsync(cancellationToken).ConfigureAwait(false);
-            var billed = await InvoiceBalances.BilledAsync(db, [.. lines.Select(l => l.Id)], null, cancellationToken).ConfigureAwait(false);
-            notInvoiced = lines.Where(l => l.Quantity > billed.GetValueOrDefault(l.Id)).Select(l => l.SalesOrderId).Distinct().Count();
+            notInvoiced = (await orders.ListAsync(JustCount, new SalesOrderListFilter(SalesOrderListFilters.ToBill, null, null, null), cancellationToken).ConfigureAwait(false)).Total;
         }
 
         return new DashboardOrdersDto(counts.GetValueOrDefault(SalesOrderStatus.InProduction), late.Total, week.Total, byStatus, notInvoiced);

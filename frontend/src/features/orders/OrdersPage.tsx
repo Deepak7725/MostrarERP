@@ -30,6 +30,7 @@ const EXPORT_KEYS: Record<string, string[]> = {
  * "New order" button. Filters: status, salesperson, due this week, late. Standard list kit.
  */
 export function OrdersPage() {
+  const canSeeInvoices = usePermission(SCREENS.invoices, 'view')
   const canExport = usePermission(SCREENS.orders, 'export')
   const list = useListState('sales.orders', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
@@ -90,6 +91,7 @@ export function OrdersPage() {
             <Select aria-label="Status" value={list.filters.status} onChange={(e) => list.setFilters({ status: e.target.value })}>
               <option value="all">All statuses</option>
               {options?.statuses.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
+              {canSeeInvoices && <option value="ToBill">Not yet invoiced</option>}
             </Select>
             <Select aria-label="Due" value={list.filters.due} onChange={(e) => list.setFilters({ due: e.target.value })}>
               <option value="">Any delivery date</option>

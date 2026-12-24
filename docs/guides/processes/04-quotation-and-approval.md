@@ -55,12 +55,15 @@ If any line has more discount than your role allows, the **Send** buttons are hi
 
 ![Waiting for approval](../images/proc04-6-pending.jpg)
 
-1. Click **Ask for approval**. The quotation becomes **Pending approval** and the Owner sees it on the dashboard ("Quotes waiting for approval") and under the bell.
-2. The **Owner** opens it and clicks **Approve discount** (or **Turn down** with a reason).
+1. Click **Ask for approval**. The quotation becomes **Pending approval** and the Owner sees it on the dashboard ("Quotes waiting for approval").
+2. Click **Tell the Owner on WhatsApp**: WhatsApp opens with the message and the link to the quotation ready. Choose the Owner and press send. The app itself does not alert the Owner, so do not skip this.
+3. The **Owner** opens it and clicks **Approve discount** (or **Turn down** with a reason).
 
 ![The Owner approves](../images/proc04-7-owner-approve.jpg)
 
-3. Approved: it goes back to **Draft** with the Send buttons. Turned down: change the discount and save again.
+4. Approved: it goes back to **Draft** with the Send buttons. Turned down: change the discount and save again.
+
+You may still change an approved quotation. The Owner is asked again only when you add or raise a discount above your limit, or give it on more pieces.
 
 ## 4. Send it to the customer
 
@@ -81,9 +84,13 @@ On a phone the quotation shows as cards with the same buttons:
 
 ## 5. The customer answers
 
-- **Customer approved**: check the total and click **Yes, customer approved** (it cannot be undone). The quotation becomes **Approved** and **Convert to order** appears.
+- **Customer approved**: check the total and click **Yes, customer approved** (it cannot be undone). The quotation becomes **Approved** and the **Convert to order** box opens by itself. Its 3D design counts as approved too. If the quotation has expired, the same button still works and keeps the old price.
 - **Customer rejected**: pick a reason; the quotation closes.
 - **Revise**: the customer wants changes. A new version (QT/0001 v2) is made as a Draft; v1 is kept as **Revised** for the record.
+- **An order was already made?** Cancel the order first; then **Revise** works again on the quotation.
+- **The 3D design changed?** **Update quotation** counts it again and keeps the prices, discounts, HSN and GST you typed. Lines that changed in the design are named under **Check these lines**: check their price and discount.
+
+![Check these lines](../images/quotations-17-check-lines.jpg)
 
 ## 6. Convert to order
 
