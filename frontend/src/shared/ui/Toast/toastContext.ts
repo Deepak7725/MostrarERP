@@ -6,6 +6,8 @@ export interface ToastInput {
   tone: ToastTone
   title: string
   description?: string
+  /** Takes the place of the message shown with the same `instead`: taps in a row leave one, not a stack over the buttons. Its button brings that one back, so nothing is lost (task F.52). */
+  instead?: string
   /** A button in the toast, for example Undo. Such a toast stays a little longer. */
   action?: { label: string; onClick: () => void }
 }

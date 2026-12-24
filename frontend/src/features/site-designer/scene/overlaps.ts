@@ -1,5 +1,5 @@
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { fitWarnings, levelsOf, levelKey, onArm2, piecesOf, removePiece, unitLevels, type Level, type PieceRef, type Placement, type PropSize } from '../props/props'
+import { fitWarnings, levelsOf, levelKey, onArm2, piecesOf, unitLevels, type Level, type Placement, type PropSize } from '../props/props'
 import { baseName, baseTiers, baseWarnings, fromLeftOf, propsAfterMove, shelfOf, type SceneBase } from './bases'
 import { BOARD, isWallType, nicheCells, PANEL, type SceneUnitShape } from './geometry'
 import { levelOfTray, trayFill, trayLevels, trayPlaces, traySize, trayWarnings, type SceneTray } from './trays'
@@ -81,44 +81,6 @@ export function overlapWarnings(u: Unit, glass: GlassStyle, props: Props): strin
     }
   }
   return [...out]
-}
-
-/**
- * Task F.22: true when one prop moved by dx, dz would newly overlap something on its surface (the other props of its row too)
- * or go further off its level. What it already overlaps does not hold it, so props that overlap can be pulled apart.
- */
-export function pieceBlocked(u: Unit, glass: GlassStyle, props: Props, ref: PieceRef, dx: number, dz: number): boolean {
-  const list = u.placements ?? []
-  const levels = levelsOf(u, glass)
-  const p = list[ref.placement]
-  const level = p && levels.find((l) => levelKey(l) === levelKey(p))
-  const size = p && props.find((x) => x.id === p.propId)
-  const q = p && piecesOf(p, levels, size)[ref.piece]
-  if (!level || !size?.lengthMm || !size.widthMm || !q) return true
-  const surface = surfaceOf(level, glass)
-  const from = box(surface, '', 'prop', q.x, q.z, size.lengthMm, size.widthMm)
-  const to = box(surface, '', 'prop', q.x + dx, q.z + dz, size.lengthMm, size.widthMm)
-  const off = (f: Footprint) => Math.max(level.x0 - f.x0, f.x1 - level.x1, level.z0 - f.z0, f.z1 - level.z1)
-  if (off(to) > Math.max(1, off(from))) return true
-  return footprints({ ...u, placements: removePiece(list, levels, props, ref) }, glass, props)
-    .some((o) => o.surface === surface && overlap(to, o) && !overlap(from, o))
-}
-
-/**
- * Task F.23: true when base `index` (0…) put at `fromLeftMm` would newly overlap something on its deck, shelf or base top, or go
- * further off it. Like pieceBlocked, what it already overlaps does not hold it, so bases that overlap can be pulled apart.
- */
-export function baseBlocked(u: Unit, glass: GlassStyle, props: Props, index: number, fromLeftMm: number): boolean {
-  const bases = u.bases ?? []
-  const name = baseName(bases, index)
-  const all = footprints(u, glass, props)
-  const from = all.find((f) => f.owner === name)
-  const to = footprints({ ...u, bases: bases.map((b, i) => (i === index ? { ...b, fromLeftMm } : b)) }, glass, props).find((f) => f.owner === name)
-  const level = levelsOf(u, glass).find((l) => levelKey(l) === levelKey({ shelf: bases[index]?.shelf ?? 0, board: 0, onBase: bases[index]?.onBase }))
-  if (!from || !to || !level) return true
-  const off = (f: Footprint) => Math.max(level.x0 - f.x0, f.x1 - level.x1)
-  if (off(to) > Math.max(1, off(from))) return true
-  return all.some((o) => o.owner !== name && o.surface === from.surface && overlap(to, o) && !overlap(from, o))
 }
 
 /** Everything wrong inside a unit: its bases, trays and props, and what overlaps. */

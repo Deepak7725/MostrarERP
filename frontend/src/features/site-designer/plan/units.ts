@@ -407,6 +407,12 @@ export function planUnits(walls: (Omit<ShapeWall, 'units'> & { units: PlanUnit[]
   ]
   /** Task F.32: a drag may not jump over a wall: out of a closed room, or across a wall of an open one. Sizes can still be typed. */
   const jumpsWall = (from: Point, to: Point) => (plan.closes ? inRoom(plan.points, from) && !inRoom(plan.points, to) : walls.some((_, i) => shapesOverlap([from, to], [plan.points[i]!, plan.points[i + 1]!])))
+  /** The units (by their place in the list) that free unit `j` runs into at `change`. */
+  const touches = (j: number, change: Partial<FreeShape> = {}) => {
+    const u = { ...placed[j]!, ...change }
+    const parts = freeUnitParts(u)
+    return others(j).flatMap((o, k) => (heightsOverlap(u, o.unit) && o.parts.some((p) => parts.some((q) => shapesOverlap(p, q))) ? [k] : []))
+  }
   /** Task E.5: true when free unit `j` may go to `change` (no overlap, not through a wall; one that already overlaps may move anywhere). */
   const canPlace = (j: number, change: Partial<FreeShape>) => {
     const u = { ...placed[j]!, ...change }
@@ -416,12 +422,17 @@ export function planUnits(walls: (Omit<ShapeWall, 'units'> & { units: PlanUnit[]
     // Task F.30: nor through a wall, so a drag past it stops against the wall instead of jumping back on release.
     const through = (list: Point[][]) => walls.some((_, i) => list.some((p) => shapesOverlap(p, [plan.points[i]!, plan.points[i + 1]!])))
     if (through(parts) && !through(freeUnitParts(placed[j]!))) return false
-    return !others(j).some((o) => heightsOverlap(u, o.unit) && o.parts.some((p) => parts.some((q) => shapesOverlap(p, q))))
+    return touches(j, change).length === 0
+  }
+  /** mm from free unit `j` (put at `change`) to the nearest unit and to the nearest wall; Infinity = there is none. */
+  const gaps = (j: number, change: Partial<FreeShape> = {}) => {
+    const parts = freeUnitParts({ ...placed[j]!, ...change })
+    const nearest = (shapes: Point[][]) => Math.min(...shapes.flatMap((o) => parts.map((p) => shapeGap(p, o))))
+    return { unit: nearest(others(j).flatMap((o) => o.parts)), wall: nearest(walls.map((_, i) => [plan.points[i]!, plan.points[i + 1]!])) }
   }
   const freeReadout = (u: PlanUnit, j: number) => {
-    const parts = freeUnitParts(placed[j]!)
-    const near = [...others(j).flatMap((o) => o.parts), ...walls.map((_, i) => [plan.points[i]!, plan.points[i + 1]!])]
-    const gap = Math.min(...near.flatMap((o) => parts.map((p) => shapeGap(p, o))))
+    const { unit, wall } = gaps(j)
+    const gap = Math.min(unit, wall)
     return `${u.code || u.name} · X ${mm(Number(u.xMm))} · Y ${mm(Number(u.yMm))} · ${Math.round(Number(u.rotationDegrees) || 0)}°${Number.isFinite(gap) ? ` · ${mm(Math.round(gap))} to the nearest unit or wall` : ''}`
   }
   const shapes = [
@@ -443,7 +454,7 @@ export function planUnits(walls: (Omit<ShapeWall, 'units'> & { units: PlanUnit[]
       }
     }),
   ]
-  return { layout, shapes, canPlace }
+  return { layout, shapes, canPlace, touches, gaps }
 }
 
 /**

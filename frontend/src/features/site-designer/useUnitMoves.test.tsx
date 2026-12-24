@@ -27,7 +27,7 @@ describe('moving units in 3D (task F.30)', () => {
     return { get: () => result.current.form.getValues(), moves: () => result.current.moves, undo: () => act(() => toast.mock.lastCall![0].action.onClick()) }
   }
   const drag = (moves: ReturnType<ReturnType<typeof setup>['moves']>, path: 'freeUnits.0' | 'freeUnits.1' | 'walls.0.units.0', dx: number, dy: number) =>
-    act(() => { moves.start(path); moves.moveBy(path, dx, dy); moves.end(path) })
+    act(() => { const move = moves.begin(path)!; move.to(dx, dy, 10); move.end() })
 
   it('slides a counter over the floor; Undo puts it back', () => {
     const { get, moves, undo } = setup()
@@ -70,7 +70,7 @@ describe('moving units in 3D (task F.30)', () => {
 
   it('a pinch puts the unit back where the drag began (task F.32)', () => {
     const { get, moves } = setup()
-    act(() => { moves().start('freeUnits.0'); moves().moveBy('freeUnits.0', 300, 0); moves().cancel('freeUnits.0') })
+    act(() => { moves().begin('freeUnits.0')!.to(300, 0, 10) }) // cancelled: end() never comes
     expect(get().freeUnits[0]!.xMm).toBe(2500)
     expect(toast).not.toHaveBeenCalled()
   })
@@ -133,7 +133,7 @@ describe('up and down a wall (task F.37)', () => {
 
   it('stops exactly at the wall top; one hold is one Undo; an older drag Undo leaves the height', () => {
     const { form, moves, at, hold, undo } = setup([unit('S1', {})], 2743)
-    act(() => { moves().start('walls.0.units.0'); moves().moveBy('walls.0.units.0', 500, 0); moves().end('walls.0.units.0') })
+    act(() => { const move = moves().begin('walls.0.units.0')!; move.to(500, 0, 10); move.end() })
     hold(10, 1000)
     expect(at()).toEqual([true, 1743])
     expect(toast).toHaveBeenCalledTimes(2)

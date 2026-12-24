@@ -26,9 +26,11 @@ interface Group {
   matrices: Matrix4[]
   /** Task F.15: each piece's group, in the same order (read from the pressed instance when dragging). */
   hits: ScenePiece['hit'][]
+  shadows: boolean
 }
 
-export function PropInstances({ pieces, props, look }: { pieces: ScenePiece[]; props: DesignProp[]; look: Look }) {
+/** `shadows` off: the see-through copy of what is dragged (task F.52), or every step would draw all shadows again. */
+export function PropInstances({ pieces, props, look, shadows = true }: { pieces: ScenePiece[]; props: DesignProp[]; look: Look; shadows?: boolean }) {
   const groups = useMemo(() => {
     const map = new Map<string, Group>()
     const up = new Vector3(0, 1, 0)
@@ -38,13 +40,13 @@ export function PropInstances({ pieces, props, look }: { pieces: ScenePiece[]; p
       const body = look.paint('propBody', p.bodyColourId)
       const metal = look.paint('propMetal', p.metalColourId)
       const key = `${prop.id}|${prop.version}|${body.hex}|${body.material}|${metal.hex}|${metal.material}`
-      const g = map.get(key) ?? { key, prop, body, metal, matrices: [], hits: [] }
+      const g = map.get(key) ?? { key, prop, body, metal, matrices: [], hits: [], shadows }
       g.matrices.push(new Matrix4().compose(new Vector3(...p.position), new Quaternion().setFromAxisAngle(up, p.rotationY), new Vector3(1, 1, 1)))
       g.hits.push(p.hit)
       map.set(key, g)
     }
     return [...map.values()]
-  }, [pieces, props, look])
+  }, [pieces, props, look, shadows])
 
   return groups.map((g) => {
     const block = <Block group={g} />
@@ -66,7 +68,7 @@ function Block({ group }: { group: Group }) {
   const part = useMemo(() => new Matrix4().compose(
     new Vector3(0, (heightMm ?? 100) / 2000, 0), new Quaternion(),
     new Vector3((lengthMm ?? 100) / 1000, (heightMm ?? 100) / 1000, (widthMm ?? 100) / 1000)), [lengthMm, widthMm, heightMm])
-  return <Instances geometry={CUBE} material={BLOCK} matrices={group.matrices} part={part} hits={group.hits} />
+  return <Instances geometry={CUBE} material={BLOCK} matrices={group.matrices} part={part} hits={group.hits} shadows={group.shadows} />
 }
 
 /** The prop's model, scaled evenly to its catalogue height; parts named body / metal take the colours. */
@@ -98,11 +100,11 @@ function Model({ group, url }: { group: Group; url: string }) {
     return { out, paints }
   }, [scene, body, metal, prop.heightMm])
   useLayoutEffect(() => () => parts.paints.forEach((m) => m.dispose()), [parts])
-  return parts.out.map((p, k) => <Instances key={k} geometry={p.geometry} material={p.material} matrices={group.matrices} part={p.part} hits={group.hits} />)
+  return parts.out.map((p, k) => <Instances key={k} geometry={p.geometry} material={p.material} matrices={group.matrices} part={p.part} hits={group.hits} shadows={group.shadows} />)
 }
 
 /** One instanced mesh: each piece's spot × the part's own place in the model. */
-function Instances({ geometry, material, matrices, part, hits }: { geometry: BufferGeometry; material: Material; matrices: Matrix4[]; part: Matrix4; hits: ScenePiece['hit'][] }) {
+function Instances({ geometry, material, matrices, part, hits, shadows }: { geometry: BufferGeometry; material: Material; matrices: Matrix4[]; part: Matrix4; hits: ScenePiece['hit'][]; shadows: boolean }) {
   const ref = useRef<InstancedMesh>(null)
   const gl = useThree((s) => s.gl)
   useLayoutEffect(() => {
@@ -112,8 +114,8 @@ function Instances({ geometry, material, matrices, part, hits }: { geometry: Buf
     matrices.forEach((spot, i) => mesh.setMatrixAt(i, m.multiplyMatrices(spot, part)))
     mesh.instanceMatrix.needsUpdate = true
     mesh.computeBoundingSphere()
-    redrawShadows(gl) // a model that has just loaded (task F.31)
-  }, [matrices, part, gl])
+    if (shadows) redrawShadows(gl) // a model that has just loaded (task F.31)
+  }, [matrices, part, gl, shadows])
   // A new mesh when the count changes (an instanced mesh's size is fixed).
   return <instancedMesh key={matrices.length} castShadow={!material.transparent} receiveShadow ref={ref} args={[geometry, material, matrices.length]} userData={{ grab: hits }} />
 }

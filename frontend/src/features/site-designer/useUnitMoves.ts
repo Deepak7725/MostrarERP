@@ -7,6 +7,9 @@ import { duplicateUnit } from './duplicateUnit'
 import { removeUnit } from './removeUnit'
 import { unitByCode } from './unitByCode'
 import type { GroupHit } from './scene/drag'
+import { startMove, unitMover, type Move } from './scene/landing'
+import { fromValues, type SceneUnit } from './scene/look'
+import { judgeOf } from './stickOut'
 import { numeric, type SiteDesignValues } from './siteDesignSchema'
 import type { UnitTypeOption } from './siteDesignsApi'
 
@@ -18,12 +21,8 @@ export interface UnitMoves {
   listed?: number
   /** Another number for each pick; the same when the picked unit only got another place in the lists: the 3D choice goes along. */
   pick?: number
-  start: (unit: UnitPath) => void
-  /** The unit dragged this far from where the drag began: mm on the floor for a free-standing one, along its wall (dx) for a wall unit. */
-  moveBy: (unit: UnitPath, dxMm: number, dyMm: number) => void
-  end: (unit: UnitPath) => void
-  /** A second finger came down (a pinch): the unit goes back to where the drag began. */
-  cancel: (unit: UnitPath) => void
+  /** Task F.52: one drag, or one hold of an arrow: over the floor for a free-standing unit, along its wall for a wall unit. */
+  begin: (unit: UnitPath) => Move | null
   turnBy: (unit: UnitPath, degrees: number) => void
   /** The copy's path and code, or null when there was no room. */
   duplicate: (unit: UnitPath) => { unit: UnitPath; code: string | null } | null
@@ -49,9 +48,6 @@ interface Height {
 const mmUp = (h: Height) => (h.onWall ? Number(h.fromFloorMm) || 0 : 0)
 /** As the form and the server allow (for a wall whose height is not typed yet). */
 const MAX_FROM_FLOOR_MM = 20_000
-
-/** A drag in 3D is pulled to a wall end, an opening or the next unit within this (the 2D plan uses a fingertip at its zoom). */
-const MAGNET_3D_MM = 60
 
 /**
  * Moving, turning, copying and removing a unit, shared by the 2D plan (task E.5) and the 3D view (task F.30): the same steps,
@@ -100,16 +96,12 @@ export function useUnitMoves(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     return true
   }
   const start = (path: UnitPath) => { before.current = placeOf(path) }
-  const putBack = (path: UnitPath, was: ReturnType<typeof placeOf>) => {
+  const putAt = (path: UnitPath, was: ReturnType<typeof placeOf>) => {
     const keys = path.startsWith('free') ? (['xMm', 'yMm', 'rotationDegrees'] as const) : (['fromLeftMm'] as const)
     keys.forEach((k) => form.setValue(`${path}.${k}` as `freeUnits.${number}.${typeof k}`, was[k], { shouldDirty: true }))
   }
-  const cancel = (path: UnitPath) => {
-    if (before.current) putBack(path, before.current)
-    before.current = null
-  }
   /** Each drag or turn can be undone from the toast (only the place and angle go back). */
-  const end = (path: UnitPath) => {
+  const end = (path: UnitPath, more: { description?: string; instead?: string } = {}) => {
     const was = before.current
     if (!check()) return // task E.12: refused, so nothing to undo
     const now = placeOf(path)
@@ -118,7 +110,8 @@ export function useUnitMoves(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     toast({
       tone: 'info',
       title: `${code || 'Unit'} ${now.rotationDegrees !== was.rotationDegrees ? 'turned' : 'moved'}`,
-      action: { label: 'Undo', onClick: () => { const at = unitByCode(form, path, code); if (at) putBack(at, was) } },
+      ...more,
+      action: { label: 'Undo', onClick: () => { const at = unitByCode(form, path, code); if (at) putAt(at, was) } },
     })
   }
 
@@ -194,14 +187,25 @@ export function useUnitMoves(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     liftStart: (path) => { lifting.current ??= check() ? { path, was: heightAt(path), why: '', steps: 0, last: 0 } : null },
     lift,
     liftEnd,
-    start,
-    end,
-    cancel,
-    moveBy: (path, dx, dy) => {
-      const [{ wall, index }, was] = [refOf(path), before.current]
-      if (!was) return
-      if (wall < 0) moveFree(index, snap(was.xMm + dx), snap(was.yMm + dy))
-      else moveWall(wall, index, was.fromLeftMm + dx, MAGNET_3D_MM)
+    begin: (path) => {
+      check({ quiet: true }) // the values as they are now are the last good ones
+      // What stands in the units does not matter here, and is a lot to look through at each step.
+      const empty = (u: SceneUnit): SceneUnit => ({ ...u, placements: [], bases: [], trays: [] })
+      const full = fromValues(form.getValues())
+      const shop = { ...full, walls: full.walls.map((w) => ({ ...w, units: w.units.map(empty) })), freeUnits: full.freeUnits.map(empty) }
+      const mover = unitMover(shop, unitTypes, path, judgeOf(shop, unitTypes, []))
+      if (!mover) return null
+      const was = JSON.stringify(form.getValues(path))
+      return startMove(mover, (at, refused, arrows) => {
+        const instead = arrows ? path : undefined
+        const stopped = (why: string) => toast({ tone: 'error', title: `${form.getValues(path)?.code || 'Unit'} not moved`, description: why })
+        if (!at.dx && !at.dz) return void (refused && stopped(`${refused}.`))
+        if (JSON.stringify(form.getValues(path)) !== was) return stopped('It has changed since.')
+        const { fromLeftMm, xMm, yMm } = mover.look(at)
+        start(path)
+        putAt(path, { ...before.current!, fromLeftMm, xMm, yMm })
+        end(path, { instead, description: refused ? 'Stopped at the last spot that fits.' : undefined })
+      })
     },
     turnBy: (path, degrees) => {
       const { wall, index } = refOf(path)

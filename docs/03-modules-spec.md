@@ -539,6 +539,8 @@ Decided 25 Nov 2026: the ERP does **not** publish products, photos or a gallery 
 
 **Arranging props** (task F.52, 24 Dec 2026): a row of props is put in a pattern (Rows, Centre piece, Staggered, Zig-zag, Curve, V, Pyramid, Groups, Diagonal, Circle) or tidied as it stands, seen in 3D first, on this level, this unit or all units of the type. The count never drops without the button saying so; one Undo. Details: 06, *Changed in F.52*.
 
+**See where it lands** (task F.52b, 24 Dec 2026): in the editor's 3D view a dragged prop, row, tray group, base or unit stays as the start mark while a see-through copy moves: green with a tick = fits, red broken line with a cross and a short reason = does not. Let go over red and it lands on the last spot that fits. Guide lines (*In line*, *Middle*) with a gentle snap; the distance to the nearest neighbour or edge; round arrows, 10 mm a tap, one Undo per hold. Not for L counters and Dikko rows.
+
 The full spec is in [06-site-designer.md](06-site-designer.md): records (Shop design, Wall, Opening, Unit, Placement), libraries (props, backdrops, themes), the 3D view and walk mode, design → quotation (per prop plus extra charges), the printed sheets (wall elevation, prop layout, design sheet), permissions, settings and acceptance checks.
 
 Rules in short:

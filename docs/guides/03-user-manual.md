@@ -1671,18 +1671,47 @@ Counters have no front view to drag in, so every tray group, and every row of pr
 
 ![Place and Move on a tray group on Base 4 (desktop)](images/design-tray-place-desktop.jpg)
 
+**See where it lands (dragging in 3D)**
+
+Whatever you drag in the editor's 3D view (a prop, a row, trays, a base or a whole unit), the real one **stays where it is**, in a yellow outline. A **see-through copy** goes with your finger:
+
+- **Green line and a tick:** it fits here. Let go and it lands here.
+- **Red broken line and a cross:** it does not fit here. The words at the top say why, for example *Something is in the way*, *Off the edge* or *Goes through a wall*. A **green copy** waits at the last spot that fits: let go, and it lands **there**. It does not jump back to the start.
+- The words at the top also say how far the next thing is, for example *40 mm to the next one* or *Touching the edge*, in the unit you chose (mm, cm or inch).
+- **Green lines** show when it is **In line** with something else, or in the **Middle**. It is pulled there gently when you come close.
+- Nothing changes in the design until you let go. One message, one **Undo**.
+
+![A wall showcase held over the next one: the red copy with a cross and the reason, the green one where it will land](images/design-3d-land-red.jpg)
+
+![A wall showcase that fits: green line, tick, and the distance at the top](images/design-3d-land-green.jpg)
+
+**The round arrows**
+
+Tap a prop, tray, base or unit: **round arrows** come just under it, or beside it when there is no room (on a phone: in the strip under the picture).
+
+- **One tap** moves it 10 mm. **Hold** the arrow and it keeps moving; let go and it lands. Each tap or hold is one **Undo**. Only the last message shows; tap **Undo** and the one before comes back, so three taps can be undone one by one.
+- Left is left and right is right **as you see it on the screen**. The up arrow moves it away from you, the down arrow towards you.
+- Bases, standing trays and units on a wall have only left and right.
+- What you drag stays chosen after you let go, so the arrows are there at once for the last few millimetres.
+- The square **Up** and **Down** buttons are something else: they move it to the next shelf.
+- Dikko rows and props on an L counter have no arrows, and do not drag.
+
+![The round arrows beside a tapped prop](images/design-3d-arrows.jpg)
+
+![The arrows on a phone, in the strip under the picture (dark mode)](images/design-3d-arrows-phone.jpg)
+
 **Dragging trays, props and bases in the 3D view**
 
 You can also move props, trays and bases straight in the editor's **3D** view (the hand pointer shows what can be dragged). First choose with the switch above the picture, **Move: One prop | Whole row**:
 
-- **One prop** (how it starts): only the prop you press moves. It stops before it overlaps the next prop, a tray or a base, so to pass a neighbour, go round it (in front or behind) if there is room.
+- **One prop** (how it starts): only the prop you press moves. You can slide it past a neighbour to a free spot behind it.
 - **Whole row**: all the props placed together on that level move as one.
 - **Trays** always move as a whole group, whichever is chosen.
-- A **yellow outline** shows what is moving: the one prop, or the row.
+- The **yellow outline** shows where it started: the one prop, or the row. The **green or red** one goes with your finger.
 
-![One prop: the yellow outline round the one neck being dragged (desktop, full screen)](images/design-3d-move-one-prop.jpg)
+![One prop: the neck stays in its yellow outline, the green copy shows where it lands, in line with the others (tablet, full screen)](images/design-3d-move-one-prop.jpg)
 
-![Whole row: the yellow outline round all the necks of the shelf](images/design-3d-move-whole-row.jpg)
+![Whole row: all the necks of the shelf move together](images/design-3d-move-whole-row.jpg)
 
 ![One prop dragged on a phone (dark mode)](images/design-3d-move-one-prop-phone.jpg)
 
@@ -1691,27 +1720,27 @@ You can also move props, trays and bases straight in the editor's **3D** view (t
 - **Press on the base itself and slide left or right.** Its sub-bases, props and trays go with it. The *One prop / Whole row* switch makes no difference to bases.
 - **Press on a sub-base** to move only that sub-base (and what is on it) along the top of its base.
 - **Press on a prop or tray** standing on the base to move just that, as above. On a tablet or phone a prop or tray that touches your finger wins over the base under it, so press an empty part of the base, or zoom in with **+** first.
-- A base moves 10 mm at a time and stays in the middle from front to back. It stops before the next base, a tray, a prop, or the end of the deck. The yellow outline shows the base that is moving.
+- A base stays in the middle from front to back. It cannot land on another base, a tray, a prop, or past the end of the deck.
 - When you let go, the message says *Base 1 moved* (or *Sub-base 2 moved*). **Undo** puts back the base and everything on it.
 - A short tap on a base only picks its unit; the base moves once you really slide.
-- A base cannot pass another base in 3D. To swap two bases, type **From left** on the Props tab, or drag one past the other in the **Elevation** view (wall units).
+- A base can go past another base when there is room for it on the other side.
 
-![Base 2 being dragged with its sub-base and a ring stand; the yellow outline shows the base (desktop, full screen)](images/design-3d-move-base.jpg)
+![A base dragged with what stands on it: red where the next base is, green where it will land (tablet, full screen)](images/design-3d-move-base.jpg)
 
-![Only the sub-base being dragged along the top of its base](images/design-3d-move-sub-base.jpg)
+![Only the sub-base being dragged on its base: the other sub-base is in the way](images/design-3d-move-sub-base.jpg)
 
 ![A base dragged on a phone (dark mode)](images/design-3d-move-base-phone.jpg)
 
 **Moving, turning, copying and removing a unit in 3D**
 
 1. **Tap the unit** (a counter, showcase or niche; tap its cabinet, not a prop). A **yellow box** shows round it, with its name and buttons at the top left (on a phone: under the picture).
-2. **Drag it.** A counter slides over the floor and stops at other units and at the walls. A wall unit slides along its wall and is pulled to the wall's end, a door or the next unit when it comes close. Everything in the unit goes with it.
+2. **Drag it.** A counter slides over the floor, a wall unit along its wall. It cannot land on another unit, a door or a wall, and is pulled gently to the wall's end, a door or the next unit when it comes close. Everything in the unit goes with it.
 3. **Up** and **Down** (every unit on a wall): see below.
 4. **Turn** (counters only): the two round arrows turn it 15° at a time. When there is no room, a message says so.
 5. **Duplicate** puts a copy beside it, already chosen, so you can drag it to its place. **Remove** takes the unit away.
 
 - Each move, turn, copy or removal shows a message with **Undo**.
-- **Two fingers always zoom.** If you started to drag and put a second finger down, what you moved goes back.
+- **Two fingers always zoom.** If you started to drag and put a second finger down, nothing moves.
 - **You can also choose it in a list:** pick it under **Unit** on the Props tab, or tap its name on the **Units** tab. The buttons in 3D then act on that unit. To drag it, tap it in the picture first. A unit you just **added** is chosen by itself.
 - Only the unit with the yellow box moves. Dragging anywhere else still turns the camera, so nothing moves by accident.
 - To pick a prop, tray or base of that unit, just tap it. Tap the floor to let go of the unit.
@@ -1781,20 +1810,20 @@ You can also move props, trays and bases straight in the editor's **3D** view (t
 
 How dragging works:
 
-- **Press on a tray or a prop and slide your finger** (or hold the mouse button and move). It moves 10 mm at a time and stays on its own level (deck, shelf or base top). Sliding never takes it to another level or unit; use **Up** and **Down** for another shelf.
+- **Press on a tray or a prop and slide your finger** (or hold the mouse button and move). It stays on its own level (deck, shelf or base top). Sliding never takes it to another level or unit; use **Up** and **Down** for another shelf.
 - **On a tablet or phone you need not hit it exactly:** a press just beside a small prop or tray (within about 5 mm of it on the glass) grabs it too. The nearest one wins. With a mouse, point right on it.
 - Press **further away** to turn the camera as before.
 - **Only what you can see is grabbed.** A press on a wall, shelf or cabinet turns the camera, even when a tray, prop or base stands behind it. Glass in front is fine.
-- Each 10 mm step is checked like the arrows. When the next spot would stick out or overlap, it **stops at the last spot that fits** and can still slide the other way along what is in its way.
+- If you let go where it does not fit, it lands on the **last spot that fits**.
 - When you let go, one message says *Trays 1 moved*, the prop's name and *moved* for one prop, or the prop's name and *row moved* for the row, with *Stopped at the last spot that fits* when it was blocked. **Undo** puts it back where it was.
 - Props that already overlap can be pulled apart; they just cannot be pushed into something new.
 - To put something on **another shelf**, tap it and use **Up** or **Down** (above), or drag a prop on the **Elevation** view (wall units). Dikko rows and an L counter's two arms do not drag in 3D.
 - Standing trays slide left and right only (they stay against the back).
 - Dragging works in the editor only: not in **Walk**, on the design page or on the customer's link. If two small props sit close together and the wrong one moves, tap **Undo** and press closer to the one you want, zoom in with **+**, or use the arrows on the Props tab.
 
-![A tray group dragged on a counter in the 3D view, with its message and Undo (desktop, full screen)](images/design-3d-drag-desktop.jpg)
+![A tray group dragged on a counter in the 3D view (tablet, full screen)](images/design-3d-drag-desktop.jpg)
 
-![A showcase's trays dragged on a phone (dark mode)](images/design-3d-drag-phone.jpg)
+![A counter's trays dragged on a phone (dark mode)](images/design-3d-drag-phone.jpg)
 
 ![A press on the counter just below a tray still grabbed it: the tray moved and the camera stayed still](images/design-3d-near-grab.jpg)
 
@@ -1852,7 +1881,7 @@ Below the bases, the **Tray count** lists the trays the same way: the same tray 
 
 The editor checks the whole design after each change: when you leave a box, let go of a drag or tap a button. A change that would make something stick out is **refused**: the old value comes back at once, and a red alert says what would have gone wrong, for example *Not changed: it would stick out. A · W1: Runs 500 mm past the end of the wall.* It refuses:
 - a wall unit running past the end of its wall, covering a door or window, taller than the wall, or overlapping another unit;
-- a counter going through a wall or into another unit (dragging it into a wall puts it back where it was);
+- a counter going through a wall or into another unit (in 3D it lands on the last spot that fits; on the 2D plan it stops at the wall);
 - more props than fit on a level, props too tall for it, or props standing off it;
 - bases wider or deeper than the deck or shelf (or sub-bases wider than their base), or too tall for the room above.
 

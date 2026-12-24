@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baseBlocked, footprints, freeStretches, overlapWarnings, pieceBlocked, trayRow } from './overlaps'
+import { footprints, freeStretches, overlapWarnings, trayRow } from './overlaps'
 import { levelsOf } from '../props/props'
 import type { SceneUnitShape } from './geometry'
 import type { SceneTray } from './trays'
@@ -67,56 +67,5 @@ describe('trayRow (task F.26: trays in front of or behind the bases)', () => {
   it('only fits beside the bases on a usual 500 mm counter, and nowhere for more trays than a row holds', () => {
     expect(rowOn(500).row).toEqual({ fromLeftMm: 400, fromFrontMm: 0, count: 1 })
     expect(rowOn(1000, [], 6).row).toBeNull()
-  })
-})
-
-describe('pieceBlocked (task F.22: one prop dragged in 3D)', () => {
-  // Two busts 200 mm wide on the deck, 10 mm apart, and a tray group far to the left.
-  const row = (positions: { x: number; z: number }[]) => ({
-    ...counter, trays: [tray({ count: 1, fromLeftMm: 0 })],
-    placements: [{ id: null, propId: 7, shelf: 0, board: 0, quantity: positions.length, positions, bodyColourId: null, metalColourId: null }],
-  })
-  const blocked = (positions: { x: number; z: number }[], dx: number, dz: number) => pieceBlocked(row(positions), 'Front', bust, { placement: 0, piece: 0 }, dx, dz)
-
-  it('stops at the next prop of its row, at a tray and at the edge of the shelf', () => {
-    const two = [{ x: 0, z: 0 }, { x: 210, z: 0 }]
-    expect(blocked(two, 10, 0)).toBe(false) // touching is fine
-    expect(blocked(two, 20, 0)).toBe(true)
-    expect(blocked(two, -10, 0)).toBe(false)
-    expect(blocked(two, -900, 0)).toBe(true) // the tray
-    expect(blocked(two, 0, 400)).toBe(true) // off the front
-  })
-
-  it('lets props that already overlap, or stand off the shelf, be pulled back but not made worse', () => {
-    expect(blocked([{ x: 0, z: 0 }, { x: 100, z: 0 }], -10, 0)).toBe(false)
-    expect(blocked([{ x: 0, z: 0 }, { x: 100, z: 0 }, { x: -205, z: 0 }], -10, 0)).toBe(true) // the third one
-    expect(blocked([{ x: 990, z: 0 }], -10, 0)).toBe(false)
-    expect(blocked([{ x: 990, z: 0 }], 10, 0)).toBe(true)
-  })
-})
-
-describe('baseBlocked (task F.23: a base dragged in 3D)', () => {
-  const blocked = (u: Partial<Parameters<typeof baseBlocked>[0]>, index: number, fromLeftMm: number) => baseBlocked({ ...counter, ...u }, 'Front', bust, index, fromLeftMm)
-  const on = (onBase: number, x: number) => [{ id: null, propId: 7, shelf: 0, board: 0, onBase, quantity: 1, positions: [{ x, z: 0 }], bodyColourId: null, metalColourId: null }]
-
-  it('stops at the next base, a tray, a prop on the deck and the ends of the deck', () => {
-    const bases = [base(500), base(1000)]
-    expect(blocked({ bases }, 0, 700)).toBe(false) // touching is fine
-    expect(blocked({ bases }, 0, 710)).toBe(true)
-    expect(blocked({ bases, trays: [tray({ count: 1, fromLeftMm: 0 })] }, 0, 340)).toBe(true)
-    expect(blocked({ bases, placements: on(0, -694) }, 0, 370)).toBe(true) // the bust
-    expect(blocked({ bases }, 1, 1690)).toBe(true)
-  })
-
-  it('is not held by what stands on it; a sub-base stays on the top of its base', () => {
-    const bases = [base(500), { ...base(0), onBase: 1, widthMm: 100 }]
-    expect(blocked({ bases, placements: on(1, -344) }, 0, 510)).toBe(false)
-    expect(blocked({ bases }, 1, 200)).toBe(false)
-    expect(blocked({ bases }, 1, 210)).toBe(true)
-  })
-
-  it('lets bases that already overlap be pulled apart', () => {
-    expect(blocked({ bases: [base(500), base(600)] }, 0, 490)).toBe(false)
-    expect(blocked({ bases: [base(500), base(600), base(190)] }, 0, 480)).toBe(true) // the third one
   })
 })

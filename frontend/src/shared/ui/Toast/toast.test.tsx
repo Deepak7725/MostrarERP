@@ -45,4 +45,14 @@ describe('Toast (role test fix, 30 Nov 2026)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByText('Removed')).toBeNull()
   })
+
+  it('a later message with the same `instead` takes its place; its button brings the earlier one back (task F.52)', () => {
+    const undo = vi.fn()
+    render(<ToastProvider><Fire toasts={[1, 2, 3].map((n): ToastInput => ({ tone: 'info', title: 'C1 moved', instead: 'C1', action: { label: 'Undo', onClick: () => undo(n) } }))} /></ToastProvider>)
+    fireEvent.click(screen.getByRole('button', { name: 'Fire' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    for (let k = 0; k < 2; k++) fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(undo.mock.calls).toEqual([[3], [2], [1]])
+    expect(screen.queryByText('C1 moved')).toBeNull()
+  })
 })

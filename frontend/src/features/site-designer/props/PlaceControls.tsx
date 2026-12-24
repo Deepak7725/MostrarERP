@@ -51,21 +51,22 @@ export function PlaceControls({ place, onPlace, onNudge, check, frontBack, name 
 /**
  * One arrow: a step on press, then again every 80 ms while held (until let go or refused). Keyboard: one step per Enter or Space.
  * Task F.37: `onStart` and `onEnd` come once round the whole press, however many steps it made, so a hold is one Undo.
+ * Task F.52: `onCancel` comes instead of `onEnd` when the device takes the touch away.
  */
-export function Nudge({ label, icon, step, onStart, onEnd, children }: { label: string; icon: ReactNode; step: () => boolean; onStart?: () => void; onEnd?: () => void; children?: ReactNode }) {
+export function Nudge({ label, icon, step, onStart, onEnd, onCancel = onEnd, children }: { label: string; icon: ReactNode; step: () => boolean; onStart?: () => void; onEnd?: () => void; onCancel?: () => void; children?: ReactNode }) {
   const timer = useRef(0)
   const holding = useRef(false)
   const begin = () => {
     holding.current = true
     onStart?.()
   }
-  const stop = () => {
+  const stop = (then = onEnd) => {
     window.clearTimeout(timer.current)
     if (!holding.current) return
     holding.current = false
-    onEnd?.()
+    then?.()
   }
-  const gone = useEffectEvent(stop) // the bar closed under the finger
+  const gone = useEffectEvent(() => stop()) // the bar closed under the finger
   useEffect(() => () => gone(), [])
   const run = (wait: number) => {
     if (step()) timer.current = window.setTimeout(() => run(REPEAT_MS), wait)
@@ -74,7 +75,7 @@ export function Nudge({ label, icon, step, onStart, onEnd, children }: { label: 
   return (
     <Button variant="secondary" iconOnly={!children} icon={icon} aria-label={label} title={children ? label : undefined} // md: big enough for a finger on a tablet
       onPointerDown={(e) => { if (e.button === 0) { stop(); begin(); run(FIRST_REPEAT_MS) } }}
-      onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
+      onPointerUp={() => stop()} onPointerLeave={() => stop()} onPointerCancel={() => stop(onCancel)}
       onKeyDown={(e) => { if (onEnd && e.repeat) e.preventDefault() }} // a held Enter would be one message a step
       onClick={(e) => { if (e.detail === 0) { begin(); step(); stop() } }} // keyboard only: a pointer press already stepped
       onContextMenu={(e) => e.preventDefault()}>{children}</Button>

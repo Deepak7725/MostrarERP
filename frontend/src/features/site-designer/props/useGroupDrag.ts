@@ -1,31 +1,29 @@
-import { useRef } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import { useToast } from '../../../shared/ui'
-import { unitFromValues } from '../scene/look'
+import { fromValues, unitFromValues } from '../scene/look'
 import { baseName, basesNotAllowed, baseTiers, fromLeftOf, numbersAfterRemoving, propsAfterMove, propsRenumbered, shelfOf, traysRenumbered, withoutBase, type SceneBase } from '../scene/bases'
-import { baseBlocked, pieceBlocked } from '../scene/overlaps'
-import { nudgeTrays, trayGroup, type SceneTray } from '../scene/trays'
-import { dragTo, type DragState, type GroupDrag, type GroupHit } from '../scene/drag'
+import { startMove, thingMover } from '../scene/landing'
+import { trayGroup, type SceneTray } from '../scene/trays'
+import type { GroupDrag, GroupHit } from '../scene/drag'
+import { judgeOf } from '../stickOut'
 import type { SiteDesignValues, UnitValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { unitByCode } from '../unitByCode'
 import { nextLevel, roomFor } from './nextLevel'
-import { addPiece, levelKey, levelsOf, piecesOf, removePiece, propName, shiftPieces, type PiecePosition } from './props'
+import { addPiece, levelKey, levelsOf, piecesOf, removePiece, propName, type PiecePosition } from './props'
 
 type Check = (opts?: { quiet?: boolean }) => boolean
 const onTray = (t: Pick<SceneTray, 'shelf' | 'onBase' | 'trayTypeId'>) => [t.shelf, t.onBase || 0, t.trayTypeId ?? null].join()
 
 /**
- * Task F.15 (owner, 21 Dec 2026): dragging a tray group or a prop group in the editor's 3D view. Each 10 mm step goes through
- * the same helpers as the F.14 arrows (nudgeTrays / shiftPieces) and the stick-out guard (quietly), so the group stops at the
- * last spot that fits; on release one message offers Undo, like the 2D plan drag (task E.5). Task F.22: a hit with a piece
- * number moves only that prop, which also stops at the other props of its row. Task F.23: a base moves left and right with its
- * sub-bases, props and trays (the E.8c move of the Props tab).
+ * Task F.15 (owner, 21 Dec 2026): dragging a tray group or a prop group in the editor's 3D view. Task F.22: a hit with a piece
+ * number moves only that prop. Task F.23: a base moves left and right with its sub-bases, props and trays (the E.8c move of the
+ * Props tab). Task F.52: while it is dragged only a see-through copy moves (scene/landing.ts); the form is written and checked
+ * once, on release, with one message that offers Undo.
  */
 export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: UnitTypeOption[], props: DesignProp[], check: Check): GroupDrag {
   const toast = useToast()
-  const run = useRef<{ hit: GroupHit; name: string; undo: () => void; state: DragState; refused: boolean } | null>(null)
 
   /** The unit, its glass and, for props, the placement's level and prop, read from the latest values. */
   const read = (hit: GroupHit) => {
@@ -70,33 +68,6 @@ export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     const next = bases.map((b, i) => (i === index ? { ...b, fromLeftMm } : b))
     form.setValue(`${hit.unit}.bases.${hit.base!}.fromLeftMm` as `freeUnits.${number}.bases.${number}.fromLeftMm`, fromLeftMm, { shouldDirty: true })
     form.setValue(`${hit.unit}.placements` as `freeUnits.${number}.placements`, propsAfterMove(unit, glass, bases, next, unit.placements), { shouldDirty: true })
-  }
-
-  /** One 10 mm step and its check: false when refused (the guard put the last good values back). */
-  const step = (hit: GroupHit) => (dx: number, dz: number) => {
-    if (hit.base !== undefined) {
-      const now = baseOf(hit)
-      if (!now) return false
-      const { unit, glass, bases, index } = now
-      const at = fromLeftOf(unit, glass, bases, index)
-      const fromLeftMm = Math.max(0, at + dx)
-      if (fromLeftMm === at || baseBlocked(unit, glass, props, index, fromLeftMm)) return false
-      setBase(hit, now, fromLeftMm)
-    } else if (hit.tray !== undefined) {
-      const now = trayOf(hit)
-      if (!now || (dz && now.t.standing)) return false // standing trays stay against the back
-      setTray(hit, nudgeTrays(now.unit, now.glass, now.t, dx, dz))
-    } else {
-      const now = propsOf(hit)
-      if (!now) return false
-      const { piece } = hit
-      if (piece === undefined) setPieces(hit, shiftPieces(now.pieces, dx, dz))
-      else {
-        if (pieceBlocked(now.unit, now.glass, props, { placement: hit.placement!, piece }, dx, dz)) return false
-        setPieces(hit, now.pieces.map((q, i) => (i === piece ? { x: q.x + dx, z: q.z + dz } : q)))
-      }
-    }
-    return check({ quiet: true })
   }
 
   type Things = Pick<UnitValues, 'bases' | 'trays' | 'placements'>
@@ -273,66 +244,72 @@ export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: U
     })
   }
 
+  /** What is moved, for the message, and what its Undo does; null when it cannot move (an L counter's or a Dikko row's props). */
+  const nameAndUndo = (hit: GroupHit): { name: string; undo: () => void } | null => {
+    const { code } = form.getValues(hit.unit)
+    const later = (undo: (h: GroupHit) => void) => () => { const unit = unitByCode(form, hit.unit, code); if (unit) undo({ ...hit, unit }) } // task F.32
+    // Task F.37: on another level, or with one more or less, since: its old place does not fit it any more.
+    const changed = (name: string) => toast({ tone: 'error', title: `${name} not put back`, description: 'It has changed since.' })
+    if (hit.base !== undefined) {
+      const start = baseOf(hit)
+      if (!start) return null
+      const { bases, base } = start
+      const name = baseName(bases, hit.base)
+      return { name, undo: later((h) => { // props added since stay
+        const now = baseOf(h)
+        if (!now || shelfOf(now.bases, h.base!) !== shelfOf(bases, hit.base!) || now.base.onBase !== base.onBase) return changed(name)
+        setBase(h, now, base.fromLeftMm ?? null)
+      }) }
+    }
+    if (hit.tray !== undefined) {
+      const t = trayOf(hit)?.t
+      if (!t) return null
+      const before = { fromLeftMm: t.fromLeftMm ?? null, fromFrontMm: t.fromFrontMm ?? null }
+      const name = `Trays ${hit.tray + 1}`
+      return { name, undo: later((h) => {
+        const now = trayOf(h)?.t
+        if (!now || onTray(now) !== onTray(t)) return changed(name)
+        setTray(h, before)
+      }) }
+    }
+    const start = propsOf(hit)
+    if (!start) return null
+    const { pl, prop } = start
+    const before = pl.positions ? structuredClone(pl.positions) : null
+    const name = hit.piece === undefined ? `${propName(prop)} row` : propName(prop)
+    return { name, undo: later((h) => {
+      const now = propsOf(h)?.pl
+      if (!now || now.propId !== pl.propId || levelKey(now) !== levelKey(pl) || now.quantity !== pl.quantity) return changed(name)
+      setPieces(h, before)
+    }) }
+  }
+
   return {
     onRemove: remove,
     onLevel: toLevel,
     canDrag: (hit) => (hit.base !== undefined ? !!baseOf(hit) : hit.tray !== undefined ? !!trayOf(hit) : !!propsOf(hit)),
-    onStart: (hit) => {
+    begin: (hit) => {
       check({ quiet: true }) // the values as they are now are the last good ones
-      const { code } = form.getValues(hit.unit)
-      const later = (undo: (h: GroupHit) => void) => () => { const unit = unitByCode(form, hit.unit, code); if (unit) undo({ ...hit, unit }) } // task F.32
-      // Task F.37: on another level, or with one more or less, since: its old place does not fit it any more.
-      const changed = (name: string) => toast({ tone: 'error', title: `${name} not put back`, description: 'It has changed since.' })
-      if (hit.base !== undefined) {
-        const { bases, base } = baseOf(hit)!
-        const name = baseName(bases, hit.base)
-        const undo = later((h) => { // props added since stay
-          const now = baseOf(h)
-          if (!now || shelfOf(now.bases, h.base!) !== shelfOf(bases, hit.base!) || now.base.onBase !== base.onBase) return changed(name)
-          setBase(h, now, base.fromLeftMm ?? null)
-        })
-        run.current = { hit, name, undo, state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
-      } else if (hit.tray !== undefined) {
-        const t = trayOf(hit)!.t
-        const before = { fromLeftMm: t.fromLeftMm ?? null, fromFrontMm: t.fromFrontMm ?? null }
-        const name = `Trays ${hit.tray + 1}`
-        const undo = later((h) => {
-          const now = trayOf(h)?.t
-          if (!now || onTray(now) !== onTray(t)) return changed(name)
-          setTray(h, before)
-        })
-        run.current = { hit, name, undo, state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
-      } else {
-        const { pl, prop } = propsOf(hit)!
-        const before = pl.positions ? structuredClone(pl.positions) : null
-        const name = hit.piece === undefined ? `${propName(prop)} row` : propName(prop)
-        const undo = later((h) => {
-          const now = propsOf(h)?.pl
-          if (!now || now.propId !== pl.propId || levelKey(now) !== levelKey(pl) || now.quantity !== pl.quantity) return changed(name)
-          setPieces(h, before)
-        })
-        run.current = { hit, name, undo, state: { x: 0, z: 0, blockX: 0, blockZ: 0 }, refused: false }
-      }
-    },
-    onMove: (dx, dz) => {
-      const r = run.current
-      if (!r) return
-      const go = step(r.hit)
-      r.state = dragTo({ dx, dz: r.hit.base === undefined ? dz : 0 }, r.state, (sx, sz) => go(sx, sz) || ((r.refused = true), false))
-    },
-    onCancel: () => {
-      run.current?.undo()
-      run.current = null
-    },
-    onEnd: () => {
-      const r = run.current
-      run.current = null
-      if (!r) return
-      if (r.state.x === 0 && r.state.z === 0) {
-        if (r.refused) toast({ tone: 'error', title: `${r.name} not moved`, description: 'There is no room that way: it would stick out or overlap.' })
-        return
-      }
-      toast({ tone: 'info', title: `${r.name} moved`, description: r.refused ? 'Stopped at the last spot that fits.' : undefined, action: { label: 'Undo', onClick: r.undo } })
+      const here = read(hit)
+      const start = here && nameAndUndo(hit)
+      if (!start) return null
+      const judge = judgeOf(fromValues(form.getValues()), unitTypes, props)
+      const mover = thingMover(here.unit, here.glass, props, hit, (unit) => judge(hit.unit, unit))
+      if (!mover) return null
+      const { name, undo } = start
+      const before = JSON.stringify(form.getValues(hit.unit))
+      return startMove(mover, (at, refused, arrows) => {
+        const instead = arrows ? JSON.stringify([hit.unit, hit.base, hit.tray, hit.placement, hit.piece]) : undefined
+        const stopped = (why: string) => toast({ tone: 'error', title: `${name} not moved`, description: why })
+        if (!at.dx && !at.dz) return void (refused && stopped(`${refused}.`))
+        if (JSON.stringify(form.getValues(hit.unit)) !== before) return stopped('It has changed since.')
+        const { bases, trays, placements } = mover.look(at)
+        if (hit.base !== undefined) setBase(hit, baseOf(hit)!, bases![hit.base]!.fromLeftMm!)
+        else if (hit.tray !== undefined) setTray(hit, trays![hit.tray]!)
+        else setPieces(hit, placements[hit.placement!]!.positions)
+        if (!check()) return
+        toast({ tone: 'info', title: `${name} moved`, instead, description: refused ? 'Stopped at the last spot that fits.' : undefined, action: { label: 'Undo', onClick: undo } })
+      })
     },
   }
 }

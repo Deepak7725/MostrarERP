@@ -5,6 +5,7 @@ import type { DesignProp } from '../../design-library/designLibraryApi'
 import type { GroupHit } from '../scene/drag'
 import type { SiteDesignValues } from '../siteDesignSchema'
 import type { UnitTypeOption } from '../siteDesignsApi'
+import { useNoStickOut } from '../stickOut'
 import { useGroupDrag } from './useGroupDrag'
 
 const toast = vi.fn()
@@ -162,7 +163,7 @@ describe('up and down a level in 3D (task F.37)', () => {
   it('an old drag Undo leaves a row alone that lost a prop to another level', () => {
     const { drag, now, level, undo } = setup({ placements: [{ ...row(3), positions: [{ x: -400, z: 0 }, { x: 0, z: 0 }, { x: 400, z: 0 }] }] })
     const hit = { unit: 'freeUnits.0', rotationY: 0, placement: 0, piece: 0 } as const
-    act(() => { drag().onStart(hit); drag().onMove(50, 0); drag().onEnd() })
+    act(() => { const move = drag().begin(hit)!; move.to(50, 0, 0); move.end() })
     level(hit, 1)
     undo(0)
     expect(now().placements[0]).toMatchObject({ quantity: 2 })
@@ -229,5 +230,74 @@ describe('up and down a level in 3D (task F.37)', () => {
     act(() => { form().setValue('freeUnits.0.trays.0.rate', 300); form().setValue('freeUnits.0.bases', [main, sub({ shelf: 0 })] as never) })
     undo(0)
     expect(now().trays[0]).toMatchObject({ shelf: 0, onBase: 1, fromLeftMm: 500, rate: 300 })
+  })
+})
+
+describe('see where it lands (task F.52)', () => {
+  beforeEach(() => toast.mockClear())
+  const setup = (more: object = {}, inform = () => {}) => {
+    const { result } = renderHook(() => {
+      const form = useForm<SiteDesignValues>({ defaultValues: { walls: [], freeUnits: [{ ...counter, code: 'C1', ...more }] } as unknown as SiteDesignValues })
+      const types = [{ id: 1, glass: 'Box' }] as UnitTypeOption[]
+      const { check } = useNoStickOut(form, types, [bust])
+      return { form, drag: useGroupDrag(form, types, [bust], (o) => { inform(); return check(o) }) }
+    })
+    return { form: () => result.current.form, begin: (hit: Partial<GroupHit>) => result.current.drag.begin({ unit: 'freeUnits.0', rotationY: 0, ...hit }), now: () => result.current.form.getValues('freeUnits.0') }
+  }
+  const undo = () => act(() => toast.mock.lastCall![0].action.onClick())
+
+  it('writes and checks the design once, on release; one Undo gives the even row back', () => {
+    const checks = vi.fn()
+    const { begin, now } = setup({}, checks)
+    const start = structuredClone(now())
+    const move = begin({ placement: 0, piece: 0 })!
+    checks.mockClear()
+    for (let dx = 0; dx <= 300; dx += 10) move.to(dx, 20, 10)
+    expect(now()).toEqual(start)
+    expect(checks).not.toHaveBeenCalled()
+    act(() => move.end())
+    expect(checks).toHaveBeenCalledTimes(1)
+    expect(now().placements[0]!.positions![0]).toEqual({ x: -363, z: 20 })
+    expect(toast).toHaveBeenCalledTimes(1)
+    undo()
+    expect(now()).toEqual(start)
+  })
+
+  it('a base takes its props along; trays land packed; the Undos put them back', () => {
+    const base = { onBase: 0, shelf: 0, shape: 'Rectangle', widthMm: 400, depthMm: 200, heightMm: 20, tiers: 1, stepMm: 20, fromLeftMm: 100 }
+    const { begin, now } = setup({ bases: [base], trays: [{ shelf: 0, onBase: 0, count: 2, widthMm: 200, depthMm: 150, heightMm: 30, fromLeftMm: 800, fromFrontMm: null }], placements: [{ ...row(1), onBase: 1, positions: [{ x: -694, z: 0 }] }] })
+    const start = structuredClone(now())
+    act(() => { const move = begin({ base: 0 })!; move.to(50, 0, 0); move.end() })
+    expect(now()).toMatchObject({ bases: [{ fromLeftMm: 150 }], placements: [{ positions: [{ x: -644, z: 0 }] }] })
+    undo()
+    act(() => { const move = begin({ tray: 0 })!; move.by(10, 0); move.by(10, 0); move.end() })
+    expect(now().trays).toMatchObject([{ fromLeftMm: 820 }])
+    undo()
+    expect(now()).toEqual(start)
+  })
+
+  it('says why when it did not move, and leaves alone what changed meanwhile', () => {
+    const { form, begin, now } = setup({ placements: [{ ...row(2), positions: [{ x: 0, z: 0 }, { x: 200, z: 0 }] }] })
+    act(() => { const move = begin({ placement: 0, piece: 0 })!; move.by(10, 0); move.end() })
+    expect(toast.mock.lastCall![0]).toMatchObject({ title: 'Bust · 20 cm not moved', description: 'Something is in the way.' })
+    const move = begin({ placement: 0, piece: 0 })!
+    act(() => { move.to(-100, 0, 0); form().setValue('freeUnits.0.placements', [row(3)] as never); move.end() })
+    expect(now().placements).toMatchObject([{ quantity: 3, positions: null }])
+    expect(toast.mock.lastCall![0].description).toBe('It has changed since.')
+  })
+
+  it('an arrow that cannot go further leaves the Undo of the tap before', () => {
+    const { begin } = setup()
+    act(() => { const move = begin({ placement: 0, piece: 1 })!; move.by(10, 0); move.end() })
+    act(() => { const move = begin({ placement: 0, piece: 1 })!; move.by(9000, 0); move.end() })
+    const [moved, refused] = toast.mock.calls.map(([t]) => t)
+    expect(moved.instead).toBeTruthy()
+    expect(refused).toMatchObject({ tone: 'error' })
+    expect(refused.instead).toBeUndefined()
+  })
+
+  it('an L counter and a Dikko row do not move, as before', () => {
+    const l = setup({ topShape: 'LShape', arm1DepthMm: 500, arm2DepthMm: 500, depthMm: 1500 })
+    expect(l.begin({ placement: 0 })).toBeNull()
   })
 })

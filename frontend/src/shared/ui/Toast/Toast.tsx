@@ -7,6 +7,8 @@ import styles from './Toast.module.css'
 
 interface ToastItem extends ToastInput {
   id: number
+  /** The message whose place it took. */
+  before?: ToastItem
 }
 
 const ICONS = { success: CircleCheck, error: CircleExclamationPoint, info: Info }
@@ -31,8 +33,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const remove = useCallback((id: number) => setItems((list) => list.filter((t) => t.id !== id)), [])
   const show = useCallback<ShowToast>((t) => {
     const id = nextId++
-    const again = (x: ToastItem) => !t.action && !x.action && x.title === t.title && x.description === t.description // tapped again: one message, not a stack
-    setItems((list) => [...list.filter((x) => !again(x)), { ...t, id }].slice(-MAX_TOASTS))
+    const again = (x: ToastItem) => (!!t.instead && x.instead === t.instead) || (!t.action && !x.action && x.title === t.title && x.description === t.description) // tapped again: one message, not a stack
+    setItems((list) => [...list.filter((x) => !again(x)), { ...t, id, before: (t.instead ? list.find(again) : undefined) ?? (t as ToastItem).before }].slice(-MAX_TOASTS))
     setTimeout(() => remove(id), t.action ? ACTION_TOAST_MS : t.tone === 'error' ? ERROR_TOAST_MS : TOAST_MS)
   }, [remove])
 
@@ -62,6 +64,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   onClick={() => {
                     t.action?.onClick()
                     remove(t.id)
+                    if (t.before) show(t.before)
                   }}
                 >
                   {t.action.label}
@@ -73,7 +76,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             </RadixToast.Root>
           )
         })}
-        <RadixToast.Viewport className={styles.viewport} />
+        <RadixToast.Viewport data-messages className={styles.viewport} />
       </RadixToast.Provider>
     </ToastContext.Provider>
   )

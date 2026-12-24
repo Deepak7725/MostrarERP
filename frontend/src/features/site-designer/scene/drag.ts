@@ -1,4 +1,5 @@
 import { M } from './geometry'
+import type { Move } from './landing'
 
 // Task F.15 (owner, 21 Dec 2026): a tray group or a prop group dragged in the editor's 3D view moves in the same 10 mm steps
 // as the F.14 arrows, each one checked by the stick-out guard, so it stops at the last spot that fits.
@@ -15,14 +16,11 @@ export interface GroupHit {
   rotationY: number
 }
 
-/** The editor's side of a drag: canDrag says whether this group may be dragged; onMove gets the total mm from the press. */
+/** The editor's side of a drag: canDrag says whether this group may be dragged. */
 export interface GroupDrag {
   canDrag: (hit: GroupHit) => boolean
-  onStart: (hit: GroupHit) => void
-  /** A second finger came down (a pinch): what was dragged goes back. */
-  onCancel: () => void
-  onMove: (dxMm: number, dzMm: number) => void
-  onEnd: () => void
+  /** Task F.52: one drag, or one hold of an arrow; the design is only written by its end(). Null = it cannot move. */
+  begin: (hit: GroupHit) => Move | null
   /**
    * Task F.25: takes away what was tapped, with Undo: a prop (its whole row when the hit has no piece number), a group of trays
    * (`one`: just one of them), or a base with everything on it.
@@ -54,12 +52,12 @@ export interface DragState {
   blockZ: number
 }
 
-/** The next 10 mm step towards the finger (left-right first), or null when it is there or only blocked ways are left. */
+/** The next step (10 mm, or what is left) towards the finger (left-right first), or null when it is there or only blocked ways are left. */
 export function nextStep(target: { dx: number; dz: number }, s: DragState): { dx: number; dz: number } | null {
-  const sx = Math.sign(target.dx - s.x)
-  if (sx !== 0 && sx !== s.blockX) return { dx: sx * STEP_MM, dz: 0 }
-  const sz = Math.sign(target.dz - s.z)
-  if (sz !== 0 && sz !== s.blockZ) return { dx: 0, dz: sz * STEP_MM }
+  const step = (left: number) => Math.sign(left) * Math.min(STEP_MM, Math.abs(left)) // a pull to a line ends between two steps (task F.52)
+  const [dx, dz] = [step(target.dx - s.x), step(target.dz - s.z)]
+  if (dx !== 0 && Math.sign(dx) !== s.blockX) return { dx, dz: 0 }
+  if (dz !== 0 && Math.sign(dz) !== s.blockZ) return { dx: 0, dz }
   return null
 }
 

@@ -84,6 +84,117 @@
   }
 }
 
+/* Task F.52: what is moved fits or not, on top of the picture (for the arrows on a wide one: in the bar). */
+.words {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-3);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-3));
+  padding: var(--space-2) var(--space-4);
+  border: 2px solid var(--ok);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.words svg,
+.words strong {
+  color: var(--ok);
+}
+
+.no {
+  border-color: var(--bad);
+  border-style: dashed;
+}
+
+.no svg,
+.no strong {
+  color: var(--bad);
+}
+
+.wordsInBar {
+  position: static;
+  flex: 1 0 100%;
+  transform: none;
+  justify-content: flex-start;
+  width: auto;
+  max-width: none;
+  box-shadow: none;
+}
+
+/* Task F.52: the arrows of the tapped thing: round and filled, so nobody takes them for the square Up and Down of the shelves. */
+.pad {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pad button {
+  width: 44px;
+  height: 44px;
+  border-color: var(--surface);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow-md);
+  touch-action: none;
+}
+
+.pad button:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.pad button svg {
+  width: 24px;
+  height: 24px;
+}
+
+.padRow {
+  display: flex;
+  flex: 1 0 100%; /* a line of its own: Remove is never next to an arrow */
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.padBeside {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden; /* until PadPlace knows where the thing is */
+  display: grid;
+  gap: var(--space-1);
+  pointer-events: none;
+}
+
+.padBeside > * {
+  pointer-events: auto;
+}
+
+.padBeside .left {
+  grid-area: 2 / 1;
+}
+
+.padBeside .away {
+  grid-area: 1 / 2;
+}
+
+.padBeside .near {
+  grid-area: 3 / 2;
+}
+
+.padBeside .right {
+  grid-area: 2 / 3;
+}
+
 /* Phones: the bar has its own strip under the picture, which keeps its size (Workspace makes room), so it covers nothing. */
 @media (max-width: 640px) {
   .scene {
@@ -114,6 +225,11 @@
 
   .chosenEnd {
     padding-inline-start: 0;
+  }
+
+  /* A message comes at the top there: the words stand under it. */
+  :global(body):has(:global([data-messages] li)) .words {
+    top: 5.5rem;
   }
 
   .chosenWord {

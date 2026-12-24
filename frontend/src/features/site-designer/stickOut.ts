@@ -11,6 +11,8 @@ import { fitWarnings, GONE, levelsOf, type PropSize } from './props/props'
 import { baseWarnings } from './scene/bases'
 import { trayWarnings } from './scene/trays'
 import { overlapWarnings } from './scene/overlaps'
+import type { GroupHit } from './scene/drag'
+import { withUnit } from './scene/landing'
 import { fromValues, type SceneShop, type SceneUnit } from './scene/look'
 import { parseShelves, type SiteDesignValues } from './siteDesignSchema'
 
@@ -20,20 +22,23 @@ type Props = (PropSize & { id: number })[]
 /** Task F.36: this problem is only that the shelf something stands on was taken out (not a board). */
 export const shelfGone = (problem: string) => new RegExp(`Shelf \\d+ is ${GONE}`).test(problem)
 
-/** Every way the design sticks out, one line each: "Wall 2 · A3: Runs 120 mm past the end of the wall." */
-export function stickOuts(shop: SceneShop, unitTypes: Types, props: Props): string[] {
+/** Every way the design sticks out, one line each: "Wall 2 · A3: Runs 120 mm past the end of the wall." `known`: what is wrong inside each unit already looked at. */
+export function stickOuts(shop: SceneShop, unitTypes: Types, props: Props, known = new WeakMap<SceneUnit, string[]>()): string[] {
   const glassOf = (u: SceneUnit) => unitTypes.find((t) => t.id === u.unitTypeId)?.glass ?? 'Front'
   const free = shop.freeUnits.map((u) => ({ ...u, glass: glassOf(u) }))
   const layout = unitLayout(shop.walls, free)
   const points = tracePlan(shop.walls).points
   const out = new Set<string>()
-  const unitProblems = (label: string, u: SceneUnit, own: string[]) => {
+  const inside = (u: SceneUnit) => {
     const levels = levelsOf(u, glassOf(u))
     // Task F.36: props on a base whose shelf is gone are not named again; the base is.
     const standing = u.placements.filter((p) => !p.onBase || !u.bases?.[p.onBase - 1] || levels.some((l) => l.onBase === p.onBase))
-    for (const text of [...own, ...standing.flatMap((p) => fitWarnings(p, levels, props.find((x) => x.id === p.propId))), ...baseWarnings(u, glassOf(u), u.bases ?? []), ...trayWarnings(u, glassOf(u), u.trays ?? []), ...overlapWarnings(u, glassOf(u), props)]) {
-      out.add(`${label}: ${text}`)
-    }
+    return [...standing.flatMap((p) => fitWarnings(p, levels, props.find((x) => x.id === p.propId))), ...baseWarnings(u, glassOf(u), u.bases ?? []), ...trayWarnings(u, glassOf(u), u.trays ?? []), ...overlapWarnings(u, glassOf(u), props)]
+  }
+  const unitProblems = (label: string, u: SceneUnit, own: string[]) => {
+    const texts = known.get(u) ?? inside(u)
+    known.set(u, texts)
+    for (const text of [...own, ...texts]) out.add(`${label}: ${text}`)
   }
   shop.walls.forEach((w, i) => w.units.forEach((u, j) => {
     const top = (u.fromFloorMm ?? 0) + u.heightMm
@@ -58,6 +63,23 @@ function kinds(problems: string[]) {
   return count
 }
 const kindOf = (problem: string) => problem.slice(problem.indexOf(': ') + 2).replace(/\d[\d,.]*(\s*(mm|cm|inch)\b)?/g, '#')
+
+/** The problems a change brings: more of a kind than there were, the new ones by name when there are any. */
+function newProblems(had: string[], all: string[]) {
+  const [before, after] = [kinds(had), kinds(all)]
+  const more = all.filter((p) => after.get(kindOf(p))! > (before.get(kindOf(p)) ?? 0))
+  return more.some((p) => !had.includes(p)) ? more.filter((p) => !had.includes(p)) : more
+}
+
+/**
+ * Task F.52: judges a move before it is made, by the same rule as the check on release, so green in 3D is never refused after:
+ * the new problems with the unit at `path` as given.
+ */
+export function judgeOf(shop: SceneShop, unitTypes: Types, props: Props) {
+  const known = new WeakMap<SceneUnit, string[]>()
+  const had = stickOuts(shop, unitTypes, props, known)
+  return (path: GroupHit['unit'], unit: SceneUnit) => newProblems(had, stickOuts(withUnit(shop, path, unit), unitTypes, props, known))
+}
 
 /** The box or button that has the focus, by its place on the page: putting values back draws the rows anew, and the keyboard would start at the top. */
 function focusKeeper() {
@@ -95,9 +117,7 @@ export function useNoStickOut(form: UseFormReturn<SiteDesignValues>, unitTypes: 
     const now = form.getValues()
     // Only a new problem is refused: one the design already has may change size, so it can be put right step by step.
     const [had, all] = [good.current.problems, problemsOf(now)]
-    const [before, after] = [kinds(had), kinds(all)]
-    const more = all.filter((p) => after.get(kindOf(p))! > (before.get(kindOf(p)) ?? 0))
-    const fresh = more.some((p) => !had.includes(p)) ? more.filter((p) => !had.includes(p)) : more
+    const fresh = newProblems(had, all)
     // Task F.36 (owner): a shelf may go while things stand on it; they are kept, shown as "(gone)", and Save waits until they are moved.
     const gone = fresh.filter(shelfGone)
     const unreadable = [...now.walls.flatMap((w) => w.units), ...now.freeUnits].some((u) => !parseShelves(u.shelfHeights ?? '') && gone.some((p) => p.split(': ')[0]!.endsWith(u.code || u.name)))

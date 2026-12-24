@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { baseLevels, baseOutline, basesNotAllowed, baseTiers, baseWarnings, countBases, fromLeftOf, numbersAfterRemoving, propsAfterMove, propsRenumbered, traysRenumbered, withoutBase, withSubBase, type SceneBase } from './bases'
 import { levelAt, levelKey, levelsOf, type Placement } from '../props/props'
 import type { SceneUnitShape } from './geometry'
-import { baseBlocked, baseOnShelf, footprints, newBaseAt, overlapWarnings, spreadBases } from './overlaps'
+import { baseOnShelf, footprints, newBaseAt, overlapWarnings, spreadBases } from './overlaps'
+import { thingMover } from './landing'
+import type { SceneUnit } from './look'
 import { trayFill, trayWarnings, type SceneTray } from './trays'
 
 // Task E.8a: same numbers as the server's DesignLayoutTests.Bases_spread_across_the_deck_and_sub_bases_across_their_base.
@@ -150,8 +152,9 @@ describe('on a shelf (task F.36)', () => {
     expect(baseWarnings(showcase, 'Front', [on(1, wide), on(1, wide)])).toEqual([`The bases need 1400 mm across; Shelf 1 has ${Math.round(shelf1.x1 - shelf1.x0)} mm.`])
     expect(baseWarnings(showcase, 'Front', [{ ...wide, fromLeftMm: 0 }, on(1, wide, 0)])).toEqual([])
     expect(baseWarnings(showcase, 'Front', [on(1, wide, 900)])).toEqual(['Base 1 runs past Shelf 1.'])
-    expect(baseBlocked({ ...showcase, bases: [on(1, wide, 100)], trays: [tray({ shelf: 1, fromLeftMm: 850 })] }, 'Front', [], 0, 200)).toBe(true)
-    expect(baseBlocked({ ...showcase, bases: [on(1, wide, 100)], trays: [tray({ fromLeftMm: 850 })] }, 'Front', [], 0, 200)).toBe(false) // the tray is on the deck
+    const slide = (shelf: number) => thingMover({ ...showcase, bases: [on(1, wide, 100)], trays: [tray({ shelf, fromLeftMm: 850 })], placements: [] } as unknown as SceneUnit, 'Front', [], { unit: 'freeUnits.0', rotationY: 0, base: 0 }, () => [])!.why({ dx: 200, dz: 0 })
+    expect(slide(1)).toBe('Something is in the way')
+    expect(slide(0)).toBeNull() // the tray is on the deck
   })
 
   it('keeps a base whose shelf is gone, without a crash, and names it', () => {
