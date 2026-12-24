@@ -75,6 +75,17 @@
   overflow-wrap: anywhere;
 }
 
+/* Names of missing or different files: a bad upload can list many. */
+.wrongFiles {
+  max-height: 240px;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
 /* Field / Old value / New value table in the audit dialog. */
 .changesWrap {
   overflow-x: auto;

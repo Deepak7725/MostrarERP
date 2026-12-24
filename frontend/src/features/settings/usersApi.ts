@@ -29,6 +29,8 @@ export interface User {
   mustChangePassword: boolean
   lastSignInAtUtc: string | null
   version: number
+  /** Why I may not change this user or reset their password; null = I may (task F.50). */
+  cannotEditReason: string | null
 }
 
 export interface UserInput {

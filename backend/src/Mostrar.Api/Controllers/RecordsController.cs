@@ -1,6 +1,7 @@
 using System.Net.Mime;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 using Mostrar.Application.Records;
 using Mostrar.Application.Search;
 using Mostrar.Application.Validation;
@@ -50,7 +51,10 @@ public sealed class RecordsController(IAttachmentService attachments, IActivityS
         }
 
         Response.Headers.ContentDisposition = new ContentDisposition { Inline = true, FileName = file.FileName }.ToString();
-        return File(file.Content, file.ContentType, enableRangeProcessing: true);
+        // Task F.50: an attachment's bytes never change, so the browser keeps them; no-cache = it asks first (304), so the
+        // rights are checked every time, also for the next person on the same computer.
+        Response.Headers.CacheControl = "private, no-cache";
+        return File(file.Content, file.ContentType, lastModified: null, new EntityTagHeaderValue($"\"{id}\""), enableRangeProcessing: true);
     }
 
     [HttpDelete("attachments/{id:long}")]

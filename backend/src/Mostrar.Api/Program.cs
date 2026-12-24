@@ -82,6 +82,10 @@ builder.Services.AddPersistence(dataPath,
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 
+// Task F.50: text answers (JSON, and the screens in a combined release) travel compressed. Safe over HTTPS here: the
+// cookies are SameSite=Strict, so another site cannot make requests as the user and measure the sizes, and no token is ever in a body.
+builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
+
 var app = builder.Build();
 
 // Until setup is done, print the setup key so whoever runs the server can open the wizard (brief §7.4 step 2).
@@ -112,6 +116,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
     SuppressDiagnosticsCallback = context => context.ExceptionHandledBy == Microsoft.AspNetCore.Diagnostics.ExceptionHandledType.ExceptionHandlerService,
 });
 app.UseStatusCodePages();
+app.UseResponseCompression();
 
 // Browser safety headers on every response (task 5.4). HSTS only outside Development, and only over HTTPS.
 if (!app.Environment.IsDevelopment())

@@ -28,13 +28,14 @@ public static class AuthClaims
 /// <summary>
 /// The secret that signs access tokens. "Auth:SigningKey" (base64, at least 32 bytes) wins, for several servers
 /// sharing one key. Otherwise a random key is made once and kept in App_Data/auth-signing-key.txt, encrypted with
-/// Data Protection like the saved connection string. Losing it only signs everyone out.
+/// Data Protection like the saved connection string. Losing it only signs everyone out, so one this computer cannot read
+/// (App_Data copied from another server) is logged and made new (task F.50).
 /// </summary>
-public sealed class SigningKeyStore
+public sealed partial class SigningKeyStore
 {
     private const string Purpose = "Mostrar.Auth.SigningKey.v1";
 
-    public SigningKeyStore(SetupPaths paths, IDataProtectionProvider dataProtection, IConfiguration configuration)
+    public SigningKeyStore(SetupPaths paths, IDataProtectionProvider dataProtection, IConfiguration configuration, ILogger<SigningKeyStore> logger)
     {
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(dataProtection);
@@ -53,9 +54,9 @@ public sealed class SigningKeyStore
         {
             var protector = dataProtection.CreateProtector(Purpose);
             var file = Path.Combine(paths.DataPath, "auth-signing-key.txt");
-            if (File.Exists(file))
+            if (File.Exists(file) && TryRead(protector, file, logger) is { } saved)
             {
-                key = Convert.FromBase64String(protector.Unprotect(File.ReadAllText(file).Trim()));
+                key = saved;
             }
             else
             {
@@ -69,6 +70,22 @@ public sealed class SigningKeyStore
     }
 
     public SymmetricSecurityKey Key { get; }
+
+    private static byte[]? TryRead(IDataProtector protector, string file, ILogger logger)
+    {
+        try
+        {
+            return Convert.FromBase64String(protector.Unprotect(File.ReadAllText(file).Trim()));
+        }
+        catch (Exception ex) when (ex is CryptographicException or FormatException)
+        {
+            KeyReplaced(logger, file, ex);
+            return null;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The sign-in key in {File} cannot be read here (App_Data from another server?). A new one was made; saved data is not affected.")]
+    private static partial void KeyReplaced(ILogger logger, string file, Exception ex);
 
     public TokenValidationParameters ValidationParameters() => new()
     {

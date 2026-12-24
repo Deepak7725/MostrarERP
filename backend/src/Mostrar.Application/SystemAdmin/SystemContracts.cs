@@ -166,7 +166,11 @@ public sealed record SystemInfoDto(
     DateTime ServerTimeUtc,
     DateTime StartedAtUtc,
     int Companies,
-    int ActiveUsers);
+    int ActiveUsers,
+    ReleaseCheckDto? Files);
+
+/// <summary>Task F.50: the API's own files against the release's list. Null in <see cref="SystemInfoDto"/> = no list (not made with publish.ps1).</summary>
+public sealed record ReleaseCheckDto(string? Version, int Total, IReadOnlyList<string> Missing, IReadOnlyList<string> Different);
 
 public interface ISystemInfoService
 {

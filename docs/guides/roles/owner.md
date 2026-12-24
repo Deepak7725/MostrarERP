@@ -52,7 +52,7 @@ Below the tiles: sales by month, open alerts, new leads by source, the quotation
 ## Looking after your team
 
 - **New person**: Settings → Users → Add user, with a temporary password given in person. They choose their own at first sign-in.
-- **Forgot password / locked out** (five wrong tries locks for 15 minutes): **Reset password** on their row.
+- **Forgot password / locked out** (five wrong tries locks for 15 minutes): **Reset password** on their row. Someone else who manages users for you can do this only for people with no more rights than they have; you can do it for everyone.
 - **Someone leaves**: Edit → untick **Active**. They are signed out everywhere at once; their history stays.
 - **A salesperson leaves**: hand their leads and customers to someone else (Edit → Salesperson on each record).
 - **Rights**: Settings → Roles & permissions. A salesperson's **Max discount %** and a role's **PO approval limit** are set there.

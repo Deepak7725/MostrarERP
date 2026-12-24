@@ -65,6 +65,19 @@ public class PagePatternsTests(DatabasesFixture databases)
             Assert.Matches($@"^attachments/test-branch/test-branch-{branchId}/Shop-drawing-[0-9a-f]{{12}}\.pdf$", key);
         }
 
+        // Task F.50: opened in the page, the browser keeps it but asks each time: 304 with no bytes while the user may see it, else refused.
+        var content = Uri($"/api/attachments/{uploaded.Id}/content");
+        using (var opened = await sales.GetAsync(content))
+        {
+            Assert.True(opened.Headers.CacheControl is { Private: true, NoCache: true });
+            using var again = new HttpRequestMessage(HttpMethod.Get, content);
+            again.Headers.IfNoneMatch.Add(opened.Headers.ETag!);
+            Assert.Equal(HttpStatusCode.NotModified, (await sales.SendAsync(again)).StatusCode);
+            using var noCompany = new HttpRequestMessage(HttpMethod.Get, content);
+            noCompany.Headers.IfNoneMatch.Add(opened.Headers.ETag!);
+            Assert.Equal(HttpStatusCode.NotFound, (await support.SendAsync(noCompany)).StatusCode);
+        }
+
         // Download gives the same bytes; "download=true" saves it under its name.
         using (var download = await accounts.GetAsync(Uri($"/api/attachments/{uploaded.Id}/content?download=true")))
         {

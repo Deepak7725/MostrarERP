@@ -180,6 +180,10 @@ Everyone who signs in has a user here. By default only the Owner sees this secti
 **Rules that keep the business safe**
 - Only an **Owner** can give or take away the Owner role, change an Owner's details or reset an Owner's password.
 - If you let a non-Owner manage users, that person cannot change their own roles and cannot give anyone a role with rights they don't have themselves.
+- That person also cannot change, switch off or reset the password of **someone who has more rights than they do**: with a new password they could sign in as that person. The box says so at once, names a right they lack, and stays grey. Ask your Owner, who can manage everyone.
+- With **Branch** records, they can only give and manage the branches they work in themselves.
+
+![Lakshmi has rights this person does not have, so only the Owner can reset her password](images/users-4-cannot-change.jpg)
 
 ### Roles & permissions
 A role is a set of rights. Pick a role on the left (on a phone, from the **Role** list at the top); its rights show on the right.
@@ -598,9 +602,17 @@ Switch Mostrar's **optional** modules on or off: Site designer, Inventory & purc
 Nothing is deleted, and the change is written to the audit log (module *Feature switches*).
 
 ### Info
-What is installed: app version, environment, .NET runtime, operating system, database type, version and name, the last database update (and any not yet applied), server time in India time and UTC, how long the server has been running, and how many companies and active users there are. **Refresh** reads it again.
+What is installed: the version of the screens and of the API, whether every uploaded file is right, environment, .NET runtime, operating system, database type, version and name, the last database update (and any not yet applied), server time in India time and UTC, how long the server has been running, and how many companies and active users there are. **Refresh** reads it again.
 
 ![System info](images/system-6-info.jpg)
+
+**After every upload, look here first.** *Screens files* and *API files* compare each file on the server with the list that came with the release:
+- **All files right** (green): the upload is complete.
+- **A red box** names each file that is **missing** or **different** (an old copy, or damaged). Upload those files again, then click **Refresh**.
+- **Not the same release as the API** (yellow): the screens and the API come from different versions. Press **Ctrl+F5** first; if it stays, one of the two was not uploaded.
+- *No list of files with this version*: a test or development copy; nothing to compare.
+
+![One screen file is missing and one is an old copy](images/system-8-wrong-files.jpg)
 
 ---
 
@@ -2594,6 +2606,8 @@ Only the **Owner** cancels, always with a reason; the number stays used.
 | Over 90 | More than 90 days past the due date |
 
 The four cards at the top add up **all** matching customers: total owed, overdue, over 60 days late, and customer credit. Search by customer, tick **Overdue only**, sort by any column, **Export** to Excel or **Print** the page. Click a customer to open their page, where the **Money** card lists their open invoices.
+
+You see the money of **your own** customers only (or your branch's, or everyone's, as your role says), and of any customer who has an invoice in your name. On another customer's page the **Money** card says *Only the people responsible for this customer can see their money.*
 
 ![Outstanding by customer with age groups](images/collections-1-outstanding.jpg)
 

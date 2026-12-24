@@ -46,7 +46,7 @@ internal sealed class SharedDesigns(AppDbContext db, IClock clock, IServiceScope
                 logo is null ? null : $"data:{logo.ContentType};base64,{Convert.ToBase64String(logo.Data)}",
                 d.PartyName, d.Showroom, d.FloorName, d.Number, d.Revision, link.ValidTill,
                 d.ThemeId, d.FloorColourId, d.CeilingColourId, d.WallColourId, d.WallThicknessMm,
-                d.Walls, d.FreeUnits, lib.UnitTypes, lib.Colours, themes,
+                [.. d.Walls.Select(w => w with { Units = [.. w.Units.Select(NoPrices)] })], [.. d.FreeUnits.Select(NoPrices)], lib.UnitTypes, lib.Colours, themes,
                 [.. lib.Backdrops.Where(b => backdropIds.Contains(b.Id))
                     .Select(b => new SharedBackdropDto(b.Id, b.Name, b.RepeatWidthMm, b.RepeatHeightMm, b.IsActive, b.Version))],
                 [.. lib.Props.Where(p => propIds.Contains(p.Id))],
@@ -55,6 +55,13 @@ internal sealed class SharedDesigns(AppDbContext db, IClock clock, IServiceScope
             return new SharedLinkResult<SharedDesignDto>(link.State, companyName, dto);
         }).ConfigureAwait(false);
     }
+
+    /// <summary>Task F.50: our base and tray prices stay with us (a price of 0 is left out of the JSON).</summary>
+    private static ShopUnitDto NoPrices(ShopUnitDto unit) => unit with
+    {
+        Bases = unit.Bases?.Select(b => b with { Rate = 0m }).ToList(),
+        Trays = unit.Trays?.Select(t => t with { Rate = 0m }).ToList(),
+    };
 
     public async Task<SharedLinkResult<ShopDesignSheetFile>?> DesignSheetAsync(string token, CancellationToken cancellationToken)
     {

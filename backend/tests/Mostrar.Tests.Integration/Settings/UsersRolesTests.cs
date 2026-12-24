@@ -177,6 +177,59 @@ public class UsersRolesTests(DatabasesFixture databases)
         // Nor change their own roles.
         var myself = (await accounts.GetFromJsonAsync<UserDto>(Uri($"/api/settings/users/{company.Accounts.Id}")))!;
         await AssertRuleAsync(await accounts.PutAsJsonAsync(Uri($"/api/settings/users/{myself.Id}"), ToRequest(myself) with { RoleIds = [accountsRole.Id, company.SalespersonRoleId] }), "your own roles");
+
+        // Task F.50: nor touch someone whose rights go beyond theirs (a reset would let them sign in as that person).
+        var seller = (await accounts.GetFromJsonAsync<UserDto>(Uri($"/api/settings/users/{company.Salesperson.Id}")))!;
+        Assert.Contains("rights you don't have", seller.CannotEditReason, StringComparison.Ordinal);
+        await AssertRuleAsync(await accounts.PostAsJsonAsync(Uri($"/api/settings/users/{seller.Id}/reset-password"), new ResetPasswordRequest(Temporary)), "rights you don't have");
+        await AssertRuleAsync(await accounts.PutAsJsonAsync(Uri($"/api/settings/users/{seller.Id}"), ToRequest(seller) with { Email = "taken-over@example.com" }), "rights you don't have");
+        await AssertRuleAsync(await accounts.PutAsJsonAsync(Uri($"/api/settings/users/{seller.Id}"), ToRequest(seller) with { IsActive = false }), "rights you don't have");
+        var boss = (await accounts.GetFromJsonAsync<UserDto>(Uri($"/api/settings/users/{company.Owner.Id}")))!;
+        await AssertRuleAsync(await accounts.PutAsJsonAsync(Uri($"/api/settings/users/{boss.Id}"), ToRequest(boss)), "Only an Owner");
+
+        // A colleague with the same role is theirs to manage; the Owner manages everyone.
+        var colleague = new SaveUserRequest("Second Accountant", $"second-{NewMobile()}@example.com", NewMobile(), [accountsRole.Id], branch, null, true, Temporary, null);
+        var second = (await (await accounts.PostAsJsonAsync(Uri("/api/settings/users"), colleague)).Content.ReadFromJsonAsync<UserDto>())!;
+        Assert.Null(second.CannotEditReason);
+        Assert.Equal(HttpStatusCode.OK, (await accounts.PutAsJsonAsync(Uri($"/api/settings/users/{second.Id}"), ToRequest(second) with { FullName = "Second Person" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await accounts.PostAsJsonAsync(Uri($"/api/settings/users/{second.Id}/reset-password"), new ResetPasswordRequest(Temporary))).StatusCode);
+        Assert.Null((await owner.GetFromJsonAsync<UserDto>(Uri($"/api/settings/users/{seller.Id}")))!.CannotEditReason);
+    }
+
+    /// <summary>Task F.50: "Branch" records are held to the manager's own branches, for themselves and for the people they manage.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task A_branch_manager_cannot_reach_other_branches_through_users(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, company.Owner.Email, TestCompany.Password);
+        var home = (await owner.GetFromJsonAsync<UserFormOptionsDto>(Uri("/api/settings/users/options")))!.Branches.Single().Id;
+        var other = (await (await owner.PostAsJsonAsync(Uri("/api/settings/branches"),
+            new SaveBranchRequest("Thrissur", $"B{Random.Shared.Next(1000, 9999)}", new AddressDto(null, null, "Thrissur", "680001"), "32", null, null, true, null))).Content.ReadFromJsonAsync<BranchDto>())!.Id;
+        var grants = new List<RoleGrantDto> { new(Permissions.Leads, ["view"], "Branch"), new(Permissions.SettingsUsers, ["view", "create", "edit"], "All") };
+        var role = (await (await owner.PostAsJsonAsync(Uri("/api/settings/roles"), new SaveRoleRequest("Branch manager", null, false, 0m, 0m, grants, null))).Content.ReadFromJsonAsync<RoleDto>())!;
+        async Task<UserDto> AddAsync(long branchId)
+        {
+            var request = new SaveUserRequest("Manager", $"m-{NewMobile()}@example.com", NewMobile(), [role.Id], branchId, null, true, Temporary, null);
+            using var response = await owner.PostAsJsonAsync(Uri("/api/settings/users"), request);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<UserDto>())!;
+        }
+
+        var manager = await AddAsync(home);
+        var far = await AddAsync(other);
+        using (var first = await SignInAsync(api, manager.Email, Temporary))
+        {
+            Assert.Equal(HttpStatusCode.OK, (await first.PostAsJsonAsync(Uri("/api/auth/change-password"), new ChangePasswordRequest(Temporary, "Changed2026"))).StatusCode);
+        }
+
+        using var client = await SignInAsync(api, manager.Email, "Changed2026");
+        var me = (await client.GetFromJsonAsync<UserDto>(Uri($"/api/settings/users/{manager.Id}")))!;
+        await AssertRuleAsync(await client.PutAsJsonAsync(Uri($"/api/settings/users/{me.Id}"), ToRequest(me) with { AllowedBranchIds = [other] }), "branch");
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(Uri($"/api/settings/users/{me.Id}"), ToRequest(me) with { FullName = "New Name" })).StatusCode);
+        await AssertRuleAsync(await client.PostAsJsonAsync(Uri($"/api/settings/users/{far.Id}/reset-password"), new ResetPasswordRequest(Temporary)), "branch");
+        await AssertRuleAsync(await client.PostAsJsonAsync(Uri("/api/settings/users"),
+            new SaveUserRequest("Sneaky", $"s-{NewMobile()}@example.com", NewMobile(), [role.Id], other, null, true, Temporary, null)), "branch");
     }
 
     [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]

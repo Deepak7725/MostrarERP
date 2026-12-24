@@ -5,7 +5,7 @@
 | Who this is for | Whoever sets up the app on Mostrar's server for the first time (the Super Admin from our team) |
 | You need | The server running the app, its console or log, and the database details |
 | Takes | About 2 hours the first time (server), then 10 minutes (setup) |
-| Last updated | 9 Dec 2026 (split hosting option: app and API on two addresses) |
+| Last updated | 24 Dec 2026 (task F.50: update packages with a file list, moving to another server) |
 
 **Mostrar's live app runs on our Whois.com hosting (Plesk), at `https://mostrar.sabareeza.com`** (owner's decision, 1 Dec 2026). Follow *Live on the Whois.com hosting (Plesk)* just below, then the setup wizard. *Split hosting on Plesk* (optional) moves the API to `apimostrar.sabareeza.com`. Part A (own Windows server with IIS) is kept for a later move to an office server. When setup is finished, the setup screen disappears for good. *Backups*, *Restoring a backup*, *Updating the app* and the *Free test site (Render + Neon)* are near the end.
 
@@ -62,7 +62,7 @@ In setup Step 2 the **server** is `103.21.58.192` and the **port** `1433`.
 
    ![The folder after Remove](images/plesk-7-folder-empty.jpg)
 
-3. **Upload the files themselves, not a zip.** On this hosting **Extract Files** fails (whole zip and split parts alike), so: in `mostrar.sabareeza.com` click **Upload**, select **all files** of `C:\Temp\MostrarRelease` (Ctrl+A in the file box; folders are not picked up) and upload. Then make the folders with **New → Create Directory** and upload each folder's files into it: `wwwroot` (its `index.html` and `favicon.png`), then inside `wwwroot` the folders **`assets`** and **`draco`** with their files, and `deploy`. The language folders (`cs`, `de`, …) are not needed. Check the QuestPDF sizes after the upload: `questpdf_skia.dll` 7.78 MB and `questpdf_qpdf.dll` 4.23 MB (64-bit; see *Updating the app*). `web.config`, `Mostrar.Api.dll` and the `wwwroot` folder must sit straight inside `mostrar.sabareeza.com`.
+3. **Upload the files themselves, not a zip.** On this hosting **Extract Files** fails (whole zip and split parts alike), so: in `mostrar.sabareeza.com` click **Upload**, select **all files** of `C:\Temp\MostrarRelease` (Ctrl+A in the file box; folders are not picked up) and upload. Then make the folders with **New → Create Directory** and upload each folder's files into it: `wwwroot` (its `index.html` and `favicon.png`), then inside `wwwroot` the folders **`assets`** and **`draco`** with their files, and `deploy`. After setup, **System → Info** checks every uploaded file (see *Updating the app*). `web.config`, `Mostrar.Api.dll` and the `wwwroot` folder must sit straight inside `mostrar.sabareeza.com`.
 4. Open `https://mostrar.sabareeza.com/setup`. The first start takes up to a minute. If it shows an error, see *Problems* (Plesk).
 
 **5. Setup wizard**
@@ -107,7 +107,7 @@ This is an option, not required. The app's screens stay at **`https://mostrar.sa
 `C:\Temp\MostrarApi` is the API with no `wwwroot`. Its `web.config` holds `Hosting__AppUrl`. `C:\Temp\MostrarWeb` is the screens: `index.html`, `favicon.png`, `assets`, `draco` and a `web.config` that sends every page address to `index.html`.
 
 **3. Switch over, in this order** (about 30 minutes; do it outside office hours)
-1. **Backup Manager → Back Up** by hand, and wait for it to finish. In **Files**, tick everything in `mostrar.sabareeza.com` **except `logs`** (today's log is in use and stops the archive) → **Add to archive** → name it `combined-before-split.zip`. This is the way back.
+1. **Backup Manager → Back Up** by hand, and wait for it to finish. In **Files**, tick everything in `mostrar.sabareeza.com` **except `logs`** (today's log is in use and stops the archive) → **Add to archive** → name it `combined-before-split.zip`. This is the way back for the next hour only: it holds the encryption keys and sits in a folder the web server can serve, so it is removed in step 9.
 2. **Upload the API** into `apimostrar.sabareeza.com`, the same way as part 4 above (all files; the `deploy` folder is not needed there). Remove Plesk's starter files there first (`App_Data`, `.user.ini`, `index.html`, `web.config`).
 3. **Copy `App_Data`**: in **Files**, open `mostrar.sabareeza.com`, tick `App_Data` → **Copy** → to `/apimostrar.sabareeza.com`. It holds `setup.json` and `keys`, so the API finds the same database and can read the saved connection. Both sites run on the same server, so the machine-protected keys still work.
 4. Open `https://apimostrar.sabareeza.com/health` → **Healthy**, and `https://apimostrar.sabareeza.com/health/ready` → **Healthy**. A setup page or "Degraded" means `App_Data` is not in the right place: **stop here**. The old address still works and nobody is locked out.
@@ -119,10 +119,11 @@ This is an option, not required. The app's screens stay at **`https://mostrar.sa
    - a product photo, a quotation PDF and a design's 3D view all load;
    - **Settings → Website** shows the enquiry address `https://apimostrar.sabareeza.com/api/public/enquiries`.
 8. **Copy the keys again**: tick `App_Data` in `apimostrar.sabareeza.com` → **Add to archive** → download → USB drive. From now on, back up `apimostrar`'s `App_Data` (not `mostrar`'s).
+9. **Remove the way back from the server**: when step 7 is all right, download `combined-before-split.zip` from `mostrar.sabareeza.com` to the USB drive, then tick it → **Remove**. Never leave a zip with `App_Data` in a website folder: anyone who guesses its name could download it.
 
 **Going back** (if step 7 fails): in `mostrar.sabareeza.com`, remove the uploaded screen files, then **Extract** `combined-before-split.zip`. If Extract fails, upload the last combined release as in part 4. Open `https://mostrar.sabareeza.com`. The database was never changed, so nothing is lost. Leave `apimostrar` as it is, or remove its files.
 
-**Updating the app after the split:** the same steps as *Updating the app*, in two places. Put the API files (`Mostrar.*.dll`) into `apimostrar.sabareeza.com`, behind its own `app_offline.htm`. Put `index.html` and the new `assets` files into `mostrar.sabareeza.com`. Make both packages from the same version, API first. Never overwrite `App_Data`, `logs` or either `web.config`. Exception: when the release notes change `deploy/web.static.config`, upload the new screens `web.config` too (18 Dec 2026: it adds the `.mjs` type that the plan PDF import needs). The QuestPDF rule of *Updating the app* applies to the API files.
+**Updating the app after the split:** see *Updating the app* near the end.
 
 ---
 
@@ -303,6 +304,7 @@ All of these can be changed later in **Settings** (built in later tasks).
 
   A copy is saved **each time a document's PDF is made** (print, download or the customer's link) and replaces the earlier copy of the same document, so the folder always holds the latest print. Cancelled documents keep their copy; a draft invoice (no number yet) is not saved; Excel exports and reports are not saved. Never rename or move files in these folders by hand: the database points at them.
 - **After updating from a version before 30 Nov 2026**, the first start moves the older uploads (folders named by year and month, for example `files\2026\11`) into the folders above and updates the database to match. The log says how many files moved. A file listed in the database but missing on disk stays where the database expects it and is named in the log; restore it from a backup. The empty year and month folders can be deleted afterwards.
+- **The `keys` folder works only on the computer that made it** (Windows protects it for that machine). A backup restored on the **same** server needs nothing more; on another one follow *Moving to another server*.
 - **Use HTTPS on the live server.** Sign-in cookies are only protected in transit over HTTPS.
 - **Quotation links use the address people open the app with.** The PDF link sent on WhatsApp or by email is built from the app's own address (for example `https://erp.mostrarpack.com/api/public/quotations/…`). IIS (Part A) passes it on by itself; behind another proxy, turn on forwarded headers (end of Part A), or the links will point to the inner address. Anyone with a link can open that quotation's PDF until its Valid till date, so links are long random codes and the address answers at most 60 times an hour per visitor.
 - **PDF licence.** Quotation PDFs are made with QuestPDF under its free **Community** licence, which covers companies with yearly revenue under US$1 million (Mostrar confirmed this on 25 Nov 2026). If Mostrar grows past that, buy a QuestPDF Professional licence and change the one line in `Infrastructure/Documents/Pdf.cs`. The fonts used in the PDF (Marcellus, IBM Plex) are free under the SIL Open Font Licence and are built into the app; nothing needs installing on the server.
@@ -373,34 +375,64 @@ Use this when the server's disk failed, or data must go back to an earlier day. 
    Type **YES** when asked. It ends with *Restore finished*.
 3. Start the application pool again, sign in, and open a few recent records to check.
 
-On a **new server**: do Part A steps 1–7 first (skip the setup wizard), then restore. The restore brings back the saved setup, so the app starts straight at the sign-in page.
+On a **new server** the saved setup cannot be read. Follow *Moving to another server* just below.
 
 *Tested on 29 Nov 2026 on SQL Server and PostgreSQL: backup, change, restore, then the change was gone, the files were as at backup time and sign-in worked.*
 
+## Moving to another server
+
+Use this when the server is lost, or the app moves (another Plesk server, an office server, the developer PC to try a backup). The data and the files come along; the keys do not, because Windows ties them to the old machine. **Nothing is lost:** the keys only protect the saved database password and the sign-in key.
+
+1. Put the app's files on the new server (*Live on the Whois.com hosting*, part 4, or Part A steps 1–7). **Do not run the setup wizard.**
+2. Restore the **database** from the backup.
+3. From the backup's `App_Data` copy **only the `files` folder** into the new `App_Data`. **Leave out** `keys`, `setup.json`, `auth-signing-key.txt` and `setup-key.txt`.
+4. Tell the app where the database is. In the new server's `web.config`, inside `<environmentVariables>`, add these two lines with the new server's own values (SQL Server; for PostgreSQL write `PostgreSql` and its connection string):
+   ```xml
+   <environmentVariable name="Database__Provider" value="SqlServer" />
+   <environmentVariable name="Database__ConnectionString" value="Server=<server>,1433;Database=<database>;User Id=<user>;Password=<password>;TrustServerCertificate=True" />
+   ```
+   Keep this file private: it now holds the password.
+5. Start the app and open it. It goes straight to the sign-in page. Everyone signs in once more with their usual password.
+6. Check: open a product photo, an attached file and a quotation PDF, then **System → Info**.
+
+If the app says *The saved setup … cannot be read*, `setup.json` from the old server was copied too: remove it on the **new** server and do step 4. An `auth-signing-key.txt` from the old server does no harm: the app writes a warning in its log and makes a new one.
+
+*Tested on 24 Dec 2026 on the developer PC: an empty App_Data folder with a foreign sign-in key and the two lines of step 4 started at the sign-in page, and sign-in worked.*
+
 ## Updating the app
 
-**On the Whois.com hosting (Plesk):**
+**On the Whois.com hosting (Plesk), app and API on two addresses (the live site):**
 
-1. Backup Manager → **Back Up** by hand, and wait for it to finish.
-2. On the developer PC, make the Plesk release (*Live on the Whois.com hosting*, part 4, step 1).
-3. Plesk **Files** → `mostrar.sabareeza.com` → **New → Create File** named `app_offline.htm` (any text, for example "Updating, back in 5 minutes"). The app stops while this file exists, so its files can be replaced.
-4. **Upload** (overwrite when asked) the changed files from `C:\Temp\MostrarRelease`:
-   - the five **`Mostrar.*.dll`** files (Api, Application, Domain, Infrastructure, Migrations.SqlServer; also Migrations.PostgreSql, harmless) — select them together in the file box;
-   - into `wwwroot`: **`index.html`**;
-   - into `wwwroot\assets`: **all files** of `C:\Temp\MostrarRelease\wwwroot\assets` (new screens get new file names; old ones can stay).
-   **Never touch `App_Data`, `logs` or `web.config`.** Upload other files only when the release notes say a package changed (then upload all root `.dll` files).
-   **QuestPDF files: 64-bit only.** If you upload `questpdf_skia.dll` or `questpdf_qpdf.dll`, take them from the root of the release folder (never from a `runtimes\win-x86` folder) and check the sizes in Plesk after the upload: `questpdf_skia.dll` **7.78 MB** (8,160,256 bytes) and `questpdf_qpdf.dll` **4.23 MB** (4,438,016 bytes). The 32-bit files (7.0 MB and 4.6 MB) make every PDF fail with an error 500.
-5. Delete `app_offline.htm`. Open the app: it updates its database by itself on the first start (up to a minute). Sign in to check. Press **Ctrl+F5** once so the browser loads the new screens.
+1. Commit the work first. The update package is only made from committed work, so it is always exactly one version.
+2. On the developer PC make both packages, each into a **new folder name** (put today's date in it):
+   ```powershell
+   .\deploy\publish.ps1 -Update -Output C:\Temp\MostrarApi-1224 -Plesk -Part Api -AppUrl https://mostrar.sabareeza.com
+   ```
 
-If it does not start, look at the newest file in `logs`. To go back: restore the backup from step 1.
+   ```powershell
+   .\deploy\publish.ps1 -Update -Output C:\Temp\MostrarWeb-1224 -Part Web -ApiUrl https://apimostrar.sabareeza.com
+   ```
+   An update package has **no `web.config`**, so the live settings cannot be overwritten. It has **`release-files.txt`**, the list of its files with a fingerprint of each. The command stops when there is uncommitted work, or when the folder already has files in it.
+3. Backup Manager → **Back Up** by hand, and wait for it to finish.
+4. **API first.** Plesk **Files** → `apimostrar.sabareeza.com` → **New → Create File** named `app_offline.htm` (any text, for example "Updating, back in 5 minutes"). Then **Upload**: select **all files** of `C:\Temp\MostrarApi-1224` (Ctrl+A; about 80 files) and overwrite when asked. The `deploy` folder is not needed. Delete `app_offline.htm`. Open `https://apimostrar.sabareeza.com/health/ready` until it says **Healthy**: the first start updates the database (up to a minute).
+5. **Then the screens**, in `mostrar.sabareeza.com`: upload all files of the package's `assets` folder into `assets` (old ones can stay), the files of `draco` and `downloads` into theirs, then `favicon.png` and `release-files.txt`, and **`index.html` last**.
+6. **Check the upload:** press **Ctrl+F5**, sign in as Super Admin and open **System → Info**. *Screens files* and *API files* must both say **All files right**, and no yellow *Not the same release* may show. A red box names every file that is missing or different: upload just those again and click **Refresh**.
+
+   ![Two screen files are wrong: one is missing, one is an old copy](images/system-8-wrong-files.jpg)
+
+**Never touch `App_Data`, `logs` or `web.config`.** Only when the release notes say that `deploy/web.static.config` changed, make the web package once without `-Update` (another new folder) and upload its `web.config` too.
+
+If the app does not start, look at the newest file in `logs`. To go back: upload the previous packages in the same way; if the update changed the database, restore the backup from step 3.
+
+**On the Whois.com hosting (Plesk), one address:** the same, with one package: `.\deploy\publish.ps1 -Update -Output C:\Temp\MostrarRelease-1224 -Plesk`. Its `wwwroot` folder holds the screens of step 5.
 
 **On your own Windows server (Part A):**
 
 1. Run the backup by hand (see *Backups*, step 3).
-2. Make a new release folder on the developer PC (Part A).
+2. Make a new release folder on the developer PC: `.\deploy\publish.ps1 -Update -Output C:\Temp\MostrarRelease-1224` (commit first; a new folder name each time).
 3. Stop the `Mostrar` application pool.
 4. Copy the new release folder's contents over `C:\Mostrar\app`. **Keep `App_Data` and `logs`** (the release has neither, so a plain copy leaves them alone).
-5. Start the application pool. The app updates its database by itself when it starts (and, once, moves older uploads into readable folders; see *Important after setup*). Sign in to check.
+5. Start the application pool. The app updates its database by itself when it starts (and, once, moves older uploads into readable folders; see *Important after setup*). Sign in and check **System → Info**: both lines say **All files right**.
 
 If the app does not start after an update, look at the newest file in `C:\Mostrar\app\logs`. To go back: copy the old release back and restore last night's backup.
 
@@ -526,6 +558,10 @@ $b = New-Object byte[] 32; [Security.Cryptography.RNGCryptoServiceProvider]::new
 
 | You see | Do this |
 |---|---|
+| **System → Info**: *files are missing or different* | The upload was not complete. Upload the named files again from the same release folder, then **Refresh**. `questpdf_….dll` in the list means the 32-bit file was uploaded: every PDF would fail. Take it from the release folder |
+| **System → Info**: *Not the same release as the API* | Press **Ctrl+F5**. If it stays, only one of the two packages was uploaded, or `index.html` was forgotten |
+| `publish.ps1` says *There is uncommitted work* or *already has files in it* | Commit first; choose a new folder name |
+| The log says *The sign-in key … cannot be read here* | `App_Data` came from another server. A new key was made and everyone signs in once more. Nothing else to do |
 | "That setup key is not right" | Copy the key again from the console, log or `App_Data/setup-key.txt` |
 | "Could not connect: …" | Check the server name, port, user name and password, and that the database server is running |
 | "This database already has users" | Choose a new database name, or an empty database |

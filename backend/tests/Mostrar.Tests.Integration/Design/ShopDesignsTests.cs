@@ -1520,7 +1520,13 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
         var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
         var showcase = options.UnitTypes.Single(t => t.Name == "Wall showcase");
-        var w1 = Unit(showcase, "W1", 1490, 0) with { BackdropId = used.Id, Placements = [new SaveShopPlacementRequest(null, propId, 1, 0, 18)] };
+        var w1 = Unit(showcase, "W1", 1490, 0) with
+        {
+            BackdropId = used.Id,
+            Placements = [new SaveShopPlacementRequest(null, propId, 1, 0, 18)],
+            Bases = [new SaveShopBaseRequest(null, 0, "Oval", 300, 200, 40, Rate: 4321m)], // task F.50: our prices stay with us
+            Trays = [new SaveShopTrayRequest(null, 2, 1, "RingSlot", 350, 250, 40, 4, 5, Rate: 4321m)],
+        };
         var design = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs",
             new SaveShopDesignRequest(null, lead.Id, null, "First floor", null, "Owner gives 10% off if pushed",
                 [Wall(null, "A", 6000) with { Units = [w1] }, Wall(null, "B", 4000), Wall(null, "C", 6000)], null));
@@ -1550,12 +1556,14 @@ public class ShopDesignsTests(DatabasesFixture databases)
             var json = await opened.Content.ReadAsStringAsync();
             Assert.DoesNotContain("rate", json, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("1234", json, StringComparison.Ordinal);
+            Assert.DoesNotContain("4321", json, StringComparison.Ordinal);
             Assert.DoesNotContain("10% off", json, StringComparison.Ordinal);
             var shared = (await opened.Content.ReadFromJsonAsync<SharedDesignDto>())!;
             Assert.Equal(("CMR Jewellery", "First floor", "A", quote.ValidTill), (shared.PartyName, shared.FloorName, shared.Revision, shared.ValidTill));
             Assert.Equal([used.Id], shared.Backdrops.Select(b => b.Id));
             Assert.Equal([propId], shared.Props.Select(p => p.Id));
             Assert.Equal(18, shared.Walls[0].Units[0].Placements[0].Quantity);
+            Assert.Equal((300, 350), (shared.Walls[0].Units[0].Bases!.Single().WidthMm, shared.Walls[0].Units[0].Trays!.Single().WidthMm));
         }
 
         using (var pdf = await anyone.GetAsync(sheet))

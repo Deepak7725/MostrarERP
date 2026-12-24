@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using FluentValidation;
 using Mostrar.Application.Catalogue;
 using Mostrar.Application.Crm;
@@ -59,7 +60,7 @@ public sealed record ShopUnitDto(
 /// </summary>
 public sealed record ShopBaseDto(
     long Id, int OnBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, long? ColourId, long? PrintBackdropId, string PrintOn,
-    long? BaseTypeId = null, decimal Rate = 0m, int? FromLeftMm = null, int Shelf = 0);
+    long? BaseTypeId = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] decimal Rate = 0m, int? FromLeftMm = null, int Shelf = 0);
 
 /// <summary><see cref="Id"/> null = a new base. Saved in the order sent; a sub-base comes after its base.</summary>
 public sealed record SaveShopBaseRequest(
@@ -72,7 +73,7 @@ public sealed record SaveShopBaseRequest(
 /// </summary>
 public sealed record ShopTrayDto(
     long Id, int Shelf, int Count, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns,
-    long? ColourId, long? PadColourId, long? TrayTypeId, decimal Rate, bool Standing = false, int? FromLeftMm = null, int OnBase = 0, int? FromFrontMm = null);
+    long? ColourId, long? PadColourId, long? TrayTypeId, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] decimal Rate, bool Standing = false, int? FromLeftMm = null, int OnBase = 0, int? FromFrontMm = null);
 
 /// <summary><see cref="Id"/> null = a new group of trays.</summary>
 public sealed record SaveShopTrayRequest(

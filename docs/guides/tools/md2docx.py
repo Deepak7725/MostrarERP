@@ -226,7 +226,6 @@ def convert(md_name: str, title: str):
     lines = src.read_text(encoding="utf-8").splitlines()
     doc = new_document(title)
     i = 0
-    number = 0
     while i < len(lines):
         line = lines[i]
         stripped = line.strip()
@@ -253,8 +252,6 @@ def convert(md_name: str, title: str):
             rows = [[c for c in re.split(r"(?<!\\)\|", r)[1:-1]] for r in block if not re.fullmatch(r"\|(\s*:?-+:?\s*\|)+", r)]
             add_table(doc, rows, src.parent)
             continue
-
-        number = number + 1 if re.match(r"^\d+\.\s", stripped) else 0
 
         if not stripped:
             pass
@@ -297,7 +294,7 @@ def convert(md_name: str, title: str):
             p = doc.add_paragraph()
             p.paragraph_format.left_indent = Cm(0.9)
             p.paragraph_format.first_line_indent = Cm(-0.6)
-            r = p.add_run(f"{number}.\t")
+            r = p.add_run(stripped.split(".")[0] + ".\t")  # the number written: a picture or code block may stand between steps
             r.bold, r.font.color.rgb = True, GOLD
             p.paragraph_format.tab_stops.add_tab_stop(Cm(0.9))
             inline(p, re.sub(r"^\d+\.\s", "", stripped), src.parent)

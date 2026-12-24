@@ -425,7 +425,8 @@ internal sealed class SystemInfoService(AppDbContext db, IDatabaseConfig databas
             clock.UtcNow,
             process.StartTime.ToUniversalTime(),
             companies,
-            users);
+            users,
+            await ReleaseFiles.CheckAsync(AppContext.BaseDirectory, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>The API's version, with the commit cut to 7 characters ("1.0.0+3e31502").</summary>

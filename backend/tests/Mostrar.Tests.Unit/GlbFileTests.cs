@@ -25,6 +25,11 @@ public class GlbFileTests
         Assert.StartsWith("This model is 3.0 MB.", GlbFile.Inspect(new byte[3 * 1024 * 1024]).Error, StringComparison.Ordinal);
         Assert.StartsWith("This is not a .glb", GlbFile.Inspect("not a model at all, just some text"u8).Error, StringComparison.Ordinal);
         Assert.StartsWith("This is not a .glb", GlbFile.Inspect(Glb("{ broken")).Error, StringComparison.Ordinal);
+
+        // Task F.50: a part used twice (or inside itself) is not a tree; a few of these would keep the server busy for hours.
+        const string mesh = """ "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"accessors":[{"count":36,"min":[0,0,0],"max":[1,1,1]}]""";
+        Assert.StartsWith("This is not a .glb", GlbFile.Inspect(Glb($$"""{"scenes":[{"nodes":[0]}],"nodes":[{"children":[1,1]},{"mesh":0}],{{mesh}}}""")).Error, StringComparison.Ordinal);
+        Assert.StartsWith("This is not a .glb", GlbFile.Inspect(Glb($$"""{"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0,"children":[0]}],{{mesh}}}""")).Error, StringComparison.Ordinal);
         Assert.Equal("This model has no surfaces to show.", GlbFile.Inspect(Glb("""{"asset":{"version":"2.0"}}""")).Error);
 
         var version1 = Glb("{}");

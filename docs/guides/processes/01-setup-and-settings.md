@@ -58,7 +58,7 @@ Open **Settings** from the bottom of the menu (Admin → Settings). The left sid
 
 **Later changes**
 
-- **Forgot password:** click **Reset password** on the person's row and type a new temporary password. They are signed out everywhere and choose their own at the next sign-in. This also unlocks an account locked after five wrong passwords.
+- **Forgot password:** click **Reset password** on the person's row and type a new temporary password. They are signed out everywhere and choose their own at the next sign-in. This also unlocks an account locked after five wrong passwords. If someone other than the Owner manages users, they can do this only for people who have no more rights than they do; the box says so and stays grey. The Owner can do it for everyone.
 - **Someone leaves:** click **Edit**, untick **Active**, **Save**. They are signed out on every device at once. Users are never deleted, so their history stays.
 
 ## 4. Who may do what

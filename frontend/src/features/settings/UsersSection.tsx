@@ -199,12 +199,10 @@ function UserForm({ user: live, options, onClose }: { user: User | null; options
   const { data: permissions } = usePermissions()
   const iAmOwner = permissions?.isFullAccess ?? false
   const isSelf = user?.id === session.id
-  const ownerRoleIds = options.roles.filter((r) => r.isFullAccess).map((r) => r.id)
-  const isOwnerUser = (user?.roleIds ?? []).some((id) => ownerRoleIds.includes(id))
-  // Only Owners change Owners or the Owner role; non-Owners can't change their own roles (decided 18 Nov 2026).
-  const locked = !iAmOwner && isOwnerUser
+  // Nobody changes a person with more rights than their own (task F.50); non-Owners can't change their own roles (decided 18 Nov 2026).
+  const locked = !!user?.cannotEditReason
   const rolesLocked = !iAmOwner && isSelf
-  const [problem, setProblem] = useState<string | null>(locked ? "Only an Owner can change an Owner's details." : null)
+  const [problem, setProblem] = useState<string | null>(user?.cannotEditReason ?? null)
   const form = useForm<UserValues>({
     resolver: zodResolver(userSchema(user === null)),
     defaultValues: {
@@ -362,6 +360,8 @@ function ResetPasswordDialog({ user, onClose }: { user: UserListItem; onClose: (
   const toast = useToast()
   const queryClient = useQueryClient()
   const [problem, setProblem] = useState<string | null>(null)
+  const { data: full } = useQuery({ queryKey: [...USERS_KEY, 'one', user.id], queryFn: ({ signal }) => getUser(user.id, signal), gcTime: 0 })
+  const locked = full?.cannotEditReason // said before a password is typed (task F.50)
   const form = useForm<{ password: string }>({ resolver: zodResolver(resetPasswordSchema), defaultValues: { password: '' } })
 
   const submit = form.handleSubmit(async (v) => {
@@ -387,16 +387,16 @@ function ResetPasswordDialog({ user, onClose }: { user: UserListItem; onClose: (
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={form.formState.isSubmitting} onClick={() => void submit()}>
+          <Button variant="primary" disabled={!!locked} loading={form.formState.isSubmitting} onClick={() => void submit()}>
             Reset password
           </Button>
         </>
       }
     >
       <form onSubmit={submit} noValidate className={styles.stack}>
-        {problem && <Notice tone="bad">{problem}</Notice>}
+        {(locked || problem) && <Notice tone="bad">{locked || problem}</Notice>}
         <Field label="Temporary password" required hint={PASSWORD_HINT} error={form.formState.errors.password?.message}>
-          <PasswordInput autoFocus autoComplete="new-password" {...form.register('password')} />
+          <PasswordInput autoFocus disabled={!!locked} autoComplete="new-password" {...form.register('password')} />
         </Field>
       </form>
     </Dialog>

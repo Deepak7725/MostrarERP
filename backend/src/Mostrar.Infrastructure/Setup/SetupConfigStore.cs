@@ -91,7 +91,8 @@ public sealed class SetupConfigStore : IDatabaseConfig
             // Setup stays locked: never re-run setup over an existing database because a file could not be read.
             throw new InvalidOperationException(
                 $"The saved setup in {_filePath} cannot be read. The App_Data/keys folder must be the one used during setup. " +
-                "Restore it from backup; do not delete setup.json.", ex);
+                "Restore it from backup; do not delete setup.json. On another server those keys never work: " +
+                "see 'Moving to another server' in the installation guide.", ex);
         }
     }
 

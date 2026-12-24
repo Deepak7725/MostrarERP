@@ -128,12 +128,14 @@ public static class GlbFile
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
         var stack = new Stack<(int Node, Matrix4x4 Parent, int Depth)>(roots.Select(r => (r, Matrix4x4.Identity, 0)));
+        var seen = new HashSet<int>();
         while (stack.Count > 0)
         {
             var (index, parent, depth) = stack.Pop();
-            if (depth > 64)
+            if (depth > 64 || !seen.Add(index))
             {
-                throw new InvalidOperationException("Node tree too deep.");
+                // glTF nodes form a tree. A node reached twice could double at every level (2^64 steps from a tiny file).
+                throw new InvalidOperationException("Not a tree of nodes, or too deep.");
             }
 
             var node = nodes[index];

@@ -178,6 +178,18 @@ public class CollectionsTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.OK, (await accounts.GetAsync(Uri("/api/outstanding/export"))).StatusCode);
         Assert.Empty((await sales.GetFromJsonAsync<OutstandingPageDto>(Uri("/api/outstanding")))!.Items); // Own scope: not their customer
 
+        // Task F.50: nor by typing the address (404, like a customer that does not exist); nothing is noted on the customer either.
+        Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync(Uri($"/api/outstanding/customers/{customer.Id}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await sales.PostAsJsonAsync(Uri($"/api/outstanding/customers/{customer.Id}/reminder"), new { })).StatusCode);
+        var own = await CustomerAsync(sales, "Salem Silver House");
+        Assert.Equal(0m, (await AccountAsync(sales, own.Id)).Owed);
+        await using (var db = await databases.CreateContextAsync(provider)) // one invoice is theirs: they see that one, as in the list
+        {
+            await db.Invoices.IgnoreQueryFilters().Where(i => i.Id == inv2.Id).ExecuteUpdateAsync(x => x.SetProperty(i => i.AssignedToId, s.Company.Salesperson.Id));
+        }
+
+        Assert.Equal([inv2.Id], (await AccountAsync(sales, customer.Id)).OpenInvoices.Select(i => i.Id));
+
         // The reminder chases the overdue invoice only.
         var reminder = await SendAsync<PaymentReminderDto>(accounts, HttpMethod.Post, $"/api/outstanding/customers/{customer.Id}/reminder", new { });
         Assert.Contains(inv1.Number!, reminder.Text, StringComparison.Ordinal);

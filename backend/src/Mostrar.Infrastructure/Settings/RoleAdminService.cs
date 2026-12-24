@@ -284,7 +284,8 @@ internal sealed record RoleRights(
             var screen = Permissions.Find(key)!;
             var old = before.Screens.GetValueOrDefault(key) ?? new ScreenGrant(PermissionActions.None, DataScope.Own);
             var added = grant.Actions & ~old.Actions;
-            var missing = Enum.GetValues<PermissionActions>().Where(a => a != PermissionActions.None && added.HasFlag(a) && !me.Can(key, a)).ToList();
+            var mine = me.Screens.GetValueOrDefault(key)?.Actions ?? PermissionActions.None; // not me.Can: a switched-off module is off for everyone, not a right I lack
+            var missing = Enum.GetValues<PermissionActions>().Where(a => a != PermissionActions.None && added.HasFlag(a) && !mine.HasFlag(a)).ToList();
             if (missing.Count > 0)
             {
                 return $"{screen.Label}: {string.Join(", ", missing)}";

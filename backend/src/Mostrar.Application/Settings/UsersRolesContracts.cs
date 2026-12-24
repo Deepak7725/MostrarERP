@@ -35,6 +35,7 @@ public static class UserExport
 }
 
 /// <summary>A user as the form edits it.</summary>
+/// <param name="CannotEditReason">Why the signed-in person may not change this user or reset their password; null = they may.</param>
 public sealed record UserDto(
     long Id,
     string FullName,
@@ -47,7 +48,8 @@ public sealed record UserDto(
     bool IsLocked,
     bool MustChangePassword,
     DateTime? LastSignInAtUtc,
-    int Version);
+    int Version,
+    string? CannotEditReason);
 
 /// <summary>Add or edit a user. <see cref="Password"/> is the temporary password, used only when adding.</summary>
 public sealed record SaveUserRequest(

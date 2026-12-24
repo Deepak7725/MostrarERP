@@ -58,6 +58,7 @@ Use the latest stable versions when scaffolding, then pin them (no floating vers
   - API: `Hosting:AppUrl` (empty = combined) is the **only** CORS origin, with credentials and no wildcard, and the base of the customer's 3D view link (`Api/Auth/Hosting.cs`).
   - Front end: `VITE_API_URL` at build time (empty = relative `/api`). Every API address goes through `apiUrl()` in `shared/api/http.ts`; fetch sends `credentials: 'include'`; the 3D loaders send cookies.
   - The two addresses must stay same-site, or the SameSite=Strict cookies stop travelling. Cookies are host-only on the API's address.
+- **Updates of a live site:** `publish.ps1 -Update …` from committed work into a new folder (no `web.config`; `release-files.txt` lists every file). After the upload, **System → Info** must say *All files right* for the screens and the API (task F.50).
 - **Origin check (both shapes):** a change request (POST/PUT/PATCH/DELETE) whose `Origin` is neither the API's own address nor `Hosting:AppUrl` gets 403 (CSRF guard against sibling subdomains). The website enquiry endpoint is left out.
 - **Development:** two processes. API on `http://localhost:5080`, Vite on `http://localhost:5173`, with Vite forwarding `/api` and `/health` to the API.
 - Auth uses same-site cookies. CORS exists only for the public website enquiry form and, with split hosting, for the app's own address.

@@ -4,7 +4,7 @@
 |---|---|
 | Who this is for | Mostrar's Owner, and our team, for the move from the Excel sheets to the ERP |
 | What is in it | 1. The sign-off checklist · 2. Training sheets for Owner, Salesperson and Accounts · 3. The switch-over plan · 4. The first month |
-| Last updated | 29 Nov 2026 (task 5.5) |
+| Last updated | 24 Dec 2026 (task F.50) |
 
 The app is built and tested by our team with sample data. Before the old sheets are retired, Mostrar tries each check below **with its own real data** and signs it off. Our team sits with you for the checks and the training.
 
@@ -80,6 +80,8 @@ Tick each line when it works with your real data. Write any problem in *Notes*; 
 | ☐ A delivery challan prints; the order moves Dispatched → Installed → Closed (ch. 32) | Owner | |
 | ☐ Three reports you check today match your own figures (ch. 33) | Owner | |
 | ☐ A salesperson sees only their own leads, quotations and reports | Owner | |
+| ☐ **System → Info** says **All files right** for the screens and the API, and shows no *Not the same release* | Our team | |
+| ☐ No `.zip` lies in the website folders (`combined-before-split.zip` is downloaded and removed) | Our team | |
 | ☐ Last night's backup exists, and our team has restored it once on the server (installation guide, *Backups*) | Our team | |
 
 ### Sign-off

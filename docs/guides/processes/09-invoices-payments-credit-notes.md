@@ -68,6 +68,8 @@ The invoice shows the HSN summary, CGST/SGST or IGST, amount in words, the advan
 
 ## 5. Outstanding
 
+A salesperson sees only the customers and invoices that are theirs; Accounts and the Owner see all of them.
+
 ![Outstanding](../images/proc09-8-outstanding.jpg)
 
 **Outstanding** shows what each customer owes, by days past the due date: not due, 1–30, 31–60, 61–90, over 90. The due date is the invoice date plus the customer's payment terms. Tick **Overdue only** for the call list; **Export** or **Print** it.

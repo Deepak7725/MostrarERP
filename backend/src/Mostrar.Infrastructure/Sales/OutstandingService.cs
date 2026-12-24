@@ -106,7 +106,10 @@ internal sealed class OutstandingService(
     public async Task<CustomerAccountDto> AccountAsync(long customerId, CancellationToken cancellationToken)
     {
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
-        var name = await db.Customers.AsNoTracking().Where(c => c.Id == customerId).Select(c => c.BusinessName).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+        // Task F.50: only a customer in my scope, or one with an invoice in it (as in the list); else 404, like one that does not exist.
+        var mine = db.Customers.WithinScope(me, Permissions.Outstanding).Select(c => c.Id);
+        var billed = db.Invoices.WithinScope(me, Permissions.Outstanding).Select(i => i.CustomerId);
+        var name = await db.Customers.AsNoTracking().Where(c => c.Id == customerId && (mine.Contains(c.Id) || billed.Contains(c.Id))).Select(c => c.BusinessName).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That customer was not found.");
         var open = await Project(OpenQuery(me).Where(i => i.CustomerId == customerId)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var today = Today();

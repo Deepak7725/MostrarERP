@@ -1,5 +1,6 @@
 import { apiFetch, downloadFile } from '../../shared/api/http'
 import type { Paged } from '../settings/settingsApi'
+import type { FileCheck } from './releaseFiles'
 
 // API types for System (task 0.12, Super Admin only). Same shapes as Application/SystemAdmin.
 
@@ -118,6 +119,7 @@ export interface SystemInfo {
   startedAtUtc: string
   companies: number
   activeUsers: number
+  files: FileCheck | null
 }
 
 export const SYSTEM_KEY = ['system'] as const

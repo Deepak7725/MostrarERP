@@ -16,7 +16,8 @@ namespace Mostrar.Infrastructure.Settings;
 /// Settings → Users (task 0.8, spec §2.3). Rules decided 18 Nov 2026: users are switched off, never deleted;
 /// switching off or resetting the password signs the user out everywhere; nobody switches themselves off;
 /// there is always an active Owner; only Owners give or take the Owner role or change an Owner;
-/// a non-Owner cannot change their own roles or give a role with rights they don't have.
+/// a non-Owner cannot change their own roles or give a role with rights they don't have, nor (task F.50) change or reset
+/// anyone whose rights go beyond theirs.
 /// </summary>
 internal sealed class UserAdminService(
     AppDbContext db,
@@ -91,7 +92,8 @@ internal sealed class UserAdminService(
         var user = await CompanyUsers.AsNoTracking().Include(u => u.Roles).Include(u => u.AllowedBranches)
             .SingleOrDefaultAsync(u => u.Id == id, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That user was not found.");
-        return ToDto(user);
+        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        return ToDto(user, await CannotEditReasonAsync(me, user, cancellationToken).ConfigureAwait(false));
     }
 
     public async Task<UserFormOptionsDto> OptionsAsync(CancellationToken cancellationToken)
@@ -116,7 +118,7 @@ internal sealed class UserAdminService(
         var roles = await LoadRolesAsync(request.RoleIds, cancellationToken).ConfigureAwait(false);
         await CheckBranchesAsync(request, cancellationToken).ConfigureAwait(false);
         await EnsureUniqueAsync(request, null, cancellationToken).ConfigureAwait(false);
-        await CheckRolesGivenAsync(me, roles, cancellationToken).ConfigureAwait(false);
+        await CheckRightsGivenAsync(me, roles, BranchIds(request), cancellationToken).ConfigureAwait(false);
 
         var user = DomainRules.Apply(() =>
         {
@@ -141,6 +143,7 @@ internal sealed class UserAdminService(
         Concurrency.Expect(db, user, request.Version);
 
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureMayManageAsync(me, user, cancellationToken).ConfigureAwait(false);
         var isSelf = user.Id == currentUser.UserId;
         var oldRoleIds = user.Roles.Select(r => r.RoleId).ToHashSet();
         var newRoleIds = request.RoleIds.ToHashSet();
@@ -154,22 +157,9 @@ internal sealed class UserAdminService(
             throw new BusinessRuleException("You can't switch yourself off.");
         }
 
-        if (!me.IsFullAccess)
+        if (!me.IsFullAccess && isSelf && !oldRoleIds.SetEquals(newRoleIds))
         {
-            if (wasOwner)
-            {
-                throw new BusinessRuleException("Only an Owner can change an Owner's details.");
-            }
-
-            if (willBeOwner)
-            {
-                throw new BusinessRuleException("Only an Owner can give the Owner role.");
-            }
-
-            if (isSelf && !oldRoleIds.SetEquals(newRoleIds))
-            {
-                throw new BusinessRuleException("You can't change your own roles. Ask your Owner.");
-            }
+            throw new BusinessRuleException("You can't change your own roles. Ask your Owner.");
         }
 
         if (user.IsActive && wasOwner && !(request.IsActive && willBeOwner)
@@ -180,7 +170,7 @@ internal sealed class UserAdminService(
 
         await CheckBranchesAsync(request, cancellationToken).ConfigureAwait(false);
         await EnsureUniqueAsync(request, id, cancellationToken).ConfigureAwait(false);
-        await CheckRolesGivenAsync(me, roles.Where(r => !oldRoleIds.Contains(r.Id)).ToList(), cancellationToken).ConfigureAwait(false);
+        await CheckRightsGivenAsync(me, roles, BranchIds(request), cancellationToken).ConfigureAwait(false);
 
         var switchingOff = user.IsActive && !request.IsActive;
         DomainRules.Apply(() =>
@@ -206,23 +196,14 @@ internal sealed class UserAdminService(
     public async Task ResetPasswordAsync(long id, ResetPasswordRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var user = await CompanyUsers.Include(u => u.Roles).SingleOrDefaultAsync(u => u.Id == id, cancellationToken).ConfigureAwait(false)
+        var user = await CompanyUsers.Include(u => u.Roles).Include(u => u.AllowedBranches).SingleOrDefaultAsync(u => u.Id == id, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That user was not found.");
         if (user.Id == currentUser.UserId)
         {
             throw new BusinessRuleException("You can't reset your own password here. Use Change password in your account menu.");
         }
 
-        var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
-        if (!me.IsFullAccess)
-        {
-            var roleIds = user.Roles.Select(r => r.RoleId).ToList();
-            if (await db.Roles.AnyAsync(r => roleIds.Contains(r.Id) && r.IsFullAccess, cancellationToken).ConfigureAwait(false))
-            {
-                throw new BusinessRuleException("Only an Owner can reset an Owner's password.");
-            }
-        }
-
+        await EnsureMayManageAsync(await permissions.GetAsync(cancellationToken).ConfigureAwait(false), user, cancellationToken).ConfigureAwait(false);
         user.ResetPassword(hasher.Hash(request.Password));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await SignOutEverywhereAsync(id, cancellationToken).ConfigureAwait(false);
@@ -243,28 +224,77 @@ internal sealed class UserAdminService(
             : throw new InputValidationException("roleIds", "One of the chosen roles no longer exists. Reload and try again.");
     }
 
-    /// <summary>A non-Owner may only give roles whose rights they have themselves; only Owners give the Owner role.</summary>
-    private async Task CheckRolesGivenAsync(EffectivePermissions me, List<Role> added, CancellationToken cancellationToken)
+    /// <summary>A non-Owner may only give roles and branches whose rights they have themselves; only Owners give the Owner role.</summary>
+    private async Task CheckRightsGivenAsync(EffectivePermissions me, List<Role> roles, IReadOnlyCollection<long> branchIds, CancellationToken cancellationToken)
     {
-        if (me.IsFullAccess || added.Count == 0)
-        {
-            return;
-        }
-
-        if (added.Any(r => r.IsFullAccess))
+        if (!me.IsFullAccess && roles.Any(r => r.IsFullAccess))
         {
             throw new BusinessRuleException("Only an Owner can give the Owner role.");
         }
 
-        foreach (var role in added)
+        if (await BeyondMineAsync(me, roles, branchIds, cancellationToken).ConfigureAwait(false) is { } beyond)
+        {
+            throw new BusinessRuleException($"You can't give the role {beyond.Role} here: it has rights you don't have ({beyond.What}).");
+        }
+    }
+
+    /// <summary>The one guard before anything about an existing user changes (task F.50).</summary>
+    private async Task EnsureMayManageAsync(EffectivePermissions me, User user, CancellationToken cancellationToken)
+    {
+        if (await CannotEditReasonAsync(me, user, cancellationToken).ConfigureAwait(false) is { } reason)
+        {
+            throw new BusinessRuleException(reason);
+        }
+    }
+
+    /// <summary>Why I may not change this user: their rights go beyond mine, so a reset would let me sign in with more. Null = I may.</summary>
+    private async Task<string?> CannotEditReasonAsync(EffectivePermissions me, User user, CancellationToken cancellationToken)
+    {
+        if (me.IsFullAccess || user.Id == currentUser.UserId)
+        {
+            return null;
+        }
+
+        var roleIds = user.Roles.Select(r => r.RoleId).ToList();
+        var roles = await db.Roles.AsNoTracking().Where(r => roleIds.Contains(r.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (roles.Any(r => r.IsFullAccess))
+        {
+            return "Only an Owner can change an Owner's details or reset an Owner's password.";
+        }
+
+        var branchIds = user.AllowedBranches.Select(b => b.BranchId).Append(user.DefaultBranchId ?? 0).Where(id => id != 0).ToList();
+        return await BeyondMineAsync(me, roles, branchIds, cancellationToken).ConfigureAwait(false) is { } beyond
+            ? $"{user.FullName} has rights you don't have ({beyond.What}). Ask your Owner."
+            : null;
+    }
+
+    /// <summary>The first right these roles, in these branches, have beyond mine; null when none.</summary>
+    private async Task<(string Role, string What)?> BeyondMineAsync(EffectivePermissions me, IReadOnlyList<Role> roles, IReadOnlyCollection<long> branchIds, CancellationToken cancellationToken)
+    {
+        if (me.IsFullAccess)
+        {
+            return null;
+        }
+
+        var otherBranches = branchIds.Except(me.BranchIds).Any();
+        foreach (var role in roles)
         {
             var rights = await RoleRights.LoadAsync(db, role, cancellationToken).ConfigureAwait(false);
             if (RoleRights.Exceeds(me, RoleRights.Nothing, rights) is { } what)
             {
-                throw new BusinessRuleException($"You can't give the role {role.Name}: it has rights you don't have ({what}).");
+                return (role.Name, what);
+            }
+
+            if (otherBranches && rights.Screens.Any(s => s.Value.Scope == DataScope.Branch && me.ScopeFor(s.Key) == DataScope.Branch))
+            {
+                return (role.Name, "records of another branch");
             }
         }
+
+        return null;
     }
+
+    private static List<long> BranchIds(SaveUserRequest request) => [request.DefaultBranchId, .. request.AllowedBranchIds ?? []];
 
     private async Task CheckBranchesAsync(SaveUserRequest request, CancellationToken cancellationToken)
     {
@@ -297,7 +327,7 @@ internal sealed class UserAdminService(
         }
     }
 
-    private UserDto ToDto(User u) => new(
+    private UserDto ToDto(User u, string? cannotEditReason) => new(
         u.Id,
         u.FullName,
         u.Email,
@@ -309,5 +339,6 @@ internal sealed class UserAdminService(
         u.IsLockedAt(clock.UtcNow),
         u.MustChangePassword,
         u.LastSignInAtUtc,
-        u.Version);
+        u.Version,
+        cannotEditReason);
 }
