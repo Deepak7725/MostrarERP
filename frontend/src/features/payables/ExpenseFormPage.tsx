@@ -6,12 +6,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { Breadcrumbs, Card, CardBody, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast } from '../../shared/ui'
+import { formatDate, formatINR } from '../../shared/lib/format'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { todayIst } from '../crm/leadsApi'
 import { formField } from '../quotations/quotationSchema'
+import { NoAnswerDialog } from '../receipts/NoAnswerDialog'
+import { onceText, useSafeSave } from '../receipts/useSafeSave'
 import { saveProblem } from '../settings/saveProblem'
 import { SCREENS, usePermission } from '../auth/permissions'
-import { createExpense, EXPENSE_OPTIONS_KEY, EXPENSES_KEY, expenseKey, getExpense, getExpenseOptions, updateExpense, type Expense, type ExpenseOptions } from './payablesApi'
+import { createExpense, EXPENSE_OPTIONS_KEY, EXPENSES_KEY, expenseKey, getExpense, getExpenseOptions, updateExpense, type Expense, type ExpenseInput, type ExpenseOptions } from './payablesApi'
 import styles from '../quotations/Quotations.module.css'
 
 const money = /^\d{1,9}(\.\d{1,2})?$/
@@ -31,7 +34,7 @@ const schema = z.object({
 })
 type Values = z.infer<typeof schema>
 
-const toValues = (x: Expense | null): Values => ({
+const toValues = (x: Expense | ExpenseInput | null): Values => ({
   expenseDate: x?.expenseDate ?? todayIst(),
   expenseHeadId: x ? String(x.expenseHeadId) : '',
   amount: x ? String(x.amount) : '',
@@ -58,7 +61,17 @@ function ExpenseForm({ expense, options }: { expense: Expense | null; options: E
   const toast = useToast()
   const canAddHeads = usePermission(SCREENS.settingsMasters, 'edit') // Accounts cannot open Settings (role test, 30 Nov 2026)
   const [problem, setProblem] = useState<string | null>(null)
-  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: toValues(expense) })
+  const saved = (x: Expense, again = false) => {
+    flushSync(() => form.reset(form.getValues())) // the leave guard must see a clean form before we navigate
+    queryClient.setQueryData(expenseKey(x.id), x)
+    toast({ tone: 'success', title: 'Expense saved', description: onceText(again) })
+    void navigate(`/expenses/${x.id}`)
+  }
+  const refresh = () => queryClient.invalidateQueries({ queryKey: EXPENSES_KEY })
+  // Only a new expense: an edit carries its version, so a repeat of it changes nothing twice.
+  const safe = useSafeSave({ slot: 'expense', post: createExpense, refresh, onSaved: saved, onProblem: refused })
+  const kept = expense ? null : safe.kept
+  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: toValues(expense ?? kept) })
   const e = form.formState.errors
   const dirty = form.formState.isDirty
   // The head or mode already on the expense stays selectable even if it was switched off since.
@@ -66,40 +79,48 @@ function ExpenseForm({ expense, options }: { expense: Expense | null; options: E
 
   async function save(v: Values) {
     setProblem(null)
-    try {
-      const input = {
-        expenseDate: v.expenseDate,
-        expenseHeadId: Number(v.expenseHeadId),
-        amount: Number(v.amount),
-        gstAmount: v.gstAmount === '' ? null : Number(v.gstAmount),
-        paymentModeId: v.paymentModeId === '' ? null : Number(v.paymentModeId),
-        paidTo: v.paidTo.trim() === '' ? null : v.paidTo.trim(),
-        note: v.note.trim() === '' ? null : v.note.trim(),
-        version: expense?.version ?? null,
-      }
-      const saved = expense ? await updateExpense(expense.id, input) : await createExpense(input)
-      flushSync(() => form.reset(v)) // the leave guard must see a clean form before we navigate
-      queryClient.setQueryData(expenseKey(saved.id), saved)
-      await queryClient.invalidateQueries({ queryKey: EXPENSES_KEY })
-      toast({ tone: 'success', title: 'Expense saved' })
-      void navigate(`/expenses/${saved.id}`)
-    } catch (err) {
-      const { fields, message } = saveProblem(err, 'expense')
-      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
-      const other: string[] = []
-      for (const [key, text] of Object.entries(fields)) {
-        const field = formField(key)
-        if (field in toValues(null)) form.setError(field as keyof Values, { message: text })
-        else other.push(text)
-      }
-      setProblem(message ?? (other.length > 0 ? other.join(' ') : null))
+    const input = {
+      expenseDate: v.expenseDate,
+      expenseHeadId: Number(v.expenseHeadId),
+      amount: Number(v.amount),
+      gstAmount: v.gstAmount === '' ? null : Number(v.gstAmount),
+      paymentModeId: v.paymentModeId === '' ? null : Number(v.paymentModeId),
+      paidTo: v.paidTo.trim() === '' ? null : v.paidTo.trim(),
+      note: v.note.trim() === '' ? null : v.note.trim(),
+      version: expense?.version ?? null,
     }
+    if (!expense) {
+      if (!(await safe.save(input))) form.setError('root.save', { message: '' }) // not saved: leaving still asks (LeaveGuard)
+      return
+    }
+    try {
+      const changed = await updateExpense(expense.id, input)
+      await refresh()
+      saved(changed)
+    } catch (err) {
+      refused(err)
+    }
+  }
+
+  function refused(err: unknown) {
+    const { fields, message } = saveProblem(err, 'expense')
+    form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
+    const other: string[] = []
+    for (const [key, text] of Object.entries(fields)) {
+      const field = formField(key)
+      if (field in toValues(null)) form.setError(field as keyof Values, { message: text })
+      else other.push(text)
+    }
+    setProblem(message ?? (other.length > 0 ? other.join(' ') : null))
   }
 
   return (
     <>
       <Breadcrumbs items={[{ label: 'Expenses', to: '/expenses' }, { label: expense ? 'Edit' : 'New expense' }]} />
       <PageHeader title={expense ? 'Edit expense' : 'New expense'} description="Add a photo of the bill on the expense page after saving." />
+      {safe.asking && kept && (
+        <NoAnswerDialog about={`${formatINR(kept.amount)} on ${formatDate(kept.expenseDate)}`} list="expenses list" safe={safe} onClose={safe.change} />
+      )}
       <form onSubmit={form.handleSubmit(save)} noValidate>
         <LeaveGuard when={dirty && !form.formState.isSubmitSuccessful} />
         <div className={styles.formCards}>

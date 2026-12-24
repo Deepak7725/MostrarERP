@@ -15,14 +15,14 @@ internal static class InvoiceDocuments
 {
     public static async Task<InvoiceFile> RenderAsync(AppDbContext db, Invoice inv, InvoiceDto dto, InvoiceCopy copy, CancellationToken cancellationToken)
     {
-        var (company, seller, billTo, images) = await PartiesAsync(db, inv.CompanyId, inv.BranchId, inv.CustomerId, cancellationToken).ConfigureAwait(false);
+        var (company, seller, billTo, _, images) = await PartiesAsync(db, inv.CompanyId, inv.BranchId, inv.CustomerId, cancellationToken).ConfigureAwait(false);
         var bank = await db.BankAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.IsPrintDefault, cancellationToken).ConfigureAwait(false);
         var layout = await db.PrintLayouts.AsNoTracking().FirstOrDefaultAsync(p => p.Document == PrintDocument.TaxInvoice, cancellationToken).ConfigureAwait(false)
             ?? new PrintLayout(inv.CompanyId, PrintDocument.TaxInvoice);
-        var showroom = inv.ShowroomId is { } showroomId
-            ? await db.CustomerShowrooms.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(s => s.Id == showroomId)
-                .Select(s => new { s.Name, s.AddressLine1, s.AddressLine2, s.City, s.PinCode, s.StateCode }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
-            : null;
+        // Task F.45: a raised invoice prints the parties of the day it was raised; a Draft (or one raised before F.45) today's.
+        var shipTo = inv.BuyerBlock is null ? await ShipToAsync(db, inv.ShowroomId, cancellationToken).ConfigureAwait(false) : Block(inv.ShipToBlock);
+        seller = Block(inv.SellerBlock) ?? seller;
+        billTo = Block(inv.BuyerBlock) ?? billTo;
 
         // Task 5.1: the order's dispatched challans.
         var challans = await db.DeliveryChallans.AsNoTracking().Where(c => c.SalesOrderId == inv.SalesOrderId && c.Status != Domain.Dispatch.ChallanStatus.Ready)
@@ -48,7 +48,7 @@ internal static class InvoiceDocuments
             $"Due {Pdf.Date(dto.DueDate)}",
             copy switch { InvoiceCopy.Duplicate => "DUPLICATE FOR TRANSPORTER", InvoiceCopy.Triplicate => "TRIPLICATE FOR SUPPLIER", _ => "ORIGINAL FOR RECIPIENT" },
             billTo,
-            showroom is null ? null : new PrintBlock(showroom.Name, [Join(", ", showroom.AddressLine1, showroom.AddressLine2), CityLine(showroom.City, showroom.PinCode, showroom.StateCode)]),
+            shipTo,
             [
                 ("Invoice date", Pdf.Date(dto.InvoiceDate)),
                 ("Sales order", dto.OrderNumber),
@@ -89,9 +89,11 @@ internal static class InvoiceDocuments
     /// <summary>The credit note PDF (task 4.2): the invoice layout with the credited lines, no bank block or QR.</summary>
     public static async Task<CreditNoteFile> RenderCreditNoteAsync(AppDbContext db, CreditNote note, CreditNoteDto dto, DateOnly invoiceDate, CancellationToken cancellationToken)
     {
-        var (company, seller, billTo, images) = await PartiesAsync(db, note.CompanyId, note.BranchId, note.CustomerId, cancellationToken).ConfigureAwait(false);
+        var (company, seller, billTo, _, images) = await PartiesAsync(db, note.CompanyId, note.BranchId, note.CustomerId, cancellationToken).ConfigureAwait(false);
         var layout = await db.PrintLayouts.AsNoTracking().FirstOrDefaultAsync(p => p.Document == PrintDocument.CreditNote, cancellationToken).ConfigureAwait(false)
             ?? new PrintLayout(note.CompanyId, PrintDocument.CreditNote);
+        seller = Block(note.SellerBlock) ?? seller;
+        billTo = Block(note.BuyerBlock) ?? billTo;
         var inter = dto.Totals.IsInterState;
         var (totals, hsn) = TaxBlocks(inter, dto.Lines.Select(l => (l.HsnCode, l.GstPercent, l.Taxable, l.Gst)).ToList(), dto.Totals.RoundOff);
         var print = new InvoicePrint(
@@ -132,8 +134,28 @@ internal static class InvoiceDocuments
         return new CreditNoteFile(InvoicePdf.Render(print), dto.Number.Replace('/', '-') + ".pdf");
     }
 
-    /// <summary>Seller block (branch GSTIN wins), bill-to block and the company images.</summary>
-    internal static async Task<(Company Company, PrintBlock Seller, PrintBlock BillTo, Dictionary<CompanyImageKind, byte[]> Images)> PartiesAsync(
+    /// <summary>Task F.45: the parties of an invoice as they are today, to be stored on it (Raise) or on its credit note.</summary>
+    internal static async Task<DocumentParties> PartiesTodayAsync(AppDbContext db, Invoice inv, CancellationToken cancellationToken)
+    {
+        var (_, seller, billTo, gstin, _) = await PartiesAsync(db, inv.CompanyId, inv.BranchId, inv.CustomerId, cancellationToken).ConfigureAwait(false);
+        var shipTo = await ShipToAsync(db, inv.ShowroomId, cancellationToken).ConfigureAwait(false);
+        return new DocumentParties(Text(seller), Text(billTo), gstin, shipTo is null ? null : Text(shipTo));
+
+        static string Text(PrintBlock block) => string.Join('\n', block.Lines.Prepend(block.Title).Select(l => l.ReplaceLineEndings(" ")));
+    }
+
+    /// <summary>A stored block back as printed; null when nothing is stored.</summary>
+    internal static PrintBlock? Block(string? stored) => stored?.Split('\n') is [var title, .. var lines] ? new PrintBlock(title, lines) : null;
+
+    private static async Task<PrintBlock?> ShipToAsync(AppDbContext db, long? showroomId, CancellationToken cancellationToken)
+    {
+        var showroom = await db.CustomerShowrooms.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(s => s.Id == showroomId)
+            .Select(s => new { s.Name, s.AddressLine1, s.AddressLine2, s.City, s.PinCode, s.StateCode }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return showroom is null ? null : new PrintBlock(showroom.Name, [Join(", ", showroom.AddressLine1, showroom.AddressLine2), CityLine(showroom.City, showroom.PinCode, showroom.StateCode)]);
+    }
+
+    /// <summary>Today's details: seller block (branch GSTIN wins), bill-to block and the company images.</summary>
+    internal static async Task<(Company Company, PrintBlock Seller, PrintBlock BillTo, string? BuyerGstin, Dictionary<CompanyImageKind, byte[]> Images)> PartiesAsync(
         AppDbContext db, long companyId, long? branchId, long customerId, CancellationToken cancellationToken)
     {
         var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == companyId, cancellationToken).ConfigureAwait(false);
@@ -157,7 +179,7 @@ internal static class InvoiceDocuments
         AddIfAny(billLines, Join(", ", Join(" ", customer.City, customer.PinCode), customer.StateCode is null ? null : StateLabel(customer.StateCode)));
         AddIfAny(billLines, customer.Gstin is null ? null : "GSTIN " + customer.Gstin);
 
-        return (company, seller, new PrintBlock(customer.BusinessName, billLines), images);
+        return (company, seller, new PrintBlock(customer.BusinessName, billLines), customer.Gstin, images);
     }
 
     /// <summary>Taxable value, CGST/SGST or IGST per rate and round off; and the HSN-wise summary.</summary>

@@ -31,8 +31,8 @@ internal static partial class ReportDefinitions
         Def("purchase-register", Stock, "Purchase register", "Purchase orders placed in the dates (Draft, Pending approval and Cancelled are left out). Needs See cost.", [Permissions.PurchaseOrders], PurchaseRegister, cost: true),
         Def("supplier-purchases", Stock, "Supplier-wise purchases", "Purchase orders placed in the dates, added up per supplier. Needs See cost.", [Permissions.PurchaseOrders], SupplierPurchases, cost: true),
 
-        Def("sales-register", Finance, "Sales register", "Raised invoices and credit notes (credit notes in minus) dated in the dates, with B2B or B2C from the customer's GSTIN. For GSTR-1.", [Permissions.Invoices], SalesRegister),
-        Def("gst-b2b-b2c", Finance, "GST summary: B2B and B2C", "The sales register added up as B2B (customer has a GSTIN) and B2C, with the GST split.", [Permissions.Invoices], B2bB2c),
+        Def("sales-register", Finance, "Sales register", "Raised invoices and credit notes (credit notes in minus) dated in the dates, with B2B or B2C from the customer's GSTIN on the day each was raised. For GSTR-1.", [Permissions.Invoices], SalesRegister),
+        Def("gst-b2b-b2c", Finance, "GST summary: B2B and B2C", "The sales register added up as B2B (the customer had a GSTIN when it was raised) and B2C, with the GST split.", [Permissions.Invoices], B2bB2c),
         Def("hsn-summary", Finance, "GST summary: HSN", "Sales by HSN or SAC code and GST rate, credit notes taken off. For GSTR-1.", [Permissions.Invoices], HsnSummary),
         Def("outstanding-ageing", Finance, "Outstanding and ageing", "What each customer owes today, by days past the due date. Same numbers as the Outstanding screen. No dates.", [Permissions.Outstanding], OutstandingAgeing, dates: false),
         Def("collections", Finance, "Collections", "Payments received in the dates (cancelled receipts are left out).", [Permissions.Receipts], Collections),
@@ -199,21 +199,33 @@ internal static partial class ReportDefinitions
     // ---- Finance ----
 
     /// <summary>One invoice or credit note of the sales register; credit notes carry minus amounts.</summary>
-    private sealed record SaleDoc(string Doc, string Number, DateOnly Date, long CustomerId, string Place, decimal Taxable, decimal Cgst, decimal Sgst, decimal Igst, decimal RoundOff, decimal Total);
+    private sealed record SaleDoc(string Doc, string Number, DateOnly Date, long CustomerId, string? BuyerBlock, string? Gstin, string Place, decimal Taxable, decimal Cgst, decimal Sgst, decimal Igst, decimal RoundOff, decimal Total)
+    {
+        public string Customer { get; init; } = string.Empty;
+
+        public string Type => string.IsNullOrWhiteSpace(Gstin) ? "B2C" : "B2B";
+    }
 
     private static async Task<List<SaleDoc>> SaleDocsAsync(ReportContext c)
     {
         var docs = (await c.Scope(c.Db.Invoices, Permissions.Invoices).Where(i => Raised.Contains(i.Status) && i.InvoiceDate >= c.From && i.InvoiceDate <= c.To)
-                .Select(i => new SaleDoc("Invoice", i.Number ?? "", i.InvoiceDate, i.CustomerId, i.PlaceOfSupply, i.Taxable, i.Cgst, i.Sgst, i.Igst, i.RoundOff, i.GrandTotal))
+                .Select(i => new SaleDoc("Invoice", i.Number ?? "", i.InvoiceDate, i.CustomerId, i.BuyerBlock, i.BuyerGstin, i.PlaceOfSupply, i.Taxable, i.Cgst, i.Sgst, i.Igst, i.RoundOff, i.GrandTotal))
                 .ToListAsync(c.Ct).ConfigureAwait(false)).ToList();
         if (c.Me.Can(Permissions.CreditNotes, Mostrar.Domain.Identity.PermissionActions.View))
         {
             docs.AddRange(await c.Scope(c.Db.CreditNotes, Permissions.CreditNotes).Where(n => n.Status == CreditNoteStatus.Issued && n.NoteDate >= c.From && n.NoteDate <= c.To)
-                .Select(n => new SaleDoc("Credit note", n.Number, n.NoteDate, n.CustomerId, n.PlaceOfSupply, -n.Taxable, -n.Cgst, -n.Sgst, -n.Igst, -n.RoundOff, -n.GrandTotal))
+                .Select(n => new SaleDoc("Credit note", n.Number, n.NoteDate, n.CustomerId, n.BuyerBlock, n.BuyerGstin, n.PlaceOfSupply, -n.Taxable, -n.Cgst, -n.Sgst, -n.Igst, -n.RoundOff, -n.GrandTotal))
                 .ToListAsync(c.Ct).ConfigureAwait(false));
         }
 
-        return [.. docs.OrderBy(d => d.Date).ThenBy(d => d.Number, StringComparer.OrdinalIgnoreCase)];
+        // Task F.45: the buyer stored on the document, also when it had no GSTIN; without a stored buyer (raised before F.45) today's customer.
+        var old = docs.Where(d => d.BuyerBlock is null).Select(d => d.CustomerId).ToList();
+        var customers = await c.CustomersAsync(old.Select(id => (long?)id)).ConfigureAwait(false);
+        var gstins = await GstinsAsync(c, old).ConfigureAwait(false);
+        return [.. docs.Select(d => Mostrar.Infrastructure.Sales.InvoiceDocuments.Block(d.BuyerBlock) is { } buyer
+                ? d with { Customer = buyer.Title }
+                : d with { Customer = customers.Of(d.CustomerId), Gstin = gstins.GetValueOrDefault(d.CustomerId) })
+            .OrderBy(d => d.Date).ThenBy(d => d.Number, StringComparer.OrdinalIgnoreCase)];
     }
 
     private static async Task<Dictionary<long, string?>> GstinsAsync(ReportContext c, IEnumerable<long> ids)
@@ -228,13 +240,7 @@ internal static partial class ReportDefinitions
     private static async Task<ReportTable> SalesRegister(ReportContext c)
     {
         var docs = await SaleDocsAsync(c).ConfigureAwait(false);
-        var customers = await c.CustomersAsync(docs.Select(d => (long?)d.CustomerId)).ConfigureAwait(false);
-        var gstins = await GstinsAsync(c, docs.Select(d => d.CustomerId)).ConfigureAwait(false);
-        var rows = docs.Select(d =>
-        {
-            var gstin = gstins.GetValueOrDefault(d.CustomerId);
-            return new object?[] { d.Doc, d.Number, d.Date, customers.Of(d.CustomerId), gstin, string.IsNullOrWhiteSpace(gstin) ? "B2C" : "B2B", StateName(d.Place), d.Taxable, d.Cgst, d.Sgst, d.Igst, d.RoundOff, d.Total };
-        }).ToList();
+        var rows = docs.Select(d => new object?[] { d.Doc, d.Number, d.Date, d.Customer, d.Gstin, d.Type, StateName(d.Place), d.Taxable, d.Cgst, d.Sgst, d.Igst, d.RoundOff, d.Total }).ToList();
         return new([Col("doc", "Document"), Col("number", "Number"), Col("date", "Date", "date"), Col("customer", "Customer"), Col("gstin", "GSTIN"), Col("type", "Type"), Col("place", "Place of supply"),
             Col("taxable", "Taxable", "money", true), Col("cgst", "CGST", "money", true), Col("sgst", "SGST", "money", true), Col("igst", "IGST", "money", true), Col("round", "Round off", "money", true), Col("total", "Total", "money", true)], rows);
     }
@@ -242,8 +248,7 @@ internal static partial class ReportDefinitions
     private static async Task<ReportTable> B2bB2c(ReportContext c)
     {
         var docs = await SaleDocsAsync(c).ConfigureAwait(false);
-        var gstins = await GstinsAsync(c, docs.Select(d => d.CustomerId)).ConfigureAwait(false);
-        var rows = docs.GroupBy(d => string.IsNullOrWhiteSpace(gstins.GetValueOrDefault(d.CustomerId)) ? "B2C" : "B2B").OrderBy(g => g.Key)
+        var rows = docs.GroupBy(d => d.Type).OrderBy(g => g.Key)
             .Select(g => new object?[] { g.Key, g.Count(), g.Sum(d => d.Taxable), g.Sum(d => d.Cgst), g.Sum(d => d.Sgst), g.Sum(d => d.Igst), g.Sum(d => d.Total) }).ToList();
         return new([Col("type", "Type"), Col("documents", "Documents", "number", true), Col("taxable", "Taxable", "money", true), Col("cgst", "CGST", "money", true), Col("sgst", "SGST", "money", true),
             Col("igst", "IGST", "money", true), Col("total", "Total", "money", true)], rows);

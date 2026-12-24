@@ -122,6 +122,11 @@ internal sealed class CreditNoteService(
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
         await using var tx = await MoneyLock.BeginAsync(db, db.Invoices.Where(i => i.Id == request.InvoiceId).Select(i => i.CustomerId), cancellationToken).ConfigureAwait(false);
+        if (await SavedBeforeAsync(request, me.UserId, cancellationToken).ConfigureAwait(false) is { } first)
+        {
+            return first;
+        }
+
         var invoice = await db.Invoices.WithinScope(me, Permissions.CreditNotes).SingleOrDefaultAsync(i => i.Id == request.InvoiceId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That invoice was not found.");
         if (!invoice.IsLive)
@@ -172,7 +177,14 @@ internal sealed class CreditNoteService(
         var roundOff = await db.Companies.AsNoTracking().Where(c => c.Id == db.CurrentCompanyId).Select(c => c.RoundOff).FirstAsync(cancellationToken).ConfigureAwait(false);
         var totals = GstCalculator.Calculate(invoice.SellerStateCode, invoice.PlaceOfSupply,
             wanted.Select(w => new GstLineInput(w.Quantity, w.Row.Order.Rate, w.Row.Order.DiscountPercent, w.Row.Line.GstPercent)), [], roundOff);
-        var note = DomainRules.Apply(() => new CreditNote(invoice, request.NoteDate, request.Reason!.Trim(), totals));
+        // Task F.45: the buyer of its invoice, so both stay in the same GST group; the seller of today. [Confirm] with the accountant.
+        var parties = await InvoiceDocuments.PartiesTodayAsync(db, invoice, cancellationToken).ConfigureAwait(false);
+        if (invoice.BuyerBlock is not null)
+        {
+            parties = parties with { Buyer = invoice.BuyerBlock, BuyerGstin = invoice.BuyerGstin };
+        }
+
+        var note = DomainRules.Apply(() => new CreditNote(invoice, request.NoteDate, request.Reason!.Trim(), totals, parties) { ClientKey = request.ClientKey });
         var number = await numbering.NextAsync(DocumentType.CreditNote, invoice.BranchId, cancellationToken).ConfigureAwait(false);
         DomainRules.Apply(() => note.Issue(number, invoice));
         db.CreditNotes.Add(note);
@@ -193,6 +205,29 @@ internal sealed class CreditNoteService(
         await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         return await GetAsync(note.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Task F.45: the same credit note sent again because the first answer got lost (see ReceiptService).</summary>
+    private async Task<CreditNoteDto?> SavedBeforeAsync(CreateCreditNoteRequest request, long? userId, CancellationToken cancellationToken)
+    {
+        if (request.ClientKey is not { } key
+            || await db.CreditNotes.AsNoTracking().FirstOrDefaultAsync(n => n.ClientKey == key && n.CreatedById == userId, cancellationToken).ConfigureAwait(false) is not { } first)
+        {
+            return null;
+        }
+
+        var cancelled = first.Status == CreditNoteStatus.Cancelled;
+        if (!cancelled && first.InvoiceId == request.InvoiceId && first.NoteDate == request.NoteDate && first.Reason == request.Reason!.Trim())
+        {
+            var saved = await db.CreditNoteLines.AsNoTracking().Where(l => l.CreditNoteId == first.Id).Select(l => new CreditNoteLineRequest(l.InvoiceLineId, l.Quantity))
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            if (saved.ToHashSet().SetEquals(request.Lines.Where(l => l.Quantity != 0)))
+            {
+                return await GetAsync(first.Id, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        throw MoneyLock.AlreadySaved($"credit note {first.Number}", first.GrandTotal, first.NoteDate, cancelled ? "cancelled" : null);
     }
 
     public async Task<CreditNoteDto> CancelAsync(long id, CancelCreditNoteRequest request, CancellationToken cancellationToken)
@@ -284,8 +319,9 @@ internal sealed class CreditNoteService(
         }).ToList();
         var invoiceNumber = await db.Invoices.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).Where(i => i.Id == note.InvoiceId).Select(i => i.Number)
             .FirstAsync(cancellationToken).ConfigureAwait(false);
-        var customer = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).Where(c => c.Id == note.CustomerId).Select(c => c.BusinessName)
-            .FirstAsync(cancellationToken).ConfigureAwait(false);
+        var customer = InvoiceDocuments.Block(note.BuyerBlock)?.Title
+            ?? await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).Where(c => c.Id == note.CustomerId).Select(c => c.BusinessName)
+                .FirstAsync(cancellationToken).ConfigureAwait(false);
         return new CreditNoteDto(note.Id, note.Number, note.NoteDate, note.InvoiceId, invoiceNumber ?? string.Empty, note.CustomerId, customer, note.Reason,
             note.Status.ToString(), note.CancelReason, lines,
             new InvoiceTotalsDto(note.PlaceOfSupply != note.SellerStateCode, note.Taxable, note.Cgst, note.Sgst, note.Igst, note.RoundOff, note.GrandTotal,

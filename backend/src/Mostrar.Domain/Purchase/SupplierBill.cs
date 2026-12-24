@@ -246,6 +246,9 @@ public class SupplierPayment : BranchEntity, IAssignable
 
     public string? CancelReason { get; private set; }
 
+    /// <summary>A key the form picks (task F.45), so the same save sent again after a lost answer never makes a second one.</summary>
+    public Guid? ClientKey { get; init; }
+
     private SupplierPayment()
     {
     }
@@ -344,6 +347,9 @@ public class Expense : BranchEntity, IAssignable
     public string? Note { get; private set; }
 
     public long? AssignedToId { get; private set; }
+
+    /// <summary>A key the form picks (task F.45), so the same save sent again after a lost answer never makes a second one.</summary>
+    public Guid? ClientKey { get; init; }
 
     private Expense()
     {

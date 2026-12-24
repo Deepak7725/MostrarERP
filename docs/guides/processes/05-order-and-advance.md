@@ -33,7 +33,7 @@ Approved quotation ─► Order: Confirmed ─► Advance received (≥ 25%) ─
 2. Type the **Amount** (**Full balance** fills in all that is owed), check the **Date** (today; it can be earlier, never later).
 3. Choose **Paid by**: Cash, UPI, Bank transfer, Cheque or Card. For anything except cash, choose the **Bank account** it went into (the only one is chosen for you).
 4. Type the **Reference** (UTR, cheque number) for anything except cash.
-5. Click **Save receipt**. It gets a number (RC/0001…).
+5. Click **Save receipt**. It gets a number (RC/0001…). If the internet drops, press **Try again**: the money is not recorded twice.
 
 ![Receive payment on an order](../images/proc05-3-receive.jpg)
 

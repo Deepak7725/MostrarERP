@@ -1,5 +1,8 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Mostrar.Application.Errors;
+using Mostrar.Domain.Common;
 
 namespace Mostrar.Infrastructure.Persistence;
 
@@ -18,12 +21,29 @@ internal static class MoneyLock
     public static async Task<IDbContextTransaction> BeginAsync(AppDbContext db, IQueryable<long> customerId, CancellationToken cancellationToken)
     {
         var id = await customerId.FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return await LockAsync(db, db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).Where(c => c.Id == id), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The same for a payment to a supplier.</summary>
+    public static Task<IDbContextTransaction> BeginForSupplierAsync(AppDbContext db, long supplierId, CancellationToken cancellationToken) =>
+        LockAsync(db, db.Suppliers.Where(s => s.Id == supplierId), cancellationToken);
+
+    /// <summary>For an expense, which belongs to no customer or supplier: one save at a time per person, enough to see their repeat (task F.45).</summary>
+    public static Task<IDbContextTransaction> BeginForUserAsync(AppDbContext db, long? userId, CancellationToken cancellationToken) =>
+        LockAsync(db, db.Users.Where(u => u.Id == userId), cancellationToken);
+
+    /// <summary>Task F.45: the form's key belongs to a record already saved, but with other details, or it was cancelled or deleted since.</summary>
+    public static BusinessRuleException AlreadySaved(string saved, decimal amount, DateOnly date, string? since = null) => new(string.Create(CultureInfo.InvariantCulture,
+        $"Already saved as {saved}: ₹{amount:N2} on {date:dd-MMM-yyyy}{(since is null ? string.Empty : $", {since} since")}. Nothing new was recorded. Save again only if this is another one."));
+
+    private static async Task<IDbContextTransaction> LockAsync<T>(AppDbContext db, IQueryable<T> row, CancellationToken cancellationToken)
+        where T : AuditableEntity
+    {
         var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             // Version = Version changes nothing (no audit row, open edits stay valid) but takes the row lock on both databases.
-            await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).Where(c => c.Id == id)
-                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Version, c => c.Version), cancellationToken).ConfigureAwait(false);
+            await row.ExecuteUpdateAsync(s => s.SetProperty(c => c.Version, c => c.Version), cancellationToken).ConfigureAwait(false);
             return tx;
         }
         catch

@@ -222,7 +222,8 @@ export const paySupplier = (input: {
   bankAccountId: number | null
   amount: number
   allocations: { billId: number; amount: number }[]
-}) => apiFetch<SupplierPayment>('/api/supplier-payments', { body: input })
+  clientKey: string
+}, signal?: AbortSignal) => apiFetch<SupplierPayment>('/api/supplier-payments', { body: input, signal })
 export const cancelSupplierPayment = (id: number, reason: string, version: number) =>
   apiFetch<SupplierPayment>(`/api/supplier-payments/${id}/cancel`, { body: { reason, version } })
 
@@ -238,7 +239,7 @@ export const exportExpenses = (q: ExpenseListQuery, columns: string[]) =>
   downloadFile(`/api/expenses/export?${queryString({ ...q, columns: columns.join(',') })}`)
 export const getExpenseOptions = (signal?: AbortSignal) => apiFetch<ExpenseOptions>('/api/expenses/options', { signal })
 export const getExpense = (id: number, signal?: AbortSignal) => apiFetch<Expense>(`/api/expenses/${id}`, { signal })
-export const createExpense = (input: ExpenseInput) => apiFetch<Expense>('/api/expenses', { body: input })
+export const createExpense = (input: ExpenseInput & { clientKey: string }, signal?: AbortSignal) => apiFetch<Expense>('/api/expenses', { body: input, signal })
 export const updateExpense = (id: number, input: ExpenseInput) => apiFetch<Expense>(`/api/expenses/${id}`, { method: 'PUT', body: input })
 export const deleteExpense = (id: number) => apiFetch<void>(`/api/expenses/${id}`, { method: 'DELETE' })
 

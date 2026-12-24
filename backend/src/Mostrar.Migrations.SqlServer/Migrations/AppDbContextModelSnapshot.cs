@@ -4028,6 +4028,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<long?>("BranchId")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("ClientKey")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
 
@@ -4808,6 +4811,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<Guid?>("ClientKey")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
 
@@ -5078,6 +5084,14 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<long?>("BranchId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("BuyerBlock")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("BuyerGstin")
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
+
                     b.Property<string>("CancelReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -5085,6 +5099,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<decimal>("Cgst")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid?>("ClientKey")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");
@@ -5139,6 +5156,10 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<decimal>("RoundOff")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("SellerBlock")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<string>("SellerStateCode")
                         .IsRequired()
@@ -5292,6 +5313,14 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<long?>("BranchId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("BuyerBlock")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("BuyerGstin")
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
+
                     b.Property<string>("CancelReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -5355,6 +5384,10 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<long>("SalesOrderId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("SellerBlock")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<string>("SellerStateCode")
                         .IsRequired()
                         .HasMaxLength(2)
@@ -5363,6 +5396,10 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<decimal>("Sgst")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("ShipToBlock")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<long?>("ShowroomId")
                         .HasColumnType("bigint");
@@ -6022,6 +6059,9 @@ namespace Mostrar.Migrations.SqlServer.Migrations
                     b.Property<string>("CancelReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("ClientKey")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<long>("CompanyId")
                         .HasColumnType("bigint");

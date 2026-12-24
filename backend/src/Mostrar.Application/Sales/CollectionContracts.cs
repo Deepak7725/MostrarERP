@@ -22,7 +22,8 @@ public sealed record ReceivePaymentRequest(
     string? Reference,
     long? BankAccountId,
     decimal Amount,
-    IReadOnlyList<PaymentAllocationRequest> Allocations);
+    IReadOnlyList<PaymentAllocationRequest> Allocations,
+    Guid? ClientKey = null);
 
 /// <summary>Uses customer credit on an invoice, up to its balance and the credit there is.</summary>
 public sealed record UseCreditRequest(decimal Amount, int? Version);
@@ -128,7 +129,7 @@ public sealed record CreditNoteDto(
 public sealed record CreditNoteLineRequest(long InvoiceLineId, decimal Quantity);
 
 /// <summary>Lines with quantity 0 are left out.</summary>
-public sealed record CreateCreditNoteRequest(long InvoiceId, DateOnly NoteDate, string? Reason, IReadOnlyList<CreditNoteLineRequest> Lines);
+public sealed record CreateCreditNoteRequest(long InvoiceId, DateOnly NoteDate, string? Reason, IReadOnlyList<CreditNoteLineRequest> Lines, Guid? ClientKey = null);
 
 public sealed record CancelCreditNoteRequest(string? Reason, int? Version);
 

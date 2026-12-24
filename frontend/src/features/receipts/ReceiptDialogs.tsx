@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Dialog, Field, Input, Notice, Select, Textarea, useToast } from '../../shared/ui'
-import { formatINR } from '../../shared/lib/format'
+import { formatDate, formatINR } from '../../shared/lib/format'
 import { todayIst } from '../crm/leadsApi'
 import { refreshMoney } from '../collections/collectionsApi'
 import { saveProblem } from '../settings/saveProblem'
 import styles from '../quotations/Quotations.module.css'
 import { FullBalanceButton } from './FullBalanceButton'
+import { NoAnswerDialog } from './NoAnswerDialog'
 import { bankChoice } from './receiptRules'
 import { cancelReceipt, createReceipt, getReceiptOptions, markReceiptRefunded, RECEIPT_OPTIONS_KEY, type Receipt } from './receiptsApi'
+import { onceText, useSafeSave } from './useSafeSave'
 
 // F.9: an order receipt can now pay a raised invoice, so invoices and Outstanding are fetched again too.
 const refresh = refreshMoney
@@ -17,14 +19,27 @@ const refresh = refreshMoney
 export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { orderId: number; orderNumber: string; maxAmount: number; onClose: () => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
+  const safe = useSafeSave({
+    slot: `order-${orderId}`,
+    post: createReceipt,
+    refresh: () => refresh(queryClient),
+    onSaved: (receipt, again) => {
+      toast({ tone: 'success', title: `Receipt ${receipt.number} saved`, description: onceText(again) })
+      onClose()
+    },
+    onProblem: (err) => {
+      const problem = saveProblem(err, 'receipt')
+      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+    },
+  })
+  const kept = safe.kept
   const { data: options } = useQuery({ queryKey: RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getReceiptOptions(signal) })
-  const [date, setDate] = useState(todayIst())
-  const [amount, setAmount] = useState('')
-  const [modeId, setModeId] = useState('')
-  const [bankId, setBankId] = useState('')
-  const [reference, setReference] = useState('')
+  const [date, setDate] = useState(kept?.receiptDate ?? todayIst())
+  const [amount, setAmount] = useState(kept ? String(kept.amount) : '')
+  const [modeId, setModeId] = useState(kept ? String(kept.paymentModeId) : '')
+  const [bankId, setBankId] = useState(kept?.bankAccountId ? String(kept.bankAccountId) : '')
+  const [reference, setReference] = useState(kept?.reference ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [busy, setBusy] = useState(false)
 
   const needsBank = modeId !== '' && !options?.cashModeIds.includes(Number(modeId))
   const bank = bankChoice(options, bankId)
@@ -42,21 +57,12 @@ export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { or
     if (needsBank && !bank) next.bankAccountId = 'Choose the bank account the money went to.'
     setErrors(next)
     if (Object.keys(next).length > 0) return
-    setBusy(true)
-    try {
-      const receipt = await createReceipt({
-        orderId, receiptDate: date, paymentModeId: Number(modeId), reference: reference.trim() || null, bankAccountId: needsBank ? Number(bank) : null, amount: value,
-      })
-      await refresh(queryClient)
-      toast({ tone: 'success', title: `Receipt ${receipt.number} saved` })
-      onClose()
-    } catch (err) {
-      const problem = saveProblem(err, 'receipt')
-      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
-    } finally {
-      setBusy(false)
-    }
+    await safe.save({
+      orderId, receiptDate: date, paymentModeId: Number(modeId), reference: reference.trim() || null, bankAccountId: needsBank ? Number(bank) : null, amount: value,
+    })
   }
+
+  if (safe.asking && kept) return <NoAnswerDialog about={`${formatINR(kept.amount)} on ${formatDate(kept.receiptDate)}`} list="receipts list" safe={safe} onClose={onClose} />
 
   return (
     <Dialog
@@ -68,7 +74,7 @@ export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { or
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" loading={busy}>Save receipt</Button>
+          <Button type="submit" variant="primary" loading={safe.busy}>Save receipt</Button>
         </>
       }
     >

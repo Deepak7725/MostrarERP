@@ -46,7 +46,7 @@ public sealed record BankAccountOptionDto(long Id, string Name);
 /// <summary><see cref="CashModeIds"/>: the payment modes that need no bank account.</summary>
 public sealed record ReceiptOptionsDto(IReadOnlyList<OptionDto> Modes, IReadOnlyList<long> CashModeIds, IReadOnlyList<BankAccountOptionDto> BankAccounts);
 
-public sealed record CreateReceiptRequest(long OrderId, DateOnly ReceiptDate, long PaymentModeId, string? Reference, long? BankAccountId, decimal Amount);
+public sealed record CreateReceiptRequest(long OrderId, DateOnly ReceiptDate, long PaymentModeId, string? Reference, long? BankAccountId, decimal Amount, Guid? ClientKey = null);
 
 public sealed record CancelReceiptRequest(string? Reason, int? Version);
 

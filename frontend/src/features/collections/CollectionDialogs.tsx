@@ -5,8 +5,10 @@ import { formatDate, formatINR } from '../../shared/lib/format'
 import { todayIst } from '../crm/leadsApi'
 import { applyCredit, invoiceKey, type Invoice } from '../invoices/invoicesApi'
 import { FullBalanceButton } from '../receipts/FullBalanceButton'
+import { NoAnswerDialog } from '../receipts/NoAnswerDialog'
 import { bankChoice, fullBalance } from '../receipts/receiptRules'
 import { getReceiptOptions, RECEIPT_OPTIONS_KEY } from '../receipts/receiptsApi'
+import { onceText, useSafeSave } from '../receipts/useSafeSave'
 import { saveProblem } from '../settings/saveProblem'
 import styles from '../quotations/Quotations.module.css'
 import {
@@ -22,16 +24,29 @@ const money = (text: string) => Math.round(Number(text) * 100) / 100
 export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { customerId: number; invoiceId?: number; onClose: () => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
+  const safe = useSafeSave({
+    slot: `customer-${customerId}`,
+    post: receivePayment,
+    refresh: () => refreshMoney(queryClient),
+    onSaved: (receipt, again) => {
+      toast({ tone: 'success', title: `Receipt ${receipt.number} saved`, description: onceText(again, receipt.credit > 0 && `${formatINR(receipt.credit)} kept as customer credit.`) })
+      onClose()
+    },
+    onProblem: (err) => {
+      const problem = saveProblem(err, 'receipt')
+      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+    },
+  })
+  const kept = safe.kept
   const { data: options } = useQuery({ queryKey: RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getReceiptOptions(signal) })
   const { data: account, isError } = useQuery({ queryKey: accountKey(customerId), queryFn: ({ signal }) => getAccount(customerId, signal) })
-  const [date, setDate] = useState(todayIst())
-  const [amount, setAmount] = useState('')
-  const [modeId, setModeId] = useState('')
-  const [bankId, setBankId] = useState('')
-  const [reference, setReference] = useState('')
-  const [split, setSplit] = useState<Record<number, string>>({})
+  const [date, setDate] = useState(kept?.receiptDate ?? todayIst())
+  const [amount, setAmount] = useState(kept ? String(kept.amount) : '')
+  const [modeId, setModeId] = useState(kept ? String(kept.paymentModeId) : '')
+  const [bankId, setBankId] = useState(kept?.bankAccountId ? String(kept.bankAccountId) : '')
+  const [reference, setReference] = useState(kept?.reference ?? '')
+  const [split, setSplit] = useState<Record<number, string>>(() => Object.fromEntries((kept?.allocations ?? []).map((a) => [a.invoiceId, String(a.amount)])))
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [busy, setBusy] = useState(false)
 
   const invoices = account?.openInvoices ?? []
   const needsBank = modeId !== '' && !options?.cashModeIds.includes(Number(modeId))
@@ -61,22 +76,13 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
     if (allocated > value) next.amount = `The amount must cover what is set against the invoices (${formatINR(allocated)}).`
     setErrors(next)
     if (Object.keys(next).length > 0) return
-    setBusy(true)
-    try {
-      const receipt = await receivePayment({
-        customerId, receiptDate: date, paymentModeId: Number(modeId), reference: reference.trim() || null, bankAccountId: needsBank ? Number(bank) : null, amount: value,
-        allocations: invoices.map((inv) => ({ invoiceId: inv.id, amount: money(split[inv.id] || '0') })).filter((a) => a.amount > 0),
-      })
-      await refreshMoney(queryClient)
-      toast({ tone: 'success', title: `Receipt ${receipt.number} saved`, description: receipt.credit > 0 ? `${formatINR(receipt.credit)} kept as customer credit.` : undefined })
-      onClose()
-    } catch (err) {
-      const problem = saveProblem(err, 'receipt')
-      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
-    } finally {
-      setBusy(false)
-    }
+    await safe.save({
+      customerId, receiptDate: date, paymentModeId: Number(modeId), reference: reference.trim() || null, bankAccountId: needsBank ? Number(bank) : null, amount: value,
+      allocations: invoices.map((inv) => ({ invoiceId: inv.id, amount: money(split[inv.id] || '0') })).filter((a) => a.amount > 0),
+    })
   }
+
+  if (safe.asking && kept) return <NoAnswerDialog about={`${formatINR(kept.amount)} on ${formatDate(kept.receiptDate)}`} list="receipts list" safe={safe} onClose={onClose} />
 
   return (
     <Dialog
@@ -89,7 +95,7 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" loading={busy} disabled={!account}>Save receipt</Button>
+          <Button type="submit" variant="primary" loading={safe.busy} disabled={!account}>Save receipt</Button>
         </>
       }
     >
@@ -210,12 +216,26 @@ export function UseCreditDialog({ inv, onClose }: { inv: Invoice; onClose: () =>
 export function CreditNoteDialog({ inv, onClose, onDone }: { inv: Invoice; onClose: () => void; onDone: (note: CreditNote) => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
+  const safe = useSafeSave({
+    slot: `credit-${inv.id}`,
+    post: createCreditNote,
+    refresh: () => refreshMoney(queryClient),
+    onSaved: (note, again) => {
+      const credit = note.totals.grandTotal - note.applied
+      toast({ tone: 'success', title: `Credit note ${note.number} made`, description: onceText(again, credit > 0 && `${formatINR(credit)} kept as customer credit.`) })
+      onDone(note)
+    },
+    onProblem: (err) => {
+      const problem = saveProblem(err, 'credit note')
+      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+    },
+  })
+  const kept = safe.kept
   const { data: lines, isError } = useQuery({ queryKey: [...CREDIT_NOTES_KEY, 'creditable', inv.id], queryFn: ({ signal }) => getCreditable(inv.id, signal) })
-  const [date, setDate] = useState(todayIst())
-  const [reason, setReason] = useState('')
-  const [qty, setQty] = useState<Record<number, string>>({})
+  const [date, setDate] = useState(kept?.noteDate ?? todayIst())
+  const [reason, setReason] = useState(kept?.reason ?? '')
+  const [qty, setQty] = useState<Record<number, string>>(() => Object.fromEntries((kept?.lines ?? []).map((l) => [l.invoiceLineId, String(l.quantity)])))
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [busy, setBusy] = useState(false)
 
   const save = async () => {
     const next: Record<string, string> = {}
@@ -228,26 +248,17 @@ export function CreditNoteDialog({ inv, onClose, onDone }: { inv: Invoice; onClo
     if (!chosen.some((c) => c.q > 0)) next.form = 'Credit back at least one line (quantity above 0).'
     setErrors(next)
     if (Object.keys(next).length > 0) return
-    setBusy(true)
-    try {
-      const note = await createCreditNote({
-        invoiceId: inv.id, noteDate: date, reason: reason.trim(), lines: chosen.filter((c) => c.q > 0).map((c) => ({ invoiceLineId: c.l.invoiceLineId, quantity: c.q })),
-      })
-      await refreshMoney(queryClient)
-      toast({ tone: 'success', title: `Credit note ${note.number} made`, description: note.applied < note.totals.grandTotal ? `${formatINR(note.totals.grandTotal - note.applied)} kept as customer credit.` : undefined })
-      onDone(note)
-    } catch (err) {
-      const problem = saveProblem(err, 'credit note')
-      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
-    } finally {
-      setBusy(false)
-    }
+    await safe.save({
+      invoiceId: inv.id, noteDate: date, reason: reason.trim(), lines: chosen.filter((c) => c.q > 0).map((c) => ({ invoiceLineId: c.l.invoiceLineId, quantity: c.q })),
+    })
   }
+
+  if (safe.asking && kept) return <NoAnswerDialog about={`The credit note of ${formatDate(kept.noteDate)} against ${inv.number}`} list="credit notes list" safe={safe} onClose={onClose} />
 
   return (
     <Dialog onSubmit={() => void save()} open wide onOpenChange={(open) => !open && onClose()} title={`Credit note against ${inv.number}`}
       description="Type the quantity to credit back on each line. GST is reversed the same way as the invoice. It gets its number when you save."
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" loading={busy} disabled={!lines}>Make credit note</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" loading={safe.busy} disabled={!lines}>Make credit note</Button></>}>
       {isError ? (
         <State kind="error" title="Could not load the invoice lines" />
       ) : (

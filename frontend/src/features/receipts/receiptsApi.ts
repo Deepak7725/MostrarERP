@@ -73,7 +73,8 @@ export const createReceipt = (input: {
   reference: string | null
   bankAccountId: number | null
   amount: number
-}) => apiFetch<Receipt>('/api/receipts', { body: input })
+  clientKey: string
+}, signal?: AbortSignal) => apiFetch<Receipt>('/api/receipts', { body: input, signal })
 export const cancelReceipt = (id: number, reason: string, version: number) => apiFetch<Receipt>(`/api/receipts/${id}/cancel`, { body: { reason, version } })
 export const markReceiptRefunded = (id: number, input: { refundedOn: string; paymentModeId: number; reference: string | null; version: number }) =>
   apiFetch<Receipt>(`/api/receipts/${id}/refunded`, { body: input })

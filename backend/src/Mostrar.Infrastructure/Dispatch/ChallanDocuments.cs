@@ -16,7 +16,7 @@ internal static class ChallanDocuments
 {
     public static async Task<ChallanFile> RenderAsync(AppDbContext db, DeliveryChallan challan, ChallanDto dto, DateTime nowUtc, CancellationToken cancellationToken)
     {
-        var (company, seller, billTo, images) = await InvoiceDocuments.PartiesAsync(db, challan.CompanyId, challan.BranchId, challan.CustomerId, cancellationToken).ConfigureAwait(false);
+        var (company, seller, billTo, _, images) = await InvoiceDocuments.PartiesAsync(db, challan.CompanyId, challan.BranchId, challan.CustomerId, cancellationToken).ConfigureAwait(false);
         var layout = await db.PrintLayouts.AsNoTracking().FirstOrDefaultAsync(p => p.Document == PrintDocument.DeliveryChallan, cancellationToken).ConfigureAwait(false)
             ?? new PrintLayout(challan.CompanyId, PrintDocument.DeliveryChallan);
         var showroom = challan.ShowroomId is { } showroomId

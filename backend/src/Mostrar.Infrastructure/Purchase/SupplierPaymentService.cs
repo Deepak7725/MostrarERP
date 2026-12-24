@@ -138,6 +138,12 @@ internal sealed class SupplierPaymentService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginForSupplierAsync(db, request.SupplierId, cancellationToken).ConfigureAwait(false);
+        if (await SavedBeforeAsync(request, cancellationToken).ConfigureAwait(false) is { } first)
+        {
+            return first;
+        }
+
         if (!await db.Suppliers.AsNoTracking().AnyAsync(s => s.Id == request.SupplierId, cancellationToken).ConfigureAwait(false))
         {
             throw new NotFoundException("That supplier was not found.");
@@ -178,25 +184,46 @@ internal sealed class SupplierPaymentService(
 
         var branchId = bills[wanted[0].a.BillId].BranchId ?? currentUser.BranchId;
         var payment = DomainRules.Apply(() => new SupplierPayment(branchId, request.SupplierId, currentUser.UserId, request.PaymentDate, request.PaymentModeId, request.Reference,
-            request.BankAccountId, request.Amount));
-        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
+            request.BankAccountId, request.Amount) { ClientKey = request.ClientKey });
+        db.SupplierPayments.Add(payment);
+        payment.SetNumber(await numbering.NextAsync(DocumentType.SupplierPayment, branchId, cancellationToken).ConfigureAwait(false));
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var (a, _) in wanted)
         {
-            db.SupplierPayments.Add(payment);
-            payment.SetNumber(await numbering.NextAsync(DocumentType.SupplierPayment, branchId, cancellationToken).ConfigureAwait(false));
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            foreach (var (a, _) in wanted)
-            {
-                var bill = bills[a.BillId];
-                db.SupplierPaymentAllocations.Add(new SupplierPaymentAllocation(payment.Id, bill.Id, a.Amount));
-                DomainRules.Apply(() => bill.AddPaid(a.Amount));
-                activity.Add(SupplierBill.RecordKey, bill.Id, ActivityKind.Note, $"Payment {payment.Number}: ₹{Money(a.Amount)} paid by {mode}. Now {bill.Status}.");
-            }
-
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+            var bill = bills[a.BillId];
+            db.SupplierPaymentAllocations.Add(new SupplierPaymentAllocation(payment.Id, bill.Id, a.Amount));
+            DomainRules.Apply(() => bill.AddPaid(a.Amount));
+            activity.Add(SupplierBill.RecordKey, bill.Id, ActivityKind.Note, $"Payment {payment.Number}: ₹{Money(a.Amount)} paid by {mode}. Now {bill.Status}.");
         }
 
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+
         return await GetAsync(payment.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Task F.45: the same payment sent again because the first answer got lost (see ReceiptService).</summary>
+    private async Task<SupplierPaymentDto?> SavedBeforeAsync(PaySupplierRequest request, CancellationToken cancellationToken)
+    {
+        if (request.ClientKey is not { } key
+            || await db.SupplierPayments.AsNoTracking().FirstOrDefaultAsync(p => p.ClientKey == key && p.CreatedById == currentUser.UserId, cancellationToken).ConfigureAwait(false) is not { } first)
+        {
+            return null;
+        }
+
+        var cancelled = first.Status == SupplierPaymentStatus.Cancelled;
+        if (!cancelled && first.SupplierId == request.SupplierId && first.PaymentDate == request.PaymentDate && first.PaymentModeId == request.PaymentModeId
+            && first.BankAccountId == request.BankAccountId && first.Amount == request.Amount && first.Reference == TextRules.Optional(request.Reference, SupplierPayment.ReferenceMaxLength))
+        {
+            var saved = await db.SupplierPaymentAllocations.AsNoTracking().Where(a => a.SupplierPaymentId == first.Id).Select(a => new BillAllocationRequest(a.SupplierBillId, a.Amount))
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            if (saved.ToHashSet().SetEquals(request.Allocations.Where(a => a.Amount > 0)))
+            {
+                return await GetAsync(first.Id, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        throw MoneyLock.AlreadySaved($"payment {first.Number}", first.Amount, first.PaymentDate, cancelled ? "cancelled" : null);
     }
 
     public async Task<SupplierPaymentDto> CancelAsync(long id, CancelSupplierPaymentRequest request, CancellationToken cancellationToken)

@@ -10,6 +10,7 @@ import { bankChoice, fullBalance, paiseText } from './receiptRules'
 import type { ReceiptOptions } from './receiptsApi'
 
 const api = vi.hoisted(() => ({ getReceiptOptions: vi.fn(), createReceipt: vi.fn(), getAccount: vi.fn(), receivePayment: vi.fn() }))
+vi.mock('../auth/useSession', () => ({ useSession: () => ({ id: 2 }) }))
 vi.mock('./receiptsApi', async (real) => ({ ...(await real<typeof import('./receiptsApi')>()), getReceiptOptions: api.getReceiptOptions, createReceipt: api.createReceipt }))
 vi.mock('../collections/collectionsApi', async (real) => ({
   ...(await real<typeof import('../collections/collectionsApi')>()), getAccount: api.getAccount, receivePayment: api.receivePayment,
@@ -31,6 +32,7 @@ const paidBy = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
 }
 
 beforeEach(() => {
+  localStorage.clear()
   Object.values(api).forEach((f) => f.mockReset())
   api.getReceiptOptions.mockResolvedValue(options)
   api.getAccount.mockResolvedValue(account)
@@ -74,7 +76,7 @@ describe('Receive payment on an order', () => {
     await paidBy(user, 'UPI')
     expect(screen.getByRole('combobox', { name: /^Bank account/ })).toHaveDisplayValue('HDFC')
     await user.click(screen.getByRole('button', { name: 'Save receipt' }))
-    await waitFor(() => expect(api.createReceipt).toHaveBeenCalledWith(expect.objectContaining({ amount: 354.3, bankAccountId: 7 })))
+    await waitFor(() => expect(api.createReceipt).toHaveBeenCalledWith(expect.objectContaining({ amount: 354.3, bankAccountId: 7 }), expect.anything()))
   })
 
   it('sends no bank for cash, also after a bank was shown', async () => {
@@ -84,7 +86,7 @@ describe('Receive payment on an order', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: /^Bank account/ }), 'HDFC')
     await paidBy(user, 'Cash')
     await user.click(screen.getByRole('button', { name: 'Save receipt' }))
-    await waitFor(() => expect(api.createReceipt).toHaveBeenCalledWith(expect.objectContaining({ amount: 50, bankAccountId: null })))
+    await waitFor(() => expect(api.createReceipt).toHaveBeenCalledWith(expect.objectContaining({ amount: 50, bankAccountId: null }), expect.anything()))
   })
 
   it('shows no button when nothing is owed', () => {
@@ -108,6 +110,6 @@ describe('Receive payment from a customer', () => {
     await user.click(screen.getByRole('button', { name: 'Save receipt' }))
     await waitFor(() => expect(api.receivePayment).toHaveBeenCalledWith(expect.objectContaining({
       amount: 454.35, bankAccountId: null, allocations: [{ invoiceId: 1, amount: 100.35 }, { invoiceId: 2, amount: 354 }],
-    })))
+    }), expect.anything()))
   })
 })

@@ -13,6 +13,13 @@ public enum InvoiceStatus
     Cancelled = 5,
 }
 
+/// <summary>Task F.45: who sold and who bought, as printed. A block is plain text: the name on line 1, then the printed lines.</summary>
+public sealed record DocumentParties(string Seller, string Buyer, string? BuyerGstin, string? ShipTo = null)
+{
+    public const int BlockMaxLength = 2000;
+    public const int GstinMaxLength = 15;
+}
+
 /// <summary>
 /// A GST tax invoice made from a sales order (task 4.1, spec §10). Decided 28 Nov 2026 with the owner: lines come from the
 /// order and only their quantity (and a missing HSN) can change; part of an order can be billed; the number is given at
@@ -72,6 +79,16 @@ public class Invoice : BranchEntity, IAssignable
     /// <summary>Task 4.2: credit notes against this invoice (the part that fitted its balance).</summary>
     public decimal Credited { get; private set; }
 
+    /// <summary>Task F.45: seller and buyer as printed, kept from the day of Raise. Blank = Draft, or raised before F.45: today's details are shown.</summary>
+    public string? SellerBlock { get; private set; }
+
+    public string? BuyerBlock { get; private set; }
+
+    /// <summary>Blank with a <see cref="BuyerBlock"/> = the buyer had no GSTIN (B2C).</summary>
+    public string? BuyerGstin { get; private set; }
+
+    public string? ShipToBlock { get; private set; }
+
     public decimal Balance => GrandTotal - AdvanceAdjusted - AmountPaid - Credited;
 
     public bool IsDraft => Status == InvoiceStatus.Draft;
@@ -121,8 +138,9 @@ public class Invoice : BranchEntity, IAssignable
     }
 
     /// <summary>Draft → Raised (or Part paid / Paid when the advance covers part or all of it).</summary>
-    public void Raise(string number, decimal advanceAdjusted)
+    public void Raise(string number, decimal advanceAdjusted, DocumentParties parties)
     {
+        ArgumentNullException.ThrowIfNull(parties);
         RequireDraft();
         if (advanceAdjusted < 0 || advanceAdjusted > GrandTotal)
         {
@@ -131,6 +149,10 @@ public class Invoice : BranchEntity, IAssignable
 
         Number = TextRules.Required(number, NumberMaxLength, nameof(number));
         AdvanceAdjusted = advanceAdjusted;
+        SellerBlock = parties.Seller;
+        BuyerBlock = parties.Buyer;
+        BuyerGstin = parties.BuyerGstin;
+        ShipToBlock = parties.ShipTo;
         Status = advanceAdjusted == 0 ? InvoiceStatus.Raised : advanceAdjusted >= GrandTotal ? InvoiceStatus.Paid : InvoiceStatus.PartPaid;
     }
 

@@ -258,7 +258,8 @@ internal sealed class InvoiceService(
         }
 
         var number = await numbering.NextAsync(DocumentType.Invoice, invoice.BranchId, cancellationToken).ConfigureAwait(false);
-        DomainRules.Apply(() => invoice.Raise(number, used.Sum(u => u.Amount)));
+        var parties = await InvoiceDocuments.PartiesTodayAsync(db, invoice, cancellationToken).ConfigureAwait(false); // kept from today on (task F.45)
+        DomainRules.Apply(() => invoice.Raise(number, used.Sum(u => u.Amount), parties));
         db.InvoiceAdvances.AddRange(used.Select(u => new InvoiceAdvance(invoice.Id, u.ReceiptId, u.Amount)));
         activity.Add(Invoice.RecordKey, id, ActivityKind.StatusChange, $"{names["Draft"]} → {names[invoice.Status.ToString()]}"
             + (invoice.AdvanceAdjusted > 0 ? $" (advance ₹{Money(invoice.AdvanceAdjusted)} adjusted)" : string.Empty));
@@ -451,9 +452,11 @@ internal sealed class InvoiceService(
 
         var c = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(x => x.Id == inv.CustomerId)
             .Select(x => new { x.BusinessName, x.Gstin }).FirstAsync(cancellationToken).ConfigureAwait(false);
+        // Task F.45: the stored buyer, also when it had no GSTIN. BuyerBlock tells whether it is stored, never BuyerGstin.
+        var (buyer, buyerGstin) = InvoiceDocuments.Block(inv.BuyerBlock) is { } stored ? (stored.Title, inv.BuyerGstin) : (c.BusinessName, c.Gstin);
         var orderNumber = await db.SalesOrders.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(o => o.Id == inv.SalesOrderId)
             .Select(o => o.Number).FirstAsync(cancellationToken).ConfigureAwait(false);
-        var shipTo = inv.ShowroomId is { } showroomId
+        var shipTo = InvoiceDocuments.Block(inv.ShipToBlock) is { } place ? place.Title : inv.ShowroomId is { } showroomId
             ? await db.CustomerShowrooms.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(s => s.Id == showroomId).Select(s => s.Name)
                 .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             : null;
@@ -485,7 +488,7 @@ internal sealed class InvoiceService(
 
         var edit = me.Can(Permissions.Invoices, PermissionActions.Edit) && inv.IsDraft;
         var delete = me.Can(Permissions.Invoices, PermissionActions.Delete);
-        return new InvoiceDto(inv.Id, inv.Number, inv.InvoiceDate, inv.DueDate, inv.CustomerId, c.BusinessName, c.Gstin, inv.SalesOrderId, orderNumber, shipTo,
+        return new InvoiceDto(inv.Id, inv.Number, inv.InvoiceDate, inv.DueDate, inv.CustomerId, buyer, buyerGstin, inv.SalesOrderId, orderNumber, shipTo,
             inv.PlaceOfSupply, inv.SellerStateCode, inv.Status.ToString(), inv.CancelReason, lines,
             new InvoiceTotalsDto(inv.PlaceOfSupply != inv.SellerStateCode, inv.Taxable, inv.Cgst, inv.Sgst, inv.Igst, inv.RoundOff, inv.GrandTotal, AmountInWords.Rupees(inv.GrandTotal)),
             advances, available, inv.AdvanceAdjusted, inv.AmountPaid, inv.Credited, [.. payments.OrderBy(p => p.Date)],

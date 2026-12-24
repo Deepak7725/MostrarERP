@@ -7,6 +7,7 @@ using Mostrar.Application.Auth;
 using Mostrar.Application.Crm;
 using Mostrar.Application.Notifications;
 using Mostrar.Application.Paging;
+using Mostrar.Application.Reports;
 using Mostrar.Application.Sales;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Identity;
@@ -283,7 +284,210 @@ public class CollectionsTests(DatabasesFixture databases)
             .ExecuteUpdateAsync(x => x.SetProperty(i => i.Version, i => i.Version));
     }
 
+    /// <summary>Task F.45: the answer got lost, so the same receipt or credit note is sent again: there is one, never two.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task The_same_receipt_or_credit_note_sent_again_is_recorded_once(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var accounts = await SignInAsync(api, s.Company.Accounts);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        var cash = (await accounts.GetFromJsonAsync<ReceiptOptionsDto>(Uri("/api/receipts/options")))!.Modes.Single(m => m.Name == "Cash").Id;
+        var customer = await CustomerAsync(owner, "Coimbatore Gold House");
+
+        // On an order (₹48,380): a part, then the rest. The repeat works although nothing is left to receive.
+        var order = await OrderAsync(owner, s, customer.Id);
+        var part = new CreateReceiptRequest(order.Id, Today, cash, "UTR1", null, 8380m, Guid.NewGuid());
+        var first = await ReceiveAsync(accounts, part);
+        Assert.Equal((first.Id, first.Number), Same(await ReceiveAsync(accounts, part)));
+        Assert.Equal((first.Id, first.Number), Same(await ReceiveAsync(accounts, part with { Reference = " UTR1 " })));
+        Assert.Equal(40000m, await LeftAsync(order.Id));
+        Assert.Contains(first.Number, await RefusedAsync(accounts, "/api/receipts", part with { Amount = 9000m }), StringComparison.Ordinal);
+        Assert.Contains(first.Number, await RefusedAsync(accounts, "/api/receipts", part with { ReceiptDate = Today.AddDays(-1) }), StringComparison.Ordinal);
+        Assert.Contains(first.Number, await RefusedAsync(accounts, "/api/receipts/payments", Pay(customer.Id, cash, 8380m) with { ClientKey = part.ClientKey }), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Forbidden, (await sales.PostAsJsonAsync(Uri("/api/receipts"), part)).StatusCode);
+
+        // Another person's key, or a new key, is another payment; no key works as before.
+        var others = await ReceiveAsync(owner, part);
+        Assert.NotEqual(first.Id, others.Id);
+        Assert.NotEqual(first.Id, (await ReceiveAsync(accounts, part with { ClientKey = Guid.NewGuid() })).Id);
+        Assert.NotEqual((await ReceiveAsync(accounts, part with { ClientKey = null, Amount = 100m })).Id, (await ReceiveAsync(accounts, part with { ClientKey = null, Amount = 100m })).Id);
+        var rest = part with { ClientKey = Guid.NewGuid(), Amount = await LeftAsync(order.Id) };
+        var last = await ReceiveAsync(accounts, rest);
+        Assert.Equal((last.Id, last.Number), Same(await ReceiveAsync(accounts, rest)));
+
+        // Cancelled since: the repeat does not bring it back and does not make another.
+        await SendAsync<ReceiptDto>(owner, HttpMethod.Post, $"/api/receipts/{last.Id}/cancel", new CancelReceiptRequest("Cheque bounced", last.Version));
+        Assert.Contains("cancelled", await RefusedAsync(accounts, "/api/receipts", rest), StringComparison.Ordinal);
+
+        // Five at the very same moment.
+        order = await OrderAsync(owner, s, customer.Id);
+        var burst = part with { OrderId = order.Id, ClientKey = Guid.NewGuid(), Amount = 1000m };
+        await AssertOnceAsync<ReceiptDto>(accounts, "/api/receipts", burst, r => r.Id);
+        Assert.Equal(47380m, await LeftAsync(order.Id));
+
+        // Against invoices: a part, then the full balance.
+        var one = await RaiseAsync(owner, (await OrderAsync(owner, s, customer.Id)).Id);
+        var two = await RaiseAsync(owner, (await OrderAsync(owner, s, customer.Id)).Id);
+        var pay = Pay(customer.Id, cash, 10000m, (one.Id, 6000m), (two.Id, 3000m)) with { ClientKey = Guid.NewGuid() };
+        var paid = await SendAsync<ReceiptDto>(accounts, HttpMethod.Post, "/api/receipts/payments", pay);
+        Assert.Equal(paid.Id, (await SendAsync<ReceiptDto>(accounts, HttpMethod.Post, "/api/receipts/payments", pay)).Id);
+        Assert.Contains(paid.Number, await RefusedAsync(accounts, "/api/receipts/payments", pay with { Allocations = [new(one.Id, 10000m)] }), StringComparison.Ordinal);
+        Assert.Equal((42380m, 45380m, 1000m), ((await InvoiceAsync(owner, one.Id)).Balance, (await InvoiceAsync(owner, two.Id)).Balance, (await AccountAsync(owner, customer.Id)).Credit));
+
+        var all = Pay(customer.Id, cash, 87760m, (one.Id, 42380m), (two.Id, 45380m)) with { ClientKey = Guid.NewGuid() };
+        await AssertOnceAsync<ReceiptDto>(accounts, "/api/receipts/payments", all, r => r.Id);
+        Assert.Equal(0m, (await AccountAsync(owner, customer.Id)).Owed);
+
+        // A credit note for one of the four sets.
+        var line = (await owner.GetFromJsonAsync<List<CreditableLineDto>>(Uri($"/api/credit-notes/creditable/{one.Id}")))!.Single(l => l.Description == "Counter set");
+        var credit = new CreateCreditNoteRequest(one.Id, Today, "Returned", [new CreditNoteLineRequest(line.InvoiceLineId, 1m)], Guid.NewGuid());
+        await AssertOnceAsync<CreditNoteDto>(owner, "/api/credit-notes", credit, n => n.Id);
+        Assert.Equal(3m, (await owner.GetFromJsonAsync<List<CreditableLineDto>>(Uri($"/api/credit-notes/creditable/{one.Id}")))!.Single(l => l.Description == "Counter set").Left);
+        await RefusedAsync(owner, "/api/credit-notes", credit with { Lines = [new CreditNoteLineRequest(line.InvoiceLineId, 2m)] });
+        await RefusedAsync(owner, "/api/credit-notes", credit with { Reason = "Damaged" });
+
+        static (long, string) Same(ReceiptDto r) => (r.Id, r.Number);
+
+        Task<ReceiptDto> ReceiveAsync(HttpClient client, CreateReceiptRequest request) => SendAsync<ReceiptDto>(client, HttpMethod.Post, "/api/receipts", request);
+
+        async Task<decimal> LeftAsync(long orderId) => (await owner.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{orderId}")))!.LeftToReceive;
+    }
+
+    /// <summary>
+    /// Task F.45: an invoice or credit note keeps the seller and buyer of the day it was raised, on the page, in the stored print
+    /// blocks and in the GST reports. One raised without a GSTIN stays B2C; one from before F.45 follows the customer, as before.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Raised_documents_keep_the_seller_and_buyer_of_that_day(DatabaseProvider provider)
+    {
+        const string gstin = "33ABCDE1234F1Z7";
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+
+        var small = await CustomerAsync(owner, "Small Gold House");
+        var big = await CustomerAsync(owner, "Big Gold House");
+        big = await RenameAsync(big, "Big\nGold House", gstin, "Cross Cut Road"); // a line break, as an Excel cell can have
+        await SetBranchGstinAsync("33AAAAA0000A1Z5");
+        var b2c = await RaiseAsync(owner, (await OrderAsync(owner, s, small.Id)).Id);
+        var b2b = await RaiseAsync(owner, (await OrderAsync(owner, s, big.Id, big.Showrooms[0].Id)).Id);
+        var old = await RaiseAsync(owner, (await OrderAsync(owner, s, small.Id)).Id);
+        var draft = await DraftAsync(owner, (await OrderAsync(owner, s, small.Id)).Id, 1m);
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.Invoices.IgnoreQueryFilters().Where(i => i.Id == old.Id).ExecuteUpdateAsync(x => x
+                .SetProperty(i => i.SellerBlock, (string?)null).SetProperty(i => i.BuyerBlock, (string?)null).SetProperty(i => i.BuyerGstin, (string?)null));
+        }
+
+        var printed = await PdfSizeAsync(b2c.Id);
+        Assert.Equal(printed, await PdfSizeAsync(b2c.Id)); // the same print has the same size, so a size shows a changed print
+        var oldPrinted = await PdfSizeAsync(old.Id);
+
+        await SetBranchGstinAsync("33BBBBB0000B1Z5");
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.CustomerShowrooms.IgnoreQueryFilters().Where(x => x.CustomerId == big.Id).ExecuteUpdateAsync(x => x.SetProperty(y => y.Name, "Other showroom"));
+        }
+
+        // The small customer gets a new name and a GSTIN; the big one loses its GSTIN; the company moves.
+        await RenameAsync(big, "Big Jewels", null, "New Street");
+        await RenameAsync(small, "Small Jewels", gstin, "New Street");
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.Companies.IgnoreQueryFilters().Where(c => c.Id == s.Company.CompanyId).ExecuteUpdateAsync(x => x.SetProperty(c => c.Name, "Moved Company"));
+        }
+
+        Assert.Equal(("Small Gold House", null), Buyer(await InvoiceAsync(owner, b2c.Id)));
+        Assert.Equal(("Big Gold House", gstin), Buyer(await InvoiceAsync(owner, b2b.Id)));
+        Assert.Equal(("Small Jewels", gstin), Buyer(await InvoiceAsync(owner, old.Id)));
+        Assert.Equal(("Small Jewels", gstin), Buyer(await InvoiceAsync(owner, draft.Id)));
+
+        Assert.Equal(printed, await PdfSizeAsync(b2c.Id));
+        Assert.NotEqual(oldPrinted, await PdfSizeAsync(old.Id));
+        Assert.Equal("Main showroom", (await InvoiceAsync(owner, b2b.Id)).ShipTo);
+
+        // Credit notes take the buyer of their invoice; for an invoice without stored details, today's customer.
+        var backB2c = await CreditAsync(b2c);
+        var backB2b = await CreditAsync(b2b);
+        var backOld = await CreditAsync(old);
+        Assert.Equal(("Small Gold House", "Big Gold House", "Small Jewels"), (backB2c.CustomerName, backB2b.CustomerName, backOld.CustomerName));
+
+        // Cancelling changes nothing in the stored details.
+        var gone = await RaiseAsync(owner, (await OrderAsync(owner, s, small.Id)).Id);
+        await SendAsync<InvoiceDto>(owner, HttpMethod.Post, $"/api/invoices/{gone.Id}/cancel", new CancelInvoiceRequest("Wrong", gone.Version));
+
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            var rows = await db.Invoices.IgnoreQueryFilters().AsNoTracking().Where(i => i.CompanyId == s.Company.CompanyId).ToDictionaryAsync(i => i.Id);
+            Assert.Null(rows[draft.Id].BuyerBlock);
+            Assert.Null(rows[draft.Id].SellerBlock);
+            Assert.Equal("Small Gold House\nCross Cut Road\nCoimbatore, Tamil Nadu (33)", rows[b2c.Id].BuyerBlock);
+            Assert.EndsWith("\nGSTIN\u00A0" + gstin, rows[b2b.Id].BuyerBlock, StringComparison.Ordinal);
+            Assert.StartsWith("Main showroom\nCross Cut Road\n", rows[b2b.Id].ShipToBlock, StringComparison.Ordinal);
+            Assert.Contains("33AAAAA0000A1Z5", rows[b2b.Id].SellerBlock!, StringComparison.Ordinal);
+            Assert.StartsWith("Small Jewels\nNew Street\n", rows[gone.Id].BuyerBlock, StringComparison.Ordinal);
+            Assert.DoesNotContain("Moved Company", rows[b2c.Id].SellerBlock!, StringComparison.Ordinal);
+            Assert.StartsWith("Moved Company\n", rows[gone.Id].SellerBlock, StringComparison.Ordinal);
+            var note = await db.CreditNotes.IgnoreQueryFilters().AsNoTracking().SingleAsync(n => n.Id == backB2c.Id);
+            Assert.Equal((rows[b2c.Id].BuyerBlock, null), (note.BuyerBlock, note.BuyerGstin));
+            Assert.StartsWith("Moved Company\n", note.SellerBlock, StringComparison.Ordinal);
+        }
+
+        foreach (var path in new[] { $"/api/invoices/{b2c.Id}/pdf", $"/api/invoices/{old.Id}/pdf", $"/api/invoices/{draft.Id}/pdf", $"/api/credit-notes/{backB2c.Id}/pdf" })
+        {
+            Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync(Uri(path))).StatusCode);
+        }
+
+        // Sales register and the B2B / B2C summary.
+        var register = (await owner.GetFromJsonAsync<ReportResultDto>(Uri("/api/reports/sales-register")))!.Rows.ToDictionary(r => $"{r[1]}", r => ($"{r[3]}", $"{r[4]}", $"{r[5]}"));
+        Assert.Equal(("Small Gold House", "", "B2C"), register[b2c.Number!]);
+        Assert.Equal(("Small Gold House", "", "B2C"), register[backB2c.Number]);
+        Assert.Equal(("Big Gold House", gstin, "B2B"), register[b2b.Number!]);
+        Assert.Equal(("Big Gold House", gstin, "B2B"), register[backB2b.Number]);
+        Assert.Equal(("Small Jewels", gstin, "B2B"), register[old.Number!]);
+        Assert.Equal(("Small Jewels", gstin, "B2B"), register[backOld.Number]);
+        var summary = (await owner.GetFromJsonAsync<ReportResultDto>(Uri("/api/reports/gst-b2b-b2c")))!.Rows.Select(r => ($"{r[0]}", $"{r[1]}"));
+        Assert.Equal([("B2B", "4"), ("B2C", "2")], summary);
+
+        static (string, string?) Buyer(InvoiceDto i) => (i.CustomerName, i.CustomerGstin);
+
+        Task<CustomerDto> RenameAsync(CustomerDto c, string name, string? newGstin, string street) => SendAsync<CustomerDto>(owner, HttpMethod.Put, $"/api/customers/{c.Id}",
+            new SaveCustomerRequest(name, newGstin, null, street, null, "Coimbatore", null, "33", c.AssignedToId, 30, null, true, c.Version));
+
+        async Task<int> PdfSizeAsync(long id) => (await owner.GetByteArrayAsync(Uri($"/api/invoices/{id}/pdf"))).Length;
+
+        async Task SetBranchGstinAsync(string value)
+        {
+            await using var db = await databases.CreateContextAsync(provider);
+            await db.Branches.IgnoreQueryFilters().Where(b => b.CompanyId == s.Company.CompanyId).ExecuteUpdateAsync(x => x.SetProperty(b => b.Gstin, value));
+        }
+
+        async Task<CreditNoteDto> CreditAsync(InvoiceDto invoice)
+        {
+            var line = (await owner.GetFromJsonAsync<List<CreditableLineDto>>(Uri($"/api/credit-notes/creditable/{invoice.Id}")))!.Single(l => l.Description == "Counter set");
+            return await SendAsync<CreditNoteDto>(owner, HttpMethod.Post, "/api/credit-notes", new CreateCreditNoteRequest(invoice.Id, Today, "Returned", [new CreditNoteLineRequest(line.InvoiceLineId, 1m)]));
+        }
+    }
+
     // ---- helpers ----
+
+    /// <summary>Five times at the very same moment, then once more: every answer is the same record.</summary>
+    private static async Task AssertOnceAsync<T>(HttpClient client, string path, object request, Func<T, long> id)
+    {
+        var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => SendAsync<T>(client, HttpMethod.Post, path, request)));
+        Assert.Single(answers.Append(await SendAsync<T>(client, HttpMethod.Post, path, request)).Select(id).Distinct());
+    }
+
+    /// <summary>The save is refused (422); returns the message.</summary>
+    private static async Task<string> RefusedAsync(HttpClient client, string path, object request)
+    {
+        using var response = await client.PostAsync(Uri(path), JsonContent.Create(request, request.GetType()));
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.UnprocessableEntity, body);
+        return body;
+    }
 
     /// <summary>
     /// Runs two saves at the same moment: rows both write near the end are held until each save has gone as far as it can, so
@@ -333,9 +537,9 @@ public class CollectionsTests(DatabasesFixture databases)
     private static Task<CustomerAccountDto> AccountAsync(HttpClient client, long customerId) =>
         client.GetFromJsonAsync<CustomerAccountDto>(Uri($"/api/outstanding/customers/{customerId}"))!;
 
-    private static async Task<SalesOrderDto> OrderAsync(HttpClient client, Setup s, long customerId)
+    private static async Task<SalesOrderDto> OrderAsync(HttpClient client, Setup s, long customerId, long? showroomId = null)
     {
-        var request = new SaveQuotationRequest(customerId, null, null, Today.AddDays(15), "33", null, "Terms", null,
+        var request = new SaveQuotationRequest(customerId, null, showroomId, Today.AddDays(15), "33", null, "Terms", null,
             [new SaveQuotationLineRequest(null, "Counter set", null, null, 4, s.Nos, 10000m, 0m, s.Gst, s.Hsn)],
             [new SaveQuotationChargeRequest("Transport", 1000m, s.Gst)], null);
         var q = await SendAsync<QuotationDto>(client, HttpMethod.Post, "/api/quotations", request);

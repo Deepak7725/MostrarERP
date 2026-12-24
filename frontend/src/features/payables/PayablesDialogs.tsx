@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Dialog, Field, Input, Notice, Select, State, Textarea, useToast } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { todayIst } from '../crm/leadsApi'
+import { NoAnswerDialog } from '../receipts/NoAnswerDialog'
+import { onceText, useSafeSave } from '../receipts/useSafeSave'
 import { saveProblem } from '../settings/saveProblem'
 import styles from '../quotations/Quotations.module.css'
 import {
@@ -18,16 +20,29 @@ const money = (text: string) => Math.round(Number(text) * 100) / 100
 export function PaySupplierDialog({ supplierId, billId, onClose }: { supplierId: number; billId?: number; onClose: () => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
+  const safe = useSafeSave({
+    slot: `supplier-${supplierId}`,
+    post: paySupplier,
+    refresh: () => refreshPayables(queryClient),
+    onSaved: (payment, again) => {
+      toast({ tone: 'success', title: `Payment ${payment.number} saved`, description: onceText(again) })
+      onClose()
+    },
+    onProblem: (err) => {
+      const problem = saveProblem(err, 'payment')
+      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+    },
+  })
+  const kept = safe.kept
   const { data: options } = useQuery({ queryKey: PAYMENT_OPTIONS_KEY, queryFn: ({ signal }) => getPaymentOptions(signal) })
   const { data: account, isError } = useQuery({ queryKey: supplierAccountKey(supplierId), queryFn: ({ signal }) => getSupplierAccount(supplierId, signal) })
-  const [date, setDate] = useState(todayIst())
-  const [amount, setAmount] = useState('')
-  const [modeId, setModeId] = useState('')
-  const [bankId, setBankId] = useState('')
-  const [reference, setReference] = useState('')
-  const [split, setSplit] = useState<Record<number, string>>({})
+  const [date, setDate] = useState(kept?.paymentDate ?? todayIst())
+  const [amount, setAmount] = useState(kept ? String(kept.amount) : '')
+  const [modeId, setModeId] = useState(kept ? String(kept.paymentModeId) : '')
+  const [bankId, setBankId] = useState(kept?.bankAccountId ? String(kept.bankAccountId) : '')
+  const [reference, setReference] = useState(kept?.reference ?? '')
+  const [split, setSplit] = useState<Record<number, string>>(() => Object.fromEntries((kept?.allocations ?? []).map((a) => [a.billId, String(a.amount)])))
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [busy, setBusy] = useState(false)
 
   const bills = [...(account?.openBills ?? [])].sort((a, b) => Number(b.id === billId) - Number(a.id === billId))
   const needsBank = modeId !== '' && !options?.cashModeIds.includes(Number(modeId))
@@ -54,22 +69,13 @@ export function PaySupplierDialog({ supplierId, billId, onClose }: { supplierId:
     if (value > 0 && left !== 0) next.amount = `Set the whole amount against bills (${formatINR(Math.abs(left))} ${left > 0 ? 'left over' : 'too much'}).`
     setErrors(next)
     if (Object.keys(next).length > 0) return
-    setBusy(true)
-    try {
-      const payment = await paySupplier({
-        supplierId, paymentDate: date, paymentModeId: Number(modeId), reference: reference.trim() || null, bankAccountId: needsBank ? Number(bankId) : null, amount: value,
-        allocations: bills.map((b) => ({ billId: b.id, amount: money(split[b.id] || '0') })).filter((a) => a.amount > 0),
-      })
-      await refreshPayables(queryClient)
-      toast({ tone: 'success', title: `Payment ${payment.number} saved` })
-      onClose()
-    } catch (err) {
-      const problem = saveProblem(err, 'payment')
-      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
-    } finally {
-      setBusy(false)
-    }
+    await safe.save({
+      supplierId, paymentDate: date, paymentModeId: Number(modeId), reference: reference.trim() || null, bankAccountId: needsBank ? Number(bankId) : null, amount: value,
+      allocations: bills.map((b) => ({ billId: b.id, amount: money(split[b.id] || '0') })).filter((a) => a.amount > 0),
+    })
   }
+
+  if (safe.asking && kept) return <NoAnswerDialog about={`${formatINR(kept.amount)} on ${formatDate(kept.paymentDate)}`} list="supplier payments list" safe={safe} onClose={onClose} />
 
   return (
     <Dialog
@@ -82,7 +88,7 @@ export function PaySupplierDialog({ supplierId, billId, onClose }: { supplierId:
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" loading={busy} disabled={!account || bills.length === 0}>Save payment</Button>
+          <Button type="submit" variant="primary" loading={safe.busy} disabled={!account || bills.length === 0}>Save payment</Button>
         </>
       }
     >

@@ -164,6 +164,79 @@ public class PayablesTests(DatabasesFixture databases)
         Assert.Equal(0, (await accounts.GetFromJsonAsync<PagedResult<ExpenseListItemDto>>(Uri("/api/expenses")))!.Total);
     }
 
+    /// <summary>Task F.45: the answer got lost, so the same payment or expense is sent again: there is one, never two.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task The_same_supplier_payment_or_expense_sent_again_is_recorded_once(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        long head;
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            db.TaxRates.Add(new TaxRate(company.CompanyId, 18m, 1, true));
+            var item = new MasterItem(company.CompanyId, MasterList.ExpenseHead, "Electricity", null, 1);
+            db.MasterItems.Add(item);
+            await db.SaveChangesAsync();
+            head = item.Id;
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, company.Owner);
+        using var accounts = await SignInAsync(api, company.Accounts);
+        using var sales = await SignInAsync(api, company.Salesperson);
+        var cash = (await accounts.GetFromJsonAsync<ReceiptOptionsDto>(Uri("/api/supplier-payments/options")))!.Modes.Single(m => m.Name == "Cash").Id;
+        var supplier = await PostAsync<SupplierDto>(owner, "/api/suppliers", new SaveSupplierRequest("Sri Board Traders", null, null, null, null, null, null, null, null, "33", 30, null, true, null));
+        var one = await PostAsync<SupplierBillDto>(accounts, "/api/supplier-bills", Bill(supplier.Id, "SB-1", Today, null, null, 10m, 100m)); // ₹1,180
+        var two = await PostAsync<SupplierBillDto>(accounts, "/api/supplier-bills", Bill(supplier.Id, "SB-2", Today, null, null, 10m, 100m));
+
+        // A part payment, five times at once and once more; then the full balance, repeated when nothing is owed.
+        const string payments = "/api/supplier-payments";
+        var part = Pay(supplier.Id, cash, 200m, (one.Id, 200m)) with { ClientKey = Guid.NewGuid() };
+        var first = await OnceAsync<SupplierPaymentDto>(payments, part, p => p.Id);
+        Assert.Equal(980m, (await BillAsync(accounts, one.Id)).Balance);
+        Assert.Contains(first.Number, await RefusedAsync(payments, part with { Allocations = [new(two.Id, 200m)] }), StringComparison.Ordinal);
+        Assert.Contains(first.Number, await RefusedAsync(payments, part with { Amount = 300m, Allocations = [new(one.Id, 300m)] }), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Forbidden, (await sales.PostAsJsonAsync(Uri(payments), part)).StatusCode);
+        Assert.NotEqual(first.Id, (await PostAsync<SupplierPaymentDto>(owner, payments, part)).Id); // another person's key
+        Assert.NotEqual(first.Id, (await PostAsync<SupplierPaymentDto>(accounts, payments, part with { ClientKey = Guid.NewGuid() })).Id);
+        var rest = Pay(supplier.Id, cash, 1760m, (one.Id, 580m), (two.Id, 1180m)) with { ClientKey = Guid.NewGuid() };
+        var last = await OnceAsync<SupplierPaymentDto>(payments, rest, p => p.Id);
+        await PostAsync<SupplierPaymentDto>(owner, $"{payments}/{last.Id}/cancel", new CancelSupplierPaymentRequest("Wrong", last.Version));
+        Assert.Contains("cancelled", await RefusedAsync(payments, rest), StringComparison.Ordinal);
+
+        const string expenses = "/api/expenses";
+        var bill = new SaveExpenseRequest(Today, head, 5900m, 900m, cash, "TNEB", "October bill", null, Guid.NewGuid());
+        var expense = await OnceAsync<ExpenseDto>(expenses, bill, e => e.Id);
+        Assert.Equal(1, await CountAsync());
+        Assert.Contains("5,900.00", await RefusedAsync(expenses, bill with { Amount = 6000m }), StringComparison.Ordinal);
+        await RefusedAsync(expenses, bill with { PaidTo = "Someone else" });
+        await PostAsync<ExpenseDto>(owner, expenses, bill);
+        await PostAsync<ExpenseDto>(accounts, expenses, bill with { ClientKey = Guid.NewGuid() });
+        Assert.Equal(3, await CountAsync());
+
+        // Deleted since: the repeat does not bring it back.
+        (await accounts.DeleteAsync(Uri($"{expenses}/{expense.Id}"))).EnsureSuccessStatusCode();
+        Assert.Contains("deleted", await RefusedAsync(expenses, bill), StringComparison.Ordinal);
+        Assert.Equal(2, await CountAsync());
+
+        async Task<int> CountAsync() => (await accounts.GetFromJsonAsync<PagedResult<ExpenseListItemDto>>(Uri(expenses)))!.Total;
+
+        async Task<T> OnceAsync<T>(string path, object request, Func<T, long> id)
+        {
+            var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => PostAsync<T>(accounts, path, request)));
+            Assert.Single(answers.Append(await PostAsync<T>(accounts, path, request)).Select(id).Distinct());
+            return answers[0];
+        }
+
+        async Task<string> RefusedAsync(string path, object request)
+        {
+            using var response = await accounts.PostAsync(Uri(path), JsonContent.Create(request, request.GetType()));
+            var body = await response.Content.ReadAsStringAsync();
+            Assert.True(response.StatusCode == HttpStatusCode.UnprocessableEntity, body);
+            return body;
+        }
+    }
+
     private static SaveSupplierBillRequest Bill(long supplierId, string no, DateOnly date, DateOnly? due, long? grnId, decimal qty, decimal rate) =>
         new(supplierId, no, date, due, grnId, null, [new SaveSupplierBillLineRequest("MDF board 18 mm", "4421", qty, rate, 18m)], null);
 

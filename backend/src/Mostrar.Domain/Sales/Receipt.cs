@@ -63,6 +63,9 @@ public class Receipt : BranchEntity, IAssignable
 
     public bool CanMarkRefunded => Status == ReceiptStatus.Received && OrderCancelOutcome == ReceiptOutcome.Refund && RefundedOn is null;
 
+    /// <summary>A key the form picks (task F.45), so the same save sent again after a lost answer never makes a second one.</summary>
+    public Guid? ClientKey { get; init; }
+
     private Receipt()
     {
     }

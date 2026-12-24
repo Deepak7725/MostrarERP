@@ -1970,7 +1970,7 @@ A receipt records money received from a customer. This chapter covers the **adva
 1. Open the order and choose **Receive payment**. (Only people with the Create right on **Receipts** see the button. By default that is the Owner and Accounts.)
 2. Enter the **amount** (**Full balance** under the box fills in all that is still owed), the **date** (today or earlier), **Paid by** (Cash, UPI, Bank transfer, Cheque or Card, from Settings → Lists), and the **reference** (UTR or cheque number).
 3. For every mode except Cash, choose the **bank account** the money went to. The bank accounts come from Settings → Company. If there is only one, it is already chosen.
-4. Choose **Save receipt**. It gets the next number (RC/0001…).
+4. Choose **Save receipt**. It gets the next number (RC/0001…). If the internet drops while you save, see *No answer from the server* in chapter 28.
 
 ![Receive payment](images/receipts-3-receive.jpg)
 
@@ -2368,6 +2368,8 @@ Click **Raise invoice** and confirm. Then:
 - the status becomes **Raised**, or **Part paid** when the advance covers part of it, or **Paid** when the advance covers all of it;
 - a raised invoice **can no longer be changed**.
 
+**The details of that day stay on the invoice.** From the moment you raise it, the invoice keeps your company's name, address and GSTIN and the customer's name, address, GSTIN and ship-to address as they were. If the customer moves or changes name later, the page, the PDF and the GST reports of this invoice do not change. A credit note keeps the customer's details of its invoice. Four things still follow today's settings on a reprint: the logo, the signature, the bank account and the UPI QR code. The **lists and the search** show the customer's name of today. Invoices raised before this update keep following today's details.
+
 Raise is refused while **your company has no GSTIN** (message: *Add the company GSTIN in Settings → Company first*; a branch GSTIN also counts), while a line has no HSN/SAC code, or when another invoice of the same order was raised meanwhile and the quantity is no longer left.
 
 ![A raised invoice with the advance taken off](images/invoices-4-raised.jpg)
@@ -2412,6 +2414,18 @@ Click **Receive payment** on the invoice, on the customer page (**Money** card),
 4. Click **Save receipt**. It gets the next receipt number (RC/…). Each invoice becomes **Part paid** or **Paid**.
 
 ![Receive payment: the amount fills the oldest invoice first](images/collections-2-receive.jpg)
+
+### No answer from the server
+
+If the internet drops while you save, the app cannot know whether the money was recorded. After 30 seconds at most this box opens:
+
+![No answer from the server](images/collections-6-no-answer.jpg)
+
+- **Try again** sends the same payment once more. If the first try was already saved, you get that same receipt: **it is never recorded twice**.
+- **Change details** goes back to the form. If the first try was saved after all, the app does not record a second one: it tells you the number, for example *Already saved as receipt RC/0012*. Look at that receipt first. Save once more only if this really is another payment.
+- You can close the box or the page. The payment is remembered on this device, and the box comes back when you open the same form again.
+
+It works the same for **credit notes**, **supplier payments** and **new expenses**. Do not type the payment again on another device or from another page before you have looked in the list: the app cannot know that it is the same money.
 
 The **Receipts** list (chapter 20) shows these payments too: instead of an order they show the invoices they paid, and how much **credit is left** on them.
 
@@ -2521,7 +2535,7 @@ Click **Pay supplier** on a bill, on a **Payables** row, or on the **Supplier pa
 1. Type the **Amount**, the **Date**, **Paid by** and, except for Cash, the **Bank account**. The **Reference** is the UTR or cheque number.
 2. The supplier's **open bills** are listed, **oldest due first** (from a bill's page, that bill first). The amount fills them oldest first. Change any **Pay now** amount if you are paying a particular bill.
 3. A bill never takes more than its balance, and the whole amount must be set against bills: the box shows **Left to set against bills** and **Save payment** refuses to save until it is 0 (the Amount box shows "Set the whole amount against bills"). (There is no supplier advance or credit in this version.)
-4. Click **Save payment**. It gets the next number (SP/…). Each bill becomes **Part paid** or **Paid**.
+4. Click **Save payment**. It gets the next number (SP/…). Each bill becomes **Part paid** or **Paid**. If the internet drops, press **Try again**: the payment is not recorded twice (chapter 28, *No answer from the server*).
 
 ![Pay supplier: the amount fills the oldest bill first](images/payables-2-pay.jpg)
 
@@ -2539,7 +2553,7 @@ Click **Pay supplier** on a bill, on a **Payables** row, or on the **Supplier pa
 
 1. Click **Add expense**. Pick the **Head** (the list is in **Settings → Lists → Expense heads**; it starts empty, so add your heads there first).
 2. Type the **Amount** (the total paid, GST included), and the **GST included** if you know it (for the accountant). Choose how it was paid, who it was **paid to** and a note.
-3. Click **Save**. Put a photo of the bill in the **Files** tab of the expense.
+3. Click **Save expense**. Put a photo of the bill in the **Files** tab of the expense. If the internet drops, press **Try again**: the expense is not recorded twice.
 
 The list has filters for head and **Export**; the expense page has **Edit** and **Delete** (hidden, never erased). An expense head used on an expense cannot be deleted from Settings → Lists.
 
@@ -2737,7 +2751,7 @@ Reports turn what is already in the ERP into tables you can read, download as Ex
 | | Material consumption per order | Material issued to each order's job cards, net of returns |
 | | Purchase register | Purchase orders placed in the dates (needs See cost) |
 | | Supplier-wise purchases | The same, added up per supplier (needs See cost) |
-| Finance | Sales register | Raised invoices and credit notes (in minus) with B2B/B2C, GSTIN and the GST split, for GSTR-1 |
+| Finance | Sales register | Raised invoices and credit notes (in minus) with B2B/B2C, GSTIN and the GST split, for GSTR-1. Name and GSTIN are those of the day the invoice was raised |
 | | GST summary: B2B and B2C | The register added up by type |
 | | GST summary: HSN | Sales by HSN/SAC and GST rate, credit notes taken off |
 | | Outstanding and ageing | Same figures as the Outstanding screen |

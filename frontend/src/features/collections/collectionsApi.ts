@@ -147,7 +147,8 @@ export const receivePayment = (input: {
   bankAccountId: number | null
   amount: number
   allocations: { invoiceId: number; amount: number }[]
-}) => apiFetch<Receipt>('/api/receipts/payments', { body: input })
+  clientKey: string
+}, signal?: AbortSignal) => apiFetch<Receipt>('/api/receipts/payments', { body: input, signal })
 
 export const getCreditNotes = (q: CreditNoteListQuery & { page: number; pageSize: number }, signal?: AbortSignal) =>
   apiFetch<Paged<CreditNoteListItem>>(`/api/credit-notes?${queryString({ ...q })}`, { signal })
@@ -155,8 +156,8 @@ export const exportCreditNotes = (q: CreditNoteListQuery, columns: string[]) =>
   downloadFile(`/api/credit-notes/export?${queryString({ ...q, columns: columns.join(',') })}`)
 export const getCreditNote = (id: number, signal?: AbortSignal) => apiFetch<CreditNote>(`/api/credit-notes/${id}`, { signal })
 export const getCreditable = (invoiceId: number, signal?: AbortSignal) => apiFetch<CreditableLine[]>(`/api/credit-notes/creditable/${invoiceId}`, { signal })
-export const createCreditNote = (input: { invoiceId: number; noteDate: string; reason: string; lines: { invoiceLineId: number; quantity: number }[] }) =>
-  apiFetch<CreditNote>('/api/credit-notes', { body: input })
+export const createCreditNote = (input: { invoiceId: number; noteDate: string; reason: string; lines: { invoiceLineId: number; quantity: number }[]; clientKey: string }, signal?: AbortSignal) =>
+  apiFetch<CreditNote>('/api/credit-notes', { body: input, signal })
 export const cancelCreditNote = (id: number, reason: string, version: number) => apiFetch<CreditNote>(`/api/credit-notes/${id}/cancel`, { body: { reason, version } })
 export const downloadCreditNotePdf = (id: number) => downloadFile(`/api/credit-notes/${id}/pdf`)
 

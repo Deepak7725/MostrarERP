@@ -102,13 +102,38 @@ internal sealed class ExpenseService(
     public async Task<ExpenseDto> CreateAsync(SaveExpenseRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await using var tx = await MoneyLock.BeginForUserAsync(db, currentUser.UserId, cancellationToken).ConfigureAwait(false);
+        if (await SavedBeforeAsync(request, cancellationToken).ConfigureAwait(false) is { } first)
+        {
+            return first;
+        }
+
         await CheckAsync(request, null, cancellationToken).ConfigureAwait(false);
-        var expense = new Expense(currentUser.UserId);
+        var expense = new Expense(currentUser.UserId) { ClientKey = request.ClientKey };
         DomainRules.Apply(() => expense.Update(request.ExpenseDate ?? Today(), request.ExpenseHeadId, request.Amount, request.GstAmount, request.PaymentModeId, request.PaidTo, request.Note));
         CheckNotFuture(expense.ExpenseDate);
         db.Expenses.Add(expense);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(expense.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Task F.45: the same expense sent again because the first answer got lost (see ReceiptService). A deleted one counts too.</summary>
+    private async Task<ExpenseDto?> SavedBeforeAsync(SaveExpenseRequest request, CancellationToken cancellationToken)
+    {
+        if (request.ClientKey is not { } key
+            || await db.Expenses.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking()
+                .FirstOrDefaultAsync(e => e.ClientKey == key && e.CreatedById == currentUser.UserId, cancellationToken).ConfigureAwait(false) is not { } first)
+        {
+            return null;
+        }
+
+        var same = !first.IsDeleted && first.ExpenseDate == (request.ExpenseDate ?? first.ExpenseDate) && first.ExpenseHeadId == request.ExpenseHeadId && first.Amount == request.Amount
+            && first.GstAmount == request.GstAmount && first.PaymentModeId == request.PaymentModeId
+            && first.PaidTo == TextRules.Optional(request.PaidTo, Expense.PaidToMaxLength) && first.Note == TextRules.Optional(request.Note, Expense.NoteMaxLength);
+        return same
+            ? await GetAsync(first.Id, cancellationToken).ConfigureAwait(false)
+            : throw MoneyLock.AlreadySaved("an expense", first.Amount, first.ExpenseDate, first.IsDeleted ? "deleted" : null);
     }
 
     public async Task<ExpenseDto> UpdateAsync(long id, SaveExpenseRequest request, CancellationToken cancellationToken)

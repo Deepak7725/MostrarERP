@@ -56,14 +56,26 @@ public class CreditNote : BranchEntity, IAssignable
 
     public string? CancelReason { get; private set; }
 
+    /// <summary>A key the form picks (task F.45), so the same save sent again after a lost answer never makes a second one.</summary>
+    public Guid? ClientKey { get; init; }
+
+    /// <summary>Task F.45: seller and buyer as printed, kept from the day of the note. Blank = made before F.45: today's details are shown.</summary>
+    public string? SellerBlock { get; private set; }
+
+    public string? BuyerBlock { get; private set; }
+
+    /// <summary>Blank with a <see cref="BuyerBlock"/> = the buyer had no GSTIN (B2C).</summary>
+    public string? BuyerGstin { get; private set; }
+
     private CreditNote()
     {
     }
 
-    public CreditNote(Invoice invoice, DateOnly noteDate, string reason, GstTotals totals)
+    public CreditNote(Invoice invoice, DateOnly noteDate, string reason, GstTotals totals, DocumentParties parties)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         ArgumentNullException.ThrowIfNull(totals);
+        ArgumentNullException.ThrowIfNull(parties);
         if (!invoice.IsLive)
         {
             throw new ArgumentException("A credit note is made only against a raised invoice.", nameof(invoice));
@@ -93,6 +105,9 @@ public class CreditNote : BranchEntity, IAssignable
         Igst = totals.Igst;
         RoundOff = totals.RoundOff;
         GrandTotal = totals.GrandTotal;
+        SellerBlock = parties.Seller;
+        BuyerBlock = parties.Buyer;
+        BuyerGstin = parties.BuyerGstin;
     }
 
     /// <summary>Takes the number and lowers the invoice by as much as fits its balance.</summary>

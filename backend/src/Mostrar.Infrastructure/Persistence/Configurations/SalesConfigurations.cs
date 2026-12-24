@@ -129,6 +129,10 @@ internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.Property(x => x.PlaceOfSupply).HasMaxLength(2).IsRequired();
         builder.Property(x => x.SellerStateCode).HasMaxLength(2).IsRequired();
         builder.Property(x => x.CancelReason).HasMaxLength(Invoice.ReasonMaxLength);
+        builder.Property(x => x.SellerBlock).HasMaxLength(DocumentParties.BlockMaxLength);
+        builder.Property(x => x.BuyerBlock).HasMaxLength(DocumentParties.BlockMaxLength);
+        builder.Property(x => x.BuyerGstin).HasMaxLength(DocumentParties.GstinMaxLength);
+        builder.Property(x => x.ShipToBlock).HasMaxLength(DocumentParties.BlockMaxLength);
         builder.Ignore(x => x.Balance);
 
         builder.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
@@ -192,6 +196,9 @@ internal sealed class CreditNoteConfiguration : IEntityTypeConfiguration<CreditN
         builder.Property(x => x.Number).HasMaxLength(CreditNote.NumberMaxLength).IsRequired();
         builder.Property(x => x.Reason).HasMaxLength(CreditNote.ReasonMaxLength).IsRequired();
         builder.Property(x => x.CancelReason).HasMaxLength(CreditNote.ReasonMaxLength);
+        builder.Property(x => x.SellerBlock).HasMaxLength(DocumentParties.BlockMaxLength);
+        builder.Property(x => x.BuyerBlock).HasMaxLength(DocumentParties.BlockMaxLength);
+        builder.Property(x => x.BuyerGstin).HasMaxLength(DocumentParties.GstinMaxLength);
         builder.Property(x => x.PlaceOfSupply).HasMaxLength(2).IsRequired();
         builder.Property(x => x.SellerStateCode).HasMaxLength(2).IsRequired();
 

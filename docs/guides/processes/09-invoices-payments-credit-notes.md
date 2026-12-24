@@ -37,7 +37,7 @@ If a line has no HSN/SAC code, raising is refused: *"Every line needs an HSN/SAC
 
 ![HSN needed](../images/proc09-3-hsn-needed.jpg)
 
-Raising gives the invoice its number (INV/0001…), takes the order's advance receipts off (oldest first) and sets the **Balance**. A raised invoice can never be edited.
+Raising gives the invoice its number (INV/0001…), takes the order's advance receipts off (oldest first) and sets the **Balance**. A raised invoice can never be edited. It also **keeps the names, addresses and GSTIN of that day**: a later change at the customer or in your company does not change it. So check them before you raise.
 
 ![A raised invoice](../images/proc09-5-raised.jpg)
 
@@ -59,6 +59,10 @@ The invoice shows the HSN summary, CGST/SGST or IGST, amount in words, the advan
 4. Click **Save receipt**. An amount above what the customer owes on all their invoices is refused. Money below that which is not set against an invoice is kept as **customer credit** (the box says so before you save).
 
 ![Receive payment](../images/proc09-7-receive.jpg)
+
+**The internet dropped while saving?** Press **Try again**. The same payment is never recorded twice. If you are not sure, look in **Receipts** first.
+
+![No answer from the server](../images/collections-6-no-answer.jpg)
 
 **Use credit**: on an invoice, use the customer's credit to pay it.
 
@@ -104,5 +108,6 @@ On a phone:
 | Invoicing before checking the place of supply | Check it on the draft: it decides CGST + SGST or IGST |
 | Recording a payment without setting it against the invoice | Type the amount under **Pay now**; otherwise it sits as credit |
 | Cancelling an invoice that has a payment | Make a credit note |
+| Typing a payment again on another phone after a lost connection | Press **Try again** on the first one, or look in **Receipts** first |
 
 More detail: User manual, chapters 27 (Invoices) and 28 (Payments, credit notes and outstanding).

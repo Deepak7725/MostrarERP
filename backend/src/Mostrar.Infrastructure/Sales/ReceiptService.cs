@@ -224,6 +224,12 @@ internal sealed class ReceiptService(
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
         await using var tx = await MoneyLock.BeginAsync(db, db.SalesOrders.Where(o => o.Id == request.OrderId).Select(o => o.CustomerId), cancellationToken).ConfigureAwait(false);
+        if (await SavedBeforeAsync(request.ClientKey, r => r.SalesOrderId == request.OrderId, request.ReceiptDate, request.PaymentModeId, request.Reference,
+            request.BankAccountId, request.Amount, null, cancellationToken).ConfigureAwait(false) is { } first)
+        {
+            return first;
+        }
+
         var order = await db.SalesOrders.WithinScope(me, Permissions.Orders).SingleOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That order was not found.");
         if (order.Status is SalesOrderStatus.Cancelled or SalesOrderStatus.Closed)
@@ -239,7 +245,7 @@ internal sealed class ReceiptService(
                 $"The total received would go above the order total ₹{Money(order.GrandTotal)}. You can receive up to ₹{Money(left)} more.");
         }
 
-        var receipt = DomainRules.Apply(() => new Receipt(order, request.ReceiptDate, request.PaymentModeId, request.Reference, request.BankAccountId, request.Amount));
+        var receipt = DomainRules.Apply(() => new Receipt(order, request.ReceiptDate, request.PaymentModeId, request.Reference, request.BankAccountId, request.Amount) { ClientKey = request.ClientKey });
         db.Receipts.Add(receipt);
         receipt.SetNumber(await numbering.NextAsync(DocumentType.Receipt, order.BranchId, cancellationToken).ConfigureAwait(false));
         activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Receipt {receipt.Number}: ₹{Money(receipt.Amount)} received by {mode}.");
@@ -260,6 +266,12 @@ internal sealed class ReceiptService(
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
         await using var tx = await MoneyLock.BeginAsync(db, db.Customers.Where(c => c.Id == request.CustomerId).Select(c => c.Id), cancellationToken).ConfigureAwait(false);
+        if (await SavedBeforeAsync(request.ClientKey, r => r.SalesOrderId == null && r.CustomerId == request.CustomerId, request.ReceiptDate, request.PaymentModeId, request.Reference,
+            request.BankAccountId, request.Amount, request.Allocations, cancellationToken).ConfigureAwait(false) is { } first)
+        {
+            return first;
+        }
+
         var customer = await db.Customers.AsNoTracking().Where(c => c.Id == request.CustomerId).Select(c => new { c.Id, c.AssignedToId })
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That customer was not found.");
@@ -305,7 +317,7 @@ internal sealed class ReceiptService(
 
         var branchId = wanted.Count > 0 ? invoices[wanted[0].a.InvoiceId].BranchId : user.BranchId;
         var receipt = DomainRules.Apply(() => new Receipt(branchId, customer.Id, customer.AssignedToId, request.ReceiptDate, request.PaymentModeId, request.Reference,
-            request.BankAccountId, request.Amount));
+            request.BankAccountId, request.Amount) { ClientKey = request.ClientKey });
         var names = await InvoiceService.StatusNamesAsync(db, cancellationToken).ConfigureAwait(false);
         db.Receipts.Add(receipt);
         receipt.SetNumber(await numbering.NextAsync(DocumentType.Receipt, branchId, cancellationToken).ConfigureAwait(false));
@@ -328,6 +340,33 @@ internal sealed class ReceiptService(
         await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         return await GetAsync(receipt.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Task F.45: the same save sent again because the first answer got lost returns the first receipt. Asked right after the lock and
+    /// before every other check: the first save may have closed the order or paid the invoice.
+    /// </summary>
+    private async Task<ReceiptDto?> SavedBeforeAsync(Guid? key, Func<Receipt, bool> sameParty, DateOnly date, long modeId, string? reference, long? bankId, decimal amount,
+        IReadOnlyList<PaymentAllocationRequest>? split, CancellationToken cancellationToken)
+    {
+        if (key is null || await db.Receipts.AsNoTracking().FirstOrDefaultAsync(r => r.ClientKey == key && r.CreatedById == user.UserId, cancellationToken).ConfigureAwait(false) is not { } first)
+        {
+            return null;
+        }
+
+        var same = sameParty(first) && first.ReceiptDate == date && first.PaymentModeId == modeId && first.BankAccountId == bankId && first.Amount == amount
+            && first.Reference == TextRules.Optional(reference, Receipt.ReferenceMaxLength);
+        if (same && split is not null)
+        {
+            var saved = await db.InvoicePayments.AsNoTracking().Where(p => p.ReceiptId == first.Id).Select(p => new PaymentAllocationRequest(p.InvoiceId, p.Amount))
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            same = saved.ToHashSet().SetEquals(split.Where(a => a.Amount > 0));
+        }
+
+        var cancelled = first.Status == ReceiptStatus.Cancelled;
+        return same && !cancelled
+            ? await GetAsync(first.Id, cancellationToken).ConfigureAwait(false)
+            : throw MoneyLock.AlreadySaved($"receipt {first.Number}", first.Amount, first.ReceiptDate, cancelled ? "cancelled" : null);
     }
 
     /// <summary>

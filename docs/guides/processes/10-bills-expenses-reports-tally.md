@@ -26,6 +26,7 @@ One goods receipt can have one live bill. The same bill number from the same sup
 1. On the bill (or the supplier) click **Pay supplier**.
 2. Type the **Amount**, **Date**, **Paid by**, **Bank account** and **Reference**, and set it against the bill(s).
 3. Click **Save payment**. More than is owed is refused ("Only ₹30,798.00 is owed.").
+4. Internet dropped while saving? Press **Try again**: the payment is not recorded twice.
 
 ![Pay supplier](../images/proc10-3-pay-supplier.jpg)
 
@@ -39,7 +40,7 @@ For day-to-day spending that is not a supplier bill (transport, electricity, tea
 
 1. **Expenses → New expense**.
 2. **Date**, **Head** (from Settings → Lists; ask the Owner to add one if it is missing), **Amount** (GST included), the **GST included** part if the bill shows it, **Paid by**, **Paid to** and a **Note**.
-3. Click **Save expense**, then add a photo of the bill on the expense page.
+3. Click **Save expense**, then add a photo of the bill on the expense page. **Try again** after a lost connection never records it twice.
 
 ![New expense](../images/proc10-5-expense-form.jpg)
 

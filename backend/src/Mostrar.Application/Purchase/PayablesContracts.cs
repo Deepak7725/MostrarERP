@@ -230,7 +230,8 @@ public sealed record PaySupplierRequest(
     string? Reference,
     long? BankAccountId,
     decimal Amount,
-    IReadOnlyList<BillAllocationRequest> Allocations);
+    IReadOnlyList<BillAllocationRequest> Allocations,
+    Guid? ClientKey = null);
 
 public sealed record CancelSupplierPaymentRequest(string? Reason, int? Version);
 
@@ -376,7 +377,8 @@ public sealed record SaveExpenseRequest(
     long? PaymentModeId,
     string? PaidTo,
     string? Note,
-    int? Version);
+    int? Version,
+    Guid? ClientKey = null);
 
 public sealed record ExpenseOptionsDto(IReadOnlyList<OptionDto> Heads, IReadOnlyList<OptionDto> Modes);
 
