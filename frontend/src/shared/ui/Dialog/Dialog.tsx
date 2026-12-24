@@ -34,6 +34,7 @@ export function Dialog({ open, onOpenChange, trigger, title, description, footer
         <RadixDialog.Overlay className={styles.overlay} />
         <RadixDialog.Content
           className={cx(styles.content, wide && styles.wide)}
+          onInteractOutside={(e) => e.preventDefault()} // a tap beside the box must not throw away what was typed (task F.48)
           onCloseAutoFocus={returnTo && ((e) => {
             e.preventDefault()
             returnTo.current?.focus()

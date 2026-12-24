@@ -340,7 +340,7 @@ internal sealed class JobCardService(
         Concurrency.Expect(db, card, request.Version);
         if (card.Version != request.Version)
         {
-            throw new ConflictException($"Job card {card.Number} has moved on since. Check where it is now."); // before the step, which would say "cannot be started now"
+            throw new ConflictException($"Job card {card.Number} has moved on since. Check where it is now.", ConflictException.Stale); // before the step, which would say "cannot be started now"
         }
 
         var order = await db.SalesOrders.FirstAsync(o => o.Id == card.SalesOrderId, cancellationToken).ConfigureAwait(false);

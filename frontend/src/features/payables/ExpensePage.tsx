@@ -21,7 +21,7 @@ export function ExpensePage() {
   const toast = useToast()
   const canSee = usePermission(SCREENS.expenses, 'view')
   const [deleting, setDeleting] = useState(false)
-  const { data: x, isError } = useQuery({ queryKey: expenseKey(id), queryFn: ({ signal }) => getExpense(id, signal) })
+  const { data: x, isLoadingError: isError } = useQuery({ queryKey: expenseKey(id), queryFn: ({ signal }) => getExpense(id, signal) })
 
   if (isError) return <State kind="error" title="Could not open this expense" description="It may have been deleted, or you may not have access to it." />
   if (!x || !canSee) return <PageSkeleton />

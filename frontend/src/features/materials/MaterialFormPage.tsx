@@ -6,6 +6,7 @@ import { useNavigate, useParams } from 'react-router'
 import {
   Breadcrumbs, Card, CardBody, CardHeader, Checkbox, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, State, useToast,
 } from '../../shared/ui'
+import { useFormBase } from '../../shared/hooks/useFormBase'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import type { ListOption } from '../catalogue/productsApi'
 import { todayIst } from '../crm/leadsApi'
@@ -20,12 +21,13 @@ import styles from '../quotations/Quotations.module.css'
 export function MaterialFormPage() {
   const { id } = useParams()
   const materialId = id ? Number(id) : null
-  const { data: options, isError: optionsFailed } = useQuery({ queryKey: MATERIAL_OPTIONS_KEY, queryFn: ({ signal }) => getMaterialOptions(signal) })
-  const { data: material, isError: failed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: MATERIAL_OPTIONS_KEY, queryFn: ({ signal }) => getMaterialOptions(signal) })
+  const { data: latest, isLoadingError: failed } = useQuery({
     queryKey: materialKey(materialId ?? 0),
     queryFn: ({ signal }) => getMaterial(materialId!, signal),
     enabled: materialId !== null,
   })
+  const material = useFormBase(latest, materialId)
   if (optionsFailed || failed) return <State kind="error" title="Could not load this material" description="It may not exist, or you may not have access to it." />
   if (!options || (materialId !== null && !material)) return <PageSkeleton />
   return <MaterialForm key={material?.version ?? 'new'} material={material ?? null} options={options} />
@@ -61,7 +63,7 @@ function MaterialForm({ material, options }: { material: Material | null; option
       void navigate(`/materials/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'material')
-      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
+      form.setError('root.save', { message }) // not saved: leaving still asks (LeaveGuard)
       for (const [key, text] of Object.entries(fields)) form.setError(key as keyof MaterialValues, { message: text })
       setProblem(message)
     }

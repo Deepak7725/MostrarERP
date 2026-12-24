@@ -70,8 +70,8 @@ export function SiteDesignFormPage() {
     const leadId = Number(search.get('leadId')) || null
     return customerId || leadId ? { customerId, leadId } : null
   })
-  const { data: options, isError: optionsFailed } = useQuery({ queryKey: SITE_DESIGN_OPTIONS_KEY, queryFn: ({ signal }) => getSiteDesignOptions(signal) })
-  const { data: design, isError: designFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: SITE_DESIGN_OPTIONS_KEY, queryFn: ({ signal }) => getSiteDesignOptions(signal) })
+  const { data: design, isLoadingError: designFailed } = useQuery({
     queryKey: siteDesignKey(designId ?? 0),
     queryFn: ({ signal }) => getSiteDesign(designId!, signal),
     enabled: designId !== null,
@@ -80,7 +80,7 @@ export function SiteDesignFormPage() {
   const [madeId, setMadeId] = useState<number | null>(null)
   const [holding, setHolding] = useState(false) // task F.33: unsaved changes this device has no room to keep are only in the editor
   const target = design ? { customerId: design.customerId, leadId: design.leadId } : picked
-  const { data: party, isError: partyFailed } = useQuery({
+  const { data: party, isLoadingError: partyFailed } = useQuery({
     queryKey: ['site-designs', 'party', target?.customerId ?? 0, target?.leadId ?? 0],
     queryFn: async ({ signal }): Promise<Party> => {
       if (target!.customerId) {

@@ -51,7 +51,7 @@ export function GoodsReceiptsPage() {
   const list = useListState('purchase.receipts', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...GOODS_RECEIPTS_KEY, 'list', params],
     queryFn: ({ signal }) => getGoodsReceipts(params, signal),
     placeholderData: keepPreviousData,

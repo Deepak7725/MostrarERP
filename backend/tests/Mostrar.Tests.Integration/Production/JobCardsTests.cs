@@ -208,7 +208,12 @@ public class JobCardsTests(DatabasesFixture databases)
 
         // Both see Cutting and tap Done: Packing starts and is not finished by the second tap.
         card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"{path}/start", new JobCardMoveRequest(edited.Version, null, null));
-        Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsJsonAsync(Uri($"{path}/start"), new JobCardMoveRequest(edited.Version, null, null))).StatusCode); // "moved on", not "cannot be started"
+        using (var movedOn = await owner.PostAsJsonAsync(Uri($"{path}/start"), new JobCardMoveRequest(edited.Version, null, null)))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, movedOn.StatusCode); // "moved on", not "cannot be started"
+            Assert.Contains("\"code\":\"stale\"", await movedOn.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
         var tap = new JobCardMoveRequest(card.Version, null, null);
         await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"{path}/finish-stage", tap);
         Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsJsonAsync(Uri($"{path}/finish-stage"), tap)).StatusCode);

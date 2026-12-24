@@ -38,7 +38,7 @@ function RatesCard() {
   const toast = useToast()
   const [editing, setEditing] = useState<TaxRate | 'new' | null>(null)
   const [deleting, setDeleting] = useState<TaxRate | null>(null)
-  const { data, isPending, isError, refetch } = useQuery({ queryKey: TAX_RATES_KEY, queryFn: ({ signal }) => getTaxRates(signal) })
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({ queryKey: TAX_RATES_KEY, queryFn: ({ signal }) => getTaxRates(signal) })
 
   const columns: Column<TaxRate>[] = [
     {
@@ -155,7 +155,7 @@ function RoundingCard() {
   const canEdit = usePermission(SCREENS.settingsMasters, 'edit')
   const queryClient = useQueryClient()
   const toast = useToast()
-  const { data, isError, refetch } = useQuery({ queryKey: ROUNDING_KEY, queryFn: ({ signal }) => getRounding(signal) })
+  const { data, isLoadingError: isError, refetch } = useQuery({ queryKey: ROUNDING_KEY, queryFn: ({ signal }) => getRounding(signal) })
   const [choice, setChoice] = useState<RoundingRule | null>(null)
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -170,7 +170,7 @@ function RoundingCard() {
       setChoice(null)
       toast({ tone: 'success', title: 'Rounding saved' })
     } catch (err) {
-      setProblem(saveProblem(err, 'setting').message ?? 'Check the choice and try again.')
+      setProblem(saveProblem(err, 'setting').message)
     } finally {
       setSaving(false)
     }
@@ -216,7 +216,7 @@ function HsnCard() {
   const [pageSize, setPageSize] = useState(25)
   const [editing, setEditing] = useState<HsnCode | 'new' | null>(null)
   const [deleting, setDeleting] = useState<HsnCode | null>(null)
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...HSN_KEY, { page, pageSize, search, includeInactive }],
     queryFn: ({ signal }) => getHsnCodes({ page, pageSize, search, includeInactive }, signal),
     placeholderData: keepPreviousData,

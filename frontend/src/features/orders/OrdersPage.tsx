@@ -35,7 +35,7 @@ export function OrdersPage() {
   const list = useListState('sales.orders', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...ORDERS_KEY, 'list', params],
     queryFn: ({ signal }) => getOrders(params, signal),
     placeholderData: keepPreviousData,

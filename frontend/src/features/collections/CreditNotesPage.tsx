@@ -48,7 +48,7 @@ export function CreditNotesPage() {
   const list = useListState('billing.creditNotes', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...CREDIT_NOTES_KEY, 'list', params],
     queryFn: ({ signal }) => getCreditNotes(params, signal),
     placeholderData: keepPreviousData,

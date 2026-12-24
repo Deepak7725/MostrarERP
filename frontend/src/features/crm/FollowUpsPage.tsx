@@ -30,7 +30,7 @@ export function FollowUpsPage() {
   const canDone = usePermission(SCREENS.followUps, 'edit')
   const canOpenLead = usePermission(SCREENS.leads)
   const { data: options } = useQuery({ queryKey: FOLLOW_UP_OPTIONS_KEY, queryFn: ({ signal }) => getFollowUpOptions(signal) })
-  const { data, isError, isPending, refetch } = useQuery({
+  const { data, isLoadingError: isError, isPending, refetch } = useQuery({
     queryKey: [...FOLLOW_UPS_KEY, 'list', person],
     queryFn: ({ signal }) => getFollowUps(person, signal),
   })

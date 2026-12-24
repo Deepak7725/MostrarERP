@@ -21,7 +21,7 @@ export function CustomersPage() {
   const list = useListState('crm.customers', { filters: CUSTOMER_FILTERS, sort: 'businessName' })
   const query = { sort: list.sort, search: list.search, assignedToId: list.filters.assignedToId, showInactive: list.filters.showInactive }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...CUSTOMERS_KEY, 'list', params],
     queryFn: ({ signal }) => getCustomers(params, signal),
     placeholderData: keepPreviousData,

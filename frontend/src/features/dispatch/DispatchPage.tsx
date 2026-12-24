@@ -54,7 +54,7 @@ function ChallanList() {
   const list = useListState('dispatch.challans', { filters: { status: '' }, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...CHALLANS_KEY, 'list', params],
     queryFn: ({ signal }) => getChallans(params, signal),
     placeholderData: keepPreviousData,
@@ -110,7 +110,7 @@ function InstallationList() {
   const list = useListState('dispatch.installations', { filters: { status: 'Planned' }, sort: 'plannedDate' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...INSTALLATIONS_KEY, 'list', params],
     queryFn: ({ signal }) => getInstallations(params, signal),
     placeholderData: keepPreviousData,

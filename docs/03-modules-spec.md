@@ -50,6 +50,8 @@ Field notes: `*` = required. "Lookup" = picked from a Settings list (master). Mo
 
 ---
 
+**Saving, all modules** (task F.48, 24 Dec 2026): a save on a record someone else changed is refused (409, `code: "stale"`) with the reason and "Copy anything you typed, then open the … again"; the screens then read their data again. A refusal without a box on the screen is shown in the form's message. A refusal that names Settings → Company or Settings → Tax links there for people who may change it.
+
 ## 2. Settings
 
 ### Screens and records

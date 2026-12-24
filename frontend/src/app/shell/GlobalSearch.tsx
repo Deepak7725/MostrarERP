@@ -71,7 +71,7 @@ function SearchBody({ onDone }: { onDone: () => void }) {
     return () => clearTimeout(t)
   }, [text])
 
-  const { data, isFetching, isError } = useQuery({
+  const { data, isFetching, isLoadingError: isError } = useQuery({
     queryKey: ['global-search', term],
     queryFn: ({ signal }) => apiFetch<SearchGroup[]>(`/api/search?q=${encodeURIComponent(term)}`, { signal }),
     enabled: term.length >= MIN,

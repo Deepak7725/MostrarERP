@@ -3,11 +3,11 @@ import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Badge, Button, Card, CardBody, CardHeader, Checkbox, DataTable, Dialog, Field, Input, Notice, State, useToast, type Column } from '../../shared/ui'
-import { ApiError } from '../../shared/api/http'
 import { SCREENS, usePermission, usePermissions } from '../auth/permissions'
 import { applyFormat, getNumbering, NUMBERING_KEY, saveNumbering, type NumberSeries } from './numberingApi'
 import { numberingSchema, type NumberingValues } from './schemas'
 import styles from './Settings.module.css'
+import { saveProblem } from './saveProblem'
 
 /**
  * Settings → Numbering (task 0.9, spec §2.5). One row per document type, fixed list. Numbers never restart
@@ -16,7 +16,7 @@ import styles from './Settings.module.css'
 export function NumberingSection() {
   const canEdit = usePermission(SCREENS.settingsNumbering, 'edit')
   const [editing, setEditing] = useState<NumberSeries | null>(null)
-  const { data, isPending, isError, refetch } = useQuery({ queryKey: NUMBERING_KEY, queryFn: ({ signal }) => getNumbering(signal) })
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({ queryKey: NUMBERING_KEY, queryFn: ({ signal }) => getNumbering(signal) })
 
   const columns: Column<NumberSeries>[] = [
     {
@@ -113,14 +113,9 @@ function NumberingDialog({ series, onClose }: { series: NumberSeries; onClose: (
       toast({ tone: 'success', title: `${series.name} numbering saved` })
       onClose()
     } catch (err) {
-      const error = err instanceof ApiError ? err : new ApiError(0, { detail: 'Something went wrong. Try again.' })
-      if (error.fieldErrors.format) form.setError('format', { message: error.fieldErrors.format })
-      else
-        setProblem(
-          error.status === 409
-            ? 'Someone else changed this numbering, or a document was just numbered. Close and open it again.'
-            : error.message,
-        )
+      const { fields, message } = saveProblem(err, 'numbering')
+      if (fields.format) form.setError('format', { message: fields.format })
+      setProblem(message)
     }
   })
 

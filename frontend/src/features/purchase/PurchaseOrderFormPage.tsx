@@ -9,6 +9,7 @@ import {
   Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
 } from '../../shared/ui'
 import { formatINR } from '../../shared/lib/format'
+import { useFormBase } from '../../shared/hooks/useFormBase'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { todayIst } from '../crm/leadsApi'
 import { formField } from '../quotations/quotationSchema'
@@ -25,12 +26,13 @@ import styles from '../quotations/Quotations.module.css'
 export function PurchaseOrderFormPage() {
   const { id } = useParams()
   const poId = id ? Number(id) : null
-  const { data: options, isError: optionsFailed } = useQuery({ queryKey: PURCHASE_ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getPurchaseOrderOptions(signal) })
-  const { data: po, isError: poFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: PURCHASE_ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getPurchaseOrderOptions(signal) })
+  const { data: latest, isLoadingError: poFailed } = useQuery({
     queryKey: purchaseOrderKey(poId ?? 0),
     queryFn: ({ signal }) => getPurchaseOrder(poId!, signal),
     enabled: poId !== null,
   })
+  const po = useFormBase(latest, poId)
   if (optionsFailed || poFailed) return <State kind="error" title="Could not load this purchase order" description="It may not exist, or you may not have access to it." />
   if (!options || (poId !== null && !po)) return <PageSkeleton />
   if (!options.canSeeCost) return <State title="You need the “See cost” right" description="Purchase rates are costs. Ask the Owner to switch “See cost” on for your role." />
@@ -74,15 +76,13 @@ function PurchaseOrderForm({ po, options }: { po: PurchaseOrder | null; options:
       void navigate(`/purchase-orders/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'purchase order')
-      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
+      form.setError('root.save', { message }) // not saved: leaving still asks (LeaveGuard)
       const known = new Set(['supplierId', 'expectedDate', 'terms', 'notes'])
-      const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
         const field = formField(key)
         if (known.has(field) || /^lines\.\d+\./.test(field)) form.setError(field as keyof PurchaseOrderValues, { message: text })
-        else other.push(text)
       }
-      setProblem(message ?? (other.length > 0 ? other.join(' ') : null))
+      setProblem(message)
     }
   }
 

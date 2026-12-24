@@ -24,7 +24,7 @@ export function QuotationsPage() {
   const list = useListState('sales.quotations', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...QUOTATIONS_KEY, 'list', params],
     queryFn: ({ signal }) => getQuotations(params, signal),
     placeholderData: keepPreviousData,
@@ -149,7 +149,7 @@ export function PartyQuotations({ customerId, leadId, open = true }: { customerI
     ...FILTERS, sort: '-number', search: '', customerId: customerId ? String(customerId) : '', leadId: leadId ? String(leadId) : '', page: 1, pageSize: 50,
   }
   const { data: options } = useQuery({ queryKey: QUOTATION_OPTIONS_KEY, queryFn: ({ signal }) => getQuotationOptions(signal) })
-  const { data, isPending, isError } = useQuery({ queryKey: [...QUOTATIONS_KEY, 'list', params], queryFn: ({ signal }) => getQuotations(params, signal) })
+  const { data, isPending, isLoadingError: isError } = useQuery({ queryKey: [...QUOTATIONS_KEY, 'list', params], queryFn: ({ signal }) => getQuotations(params, signal) })
   const target = customerId ? `customerId=${customerId}` : `leadId=${leadId}`
   const columns: Column<QuotationListItem>[] = [
     {

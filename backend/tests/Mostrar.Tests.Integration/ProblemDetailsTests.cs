@@ -26,6 +26,12 @@ public sealed class ThrowingController : ControllerBase
     [HttpGet("rule")]
     public IActionResult RuleError() => throw new BusinessRuleException("A sent invoice cannot be deleted. Cancel it instead.");
 
+    [HttpGet("stale")]
+    public IActionResult Stale() => throw new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException("secret internal detail");
+
+    [HttpGet("clash")]
+    public IActionResult Clash() => throw new ConflictException("This order already has an installation.");
+
     [HttpGet("crash")]
     public IActionResult Crash() => throw new InvalidOperationException("secret internal detail");
 }
@@ -55,6 +61,20 @@ public class ProblemDetailsTests(ErrorTestApiFactory factory) : IClassFixture<Er
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(detail, problem.GetProperty("detail").GetString());
         Assert.False(string.IsNullOrEmpty(problem.GetProperty("traceId").GetString()));
+    }
+
+    [Theory]
+    [InlineData("stale", "This record was changed by someone else after you opened it.", "stale")]
+    [InlineData("clash", "This order already has an installation.", null)]
+    public async Task Only_a_changed_record_is_marked_stale(string path, string detail, string? code)
+    {
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync(new Uri($"/test-errors/{path}", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(detail, problem.GetProperty("detail").GetString());
+        Assert.Equal(code, problem.TryGetProperty("code", out var c) ? c.GetString() : null);
     }
 
     [Fact]

@@ -70,7 +70,7 @@ export function ReportsPage() {
   return (
     <>
       <PageHeader title="Reports" description="Pick a report, choose the dates, then read it, download it as Excel or print it." />
-      {list.isError ? (
+      {list.isLoadingError ? (
         <State kind="error" title="Could not load the reports" action={<Button onClick={() => void list.refetch()}>Try again</Button>} />
       ) : (
         <Card>
@@ -114,7 +114,7 @@ export function ReportsPage() {
             </Toolbar>
             {!info ? (
               <State title={none ? 'No reports for you' : 'Choose a report'} description={none ? 'Ask your Owner for access.' : 'Reports are grouped by area in the list above.'} />
-            ) : result.isError ? (
+            ) : result.isLoadingError ? (
               <State kind="error" title="Could not run this report" action={<Button onClick={() => void result.refetch()}>Try again</Button>} />
             ) : (
               <>

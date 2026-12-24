@@ -27,7 +27,7 @@ export function SuppliersPage() {
   const list = useListState('purchase.suppliers', { filters: FILTERS, sort: 'name' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...SUPPLIERS_KEY, 'list', params],
     queryFn: ({ signal }) => getSuppliers(params, signal),
     placeholderData: keepPreviousData,

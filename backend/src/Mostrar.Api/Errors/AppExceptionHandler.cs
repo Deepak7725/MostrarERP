@@ -31,11 +31,12 @@ public sealed class AppExceptionHandler(IProblemDetailsService problemDetails, I
             },
             NotFoundException e => Problem(StatusCodes.Status404NotFound, "Not found", e.Message),
             ForbiddenException e => Problem(StatusCodes.Status403Forbidden, "Not allowed", e.Message),
-            ConflictException e => Problem(StatusCodes.Status409Conflict, "Conflict", e.Message),
+            ConflictException e => Problem(StatusCodes.Status409Conflict, "Conflict", e.Message, e.Code),
             DbUpdateConcurrencyException => Problem(
                 StatusCodes.Status409Conflict,
                 "Changed by someone else",
-                "This record was changed by someone else after you opened it. Reload it and try again."),
+                "This record was changed by someone else after you opened it.",
+                ConflictException.Stale),
             BusinessRuleException e => Problem(StatusCodes.Status422UnprocessableEntity, "Not allowed", e.Message),
             _ => null,
         };
@@ -71,5 +72,14 @@ public sealed class AppExceptionHandler(IProblemDetailsService problemDetails, I
         }).ConfigureAwait(false);
     }
 
-    private static ProblemDetails Problem(int status, string title, string detail) => new() { Status = status, Title = title, Detail = detail };
+    private static ProblemDetails Problem(int status, string title, string detail, string? code = null)
+    {
+        var problem = new ProblemDetails { Status = status, Title = title, Detail = detail };
+        if (code is not null)
+        {
+            problem.Extensions["code"] = code;
+        }
+
+        return problem;
+    }
 }

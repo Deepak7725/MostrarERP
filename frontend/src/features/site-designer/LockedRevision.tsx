@@ -43,7 +43,7 @@ export function LockedRevision({ design }: { design: ShopDesign }) {
       void queryClient.invalidateQueries({ queryKey: SITE_DESIGNS_KEY })
       void navigate(`/site-designs/${id}/edit`)
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'shop design').message ?? 'Could not do that. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'shop design').message })
     } finally {
       setBusy(false)
     }

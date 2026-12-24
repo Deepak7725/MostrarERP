@@ -97,6 +97,21 @@
   }
 }
 
+/* Finger-sized buttons are taller (task F.48): the picture keeps the height it had. */
+@media (max-width: 640px) and (pointer: coarse) {
+  .workspace {
+    --ws-share: 37dvh;
+  }
+
+  .previewOnly {
+    --ws-preview: max(220px, calc(100dvh - var(--topbar-height) - 15.25rem));
+  }
+
+  .workspace:not(.previewOnly):has([data-under-picture]) {
+    --ws-preview: calc(max(220px, var(--ws-share)) + 7.5rem);
+  }
+}
+
 /* A full-screen view inside the sticky preview: the preview's layer must rise above the top bar, or the bar hides the
    view's "Exit full screen" button (phones and tablets, 16 Dec 2026). */
 .preview:has([data-full]) {

@@ -9,7 +9,8 @@ import { NoAnswerDialog } from '../receipts/NoAnswerDialog'
 import { bankChoice, fullBalance } from '../receipts/receiptRules'
 import { getReceiptOptions, RECEIPT_OPTIONS_KEY } from '../receipts/receiptsApi'
 import { onceText, useSafeSave } from '../receipts/useSafeSave'
-import { saveProblem } from '../settings/saveProblem'
+import { rowErrors, saveProblem } from '../settings/saveProblem'
+import { SettingsText } from '../settings/SettingsText'
 import styles from '../quotations/Quotations.module.css'
 import {
   accountKey, cancelCreditNote, createCreditNote, CREDIT_NOTES_KEY, getAccount, getCreditable, receivePayment, refreshMoney, splitOldestFirst, type CreditNote,
@@ -32,14 +33,14 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
       toast({ tone: 'success', title: `Receipt ${receipt.number} saved`, description: onceText(again, receipt.credit > 0 && `${formatINR(receipt.credit)} kept as customer credit.`) })
       onClose()
     },
-    onProblem: (err) => {
+    onProblem: (err, sent) => {
       const problem = saveProblem(err, 'receipt')
-      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+      setErrors({ ...rowErrors(problem.fields, 'allocations', sent.allocations.map((a) => a.invoiceId)), form: problem.message })
     },
   })
   const kept = safe.kept
-  const { data: options } = useQuery({ queryKey: RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getReceiptOptions(signal) })
-  const { data: account, isError } = useQuery({ queryKey: accountKey(customerId), queryFn: ({ signal }) => getAccount(customerId, signal) })
+  const { data: options } = useQuery({ queryKey: RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getReceiptOptions(signal), refetchOnWindowFocus: true }) // a bank account may just have been added in another tab
+  const { data: account, isLoadingError: isError } = useQuery({ queryKey: accountKey(customerId), queryFn: ({ signal }) => getAccount(customerId, signal) })
   const [date, setDate] = useState(kept?.receiptDate ?? todayIst())
   const [amount, setAmount] = useState(kept ? String(kept.amount) : '')
   const [modeId, setModeId] = useState(kept ? String(kept.paymentModeId) : '')
@@ -61,6 +62,13 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
     setSplit(Object.fromEntries(Object.entries(filled).map(([k, v]) => [k, v > 0 ? String(v) : ''])))
   }
 
+  // An amount typed while the invoices were still loading is set against them once they are here.
+  const [ready, setReady] = useState(!!account || !!kept)
+  if (account && !ready) {
+    setReady(true)
+    if (amount) changeAmount(amount)
+  }
+
   const save = async () => {
     const next: Record<string, string> = {}
     const value = money(amount)
@@ -68,10 +76,10 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
     else if (account && value > account.owed) next.amount = account.owed > 0 ? `${account.customerName} owes ${formatINR(account.owed)}. Receive up to that amount.` : 'Nothing is owed, so there is nothing to receive.'
     if (!modeId) next.paymentModeId = 'Choose how it was paid.'
     if (needsBank && !bank) next.bankAccountId = 'Choose the bank account the money went to.'
-    invoices.forEach((inv, i) => {
+    invoices.forEach((inv) => {
       const part = money(split[inv.id] || '0')
-      if (!(part >= 0)) next[`allocations[${i}].amount`] = 'Enter 0 or more.'
-      else if (part > inv.balance) next[`allocations[${i}].amount`] = `Only ${formatINR(inv.balance)} is owed.`
+      if (!(part >= 0)) next[`allocations[${inv.id}]`] = 'Enter 0 or more.'
+      else if (part > inv.balance) next[`allocations[${inv.id}]`] = `Only ${formatINR(inv.balance)} is owed.`
     })
     if (allocated > value) next.amount = `The amount must cover what is set against the invoices (${formatINR(allocated)}).`
     setErrors(next)
@@ -104,7 +112,6 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
       ) : (
         <div className={styles.stack}>
           {errors.form && <Notice tone="bad">{errors.form}</Notice>}
-          {errors.allocations && <Notice tone="bad">{errors.allocations}</Notice>}
           <div className={styles.formGrid}>
             <Field label="Amount (₹)" required error={errors.amount}>
               <Input type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => changeAmount(e.target.value)} />
@@ -120,7 +127,8 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
               </Select>
             </Field>
             {needsBank && (
-              <Field label="Bank account" required error={errors.bankAccountId}>
+              <Field label="Bank account" required error={errors.bankAccountId}
+                hint={options?.bankAccounts.length === 0 && <SettingsText text="No bank account yet. Add one in Settings → Company." />}>
                 <Select value={bank} onChange={(e) => setBankId(e.target.value)}>
                   <option value="">Choose…</option>
                   {options?.bankAccounts.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -146,7 +154,7 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
                   </tr>
                 </thead>
                 <tbody>
-                  {invoices.map((inv, i) => (
+                  {invoices.map((inv) => (
                     <tr key={inv.id}>
                       <td className={styles.wide}>{inv.number}</td>
                       <td>
@@ -157,7 +165,7 @@ export function ReceivePaymentDialog({ customerId, invoiceId, onClose }: { custo
                       <td className={styles.num}><span className={styles.cellLabel} aria-hidden="true">Balance</span>{formatINR(inv.balance)}</td>
                       <td>
                         <span className={styles.cellLabel} aria-hidden="true">Pay now</span>
-                        <Field label={`Pay now on ${inv.number}`} hideLabel error={errors[`allocations[${i}].amount`]}>
+                        <Field label={`Pay now on ${inv.number}`} hideLabel error={errors[`allocations[${inv.id}]`]}>
                           <Input type="number" inputMode="decimal" min="0" step="0.01" value={split[inv.id] ?? ''}
                             onChange={(e) => setSplit({ ...split, [inv.id]: e.target.value })} />
                         </Field>
@@ -196,7 +204,7 @@ export function UseCreditDialog({ inv, onClose }: { inv: Invoice; onClose: () =>
       onClose()
     } catch (err) {
       const problem = saveProblem(err, 'invoice')
-      setError(problem.fields.amount ?? problem.message ?? 'Could not use the credit. Try again.')
+      setError(problem.fields.amount ?? problem.message)
     } finally {
       setBusy(false)
     }
@@ -225,13 +233,13 @@ export function CreditNoteDialog({ inv, onClose, onDone }: { inv: Invoice; onClo
       toast({ tone: 'success', title: `Credit note ${note.number} made`, description: onceText(again, credit > 0 && `${formatINR(credit)} kept as customer credit.`) })
       onDone(note)
     },
-    onProblem: (err) => {
+    onProblem: (err, sent) => {
       const problem = saveProblem(err, 'credit note')
-      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+      setErrors({ ...rowErrors(problem.fields, 'lines', sent.lines.map((l) => l.invoiceLineId)), form: problem.message })
     },
   })
   const kept = safe.kept
-  const { data: lines, isError } = useQuery({ queryKey: [...CREDIT_NOTES_KEY, 'creditable', inv.id], queryFn: ({ signal }) => getCreditable(inv.id, signal) })
+  const { data: lines, isLoadingError: isError } = useQuery({ queryKey: [...CREDIT_NOTES_KEY, 'creditable', inv.id], queryFn: ({ signal }) => getCreditable(inv.id, signal) })
   const [date, setDate] = useState(kept?.noteDate ?? todayIst())
   const [reason, setReason] = useState(kept?.reason ?? '')
   const [qty, setQty] = useState<Record<number, string>>(() => Object.fromEntries((kept?.lines ?? []).map((l) => [l.invoiceLineId, String(l.quantity)])))
@@ -240,10 +248,10 @@ export function CreditNoteDialog({ inv, onClose, onDone }: { inv: Invoice; onClo
   const save = async () => {
     const next: Record<string, string> = {}
     if (!reason.trim()) next.reason = 'Say why the amount is credited back.'
-    const chosen = (lines ?? []).map((l, i) => ({ l, i, q: Number(qty[l.invoiceLineId] || 0) }))
-    chosen.forEach(({ l, i, q }) => {
-      if (!(q >= 0) || Math.round(q * 1000) !== q * 1000) next[`lines[${i}].quantity`] = 'Enter 0 or more (up to 3 decimals).'
-      else if (q > l.left) next[`lines[${i}].quantity`] = `Only ${l.left} is left to credit back.`
+    const chosen = (lines ?? []).map((l) => ({ l, q: Number(qty[l.invoiceLineId] || 0) }))
+    chosen.forEach(({ l, q }) => {
+      if (!(q >= 0) || Math.round(q * 1000) !== q * 1000) next[`lines[${l.invoiceLineId}]`] = 'Enter 0 or more (up to 3 decimals).'
+      else if (q > l.left) next[`lines[${l.invoiceLineId}]`] = `Only ${l.left} is left to credit back.`
     })
     if (!chosen.some((c) => c.q > 0)) next.form = 'Credit back at least one line (quantity above 0).'
     setErrors(next)
@@ -264,7 +272,6 @@ export function CreditNoteDialog({ inv, onClose, onDone }: { inv: Invoice; onClo
       ) : (
         <div className={styles.stack}>
           {errors.form && <Notice tone="bad">{errors.form}</Notice>}
-          {errors.lines && <Notice tone="bad">{errors.lines}</Notice>}
           <div className={styles.formGrid}>
             <Field label="Date" required error={errors.noteDate}>
               <Input type="date" min={inv.invoiceDate} max={todayIst()} value={date} onChange={(e) => setDate(e.target.value)} />
@@ -284,7 +291,7 @@ export function CreditNoteDialog({ inv, onClose, onDone }: { inv: Invoice; onClo
                 </tr>
               </thead>
               <tbody>
-                {(lines ?? []).map((l, i) => (
+                {(lines ?? []).map((l) => (
                   <tr key={l.invoiceLineId}>
                     <td className={styles.wide}>
                       <span className={styles.itemText}>
@@ -295,7 +302,7 @@ export function CreditNoteDialog({ inv, onClose, onDone }: { inv: Invoice; onClo
                     <td className={styles.num}><span className={styles.cellLabel} aria-hidden="true">Rate</span>{formatINR(l.rate)}</td>
                     <td>
                       <span className={styles.cellLabel} aria-hidden="true">Credit back</span>
-                      <Field label={`Credit back on ${l.description}`} hideLabel error={errors[`lines[${i}].quantity`]}>
+                      <Field label={`Credit back on ${l.description}`} hideLabel error={errors[`lines[${l.invoiceLineId}]`]}>
                         <Input className={styles.narrow} inputMode="decimal" disabled={l.left <= 0} placeholder="0" value={qty[l.invoiceLineId] ?? ''}
                           onChange={(e) => setQty({ ...qty, [l.invoiceLineId]: e.target.value })} />
                       </Field>
@@ -328,7 +335,7 @@ export function CancelCreditNoteDialog({ note, onClose }: { note: CreditNote; on
       onClose()
     } catch (err) {
       const problem = saveProblem(err, 'credit note')
-      setError(problem.fields.reason ?? problem.message ?? 'Could not cancel. Try again.')
+      setError(problem.fields.reason ?? problem.message)
     } finally {
       setBusy(false)
     }

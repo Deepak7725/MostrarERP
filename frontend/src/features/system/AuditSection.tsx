@@ -42,7 +42,7 @@ export function AuditSection({ base = '/api/system/audit', canExport = true }: {
   const [openId, setOpenId] = useState<number | null>(null)
 
   const options = useQuery({ queryKey: [...AUDIT_KEY, base, 'options'], queryFn: ({ signal }) => getAuditOptions(base, signal), staleTime: 60_000 })
-  const { data, isPending, isError, error, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, error, refetch } = useQuery({
     queryKey: [...AUDIT_KEY, base, { page, pageSize, sort, filters }],
     queryFn: ({ signal }) => getAudit(base, { page, pageSize, sort, filters }, signal),
     placeholderData: keepPreviousData,
@@ -169,7 +169,7 @@ export function AuditSection({ base = '/api/system/audit', canExport = true }: {
 }
 
 function AuditDialog({ base, id, onClose, onRecordHistory }: { base: AuditApi; id: number; onClose: () => void; onRecordHistory: (row: AuditRow) => void }) {
-  const { data, isPending, isError, error } = useQuery({ queryKey: [...AUDIT_KEY, base, 'entry', id], queryFn: ({ signal }) => getAuditEntry(base, id, signal) })
+  const { data, isPending, isLoadingError: isError, error } = useQuery({ queryKey: [...AUDIT_KEY, base, 'entry', id], queryFn: ({ signal }) => getAuditEntry(base, id, signal) })
   const row = data?.row
 
   return (

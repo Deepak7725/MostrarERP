@@ -52,7 +52,7 @@ export function ExpensesPage() {
   const { data: options } = useQuery({ queryKey: EXPENSE_OPTIONS_KEY, queryFn: ({ signal }) => getExpenseOptions(signal) })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const request = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...EXPENSES_KEY, 'list', request],
     queryFn: ({ signal }) => getExpenses(request, signal),
     placeholderData: keepPreviousData,

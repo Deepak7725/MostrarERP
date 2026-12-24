@@ -29,7 +29,7 @@ export function GoodsReceiptPage() {
   const canBill = usePermission(SCREENS.supplierBills, 'create')
   const [posting, setPosting] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const { data: grn, isError } = useQuery({ queryKey: goodsReceiptKey(id), queryFn: ({ signal }) => getGoodsReceipt(id, signal) })
+  const { data: grn, isLoadingError: isError } = useQuery({ queryKey: goodsReceiptKey(id), queryFn: ({ signal }) => getGoodsReceipt(id, signal) })
 
   if (isError) return <State kind="error" title="Could not open this goods receipt" description="It may have been deleted, or you may not have access to it." />
   if (!grn || !canSeeLines) return <PageSkeleton />
@@ -180,7 +180,7 @@ function PostDialog({ grn, onClose, onPost }: { grn: GoodsReceipt; onClose: () =
       await onPost()
       onClose()
     } catch (err) {
-      setError(saveProblem(err, 'goods receipt').message ?? 'Could not post. Try again.')
+      setError(saveProblem(err, 'goods receipt').message)
     } finally {
       setBusy(false)
     }

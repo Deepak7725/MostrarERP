@@ -48,7 +48,7 @@ export function DesignLibraryPage() {
   return (
     <>
       <PageHeader title="Design library" description="Colours, themes, unit types, backdrops, 3D props, base types, tray types, extra charges and walk mode used by the Site designer." actions={<LengthUnitSelect />} />
-      {library.isError ? (
+      {library.isLoadingError ? (
         <Card>
           <State kind="error" title="Could not load the design library" action={<Button onClick={() => void library.refetch()}>Try again</Button>} />
         </Card>
@@ -345,7 +345,7 @@ function ThemeDialog({ library, theme, onClose }: { library: DesignLibrary; them
       const { fields, message } = saveProblem(err, 'theme')
       const slotErrors = Object.entries(fields).filter(([k]) => k.startsWith('picks.'))
       if (fields.name) form.setError('name', { message: fields.name })
-      setProblem(message ?? (slotErrors.length > 0 ? `${slotErrors.length === 1 ? 'One colour is' : 'Some colours are'} switched off or not allowed for that part. Choose again.` : null))
+      setProblem(slotErrors.length > 0 ? `${slotErrors.length === 1 ? 'One colour is' : 'Some colours are'} switched off or not allowed for that part. Choose again.` : message)
     }
   })
 

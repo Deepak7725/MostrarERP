@@ -5,6 +5,7 @@ import { formatDate, formatINR } from '../../shared/lib/format'
 import { todayIst } from '../crm/leadsApi'
 import { refreshMoney } from '../collections/collectionsApi'
 import { saveProblem } from '../settings/saveProblem'
+import { SettingsText } from '../settings/SettingsText'
 import styles from '../quotations/Quotations.module.css'
 import { FullBalanceButton } from './FullBalanceButton'
 import { NoAnswerDialog } from './NoAnswerDialog'
@@ -29,11 +30,11 @@ export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { or
     },
     onProblem: (err) => {
       const problem = saveProblem(err, 'receipt')
-      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+      setErrors({ ...problem.fields, form: problem.message })
     },
   })
   const kept = safe.kept
-  const { data: options } = useQuery({ queryKey: RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getReceiptOptions(signal) })
+  const { data: options } = useQuery({ queryKey: RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getReceiptOptions(signal), refetchOnWindowFocus: true }) // a bank account may just have been added in another tab
   const [date, setDate] = useState(kept?.receiptDate ?? todayIst())
   const [amount, setAmount] = useState(kept ? String(kept.amount) : '')
   const [modeId, setModeId] = useState(kept ? String(kept.paymentModeId) : '')
@@ -94,7 +95,8 @@ export function ReceiveDialog({ orderId, orderNumber, maxAmount, onClose }: { or
           </Select>
         </Field>
         {needsBank && (
-          <Field label="Bank account" required error={errors.bankAccountId}>
+          <Field label="Bank account" required error={errors.bankAccountId}
+            hint={options?.bankAccounts.length === 0 && <SettingsText text="No bank account yet. Add one in Settings → Company." />}>
             <Select value={bank} onChange={(e) => setBankId(e.target.value)}>
               <option value="">Choose…</option>
               {options?.bankAccounts.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -175,7 +177,7 @@ export function RefundedDialog({ receipt, onClose }: { receipt: Receipt; onClose
       onClose()
     } catch (err) {
       const problem = saveProblem(err, 'receipt')
-      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+      setErrors({ ...problem.fields, form: problem.message })
     } finally {
       setBusy(false)
     }

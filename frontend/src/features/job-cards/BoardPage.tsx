@@ -5,7 +5,7 @@ import { Badge, Button, Card, CardBody, ChoiceChips, PageHeader, State } from '.
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { formatDate } from '../../shared/lib/format'
 import { BOARD_KEY, getBoard, type BoardCard } from './jobCardsApi'
-import { JobMoves } from './JobMoves'
+import { JobMoves, MoveDialog, type Mode } from './JobMoves'
 import styles from './JobMoves.module.css'
 
 /**
@@ -13,13 +13,14 @@ import styles from './JobMoves.module.css'
  * chips (with counts) pick one column; from 1024 px all columns sit side by side. Each card has one move button.
  */
 export function BoardPage() {
-  const { data, isPending, isError, refetch } = useQuery({ queryKey: BOARD_KEY, queryFn: ({ signal }) => getBoard(signal), refetchInterval: 60_000 })
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({ queryKey: BOARD_KEY, queryFn: ({ signal }) => getBoard(signal), refetchInterval: 60_000 })
   const [picked, setPicked] = useState<string | null>(null)
+  const [asking, setAsking] = useState<{ job: BoardCard; mode: Mode } | null>(null)
 
   const header = <PageHeader title="Production board" description="Every job by stage. Tap the button on a card to move it on." />
   if (isError) return <>{header}<State kind="error" title="Could not load the board" action={<Button variant="secondary" onClick={() => void refetch()}>Try again</Button>} /></>
   if (isPending) return <PageSkeleton />
-  if (data.cards.length === 0) {
+  if (data.cards.length === 0 && !asking) {
     return <>{header}<Card><CardBody><State title="No jobs in production" description="Make a job card from a Confirmed order; it shows here under Not started." /></CardBody></Card></>
   }
 
@@ -44,18 +45,19 @@ export function BoardPage() {
               <h2 className={styles.columnTitle}>{column.name} <span className={styles.count}>{cards.length}</span></h2>
               {cards.length === 0 ? <p className={styles.empty}>No jobs here.</p> : (
                 <ul className={styles.cards}>
-                  {cards.map((card) => <li key={card.id}><JobCard card={card} canMove={data.canMove} canMoveBack={data.canMoveBack} /></li>)}
+                  {cards.map((card) => <li key={card.id}><JobCard card={card} canMove={data.canMove} canMoveBack={data.canMoveBack} onAsk={(mode) => setAsking({ job: card, mode })} /></li>)}
                 </ul>
               )}
             </section>
           )
         })}
       </div>
+      {asking && <MoveDialog job={asking.job} mode={asking.mode} onClose={() => setAsking(null)} />}
     </>
   )
 }
 
-function JobCard({ card, canMove, canMoveBack }: { card: BoardCard; canMove: boolean; canMoveBack: boolean }) {
+function JobCard({ card, canMove, canMoveBack, onAsk }: { card: BoardCard; canMove: boolean; canMoveBack: boolean; onAsk: (mode: Mode) => void }) {
   return (
     <article className={styles.card}>
       <div className={styles.cardHead}>
@@ -65,7 +67,7 @@ function JobCard({ card, canMove, canMoveBack }: { card: BoardCard; canMove: boo
       <p className={styles.line}>{card.customerName} · <Link className={styles.number} to={`/orders/${card.orderId}`}>{card.orderNumber}</Link></p>
       <p className={styles.line}>Target {formatDate(card.targetDate)}</p>
       <JobBadges late={card.late} rework={card.status === 'Rework'} onHold={card.onHold} />
-      <JobMoves job={card} canMove={canMove} canMoveBack={canMoveBack} />
+      <JobMoves job={card} canMove={canMove} canMoveBack={canMoveBack} onAsk={onAsk} />
     </article>
   )
 }

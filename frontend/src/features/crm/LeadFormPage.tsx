@@ -7,6 +7,7 @@ import {
   Breadcrumbs, Button, Card, CardBody, Dialog, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
 } from '../../shared/ui'
 import { INDIAN_STATES } from '../../shared/lib/india'
+import { useFormBase } from '../../shared/hooks/useFormBase'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { saveProblem } from '../settings/saveProblem'
 import { useSession } from '../auth/useSession'
@@ -23,12 +24,13 @@ import styles from './Leads.module.css'
 export function LeadFormPage() {
   const { id } = useParams()
   const leadId = id ? Number(id) : null
-  const { data: options, isError: optionsFailed } = useQuery({ queryKey: LEAD_OPTIONS_KEY, queryFn: ({ signal }) => getLeadOptions(signal) })
-  const { data: lead, isError: leadFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: LEAD_OPTIONS_KEY, queryFn: ({ signal }) => getLeadOptions(signal) })
+  const { data: latest, isLoadingError: leadFailed } = useQuery({
     queryKey: leadKey(leadId ?? 0),
     queryFn: ({ signal }) => getLead(leadId!, signal),
     enabled: leadId !== null,
   })
+  const lead = useFormBase(latest, leadId)
   if (optionsFailed || leadFailed)
     return <State kind="error" title="Could not load this lead" description="It may have been deleted, or you may not have access to it." />
   if (!options || (leadId !== null && !lead)) return <PageSkeleton />
@@ -87,7 +89,7 @@ function LeadForm({ lead, options }: { lead: Lead | null; options: LeadOptions }
       void navigate(`/leads/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'lead')
-      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
+      form.setError('root.save', { message }) // not saved: leaving still asks (LeaveGuard)
       for (const [key, text] of Object.entries(fields)) form.setError(key as keyof LeadValues, { message: text })
       setProblem(message)
     }

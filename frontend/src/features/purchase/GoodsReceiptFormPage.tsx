@@ -8,6 +8,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import {
   Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
 } from '../../shared/ui'
+import { useFormBase } from '../../shared/hooks/useFormBase'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { todayIst } from '../crm/leadsApi'
 import { formField } from '../quotations/quotationSchema'
@@ -25,12 +26,13 @@ export function GoodsReceiptFormPage() {
   const grnId = id ? Number(id) : null
   const [search] = useSearchParams()
   const poParam = search.get('po') ?? ''
-  const { data: options, isError: optionsFailed } = useQuery({ queryKey: GOODS_RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getGoodsReceiptOptions(signal) })
-  const { data: grn, isError: grnFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: GOODS_RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getGoodsReceiptOptions(signal) })
+  const { data: latest, isLoadingError: grnFailed } = useQuery({
     queryKey: goodsReceiptKey(grnId ?? 0),
     queryFn: ({ signal }) => getGoodsReceipt(grnId!, signal),
     enabled: grnId !== null,
   })
+  const grn = useFormBase(latest, grnId)
   // Coming from a purchase order: its open lines start the receipt.
   const order = useQuery({
     queryKey: ['goods-receipts', 'order', Number(poParam)],
@@ -38,7 +40,7 @@ export function GoodsReceiptFormPage() {
     enabled: grnId === null && poParam !== '',
   })
   if (optionsFailed || grnFailed) return <State kind="error" title="Could not load this goods receipt" description="It may not exist, or you may not have access to it." />
-  if (order.isError) return <State title="This purchase order cannot receive goods" description="Goods are received only against an Approved, Sent or Part received order." />
+  if (order.isLoadingError) return <State title="This purchase order cannot receive goods" description="Goods are received only against an Approved, Sent or Part received order." />
   if (!options || (grnId !== null && !grn) || (poParam !== '' && grnId === null && !order.data)) return <PageSkeleton />
   if (!options.canSeeCost) return <State title="You need the “See cost” right" description="Purchase rates are costs. Ask the Owner to switch “See cost” on for your role." />
   if (grn && !grn.canEdit) return <State title="This goods receipt cannot be changed" description="A posted receipt is final. Correct stock with an adjustment." />
@@ -83,15 +85,13 @@ function GoodsReceiptForm({ grn, options, poId, start }: {
       void navigate(`/goods-receipts/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'goods receipt')
-      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
+      form.setError('root.save', { message }) // not saved: leaving still asks (LeaveGuard)
       const known = new Set(['supplierId', 'purchaseOrderId', 'grnDate', 'supplierInvoiceNo', 'supplierInvoiceDate', 'notes'])
-      const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
         const field = formField(key)
         if (known.has(field) || /^lines\.\d+\./.test(field)) form.setError(field as keyof GoodsReceiptValues, { message: text })
-        else other.push(text)
       }
-      setProblem(message ?? (other.length > 0 ? other.join(' ') : null))
+      setProblem(message)
     }
   }
 
@@ -110,7 +110,7 @@ function GoodsReceiptForm({ grn, options, poId, start }: {
       if (o.lines.length === 0) setProblem('Everything on this order has already been received.')
     } catch (err) {
       form.setValue('purchaseOrderId', '')
-      setProblem(saveProblem(err, 'purchase order').message ?? 'Could not load that purchase order.')
+      setProblem(saveProblem(err, 'purchase order').message)
     } finally {
       setLoadingOrder(false)
     }

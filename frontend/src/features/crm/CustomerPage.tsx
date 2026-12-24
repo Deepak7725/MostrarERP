@@ -31,7 +31,7 @@ export function CustomerPage() {
   const canSeeReceipts = usePermission(SCREENS.receipts, 'view')
   const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
   const canSeeMoney = usePermission(SCREENS.outstanding, 'view')
-  const { data: customer, isError } = useQuery({ queryKey: customerKey(id), queryFn: ({ signal }) => getCustomer(id, signal) })
+  const { data: customer, isLoadingError: isError } = useQuery({ queryKey: customerKey(id), queryFn: ({ signal }) => getCustomer(id, signal) })
 
   if (isError) return <State kind="error" title="Could not open this customer" description="It may not exist, or you may not have access to it." />
   if (!customer) return <PageSkeleton />
@@ -138,7 +138,7 @@ export function CustomerPage() {
 
 /** The leads that became (or were linked to) this customer. */
 function LeadsPanel({ customerId }: { customerId: number }) {
-  const { data, isPending, isError } = useQuery({
+  const { data, isPending, isLoadingError: isError } = useQuery({
     queryKey: [...customerKey(customerId), 'leads'],
     queryFn: ({ signal }) => getCustomerLeads(customerId, signal),
   })

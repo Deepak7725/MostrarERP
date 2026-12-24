@@ -46,7 +46,7 @@ export function SharedDesignPage() {
           </Card>
         )}
 
-        {error && (
+        {error && !d && (
           <Card className={styles.card}>
             <State kind="error" title="This link does not open" description={error.message} />
           </Card>

@@ -57,7 +57,7 @@ export function SupplierPaymentsPage() {
   const { data: options } = useQuery({ queryKey: BILL_OPTIONS_KEY, queryFn: ({ signal }) => getBillOptions(signal) })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const request = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...SUPPLIER_PAYMENTS_KEY, 'list', request],
     queryFn: ({ signal }) => getSupplierPayments(request, signal),
     placeholderData: keepPreviousData,

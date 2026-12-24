@@ -133,7 +133,7 @@ Built in `frontend/src/shared/ui/`, one folder per component, styled with **CSS 
 | **Pagination** | Summary ("1–25 of 214"), page buttons, page-size select. |
 | **Page header** | Display-font title, one-line description in `--ink-2`, and actions on the right (wrapping under the title on phones). Breadcrumbs above it on detail pages. |
 | **Tabs** | Text tabs in `--ink-2`; the selected tab gets `--ink` text and a **2px gold underline**. Used on detail pages (for example Order → Lines, Design, Job cards, Receipts, Invoices, Dispatch, Activity). |
-| **Dialog** | Scrim `--scrim`; content on `--surface-raised`, radius 14px, `--shadow-lg`, width min(480px, 100vw − 2rem) (wide variant 720px); header with title, description and a close button; footer actions aligned end; a rise animation. Confirm dialogs for destructive actions use a danger button with a specific verb ("Cancel invoice"). The element marked `data-first` gets the first focus when the safe choice is not the first field. |
+| **Dialog** | Scrim `--scrim`; content on `--surface-raised`, radius 14px, `--shadow-lg`, width min(480px, 100vw − 2rem) (wide variant 720px); header with title, description and a close button; footer actions aligned end; a rise animation. **A tap outside does not close it** (task F.48: it lost typing); Esc, Cancel and × do. A box that edits a record keeps the record as it was when it opened (`useState(live)`), so its Save sends that version. Confirm dialogs for destructive actions use a danger button with a specific verb ("Cancel invoice"). The element marked `data-first` gets the first focus when the safe choice is not the first field. |
 | **More menu** | `MoreMenu`: a secondary button "More" that opens a menu of the rarely used actions of a page (icon + label, 44px rows). Header rule: one primary button (the next step), the other steps as secondary buttons, rare ones in More. The quotation page keeps its full row of buttons (the client likes it). |
 | **Drawer** | Mobile navigation and side panels (for example quick-view a lead). |
 | **Toast** | Bottom-right stack; raised surface, radius 8px, `--shadow-lg`; success and error icons; at most 3 on screen (the oldest leaves first); success and info go after 3 s (counted by the app, also while the window is not focused), errors go after 8 s (changed 18 Dec 2026, task F.8); × closes any sooner. |
@@ -237,6 +237,12 @@ Exact layouts follow Mostrar's samples (build tasks 1.9, 2.3, 4.1).
 - Dates are `17-Nov-2026`; money is `₹1,21,422`; document numbers are in mono (`QT/0118`).
 
 ---
+
+### Touch screens (task F.48)
+Under `@media (pointer: coarse)` `--control-md` and `--control-sm` are both **44px**, a bare `button` is at least 44px high, and every `input`, `select` and `textarea` has **16px** text (an iPad zooms the page in on smaller text). A mouse keeps 40px and 32px. Size a control with these tokens, never with a fixed px height; a control that must stay small to the eye gets a larger `::after` tap area (Table sort button, Toast ×).
+
+### Forms and refreshed data (task F.48)
+A page shows its load error only when it has no data (`isLoadingError`, never `isError`). A form fills itself from `useFormBase(latest, id)`: a newer copy from the server waits while something is typed. A refused save goes through `saveProblem`, which always returns a message.
 
 ## 8. Quality bar (checked on every screen before a task is done)
 1. Uses only tokens and shared components: no raw hex, px font sizes or one-off buttons.

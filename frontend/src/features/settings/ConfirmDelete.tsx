@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Dialog, Notice } from '../../shared/ui'
-import { ApiError } from '../../shared/api/http'
+import { saveProblem } from './saveProblem'
 
 /** "Delete X?" confirm with a danger button (design §4 Dialog). Shows the server's refusal, for example "in use". */
 export function ConfirmDelete({
@@ -27,7 +27,7 @@ export function ConfirmDelete({
       await onConfirm()
       onClose()
     } catch (err) {
-      setProblem(err instanceof ApiError ? err.message : 'Something went wrong. Try again.')
+      setProblem(saveProblem(err, 'record').message)
     } finally {
       setBusy(false)
     }

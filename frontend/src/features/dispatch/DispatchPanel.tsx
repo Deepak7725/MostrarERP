@@ -17,12 +17,12 @@ export function DispatchPanel({ orderId }: { orderId: number }) {
   const navigate = useNavigate()
   const [planning, setPlanning] = useState(false)
   const params = { sort: 'number', search: '', status: '', orderId: String(orderId), page: 1, pageSize: 100 }
-  const { data: options, isError } = useQuery({ queryKey: dispatchOptionsKey(orderId), queryFn: ({ signal }) => getDispatchOptions(orderId, undefined, signal) })
+  const { data: options, isLoadingError: isError } = useQuery({ queryKey: dispatchOptionsKey(orderId), queryFn: ({ signal }) => getDispatchOptions(orderId, undefined, signal) })
   const challans = useQuery({ queryKey: [...CHALLANS_KEY, 'list', params], queryFn: ({ signal }) => getChallans(params, signal) })
   const visits = useQuery({ queryKey: [...INSTALLATIONS_KEY, 'list', { ...params, sort: 'plannedDate', status: 'all' }], queryFn: ({ signal }) => getInstallations({ ...params, sort: 'plannedDate', status: 'all' }, signal) })
   const { data: challanStatuses } = useQuery({ queryKey: [...CHALLANS_KEY, 'statuses'], queryFn: ({ signal }) => getChallanStatuses(signal) })
   const { data: visitStatuses } = useQuery({ queryKey: [...INSTALLATIONS_KEY, 'statuses'], queryFn: ({ signal }) => getInstallationStatuses(signal) })
-  if (isError || challans.isError) return <State kind="error" title="Could not load the dispatch details" />
+  if (isError || challans.isLoadingError) return <State kind="error" title="Could not load the dispatch details" />
 
   const left = options?.jobsLeft ?? 0
   return (
@@ -62,10 +62,11 @@ export function DispatchPanel({ orderId }: { orderId: number }) {
 }
 
 /** Plan an installation (new) or change a planned one: date, who will fit it and notes. */
-export function InstallationDialog({ orderId, installation, onClose }: { orderId: number; installation: Installation | null; onClose: () => void }) {
+export function InstallationDialog({ orderId, installation: live, onClose }: { orderId: number; installation: Installation | null; onClose: () => void }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
+  const [installation] = useState(live) // as it was when the box opened: a newer copy must not lend its version to these values (task F.48)
   const [plannedDate, setPlannedDate] = useState(installation?.plannedDate ?? todayIst())
   const [doneBy, setDoneBy] = useState(installation?.doneBy ?? '')
   const [notes, setNotes] = useState(installation?.notes ?? '')

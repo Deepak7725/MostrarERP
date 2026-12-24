@@ -6,13 +6,13 @@ import {
   Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, Field, Input, Notice, PageHeader, Select, State, useToast, type Column,
 } from '../../shared/ui'
 import { formatINR } from '../../shared/lib/format'
-import { ApiError } from '../../shared/api/http'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { percentSchema } from './productSchema'
 import {
   applyPriceUpdate, getProductOptions, previewPriceUpdate, PRODUCT_OPTIONS_KEY, PRODUCTS_KEY, type PriceChange, type PriceUpdatePreview,
 } from './productsApi'
 import styles from './Catalogue.module.css'
+import { saveProblem } from '../settings/saveProblem'
 
 /**
  * Bulk price update (/products/price-update, task 1.6, spec §4): a % up or down on every size of one category (or all),
@@ -46,7 +46,7 @@ export function PriceUpdatePage() {
       const value = Number(parsed.data)
       setPreview({ result: await previewPriceUpdate(categoryId ? Number(categoryId) : null, value), categoryId, percent: value })
     } catch (err) {
-      setProblem(err instanceof ApiError ? err.message : 'Could not work out the new prices. Try again.')
+      setProblem(saveProblem(err, 'page').message)
     } finally {
       setBusy(null)
     }
@@ -62,7 +62,7 @@ export function PriceUpdatePage() {
       toast({ tone: 'success', title: `Prices changed on ${done.variants} sizes of ${done.products} products` })
       void navigate('/products')
     } catch (err) {
-      setProblem(err instanceof ApiError ? err.message : 'Could not change the prices. Try again.')
+      setProblem(saveProblem(err, 'page').message)
       setBusy(null)
     }
   }

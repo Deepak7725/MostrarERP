@@ -18,7 +18,7 @@ export function ProductPicker({ line, onPick, onClose }: { line: LineValues | nu
   const [categoryId, setCategoryId] = useState('')
   const { data: options } = useQuery({ queryKey: PRODUCT_OPTIONS_KEY, queryFn: ({ signal }) => getProductOptions(signal) })
   const params = { sort: 'name', search, categoryId, modelId: '', showInactive: false, page: 1, pageSize: 24 }
-  const { data: list, isPending, isError } = useQuery({
+  const { data: list, isPending, isLoadingError: isError } = useQuery({
     queryKey: [...PRODUCTS_KEY, 'list', params],
     queryFn: ({ signal }) => getProducts(params, signal),
     placeholderData: keepPreviousData,
@@ -83,7 +83,7 @@ function ProductChoices({ productId, line, finishes, colours, onBack, onPick }: 
   onBack: (() => void) | null
   onPick: (line: LineValues) => void
 }) {
-  const { data: product, isError } = useQuery({ queryKey: productKey(productId), queryFn: ({ signal }) => getProduct(productId, signal) })
+  const { data: product, isLoadingError: isError } = useQuery({ queryKey: productKey(productId), queryFn: ({ signal }) => getProduct(productId, signal) })
   const [variantId, setVariantId] = useState(line?.variantId ? String(line.variantId) : '')
   const [finishId, setFinishId] = useState(line?.finishId ?? '')
   const [colourId, setColourId] = useState(line?.colourId ?? '')

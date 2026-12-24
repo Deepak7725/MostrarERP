@@ -23,7 +23,7 @@ import styles from './Catalogue.module.css'
 export function ProductPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
-  const { data: product, isError } = useQuery({ queryKey: productKey(id), queryFn: ({ signal }) => getProduct(id, signal) })
+  const { data: product, isLoadingError: isError } = useQuery({ queryKey: productKey(id), queryFn: ({ signal }) => getProduct(id, signal) })
   const { data: options } = useQuery({ queryKey: PRODUCT_OPTIONS_KEY, queryFn: ({ signal }) => getProductOptions(signal) })
   const lengthUnit = useLengthUnit()
 

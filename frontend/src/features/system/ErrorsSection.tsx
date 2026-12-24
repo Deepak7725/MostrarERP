@@ -17,7 +17,7 @@ export function ErrorsSection() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [openId, setOpenId] = useState<number | null>(null)
-  const { data, isPending, isError, error, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, error, refetch } = useQuery({
     queryKey: [...ERRORS_KEY, { page, pageSize, search, from, to }],
     queryFn: ({ signal }) => getErrors({ page, pageSize, search, from, to }, signal),
     placeholderData: keepPreviousData,
@@ -99,7 +99,7 @@ export function ErrorsSection() {
 }
 
 function ErrorDialog({ id, onClose }: { id: number; onClose: () => void }) {
-  const { data, isPending, isError, error } = useQuery({ queryKey: [...ERRORS_KEY, 'entry', id], queryFn: ({ signal }) => getError(id, signal) })
+  const { data, isPending, isLoadingError: isError, error } = useQuery({ queryKey: [...ERRORS_KEY, 'entry', id], queryFn: ({ signal }) => getError(id, signal) })
   const row = data?.row
 
   return (

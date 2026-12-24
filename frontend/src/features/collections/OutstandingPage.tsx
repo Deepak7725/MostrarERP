@@ -52,7 +52,7 @@ export function OutstandingPage() {
   const list = useListState('billing.outstanding', { filters: FILTERS, sort: '-total' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...OUTSTANDING_KEY, 'list', params],
     queryFn: ({ signal }) => getOutstanding(params, signal),
     placeholderData: keepPreviousData,
@@ -71,7 +71,7 @@ export function OutstandingPage() {
       }
     } catch (err) {
       tab?.close()
-      toast({ tone: 'error', title: saveProblem(err, 'reminder').message ?? 'Could not make the reminder. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'reminder').message })
     }
   }
 

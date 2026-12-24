@@ -22,7 +22,7 @@ export function ProductPhotos({ productId, mainPhotoId, canEdit }: { productId: 
   const [problems, setProblems] = useState<string[]>([])
   const [removing, setRemoving] = useState<{ id: number; fileName: string } | null>(null)
   const [busy, setBusy] = useState(false)
-  const { data, isPending, isError, error } = useQuery({
+  const { data, isPending, isLoadingError: isError, error } = useQuery({
     queryKey: [...recordKey('product', productId), 'attachments'],
     queryFn: ({ signal }) => getAttachments('product', productId, signal),
   })

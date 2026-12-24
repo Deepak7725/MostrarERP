@@ -75,6 +75,20 @@
   text-transform: inherit;
 }
 
+/* Touch: stays small to the eye, with a finger-sized area around it. */
+@media (pointer: coarse) {
+  .sortButton {
+    position: relative;
+    min-height: 0;
+  }
+
+  .sortButton::after {
+    content: '';
+    position: absolute;
+    inset: -13px;
+  }
+}
+
 .sortButton:hover {
   color: var(--ink);
 }

@@ -7,6 +7,7 @@ import { ListPlus, Plus, Trash2 } from 'lucide-react'
 import {
   Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, State, Textarea, useToast,
 } from '../../shared/ui'
+import { useFormBase } from '../../shared/hooks/useFormBase'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { getOrder, orderKey } from '../orders/ordersApi'
 import quotationStyles from '../quotations/Quotations.module.css'
@@ -22,13 +23,14 @@ export function JobCardFormPage() {
   const { id } = useParams()
   const [search] = useSearchParams()
   const cardId = id ? Number(id) : null
-  const { data: card, isError: cardFailed } = useQuery({
+  const { data: latest, isLoadingError: cardFailed } = useQuery({
     queryKey: jobCardKey(cardId ?? 0),
     queryFn: ({ signal }) => getJobCard(cardId!, signal),
     enabled: cardId !== null,
   })
+  const card = useFormBase(latest, cardId)
   const orderId = card?.orderId ?? (Number(search.get('orderId')) || null)
-  const { data: order, isError: orderFailed } = useQuery({ queryKey: orderKey(orderId ?? 0), queryFn: ({ signal }) => getOrder(orderId!, signal), enabled: orderId !== null })
+  const { data: order, isLoadingError: orderFailed } = useQuery({ queryKey: orderKey(orderId ?? 0), queryFn: ({ signal }) => getOrder(orderId!, signal), enabled: orderId !== null })
   const { data: defaults } = useQuery({
     queryKey: ['job-cards', 'defaults', orderId],
     queryFn: ({ signal }) => getJobCardDefaults(orderId!, signal),
@@ -71,14 +73,12 @@ function JobCardForm({ card, orderId, orderNumber, customerName, copyLines, targ
       void navigate(`/job-cards/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'job card')
-      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
-      const other: string[] = []
+      form.setError('root.save', { message }) // not saved: leaving still asks (LeaveGuard)
       for (const [key, text] of Object.entries(fields)) {
         const field = formField(key)
         if (['title', 'targetDate', 'notes'].includes(field) || /^components\.\d+\./.test(field)) form.setError(field as keyof JobCardValues, { message: text })
-        else other.push(text)
       }
-      setProblem(message ?? (other.length > 0 ? other.join(' ') : null))
+      setProblem(message)
     }
   }
 

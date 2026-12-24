@@ -64,7 +64,13 @@ public class InvoicesTests(DatabasesFixture databases)
         Assert.Equal(5580m, draft.Totals.Igst);
         Assert.Equal(0m, draft.Totals.Cgst + draft.Totals.Sgst);
         Assert.Equal(36580m, draft.Totals.GrandTotal);
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await accounts.PostAsJsonAsync(Uri($"/api/invoices/{draft.Id}/raise"), new InvoiceActionRequest(draft.Version))).StatusCode);
+        using (var noHsn = await accounts.PostAsJsonAsync(Uri($"/api/invoices/{draft.Id}/raise"), new InvoiceActionRequest(draft.Version)))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, noHsn.StatusCode);
+            var refusal = await noHsn.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.EndsWith("The codes are in Settings → Tax.", refusal.GetProperty("detail").GetString(), StringComparison.Ordinal); // the screen links this place
+        }
+
         var opened = draft;
         draft = await SendAsync<InvoiceDto>(accounts, HttpMethod.Put, $"/api/invoices/{draft.Id}", Save(draft, (counter, 3m, null), (transport, 1m, "9965")));
 

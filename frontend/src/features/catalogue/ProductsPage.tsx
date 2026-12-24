@@ -25,7 +25,7 @@ export function ProductsPage() {
   const list = useListState('catalogue.products', { filters: FILTERS, sort: 'name', pageSize: 25 })
   const query = { sort: list.sort, search: list.search, categoryId: list.filters.categoryId, modelId: list.filters.modelId, showInactive: list.filters.showInactive }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...PRODUCTS_KEY, 'list', params],
     queryFn: ({ signal }) => getProducts(params, signal),
     placeholderData: keepPreviousData,

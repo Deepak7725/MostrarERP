@@ -32,7 +32,7 @@ export function TallyExportDialog({ onClose }: { onClose: () => void }) {
       onClose()
     } catch (err) {
       const problem = saveProblem(err, 'file')
-      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+      setErrors({ ...problem.fields, form: problem.message })
     } finally {
       setBusy(false)
     }

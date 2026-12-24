@@ -50,7 +50,7 @@ export function ModuleOffPage() {
  * Hiding is not security: the API checks every call again.
  */
 export function ScreenGate({ item, children }: { item: Pick<NavItem, 'path' | 'screens' | 'superAdminOnly'>; children: ReactNode }) {
-  const { data: permissions, isError, refetch } = usePermissions()
+  const { data: permissions, isLoadingError: isError, refetch } = usePermissions()
   const { pathname } = useLocation()
 
   if (isError) {

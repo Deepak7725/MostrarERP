@@ -306,7 +306,9 @@ internal sealed class ReceiptService(
         {
             if (!invoices.TryGetValue(a.InvoiceId, out var invoice) || invoice.CustomerId != customer.Id || !invoice.IsLive)
             {
-                throw new InputValidationException($"allocations[{i}].invoiceId", "Choose a raised invoice of this customer.");
+                throw new InputValidationException($"allocations[{i}].invoiceId", invoice?.CustomerId == customer.Id && invoice.Number is not null
+                    ? $"{invoice.Number} is no longer open. Set the money against another invoice."
+                    : "Choose a raised invoice of this customer.");
             }
 
             if (a.Amount > invoice.Balance)

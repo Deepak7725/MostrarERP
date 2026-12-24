@@ -52,7 +52,7 @@ export function OrderPage() {
   const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
   const [invoicing, setInvoicing] = useState(false)
   const navigate = useNavigate()
-  const { data: o, isError } = useQuery({ queryKey: orderKey(id), queryFn: ({ signal }) => getOrder(id, signal) })
+  const { data: o, isLoadingError: isError } = useQuery({ queryKey: orderKey(id), queryFn: ({ signal }) => getOrder(id, signal) })
   const { data: options } = useQuery({ queryKey: ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getOrderOptions(signal) })
   const { data: dispatch } = useQuery({
     queryKey: dispatchOptionsKey(id), queryFn: ({ signal }) => getDispatchOptions(id, undefined, signal), enabled: canSeeDispatch && o?.status === 'Ready',
@@ -83,7 +83,7 @@ export function OrderPage() {
     try {
       await done(await actOnOrder(o.id, action, o.version), message)
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'order').message ?? 'Could not do that. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'order').message })
     } finally {
       setBusy(null)
     }
@@ -96,7 +96,7 @@ export function OrderPage() {
       await queryClient.invalidateQueries({ queryKey: INVOICES_KEY })
       void navigate(`/invoices/${draft.id}`)
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'order').message ?? 'Could not make the invoice. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'order').message })
     } finally {
       setInvoicing(false)
     }
@@ -319,12 +319,13 @@ function LinesView({ order: o }: { order: Order }) {
   )
 }
 
-function EditDialog({ order, options, onClose, onSaved }: {
+function EditDialog({ order: live, options, onClose, onSaved }: {
   order: Order
   options: OrderOptions
   onClose: () => void
   onSaved: (saved: Order) => Promise<void>
 }) {
+  const [order] = useState(live) // as it was when the box opened: a newer copy must not lend its version to these values (task F.48)
   const [promisedDate, setPromisedDate] = useState(order.promisedDate)
   const [installation, setInstallation] = useState(order.installationRequired)
   const [assignedToId, setAssignedToId] = useState(String(order.assignedToId))
@@ -340,7 +341,7 @@ function EditDialog({ order, options, onClose, onSaved }: {
       onClose()
     } catch (err) {
       const problem = saveProblem(err, 'order')
-      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+      setErrors({ ...problem.fields, form: problem.message })
     } finally {
       setBusy(false)
     }

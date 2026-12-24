@@ -17,10 +17,11 @@ const KIND_CHOICES = TYPED_KINDS.map((k) => ({ value: k, label: activityKind(k).
  * "Follow-up done" (task 1.3, decided 20 Nov 2026): how it was done, what happened, an optional new status and the
  * next date, saved in one go. Used on My follow-ups and on the lead page. Lost asks for a reason instead of a date.
  */
-export function FollowUpDoneDialog({ lead, onClose }: {
+export function FollowUpDoneDialog({ lead: live, onClose }: {
   lead: { id: number; businessName: string; status: LeadStatus; version: number }
   onClose: () => void
 }) {
+  const [lead] = useState(live) // as it was when the box opened (task F.48)
   const queryClient = useQueryClient()
   const toast = useToast()
   const { data: options } = useQuery({ queryKey: FOLLOW_UP_OPTIONS_KEY, queryFn: ({ signal }) => getFollowUpOptions(signal) })

@@ -173,7 +173,9 @@ internal sealed class SupplierPaymentService(
         {
             if (!bills.TryGetValue(a.BillId, out var bill) || bill.SupplierId != request.SupplierId || !bill.IsLive)
             {
-                throw new InputValidationException($"allocations[{i}].billId", "Choose an open bill of this supplier.");
+                throw new InputValidationException($"allocations[{i}].billId", bill?.SupplierId == request.SupplierId
+                    ? $"Bill {bill.BillNo} is no longer open. Set the money against another bill."
+                    : "Choose an open bill of this supplier.");
             }
 
             if (a.Amount > bill.Balance)

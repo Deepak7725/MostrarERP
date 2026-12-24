@@ -100,3 +100,17 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+/* Touch screens (task F.48). A component with its own min-height wins over the bare button rule. */
+@media (pointer: coarse) {
+  button {
+    min-height: 44px;
+  }
+
+  /* !important: an iPad zooms the page in on a text box with text under 16px, whatever size the component gives it. */
+  input,
+  select,
+  textarea {
+    font-size: 1rem !important;
+  }
+}

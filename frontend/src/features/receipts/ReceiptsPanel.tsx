@@ -15,7 +15,7 @@ export function ReceiptsPanel({ orderId, customerId }: { orderId?: number; custo
   const params = {
     sort: 'receiptDate', search: '', status: 'all', modeId: '', from: '', to: '', orderId: orderId ? String(orderId) : '', customerId: customerId ? String(customerId) : '', page: 1, pageSize: 100,
   }
-  const { data, isPending, isError } = useQuery({ queryKey: [...RECEIPTS_KEY, 'list', params], queryFn: ({ signal }) => getReceipts(params, signal) })
+  const { data, isPending, isLoadingError: isError } = useQuery({ queryKey: [...RECEIPTS_KEY, 'list', params], queryFn: ({ signal }) => getReceipts(params, signal) })
   if (isError) return <State kind="error" title="Could not load the receipts" />
   return (
     <>

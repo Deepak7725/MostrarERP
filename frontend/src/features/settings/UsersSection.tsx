@@ -7,7 +7,6 @@ import {
   Badge, Button, Card, CardBody, CardHeader, Checkbox, ColumnChooser, DataTable, Dialog, ExportButton, Field, Input, Notice, Pagination, PasswordInput,
   SearchInput, Select, Spinner, State, Toolbar, useToast, type Column,
 } from '../../shared/ui'
-import { ApiError } from '../../shared/api/http'
 import { cx } from '../../shared/lib/cx'
 import { formatDate } from '../../shared/lib/format'
 import { PASSWORD_HINT } from '../../shared/lib/rules'
@@ -20,6 +19,7 @@ import {
   type User, type UserFormOptions, type UserListItem,
 } from './usersApi'
 import styles from './Settings.module.css'
+import { saveProblem } from './saveProblem'
 
 /**
  * Settings → Users (task 0.8, spec §2.3). Searched, filtered and paged on the server. Users are switched off, never
@@ -37,7 +37,7 @@ export function UsersSection() {
   const { roleId, branchId, includeInactive } = list.filters
   const query = { sort: list.sort, search: list.search, roleId, branchId, includeInactive }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...USERS_KEY, params],
     queryFn: ({ signal }) => getUsers(params, signal),
     placeholderData: keepPreviousData,
@@ -176,7 +176,7 @@ const USER_EXPORT_KEYS: Record<string, string[]> = {
 
 /** Loads the user first when editing, so the form starts with the saved values. */
 function UserDialog({ userId, options, onClose }: { userId: number | null; options: UserFormOptions; onClose: () => void }) {
-  const { data: user, isError } = useQuery({
+  const { data: user, isLoadingError: isError } = useQuery({
     queryKey: [...USERS_KEY, 'one', userId],
     queryFn: ({ signal }) => getUser(userId!, signal),
     enabled: userId !== null,
@@ -191,7 +191,8 @@ function UserDialog({ userId, options, onClose }: { userId: number | null; optio
   return <UserForm user={user ?? null} options={options} onClose={onClose} />
 }
 
-function UserForm({ user, options, onClose }: { user: User | null; options: UserFormOptions; onClose: () => void }) {
+function UserForm({ user: live, options, onClose }: { user: User | null; options: UserFormOptions; onClose: () => void }) {
+  const [user] = useState(live) // as it was when the box opened (task F.48)
   const queryClient = useQueryClient()
   const toast = useToast()
   const session = useSession()
@@ -244,10 +245,9 @@ function UserForm({ user, options, onClose }: { user: User | null; options: User
       })
       onClose()
     } catch (err) {
-      const error = err instanceof ApiError ? err : new ApiError(0, { detail: 'Something went wrong. Try again.' })
-      for (const [key, message] of Object.entries(error.fieldErrors)) form.setError(key as keyof UserValues, { message })
-      if (Object.keys(error.fieldErrors).length === 0)
-        setProblem(error.status === 409 ? 'Someone else changed this user. Close and open it again.' : error.message)
+      const { fields, message } = saveProblem(err, 'user')
+      for (const [key, text] of Object.entries(fields)) form.setError(key as keyof UserValues, { message: text })
+      setProblem(message)
     }
   })
 
@@ -372,9 +372,9 @@ function ResetPasswordDialog({ user, onClose }: { user: UserListItem; onClose: (
       toast({ tone: 'success', title: 'Password reset', description: `Give ${user.fullName} the temporary password. They choose their own at the next sign-in.` })
       onClose()
     } catch (err) {
-      const error = err instanceof ApiError ? err : new ApiError(0, { detail: 'Something went wrong. Try again.' })
-      if (error.fieldErrors.password) form.setError('password', { message: error.fieldErrors.password })
-      else setProblem(error.message)
+      const { fields, message } = saveProblem(err, 'user')
+      if (fields.password) form.setError('password', { message: fields.password })
+      else setProblem(message)
     }
   })
 

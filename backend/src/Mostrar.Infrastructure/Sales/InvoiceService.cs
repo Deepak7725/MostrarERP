@@ -222,7 +222,7 @@ internal sealed class InvoiceService(
 
         if (lines.Any(l => l.HsnCode is null))
         {
-            throw new BusinessRuleException("Every line needs an HSN/SAC code before the invoice is raised.");
+            throw new BusinessRuleException("Every line needs an HSN/SAC code before the invoice is raised. Type it on the line. The codes are in Settings → Tax.");
         }
 
         // The printed invoice takes the branch GSTIN, else the company's (InvoiceDocuments); a tax invoice needs one.

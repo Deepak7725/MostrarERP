@@ -106,6 +106,10 @@ public class PayablesTests(DatabasesFixture databases)
         bill3 = await BillAsync(accounts, bill3.Id);
         bill2 = await BillAsync(accounts, bill2.Id);
         Assert.Equal(("Paid", "PartPaid", 270m), (bill3.Status, bill2.Status, bill2.Balance));
+
+        // Paid or cancelled since the box was opened (F.48): the answer names the bill.
+        var late = await accounts.PostAsJsonAsync(Uri("/api/supplier-payments"), Pay(supplier.Id, cash, 10m, (bill3.Id, 10m)));
+        Assert.Contains($"Bill {bill3.BillNo} is no longer open.", await late.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(1450m, (await accounts.GetFromJsonAsync<PayablesPageDto>(Uri("/api/payables")))!.Totals.Total);
 
         // A bill with a payment on it cannot be changed or cancelled.

@@ -31,9 +31,9 @@ Click **Raise invoice** and confirm. The box shows the total and how much advanc
 
 ![Raise the invoice](../images/proc09-4-raise.jpg)
 
-If the company GSTIN is empty (Settings → Company), raising is refused: *"Add the company GSTIN in Settings → Company first."*
+If the company GSTIN is empty (Settings → Company), raising is refused: *"Add the company GSTIN in Settings → Company first."* The message links to that page (a new tab).
 
-If a line has no HSN/SAC code, raising is refused: *"Every line needs an HSN/SAC code before the invoice is raised."*
+If a line has no HSN/SAC code, raising is refused: *"Every line needs an HSN/SAC code before the invoice is raised."* Close the box and type the code on the line; the message links to the list in **Settings → Tax**.
 
 ![HSN needed](../images/proc09-3-hsn-needed.jpg)
 

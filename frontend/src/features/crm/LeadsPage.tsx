@@ -24,7 +24,7 @@ export function LeadsPage() {
   const list = useListState('crm.leads', { filters: LEAD_FILTERS, sort: '-createdAtUtc' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...LEADS_KEY, 'list', params],
     queryFn: ({ signal }) => getLeads(params, signal),
     placeholderData: keepPreviousData,

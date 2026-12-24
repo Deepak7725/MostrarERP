@@ -21,7 +21,7 @@ export function SupplierPaymentPage() {
   const toast = useToast()
   const canSee = usePermission(SCREENS.supplierPayments, 'view')
   const [cancelling, setCancelling] = useState(false)
-  const { data: p, isError } = useQuery({ queryKey: paymentKey(id), queryFn: ({ signal }) => getSupplierPayment(id, signal) })
+  const { data: p, isLoadingError: isError } = useQuery({ queryKey: paymentKey(id), queryFn: ({ signal }) => getSupplierPayment(id, signal) })
 
   if (isError) return <State kind="error" title="Could not open this payment" description="It may not exist, or you may not have access to it." />
   if (!p || !canSee) return <PageSkeleton />

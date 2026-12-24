@@ -85,7 +85,7 @@
 .input {
   flex: 1 1 auto;
   min-width: 0;
-  height: 40px;
+  height: max(40px, var(--control-sm));
   border: 0;
   background: none;
   color: var(--ink);
@@ -97,8 +97,8 @@
 .close {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--control-sm);
+  height: var(--control-sm);
   border: 0;
   border-radius: var(--radius-md);
   background: none;
@@ -139,7 +139,7 @@
   display: flex;
   align-items: baseline;
   gap: var(--space-3);
-  min-height: 40px;
+  min-height: max(40px, var(--control-sm));
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   cursor: pointer;

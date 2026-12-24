@@ -23,7 +23,7 @@ export function SendDialog({ q, channel, onClose, onSent }: {
   /** Called with the saved quotation when sending changed its status. */
   onSent: (saved: Quotation) => Promise<void>
 }) {
-  const { data: share, isError } = useQuery({ queryKey: ['quotations', 'share', q.id], queryFn: ({ signal }) => getQuotationShare(q.id, signal) })
+  const { data: share, isLoadingError: isError } = useQuery({ queryKey: ['quotations', 'share', q.id], queryFn: ({ signal }) => getQuotationShare(q.id, signal) })
   const whatsApp = channel === 'whatsapp'
   if (share) return <SendForm q={q} share={share} whatsApp={whatsApp} onClose={onClose} onSent={onSent} />
   return (
@@ -72,7 +72,7 @@ function SendForm({ q, share, whatsApp, onClose, onSent }: {
       onClose()
     } catch (err) {
       tab?.close()
-      setError({ form: saveProblem(err, 'quotation').message ?? 'Could not send. Try again.' })
+      setError({ form: saveProblem(err, 'quotation').message })
     } finally {
       setBusy(false)
     }

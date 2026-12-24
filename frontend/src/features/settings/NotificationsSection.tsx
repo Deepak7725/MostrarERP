@@ -42,7 +42,7 @@ export function NotificationsSection() {
         description="Who is told when something needs attention. Alerts always show in the app (bell and dashboard); email and WhatsApp copies are optional. Sending starts with the alerts module."
       />
       <CardBody>
-        {settings.isError ? (
+        {settings.isLoadingError ? (
           <State kind="error" title="Could not load the alerts" action={<Button onClick={() => void settings.refetch()}>Try again</Button>} />
         ) : (
           <DataTable

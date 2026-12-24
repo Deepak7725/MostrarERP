@@ -16,7 +16,8 @@ import { convertToOrder, ORDERS_KEY } from './ordersApi'
  * A quotation still on a lead needs the lead turned into a customer first: the dialog offers that step (live walk-through, 1 Dec 2026)
  * and the customer form comes back here.
  */
-export function ConvertToOrderDialog({ q, onClose }: { q: Quotation; onClose: () => void }) {
+export function ConvertToOrderDialog({ q: live, onClose }: { q: Quotation; onClose: () => void }) {
+  const [q] = useState(live) // as it was when the box opened (task F.48)
   const leadId = q.customerId === null ? q.leadId : null
   const noPrice = noPriceWarning(q)
   const navigate = useNavigate()
@@ -41,7 +42,7 @@ export function ConvertToOrderDialog({ q, onClose }: { q: Quotation; onClose: ()
       void navigate(`/orders/${order.id}`)
     } catch (err) {
       const problem = saveProblem(err, 'quotation')
-      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+      setErrors({ ...problem.fields, form: problem.message })
     } finally {
       setBusy(false)
     }

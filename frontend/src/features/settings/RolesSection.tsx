@@ -9,6 +9,7 @@ import {
 import { ApiError } from '../../shared/api/http'
 import { cx } from '../../shared/lib/cx'
 import { formatINR } from '../../shared/lib/format'
+import { useFormBase } from '../../shared/hooks/useFormBase'
 import { SCREENS, usePermission, usePermissions, type DataScope, type PermissionAction } from '../auth/permissions'
 import { roleSchema, type RoleValues } from './schemas'
 import {
@@ -16,6 +17,7 @@ import {
   USERS_KEY, USER_OPTIONS_KEY, type PermissionScreen, type Role, type RoleInput, type RoleListItem,
 } from './usersApi'
 import styles from './Roles.module.css'
+import { saveProblem } from './saveProblem'
 
 type Selection = { kind: 'role'; id: number } | { kind: 'new'; from: Role | null }
 
@@ -40,7 +42,7 @@ export function RolesSection() {
   /** Asks before throwing away unsaved changes. */
   const choose = (next: Selection) => (dirty ? setPending(next) : (setSelection(next), setDirty(false)))
 
-  if (roles.isError || screens.isError)
+  if (roles.isLoadingError || screens.isLoadingError)
     return (
       <Card>
         <State kind="error" title="Could not load the roles" action={<Button onClick={() => void roles.refetch()}>Try again</Button>} />
@@ -161,7 +163,7 @@ interface EditorProps {
 
 function RoleLoader(props: EditorProps) {
   const id = props.selection.kind === 'role' ? props.selection.id : null
-  const { data, isError } = useQuery({
+  const { data, isLoadingError: isError } = useQuery({
     queryKey: [...ROLES_KEY, 'one', id],
     queryFn: ({ signal }) => getRole(id!, signal),
     enabled: id !== null,
@@ -203,6 +205,8 @@ function RoleEditor({ selection, screens, role, onDirtyChange, onSelect, onCopy,
   const [confirmDelete, setConfirmDelete] = useState(false)
   const form = useForm<RoleValues>({ resolver: zodResolver(roleSchema), defaultValues: toValues(role, from, screens) })
   const { isDirty, isSubmitting, errors } = form.formState
+  const base = useFormBase(role, role?.id, isDirty)
+  useEffect(() => form.reset(toValues(base, from, screens)), [base, from, screens, form])
 
   useEffect(() => onDirtyChange(isNew || isDirty), [isNew, isDirty, onDirtyChange])
 
@@ -217,7 +221,7 @@ function RoleEditor({ selection, screens, role, onDirtyChange, onSelect, onCopy,
       grants: v.grants
         .filter((g) => g.actions.length > 0)
         .map((g) => ({ screenKey: g.screenKey, actions: g.actions as PermissionAction[], scope: g.scope })),
-      version: role?.version ?? null,
+      version: base?.version ?? null,
     }
     try {
       const saved = await (role ? updateRole(role.id, input) : createRole(input))
@@ -230,10 +234,9 @@ function RoleEditor({ selection, screens, role, onDirtyChange, onSelect, onCopy,
       if (role) form.reset(toValues(saved, null, screens))
       else onSelect({ kind: 'role', id: saved.id })
     } catch (err) {
-      const error = err instanceof ApiError ? err : new ApiError(0, { detail: 'Something went wrong. Try again.' })
-      for (const [key, message] of Object.entries(error.fieldErrors)) form.setError(key as keyof RoleValues, { message })
-      if (Object.keys(error.fieldErrors).length === 0)
-        setProblem(error.status === 409 ? 'Someone else changed this role. Discard your changes and open it again.' : error.message)
+      const { fields, message } = saveProblem(err, 'role')
+      for (const [key, text] of Object.entries(fields)) form.setError(key as keyof RoleValues, { message: text })
+      setProblem(message)
     }
   })
 

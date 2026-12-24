@@ -46,7 +46,7 @@ export function LockedQuotation({ quotation }: { quotation: Quotation }) {
       void queryClient.invalidateQueries({ queryKey: QUOTATIONS_KEY })
       void navigate(`/quotations/${id}/edit`)
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'quotation').message ?? 'Could not do that. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'quotation').message })
     } finally {
       setBusy(false)
     }

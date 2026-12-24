@@ -96,7 +96,7 @@ export function ListsSection() {
     },
   ]
 
-  if (lists.isError)
+  if (lists.isLoadingError)
     return (
       <Card>
         <State kind="error" title="Could not load the lists" action={<Button onClick={() => void lists.refetch()}>Try again</Button>} />
@@ -134,7 +134,7 @@ export function ListsSection() {
         <div className={styles.toolbarBelow}>
           <Checkbox label="Show switched-off items" checked={includeInactive} onChange={(ev) => setIncludeInactive(ev.target.checked)} />
         </div>
-        {items.isError ? (
+        {items.isLoadingError ? (
           <State kind="error" title="Could not load the items" action={<Button onClick={() => void items.refetch()}>Try again</Button>} />
         ) : (
           <DataTable

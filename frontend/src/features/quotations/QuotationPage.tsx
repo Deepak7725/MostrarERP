@@ -50,9 +50,9 @@ export function QuotationPage() {
   // Kept with the page address, so it outlives the reload of the quotation and goes with the next change.
   const notCarried = (useLocation().state as { notCarried?: string[] | null } | null)?.notCarried
   const [sending, setSending] = useState<SendChannel | null>(null)
-  const { data: q, isError } = useQuery({ queryKey: quotationKey(id), queryFn: ({ signal }) => getQuotation(id, signal) })
+  const { data: q, isLoadingError: isError } = useQuery({ queryKey: quotationKey(id), queryFn: ({ signal }) => getQuotation(id, signal) })
   const { data: options } = useQuery({ queryKey: QUOTATION_OPTIONS_KEY, queryFn: ({ signal }) => getQuotationOptions(signal) })
-  const { data: designs, isError: designsFailed } = useQuery({ queryKey: designsKey(id), queryFn: ({ signal }) => getDesigns(id, signal) })
+  const { data: designs, isLoadingError: designsFailed } = useQuery({ queryKey: designsKey(id), queryFn: ({ signal }) => getDesigns(id, signal) })
   const [params, setParams] = useSearchParams()
   const cameBack = q !== undefined && params.has(CONVERT_PARAM)
   // Back from the customer form: open the box once.
@@ -97,7 +97,7 @@ export function QuotationPage() {
       const saved = await actOnQuotation(q.id, action, q.version)
       await done(saved, message(saved))
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'quotation').message ?? 'Could not do that. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'quotation').message })
     } finally {
       setBusy(null)
     }
@@ -481,7 +481,7 @@ function CustomerApprovedDialog({ q, onClose, onSave }: { q: Quotation; onClose:
       await onSave()
       onClose()
     } catch (err) {
-      setError(saveProblem(err, 'quotation').message ?? 'Could not do that. Try again.')
+      setError(saveProblem(err, 'quotation').message)
     } finally {
       setBusy(false)
     }

@@ -19,7 +19,7 @@ export function MaterialPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
   const isOwner = usePermissions().data?.isFullAccess ?? false // stock adjustment is Owner only (spec §8)
-  const { data: m, isError } = useQuery({ queryKey: materialKey(id), queryFn: ({ signal }) => getMaterial(id, signal) })
+  const { data: m, isLoadingError: isError } = useQuery({ queryKey: materialKey(id), queryFn: ({ signal }) => getMaterial(id, signal) })
 
   if (isError) return <State kind="error" title="Could not open this material" description="It may not exist, or you may not have access to it." />
   if (!m) return <PageSkeleton />
@@ -101,7 +101,7 @@ export function MaterialPage() {
 function Ledger({ material: m }: { material: Material }) {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...materialKey(m.id), 'ledger', m.version, page, pageSize],
     queryFn: ({ signal }) => getLedger(m.id, page, pageSize, signal),
     placeholderData: keepPreviousData,

@@ -13,7 +13,7 @@ import styles from '../quotations/Quotations.module.css'
 export function AccountCard({ customerId }: { customerId: number }) {
   const canReceive = usePermission(SCREENS.receipts, 'create')
   const [paying, setPaying] = useState(false)
-  const { data: account, isError } = useQuery({ queryKey: accountKey(customerId), queryFn: ({ signal }) => getAccount(customerId, signal) })
+  const { data: account, isLoadingError: isError } = useQuery({ queryKey: accountKey(customerId), queryFn: ({ signal }) => getAccount(customerId, signal) })
   return (
     <Card>
       <CardHeader

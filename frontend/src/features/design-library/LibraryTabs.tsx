@@ -688,7 +688,7 @@ export function WalkTab({ library }: { library: DesignLibrary | undefined }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const saved = library ? String(library.walk.eyeHeightMm) : ''
-  const form = useForm<WalkValues>({ resolver: zodResolver(walkSchema), values: { eyeHeightMm: saved } })
+  const form = useForm<WalkValues>({ resolver: zodResolver(walkSchema), values: { eyeHeightMm: saved }, resetOptions: { keepDirtyValues: true } })
   const submit = form.handleSubmit(async (v) => {
     try {
       await saveWalk(Number(v.eyeHeightMm))
@@ -696,8 +696,8 @@ export function WalkTab({ library }: { library: DesignLibrary | undefined }) {
       await queryClient.invalidateQueries({ queryKey: ['site-designs', 'options'] })
       toast({ tone: 'success', title: 'Eye height saved' })
     } catch (err) {
-      const { fields, message } = saveProblem(err, 'eye height')
-      form.setError('eyeHeightMm', { message: fields.eyeHeightMm ?? message ?? 'Could not save. Try again.' })
+      const { message } = saveProblem(err, 'eye height')
+      form.setError('eyeHeightMm', { message })
     }
   })
 

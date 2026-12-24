@@ -61,8 +61,8 @@ export function QuotationFormPage() {
     const leadId = Number(search.get('leadId')) || null
     return customerId || leadId ? { customerId, leadId } : null
   })
-  const { data: options, isError: optionsFailed } = useQuery({ queryKey: QUOTATION_OPTIONS_KEY, queryFn: ({ signal }) => getQuotationOptions(signal) })
-  const { data: latest, isError: quotationFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: QUOTATION_OPTIONS_KEY, queryFn: ({ signal }) => getQuotationOptions(signal) })
+  const { data: latest, isLoadingError: quotationFailed } = useQuery({
     queryKey: quotationKey(quotationId ?? 0),
     queryFn: ({ signal }) => getQuotation(quotationId!, signal),
     enabled: quotationId !== null,
@@ -71,7 +71,7 @@ export function QuotationFormPage() {
   const [holding, setHolding] = useState<Quotation | null>(null)
   const quotation = holding?.id === quotationId ? holding : latest
   const target = quotation ? { customerId: quotation.customerId, leadId: quotation.leadId } : picked
-  const { data: party, isError: partyFailed } = useQuery({
+  const { data: party, isLoadingError: partyFailed } = useQuery({
     queryKey: ['quotations', 'party', target?.customerId ?? 0, target?.leadId ?? 0],
     queryFn: async ({ signal }): Promise<Party> => {
       if (target!.customerId) {
@@ -125,7 +125,7 @@ export function PartyPicker({
   const [kind, setKind] = useState<'customer' | 'lead'>('customer')
   const [text, setText] = useState('')
   const term = useDebounced(text, 300)
-  const { data, isPending, isError } = useQuery({
+  const { data, isPending, isLoadingError: isError } = useQuery({
     queryKey: ['quotations', 'party-search', kind, term],
     queryFn: async ({ signal }) =>
       kind === 'customer'
@@ -273,7 +273,7 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
       void navigate(`/quotations/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'quotation')
-      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
+      form.setError('root.save', { message }) // not saved: leaving still asks (LeaveGuard)
       // Someone else saved or sent it meanwhile. Closing the page would throw the changes away, so offer a way on.
       const refused = err instanceof ApiError && (err.status === 409 || err.status === 422)
       const now = quotation && refused ? await getQuotation(quotation.id).catch(() => null) : null
@@ -283,16 +283,14 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
       }
       if (now?.canEdit && refused && err.status === 409) return setNewer(now)
       const known = new Set(['showroomId', 'validTill', 'placeOfSupply', 'assignedToId', 'terms', 'notes'])
-      const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
         const field = formField(key)
         if (known.has(field) || /^(lines|charges)\.\d+\./.test(field)) form.setError(field as keyof QuotationValues, { message: text })
-        else other.push(text)
       }
       const why = !refused || err.status !== 409 ? message
         : quotation ? 'Someone else saved this quotation meanwhile. Press Save again to choose what to keep.'
         : 'Your earlier Save has just arrived. Press Save again to add your latest changes.'
-      setProblem(why ? `Not saved. Your changes are still here. ${why}` : (other.length > 0 ? other.join(' ') : null))
+      setProblem(`Not saved. Your changes are still here. ${why}`)
     }
   }
 

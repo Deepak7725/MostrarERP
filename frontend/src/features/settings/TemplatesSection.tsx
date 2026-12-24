@@ -3,6 +3,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, CardBody, CardHeader, Checkbox, Field, Input, Notice, Select, Skeleton, State, Textarea, useToast } from '../../shared/ui'
+import { useFormBase } from '../../shared/hooks/useFormBase'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { saveProblem } from './saveProblem'
 import { messageSchema, printLayoutSchema, type MessageValues, type PrintLayoutValues } from './schemas'
@@ -41,12 +42,13 @@ function PrintCard() {
   const layout = layouts.data?.find((l) => l.document === documentKey) ?? layouts.data?.[0]
   const form = useForm<PrintLayoutValues>({ resolver: zodResolver(printLayoutSchema) })
   const e = form.formState.errors
+  const base = useFormBase(layout, layout?.document, form.formState.isDirty)
   useEffect(() => {
-    if (layout) form.reset(toPrintValues(layout))
-  }, [layout, form])
+    if (base) form.reset(toPrintValues(base))
+  }, [base, form])
 
   const submit = form.handleSubmit(async (v) => {
-    if (!layout) return
+    if (!layout || !base) return
     setProblem(null)
     try {
       const saved = await savePrintLayout(layout.document, {
@@ -55,8 +57,9 @@ function PrintCard() {
         showBankDetails: v.showBankDetails,
         terms: v.terms.trim() || null,
         footer: v.footer.trim() || null,
-        version: layout.version,
+        version: base.version,
       })
+      form.reset(v) // nothing unsaved now, so the saved copy is taken
       queryClient.setQueryData<PrintLayout[]>(PRINT_KEY, (old) => old?.map((l) => (l.document === saved.document ? saved : l)))
       toast({ tone: 'success', title: `${layout.name} print options saved` })
     } catch (err) {
@@ -70,7 +73,7 @@ function PrintCard() {
     <Card>
       <CardHeader title="Print layout" description="What each printed document shows. The PDFs use these options when they are built." />
       <CardBody>
-        {layouts.isError ? (
+        {layouts.isLoadingError ? (
           <State kind="error" title="Could not load the print options" action={<Button onClick={() => void layouts.refetch()}>Try again</Button>} />
         ) : !layout ? (
           <Skeleton height="8rem" />
@@ -138,7 +141,7 @@ function MessagesCard() {
     <Card>
       <CardHeader title="Message texts" description="Ready-made WhatsApp and email texts for customers. Blanks in { } are filled in when the message is sent." />
       <CardBody>
-        {messages.isError ? (
+        {messages.isLoadingError ? (
           <State kind="error" title="Could not load the message texts" action={<Button onClick={() => void messages.refetch()}>Try again</Button>} />
         ) : !message ? (
           <Skeleton height="8rem" />
@@ -172,6 +175,8 @@ function MessageForm({ message }: { message: MessageTemplate }) {
     defaultValues: { whatsAppText: message.whatsAppText, emailSubject: message.emailSubject, emailBody: message.emailBody },
   })
   const e = form.formState.errors
+  const base = useFormBase(message, message.kind, form.formState.isDirty)
+  useEffect(() => form.reset({ whatsAppText: base.whatsAppText, emailSubject: base.emailSubject, emailBody: base.emailBody }), [base, form])
   const elements = useRef<Partial<Record<MessageField, HTMLInputElement | HTMLTextAreaElement | null>>>({})
   const [lastField, setLastField] = useState<MessageField>('whatsAppText')
   const values = useWatch({ control: form.control })
@@ -208,10 +213,10 @@ function MessageForm({ message }: { message: MessageTemplate }) {
         whatsAppText: v.whatsAppText.trim(),
         emailSubject: v.emailSubject.trim(),
         emailBody: v.emailBody.trim(),
-        version: message.version,
+        version: base.version,
       })
+      form.reset(v) // nothing unsaved now, so the saved copy is taken
       queryClient.setQueryData<MessageTemplate[]>(MESSAGES_KEY, (old) => old?.map((m) => (m.kind === saved.kind ? saved : m)))
-      form.reset({ whatsAppText: saved.whatsAppText, emailSubject: saved.emailSubject, emailBody: saved.emailBody })
       toast({ tone: 'success', title: `${message.name} texts saved` })
     } catch (err) {
       const { fields, message: text } = saveProblem(err, 'message')

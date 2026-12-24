@@ -9,6 +9,7 @@ import {
   Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
 } from '../../shared/ui'
 import { formatINR } from '../../shared/lib/format'
+import { useFormBase } from '../../shared/hooks/useFormBase'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { todayIst } from '../crm/leadsApi'
 import { formField } from '../quotations/quotationSchema'
@@ -25,15 +26,16 @@ export function SupplierBillFormPage() {
   const billId = id ? Number(id) : null
   const [search] = useSearchParams()
   const grnParam = search.get('grn') ?? ''
-  const { data: options, isError: optionsFailed } = useQuery({ queryKey: BILL_OPTIONS_KEY, queryFn: ({ signal }) => getBillOptions(signal) })
-  const { data: bill, isError: billFailed } = useQuery({ queryKey: billKey(billId ?? 0), queryFn: ({ signal }) => getBill(billId!, signal), enabled: billId !== null })
+  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: BILL_OPTIONS_KEY, queryFn: ({ signal }) => getBillOptions(signal) })
+  const { data: latest, isLoadingError: billFailed } = useQuery({ queryKey: billKey(billId ?? 0), queryFn: ({ signal }) => getBill(billId!, signal), enabled: billId !== null })
+  const bill = useFormBase(latest, billId)
   const receipt = useQuery({
     queryKey: ['supplier-bills', 'from-receipt', Number(grnParam)],
     queryFn: ({ signal }) => getBillFromReceipt(Number(grnParam), signal),
     enabled: billId === null && grnParam !== '',
   })
   if (optionsFailed || billFailed) return <State kind="error" title="Could not load this bill" description="It may not exist, or you may not have access to it." />
-  if (receipt.isError) return <State title="This goods receipt cannot be billed" description="Only a posted goods receipt without a live bill can be billed." />
+  if (receipt.isLoadingError) return <State title="This goods receipt cannot be billed" description="Only a posted goods receipt without a live bill can be billed." />
   if (!options || (billId !== null && !bill) || (grnParam !== '' && billId === null && !receipt.data)) return <PageSkeleton />
   if (bill && !bill.canEdit) return <State title="This bill cannot be changed" description="A bill with a payment on it, or a cancelled bill, is final. Cancel the payment first." />
   return <SupplierBillForm key={bill?.version ?? 'new'} bill={bill ?? null} options={options} start={receipt.data ?? null} />
@@ -85,15 +87,13 @@ function SupplierBillForm({ bill, options, start }: { bill: SupplierBill | null;
       void navigate(`/supplier-bills/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'bill')
-      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
+      form.setError('root.save', { message }) // not saved: leaving still asks (LeaveGuard)
       const known = new Set(['supplierId', 'billNo', 'billDate', 'dueDate', 'goodsReceiptId', 'notes'])
-      const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
         const field = formField(key)
         if (known.has(field) || /^lines\.\d+\./.test(field)) form.setError(field as keyof SupplierBillValues, { message: text })
-        else other.push(text)
       }
-      setProblem(message ?? (other.length > 0 ? other.join(' ') : null))
+      setProblem(message)
     }
   }
 
@@ -108,7 +108,7 @@ function SupplierBillForm({ bill, options, start }: { bill: SupplierBill | null;
       if (r.supplierInvoiceDate) form.setValue('billDate', r.supplierInvoiceDate, { shouldDirty: true })
     } catch (err) {
       form.setValue('goodsReceiptId', '')
-      setProblem(saveProblem(err, 'goods receipt').message ?? 'Could not load that goods receipt.')
+      setProblem(saveProblem(err, 'goods receipt').message)
     }
   }
 

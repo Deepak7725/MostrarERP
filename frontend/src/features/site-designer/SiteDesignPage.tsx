@@ -46,7 +46,7 @@ export function SiteDesignPage() {
   const phone = useMediaQuery('(max-width: 640px)')
   const lengthUnit = useLengthUnit()
   const me = useSession()
-  const { data: d, isError } = useQuery({ queryKey: siteDesignKey(id), queryFn: ({ signal }) => getSiteDesign(id, signal) })
+  const { data: d, isLoadingError: isError } = useQuery({ queryKey: siteDesignKey(id), queryFn: ({ signal }) => getSiteDesign(id, signal) })
   const { data: options } = useQuery({ queryKey: SITE_DESIGN_OPTIONS_KEY, queryFn: ({ signal }) => getSiteDesignOptions(signal) })
 
   if (isError) return <State kind="error" title="Could not open this shop design" description="It may have been deleted, or you may not have access to it." />
@@ -65,7 +65,7 @@ export function SiteDesignPage() {
       toast({ tone: 'success', title: `Rev ${saved.revision} made` })
       void navigate(`/site-designs/${saved.id}`)
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'shop design').message ?? 'Could not do that. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'shop design').message })
     } finally {
       setBusy(null)
     }
@@ -83,7 +83,7 @@ export function SiteDesignPage() {
       setShowing(false)
       toast({ tone: 'success', title: `${designNo(d)} marked as shown to the customer` })
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'shop design').message ?? 'Could not do that. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'shop design').message })
     } finally {
       setBusy(null)
     }
@@ -105,7 +105,7 @@ export function SiteDesignPage() {
       if (quote.notCarried) return void navigate(`/quotations/${quote.id}`, { state: { notCarried: quote.notCarried } })
       void navigate(quote.canEdit ? `/quotations/${quote.id}/edit` : `/quotations/${quote.id}`)
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'quotation').message ?? 'Could not make the quotation. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'quotation').message })
     } finally {
       setBusy(null)
     }
@@ -133,7 +133,7 @@ export function SiteDesignPage() {
       await queryClient.invalidateQueries({ queryKey: recordKey('shop-design', d.id) })
       toast({ tone: 'success', title: `${name} saved to Files` })
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'snapshot').message ?? 'Could not save the snapshot. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'snapshot').message })
     }
   }
 

@@ -14,7 +14,7 @@ export function WebsiteSection() {
   const canEdit = usePermission(SCREENS.settingsCompany, 'edit')
   const queryClient = useQueryClient()
   const toast = useToast()
-  const { data, isError, refetch } = useQuery({ queryKey: WEBSITE_KEY, queryFn: ({ signal }) => getWebsite(signal) })
+  const { data, isLoadingError: isError, refetch } = useQuery({ queryKey: WEBSITE_KEY, queryFn: ({ signal }) => getWebsite(signal) })
   // null = untouched: the picker shows the saved choice.
   const [picked, setPicked] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)

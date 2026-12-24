@@ -25,7 +25,7 @@ export function JobCardsPage() {
   const list = useListState('production.jobcards', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...JOB_CARDS_KEY, 'list', params],
     queryFn: ({ signal }) => getJobCards(params, signal),
     placeholderData: keepPreviousData,

@@ -172,3 +172,11 @@
     --motion-base: 0s;
   }
 }
+
+/* Touch screens (task F.48): controls a finger can hit. A laptop with a mouse keeps the compact sizes. */
+@media (pointer: coarse) {
+  :root {
+    --control-md: 44px;
+    --control-sm: 44px;
+  }
+}

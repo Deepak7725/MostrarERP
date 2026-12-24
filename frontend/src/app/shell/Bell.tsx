@@ -49,7 +49,7 @@ export function Bell() {
                 </Button>
               )}
             </div>
-            {alerts.isError ? (
+            {alerts.isLoadingError ? (
               <p className={styles.empty}>Could not load alerts.</p>
             ) : alerts.data && alerts.data.items.length === 0 ? (
               <p className={styles.empty}>Nothing needs you right now.</p>

@@ -59,7 +59,7 @@ function NeedsAttention() {
     <Card>
       <CardHeader title="Needs attention" description="Your open alerts, newest first." />
       <CardBody>
-        {alerts.isError ? (
+        {alerts.isLoadingError ? (
           <p className={styles.muted}>Could not load alerts.</p>
         ) : alerts.isPending ? (
           <Skeleton height="6rem" />
@@ -88,7 +88,7 @@ function NeedsAttention() {
  * filtered; the numbers are in the person's data scope, so a Salesperson sees their own.
  */
 export function DashboardPage() {
-  const { data, isPending, isError, refetch } = useQuery({ queryKey: DASHBOARD_KEY, queryFn: ({ signal }) => getDashboard(signal) })
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({ queryKey: DASHBOARD_KEY, queryFn: ({ signal }) => getDashboard(signal) })
 
   if (isError) {
     return (

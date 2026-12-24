@@ -8,6 +8,7 @@ import {
   Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
 } from '../../shared/ui'
 import { LengthField, LengthUnitSelect } from '../../shared/length/LengthField'
+import { useFormBase } from '../../shared/hooks/useFormBase'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { saveProblem } from '../settings/saveProblem'
 import {
@@ -20,12 +21,13 @@ import styles from './Catalogue.module.css'
 export function ProductFormPage() {
   const { id } = useParams()
   const productId = id ? Number(id) : null
-  const { data: options, isError: optionsFailed } = useQuery({ queryKey: PRODUCT_OPTIONS_KEY, queryFn: ({ signal }) => getProductOptions(signal) })
-  const { data: product, isError: productFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: PRODUCT_OPTIONS_KEY, queryFn: ({ signal }) => getProductOptions(signal) })
+  const { data: latest, isLoadingError: productFailed } = useQuery({
     queryKey: productKey(productId ?? 0),
     queryFn: ({ signal }) => getProduct(productId!, signal),
     enabled: productId !== null,
   })
+  const product = useFormBase(latest, productId)
   if (optionsFailed || productFailed) return <State kind="error" title="Could not load this product" description="It may not exist, or you may not have access to it." />
   if (!options || (productId !== null && !product)) return <PageSkeleton />
   return <ProductForm key={product?.version ?? 'new'} product={product ?? null} options={options} />
@@ -58,7 +60,7 @@ function ProductForm({ product, options }: { product: Product | null; options: P
       void navigate(`/products/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'product')
-      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
+      form.setError('root.save', { message }) // not saved: leaving still asks (LeaveGuard)
       for (const [key, text] of Object.entries(fields)) form.setError(formField(key) as keyof ProductValues, { message: text })
       setProblem(message)
     }

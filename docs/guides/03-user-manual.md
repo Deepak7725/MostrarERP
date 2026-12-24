@@ -127,7 +127,7 @@ Everything here is printed on quotations, invoices and job cards.
    - **PIN code** has 6 digits and does not start with 0.
 2. Click **Save company**. The button only works once you have changed something. If a box is wrong, the message appears under that box.
 
-If someone else saved the company while you were editing, the app asks you to reload the page and try again, so nobody's changes are lost.
+If someone else saved the company while you were editing, your save is refused, so nobody's changes are lost. See *When a save is refused* in chapter 7.
 
 ### Logo, signature and bank accounts
 
@@ -455,6 +455,8 @@ The app works on a phone. Tap **☰** (top left) to open the menu, then tap a pa
 
 **Tables become cards on a phone:** each row is shown as a card, with every value labelled.
 
+**Made for fingers:** on a phone or tablet the buttons and boxes are larger than on a computer with a mouse, and the page does not zoom in when you tap a box.
+
 ---
 
 ## 7. Lists, tables, record pages and forms
@@ -528,11 +530,23 @@ An Add or Edit page opens only for people whose role may add or edit on that scr
 - On the **quotation**, **purchase order** and **supplier bill** forms the Save bar also shows the **Total** as you type the lines, so you can see it without scrolling down to the totals.
 - If you try to leave the page before saving, the app asks **Leave without saving?** Choose **Stay on this page** to go back and save.
 
+### If the internet drops while you type
+
+An open form stays as it is. When the internet comes back, or when someone else changes the same record, what you typed is still there. Only a page that has nothing to show yet loads again by itself.
+
+### When a save is refused
+
+- The reason is always shown at the top, and beside the box when that box is on the screen. In the payment boxes it stands beside the right invoice or bill.
+- **This record was changed by someone else after you opened it**: your save would have written over theirs. Copy what you typed, press **Cancel** and open the record again. You then see their version, and can add yours.
+- When something is missing in the Settings (the company's GSTIN, an HSN/SAC code, a bank account), the message has a link to the right page. It opens in a new tab, so your work stays open. If you may not change that page, the message says to ask your Owner.
+
+![No bank account yet: the box links to Settings → Company](images/forms-1-no-bank.jpg)
+
 ## 8. Windows that pop up (dialogs)
 
 ![A dialog](images/app-dialog.jpg)
 
-The first box is ready to type in. **Enter** in a box saves, the same as the window's main button (in a big text box Enter starts a new line instead). **Esc** or **×** closes the window without saving. Buttons that can't be undone are red and say exactly what they do (for example "Cancel invoice").
+The first box is ready to type in. **Enter** in a box saves, the same as the window's main button (in a big text box Enter starts a new line instead). **Esc**, **Cancel** or **×** closes the window without saving. A click or tap beside the window does **not** close it, so a slip of the finger never loses what you typed. Buttons that can't be undone are red and say exactly what they do (for example "Cancel invoice").
 
 ## 9. Using the keyboard
 - **Tab** moves to the next box or button; **Shift+Tab** goes back.
@@ -2103,7 +2117,7 @@ Stages are always done in order; a job only goes back through Undo, QC rework or
 
 **If something else happened first:**
 
-- *JC/0001 has already moved*: someone else moved the job, or changed the card, before your tap. Nothing was changed by you; the board shows where the job is now.
+- *JC/0001 has already moved*: someone else moved the job, or changed the card, before your tap. Nothing was changed by you; the board shows where the job is now. A **QC check** box you already opened stays open with your note, so you can copy it.
 - *No answer for JC/0001*: the internet dropped. Tap **Try again**. It repeats the same step only, so the job never moves two steps.
 
 **The advance comes first.** When Settings → Workflow has an advance %, a job cannot start until the money received on the order reaches the advance required. **Start** then says how much is received and how much is needed. All money received for the order counts, also a payment on its invoice; a credit note does not. Receive the payment on the order (chapter 20) and start again. Nobody can skip this, not even the Owner.
@@ -2389,7 +2403,7 @@ Click **Raise invoice** and confirm. Then:
 
 **The details of that day stay on the invoice.** From the moment you raise it, the invoice keeps your company's name, address and GSTIN and the customer's name, address, GSTIN and ship-to address as they were. If the customer moves or changes name later, the page, the PDF and the GST reports of this invoice do not change. A credit note keeps the customer's details of its invoice. Four things still follow today's settings on a reprint: the logo, the signature, the bank account and the UPI QR code. The **lists and the search** show the customer's name of today. Invoices raised before this update keep following today's details.
 
-Raise is refused while **your company has no GSTIN** (message: *Add the company GSTIN in Settings → Company first*; a branch GSTIN also counts), while a line has no HSN/SAC code, or when another invoice of the same order was raised meanwhile and the quantity is no longer left.
+Raise is refused while **your company has no GSTIN** (message: *Add the company GSTIN in Settings → Company first*; a branch GSTIN also counts), while a line has no HSN/SAC code (type it on the line; the codes are in **Settings → Tax**), or when another invoice of the same order was raised meanwhile and the quantity is no longer left.
 
 ![A raised invoice with the advance taken off](images/invoices-4-raised.jpg)
 

@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { Breadcrumbs, Card, CardBody, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
+import { useFormBase } from '../../shared/hooks/useFormBase'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { todayIst } from '../crm/leadsApi'
 import { formField } from '../quotations/quotationSchema'
@@ -48,8 +49,9 @@ const toValues = (x: Expense | ExpenseInput | null): Values => ({
 export function ExpenseFormPage() {
   const { id } = useParams()
   const expenseId = id ? Number(id) : null
-  const { data: options, isError: optionsFailed } = useQuery({ queryKey: EXPENSE_OPTIONS_KEY, queryFn: ({ signal }) => getExpenseOptions(signal) })
-  const { data: expense, isError } = useQuery({ queryKey: expenseKey(expenseId ?? 0), queryFn: ({ signal }) => getExpense(expenseId!, signal), enabled: expenseId !== null })
+  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: EXPENSE_OPTIONS_KEY, queryFn: ({ signal }) => getExpenseOptions(signal) })
+  const { data: latest, isLoadingError: isError } = useQuery({ queryKey: expenseKey(expenseId ?? 0), queryFn: ({ signal }) => getExpense(expenseId!, signal), enabled: expenseId !== null })
+  const expense = useFormBase(latest, expenseId)
   if (optionsFailed || isError) return <State kind="error" title="Could not load this expense" description="It may not exist, or you may not have access to it." />
   if (!options || (expenseId !== null && !expense)) return <PageSkeleton />
   return <ExpenseForm key={expense?.version ?? 'new'} expense={expense ?? null} options={options} />
@@ -104,14 +106,12 @@ function ExpenseForm({ expense, options }: { expense: Expense | null; options: E
 
   function refused(err: unknown) {
     const { fields, message } = saveProblem(err, 'expense')
-    form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
-    const other: string[] = []
+    form.setError('root.save', { message }) // not saved: leaving still asks (LeaveGuard)
     for (const [key, text] of Object.entries(fields)) {
       const field = formField(key)
       if (field in toValues(null)) form.setError(field as keyof Values, { message: text })
-      else other.push(text)
     }
-    setProblem(message ?? (other.length > 0 ? other.join(' ') : null))
+    setProblem(message)
   }
 
   return (

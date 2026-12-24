@@ -6,7 +6,7 @@ import { jobCardColumns } from './jobCardColumns'
 /** The job cards of one order (its Job cards tab). */
 export function JobCardsPanel({ orderId }: { orderId: number }) {
   const params = { sort: 'number', search: '', status: 'all', orderId: String(orderId), page: 1, pageSize: 100 }
-  const { data, isPending, isError } = useQuery({ queryKey: [...JOB_CARDS_KEY, 'list', params], queryFn: ({ signal }) => getJobCards(params, signal) })
+  const { data, isPending, isLoadingError: isError } = useQuery({ queryKey: [...JOB_CARDS_KEY, 'list', params], queryFn: ({ signal }) => getJobCards(params, signal) })
   const { data: options } = useQuery({ queryKey: JOB_CARD_OPTIONS_KEY, queryFn: ({ signal }) => getJobCardOptions(signal) })
   if (isError) return <State kind="error" title="Could not load the job cards" />
   return (

@@ -7,12 +7,12 @@ import {
   Badge, Button, Card, CardBody, CardHeader, Checkbox, DataTable, Dialog, Field, Input, Notice, Pagination, SearchInput, Select, State, Toolbar, useToast,
   type Column,
 } from '../../shared/ui'
-import { ApiError } from '../../shared/api/http'
 import { INDIAN_STATES, stateName } from '../../shared/lib/india'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { blankToNull, BRANCHES_KEY, createBranch, getBranches, updateBranch, type Branch } from './settingsApi'
 import { branchSchema, type BranchValues } from './schemas'
 import styles from './Settings.module.css'
+import { saveProblem } from './saveProblem'
 
 /**
  * Settings → Branches (task 0.7, spec §2.2). Searched and paged on the server. Branches are switched off, never
@@ -24,7 +24,7 @@ export function BranchesSection() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [editing, setEditing] = useState<Branch | 'new' | null>(null)
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...BRANCHES_KEY, { page, pageSize, search }],
     queryFn: ({ signal }) => getBranches({ page, pageSize, search }, signal),
     placeholderData: keepPreviousData,
@@ -141,10 +141,9 @@ function BranchDialog({ branch, onClose }: { branch: Branch | null; onClose: () 
       toast({ tone: 'success', title: branch ? 'Branch saved' : 'Branch added' })
       onClose()
     } catch (err) {
-      const error = err instanceof ApiError ? err : new ApiError(0, { detail: 'Something went wrong. Try again.' })
-      for (const [key, message] of Object.entries(error.fieldErrors)) form.setError(key.replace(/^address\./, '') as keyof BranchValues, { message })
-      if (Object.keys(error.fieldErrors).length === 0)
-        setProblem(error.status === 409 ? 'Someone else changed this branch. Close and open it again.' : error.message)
+      const { fields, message } = saveProblem(err, 'branch')
+      for (const [key, text] of Object.entries(fields)) form.setError(key.replace(/^address\./, '') as keyof BranchValues, { message: text })
+      setProblem(message)
     }
   })
 

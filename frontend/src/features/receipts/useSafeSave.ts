@@ -38,7 +38,8 @@ interface Options<I, R> {
   refresh: () => Promise<unknown>
   /** `again`: an earlier try got no answer. */
   onSaved: (saved: R, again: boolean) => void
-  onProblem: (err: unknown) => void
+  /** `sent`: the refused request, to know which row a row error is about. */
+  onProblem: (err: unknown, sent: I) => void
 }
 
 /**
@@ -85,11 +86,11 @@ export function useSafeSave<I extends Keyed, R>({ slot, post, refresh, onSaved, 
         if (asking) {
           setNote(saveProblem(err, 'record').message)
         } else {
-          onProblem(err)
+          onProblem(err, next)
         }
       } else {
         settle()
-        onProblem(err)
+        onProblem(err, next)
         void refresh() // the first try may have been saved, so the amounts on the page may be old
       }
       return false

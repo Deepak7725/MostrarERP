@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useReducer, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useForm, type UseFormReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -14,6 +14,8 @@ import { formatDate, formatINR } from '../../shared/lib/format'
 import { INDIAN_STATES, stateName } from '../../shared/lib/india'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
 import { recordKey } from '../../shared/records/recordsApi'
+import { useFormBase } from '../../shared/hooks/useFormBase'
+import { hasUnsavedWork } from '../../shared/lib/unsavedWork'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { todayIst } from '../crm/leadsApi'
@@ -23,6 +25,7 @@ import { RECEIPTS_KEY } from '../receipts/receiptsApi'
 import { CreditNoteDialog, ReceivePaymentDialog, UseCreditDialog } from '../collections/CollectionDialogs'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
+import { SettingsText } from '../settings/SettingsText'
 import {
   cancelInvoice, deleteInvoice, downloadInvoicePdf, getInvoice, getInvoiceStatuses, INVOICE_BADGE, INVOICE_STATUSES_KEY, invoiceKey, invoiceStatusName, INVOICES_KEY,
   raiseInvoice, updateInvoice, type Invoice, type InvoiceCopy,
@@ -50,19 +53,34 @@ const toValues = (inv: Invoice): InvoiceValues => ({
 /** One invoice (/invoices/:id). A Draft is edited right here (quantities, HSN, date, place of supply); a raised one is read only. */
 export function InvoicePage() {
   const id = Number(useParams().id)
-  const { data: inv, isError } = useQuery({ queryKey: invoiceKey(id), queryFn: ({ signal }) => getInvoice(id, signal) })
-  const { data: statuses } = useQuery({ queryKey: INVOICE_STATUSES_KEY, queryFn: ({ signal }) => getInvoiceStatuses(signal) })
-  if (isError) return <State kind="error" title="Could not open this invoice" description="It may have been deleted, or you may not have access to it." />
-  if (!inv) return <PageSkeleton />
-  return <InvoiceView key={inv.version} inv={inv} statusName={(k) => invoiceStatusName(statuses, k)} />
+  return <OneInvoice key={id} id={id} /> // another invoice starts clean: no typed quantity or open box comes along
 }
 
-function InvoiceView({ inv, statusName }: { inv: Invoice; statusName: (key: string) => string }) {
+function OneInvoice({ id }: { id: number }) {
+  const { data: latest, isLoadingError: isError } = useQuery({ queryKey: invoiceKey(id), queryFn: ({ signal }) => getInvoice(id, signal) })
+  const { data: statuses } = useQuery({ queryKey: INVOICE_STATUSES_KEY, queryFn: ({ signal }) => getInvoiceStatuses(signal) })
+  const [dialog, setDialog] = useState<InvoiceDialog | null>(null)
+  const [, lookAgain] = useReducer((n: number) => n + 1, 0)
+  const inv = useFormBase(latest, id, hasUnsavedWork() || dialog !== null) // an open box holds typing too
+  if (isError) return <State kind="error" title="Could not open this invoice" description="It may have been deleted, or you may not have access to it." />
+  if (!inv) return <PageSkeleton />
+  return <InvoiceView key={inv.version} inv={inv} dialog={dialog} setDialog={setDialog} onReset={lookAgain} statusName={(k) => invoiceStatusName(statuses, k)} />
+}
+
+type InvoiceDialog = 'raise' | 'cancel' | 'delete' | 'print' | 'pay' | 'credit' | 'creditNote'
+
+function InvoiceView({ inv, statusName, dialog, setDialog, onReset }: {
+  inv: Invoice
+  statusName: (key: string) => string
+  dialog: InvoiceDialog | null
+  setDialog: (dialog: InvoiceDialog | null) => void
+  /** Nothing is typed any more: a newer copy that waited may show. */
+  onReset: () => void
+}) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
   const canPrint = usePermission(SCREENS.invoices, 'print')
-  const [dialog, setDialog] = useState<'raise' | 'cancel' | 'delete' | 'print' | 'pay' | 'credit' | 'creditNote' | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const form = useForm<InvoiceValues>({ resolver: zodResolver(invoiceSchema), defaultValues: toValues(inv) })
   const dirty = form.formState.isDirty
@@ -92,13 +110,11 @@ function InvoiceView({ inv, statusName }: { inv: Invoice; statusName: (key: stri
       toast({ tone: 'success', title: 'Draft saved' })
     } catch (err) {
       const { fields, message } = saveProblem(err, 'invoice')
-      const other: string[] = []
       for (const [key, text] of Object.entries(fields)) {
         const field = formField(key)
         if (field === 'invoiceDate' || field === 'placeOfSupply' || /^lines\.\d+\.(quantity|hsnCode)$/.test(field)) form.setError(field as keyof InvoiceValues, { message: text })
-        else other.push(text)
       }
-      setProblem(message ?? (other.length > 0 ? other.join(' ') : null))
+      setProblem(message)
     }
   }
 
@@ -186,7 +202,7 @@ function InvoiceView({ inv, statusName }: { inv: Invoice; statusName: (key: stri
           />
         </div>
         {inv.canEdit && (
-          <SaveBar dirty={dirty} saving={form.formState.isSubmitting} saveLabel="Save draft" onCancel={() => form.reset()} />
+          <SaveBar dirty={dirty} saving={form.formState.isSubmitting} saveLabel="Save draft" onCancel={() => { flushSync(() => form.reset()); onReset() }} />
         )}
       </form>
 
@@ -368,7 +384,7 @@ function ConfirmDialog({ title, action, children, onClose, onConfirm }: {
       await onConfirm()
       onClose()
     } catch (err) {
-      setError(saveProblem(err, 'invoice').message ?? 'Could not do that. Try again.')
+      setError(saveProblem(err, 'invoice').message)
     } finally {
       setBusy(false)
     }
@@ -376,7 +392,7 @@ function ConfirmDialog({ title, action, children, onClose, onConfirm }: {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} title={title}
       footer={<><Button variant="ghost" onClick={onClose}>Close</Button><Button variant="primary" loading={busy} onClick={() => void go()}>{action}</Button></>}>
-      {error && <Notice tone="bad">{error}</Notice>}
+      {error && <Notice tone="bad"><SettingsText text={error} /></Notice>}
       {children}
     </Dialog>
   )
@@ -394,7 +410,7 @@ function CancelDialog({ inv, onClose, onSave }: { inv: Invoice; onClose: () => v
       onClose()
     } catch (err) {
       const problem = saveProblem(err, 'invoice')
-      setError(problem.fields.reason ?? problem.message ?? 'Could not cancel. Try again.')
+      setError(problem.fields.reason ?? problem.message)
     } finally {
       setBusy(false)
     }
@@ -424,7 +440,7 @@ function PrintDialog({ inv, onClose }: { inv: Invoice; onClose: () => void }) {
     try {
       await downloadInvoicePdf(inv.id, copy)
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'invoice').message ?? 'Could not make the PDF. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'invoice').message })
     } finally {
       setBusy(null)
     }

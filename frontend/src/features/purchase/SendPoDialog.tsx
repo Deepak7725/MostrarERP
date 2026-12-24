@@ -22,7 +22,7 @@ export function SendPoDialog({ po, channel, onClose, onSent }: {
   onClose: () => void
   onSent: (saved: PurchaseOrder) => Promise<void>
 }) {
-  const { data: share, isError } = useQuery({ queryKey: ['purchase-orders', 'share', po.id], queryFn: ({ signal }) => getPurchaseOrderShare(po.id, signal) })
+  const { data: share, isLoadingError: isError } = useQuery({ queryKey: ['purchase-orders', 'share', po.id], queryFn: ({ signal }) => getPurchaseOrderShare(po.id, signal) })
   const whatsApp = channel === 'whatsapp'
   if (share) return <SendForm po={po} share={share} whatsApp={whatsApp} onClose={onClose} onSent={onSent} />
   return (
@@ -63,7 +63,7 @@ function SendForm({ po, share, whatsApp, onClose, onSent }: {
       onClose()
     } catch (err) {
       tab?.close()
-      setError({ form: saveProblem(err, 'purchase order').message ?? 'Could not send. Try again.' })
+      setError({ form: saveProblem(err, 'purchase order').message })
     } finally {
       setBusy(false)
     }

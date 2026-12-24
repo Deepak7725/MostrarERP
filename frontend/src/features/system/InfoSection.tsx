@@ -11,7 +11,7 @@ function utc(iso: string): string {
 
 /** System → Info (task 0.12, spec §1): versions, database, last database update and server time. */
 export function InfoSection() {
-  const { data, isPending, isError, error, refetch, isFetching } = useQuery({ queryKey: [...SYSTEM_KEY, 'info'], queryFn: ({ signal }) => getSystemInfo(signal) })
+  const { data, isPending, isLoadingError: isError, error, refetch, isFetching } = useQuery({ queryKey: [...SYSTEM_KEY, 'info'], queryFn: ({ signal }) => getSystemInfo(signal) })
 
   return (
     <Card>

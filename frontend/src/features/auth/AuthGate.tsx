@@ -19,7 +19,7 @@ export function AuthGate() {
   const navigate = useNavigate()
   const toast = useToast()
   const queryClient = useQueryClient()
-  const { data: user, isError, refetch } = useSessionQuery()
+  const { data: user, isLoadingError: isError, refetch } = useSessionQuery()
 
   const [askPassword, setAskPassword] = useState(false)
 

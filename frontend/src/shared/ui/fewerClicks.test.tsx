@@ -56,6 +56,24 @@ describe('Dialog onSubmit', () => {
   })
 })
 
+// Task F.48: a tap beside the box must not throw away what was typed.
+describe('Dialog and a tap outside', () => {
+  it('stays open with its text; Esc and the X still close it', async () => {
+    const user = userEvent.setup()
+    const change = vi.fn()
+    render(<Dialog open onOpenChange={change} title="Edit order"><Field label="Notes"><Input /></Field></Dialog>)
+    await user.type(screen.getByLabelText('Notes'), 'Call first')
+    await new Promise((r) => setTimeout(r, 10)) // Radix listens for outside taps one tick after opening
+    await user.pointer({ keys: '[TouchA]', target: document.querySelector('.overlay')! })
+    await user.click(document.querySelector('.overlay')!)
+    expect(change).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Notes')).toHaveValue('Call first')
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(change).toHaveBeenCalledTimes(2)
+  })
+})
+
 function RemoveWall({ onUndo }: { onUndo: () => void }) {
   const toast = useToast()
   return <button onClick={() => toast({ tone: 'info', title: 'Wall A removed', action: { label: 'Undo', onClick: onUndo } })}>Remove</button>

@@ -55,7 +55,7 @@ export function InvoicesPage() {
   const list = useListState('billing.invoices', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...INVOICES_KEY, 'list', params],
     queryFn: ({ signal }) => getInvoices(params, signal),
     placeholderData: keepPreviousData,
@@ -123,7 +123,7 @@ export function InvoicesPage() {
 /** The invoices of one order (its Invoices tab). */
 export function InvoicesPanel({ orderId }: { orderId: number }) {
   const params = { sort: '-number', search: '', status: '', from: '', to: '', orderId: String(orderId), page: 1, pageSize: 100 }
-  const { data, isPending, isError } = useQuery({ queryKey: [...INVOICES_KEY, 'list', params], queryFn: ({ signal }) => getInvoices(params, signal) })
+  const { data, isPending, isLoadingError: isError } = useQuery({ queryKey: [...INVOICES_KEY, 'list', params], queryFn: ({ signal }) => getInvoices(params, signal) })
   const { data: statuses } = useQuery({ queryKey: INVOICE_STATUSES_KEY, queryFn: ({ signal }) => getInvoiceStatuses(signal) })
   if (isError) return <State kind="error" title="Could not load the invoices" />
   return (

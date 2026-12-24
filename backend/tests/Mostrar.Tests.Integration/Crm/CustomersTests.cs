@@ -87,6 +87,7 @@ public class CustomersTests(DatabasesFixture databases)
         using (var stale = await sales.PutAsJsonAsync(Uri($"/api/customers/{mine.Id}"), Save(mine)))
         {
             Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+            Assert.Contains("\"code\":\"stale\"", await stale.Content.ReadAsStringAsync(), StringComparison.Ordinal); // task F.48
         }
 
         // Field checks: GSTIN check digit, PAN against GSTIN, payment terms, state, mobile.

@@ -161,7 +161,7 @@ describe('no answer to a money save', () => {
     expect(await amount()).toHaveValue(500)
     await fill(user, '600')
     await press(user, 'Save receipt')
-    await screen.findByText('Too much.')
+    await screen.findAllByText('Too much.')
     await press(user, 'Save receipt')
     await screen.findByText(/Already saved as receipt RC\/12/)
     await press(user, 'Save receipt')
@@ -247,7 +247,7 @@ describe('no answer to a money save', () => {
     await fill(user, '500')
     await press(user, 'Save receipt')
     await press(user, 'Try again')
-    await screen.findByText('Nothing is owed.')
+    await screen.findAllByText('Nothing is owed.')
     expect(localStorage).toHaveLength(0)
   })
 
@@ -294,7 +294,7 @@ describe('no answer to a money save', () => {
     const user = show(order())
     await fill(user, '500')
     await press(user, 'Save receipt')
-    await screen.findByText('Too much.')
+    await screen.findAllByText('Too much.')
     expect(localStorage).toHaveLength(0)
   })
 

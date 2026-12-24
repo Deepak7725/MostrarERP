@@ -18,7 +18,7 @@ import styles from './JobMoves.module.css'
  */
 export function JobMaterials({ jobCardId, jobNumber }: { jobCardId: number; jobNumber: string }) {
   const [kind, setKind] = useState<Kind | null>(null)
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: jobMaterialsKey(jobCardId),
     queryFn: ({ signal }) => getJobMaterials(jobCardId, signal),
   })
@@ -94,8 +94,7 @@ function MoveDialog({ jobCardId, jobNumber, kind, data, onClose }: { jobCardId: 
       toast({ tone: 'success', title: kind === 'issue' ? `Material issued to ${jobNumber}` : `Material returned from ${jobNumber}` })
       onClose()
     } catch (err) {
-      const p = saveProblem(err, 'job card')
-      setProblem(p.message ?? Object.values(p.fields)[0] ?? null)
+      setProblem(saveProblem(err, 'job card').message)
     } finally {
       setBusy(false)
     }

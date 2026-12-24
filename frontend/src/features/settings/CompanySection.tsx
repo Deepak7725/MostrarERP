@@ -6,6 +6,7 @@ import { ImageUp, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { Badge, Button, Card, CardBody, CardHeader, Dialog, Field, Input, Notice, Select, Skeleton, State, useToast } from '../../shared/ui'
 import { ApiError } from '../../shared/api/http'
 import { INDIAN_STATES } from '../../shared/lib/india'
+import { useFormBase } from '../../shared/hooks/useFormBase'
 import { usePermission, SCREENS } from '../auth/permissions'
 import {
   addBankAccount, BANKS_KEY, blankToNull, COMPANY_KEY, getBankAccounts, getCompany, imageUrl, removeBankAccount, removeImage,
@@ -14,6 +15,7 @@ import {
 } from './settingsApi'
 import { bankSchema, companySchema, type BankValues, type CompanyValues } from './schemas'
 import styles from './Settings.module.css'
+import { saveProblem } from './saveProblem'
 
 const toValues = (c: CompanyProfile): CompanyValues => ({
   name: c.name,
@@ -35,7 +37,7 @@ const formField = (key: string) => key.replace(/^address\./, '')
 
 /** Settings → Company (task 0.7, spec §2.1): profile, logo and signature, bank accounts. */
 export function CompanySection() {
-  const { data: company, isError, refetch } = useQuery({ queryKey: COMPANY_KEY, queryFn: ({ signal }) => getCompany(signal) })
+  const { data: company, isLoadingError: isError, refetch } = useQuery({ queryKey: COMPANY_KEY, queryFn: ({ signal }) => getCompany(signal) })
   const canEdit = usePermission(SCREENS.settingsCompany, 'edit')
 
   if (isError)
@@ -69,8 +71,9 @@ function ProfileForm({ company, canEdit }: { company: CompanyProfile; canEdit: b
   const form = useForm<CompanyValues>({ resolver: zodResolver(companySchema), defaultValues: toValues(company) })
   const e = form.formState.errors
 
-  // A newer copy from the server (for example after saving) becomes the new starting point.
-  useEffect(() => form.reset(toValues(company)), [company, form])
+  // A newer copy from the server (for example after saving) becomes the new starting point, unless something is typed.
+  const base = useFormBase(company, 'company', form.formState.isDirty)
+  useEffect(() => form.reset(toValues(base)), [base, form])
 
   const submit = form.handleSubmit(async (v) => {
     setProblem(null)
@@ -85,14 +88,15 @@ function ProfileForm({ company, canEdit }: { company: CompanyProfile; canEdit: b
         phone: blankToNull(v.phone),
         email: blankToNull(v.email),
         website: blankToNull(v.website),
-        version: company.version,
+        version: base.version,
       })
+      form.reset(v) // nothing unsaved now, so the saved copy is taken
       queryClient.setQueryData(COMPANY_KEY, saved)
       toast({ tone: 'success', title: 'Company saved' })
     } catch (err) {
-      const error = err instanceof ApiError ? err : new ApiError(0, { detail: 'Something went wrong. Try again.' })
-      for (const [key, message] of Object.entries(error.fieldErrors)) form.setError(formField(key) as keyof CompanyValues, { message })
-      if (Object.keys(error.fieldErrors).length === 0) setProblem(error.status === 409 ? 'Someone else changed the company while you were editing. Reload the page and try again.' : error.message)
+      const { fields, message } = saveProblem(err, 'page')
+      for (const [key, text] of Object.entries(fields)) form.setError(formField(key) as keyof CompanyValues, { message: text })
+      setProblem(message)
     }
   })
 
@@ -324,9 +328,9 @@ function BankDialog({ account, onClose, onSaved }: { account: BankAccount | null
       onSaved()
       onClose()
     } catch (err) {
-      const error = err instanceof ApiError ? err : new ApiError(0, { detail: 'Something went wrong. Try again.' })
-      for (const [key, message] of Object.entries(error.fieldErrors)) form.setError(key as keyof BankValues, { message })
-      if (Object.keys(error.fieldErrors).length === 0) setProblem(error.message)
+      const { fields, message } = saveProblem(err, 'bank account')
+      for (const [key, text] of Object.entries(fields)) form.setError(key as keyof BankValues, { message: text })
+      setProblem(message)
     }
   })
 

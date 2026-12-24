@@ -51,11 +51,11 @@ export function SwitchesSection() {
             </Select>
           </Field>
         )}
-        {companies.isError || modules.isError ? (
+        {companies.isLoadingError || modules.isLoadingError ? (
           <State
             kind="error"
             title="Could not load the switches"
-            action={<Button onClick={() => void (companies.isError ? companies.refetch() : modules.refetch())}>Try again</Button>}
+            action={<Button onClick={() => void (companies.isLoadingError ? companies.refetch() : modules.refetch())}>Try again</Button>}
           />
         ) : !modules.data ? (
           <Skeleton height="16rem" />

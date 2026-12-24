@@ -18,7 +18,7 @@ import styles from '../quotations/Quotations.module.css'
 /** One credit note (/credit-notes/:id): read only, with PDF and Cancel (Owner). */
 export function CreditNotePage() {
   const id = Number(useParams().id)
-  const { data: note, isError } = useQuery({ queryKey: creditNoteKey(id), queryFn: ({ signal }) => getCreditNote(id, signal) })
+  const { data: note, isLoadingError: isError } = useQuery({ queryKey: creditNoteKey(id), queryFn: ({ signal }) => getCreditNote(id, signal) })
   if (isError) return <State kind="error" title="Could not open this credit note" description="It may not exist, or you may not have access to it." />
   if (!note) return <PageSkeleton />
   return <CreditNoteView note={note} />
@@ -35,7 +35,7 @@ function CreditNoteView({ note }: { note: CreditNote }) {
     try {
       await downloadCreditNotePdf(note.id)
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'credit note').message ?? 'Could not make the PDF. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'credit note').message })
     }
   }
 

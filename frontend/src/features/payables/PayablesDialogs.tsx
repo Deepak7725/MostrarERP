@@ -5,7 +5,8 @@ import { formatDate, formatINR } from '../../shared/lib/format'
 import { todayIst } from '../crm/leadsApi'
 import { NoAnswerDialog } from '../receipts/NoAnswerDialog'
 import { onceText, useSafeSave } from '../receipts/useSafeSave'
-import { saveProblem } from '../settings/saveProblem'
+import { rowErrors, saveProblem } from '../settings/saveProblem'
+import { SettingsText } from '../settings/SettingsText'
 import styles from '../quotations/Quotations.module.css'
 import {
   getPaymentOptions, getSupplierAccount, PAYMENT_OPTIONS_KEY, paySupplier, refreshPayables, splitOldestFirst, supplierAccountKey,
@@ -28,14 +29,14 @@ export function PaySupplierDialog({ supplierId, billId, onClose }: { supplierId:
       toast({ tone: 'success', title: `Payment ${payment.number} saved`, description: onceText(again) })
       onClose()
     },
-    onProblem: (err) => {
+    onProblem: (err, sent) => {
       const problem = saveProblem(err, 'payment')
-      setErrors({ ...problem.fields, ...(problem.message ? { form: problem.message } : {}) })
+      setErrors({ ...rowErrors(problem.fields, 'allocations', sent.allocations.map((a) => a.billId)), form: problem.message })
     },
   })
   const kept = safe.kept
-  const { data: options } = useQuery({ queryKey: PAYMENT_OPTIONS_KEY, queryFn: ({ signal }) => getPaymentOptions(signal) })
-  const { data: account, isError } = useQuery({ queryKey: supplierAccountKey(supplierId), queryFn: ({ signal }) => getSupplierAccount(supplierId, signal) })
+  const { data: options } = useQuery({ queryKey: PAYMENT_OPTIONS_KEY, queryFn: ({ signal }) => getPaymentOptions(signal), refetchOnWindowFocus: true }) // a bank account may just have been added in another tab
+  const { data: account, isLoadingError: isError } = useQuery({ queryKey: supplierAccountKey(supplierId), queryFn: ({ signal }) => getSupplierAccount(supplierId, signal) })
   const [date, setDate] = useState(kept?.paymentDate ?? todayIst())
   const [amount, setAmount] = useState(kept ? String(kept.amount) : '')
   const [modeId, setModeId] = useState(kept ? String(kept.paymentModeId) : '')
@@ -55,16 +56,23 @@ export function PaySupplierDialog({ supplierId, billId, onClose }: { supplierId:
     setSplit(Object.fromEntries(Object.entries(filled).map(([k, v]) => [k, v > 0 ? String(v) : ''])))
   }
 
+  // An amount typed while the bills were still loading is set against them once they are here.
+  const [ready, setReady] = useState(!!account || !!kept)
+  if (account && !ready) {
+    setReady(true)
+    if (amount) changeAmount(amount)
+  }
+
   const save = async () => {
     const next: Record<string, string> = {}
     const value = money(amount)
     if (!(value > 0)) next.amount = 'Enter the amount.'
     if (!modeId) next.paymentModeId = 'Choose how it was paid.'
     if (needsBank && !bankId) next.bankAccountId = 'Choose the bank account the money came from.'
-    bills.forEach((b, i) => {
+    bills.forEach((b) => {
       const part = money(split[b.id] || '0')
-      if (!(part >= 0)) next[`allocations[${i}].amount`] = 'Enter 0 or more.'
-      else if (part > b.balance) next[`allocations[${i}].amount`] = `Only ${formatINR(b.balance)} is owed.`
+      if (!(part >= 0)) next[`allocations[${b.id}]`] = 'Enter 0 or more.'
+      else if (part > b.balance) next[`allocations[${b.id}]`] = `Only ${formatINR(b.balance)} is owed.`
     })
     if (value > 0 && left !== 0) next.amount = `Set the whole amount against bills (${formatINR(Math.abs(left))} ${left > 0 ? 'left over' : 'too much'}).`
     setErrors(next)
@@ -97,7 +105,6 @@ export function PaySupplierDialog({ supplierId, billId, onClose }: { supplierId:
       ) : (
         <div className={styles.stack}>
           {errors.form && <Notice tone="bad">{errors.form}</Notice>}
-          {errors.allocations && <Notice tone="bad">{errors.allocations}</Notice>}
           <div className={styles.formGrid}>
             <Field label="Amount (₹)" required error={errors.amount}>
               <Input type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => changeAmount(e.target.value)} />
@@ -112,7 +119,8 @@ export function PaySupplierDialog({ supplierId, billId, onClose }: { supplierId:
               </Select>
             </Field>
             {needsBank && (
-              <Field label="Bank account" required error={errors.bankAccountId}>
+              <Field label="Bank account" required error={errors.bankAccountId}
+                hint={options?.bankAccounts.length === 0 && <SettingsText text="No bank account yet. Add one in Settings → Company." />}>
                 <Select value={bankId} onChange={(e) => setBankId(e.target.value)}>
                   <option value="">Choose…</option>
                   {options?.bankAccounts.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -138,7 +146,7 @@ export function PaySupplierDialog({ supplierId, billId, onClose }: { supplierId:
                   </tr>
                 </thead>
                 <tbody>
-                  {bills.map((b, i) => (
+                  {bills.map((b) => (
                     <tr key={b.id}>
                       <td className={styles.wide}>{b.billNo}</td>
                       <td>
@@ -149,7 +157,7 @@ export function PaySupplierDialog({ supplierId, billId, onClose }: { supplierId:
                       <td className={styles.num}><span className={styles.cellLabel} aria-hidden="true">Balance</span>{formatINR(b.balance)}</td>
                       <td>
                         <span className={styles.cellLabel} aria-hidden="true">Pay now</span>
-                        <Field label={`Pay now on ${b.billNo}`} hideLabel error={errors[`allocations[${i}].amount`]}>
+                        <Field label={`Pay now on ${b.billNo}`} hideLabel error={errors[`allocations[${b.id}]`]}>
                           <Input type="number" inputMode="decimal" min="0" step="0.01" value={split[b.id] ?? ''} onChange={(e) => setSplit({ ...split, [b.id]: e.target.value })} />
                         </Field>
                       </td>
@@ -188,7 +196,7 @@ export function ReasonDialog({ title, description, label, action, onClose, onSav
       onClose()
     } catch (err) {
       const problem = saveProblem(err, 'record')
-      setError(problem.fields.reason ?? problem.message ?? 'Could not save. Try again.')
+      setError(problem.fields.reason ?? problem.message)
     } finally {
       setBusy(false)
     }

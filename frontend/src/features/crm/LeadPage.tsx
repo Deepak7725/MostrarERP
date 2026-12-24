@@ -48,7 +48,7 @@ export function LeadPage() {
   const canQuote = usePermission(SCREENS.quotations, 'create')
   const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
   const canDesign = usePermission(SCREENS.siteDesigns, 'create')
-  const { data: lead, isError } = useQuery({ queryKey: leadKey(id), queryFn: ({ signal }) => getLead(id, signal) })
+  const { data: lead, isLoadingError: isError } = useQuery({ queryKey: leadKey(id), queryFn: ({ signal }) => getLead(id, signal) })
   const { data: options } = useQuery({ queryKey: LEAD_OPTIONS_KEY, queryFn: ({ signal }) => getLeadOptions(signal) })
   const needsDesign = canSeeDesigns && lead?.status === 'RequirementTaken'
   const designs = useQuery({
@@ -222,12 +222,13 @@ export function LeadPage() {
  * Change status by hand (decided 20 Nov 2026): Contacted, Requirement taken, Quoted, On hold, Lost (with a reason), or
  * back to New. Won comes from converting the lead (task 1.4). Opening a closed lead again asks for a follow-up date.
  */
-function ChangeStatusDialog({ lead, options, onClose, onSaved }: {
+function ChangeStatusDialog({ lead: live, options, onClose, onSaved }: {
   lead: Lead
   options: LeadOptions
   onClose: () => void
   onSaved: (lead: Lead) => Promise<void>
 }) {
+  const [lead] = useState(live) // as it was when the box opened (task F.48)
   const choices = options.statuses.filter((s) => s.canSetByHand && s.key !== lead.status)
   const [status, setStatus] = useState<LeadStatus | ''>('')
   const [lostReasonId, setLostReasonId] = useState('')

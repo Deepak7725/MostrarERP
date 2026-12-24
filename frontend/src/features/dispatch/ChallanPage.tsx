@@ -33,7 +33,7 @@ export function ChallanPage() {
   const [dialog, setDialog] = useState<'dispatch' | 'deliver' | 'delete' | null>(null)
   const [busy, setBusy] = useState(false)
   const canEdit = usePermission(SCREENS.dispatch, 'edit')
-  const { data: c, isError } = useQuery({ queryKey: challanKey(id), queryFn: ({ signal }) => getChallan(id, signal) })
+  const { data: c, isLoadingError: isError } = useQuery({ queryKey: challanKey(id), queryFn: ({ signal }) => getChallan(id, signal) })
   const { data: statuses } = useQuery({ queryKey: [...CHALLANS_KEY, 'statuses'], queryFn: ({ signal }) => getChallanStatuses(signal) })
 
   if (isError) return <State kind="error" title="Could not open this challan" description="It may not exist, or you may not have access to it." />
@@ -64,7 +64,7 @@ export function ChallanPage() {
       await saved(await dispatchChallan(c.id, c.version), `Challan ${c.number} dispatched`)
       setDialog(null)
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'challan').message ?? 'Could not dispatch it. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'challan').message })
     } finally {
       setBusy(false)
     }
@@ -79,7 +79,7 @@ export function ChallanPage() {
       toast({ tone: 'success', title: `Challan ${c.number} deleted` })
       void navigate(`/orders/${c.orderId}`)
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'challan').message ?? 'Could not delete it. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'challan').message })
       setDialog(null)
     } finally {
       setBusy(false)
@@ -100,7 +100,7 @@ export function ChallanPage() {
       void queryClient.invalidateQueries({ queryKey: recordKey('delivery-challan', c.id) })
     } catch (err) {
       tab?.close()
-      toast({ tone: 'error', title: saveProblem(err, 'message').message ?? 'Could not make the message. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'message').message })
     }
   }
 

@@ -58,7 +58,7 @@ export function PurchaseOrdersPage() {
   const list = useListState('purchase.orders', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...PURCHASE_ORDERS_KEY, 'list', params],
     queryFn: ({ signal }) => getPurchaseOrders(params, signal),
     placeholderData: keepPreviousData,
@@ -139,7 +139,7 @@ export function PurchaseOrdersPage() {
 
 /** A supplier's purchase orders, newest first (the table on the supplier page). */
 export function PurchaseOrdersPanel({ supplierId }: { supplierId: number }) {
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...PURCHASE_ORDERS_KEY, 'supplier', supplierId],
     queryFn: ({ signal }) => getPurchaseOrders({ ...FILTERS, supplierId: String(supplierId), sort: '-number', search: '', page: 1, pageSize: 50 }, signal),
   })

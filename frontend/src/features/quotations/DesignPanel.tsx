@@ -28,7 +28,7 @@ export function DesignPanel({ quotationId }: { quotationId: number }) {
   const [deleting, setDeleting] = useState<QuotationDesign | null>(null)
   const [filesOf, setFilesOf] = useState<number | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  const { data, isPending, isError } = useQuery({ queryKey: designsKey(quotationId), queryFn: ({ signal }) => getDesigns(quotationId, signal) })
+  const { data, isPending, isLoadingError: isError } = useQuery({ queryKey: designsKey(quotationId), queryFn: ({ signal }) => getDesigns(quotationId, signal) })
 
   const refresh = async () => {
     await Promise.all([
@@ -44,7 +44,7 @@ export function DesignPanel({ quotationId }: { quotationId: number }) {
       await refresh()
       toast({ tone: 'success', title: message })
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'design').message ?? 'Could not do that. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'design').message })
     } finally {
       setBusy(null)
     }
@@ -208,7 +208,7 @@ function DesignDialog({ asking, contacts, onClose, onSave }: {
     } catch (err) {
       const problem = saveProblem(err, 'design')
       setErrors(problem.fields)
-      setForm(problem.message ?? 'Could not save. Try again.')
+      setForm(problem.message)
     } finally {
       setBusy(false)
     }

@@ -35,7 +35,7 @@ export function PurchaseOrderPage() {
   const [deleting, setDeleting] = useState(false)
   const [busy, setBusy] = useState<PurchaseOrderAction | 'pdf' | null>(null)
   const [sending, setSending] = useState<SendChannel | null>(null)
-  const { data: po, isError } = useQuery({ queryKey: purchaseOrderKey(id), queryFn: ({ signal }) => getPurchaseOrder(id, signal) })
+  const { data: po, isLoadingError: isError } = useQuery({ queryKey: purchaseOrderKey(id), queryFn: ({ signal }) => getPurchaseOrder(id, signal) })
   const { data: options } = useQuery({ queryKey: PURCHASE_ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getPurchaseOrderOptions(signal) })
 
   if (isError) return <State kind="error" title="Could not open this purchase order" description="It may have been deleted, or you may not have access to it." />
@@ -56,7 +56,7 @@ export function PurchaseOrderPage() {
       const saved = await actOnPurchaseOrder(po.id, action, po.version)
       await done(saved, message(saved))
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'purchase order').message ?? 'Could not do that. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'purchase order').message })
     } finally {
       setBusy(null)
     }

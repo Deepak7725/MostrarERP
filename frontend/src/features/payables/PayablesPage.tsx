@@ -45,7 +45,7 @@ export function PayablesPage() {
   const list = useListState('billing.payables', { filters: FILTERS, sort: '-total' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const request = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...PAYABLES_KEY, 'list', request],
     queryFn: ({ signal }) => getPayables(request, signal),
     placeholderData: keepPreviousData,

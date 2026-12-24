@@ -14,7 +14,7 @@ const PAGE = 20
 export function RecordActivity({ type, id }: { type: string; id: number }) {
   const [take, setTake] = useState(PAGE)
   const queryClient = useQueryClient()
-  const { data, isPending, isError, error } = useQuery({
+  const { data, isPending, isLoadingError: isError, error } = useQuery({
     queryKey: [...recordKey(type, id), 'activity', take],
     queryFn: ({ signal }) => getActivity(type, id, take, signal),
     placeholderData: (previous) => previous,
@@ -41,7 +41,7 @@ export function RecordActivity({ type, id }: { type: string; id: number }) {
  */
 export function RecordAttachments({ type, id }: { type: string; id: number }) {
   const queryClient = useQueryClient()
-  const { data, isPending, isError, error } = useQuery({
+  const { data, isPending, isLoadingError: isError, error } = useQuery({
     queryKey: [...recordKey(type, id), 'attachments'],
     queryFn: ({ signal }) => getAttachments(type, id, signal),
   })

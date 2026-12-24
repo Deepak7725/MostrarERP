@@ -59,6 +59,12 @@ public class CollectionsTests(DatabasesFixture databases)
         Assert.Equal(0m, account.Credit);
         Assert.Equal([inv1.Id, inv2.Id], account.OpenInvoices.Select(i => i.Id));
 
+        // Cancelled since the box was opened (F.48): the answer names the invoice.
+        var gone = await RaiseAsync(accounts, (await OrderAsync(owner, s, customer.Id)).Id);
+        await SendAsync<InvoiceDto>(owner, HttpMethod.Post, $"/api/invoices/{gone.Id}/cancel", new CancelInvoiceRequest("Wrong", gone.Version));
+        var late = await accounts.PostAsJsonAsync(Uri("/api/receipts/payments"), Pay(customer.Id, cash, 10m, (gone.Id, 10m)));
+        Assert.Contains($"{gone.Number} is no longer open.", await late.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
         // Over-allocation is blocked: more than an invoice's balance, or more than the amount received.
         Assert.Equal(HttpStatusCode.BadRequest, await PayStatusAsync(accounts, Pay(customer.Id, cash, 50000m, (inv1.Id, 40000.01m))));
         Assert.Equal(HttpStatusCode.BadRequest, await PayStatusAsync(accounts, Pay(customer.Id, cash, 1000m, (inv1.Id, 2000m))));

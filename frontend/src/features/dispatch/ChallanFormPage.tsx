@@ -8,6 +8,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import {
   Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, State, useToast,
 } from '../../shared/ui'
+import { useFormBase } from '../../shared/hooks/useFormBase'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { todayIst } from '../crm/leadsApi'
 import { ORDERS_KEY } from '../orders/ordersApi'
@@ -37,9 +38,10 @@ export function ChallanFormPage() {
   const { id } = useParams()
   const [search] = useSearchParams()
   const challanId = id ? Number(id) : null
-  const { data: challan, isError: challanFailed } = useQuery({ queryKey: challanKey(challanId ?? 0), queryFn: ({ signal }) => getChallan(challanId!, signal), enabled: challanId !== null })
+  const { data: latest, isLoadingError: challanFailed } = useQuery({ queryKey: challanKey(challanId ?? 0), queryFn: ({ signal }) => getChallan(challanId!, signal), enabled: challanId !== null })
+  const challan = useFormBase(latest, challanId)
   const orderId = challan?.orderId ?? (Number(search.get('orderId')) || null)
-  const { data: options, isError: optionsFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed } = useQuery({
     queryKey: dispatchOptionsKey(orderId ?? 0, challanId ?? undefined),
     queryFn: ({ signal }) => getDispatchOptions(orderId!, challanId ?? undefined, signal),
     enabled: orderId !== null,
@@ -98,14 +100,12 @@ function ChallanForm({ challan, options }: { challan: Challan | null; options: D
       void navigate(`/dispatch/challans/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'challan')
-      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
-      const other: string[] = []
+      form.setError('root.save', { message }) // not saved: leaving still asks (LeaveGuard)
       for (const [key, text] of Object.entries(fields)) {
         const field = formField(key)
         if (field in form.getValues() || /^packages\.\d+$/.test(field)) form.setError((/^packages\.\d+$/.test(field) ? `${field}.contents` : field) as keyof Values, { message: text })
-        else other.push(text)
       }
-      setProblem(message ?? (other.length > 0 ? other.join(' ') : null))
+      setProblem(message)
     }
   }
 

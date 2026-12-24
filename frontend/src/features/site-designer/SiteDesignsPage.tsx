@@ -22,7 +22,7 @@ export function SiteDesignsPage() {
   const list = useListState('sales.site-designs', { filters: FILTERS, sort: '-updatedAtUtc' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...SITE_DESIGNS_KEY, 'list', params],
     queryFn: ({ signal }) => getSiteDesigns(params, signal),
     placeholderData: keepPreviousData,
@@ -133,7 +133,7 @@ export function PartySiteDesigns({ customerId, leadId, open = true }: { customer
   const params = {
     ...FILTERS, sort: '-updatedAtUtc', search: '', customerId: customerId ? String(customerId) : '', leadId: leadId ? String(leadId) : '', page: 1, pageSize: 50,
   }
-  const { data, isPending, isError } = useQuery({ queryKey: [...SITE_DESIGNS_KEY, 'list', params], queryFn: ({ signal }) => getSiteDesigns(params, signal) })
+  const { data, isPending, isLoadingError: isError } = useQuery({ queryKey: [...SITE_DESIGNS_KEY, 'list', params], queryFn: ({ signal }) => getSiteDesigns(params, signal) })
   const target = customerId ? `customerId=${customerId}` : `leadId=${leadId}`
   const columns: Column<ShopDesignListItem>[] = [
     { id: 'number', header: 'Design', primary: true, cell: (d) => <Link className={styles.link} to={`/site-designs/${d.id}`}>{designNo(d)}</Link> },

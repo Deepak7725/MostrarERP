@@ -8,6 +8,7 @@ import {
   type Column,
 } from '../../shared/ui'
 import { ApiError } from '../../shared/api/http'
+import { useFormBase } from '../../shared/hooks/useFormBase'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { ConfirmDelete } from './ConfirmDelete'
 import { saveProblem } from './saveProblem'
@@ -42,18 +43,19 @@ function RulesCard() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [problem, setProblem] = useState<string | null>(null)
-  const { data, isError, refetch } = useQuery({ queryKey: RULES_KEY, queryFn: ({ signal }) => getRules(signal) })
+  const { data, isLoadingError: isError, refetch } = useQuery({ queryKey: RULES_KEY, queryFn: ({ signal }) => getRules(signal) })
   const form = useForm<WorkflowRulesValues>({
     resolver: zodResolver(workflowRulesSchema),
     defaultValues: { quoteValidityDays: '15', advancePercent: '0', allowNegativeStock: false, followUpRequired: true, maxAttachmentMb: '10' },
   })
   const e = form.formState.errors
+  const base = useFormBase(data, 'rules', form.formState.isDirty)
   useEffect(() => {
-    if (data) form.reset(toValues(data))
-  }, [data, form])
+    if (base) form.reset(toValues(base))
+  }, [base, form])
 
   const submit = form.handleSubmit(async (v) => {
-    if (!data) return
+    if (!base) return
     setProblem(null)
     try {
       const saved = await saveRules({
@@ -62,8 +64,9 @@ function RulesCard() {
         allowNegativeStock: v.allowNegativeStock,
         followUpRequired: v.followUpRequired,
         maxAttachmentMb: Number(v.maxAttachmentMb),
-        version: data.version,
+        version: base.version,
       })
+      form.reset(v) // nothing unsaved now, so the saved copy is taken
       queryClient.setQueryData(RULES_KEY, saved)
       toast({ tone: 'success', title: 'Workflow rules saved' })
     } catch (err) {
@@ -178,7 +181,7 @@ function StagesCard() {
         actions={canEdit && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add stage</Button>}
       />
       <CardBody>
-        {stages.isError ? (
+        {stages.isLoadingError ? (
           <State kind="error" title="Could not load the stages" action={<Button onClick={() => void stages.refetch()}>Try again</Button>} />
         ) : (
           <DataTable
@@ -323,7 +326,7 @@ function StatusNamesCard() {
     <Card>
       <CardHeader title="Status names" description="Change the name shown for a status. The step itself and its order stay the same. Leave a box empty to keep the standard name." />
       <CardBody>
-        {records.isError ? (
+        {records.isLoadingError ? (
           <State kind="error" title="Could not load the status names" action={<Button onClick={() => void records.refetch()}>Try again</Button>} />
         ) : !record ? (
           <Skeleton height="8rem" />

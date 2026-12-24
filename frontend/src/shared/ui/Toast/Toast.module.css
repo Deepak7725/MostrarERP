@@ -83,7 +83,7 @@
 .action {
   flex-shrink: 0;
   align-self: center;
-  min-height: 32px;
+  min-height: var(--control-sm);
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
@@ -96,6 +96,20 @@
 
 .action:hover {
   background: var(--sunken);
+}
+
+/* Touch: stays small to the eye, with a finger-sized area around it. */
+@media (pointer: coarse) {
+  .close {
+    position: relative;
+    min-height: 0;
+  }
+
+  .close::after {
+    content: '';
+    position: absolute;
+    inset: -12px;
+  }
 }
 
 .close:hover {

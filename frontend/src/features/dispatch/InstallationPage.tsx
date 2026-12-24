@@ -31,7 +31,7 @@ export function InstallationPage() {
   const toast = useToast()
   const [dialog, setDialog] = useState<'edit' | 'done' | 'delete' | null>(null)
   const [busy, setBusy] = useState(false)
-  const { data: i, isError } = useQuery({ queryKey: installationKey(id), queryFn: ({ signal }) => getInstallation(id, signal) })
+  const { data: i, isLoadingError: isError } = useQuery({ queryKey: installationKey(id), queryFn: ({ signal }) => getInstallation(id, signal) })
   const { data: statuses } = useQuery({ queryKey: [...INSTALLATIONS_KEY, 'statuses'], queryFn: ({ signal }) => getInstallationStatuses(signal) })
 
   if (isError) return <State kind="error" title="Could not open this installation" description="It may not exist, or you may not have access to it." />
@@ -46,7 +46,7 @@ export function InstallationPage() {
       toast({ tone: 'success', title: 'Installation deleted' })
       void navigate(`/orders/${i.orderId}`)
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'installation').message ?? 'Could not delete it. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'installation').message })
       setDialog(null)
     } finally {
       setBusy(false)
@@ -149,9 +149,10 @@ export function InstallationPage() {
   )
 }
 
-function DoneDialog({ installation, onClose }: { installation: Installation; onClose: () => void }) {
+function DoneDialog({ installation: live, onClose }: { installation: Installation; onClose: () => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
+  const [installation] = useState(live) // as it was when the box opened: a newer copy must not lend its version to these values (task F.48)
   const [doneOn, setDoneOn] = useState(todayIst())
   const [doneBy, setDoneBy] = useState(installation.doneBy ?? '')
   const [signOffName, setSignOffName] = useState('')

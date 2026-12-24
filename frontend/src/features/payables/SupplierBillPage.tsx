@@ -24,7 +24,7 @@ export function SupplierBillPage() {
   const canSee = usePermission(SCREENS.supplierBills, 'view')
   const [paying, setPaying] = useState(false)
   const [cancelling, setCancelling] = useState(false)
-  const { data: bill, isError } = useQuery({ queryKey: billKey(id), queryFn: ({ signal }) => getBill(id, signal) })
+  const { data: bill, isLoadingError: isError } = useQuery({ queryKey: billKey(id), queryFn: ({ signal }) => getBill(id, signal) })
 
   if (isError) return <State kind="error" title="Could not open this bill" description="It may not exist, or you may not have access to it." />
   if (!bill || !canSee) return <PageSkeleton />

@@ -28,6 +28,13 @@
   font-size: var(--text-sm);
 }
 
+/* Phones: finger-sized buttons need the room, or Full screen drops to a row of its own above the picture (task F.48). */
+@media (max-width: 640px) {
+  .move > span {
+    display: none;
+  }
+}
+
 .body {
   min-width: 0;
 }

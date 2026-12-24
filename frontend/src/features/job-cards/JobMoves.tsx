@@ -23,7 +23,7 @@ export interface MoveTarget {
   onHold: boolean
 }
 
-type Mode = 'qc' | 'back'
+export type Mode = 'qc' | 'back'
 
 /** The button stays busy this long, so a quick second tap never lands on the next step or on the card that slides under the finger. */
 const TAP_MS = 600
@@ -37,14 +37,17 @@ const refresh = (queryClient: QueryClient, id: number) => Promise.all([
 /**
  * One button per job (task 2.4). Start (Open) and Done → next stage happen at once and can be undone (task F.46). QC (Pass, or
  * Rework to an earlier stage with a note and optional photos) and Move back for the Owner (with a note) ask in a box.
- * Nothing while the order is on hold.
+ * Nothing while the order is on hold, except a box that is already open: what was typed in it stays (task F.48).
+ * `onAsk`: the board opens the box itself, because this card moves to another column (and starts afresh) under an open box.
  */
-export function JobMoves({ job, canMove, canMoveBack, size = 'sm' }: { job: MoveTarget; canMove: boolean; canMoveBack: boolean; size?: 'sm' | 'md' }) {
+export function JobMoves({ job, canMove, canMoveBack, size = 'sm', onAsk }: { job: MoveTarget; canMove: boolean; canMoveBack: boolean; size?: 'sm' | 'md'; onAsk?: (mode: Mode) => void }) {
   const [mode, setMode] = useState<Mode | null>(null)
+  const ask = onAsk ?? setMode
   const [busy, setBusy] = useState(false)
   const queryClient = useQueryClient()
   const toast = useToast()
-  if (job.onHold) return null
+  const box = mode && <MoveDialog job={job} mode={mode} onClose={() => setMode(null)} />
+  if (job.onHold) return box
   const started = job.currentStage >= 0
   const packed = job.status === 'Packed'
 
@@ -70,7 +73,7 @@ export function JobMoves({ job, canMove, canMoveBack, size = 'sm' }: { job: Move
       } else if (status === 409) {
         toast({ tone: 'error', title: `${job.number} has already moved`, description: 'Check where it is now.' }) // by someone else, or by the tap whose answer was lost
       } else {
-        toast({ tone: 'error', title: `${job.number} not moved`, description: saveProblem(err, 'job card').message ?? undefined })
+        toast({ tone: 'error', title: `${job.number} not moved`, description: saveProblem(err, 'job card').message })
       }
     }
     await refresh(queryClient, job.id)
@@ -86,25 +89,26 @@ export function JobMoves({ job, canMove, canMoveBack, size = 'sm' }: { job: Move
     : !started
       ? { label: 'Start', icon: <Play />, onClick: () => void tap('start', `${job.stages[0]} started`) }
       : job.atQc
-        ? { label: 'QC check', icon: <ClipboardCheck />, onClick: () => setMode('qc') }
+        ? { label: 'QC check', icon: <ClipboardCheck />, onClick: () => ask('qc') }
         : { label: `Done → ${job.nextStage ?? 'Packed'}`, icon: <ArrowRight />, onClick: () => void tap('finish-stage', `${job.stages[job.currentStage]} done`) }
   const back = canMoveBack && started
-  if (!main && !back) return null
+  if (!main && !back) return box
 
   return (
     <>
       <div className={styles.actions}>
-        {back && <Button size={size} variant="ghost" icon={<Undo2 />} disabled={busy} onClick={() => setMode('back')}>Move back</Button>}
+        {back && <Button size={size} variant="ghost" icon={<Undo2 />} disabled={busy} onClick={() => ask('back')}>Move back</Button>}
         {main && <Button size={size} variant="primary" icon={main.icon} loading={busy} onClick={main.onClick}>{main.label}</Button>}
       </div>
-      {mode && <MoveDialog job={job} mode={mode} onClose={() => setMode(null)} />}
+      {box}
     </>
   )
 }
 
-function MoveDialog({ job, mode, onClose }: { job: MoveTarget; mode: Mode; onClose: () => void }) {
+export function MoveDialog({ job: live, mode, onClose }: { job: MoveTarget; mode: Mode; onClose: () => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
+  const [job] = useState(live) // as it was when the box opened: the board refreshes behind it every minute (task F.48)
   const [result, setResult] = useState<'pass' | 'rework'>('pass')
   const earlier = job.stages.slice(0, Math.min(job.currentStage, job.stages.length))
   const [toStage, setToStage] = useState(String(Math.max(earlier.length - 1, 0)))

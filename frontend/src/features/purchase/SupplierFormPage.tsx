@@ -8,6 +8,7 @@ import {
   Breadcrumbs, Card, CardBody, CardHeader, Checkbox, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
 } from '../../shared/ui'
 import { INDIAN_STATES } from '../../shared/lib/india'
+import { useFormBase } from '../../shared/hooks/useFormBase'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { saveProblem } from '../settings/saveProblem'
 import { createSupplier, getSupplier, supplierKey, SUPPLIERS_KEY, updateSupplier, type Supplier } from './purchaseApi'
@@ -18,11 +19,12 @@ import styles from '../quotations/Quotations.module.css'
 export function SupplierFormPage() {
   const { id } = useParams()
   const supplierId = id ? Number(id) : null
-  const { data: supplier, isError } = useQuery({
+  const { data: latest, isLoadingError: isError } = useQuery({
     queryKey: supplierKey(supplierId ?? 0),
     queryFn: ({ signal }) => getSupplier(supplierId!, signal),
     enabled: supplierId !== null,
   })
+  const supplier = useFormBase(latest, supplierId)
   if (isError) return <State kind="error" title="Could not load this supplier" description="It may not exist, or you may not have access to it." />
   if (supplierId !== null && !supplier) return <PageSkeleton />
   return <SupplierForm key={supplier?.version ?? 'new'} supplier={supplier ?? null} />
@@ -49,7 +51,7 @@ function SupplierForm({ supplier }: { supplier: Supplier | null }) {
       void navigate(`/suppliers/${saved.id}`)
     } catch (err) {
       const { fields, message } = saveProblem(err, 'supplier')
-      form.setError('root.save', { message: message ?? '' }) // not saved: leaving still asks (LeaveGuard)
+      form.setError('root.save', { message }) // not saved: leaving still asks (LeaveGuard)
       for (const [key, text] of Object.entries(fields)) form.setError(key as keyof SupplierValues, { message: text })
       setProblem(message)
     }

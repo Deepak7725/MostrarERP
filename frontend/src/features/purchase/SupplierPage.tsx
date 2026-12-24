@@ -13,7 +13,7 @@ export function SupplierPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
   const canSeeOrders = usePermission(SCREENS.purchaseOrders, 'view')
-  const { data: s, isError } = useQuery({ queryKey: supplierKey(id), queryFn: ({ signal }) => getSupplier(id, signal) })
+  const { data: s, isLoadingError: isError } = useQuery({ queryKey: supplierKey(id), queryFn: ({ signal }) => getSupplier(id, signal) })
 
   if (isError) return <State kind="error" title="Could not open this supplier" description="It may not exist, or you may not have access to it." />
   if (!s) return <PageSkeleton />

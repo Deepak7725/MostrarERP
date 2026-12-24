@@ -33,7 +33,7 @@ export function JobCardPage() {
   const stock = !isSwitchedOff(usePermissions().data, [SCREENS.materials]) // Inventory & purchase module (task 3.4 Materials tab)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
-  const { data: j, isError } = useQuery({ queryKey: jobCardKey(id), queryFn: ({ signal }) => getJobCard(id, signal) })
+  const { data: j, isLoadingError: isError } = useQuery({ queryKey: jobCardKey(id), queryFn: ({ signal }) => getJobCard(id, signal) })
   const { data: options } = useQuery({ queryKey: JOB_CARD_OPTIONS_KEY, queryFn: ({ signal }) => getJobCardOptions(signal) })
 
   if (isError) return <State kind="error" title="Could not open this job card" description="It may not exist, or you may not have access to it." />
@@ -55,7 +55,7 @@ export function JobCardPage() {
       toast({ tone: 'success', title: `Job card ${j.number} deleted` })
       void navigate('/job-cards')
     } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'job card').message ?? 'Could not delete it. Try again.' })
+      toast({ tone: 'error', title: saveProblem(err, 'job card').message })
       setConfirmDelete(false)
     } finally {
       setBusy(false)

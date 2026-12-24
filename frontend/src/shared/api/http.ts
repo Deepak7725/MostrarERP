@@ -57,6 +57,11 @@ export function onSessionEnded(listener: () => void): () => void {
   return () => sessionEnded.removeEventListener('ended', listener)
 }
 
+const staleRecord = new EventTarget()
+
+/** Called when a save is refused because someone else changed the record (code "stale"): what is on the screen is old. */
+export const onStaleRecord = (listener: () => void) => staleRecord.addEventListener('stale', listener)
+
 let renewing: Promise<boolean> | null = null
 
 /**
@@ -177,6 +182,7 @@ async function read<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const problem = (body as ProblemDetails | undefined) ?? { status: response.status, title: response.statusText }
     if (response.status === 429) problem.detail ??= 'Too many attempts. Wait a minute and try again.'
+    if (problem.code === 'stale') staleRecord.dispatchEvent(new Event('stale'))
     throw new ApiError(response.status, problem)
   }
   return body as T

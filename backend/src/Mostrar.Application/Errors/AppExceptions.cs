@@ -6,7 +6,13 @@ namespace Mostrar.Application.Errors;
 public sealed class NotFoundException(string message) : Exception(message);
 
 /// <summary>409: the save clashes with the current state (for example someone else saved first).</summary>
-public sealed class ConflictException(string message) : Exception(message);
+public sealed class ConflictException(string message, string? code = null) : Exception(message)
+{
+    /// <summary>The record was changed after this person opened it: the screen then says to copy what was typed.</summary>
+    public const string Stale = "stale";
+
+    public string? Code { get; } = code;
+}
 
 /// <summary>422: the request is well-formed but a business rule says no (for example deleting a sent invoice).</summary>
 public sealed class BusinessRuleException(string message) : Exception(message);

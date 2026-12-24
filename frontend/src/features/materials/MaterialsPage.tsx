@@ -33,7 +33,7 @@ export function MaterialsPage() {
   const list = useListState('inventory.materials', { filters: FILTERS, sort: 'name' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...MATERIALS_KEY, 'list', params],
     queryFn: ({ signal }) => getMaterials(params, signal),
     placeholderData: keepPreviousData,

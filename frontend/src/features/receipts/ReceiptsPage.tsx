@@ -34,7 +34,7 @@ export function ReceiptsPage() {
   const list = useListState('billing.receipts', { filters: FILTERS, sort: '-number' })
   const query = { sort: list.sort, search: list.search, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...RECEIPTS_KEY, 'list', params],
     queryFn: ({ signal }) => getReceipts(params, signal),
     placeholderData: keepPreviousData,
