@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ALL_PAGES } from '../../app/nav'
+import { SectionTabs } from '../../app/shell/SectionTabs'
 import { SidebarNav } from '../../app/shell/SidebarNav'
 import { PERMISSIONS_KEY, SCREENS, type DataScope, type PermissionAction, type Permissions, formAction } from './permissions'
 import { ScreenGate } from './ScreenGate'
@@ -99,24 +101,23 @@ describe('menu by role (task 0.6)', () => {
   it('Salesperson sees sales screens and nothing of purchase, expenses, website or settings', () => {
     const menu = menuFor(salesperson)
     expect(menu).toEqual([
-      'Dashboard', 'Leads', 'Follow-ups', 'Customers', 'Site designs', 'Design library', 'Quotations', 'Orders',
-      'Job cards', 'Production board', 'Dispatch', 'Invoices', 'Receipts', 'Outstanding', 'Products', 'Reports',
+      'Dashboard', 'Leads', 'Follow-ups', 'Customers', 'Site designs', 'Quotations', 'Orders', 'Catalogue', 'Production', 'Money in', 'Reports',
     ])
   })
 
   it('Accounts sees finance in full and no production', () => {
     const menu = menuFor(accounts)
-    expect(menu).toContain('Expenses')
-    expect(menu).toContain('Materials')
-    expect(menu).not.toContain('Job cards')
+    expect(menu).toHaveLength(13)
+    expect(menu).toEqual(expect.arrayContaining(['Stock & buying', 'Money in', 'Money out']))
     expect(menu).not.toContain('Settings')
+    expect(screen.getByRole('link', { name: 'Production' })).toHaveAttribute('href', '/dispatch') // the only page of it they may see
   })
 
   it('Owner sees every business page and Settings, but not System', () => {
     const menu = menuFor(owner)
     expect(menu).toContain('Settings')
     expect(menu).not.toContain('System')
-    expect(menu).toHaveLength(27) // Data import joined in task 5.3
+    expect(menu).toHaveLength(14) // 27 before task G.7
   })
 
   it('Super Admin sees System only', () => {
@@ -130,10 +131,37 @@ describe('menu by role (task 0.6)', () => {
       screens: Object.fromEntries(Object.entries(owner.screens).filter(([key]) => !inventory.includes(key))),
       offScreens: inventory,
     })
-    expect(menu).not.toContain('Materials')
-    expect(menu).not.toContain('Purchase orders')
-    expect(menu).not.toContain('Goods receipts')
+    expect(menu).not.toContain('Stock & buying')
     expect(menu).toContain('Quotations')
+  })
+
+  it('a record keeps its menu item lit', () => {
+    renderWith(owner, '/invoices/7', [{ path: '*', element: <SidebarNav /> }])
+    expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent('Money in')
+  })
+})
+
+describe('tabs of a menu item (task G.7)', () => {
+  const tabsAt = (permissions: Permissions, path: string) => {
+    renderWith(permissions, path, [{ path: '*', element: <SectionTabs /> }])
+    return screen.queryAllByRole('link').map((l) => l.textContent)
+  }
+
+  it('shows the pages the person may open, with this one marked', () => {
+    expect(tabsAt(salesperson, '/receipts')).toEqual(['Outstanding', 'Invoices', 'Receipts'])
+    expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent('Receipts')
+  })
+  it('stays above the sections of Settings and the Design library', () => expect(tabsAt(owner, '/settings/tax')).toEqual(['Settings', 'Data import']))
+  it('is gone on a record', () => expect(tabsAt(owner, '/invoices/7')).toEqual([]))
+  it('is gone when there is only one page to see', () => expect(tabsAt(accounts, '/dispatch')).toEqual([]))
+  it('is gone on a page of its own', () => expect(tabsAt(owner, '/leads')).toEqual([]))
+
+  it('no page was lost: every address of before still has its route', () => {
+    expect(ALL_PAGES.map((p) => p.path).sort()).toEqual([
+      '/', '/credit-notes', '/customers', '/design-library', '/dispatch', '/expenses', '/follow-ups', '/goods-receipts', '/import', '/invoices',
+      '/job-cards', '/leads', '/materials', '/orders', '/outstanding', '/payables', '/production', '/products', '/purchase-orders', '/quotations',
+      '/receipts', '/reports', '/settings', '/site-designs', '/supplier-bills', '/supplier-payments', '/suppliers', '/system',
+    ])
   })
 })
 

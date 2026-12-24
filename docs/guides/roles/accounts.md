@@ -17,9 +17,9 @@ You look after the money: advances, invoices, payments, credit notes, supplier b
 | When a customer pays | Receive payment on the customer, set it against invoices | Customer → Receive payment | Process 9 |
 | Goods come back / price wrong | Credit note on the invoice | Invoice → Make credit note | Process 9 |
 | Supplier bill arrives | Make it from the goods receipt; pay when due | Goods receipt → Make supplier bill | Process 10 |
-| Daily or weekly | Expenses with a photo of the bill | Expenses | Process 10 |
-| Weekly | Outstanding (call the overdue), Payables | Outstanding, Payables | Process 9, 10 |
-| Month end | GST reports, sales register, Export for Tally | Reports, Invoices | Process 10 |
+| Daily or weekly | Expenses with a photo of the bill | Money out → Expenses | Process 10 |
+| Weekly | Outstanding (call the overdue), Payables | Money in → Outstanding, Money out → Payables | Process 9, 10 |
+| Month end | GST reports, sales register, Export for Tally | Reports, Money in → Invoices | Process 10 |
 
 ## Your dashboard
 

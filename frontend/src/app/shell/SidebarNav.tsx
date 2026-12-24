@@ -1,15 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { NavLink, useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { cx } from '../../shared/lib/cx'
 import markCream from '../../assets/brand/mark-cream.png'
-import { canOpen, NAV } from '../nav'
+import { canOpen, isUnder, NAV } from '../nav'
 import { usePermissions } from '../../features/auth/permissions'
 import styles from './SidebarNav.module.css'
 
 /**
  * Brand + grouped menu on the dark navy panel (design system §3).
  * `rail` shows icons only. The active item gets a raised pill that slides between items and a 3px gold bar.
- * Only the pages the user may view are listed (task 0.6); the Super Admin sees System only.
+ * Only items with a page the user may view are listed (task 0.6), and each opens the first of those (task G.7); the Super Admin sees System only.
  */
 export function SidebarNav({ rail = false, onNavigate }: { rail?: boolean; onNavigate?: () => void }) {
   const listRef = useRef<HTMLDivElement>(null)
@@ -39,24 +39,27 @@ export function SidebarNav({ rail = false, onNavigate }: { rail?: boolean; onNav
         <div className={styles.list} ref={listRef}>
           {pill && <span className={styles.pill} style={{ transform: `translateY(${pill.top}px)`, height: pill.height }} aria-hidden="true" />}
           {NAV.map((group) => {
-            const items = group.items.filter((i) => canOpen(i, permissions))
+            const items = group.items.flatMap((i) => {
+              const first = i.pages.find((p) => canOpen(p, permissions))
+              return first ? [{ ...i, path: first.path, active: i.pages.some((p) => isUnder(p, location.pathname)) }] : []
+            })
             if (items.length === 0) return null
             return (
               <div key={group.label} className={styles.group}>
                 <p className={styles.groupLabel}>{group.label}</p>
                 <ul className={styles.items}>
-                  {items.map(({ path, label, icon: Icon }) => (
-                    <li key={path}>
-                      <NavLink
+                  {items.map(({ path, label, icon: Icon, active }) => (
+                    <li key={label}>
+                      <Link
                         to={path}
-                        end={path === '/'}
-                        className={({ isActive }) => cx(styles.item, isActive && styles.active)}
+                        aria-current={active ? 'page' : undefined}
+                        className={cx(styles.item, active && styles.active)}
                         title={rail ? label : undefined}
                         onClick={onNavigate}
                       >
                         <Icon className={styles.icon} size={18} aria-hidden="true" />
                         <span className={styles.label}>{label}</span>
-                      </NavLink>
+                      </Link>
                     </li>
                   ))}
                 </ul>

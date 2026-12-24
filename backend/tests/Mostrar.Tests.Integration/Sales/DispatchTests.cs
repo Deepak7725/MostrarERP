@@ -661,17 +661,17 @@ public class DispatchTests(DatabasesFixture databases)
         var doers = (await sales.GetFromJsonAsync<SalesOrderOptionsDto>(Uri("/api/orders/options")))!.Doers;
         Assert.Equal(("Accounts", "Accounts", "the Owner", "the Owner", "Salesperson"), (doers["receive"], doers["invoice"], doers["job"], doers["challan"], doers["resume"]));
 
-        // Nobody active in Accounts: the Owner does it. A module that is off: nobody does.
+        // Nobody active in Accounts: the Owner does it. Dispatch cannot be switched off (task G.7): an old "off" row changes nothing.
         await using (var db = await databases.CreateContextAsync(provider))
         {
             await db.Users.IgnoreQueryFilters().Where(u => u.Id == s.Company.Accounts.Id || u.Id == s.Company.SalesAndAccounts.Id).ExecuteUpdateAsync(x => x.SetProperty(u => u.IsActive, false));
-            db.ModuleSwitches.Add(new Mostrar.Domain.Platform.ModuleSwitch(s.Company.CompanyId, Mostrar.Application.Modules.Dispatch, false));
+            db.ModuleSwitches.Add(new Mostrar.Domain.Platform.ModuleSwitch(s.Company.CompanyId, "dispatch", false));
             await db.SaveChangesAsync();
         }
 
         doers = (await sales.GetFromJsonAsync<SalesOrderOptionsDto>(Uri("/api/orders/options")))!.Doers;
         Assert.Equal("the Owner", doers["receive"]);
-        Assert.False(doers.ContainsKey("challan"));
+        Assert.Equal("the Owner", doers["challan"]);
         await using (var db = await databases.CreateContextAsync(provider))
         {
             await db.ModuleSwitches.IgnoreQueryFilters().Where(m => m.CompanyId == s.Company.CompanyId).ExecuteDeleteAsync();

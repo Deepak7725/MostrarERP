@@ -10,7 +10,7 @@
 
 Best made from the goods receipt, so quantities and rates match what was accepted:
 
-1. Open the posted **goods receipt**; the line at the top offers **Make supplier bill**. Click it (or **Supplier bills → New** and pick the receipt).
+1. Open the posted **goods receipt**; the line at the top offers **Make supplier bill**. Click it (or **Money out → Supplier bills → New** and pick the receipt).
 2. Type the **Supplier's bill no.** and **Bill date**. The **Due date** comes from the supplier's payment terms.
 3. Check each line (quantity, rate, GST) and type the **HSN** from the supplier's bill. The Save bar shows **About ₹…**, the total with GST, as you type.
 4. Click **Save bill**. It is **Open**.
@@ -38,7 +38,7 @@ One goods receipt can have one live bill. The same bill number from the same sup
 
 For day-to-day spending that is not a supplier bill (transport, electricity, tea, courier):
 
-1. **Expenses → New expense**.
+1. **Money out → Expenses → New expense**.
 2. **Date**, **Head** (from Settings → Lists; ask the Owner to add one if it is missing), **Amount** (GST included), the **GST included** part if the bill shows it, **Paid by**, **Paid to** and a **Note**.
 3. Click **Save expense**, then add a photo of the bill on the expense page. **Try again** after a lost connection never records it twice.
 

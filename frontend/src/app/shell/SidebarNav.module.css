@@ -11,6 +11,7 @@
   align-items: center;
   gap: var(--space-3);
   height: var(--topbar-height);
+  min-height: 60px; /* a drawer sets --topbar-height to 0, which squashed the logo on a phone */
   padding: 0 var(--space-4);
   border-bottom: 1px solid var(--nav-line);
   flex-shrink: 0;

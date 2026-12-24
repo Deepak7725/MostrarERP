@@ -470,9 +470,27 @@ public class JobCardsTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/materials/{mdf.Id}/adjust"), new StockAdjustmentRequest(-3m, null, "Too many"))).StatusCode);
         await RefreshAsync(api, s);
         Assert.Contains((await BellAsync(owner)).Items, a => a.Kind == "LowStock" && a.Path == $"/materials/{mdf.Id}");
+
+        // Task G.7: with Inventory & purchase switched off nobody can open the material, so the bell drops it.
+        await SetInventoryAsync(false);
+        Assert.DoesNotContain((await BellAsync(owner)).Items, a => a.Kind == "LowStock");
+        await SetInventoryAsync(true);
+        Assert.Contains((await BellAsync(owner)).Items, a => a.Kind == "LowStock");
         Assert.Equal(HttpStatusCode.NoContent, (await owner.PostAsJsonAsync(Uri($"/api/materials/{mdf.Id}/adjust"), new StockAdjustmentRequest(5m, null, "Count"))).StatusCode);
         await RefreshAsync(api, s);
         Assert.DoesNotContain((await BellAsync(owner)).Items, a => a.Kind == "LowStock");
+
+        async Task SetInventoryAsync(bool on)
+        {
+            await using (var db = await databases.CreateContextAsync(provider))
+            {
+                await db.ModuleSwitches.IgnoreQueryFilters().Where(m => m.CompanyId == s.Company.CompanyId).ExecuteDeleteAsync();
+                db.ModuleSwitches.Add(new Mostrar.Domain.Platform.ModuleSwitch(s.Company.CompanyId, Mostrar.Application.Modules.Inventory, on));
+                await db.SaveChangesAsync();
+            }
+
+            await RefreshAsync(api, s);
+        }
     }
 
     private static async Task RefreshAsync(WebApplicationFactory<Program> api, Setup s)

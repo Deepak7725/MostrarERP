@@ -30,6 +30,7 @@ import {
   StatCard,
   BarChart,
   State,
+  TabLinks,
   Tabs,
   TabsContent,
   TabsList,
@@ -340,6 +341,10 @@ export function UiKitPage() {
           />
           <Pagination page={page} pageSize={pageSize} total={214} onPageChange={setPage} onPageSizeChange={setPageSize} />
         </Card>
+      </Section>
+
+      <Section title="Tab links">
+        <TabLinks label="Tab links" links={[{ to: '/ui', label: 'This page' }, { to: '/system', label: 'Another page' }]} />
       </Section>
 
       <Section title="Tabs">

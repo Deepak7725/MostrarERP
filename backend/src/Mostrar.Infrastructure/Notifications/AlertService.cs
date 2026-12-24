@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Mostrar.Application;
 using Mostrar.Application.Abstractions;
 using Mostrar.Application.Notifications;
 using Mostrar.Application.Errors;
@@ -230,9 +231,14 @@ internal sealed class AlertService(AppDbContext db, ICurrentUser user, IClock cl
         });
     }
 
-    /// <summary>Task 3.4: an active material at or below its minimum (same rule as the Low badge); clears once it is above.</summary>
+    /// <summary>Task 3.4: an active material at or below its minimum (same rule as the Low badge); clears once it is above, or when Inventory &amp; purchase is switched off (task G.7).</summary>
     private async Task<List<(string Type, long Id, long? Responsible, string Text, string Path)>> LowStockAsync(CancellationToken cancellationToken)
     {
+        if (await db.ModuleSwitches.AnyAsync(m => m.ModuleKey == Modules.Inventory && !m.IsOn, cancellationToken).ConfigureAwait(false))
+        {
+            return [];
+        }
+
         var rows = await db.Materials.AsNoTracking().Where(m => m.IsActive && m.MinimumStock != null && m.StockOnHand <= m.MinimumStock)
             .Select(m => new { m.Id, m.Code, m.Name }).ToListAsync(cancellationToken).ConfigureAwait(false);
         return rows.ConvertAll(m => (Material.RecordKey, m.Id, (long?)null, $"{m.Code} {m.Name}: stock at or below the minimum", $"/materials/{m.Id}"));

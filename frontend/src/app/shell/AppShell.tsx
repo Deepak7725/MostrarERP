@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router'
 import { Drawer } from '../../shared/ui'
 import { cx } from '../../shared/lib/cx'
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery'
+import { SectionTabs } from './SectionTabs'
 import { SidebarNav } from './SidebarNav'
 import { TopBar } from './TopBar'
 import styles from './AppShell.module.css'
@@ -56,6 +57,7 @@ export function AppShell() {
       <div className={styles.column}>
         <TopBar drawerMode={drawerMode} collapsed={collapsed} onToggleSidebar={toggle} />
         <main id="content" tabIndex={-1} className={styles.main}>
+          <SectionTabs />
           <div key={page.key} className={styles.page}>
             <Outlet />
           </div>

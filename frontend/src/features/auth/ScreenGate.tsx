@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { Lock, PowerOff } from 'lucide-react'
 import { Button, Card, Skeleton, State } from '../../shared/ui'
-import { canOpen, type NavItem } from '../../app/nav'
+import { canOpen, type NavPage } from '../../app/nav'
 import { can, formAction, isSwitchedOff, useHomePath, usePermissions } from './permissions'
 
 /** "You don't have access to this page" (decided 18 Nov 2026), with a way back. */
@@ -49,7 +49,7 @@ export function ModuleOffPage() {
  * the address from a link. The Super Admin's home is System, so the dashboard sends them there.
  * Hiding is not security: the API checks every call again.
  */
-export function ScreenGate({ item, children }: { item: Pick<NavItem, 'path' | 'screens' | 'superAdminOnly'>; children: ReactNode }) {
+export function ScreenGate({ item, children }: { item: Pick<NavPage, 'path' | 'screens' | 'superAdminOnly'>; children: ReactNode }) {
   const { data: permissions, isLoadingError: isError, refetch } = usePermissions()
   const { pathname } = useLocation()
 

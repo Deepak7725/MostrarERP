@@ -29,7 +29,7 @@ Open a material to see its **stock ledger**: every receipt, issue, return and ad
 
 ## 2. Purchase order
 
-1. Open **Purchase orders → New purchase order**.
+1. Open **Stock & buying → Purchase orders → New purchase order**.
 2. Choose the **Supplier** and the **Expected by** date.
 3. For each line choose the **Material**, type the **Quantity** and **Rate**, check the **GST**. **Add line** for more. The Save bar at the bottom shows the **Total** as you type.
 4. Type the **Terms** if needed and click **Save purchase order**. It gets a number (PO/0001…) as a **Draft**.
@@ -47,7 +47,7 @@ Open a material to see its **stock ledger**: every receipt, issue, return and ad
 
 When the material arrives:
 
-1. On the purchase order click **Receive goods** (or **Goods receipts → New** and pick the PO).
+1. On the purchase order click **Receive goods** (or **Stock & buying → Goods receipts → New** and pick the PO).
 2. Type the supplier's **invoice number** and date.
 3. For each line type the quantity **Received** and the quantity **Accepted** (what passed your check). Write a **note** for anything rejected ("2 boards chipped, sent back").
 4. Click **Save receipt** (Draft), check it, then **Post to stock**.

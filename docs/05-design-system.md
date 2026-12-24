@@ -106,12 +106,13 @@ All tokens are CSS custom properties on `:root`. Dark values sit on `:root[data-
 | Group | Items |
 |---|---|
 | Overview | Dashboard |
-| Sales | Leads, Follow-ups, Customers, Quotations, Orders |
-| Operations | Job cards, Production board, Materials, Purchase orders, Goods receipts, Dispatch |
-| Finance | Invoices, Receipts, Outstanding, Supplier bills, Expenses |
-| Catalogue | Products |
+| Sales | Leads, Follow-ups, Customers, Site designs, Quotations, Orders, **Catalogue** (Products, Design library) |
+| Operations | **Production** (Board, Job cards, Dispatch), **Stock & buying** (Materials, Purchase orders, Goods receipts, Suppliers) |
+| Finance | **Money in** (Outstanding, Invoices, Receipts, Credit notes), **Money out** (Payables, Supplier bills, Supplier payments, Expenses) |
 | Insights | Reports |
-| Admin | Settings, System (Super Admin only) |
+| Admin | **Settings** (Settings, Data import), System (Super Admin only) |
+
+Task G.7: the names in brackets are pages shown as **tab links** above the page title, on lists only (not on a record). Each needs its own right; the item opens the first page the person may see; with one page there is no tab row, and the item keeps its name.
 
 ---
 
@@ -134,6 +135,7 @@ Built in `frontend/src/shared/ui/`, one folder per component, styled with **CSS 
 | **Pagination** | Summary ("1–25 of 214"), page buttons, page-size select. |
 | **Page header** | Display-font title, one-line description in `--ink-2`, and actions on the right (wrapping under the title on phones). Breadcrumbs above it on detail pages. |
 | **Tabs** | Text tabs in `--ink-2`; the selected tab gets `--ink` text and a **2px gold underline**. Used on detail pages (for example Order → Lines, Design, Job cards, Receipts, Invoices, Dispatch, Activity). |
+| **Tab links** | The look of Tabs for pages with their own address (`TabLinks`, task G.7): real links in a `nav`, above the page title. They wrap on a phone, so every page stays in sight. Used by the menu's grouped pages (`app/shell/SectionTabs`). |
 | **Dialog** | Scrim `--scrim`; content on `--surface-raised`, radius 14px, `--shadow-lg`, width min(480px, 100vw − 2rem) (wide variant 720px; `roomy` 1200px, the whole screen on phones, for a box with a live 3D picture beside its choices, task F.53); header with title, description and a close button; footer actions aligned end; a rise animation. **A tap outside does not close it** (task F.48: it lost typing); Esc, Cancel and × do. A box that edits a record keeps the record as it was when it opened (`useState(live)`), so its Save sends that version. Confirm dialogs for destructive actions use a danger button with a specific verb ("Cancel invoice"). The element marked `data-first` gets the first focus when the safe choice is not the first field. |
 | **More menu** | `MoreMenu`: a secondary button "More" that opens a menu of the rarely used actions of a page (icon + label, 44px rows). Header rule: one primary button (the next step), the other steps as secondary buttons, rare ones in More. The quotation page keeps its full row of buttons (the client likes it). |
 | **Drawer** | Mobile navigation and side panels (for example quick-view a lead). |

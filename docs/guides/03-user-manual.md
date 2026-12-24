@@ -409,15 +409,37 @@ The app has no financial years to set up. Document numbers simply keep counting 
 
 ## 4. The screen at a glance
 
-![The app on a desktop](images/app-ui-kit-light.jpg)
+![The app on a desktop: Money in, with its four tabs](images/menu-1-tabs.jpg)
 
 | Part | What it does |
 |---|---|
-| **Menu** (dark left panel) | Every module, in groups: Overview, Sales, Operations, Finance, Catalogue & website, Insights, Admin. The page you are on is marked in gold. |
+| **Menu** (dark left panel) | Everything you may open, in groups: Overview, Sales, Operations, Finance, Insights, Admin. Pages that belong together share one item and are **tabs** at the top (see *The menu and its tabs*). Where you are is marked in gold. |
 | **Top bar** | Where you are (for example *Dashboard › Sales › Quotations*), search, your branch, notifications, connection status, theme and your account menu (your initials) |
 | **Search** | Finds customers, leads, mobile numbers and document numbers. See below. |
 | **Connection dot** | Green **Connected** = the server is reachable. Amber **Reconnecting** = check the internet or the server. |
 | **Page** | The module you opened |
+
+### The menu and its tabs
+Some menu items hold a few pages that belong together. Click the item, then pick the page from the **tabs** above the title.
+
+| Menu item | Tabs |
+|---|---|
+| **Catalogue** (Sales) | Products · Design library |
+| **Production** (Operations) | Board · Job cards · Dispatch |
+| **Stock & buying** (Operations) | Materials · Purchase orders · Goods receipts · Suppliers |
+| **Money in** (Finance) | Outstanding · Invoices · Receipts · Credit notes |
+| **Money out** (Finance) | Payables · Supplier bills · Supplier payments · Expenses |
+| **Settings** (Admin) | Settings · Data import |
+
+- You see only the tabs your role allows, and the item opens on the first of them. With only one page to see there is no tab row: for Accounts, **Production** opens Dispatch.
+- The tabs are on the lists. Inside one invoice, job card or bill they are away; the links above its title take you back to the list.
+- On a phone the tabs go to a second line when they do not fit, so you always see them all.
+- Old links and bookmarks still open the same page.
+- Many older pictures in this manual still show the long menu of before. The pages in them are the same.
+
+| Tabs on a phone | Tabs in dark mode |
+|---|---|
+| ![Money out on a phone](images/menu-2-tabs-phone.jpg) | ![Production in dark mode](images/menu-3-tabs-dark.jpg) |
 
 ### Search
 Click the search box in the top bar, or press **Ctrl+K** (or **/**) anywhere. Type at least 2 letters: a name, part of a mobile number, or a document number such as QT/0012.
@@ -649,7 +671,7 @@ Every unexpected server error, with the time, the person, the company, the reque
 ![Errors](images/system-3-errors.jpg)
 
 ### Feature switches
-Switch Mostrar's **optional** modules on or off: Site designer, Inventory & purchase, Dispatch, Supplier bills & expenses and Reports. Everything starts **on**. The main flow (leads, customers, quotations, orders, job cards, invoices, receipts, products, dashboard, settings) is always on.
+Switch Mostrar's **optional** modules on or off: Site designer, Inventory & purchase, Supplier bills & expenses and Reports. Everything starts **on**. The main flow (leads, customers, quotations, orders, job cards, dispatch, invoices, receipts, products, dashboard, settings) is always on: without Dispatch no order could be sent and closed. Suppliers are added in Inventory & purchase, so switch it off together with Supplier bills & expenses, not alone. With Inventory & purchase off, low-stock alerts stop and leave the bell within an hour.
 
 ![Feature switches](images/system-4-switches.jpg)
 
@@ -1047,7 +1069,7 @@ The **Show sizes in** box at the top right (mm, cm or inch) changes every size h
 
 ![Design library in inches](images/design-library-unit-inch.jpg)
 
-Everything the 3D **Site designer** draws from, kept in one place: **Sales → Design library**. It has seven tabs. The Owner keeps it; salespeople can look at every tab and **add backdrops**; Accounts does not see it.
+Everything the 3D **Site designer** draws from, kept in one place: **Catalogue → Design library**. It has seven tabs. The Owner keeps it; salespeople can look at every tab and **add backdrops**; Accounts does not see it.
 
 ### Colours
 The **colour and material palette**. Every surface in a shop design (props, backdrops, boards, cabinets, walls, floor, ceiling) is picked from these swatches, so every colour can actually be made in the workshop. A new install starts with 25 swatches drawn up by our team (velvets, suedes, leatherettes, metals, acrylics, glass, wood, paint, marble). **Mostrar should check them** and change or add their own.
@@ -1420,7 +1442,7 @@ The opening gets a thin trim in the **pillar colour**, the same as arches. Props
 
 To hang a unit on the wall with nothing under it, tick **On the wall** in the unit box and type **From floor**: how high the bottom of the unit is above the floor. This lets you build rows of boxes one above the other, or niches above a counter. Two units on the same wall only show the "Overlaps another unit" warning when they also overlap in height. Counters and islands always stand on the floor.
 
-In **Settings → Design library → Unit types**, a unit type can carry a starting **Shape** and **On the wall / From floor**, so new units of that type start that way. The **Hexagon box** type (500 × 430 × 300 mm, hung 1,500 mm up) is ready for honeycomb walls.
+In **Catalogue → Design library → Unit types**, a unit type can carry a starting **Shape** and **On the wall / From floor**, so new units of that type start that way. The **Hexagon box** type (500 × 430 × 300 mm, hung 1,500 mm up) is ready for honeycomb walls.
 
 ![Shape and On the wall in the unit box](images/site-designs-33-shape-on-wall.jpg)
 
@@ -2198,11 +2220,11 @@ The choice is written on each receipt of that order (the Receipts tab shows "To 
 
 ### Mark a refund as paid
 
-When you have actually paid the money back, open the order's **Receipts** tab (or Finance → Receipts) and click **Mark refunded** on the receipt that says "To be refunded". Enter the **Refund date** (not before the receipt date, not in the future), **Paid back by** (Cash, Bank transfer, UPI…) and the **Reference** (UTR or cheque number), then **Mark refunded**. The receipt now shows **Refunded** with the date, mode and reference, the order's Activity gets a line, and the dashboard's **Collections this month** and the **Collections** and **Salesperson performance** reports leave that money out (also in the month it was received). A refund does not reach Tally by itself (chapter 31). The button is for people with the Create right on **Receipts** (Owner and Accounts at the start). It cannot be undone.
+When you have actually paid the money back, open the order's **Receipts** tab (or Money in → Receipts) and click **Mark refunded** on the receipt that says "To be refunded". Enter the **Refund date** (not before the receipt date, not in the future), **Paid back by** (Cash, Bank transfer, UPI…) and the **Reference** (UTR or cheque number), then **Mark refunded**. The receipt now shows **Refunded** with the date, mode and reference, the order's Activity gets a line, and the dashboard's **Collections this month** and the **Collections** and **Salesperson performance** reports leave that money out (also in the month it was received). A refund does not reach Tally by itself (chapter 31). The button is for people with the Create right on **Receipts** (Owner and Accounts at the start). It cannot be undone.
 
 ### The Receipts list
 
-**Menu → Finance → Receipts** lists every receipt, newest first, with the customer and the order number (a link to the order).
+**Menu → Money in → Receipts** lists every receipt, newest first, with the customer and the order number (a link to the order).
 
 ![The Receipts list](images/receipts-4-list.jpg)
 
@@ -2265,7 +2287,7 @@ The order has a **Job cards** tab listing its cards, and each card also writes a
 
 ### The Job cards list
 
-**Menu → Operations → Job cards.** Search by title, job card number, order number or customer. Filter by **status**, choose columns and **Export**, as on the other lists. There is no "New" button: a card is always made from an order.
+**Menu → Production → Job cards.** Search by title, job card number, order number or customer. Filter by **status**, choose columns and **Export**, as on the other lists. There is no "New" button: a card is always made from an order.
 
 ![The Job cards list](images/job-cards-4-list.jpg)
 
@@ -2277,7 +2299,7 @@ The order has a **Job cards** tab listing its cards, and each card also writes a
 
 ## 22. Production board
 
-**Menu → Operations → Production board.** Every job card from **Not started** to **Packed**, in one column per production stage (the stages from Settings → Workflow). Built for the Owner's phone on the workshop floor.
+**Menu → Production → Board.** Every job card from **Not started** to **Packed**, in one column per production stage (the stages from Settings → Workflow). Built for the Owner's phone on the workshop floor.
 
 ![The Production board](images/production-1-board.jpg)
 
@@ -2332,7 +2354,7 @@ The job card's **Stages** tab shows the same steps as a timeline: done stages in
 
 ## 23. Materials and stock
 
-**Menu → Operations → Materials.** The raw materials kept in the store (board, fabric, foam, foil, adhesive…) with how much is in stock. It is part of the optional **Inventory & purchase** module (chapter 11). The finished display items (busts, stands, trays) are made to order, so they are products (chapter 15), not materials.
+**Menu → Stock & buying → Materials.** The raw materials kept in the store (board, fabric, foam, foil, adhesive…) with how much is in stock. It is part of the optional **Inventory & purchase** module (chapter 11). The finished display items (busts, stands, trays) are made to order, so they are products (chapter 15), not materials.
 
 ![The Materials list](images/materials-1-list.jpg)
 
@@ -2384,7 +2406,7 @@ At the start the **Owner** adds and edits materials; **Accounts** sees them, wit
 
 ## 24. Suppliers and purchase orders
 
-**Menu → Operations → Suppliers** and **Purchase orders.** Who you buy from, and the orders you send them. Both are part of the optional **Inventory & purchase** module (chapter 11).
+**Menu → Stock & buying → Suppliers** and **Purchase orders.** Who you buy from, and the orders you send them. Both are part of the optional **Inventory & purchase** module (chapter 11).
 
 ![The Purchase orders list](images/purchase-1-list.jpg)
 
@@ -2447,7 +2469,7 @@ At the start the **Owner** does everything. **Accounts** can see suppliers, purc
 
 ## 25. Goods receipts
 
-**Menu → Operations → Goods receipts.** Record the material that arrives from a supplier. This is how stock goes up after the opening stock. Part of the optional **Inventory & purchase** module (chapter 11).
+**Menu → Stock & buying → Goods receipts.** Record the material that arrives from a supplier. This is how stock goes up after the opening stock. Part of the optional **Inventory & purchase** module (chapter 11).
 
 ![The Goods receipts list](images/goodsreceipts-1-list.jpg)
 
@@ -2560,7 +2582,7 @@ The Materials tab shows each material as a small card; the boxes fit the screen.
 
 ## 27. Invoices
 
-**Menu → Finance → Invoices.** GST tax invoices. An invoice is always made **from an order**, so its lines, rates, discounts and GST rates are the order's. You can bill an order **in parts** (for example the busts now and the counter next week).
+**Menu → Money in → Invoices.** GST tax invoices. An invoice is always made **from an order**, so its lines, rates, discounts and GST rates are the order's. You can bill an order **in parts** (for example the busts now and the counter next week).
 
 ![The Invoices list](images/invoices-1-list.jpg)
 
@@ -2681,7 +2703,7 @@ GST is reversed **the same way as the invoice** (CGST + SGST, or IGST) at the li
 
 ![A credit note](images/collections-4-creditnote.jpg)
 
-**Menu → Finance → Credit notes** lists them (search, status and date filters, Export). Each credit note has a **PDF** laid out like the tax invoice, with the HSN summary.
+**Menu → Money in → Credit notes** lists them (search, status and date filters, Export). Each credit note has a **PDF** laid out like the tax invoice, with the HSN summary.
 
 ### Cancel a receipt or a credit note
 
@@ -2692,7 +2714,7 @@ Only the **Owner** cancels, always with a reason; the number stays used.
 
 ### Outstanding
 
-**Menu → Finance → Outstanding.** One row per customer who owes money, with the amount in **age groups** counted from each invoice's **due date**:
+**Menu → Money in → Outstanding.** One row per customer who owes money, with the amount in **age groups** counted from each invoice's **due date**:
 
 | Group | Means |
 |---|---|
@@ -2733,7 +2755,7 @@ Receiving a payment and using credit need **Create** on the **Receipts** row. Cr
 
 ## 29. Supplier bills, payments, payables and expenses
 
-This is the money going out: what Mostrar owes its suppliers, what has been paid, and the day-to-day expenses. It is the mirror of chapters 27 and 28. **Menu → Finance** has four screens: **Supplier bills**, **Supplier payments**, **Payables** and **Expenses**. (The Super Admin can switch the group off in System → Feature switches.)
+This is the money going out: what Mostrar owes its suppliers, what has been paid, and the day-to-day expenses. It is the mirror of chapters 27 and 28. **Menu → Money out** has four tabs: **Payables**, **Supplier bills**, **Supplier payments** and **Expenses**. (The Super Admin can switch Money out off in System → Feature switches.)
 
 ### Enter a supplier bill
 
@@ -2768,13 +2790,13 @@ Click **Pay supplier** on a bill, on a **Payables** row, or on the **Supplier pa
 
 ### Payables
 
-**Menu → Finance → Payables.** One row per supplier Mostrar owes, with the amount in **age groups** counted from each bill's **due date** (the same groups as Outstanding: Not due, 1–30, 31–60, 61–90, Over 90). The three cards at the top add up **all** matching suppliers: total owed, overdue, and over 60 days late. Search by supplier, tick **Overdue only**, sort by any column, **Export** or **Print**. Click a supplier's name to see their unpaid bills; the **Pay** button on its row opens the payment box.
+**Menu → Money out → Payables.** One row per supplier Mostrar owes, with the amount in **age groups** counted from each bill's **due date** (the same groups as Outstanding: Not due, 1–30, 31–60, 61–90, Over 90). The three cards at the top add up **all** matching suppliers: total owed, overdue, and over 60 days late. Search by supplier, tick **Overdue only**, sort by any column, **Export** or **Print**. Click a supplier's name to see their unpaid bills; the **Pay** button on its row opens the payment box.
 
 ![Payables by supplier with age groups](images/payables-3-payables.jpg)
 
 ### Expenses
 
-**Menu → Finance → Expenses** is for costs that have no supplier bill: electricity, courier, tea, repairs.
+**Menu → Money out → Expenses** is for costs that have no supplier bill: electricity, courier, tea, repairs.
 
 1. Click **Add expense**. Pick the **Head** (the list is in **Settings → Lists → Expense heads**; it starts empty, so add your heads there first).
 2. Type the **Amount** (the total paid, GST included), and the **GST included** if you know it (for the accountant). Choose how it was paid, who it was **paid to** and a note.
@@ -2951,7 +2973,7 @@ A photo is saved as soon as you add it. If you close the box after that, the ord
 
 ### The Dispatch screen
 
-**Menu → Operations → Dispatch** has two tabs. **Challans** lists every challan, with a status filter, search, columns and **Export**. **Installations** starts with the planned visits, soonest first.
+**Menu → Production → Dispatch** has two tabs of its own. **Challans** lists every challan, with a status filter, search, columns and **Export**. **Installations** starts with the planned visits, soonest first.
 
 ![The Dispatch screen](images/dispatch-4-list.jpg)
 
@@ -3021,7 +3043,7 @@ Reports turn what is already in the ERP into tables you can read, download as Ex
 
 ## 34. Data import
 
-On go-live you do not need to retype Mostrar's old Excel lists. **Data import** reads an Excel file, checks every row, and adds the rows only when the whole file is correct. Open **Admin → Data import**.
+On go-live you do not need to retype Mostrar's old Excel lists. **Data import** reads an Excel file, checks every row, and adds the rows only when the whole file is correct. Open **Settings → Data import** (the second tab at the top).
 
 **Who can use it:** the Owner. Others need the **Data import** row in Settings → Roles & permissions: **View** opens the page, **Create** checks and imports.
 

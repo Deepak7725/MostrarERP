@@ -95,7 +95,7 @@ describe('what is next on an order', () => {
     expect(sees(order('Dispatched', { installationRequired: true }, billed), rights('planVisit'))).toBe('planVisit | next: plan the installation')
   })
 
-  it('waits for nobody when Dispatch is switched off', () => {
+  it('waits for nobody when no role may dispatch', () => {
     const { challan: _, openChallan: __, planVisit: ___, openVisit: ____, ...rest } = doers
     expect(orderNext(order('Ready', {}, sent), sales, rest).state).toEqual({ kind: 'waiting', who: 'Accounts', text: 'make the invoice' })
     expect(orderNext(order('Ready', settled, { ...sent, leftToBill: false }), sales, rest).state.kind).toBe('done')

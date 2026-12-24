@@ -2,7 +2,8 @@ namespace Mostrar.Application;
 
 /// <summary>
 /// The optional modules the Super Admin can switch off per company (System → Feature switches, spec §1, task 0.12).
-/// Decided 19 Nov 2026: only these five (the website showcase module was dropped on 25 Nov 2026); the main flow (leads, customers, quotations, orders, job cards, invoices,
+/// Decided 19 Nov 2026: only these (website showcase was dropped on 25 Nov 2026; Dispatch in task G.7: without it an order stays at Ready and
+/// can never close, and an old "off" row is ignored); the main flow (leads, customers, quotations, orders, job cards, dispatch, invoices,
 /// receipts, products, dashboard, settings) is always on. Everything starts on.
 /// A module that is off takes its screens away from every user, the Owner too, so its menu items, pages and API
 /// endpoints are refused through the normal permission check. Keep in step with frontend/src/features/system.
@@ -11,7 +12,6 @@ public static class Modules
 {
     public const string SiteDesigner = "site-designer";
     public const string Inventory = "inventory";
-    public const string Dispatch = "dispatch";
     public const string SupplierBillsExpenses = "supplier-bills-expenses";
     public const string Reports = "reports";
 
@@ -19,7 +19,6 @@ public static class Modules
     [
         new(SiteDesigner, "Site designer", "Measure the shop, design it in 3D and quote from the design.", [Permissions.SiteDesigns, Permissions.SiteDesignBackdrops, Permissions.SiteDesignLibraries]),
         new(Inventory, "Inventory & purchase", "Materials and stock, purchase orders and goods receipts.", [Permissions.Materials, Permissions.Suppliers, Permissions.PurchaseOrders, Permissions.GoodsReceipts]),
-        new(Dispatch, "Dispatch", "Packing, delivery challans and installation visits.", [Permissions.Dispatch]),
         new(SupplierBillsExpenses, "Supplier bills & expenses", "Bills from suppliers and day-to-day expenses.", [Permissions.SupplierBills, Permissions.SupplierPayments, Permissions.Payables, Permissions.Expenses]),
         new(Reports, "Reports", "Sales, pipeline, production, stock and outstanding reports.", [Permissions.Reports]),
     ];

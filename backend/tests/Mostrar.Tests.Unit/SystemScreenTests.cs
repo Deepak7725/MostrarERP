@@ -17,9 +17,9 @@ public class SystemScreenTests
 
         // The main flow is always on (decided 19 Nov 2026).
         string[] core = [Permissions.Dashboard, Permissions.Leads, Permissions.Customers, Permissions.Quotations, Permissions.Orders,
-            Permissions.JobCards, Permissions.Invoices, Permissions.Receipts, Permissions.Products, Permissions.SettingsCompany];
+            Permissions.JobCards, Permissions.Dispatch, Permissions.Invoices, Permissions.Receipts, Permissions.Products, Permissions.SettingsCompany];
         Assert.DoesNotContain(screens, core.Contains);
-        Assert.Equal(5, Modules.All.Count);
+        Assert.Equal(4, Modules.All.Count);
     }
 
     [Fact]

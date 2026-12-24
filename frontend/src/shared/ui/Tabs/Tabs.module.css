@@ -38,12 +38,26 @@
   transition: transform var(--motion-base) var(--ease);
 }
 
-.trigger[data-state='active'] {
+.trigger[data-state='active'],
+.current {
   color: var(--ink);
 }
 
-.trigger[data-state='active']::after {
+.trigger[data-state='active']::after,
+.current::after {
   transform: scaleX(1);
+}
+
+/* Tab links: pages of one menu item (task G.7). */
+.links {
+  flex-wrap: wrap;
+  row-gap: 0;
+  overflow: visible; /* they wrap, so nothing scrolls and the focus ring is not cut */
+  margin-bottom: var(--space-5);
+}
+
+.link {
+  text-decoration: none;
 }
 
 .content {

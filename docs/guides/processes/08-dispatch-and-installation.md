@@ -61,13 +61,13 @@ When the work at the shop is finished, one box records it:
 
 **Stopped half-way?** A photo is saved as soon as you add it. If you close the box after that, the order keeps a **planned** visit with your photo. Click **Fitted** again to finish it.
 
-**Fitting on a later day? (optional)** Click **Plan installation** on the order and enter the **Planned date**, the **Fitter** if known, and notes. The visit then shows in **Dispatch → Installations**, with the address and the person to meet. On the day, click **Fitted** on the order or on the visit: it continues the same visit.
+**Fitting on a later day? (optional)** Click **Plan installation** on the order and enter the **Planned date**, the **Fitter** if known, and notes. The visit then shows in **Production → Dispatch → Installations**, with the address and the person to meet. On the day, click **Fitted** on the order or on the visit: it continues the same visit.
 
 ![A planned visit](../images/proc08-7-installation.jpg)
 
 ![Dispatch list](../images/proc08-9-dispatch-list.jpg)
 
-**Dispatch** in the menu has two tabs: **Challans** and **Installations**, each with status filters.
+**Production → Dispatch** in the menu has two tabs of its own: **Challans** and **Installations**, each with status filters.
 
 ---
 

@@ -15,10 +15,10 @@ You run the company in the app. The **Owner** role has every right, sees every r
 | Morning | Look at the dashboard: follow-ups, quotes waiting for approval, late orders, late jobs, money due, low stock | Dashboard | — |
 | Morning | Approve discounts and purchase orders waiting for you | Dashboard → Quotes waiting for approval, or the WhatsApp link from the salesperson | Process 4, 7 |
 | When an advance is in | Open the order and tap **Start making**: the job card is made and started | Orders | Process 6 |
-| During the day | Move job cards on the production board, from your phone in the workshop | Production board | Process 6 |
-| When material arrives | Receive goods, post to stock | Purchase orders → Receive goods | Process 7 |
+| During the day | Move job cards on the production board, from your phone in the workshop | Production → Board | Process 6 |
+| When material arrives | Receive goods, post to stock | Stock & buying → Purchase orders → Receive goods | Process 7 |
 | When an order is ready | Challan, dispatch, then **Fitted** if we install it | The button on the order | Process 8 |
-| Weekly | Outstanding and payables; call the overdue customers | Outstanding, Payables | Process 9, 10 |
+| Weekly | Outstanding and payables; call the overdue customers | Money in → Outstanding, Money out → Payables | Process 9, 10 |
 | Month end | Reports: sales register, GST, profitability | Reports | Process 10 |
 | Now and then | New staff, password resets, rights, lists, numbering | Settings | Process 1 |
 

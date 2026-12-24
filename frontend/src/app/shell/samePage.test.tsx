@@ -6,6 +6,7 @@ import { AppShell } from './AppShell'
 
 vi.mock('./TopBar', () => ({ TopBar: () => null }))
 vi.mock('./SidebarNav', () => ({ SidebarNav: () => null }))
+vi.mock('./SectionTabs', () => ({ SectionTabs: () => null }))
 beforeAll(() => {
   window.matchMedia = (() => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
 })

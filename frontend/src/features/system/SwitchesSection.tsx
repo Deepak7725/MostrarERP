@@ -7,8 +7,8 @@ import { AUDIT_KEY, getCompanies, getModules, MODULES_KEY, setModule, SYSTEM_KEY
 import styles from './System.module.css'
 
 /**
- * System → Feature switches (task 0.12, spec §1). Only the six optional modules; everything starts on
- * (decided 19 Nov 2026). Each switch saves at once; switching off asks first. A module that is off leaves every
+ * System → Feature switches (task 0.12, spec §1). Only the four optional modules; everything starts on
+ * (decided 19 Nov 2026; Dispatch left in task G.7). Each switch saves at once; switching off asks first. A module that is off leaves every
  * user's menu, the Owner's too, and its pages and API calls are refused.
  */
 export function SwitchesSection() {
