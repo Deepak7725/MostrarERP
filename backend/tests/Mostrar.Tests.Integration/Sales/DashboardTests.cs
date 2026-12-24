@@ -7,6 +7,7 @@ using Mostrar.Application.Crm;
 using Mostrar.Application.Dashboard;
 using Mostrar.Application.Paging;
 using Mostrar.Application.Purchase;
+using Mostrar.Application.Reports;
 using Mostrar.Application.Sales;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Identity;
@@ -137,6 +138,13 @@ public class DashboardTests(DatabasesFixture databases)
         Assert.False(refunded.CanMarkRefunded);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await accounts.PostAsJsonAsync(Uri($"/api/receipts/{advance.Id}/refunded"), new MarkRefundedRequest(Today, cash, null, refunded.Version))).StatusCode);
         Assert.Equal(8380m, (await DashboardAsync(accounts)).Collections);
+
+        // Task F.46: the reports agree with the dashboard: money handed back is not collected.
+        var collected = (await owner.GetFromJsonAsync<ReportResultDto>(Uri("/api/reports/collections")))!.Rows;
+        Assert.DoesNotContain(collected, r => $"{r[0]}" == advance.Number);
+        Assert.Equal(8380m, collected.Sum(r => decimal.Parse($"{r[^1]}", System.Globalization.CultureInfo.InvariantCulture)));
+        var people = (await owner.GetFromJsonAsync<ReportResultDto>(Uri("/api/reports/salesperson-performance")))!.Rows;
+        Assert.Equal(8380m, people.Sum(r => decimal.Parse($"{r[^1]}", System.Globalization.CultureInfo.InvariantCulture)));
     }
 
     // ---- helpers ----

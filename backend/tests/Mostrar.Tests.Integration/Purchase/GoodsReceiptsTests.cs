@@ -74,6 +74,9 @@ public class GoodsReceiptsTests(DatabasesFixture databases)
         // A Draft is edited, then posted: stock +5 (not 6), last rate and average cost follow, the order is Part received.
         var edited = await SendAsync<GoodsReceiptDto>(owner, HttpMethod.Put, $"/api/goods-receipts/{first.Id}",
             new SaveGoodsReceiptRequest(null, tn.Id, po.Id, "INV-77", null, null, [new(mdf.Id, poLine.PurchaseOrderLineId, 6m, 5m, 110m, "1 cracked")], first.Version));
+        // Task F.46: another phone still shows the receipt before that edit; it cannot post what it never saw.
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsJsonAsync(Uri($"/api/goods-receipts/{first.Id}/post"), new GoodsReceiptActionRequest(first.Version))).StatusCode);
+        Assert.Equal(0m, (await owner.GetFromJsonAsync<MaterialDto>(Uri($"/api/materials/{mdf.Id}")))!.StockOnHand);
         var posted = await PostAsync<GoodsReceiptDto>(owner, $"/api/goods-receipts/{first.Id}/post", new GoodsReceiptActionRequest(edited.Version));
         Assert.Equal(("Posted", false), (posted.Status, posted.CanEdit));
         var material = (await owner.GetFromJsonAsync<MaterialDto>(Uri($"/api/materials/{mdf.Id}")))!;

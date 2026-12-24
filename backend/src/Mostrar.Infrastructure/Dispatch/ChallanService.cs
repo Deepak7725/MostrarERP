@@ -141,6 +141,8 @@ internal sealed class ChallanService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        // One save at a time for the customer (task F.46): two challans at once can never take the same job card.
+        await using var tx = await MoneyLock.BeginAsync(db, db.SalesOrders.Where(o => o.Id == request.OrderId).Select(o => o.CustomerId), cancellationToken).ConfigureAwait(false);
         var order = await db.SalesOrders.WithinScope(me, Permissions.Dispatch).AsNoTracking().SingleOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That order was not found.");
         CheckOrder(order);
@@ -152,18 +154,14 @@ internal sealed class ChallanService(
             challan.Update(request.ChallanDate, request.ShowroomId);
             challan.SetTransport(request.Transporter, request.VehicleNumber, request.LrNumber, request.DriverPhone);
         });
-        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
-        {
-            challan.SetNumber(await numbering.NextAsync(DocumentType.DeliveryChallan, challan.BranchId, cancellationToken).ConfigureAwait(false));
-            db.DeliveryChallans.Add(challan);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            AddRows(challan.Id, request);
-            activity.Add(DeliveryChallan.RecordKey, challan.Id, ActivityKind.Note, $"Made for order {order.Number}.");
-            activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Delivery challan {challan.Number} made.");
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
-        }
-
+        challan.SetNumber(await numbering.NextAsync(DocumentType.DeliveryChallan, challan.BranchId, cancellationToken).ConfigureAwait(false));
+        db.DeliveryChallans.Add(challan);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        AddRows(challan.Id, request);
+        activity.Add(DeliveryChallan.RecordKey, challan.Id, ActivityKind.Note, $"Made for order {order.Number}.");
+        activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Delivery challan {challan.Number} made.");
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(challan.Id, cancellationToken).ConfigureAwait(false);
     }
 
@@ -171,6 +169,7 @@ internal sealed class ChallanService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginAsync(db, db.DeliveryChallans.Where(c => c.Id == id).Select(c => c.CustomerId), cancellationToken).ConfigureAwait(false);
         var challan = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
         CheckPhone(request.DriverPhone);
         if (challan.Status == ChallanStatus.Ready)
@@ -186,6 +185,7 @@ internal sealed class ChallanService(
         // Dispatched: only the transport details change (a Delivered challan is refused by the domain).
         DomainRules.Apply(() => challan.SetTransport(request.Transporter, request.VehicleNumber, request.LrNumber, request.DriverPhone));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 
@@ -193,6 +193,7 @@ internal sealed class ChallanService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginAsync(db, db.DeliveryChallans.Where(c => c.Id == id).Select(c => c.CustomerId), cancellationToken).ConfigureAwait(false);
         var challan = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
         if (challan.Status != ChallanStatus.Ready)
         {
@@ -225,6 +226,7 @@ internal sealed class ChallanService(
         activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Delivery challan {challan.Number} dispatched.");
         await OrderProgress.FollowAsync(db, activity, order.Id, "all job cards dispatched", cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 

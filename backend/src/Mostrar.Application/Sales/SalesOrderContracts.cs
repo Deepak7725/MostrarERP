@@ -89,8 +89,8 @@ public sealed record SalesOrderTotalsDto(
 public sealed record SalesOrderDesignDto(string Revision, DateOnly? ApprovedOn, string? ApprovedBy);
 
 /// <summary>
-/// An order as its page shows it, with what the person may do next. <see cref="AdvanceReceived"/> is the sum of receipts
-/// (task 2.1); <see cref="AdvanceRequired"/> comes from the Settings advance rule on the day the order was made.
+/// An order as its page shows it, with what the person may do next. <see cref="AdvanceReceived"/> is all money received for
+/// the order, also on its invoices, not credit notes (task F.46); <see cref="AdvanceRequired"/> comes from the Settings advance rule on the day the order was made.
 /// <see cref="LeftToReceive"/> also takes off what was paid or credited on the order's invoices.
 /// </summary>
 public sealed record SalesOrderDto(

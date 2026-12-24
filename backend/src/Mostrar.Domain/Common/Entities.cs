@@ -23,6 +23,15 @@ public interface IVersioned
     int Version { get; }
 }
 
+/// <summary>
+/// A row of a document (task F.46): adding, changing or removing it also raises the document's own Version, so a phone that still
+/// shows the old rows is refused. Implement it explicitly, so EF does not map it. Load the document before saving its rows.
+/// </summary>
+public interface IDocumentPart
+{
+    (Type Type, long Id) Document { get; }
+}
+
 /// <summary>Belongs to one company. Queries only ever see the current user's company.</summary>
 public interface ICompanyOwned
 {

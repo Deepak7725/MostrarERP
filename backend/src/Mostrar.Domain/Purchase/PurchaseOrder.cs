@@ -236,13 +236,15 @@ public class PurchaseOrder : BranchEntity
 }
 
 /// <summary>One line of a purchase order. Lines are kept in <see cref="SortOrder"/>; a save updates them by position.</summary>
-public class PurchaseOrderLine : CompanyEntity
+public class PurchaseOrderLine : CompanyEntity, IDocumentPart
 {
     public const decimal MaxQuantity = 99_999_999m;
     public const decimal MaxRate = 99_999_999m;
     public const int HsnMaxLength = 8;
 
     public long PurchaseOrderId { get; private set; }
+
+    (Type Type, long Id) IDocumentPart.Document => (typeof(PurchaseOrder), PurchaseOrderId);
 
     public int SortOrder { get; private set; }
 

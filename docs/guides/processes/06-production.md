@@ -39,10 +39,13 @@ A job card is one piece of work for the workshop: for example "Counter sets" and
 Each column is a stage; each card is a job with its customer, order and target date. Late jobs are marked.
 
 1. **Start** on a card in *Not started* begins production. It is refused when the order's advance is short (Process 5).
-2. When a stage is finished, tap **Done → next stage** on the card. Add a note if useful (who did it, a problem).
-3. **Move back** returns a job to the previous stage (Owner only), for example after a mistake.
+2. When a stage is finished, tap **Done → next stage** on the card. The job moves at once.
+3. Tapped the wrong card? Tap **Undo** in the message (about 12 seconds, only the person who tapped).
+4. **Move back** returns a job to the previous stage (Owner only, with a note), for a mistake seen later.
 
 ![Moving a job on](../images/proc06-5-move.jpg)
+
+If the message says **has already moved**, someone else was first: look where the job is now. If it says **No answer**, tap **Try again**; the job never moves two steps.
 
 On a phone the board shows one stage at a time with chips to switch stages, so it works in the workshop:
 

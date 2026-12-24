@@ -162,7 +162,7 @@ Breadcrumbs → page header (document number in mono, status badge, actions: Edi
 - **Long forms** are full pages, in sections (cards with titles) and a two-column grid on desktop (one on phones).
 - A sticky footer bar holds Save (primary) and Cancel (ghost). Forms with lines show the grand total in it (`SaveBar summary`), so it is seen while editing lines.
 - Dialogs with fields save on Enter (`Dialog onSubmit`).
-- Removing a row inside a form that is not saved yet happens at once, with **Undo** in the toast (12 s), never a confirm dialog. Deleting a saved record keeps its confirm.
+- Removing a row inside a form that is not saved yet happens at once, with **Undo** in the toast (12 s), never a confirm dialog. Deleting a saved record keeps its confirm. A saved step that can be taken back (Start and Done on the Production board) also happens at once with **Undo**.
 - Errors are inline beside the field, with a summary notice at the top when there are several.
 - Unsaved changes warn before leaving the page.
 

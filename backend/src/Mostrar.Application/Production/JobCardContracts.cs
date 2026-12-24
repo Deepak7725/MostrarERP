@@ -166,6 +166,9 @@ public interface IJobCardService
 
     /// <summary>Owner only (a full-access role), with a note.</summary>
     Task<JobCardDto> MoveBackAsync(long id, JobCardMoveRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Undoes the caller's own last Start or Done, for 2 minutes (task F.46).</summary>
+    Task<JobCardDto> UndoMoveAsync(long id, JobCardMoveRequest request, CancellationToken cancellationToken);
 }
 
 public sealed class JobCardComponentRequestValidator : AbstractValidator<JobCardComponentRequest>

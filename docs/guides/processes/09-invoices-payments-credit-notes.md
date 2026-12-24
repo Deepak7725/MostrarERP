@@ -92,6 +92,7 @@ When goods come back or a price was wrong:
 - A **raised** invoice with no payment: **Cancel invoice** with a reason (the number stays used; the advance goes back to the order).
 - A raised invoice with a payment or credit note: make a **credit note** instead.
 - A wrong **receipt** or **credit note** is cancelled by the **Owner** only.
+- Already exported to Tally? Tell your accountant: a later cancellation does not reach Tally by itself.
 
 ![Invoices](../images/proc09-11-invoices.jpg)
 

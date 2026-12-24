@@ -1952,8 +1952,8 @@ The lines and totals are copied from the quotation and do not change afterwards.
 - At the top: the number, the status and the buttons for what can be done. **The dark button is the next step**: **Receive payment** while the advance is due, then **Make job card**, then **Make invoice**, then **Receive payment** again; **Resume** on an order that is on hold. **Edit**, **Hold** and **Cancel order** are under **More**. The progress bar shows Confirmed → In production → Ready → Dispatched → Installed → Closed. The later steps are set by themselves as job cards, dispatch and invoices are built.
 - **Advance** (right) shows the **advance required** and the **advance received**. The required amount is the advance % in **Settings → Workflow** applied to the order total on the day the order was made (nothing is required when the % is 0). It cannot be changed on one order. The received amount is the total of the order's receipts (see chapter 20). **Balance on order** is what the customer still owes: it also takes off what was paid or credited on the order's invoices.
 - **Lines** tab: the items, charges and totals copied from the quotation. **Design** tab: the approved design revision, if any (designs are kept on the quotation). **Activity** records every step by itself; **Attachments** keeps photos or PDFs.
-- **Edit** changes the promised delivery date, installation, notes and (for people who see everyone's orders) the salesperson. **Hold** pauses an order (Confirmed, In production or Ready); while it is on hold its jobs cannot move on the Production board. **Resume** puts it back in the status it was held from. An order whose production has started can no longer be edited or cancelled.
-- The status follows the job cards by itself: the first job started makes the order **In production**; when every job card is **Packed** it becomes **Ready** (and back to In production if the Owner moves a job back).
+- **Edit** changes the promised delivery date, installation, notes and (for people who see everyone's orders) the salesperson. **Hold** pauses an order (Confirmed, In production or Ready); while it is on hold its jobs cannot move on the Production board. **Resume** puts it back in step with its jobs (all packed = **Ready**). An order whose production has started can no longer be edited or cancelled.
+- The status follows the job cards by itself: the first job started makes the order **In production**; when every job card is **Packed** it becomes **Ready** (and back to In production if the Owner moves a job back). Deleting a job card counts too: if the ones left are all packed, the order is **Ready**.
 - After that, dispatch, installation and money move it on: **Dispatched** when every job card has gone on a dispatched challan, **Installed** when the installation visit is done, and **Closed** when it is fully invoiced and paid. The **Dispatch** tab is described in chapter 32.
 - **Cancel order** asks for a reason, which stays on the order. If money has been received on the order, it also asks what happens to it (see chapter 20). A cancelled order cannot be changed.
 - **Receive payment** and the **Receipts** tab are described in chapter 20.
@@ -1983,7 +1983,7 @@ The total received on an order **cannot go above the order total**. Payments and
 ![The order's Receipts tab](images/receipts-2-order-tab.jpg)
 
 - The **Receipts** tab lists the order's receipts with the amount, how it was paid, the reference and the bank account. **Print** opens the receipt as a PDF.
-- **Advance received** (right) is the total of the receipts that are still valid. **Balance on order** is the order total less what has been received. A cancelled order shows neither **Still to receive** nor **Balance on order**.
+- **Advance received** (right) is all the money received for this order: its own receipts that are still valid, and payments set against its invoices. It can therefore be more than the **Receipts** tab adds up to. Credit notes are not money received, so they do not count. **Balance on order** is the order total less what has been received. A cancelled order shows neither **Still to receive** nor **Balance on order**.
 - Every receipt also adds a line to the order's **Activity**.
 - The customer's page has the same **Receipts** tab, listing all their receipts.
 
@@ -2004,7 +2004,7 @@ The choice is written on each receipt of that order (the Receipts tab shows "To 
 
 ### Mark a refund as paid
 
-When you have actually paid the money back, open the order's **Receipts** tab (or Finance → Receipts) and click **Mark refunded** on the receipt that says "To be refunded". Enter the **Refund date** (not before the receipt date, not in the future), **Paid back by** (Cash, Bank transfer, UPI…) and the **Reference** (UTR or cheque number), then **Mark refunded**. The receipt now shows **Refunded** with the date, mode and reference, the order's Activity gets a line, and the dashboard's **Collections this month** leaves that money out. The button is for people with the Create right on **Receipts** (Owner and Accounts at the start). It cannot be undone.
+When you have actually paid the money back, open the order's **Receipts** tab (or Finance → Receipts) and click **Mark refunded** on the receipt that says "To be refunded". Enter the **Refund date** (not before the receipt date, not in the future), **Paid back by** (Cash, Bank transfer, UPI…) and the **Reference** (UTR or cheque number), then **Mark refunded**. The receipt now shows **Refunded** with the date, mode and reference, the order's Activity gets a line, and the dashboard's **Collections this month** and the **Collections** and **Salesperson performance** reports leave that money out (also in the month it was received). A refund does not reach Tally by itself (chapter 31). The button is for people with the Create right on **Receipts** (Owner and Accounts at the start). It cannot be undone.
 
 ### The Receipts list
 
@@ -2078,16 +2078,25 @@ The order has a **Job cards** tab listing its cards, and each card also writes a
 
 ### Moving a job
 
-Each card has one button for the next step, and every step asks you to confirm:
+Each card has one button for the next step. **Start** and **Done** work with one tap; a wrong tap is put right with **Undo**. **QC check** and **Move back** open a box first.
 
 1. **Start** (Not started): the first stage starts now and the order turns **In production**.
 2. **Done → next stage**: the stage is finished and the next one starts. After the last stage the job is **Packed** and waits for dispatch. When every job of the order is packed, the order turns **Ready**.
 3. **QC check** (at the stage ticked *QC check* in Settings): choose **Pass** (with an optional note; the next stage starts) or **Rework**: pick the earlier stage it goes back to, say what must be reworked, and add photos if you like (they go to the job card's Attachments). The job shows a **Rework** badge until it reaches QC again.
 4. **Move back** (Owner only): sends a started or packed job back to an earlier stage, with a note saying why.
 
-Stages are always done in order; a job only goes back through QC rework or the Owner's Move back.
+Stages are always done in order; a job only goes back through Undo, QC rework or the Owner's Move back.
 
-**The advance comes first.** When Settings → Workflow has an advance %, a job cannot start until the money received on the order reaches the advance required. **Start** then says how much is received and how much is needed. Receive the payment on the order (chapter 20) and start again. Nobody can skip this, not even the Owner.
+**Undo.** After **Start** or **Done** a message such as *JC/0001: Cutting done* shows for about 12 seconds with **Undo**, which puts the job back one step. Only the person who tapped can undo, and only straight away; after that the Owner uses **Move back**. If the message covers a button, close it with **×**.
+
+![A stage done, with Undo in the message](images/proc06-5-move.jpg)
+
+**If something else happened first:**
+
+- *JC/0001 has already moved*: someone else moved the job, or changed the card, before your tap. Nothing was changed by you; the board shows where the job is now.
+- *No answer for JC/0001*: the internet dropped. Tap **Try again**. It repeats the same step only, so the job never moves two steps.
+
+**The advance comes first.** When Settings → Workflow has an advance %, a job cannot start until the money received on the order reaches the advance required. **Start** then says how much is received and how much is needed. All money received for the order counts, also a payment on its invoice; a credit note does not. Receive the payment on the order (chapter 20) and start again. Nobody can skip this, not even the Owner.
 
 ![Start refused until the advance is received](images/production-3-advance.jpg)
 
@@ -2652,15 +2661,19 @@ If Mostrar keeps its books in Tally, you do not need to type the sales again. Th
 | Credit notes that are issued | **Credit Note** vouchers: the Sales voucher turned round |
 
 - Drafts, cancelled invoices, cancelled receipts and cancelled credit notes are **left out**.
-- A receipt paid in **Cash** uses your Cash ledger. A bank receipt uses the **bank name** of the account chosen on the receipt, so the ledger in Tally should have that same name.
+- A receipt paid in **Cash** uses your Cash ledger. A bank receipt uses the **bank name** of the account chosen on the receipt, so the ledger in Tally should have that same name. An account or payment mode you removed later in Settings keeps its name in the file.
 - Each customer is added to Tally as a ledger under **Sundry Debtors** (Tally says "already exists" for the ones it has, and carries on).
-- You see only the records your own data scope allows, as on the lists.
+- You see only the records your own data scope allows, as on the lists. Without the View right on **Receipts** or **Credit notes** those are not in the file, and the box says so.
 
 ### Importing in Tally
 
 In Tally, open the company, then **Import → Data → Vouchers** (or **Gateway of Tally → Import Data**) and choose the file. Tally shows how many vouchers were created and lists any it refused, usually because a ledger name does not match.
 
 > Importing the same dates twice creates the vouchers twice. The ERP does not remember what it exported, so import each period once.
+
+### What Tally does not hear about by itself
+
+The file shows how things stand on the day you download it. **A refund is never in the file, and an invoice, receipt or credit note cancelled after you exported it stays in Tally.** Tell your accountant about each one, so it is corrected in Tally by hand.
 
 **Not included:** supplier bills, supplier payments and expenses, stock items, TDS/TCS.
 

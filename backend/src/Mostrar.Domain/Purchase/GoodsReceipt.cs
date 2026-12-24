@@ -88,11 +88,13 @@ public class GoodsReceipt : BranchEntity
     }
 }
 
-public class GoodsReceiptLine : CompanyEntity
+public class GoodsReceiptLine : CompanyEntity, IDocumentPart
 {
     public const int NoteMaxLength = 200;
 
     public long GoodsReceiptId { get; private set; }
+
+    (Type Type, long Id) IDocumentPart.Document => (typeof(GoodsReceipt), GoodsReceiptId);
 
     public int SortOrder { get; private set; }
 

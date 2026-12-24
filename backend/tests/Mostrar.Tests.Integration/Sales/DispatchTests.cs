@@ -164,7 +164,163 @@ public class DispatchTests(DatabasesFixture databases)
         Assert.Equal(28380m, (await DashboardAsync(accounts)).Outstanding!.Total);
     }
 
+    /// <summary>Task F.46: the order follows its job cards whatever happens in between: a hold, a deleted card, or both.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task The_order_follows_its_jobs_after_a_delete_and_a_resume(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+
+        // A packed, B open, hold, delete B, resume: Ready. Then A goes out: Dispatched.
+        var (order, a, b) = await TwoJobsAsync(owner, s);
+        a = await PackAsync(owner, a);
+        await ActAsync(owner, order.Id, "hold");
+        (await owner.DeleteAsync(Uri($"/api/job-cards/{b.Id}?version={b.Version}"))).EnsureSuccessStatusCode();
+        Assert.Equal("OnHold", await OrderStatusAsync(owner, order.Id));
+        await ActAsync(owner, order.Id, "resume");
+        Assert.Equal("Ready", await OrderStatusAsync(owner, order.Id));
+        await DispatchAsync(owner, order.Id, a.Id);
+        Assert.Equal("Dispatched", await OrderStatusAsync(owner, order.Id));
+
+        // A already dispatched and everything paid, B deleted: straight to Closed.
+        (order, a, b) = await TwoJobsAsync(owner, s);
+        a = await PackAsync(owner, a);
+        await DispatchAsync(owner, order.Id, a.Id);
+        var invoice = await RaiseAsync(owner, order.Id);
+        await SendAsync<ReceiptDto>(owner, HttpMethod.Post, "/api/receipts/payments", Pay(order.CustomerId, s.Cash, invoice.Balance, invoice.Id));
+        Assert.Equal("InProduction", await OrderStatusAsync(owner, order.Id));
+        (await owner.DeleteAsync(Uri($"/api/job-cards/{b.Id}?version={b.Version}"))).EnsureSuccessStatusCode();
+        Assert.Equal("Closed", await OrderStatusAsync(owner, order.Id));
+    }
+
+    /// <summary>Task F.46: two people at the same moment. Neither save may miss what the other one did.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Two_saves_at_once_keep_the_order_and_its_challans_right(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync(Uri("/api/settings/numbering"))).StatusCode); // makes the counters held below
+        HttpStatusCode[] bothSaved = [HttpStatusCode.OK, HttpStatusCode.OK];
+
+        // The last two jobs are packed at once: Ready.
+        var (order, a, b) = await TwoJobsAsync(owner, s, installation: true);
+        a = await PackAsync(owner, a, last: false);
+        b = await PackAsync(owner, b, last: false);
+        Task<HttpResponseMessage> Finish(JobCardDto card) => owner.PostAsJsonAsync(Uri($"/api/job-cards/{card.Id}/finish-stage"), new JobCardMoveRequest(card.Version, null, null));
+        Assert.Equal(bothSaved, await databases.AtOnceAsync(provider, HoldJobs, () => Finish(a), () => Finish(b)));
+        Assert.Equal("Ready", await OrderStatusAsync(owner, order.Id));
+
+        // The last open job is deleted, or the order put on hold, while the other job is packed: Ready whichever save was first.
+        var (order2, c, d) = await TwoJobsAsync(owner, s);
+        c = await PackAsync(owner, c, last: false);
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.NoContent], await databases.AtOnceAsync(provider, HoldJobs, () => Finish(c), () => owner.DeleteAsync(Uri($"/api/job-cards/{d.Id}?version={d.Version}"))));
+        Assert.Equal("Ready", await OrderStatusAsync(owner, order2.Id));
+        var (order3, e, f) = await TwoJobsAsync(owner, s);
+        await PackAsync(owner, e);
+        f = await PackAsync(owner, f, last: false);
+        var open = (await owner.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{order3.Id}")))!;
+        await databases.AtOnceAsync(provider, async db =>
+            {
+                await HoldJobs(db);
+                await db.SalesOrders.IgnoreQueryFilters().Where(o => o.Id == order3.Id).ExecuteUpdateAsync(x => x.SetProperty(o => o.Version, o => o.Version));
+            },
+            () => Finish(f), () => owner.PostAsJsonAsync(Uri($"/api/orders/{order3.Id}/hold"), new SalesOrderActionRequest(null, open.Version)));
+        if (await OrderStatusAsync(owner, order3.Id) == "OnHold") // the hold was first, so the job could not move
+        {
+            await ActAsync(owner, order3.Id, "resume");
+            (await Finish(f)).EnsureSuccessStatusCode();
+        }
+
+        Assert.Equal("Ready", await OrderStatusAsync(owner, order3.Id));
+
+        // Two challans for the same job card: only one is made.
+        Task<HttpResponseMessage> Make(long jobId) => owner.PostAsJsonAsync(Uri("/api/challans"), Challan(order.Id, null, jobId));
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest], await databases.AtOnceAsync(provider, HoldNumbers, () => Make(a.Id), () => Make(a.Id)));
+
+        // The last two challans go out at once: Dispatched.
+        var one = await SendAsync<ChallanDto>(owner, HttpMethod.Post, "/api/challans", Challan(order.Id, null, b.Id));
+        var list = (await owner.GetFromJsonAsync<PagedResult<ChallanListItemDto>>(Uri("/api/challans")))!;
+        var two = (await owner.GetFromJsonAsync<ChallanDto>(Uri($"/api/challans/{list.Items.Single(c => c.Id != one.Id).Id}")))!;
+        Task<HttpResponseMessage> Send(ChallanDto c) => owner.PostAsJsonAsync(Uri($"/api/challans/{c.Id}/dispatch"), new ChallanActionRequest(c.Version));
+        Assert.Equal(bothSaved, await databases.AtOnceAsync(provider, HoldJobs, () => Send(one), () => Send(two)));
+        Assert.Equal("Dispatched", await OrderStatusAsync(owner, order.Id));
+
+        // Installation done while the last payment is saved: Closed.
+        var invoice = await RaiseAsync(owner, order.Id);
+        var visit = await SendAsync<InstallationDto>(owner, HttpMethod.Post, "/api/installations", new SaveInstallationRequest(order.Id, Today, "Murugan", null, null));
+        await UploadAsync(owner, visit.Id);
+        Assert.Equal(bothSaved, await databases.AtOnceAsync(provider, async db =>
+            {
+                await HoldNumbers(db);
+                await db.Installations.IgnoreQueryFilters().Where(i => i.Id == visit.Id).ExecuteUpdateAsync(x => x.SetProperty(i => i.Version, i => i.Version));
+            },
+            () => owner.PostAsJsonAsync(Uri($"/api/installations/{visit.Id}/done"), new InstallationDoneRequest(Today, "Murugan", "Mr Ravi", null, visit.Version)),
+            () => owner.PostAsJsonAsync(Uri("/api/receipts/payments"), Pay(order.CustomerId, s.Cash, invoice.Balance, invoice.Id))));
+        Assert.Equal("Closed", await OrderStatusAsync(owner, order.Id));
+
+        Task HoldJobs(AppDbContext db) => db.JobCards.IgnoreQueryFilters().Where(j => j.CompanyId == s.Company.CompanyId)
+            .ExecuteUpdateAsync(x => x.SetProperty(j => j.Version, j => j.Version));
+        Task HoldNumbers(AppDbContext db) => db.NumberCounters.IgnoreQueryFilters().Where(c => c.CompanyId == s.Company.CompanyId)
+            .ExecuteUpdateAsync(x => x.SetProperty(c => c.Version, c => c.Version));
+    }
+
+    /// <summary>Task F.46: the boxes changed on one phone; the other phone cannot send the challan it still sees.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Two_phones_on_one_challan_the_second_is_refused(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        var (order, a, _) = await TwoJobsAsync(owner, s);
+        a = await PackAsync(owner, a);
+        var challan = await SendAsync<ChallanDto>(owner, HttpMethod.Post, "/api/challans", Challan(order.Id, null, a.Id));
+        await SendAsync<ChallanDto>(owner, HttpMethod.Put, $"/api/challans/{challan.Id}", Challan(order.Id, null, a.Id) with { Packages = ["One big crate"], Version = challan.Version });
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsJsonAsync(Uri($"/api/challans/{challan.Id}/dispatch"), new ChallanActionRequest(challan.Version))).StatusCode);
+        challan = (await owner.GetFromJsonAsync<ChallanDto>(Uri($"/api/challans/{challan.Id}")))!;
+        Assert.Equal(("Ready", "One big crate"), (challan.Status, Assert.Single(challan.Packages).Contents));
+
+        // The last Done is undone after the challan was made: the job cannot leave unpacked.
+        a = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{a.Id}/undo-move", new JobCardMoveRequest(a.Version, null, null));
+        Assert.Equal("InProduction", a.Status);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/challans/{challan.Id}/dispatch"), new ChallanActionRequest(challan.Version))).StatusCode);
+    }
+
     // ---- helpers ----
+
+    private static async Task<(SalesOrderDto Order, JobCardDto A, JobCardDto B)> TwoJobsAsync(HttpClient client, Setup s, bool installation = false)
+    {
+        var customer = await SendAsync<CustomerDto>(client, HttpMethod.Post, "/api/customers", new NewCustomerRequest(
+            new SaveCustomerRequest("Gold House " + Random.Shared.Next(100000, 999999), null, null, "Cross Cut Road", null, "Coimbatore", null, "33", null, 30, null, true, null),
+            new SaveContactRequest("Mr Ravi Kumar", "Proprietor", "98" + Random.Shared.Next(10000000, 99999999), null, true, null),
+            new SaveShowroomRequest("Main showroom", "Cross Cut Road", null, "Coimbatore", null, "33", null, null, null)));
+        var q = await SendAsync<QuotationDto>(client, HttpMethod.Post, "/api/quotations", new SaveQuotationRequest(customer.Id, null, null, Today.AddDays(15), "33", null, "Terms", null,
+            [new SaveQuotationLineRequest(null, "Counter set", null, null, 4, s.Nos, 10000m, 0m, s.Gst, s.Hsn)], [], null));
+        q = await SendAsync<QuotationDto>(client, HttpMethod.Post, $"/api/quotations/{q.Id}/send", new QuotationActionRequest(null, q.Version));
+        q = await SendAsync<QuotationDto>(client, HttpMethod.Post, $"/api/quotations/{q.Id}/customer-approved", new QuotationActionRequest(null, q.Version));
+        var order = await SendAsync<SalesOrderDto>(client, HttpMethod.Post, $"/api/orders/from-quotation/{q.Id}", new ConvertToOrderRequest(Today.AddDays(30), installation, null, q.Version));
+        Task<JobCardDto> Card(string title) => SendAsync<JobCardDto>(client, HttpMethod.Post, "/api/job-cards", new CreateJobCardRequest(order.Id, title, Today.AddDays(10), null, [new("Base", null, 1, null, null, null)]));
+        return (order, await Card("Counter 1"), await Card("Counter 2"));
+    }
+
+    private static async Task ActAsync(HttpClient client, long orderId, string action)
+    {
+        var order = (await client.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{orderId}")))!;
+        await SendAsync<SalesOrderDto>(client, HttpMethod.Post, $"/api/orders/{orderId}/{action}", new SalesOrderActionRequest(null, order.Version));
+    }
+
+    private static async Task DispatchAsync(HttpClient client, long orderId, long jobId)
+    {
+        var challan = await SendAsync<ChallanDto>(client, HttpMethod.Post, "/api/challans", Challan(orderId, null, jobId));
+        await SendAsync<ChallanDto>(client, HttpMethod.Post, $"/api/challans/{challan.Id}/dispatch", new ChallanActionRequest(challan.Version));
+    }
+
+    private static async Task<InvoiceDto> RaiseAsync(HttpClient client, long orderId)
+    {
+        var draft = await SendAsync<InvoiceDto>(client, HttpMethod.Post, "/api/invoices", new CreateInvoiceRequest(orderId));
+        return await SendAsync<InvoiceDto>(client, HttpMethod.Post, $"/api/invoices/{draft.Id}/raise", new InvoiceActionRequest(draft.Version));
+    }
 
     private sealed record Setup(TestCompany Company, long Nos, long Gst, long Hsn, long Cash);
 
@@ -174,10 +330,15 @@ public class DispatchTests(DatabasesFixture databases)
     private static ReceivePaymentRequest Pay(long customerId, long mode, decimal amount, long invoiceId) =>
         new(customerId, Today, mode, null, null, amount, [new PaymentAllocationRequest(invoiceId, amount)]);
 
-    private static async Task<JobCardDto> PackAsync(HttpClient client, JobCardDto card)
+    private static async Task<JobCardDto> PackAsync(HttpClient client, JobCardDto card, bool last = true)
     {
         card = await SendAsync<JobCardDto>(client, HttpMethod.Post, $"/api/job-cards/{card.Id}/start", new JobCardMoveRequest(card.Version, null, null));
         card = await SendAsync<JobCardDto>(client, HttpMethod.Post, $"/api/job-cards/{card.Id}/finish-stage", new JobCardMoveRequest(card.Version, null, null));
+        if (!last)
+        {
+            return card;
+        }
+
         card = await SendAsync<JobCardDto>(client, HttpMethod.Post, $"/api/job-cards/{card.Id}/finish-stage", new JobCardMoveRequest(card.Version, null, null));
         Assert.Equal(nameof(JobCardStatus.Packed), card.Status);
         return card;

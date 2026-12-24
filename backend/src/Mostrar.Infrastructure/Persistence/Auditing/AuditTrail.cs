@@ -34,7 +34,8 @@ internal static class AuditTrail
     {
         var pending = new List<PendingAudit>();
 
-        foreach (var entry in tracker.Entries().Where(e => e.Entity is IAuditable).ToList())
+        var entries = tracker.Entries().Where(e => e.Entity is IAuditable).ToList();
+        foreach (var entry in entries)
         {
             switch (entry.State)
             {
@@ -90,6 +91,18 @@ internal static class AuditTrail
                 case EntityState.Deleted:
                     pending.Add(new PendingAudit(entry, AuditAction.Deleted, []));
                     break;
+            }
+        }
+
+        // Task F.46: a changed row raises its document's Version too, once however many rows changed (after the loop: deletes are updates by now).
+        foreach (var (type, id) in entries.Where(e => e.State is EntityState.Added or EntityState.Modified)
+            .Select(e => e.Entity).OfType<IDocumentPart>().Select(p => p.Document).Distinct().ToList())
+        {
+            var document = entries.SingleOrDefault(e => e.Metadata.ClrType == type && ((AuditableEntity)e.Entity).Id == id)
+                ?? throw new InvalidOperationException($"Load the {type.Name} before saving its rows.");
+            if (document.State != EntityState.Added)
+            {
+                Touch(document, user, now);
             }
         }
 

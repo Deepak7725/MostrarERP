@@ -168,7 +168,7 @@ public class SalesOrder : BranchEntity, IAssignable
 
     /// <summary>
     /// Follows the job cards (spec §6, task 2.4): a started job makes a Confirmed order In production; when every job is Packed it is
-    /// Ready, and back to In production if one is moved back. Returns true when the status changed. Other statuses are left alone.
+    /// Ready, and back to In production if one is moved back (Confirmed when the only Start is undone). Returns true when the status changed. Other statuses are left alone.
     /// </summary>
     public bool FollowJobs(bool anyStarted, bool allPacked)
     {
@@ -177,6 +177,7 @@ public class SalesOrder : BranchEntity, IAssignable
             SalesOrderStatus.Confirmed when allPacked => SalesOrderStatus.Ready,
             SalesOrderStatus.Confirmed when anyStarted => SalesOrderStatus.InProduction,
             SalesOrderStatus.InProduction when allPacked => SalesOrderStatus.Ready,
+            SalesOrderStatus.InProduction when !anyStarted => SalesOrderStatus.Confirmed,
             SalesOrderStatus.Ready when !allPacked => SalesOrderStatus.InProduction,
             _ => Status,
         };

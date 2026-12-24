@@ -23,6 +23,11 @@ public enum JobCardStatus
 public class JobCard : BranchEntity, IAssignable
 {
     public const string RecordKey = "job-card";
+
+    /// <summary>How long a Start or Done can be undone: enough for a slip of the finger.</summary>
+    private static readonly TimeSpan UndoWindow = TimeSpan.FromMinutes(2);
+
+    private const string ReworkNote = "Rework: ";
     public const int NumberMaxLength = 30;
     public const int TitleMaxLength = 150;
     public const int NotesMaxLength = 2000;
@@ -130,7 +135,7 @@ public class JobCard : BranchEntity, IAssignable
         var text = TextRules.Required(note, JobCardStage.NoteMaxLength, nameof(note));
         Status = JobCardStatus.Rework;
         Back(stages, toIndex, nowUtc);
-        stages[current].SetNote("Rework: " + text);
+        stages[current].SetNote(ReworkNote + text);
     }
 
     /// <summary>Packed → Done: its delivery challan is dispatched (task 5.1).</summary>
@@ -159,6 +164,37 @@ public class JobCard : BranchEntity, IAssignable
 
         Back(stages, toIndex, nowUtc);
         stages[toIndex].SetNote("Moved back: " + text);
+    }
+
+    /// <summary>
+    /// Undoes the last Start or Done, while it is fresh (task F.46, question 5): the stage before goes on with its own start time.
+    /// A QC pass, Rework and Move back are decisions made in a box and are not undone here.
+    /// </summary>
+    public void UndoMove(IReadOnlyList<JobCardStage> stages, DateTime nowUtc)
+    {
+        Expect("be undone", JobCardStatus.InProduction, JobCardStatus.QC, JobCardStatus.Rework, JobCardStatus.Packed);
+        ArgumentNullException.ThrowIfNull(stages);
+        var current = Status == JobCardStatus.Packed ? stages.Count : CurrentIndex(stages);
+        var previous = current > 0 ? stages[current - 1] : null;
+        var movedAt = current == stages.Count ? previous!.DoneAtUtc : stages[current].StartedAtUtc;
+
+        // Done writes the same time on both stages; Rework and Move back start a stage alone (on the first stage, only they leave a mark).
+        var forward = previous is null ? Status != JobCardStatus.Rework && stages[0].Note is null : !previous.IsQc && previous.DoneAtUtc == movedAt;
+        if (!forward || nowUtc - movedAt > UndoWindow)
+        {
+            throw new ArgumentException("This move can no longer be undone. Ask the Owner to move the job back.", nameof(stages));
+        }
+
+        if (current < stages.Count)
+        {
+            stages[current].Reset();
+        }
+
+        previous?.Reopen();
+        // shortcut: Rework is known by the QC stage's note, so after an Owner's Move back the badge can show once too often; store it when that matters.
+        Status = previous is null ? JobCardStatus.Open
+            : Status == JobCardStatus.Rework || Status == JobCardStatus.QC && stages[current].Note?.StartsWith(ReworkNote, StringComparison.Ordinal) == true ? JobCardStatus.Rework
+            : JobCardStatus.InProduction;
     }
 
     /// <summary>
@@ -264,7 +300,7 @@ public class JobCard : BranchEntity, IAssignable
 }
 
 /// <summary>One part to make: "Main base 86.4 × 40.4 × 1, qty 1, MDF 18 mm, Navy velvet". Kept in <see cref="SortOrder"/>.</summary>
-public class JobCardComponent : CompanyEntity
+public class JobCardComponent : CompanyEntity, IDocumentPart
 {
     public const int NameMaxLength = 150;
     public const int SizeMaxLength = 60;
@@ -273,6 +309,8 @@ public class JobCardComponent : CompanyEntity
     public const int MaxQuantity = 100_000;
 
     public long JobCardId { get; private set; }
+
+    (Type Type, long Id) IDocumentPart.Document => (typeof(JobCard), JobCardId);
 
     public int SortOrder { get; private set; }
 
@@ -328,11 +366,13 @@ public enum JobCardStageStatus
 }
 
 /// <summary>A production stage copied from Settings when the card was made, so later Settings changes do not alter old cards. Moved only by <see cref="JobCard"/>.</summary>
-public class JobCardStage : CompanyEntity
+public class JobCardStage : CompanyEntity, IDocumentPart
 {
     public const int NoteMaxLength = 500;
 
     public long JobCardId { get; private set; }
+
+    (Type Type, long Id) IDocumentPart.Document => (typeof(JobCard), JobCardId);
 
     public int SortOrder { get; private set; }
 
@@ -381,6 +421,13 @@ public class JobCardStage : CompanyEntity
         {
             Note = text;
         }
+    }
+
+    /// <summary>Done was a slip: the stage goes on as if nothing happened.</summary>
+    internal void Reopen()
+    {
+        Status = JobCardStageStatus.InProgress;
+        DoneAtUtc = null;
     }
 
     internal void Reset()

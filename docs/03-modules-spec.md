@@ -329,7 +329,7 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 | Lines | Copied from the quotation (editable by the Owner until a job card exists) |
 | Totals | As on the quotation |
 | Advance required | Calculated from the advance rule on the conversion day; no per-order change (decided 28 Nov 2026, task 2.2) and no Owner override of the rule (19 Nov 2026) |
-| Advance received | Sum of receipts marked against this order (read only) |
+| Advance received | All money received for this order: its valid receipts plus payments on its invoices, not credit notes (read only; task F.46) |
 | Status\* | Confirmed, In production, Ready, Dispatched, Installed, Closed, On hold, Cancelled |
 | Cancel reason | Required when cancelled |
 
@@ -370,7 +370,9 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 ### Rules
 - Stages are done in order. Moving back is allowed only through QC rework or by the Owner with a note.
 - **Late:** a stage that is in progress for longer than its planned days, or a target date less than the remaining planned days away.
-- Job card Packed → recalculates the order status.
+- Job card Packed, moved back or deleted, and order Resume → recalculate the order status (one function, task F.46).
+- **Forward moves are one tap with Undo** (task F.46, 24 Dec 2026, replaces the confirm of task 2.4): Undo only by the person who tapped, within 2 minutes (the button shows about 12 s), only for Start and Done. QC, Rework and Move back keep their box.
+- **Two people on one document:** a change to a line, stage or box counts as a change of the whole job card, goods receipt, challan, invoice, purchase order or supplier bill; the second save is refused (409).
 
 *Built in task 2.3 (decided 28 Nov 2026): a job card is made from an order that is Confirmed or In production (one or more per order); components are typed or copied from the order lines (name, size typed in cm the way the workshop writes it, pieces, material, finish with colour, short note; the product/variant link is not kept); the production stages are copied from Settings with their standard days when the card is made; target date starts at the promised date minus the last stage's days; the print is A4 with no prices, shows the newest 3D snapshot of the order's shop design, a fixed six-line QC checklist and three signature lines; a card changes or is deleted only while Open (stage moves, QC, photos, late flag and the other statuses come with 2.4).*
 
@@ -488,7 +490,7 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 - Payments cannot be allocated beyond an invoice's balance; any excess stays as customer credit.
 - **Money is recorded once** (task F.45, 23 Dec 2026): receipts (order and customer), credit notes, supplier payments and new expenses send their own key. The same key and details again gives the first record; changed details, or a record cancelled since, is refused with its number. After a lost answer (30 s) the form asks **Try again** or **Change details**, also after closing the page.
 - **Raised invoices and credit notes are frozen** (task F.45): seller and buyer name, address, GSTIN and ship-to are stored at Raise and used by the page, the PDF, the sales register and the GST summary (raised without GSTIN stays B2C). Logo, signature, bank and UPI on a reprint are today's; lists and search use today's name; documents raised before F.45 follow today's details. A credit note copies its invoice's buyer and uses today's seller. **[Confirm]** with the accountant.
-- **Export for Tally** (invoices, receipts, credit notes) as **Tally XML** (vouchers import). *Built in task 4.5 (29 Nov 2026, owner's answers all recommended): button on the Invoices list; a date range (up to a year, default this month); Sales vouchers for Raised / Part paid / Paid invoices, Receipt vouchers for valid receipts, Credit Note vouchers for issued credit notes; ledger-only (no stock items); ledger names (Sales, CGST, SGST, IGST, Round off, Cash) typed on the dialog and remembered in the browser, bank ledger = the receipt's bank name; customers added as Sundry Debtors ledgers; nothing is marked as exported, so a period imported twice doubles in Tally. **[Confirm]** the accountant's test import into Tally (ledger names, voucher types) before go-live.*
+- **Export for Tally** (invoices, receipts, credit notes) as **Tally XML** (vouchers import). *Built in task 4.5 (29 Nov 2026, owner's answers all recommended): button on the Invoices list; a date range (up to a year, default this month); Sales vouchers for Raised / Part paid / Paid invoices, Receipt vouchers for valid receipts, Credit Note vouchers for issued credit notes; ledger-only (no stock items); ledger names (Sales, CGST, SGST, IGST, Round off, Cash) typed on the dialog and remembered in the browser, bank ledger = the receipt's bank name; customers added as Sundry Debtors ledgers; nothing is marked as exported, so a period imported twice doubles in Tally. Refunds are never in the file, and a cancellation after an export does not reach Tally; receipts and credit notes need their View right; removed bank accounts keep their name (task F.46). **[Confirm]** the accountant's test import into Tally (ledger names, voucher types) before go-live.*
 - TDS/TCS is out of scope for v1.
 
 ---

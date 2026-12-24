@@ -3,13 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using Mostrar.Application;
 using Mostrar.Application.Authorization;
 using Mostrar.Application.Sales;
+using Mostrar.Domain.Identity;
 using Mostrar.Domain.Masters;
 using Mostrar.Domain.Sales;
 using Mostrar.Infrastructure.Persistence;
 
 namespace Mostrar.Infrastructure.Sales;
 
-/// <summary>Export for Tally (task 4.5). Rows are limited by each screen's own data scope; nothing is saved or marked.</summary>
+/// <summary>Export for Tally (task 4.5). Rows are limited by each screen's own View right and data scope; nothing is saved or marked.</summary>
 internal sealed class TallyExportService(AppDbContext db, ICurrentPermissions permissions) : ITallyExportService
 {
     // shortcut: "cash" is decided by the payment mode being named Cash, like Receipts; use a list flag when it exists.
@@ -24,10 +25,10 @@ internal sealed class TallyExportService(AppDbContext db, ICurrentPermissions pe
         var invoices = await db.Invoices.WithinScope(me, Permissions.Invoices).AsNoTracking().Where(i => !i.IsDeleted)
             .Where(i => i.Status != InvoiceStatus.Draft && i.Status != InvoiceStatus.Cancelled && i.InvoiceDate >= from && i.InvoiceDate <= to)
             .OrderBy(i => i.InvoiceDate).ThenBy(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var notes = await db.CreditNotes.WithinScope(me, Permissions.CreditNotes).AsNoTracking().Where(n => !n.IsDeleted)
+        var notes = !me.Can(Permissions.CreditNotes, PermissionActions.View) ? [] : await db.CreditNotes.WithinScope(me, Permissions.CreditNotes).AsNoTracking().Where(n => !n.IsDeleted)
             .Where(n => n.Status == CreditNoteStatus.Issued && n.NoteDate >= from && n.NoteDate <= to)
             .OrderBy(n => n.NoteDate).ThenBy(n => n.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var receipts = await db.Receipts.WithinScope(me, Permissions.Receipts).AsNoTracking().Where(r => !r.IsDeleted)
+        var receipts = !me.Can(Permissions.Receipts, PermissionActions.View) ? [] : await db.Receipts.WithinScope(me, Permissions.Receipts).AsNoTracking().Where(r => !r.IsDeleted)
             .Where(r => r.Status == ReceiptStatus.Received && r.ReceiptDate >= from && r.ReceiptDate <= to)
             .OrderBy(r => r.ReceiptDate).ThenBy(r => r.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
 
@@ -37,10 +38,11 @@ internal sealed class TallyExportService(AppDbContext db, ICurrentPermissions pe
         var invoiceNumbers = await db.Invoices.AsNoTracking().Where(i => notes.Select(n => n.InvoiceId).Contains(i.Id))
             .ToDictionaryAsync(i => i.Id, i => i.Number, cancellationToken).ConfigureAwait(false);
         var modeIds = receipts.Select(r => r.PaymentModeId).Distinct().ToList();
-        var modes = await db.MasterItems.AsNoTracking().Where(m => m.List == MasterList.PaymentMode && modeIds.Contains(m.Id))
+        // A payment mode or bank account removed since keeps its name here; without it the money would land in Cash (task F.46).
+        var modes = await db.MasterItems.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(m => m.List == MasterList.PaymentMode && modeIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken).ConfigureAwait(false);
         var bankIds = receipts.Where(r => r.BankAccountId != null).Select(r => r.BankAccountId!.Value).Distinct().ToList();
-        var banks = await db.BankAccounts.AsNoTracking().Where(b => bankIds.Contains(b.Id))
+        var banks = await db.BankAccounts.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(b => bankIds.Contains(b.Id))
             .ToDictionaryAsync(b => b.Id, b => b.BankName, cancellationToken).ConfigureAwait(false);
 
         var vouchers = new List<TallyVoucher>();

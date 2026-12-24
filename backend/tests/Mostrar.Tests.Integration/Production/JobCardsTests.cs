@@ -188,6 +188,122 @@ public class JobCardsTests(DatabasesFixture databases)
         Assert.Equal("Ready", (await OrderGetAsync(owner, order.Id)).Status);
     }
 
+    /// <summary>Task F.46: a change to a line only (a stage, a component) also makes the version another phone has opened out of date.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Two_phones_on_one_job_card_the_second_is_refused(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        var order = await OrderAsync(owner, s, (await CustomerAsync(owner, "Two Phones Jewellers")).Id);
+        var card = await CardAsync(owner, order.Id);
+        var path = $"/api/job-cards/{card.Id}";
+
+        // Both open the edit page; each changes the components only. The first one stays as it was saved.
+        SaveJobCardRequest Edit(string part) => new(card.Title, card.TargetDate, null, [new(part, null, 1, null, null, null), new("Ring block", null, 2, null, null, null)], card.Version);
+        var edited = await SendAsync<JobCardDto>(owner, HttpMethod.Put, path, Edit("Raiser"));
+        Assert.Equal(card.Version + 1, edited.Version); // two rows changed, raised once
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.PutAsJsonAsync(Uri(path), Edit("Backdrop"))).StatusCode);
+        Assert.Equal(["Raiser", "Ring block"], (await CardGetAsync(owner, card.Id)).Components.Select(c => c.Name));
+
+        // Both see Cutting and tap Done: Packing starts and is not finished by the second tap.
+        card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"{path}/start", new JobCardMoveRequest(edited.Version, null, null));
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsJsonAsync(Uri($"{path}/start"), new JobCardMoveRequest(edited.Version, null, null))).StatusCode); // "moved on", not "cannot be started"
+        var tap = new JobCardMoveRequest(card.Version, null, null);
+        await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"{path}/finish-stage", tap);
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.PostAsJsonAsync(Uri($"{path}/finish-stage"), tap)).StatusCode);
+        card = await CardGetAsync(owner, card.Id);
+        Assert.Equal(("InProduction", "InProgress"), (card.Status, card.Stages[1].Status));
+
+        // The line changes are in the audit log; the job card itself gets no empty "Updated" row.
+        await using var db = await databases.CreateContextAsync(provider);
+        var id = $"{card.Id}";
+        Assert.DoesNotContain(await db.AuditLogs.Where(a => a.EntityType == nameof(JobCard) && a.EntityId == id).Select(a => a.Changes).ToListAsync(), c => c == "{}");
+    }
+
+    /// <summary>Task F.46, question 5: Start and Done have no confirm box, so the person who tapped can undo it for 2 minutes.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task A_forward_move_can_be_undone_by_the_person_who_made_it(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider, withQc: true);
+        await using (var db = await databases.CreateContextAsync(provider, new TestUser(s.Company.Owner.Id, s.Company.CompanyId)))
+        {
+            var role = await db.Roles.SingleAsync(r => r.Name == Role.Salesperson);
+            var row = await db.RolePermissions.SingleAsync(p => p.RoleId == role.Id && p.ScreenKey == Application.Permissions.ProductionBoard);
+            row.Change(PermissionActions.View | PermissionActions.Edit, DataScope.All);
+            await db.SaveChangesAsync();
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var worker = await SignInAsync(api, s.Company.Salesperson);
+        using var accounts = await SignInAsync(api, s.Company.Accounts);
+        var order = await OrderAsync(owner, s, (await CustomerAsync(owner, "Undo Jewellers")).Id);
+        var card = await CardAsync(owner, order.Id);
+        var path = $"/api/job-cards/{card.Id}";
+        Task<HttpResponseMessage> Undo(HttpClient client, int version) => client.PostAsJsonAsync(Uri($"{path}/undo-move"), new JobCardMoveRequest(version, null, null));
+
+        // Undo Start: the job and its order are as before.
+        card = await SendAsync<JobCardDto>(worker, HttpMethod.Post, $"{path}/start", new JobCardMoveRequest(card.Version, null, null));
+        Assert.Empty(card.Components); // the worker sees the board, not this job card
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Undo(owner, card.Version)).StatusCode); // somebody else's tap
+        Assert.Equal(HttpStatusCode.Forbidden, (await Undo(accounts, card.Version)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Undo(worker, card.Version - 1)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Undo(worker, card.Version)).StatusCode);
+        card = await CardGetAsync(owner, card.Id);
+        Assert.Equal(("Open", "Waiting", (DateTime?)null), (card.Status, card.Stages[0].Status, card.Stages[0].StartedAtUtc));
+        Assert.Equal("Confirmed", (await OrderGetAsync(owner, order.Id)).Status);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Undo(worker, card.Version)).StatusCode); // nothing left to undo
+
+        // Undo Done: Cutting goes on with its own start time. A QC pass is not undone this way.
+        card = await SendAsync<JobCardDto>(worker, HttpMethod.Post, $"{path}/start", new JobCardMoveRequest(card.Version, null, null));
+        var started = (await CardGetAsync(owner, card.Id)).Stages[0].StartedAtUtc;
+        card = await SendAsync<JobCardDto>(worker, HttpMethod.Post, $"{path}/finish-stage", new JobCardMoveRequest(card.Version, null, null));
+        Assert.Equal("QC", card.Status);
+        card = await SendAsync<JobCardDto>(worker, HttpMethod.Post, $"{path}/undo-move", new JobCardMoveRequest(card.Version, null, null));
+        Assert.Equal(("InProduction", "InProgress", "Waiting", started), (card.Status, card.Stages[0].Status, card.Stages[1].Status, card.Stages[0].StartedAtUtc));
+        card = await SendAsync<JobCardDto>(worker, HttpMethod.Post, $"{path}/finish-stage", new JobCardMoveRequest(card.Version, null, null));
+        card = await SendAsync<JobCardDto>(worker, HttpMethod.Post, $"{path}/qc-pass", new JobCardMoveRequest(card.Version, null, null));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Undo(worker, card.Version)).StatusCode);
+
+        // Undo the last Done: Packed → Packing, and the order is back from Ready.
+        card = await SendAsync<JobCardDto>(worker, HttpMethod.Post, $"{path}/finish-stage", new JobCardMoveRequest(card.Version, null, null));
+        Assert.Equal("Ready", (await OrderGetAsync(owner, order.Id)).Status);
+        card = await SendAsync<JobCardDto>(worker, HttpMethod.Post, $"{path}/undo-move", new JobCardMoveRequest(card.Version, null, null));
+        Assert.Equal(("InProduction", "InProgress"), (card.Status, card.Stages[2].Status));
+        Assert.Equal("InProduction", (await OrderGetAsync(owner, order.Id)).Status);
+    }
+
+    /// <summary>Task F.46: the advance counts every payment for the order, also one received on its invoice, but never a credit note.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task The_advance_counts_money_received_on_the_invoice_but_not_credit_notes(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider, advancePercent: 50m);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        var customer = await CustomerAsync(owner, "Advance Jewellers");
+
+        // Paid with "Receive payment" on the invoice: the advance is there.
+        var paid = await OrderAsync(owner, s, customer.Id);
+        var invoice = await RaiseAsync(owner, paid.Id);
+        await SendAsync<ReceiptDto>(owner, HttpMethod.Post, "/api/receipts/payments",
+            new ReceivePaymentRequest(customer.Id, Today, s.Cash, null, null, 11800m, [new PaymentAllocationRequest(invoice.Id, 11800m)]));
+        Assert.Equal(11800m, (await OrderGetAsync(owner, paid.Id)).AdvanceReceived);
+        var card = await CardAsync(owner, paid.Id);
+        await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{card.Id}/start", new JobCardMoveRequest(card.Version, null, null));
+
+        // The credit of a credit note, used on another order's invoice, is not money received.
+        var line = Assert.Single((await owner.GetFromJsonAsync<List<CreditableLineDto>>(Uri($"/api/credit-notes/creditable/{invoice.Id}")))!);
+        await SendAsync<CreditNoteDto>(owner, HttpMethod.Post, "/api/credit-notes", new CreateCreditNoteRequest(invoice.Id, Today, "Returned", [new CreditNoteLineRequest(line.InvoiceLineId, 1m)]));
+        var credited = await OrderAsync(owner, s, customer.Id);
+        var second = await RaiseAsync(owner, credited.Id);
+        await SendAsync<InvoiceDto>(owner, HttpMethod.Post, $"/api/invoices/{second.Id}/use-credit", new UseCreditRequest(11800m, second.Version));
+        var order = await OrderGetAsync(owner, credited.Id);
+        Assert.Equal((0m, 0m), (order.AdvanceReceived, order.LeftToReceive));
+        card = await CardAsync(owner, credited.Id);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/job-cards/{card.Id}/start"), new JobCardMoveRequest(card.Version, null, null))).StatusCode);
+    }
+
     /// <summary>Task 2.5 "Done when": Job late and Delivery date at risk reach the Owner, and clear by themselves once the work is packed.</summary>
     [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
     public async Task Late_jobs_and_orders_at_risk_reach_the_bell_and_clear_when_packed(DatabaseProvider provider)
@@ -304,6 +420,19 @@ public class JobCardsTests(DatabasesFixture databases)
     private static Task<MyAlertsDto> BellAsync(HttpClient client) => client.GetFromJsonAsync<MyAlertsDto>(Uri("/api/alerts"))!;
 
     // ---- helpers ----
+
+    private static Task<JobCardDto> CardAsync(HttpClient client, long orderId) => SendAsync<JobCardDto>(client, HttpMethod.Post, "/api/job-cards",
+        new CreateJobCardRequest(orderId, "Counter 1", Today.AddDays(10), null, [new("Main base", null, 1, null, null, null), new("Ring block", null, 1, null, null, null)]));
+
+    private static async Task<JobCardDto> CardGetAsync(HttpClient client, long id) => (await client.GetFromJsonAsync<JobCardDto>(Uri($"/api/job-cards/{id}")))!;
+
+    private static async Task<InvoiceDto> RaiseAsync(HttpClient client, long orderId)
+    {
+        var draft = await SendAsync<InvoiceDto>(client, HttpMethod.Post, "/api/invoices", new CreateInvoiceRequest(orderId));
+        draft = await SendAsync<InvoiceDto>(client, HttpMethod.Put, $"/api/invoices/{draft.Id}",
+            new SaveInvoiceRequest(draft.InvoiceDate, draft.PlaceOfSupply, [.. draft.Lines.Select(l => new SaveInvoiceLineRequest(l.SalesOrderLineId, l.LeftToBill, "4421"))], draft.Version));
+        return await SendAsync<InvoiceDto>(client, HttpMethod.Post, $"/api/invoices/{draft.Id}/raise", new InvoiceActionRequest(draft.Version));
+    }
 
     private static async Task<SalesOrderDto> OrderGetAsync(HttpClient client, long id) => (await client.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{id}")))!;
 

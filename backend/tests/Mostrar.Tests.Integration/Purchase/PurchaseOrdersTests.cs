@@ -80,6 +80,13 @@ public class PurchaseOrdersTests(DatabasesFixture databases)
         await ExpectFieldErrorAsync(owner.PostAsJsonAsync(Uri("/api/purchase-orders"), Order(tn.Id) with { Lines = [] }), "lines");
         await ExpectFieldErrorAsync(owner.PostAsJsonAsync(Uri("/api/purchase-orders"), Order(tn.Id, Line(mdf.Id, 1m, 1m, rate) with { TaxRateId = null })), "lines[0].taxRateId");
 
+        // Task F.46: another material at the same quantity and rate leaves the totals alone; the other phone's old page is still refused.
+        var ply = await PostAsync<MaterialDto>(owner, "/api/materials",
+            new SaveMaterialRequest("PLY-18", "Plywood 18 mm", board, nos, null, null, null, null, true, null, null, null, null));
+        await SendAsync<PurchaseOrderDto>(owner, HttpMethod.Put, $"/api/purchase-orders/{local.Id}", Order(tn.Id, Line(ply.Id, 20m, 100m, rate)) with { Version = edited.Version });
+        Assert.Equal(HttpStatusCode.Conflict, (await owner.PutAsJsonAsync(Uri($"/api/purchase-orders/{local.Id}"),
+            Order(tn.Id, Line(mdf.Id, 20m, 100m, rate)) with { Version = edited.Version })).StatusCode);
+
         // The Owner has no limit: Submit approves at once; an Approved order cannot be edited.
         var approved = await ActAsync(owner, local.Id, "submit");
         Assert.Equal(("Approved", false), (approved.Status, approved.CanEdit));

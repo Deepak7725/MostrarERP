@@ -218,11 +218,13 @@ public class Invoice : BranchEntity, IAssignable
 }
 
 /// <summary>One billed order line. Description, rate, discount and GST % are the order line's (they never change).</summary>
-public class InvoiceLine : CompanyEntity
+public class InvoiceLine : CompanyEntity, IDocumentPart
 {
     public const int HsnMaxLength = QuotationLine.HsnMaxLength;
 
     public long InvoiceId { get; private set; }
+
+    (Type Type, long Id) IDocumentPart.Document => (typeof(Invoice), InvoiceId);
 
     public int SortOrder { get; private set; }
 

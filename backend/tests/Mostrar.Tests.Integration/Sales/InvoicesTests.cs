@@ -65,7 +65,11 @@ public class InvoicesTests(DatabasesFixture databases)
         Assert.Equal(0m, draft.Totals.Cgst + draft.Totals.Sgst);
         Assert.Equal(36580m, draft.Totals.GrandTotal);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await accounts.PostAsJsonAsync(Uri($"/api/invoices/{draft.Id}/raise"), new InvoiceActionRequest(draft.Version))).StatusCode);
+        var opened = draft;
         draft = await SendAsync<InvoiceDto>(accounts, HttpMethod.Put, $"/api/invoices/{draft.Id}", Save(draft, (counter, 3m, null), (transport, 1m, "9965")));
+
+        // Task F.46: only an HSN code changed, no total; another phone's old page is refused all the same.
+        Assert.Equal(HttpStatusCode.Conflict, (await accounts.PutAsJsonAsync(Uri($"/api/invoices/{draft.Id}"), Save(opened, (counter, 3m, null), (transport, 1m, "9954")))).StatusCode);
 
         // No company (or branch) GSTIN: Raise is refused until Settings → Company has one (live walk-through, 1 Dec 2026).
         await SetCompanyGstinAsync(provider, s.Company.CompanyId, null);

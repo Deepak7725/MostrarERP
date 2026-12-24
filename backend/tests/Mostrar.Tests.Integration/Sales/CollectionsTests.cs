@@ -3,12 +3,14 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Mostrar.Application;
 using Mostrar.Application.Auth;
 using Mostrar.Application.Crm;
 using Mostrar.Application.Notifications;
 using Mostrar.Application.Paging;
 using Mostrar.Application.Reports;
 using Mostrar.Application.Sales;
+using Mostrar.Application.Settings;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Masters;
@@ -194,6 +196,45 @@ public class CollectionsTests(DatabasesFixture databases)
             (await accounts.PostAsJsonAsync(Uri("/api/receipts"), new CreateReceiptRequest(orderId, Today, cash, null, null, amount))).StatusCode;
     }
 
+    /// <summary>Task F.46: a removed bank account or payment mode keeps its name in the Tally file, and nobody exports what they may not open.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task The_tally_file_keeps_removed_banks_and_respects_the_view_right(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var accounts = await SignInAsync(api, s.Company.Accounts);
+        var bank = await SendAsync<BankAccountDto>(owner, HttpMethod.Post, "/api/settings/company/bank-accounts", new SaveBankAccountRequest("Old City Bank", "50100123456789", "HDFC0000123", null, null, null));
+        var mode = (await owner.GetFromJsonAsync<ReceiptOptionsDto>(Uri("/api/receipts/options")))!.Modes.First(m => m.Name != "Cash");
+        var customer = await CustomerAsync(owner, "Tally Jewellers");
+        var invoice = await RaiseAsync(owner, (await OrderAsync(owner, s, customer.Id)).Id);
+        await SendAsync<ReceiptDto>(owner, HttpMethod.Post, "/api/receipts/payments", Pay(customer.Id, mode.Id, 5000m, (invoice.Id, 5000m)) with { BankAccountId = bank.Id, Reference = "REF-1" });
+        var line = (await owner.GetFromJsonAsync<List<CreditableLineDto>>(Uri($"/api/credit-notes/creditable/{invoice.Id}")))!.Single(l => l.Description == "Counter set");
+        await SendAsync<CreditNoteDto>(owner, HttpMethod.Post, "/api/credit-notes", new CreateCreditNoteRequest(invoice.Id, Today, "Returned", [new CreditNoteLineRequest(line.InvoiceLineId, 1m)]));
+
+        (await owner.DeleteAsync(Uri($"/api/settings/company/bank-accounts/{bank.Id}"))).EnsureSuccessStatusCode();
+        await using (var db = await databases.CreateContextAsync(provider, new TestUser(s.Company.Owner.Id, s.Company.CompanyId)))
+        {
+            db.MasterItems.Remove(await db.MasterItems.SingleAsync(m => m.Id == mode.Id));
+            var role = await db.Roles.SingleAsync(r => r.Name == Role.Accounts);
+            foreach (var row in await db.RolePermissions.Where(p => p.RoleId == role.Id && (p.ScreenKey == Permissions.Receipts || p.ScreenKey == Permissions.CreditNotes)).ToListAsync())
+            {
+                row.Change(PermissionActions.None, DataScope.All);
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        var url = $"/api/tally/export?from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}&salesLedger=Sales&cgstLedger=CGST&sgstLedger=SGST&igstLedger=IGST&roundOffLedger=Round%20Off&cashLedger=Cash";
+        async Task<List<System.Xml.Linq.XElement>> Vouchers(HttpClient client) => [.. System.Xml.Linq.XDocument.Parse(await client.GetStringAsync(Uri(url))).Descendants("VOUCHER")];
+        var all = await Vouchers(owner);
+        Assert.Equal(["Credit Note", "Receipt", "Sales"], all.Select(v => (string)v.Attribute("VCHTYPE")!).Order());
+        var receipt = all.Single(v => (string)v.Attribute("VCHTYPE")! == "Receipt");
+        Assert.Contains("Old City Bank", receipt.Descendants("LEDGERNAME").Select(e => e.Value));
+        Assert.Contains(mode.Name, receipt.Element("NARRATION")!.Value, StringComparison.Ordinal);
+        Assert.Equal(["Sales"], (await Vouchers(accounts)).Select(v => (string)v.Attribute("VCHTYPE")!));
+    }
+
     /// <summary>Two people saving at the same moment: an advance, a quantity or an order total is never counted twice.</summary>
     [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
     public async Task Two_saves_at_once_never_count_order_money_twice(DatabaseProvider provider)
@@ -214,23 +255,23 @@ public class CollectionsTests(DatabasesFixture databases)
         (await Receive(order.Id, 8380m)).EnsureSuccessStatusCode();
         var a = await DraftAsync(owner, order.Id, 2m);
         var b = await DraftAsync(owner, order.Id, 2m);
-        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK], await AtOnceAsync(provider, HoldNumbers, () => Raise(a), () => Raise(b)));
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK], await databases.AtOnceAsync(provider, HoldNumbers, () => Raise(a), () => Raise(b)));
         Assert.Equal(8380m, (await InvoiceAsync(owner, a.Id)).AdvanceAdjusted + (await InvoiceAsync(owner, b.Id)).AdvanceAdjusted);
 
         // Two invoices of the same 4 sets: only one is raised.
         order = await OrderAsync(owner, s, customer.Id);
         a = await DraftAsync(owner, order.Id, 4m);
         b = await DraftAsync(owner, order.Id, 4m);
-        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity], await AtOnceAsync(provider, HoldNumbers, () => Raise(a), () => Raise(b)));
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity], await databases.AtOnceAsync(provider, HoldNumbers, () => Raise(a), () => Raise(b)));
 
         // Two receipts of ₹30,000 on an order of ₹48,380: only one is saved.
         order = await OrderAsync(owner, s, customer.Id);
-        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest], await AtOnceAsync(provider, HoldNumbers, () => Receive(order.Id, 30000m), () => Receive(order.Id, 30000m)));
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest], await databases.AtOnceAsync(provider, HoldNumbers, () => Receive(order.Id, 30000m), () => Receive(order.Id, 30000m)));
         Assert.Equal(18380m, (await owner.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{order.Id}")))!.LeftToReceive);
 
         // A receipt while the order is cancelled: one of the two is refused, so no money is left on a cancelled order unsettled.
         order = await OrderAsync(owner, s, customer.Id);
-        var results = await AtOnceAsync(provider, HoldNumbers, () => Receive(order.Id, 1000m),
+        var results = await databases.AtOnceAsync(provider, HoldNumbers, () => Receive(order.Id, 1000m),
             () => owner.PostAsJsonAsync(Uri($"/api/orders/{order.Id}/cancel"), new SalesOrderActionRequest("Gone", order.Version, null)));
         Assert.Equal(HttpStatusCode.OK, results[0]);
         Assert.Contains(results[1], new[] { HttpStatusCode.BadRequest, HttpStatusCode.UnprocessableEntity });
@@ -256,7 +297,7 @@ public class CollectionsTests(DatabasesFixture databases)
 
         // One credit of ₹5,000 used on two invoices: only one gets it.
         await SendAsync<ReceiptDto>(owner, HttpMethod.Post, "/api/receipts/payments", Pay(customer.Id, cash, 5000m));
-        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest], await AtOnceAsync(provider, HoldInvoices, () => UseCredit(one, 5000m), () => UseCredit(two, 5000m)));
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest], await databases.AtOnceAsync(provider, HoldInvoices, () => UseCredit(one, 5000m), () => UseCredit(two, 5000m)));
         one = await InvoiceAsync(owner, one.Id);
         two = await InvoiceAsync(owner, two.Id);
         Assert.Equal(5000m, one.AmountPaid + two.AmountPaid);
@@ -264,7 +305,7 @@ public class CollectionsTests(DatabasesFixture databases)
 
         // A receipt cancelled while its credit is used: whoever is first, no invoice stays paid by a cancelled receipt.
         var bounced = await SendAsync<ReceiptDto>(owner, HttpMethod.Post, "/api/receipts/payments", Pay(customer.Id, cash, 7000m));
-        await AtOnceAsync(provider, HoldInvoices, () => UseCredit(one, 7000m),
+        await databases.AtOnceAsync(provider, HoldInvoices, () => UseCredit(one, 7000m),
             () => owner.PostAsJsonAsync(Uri($"/api/receipts/{bounced.Id}/cancel"), new CancelReceiptRequest("Cheque bounced", bounced.Version)));
         Assert.Equal("Cancelled", (await owner.GetFromJsonAsync<ReceiptDto>(Uri($"/api/receipts/{bounced.Id}")))!.Status);
         one = await InvoiceAsync(owner, one.Id);
@@ -275,7 +316,7 @@ public class CollectionsTests(DatabasesFixture databases)
         var line = (await owner.GetFromJsonAsync<List<CreditableLineDto>>(Uri($"/api/credit-notes/creditable/{one.Id}")))!.Single(l => l.Description == "Counter set");
         Task<HttpResponseMessage> Credit() => owner.PostAsJsonAsync(Uri("/api/credit-notes"),
             new CreateCreditNoteRequest(one.Id, Today, "Returned", [new CreditNoteLineRequest(line.InvoiceLineId, 3m)]));
-        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest], await AtOnceAsync(provider, HoldNumbers, Credit, Credit));
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest], await databases.AtOnceAsync(provider, HoldNumbers, Credit, Credit));
 
         Task HoldNumbers(AppDbContext db) => db.NumberCounters.IgnoreQueryFilters().Where(c => c.CompanyId == s.Company.CompanyId)
             .ExecuteUpdateAsync(x => x.SetProperty(c => c.Version, c => c.Version));
@@ -487,22 +528,6 @@ public class CollectionsTests(DatabasesFixture databases)
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.UnprocessableEntity, body);
         return body;
-    }
-
-    /// <summary>
-    /// Runs two saves at the same moment: rows both write near the end are held until each save has gone as far as it can, so
-    /// without a lock both have already passed their checks. Answers with 200 first when only one of them succeeded.
-    /// </summary>
-    private async Task<HttpStatusCode[]> AtOnceAsync(DatabaseProvider provider, Func<AppDbContext, Task> hold, params Func<Task<HttpResponseMessage>>[] saves)
-    {
-        await using var db = await databases.CreateContextAsync(provider);
-        await using var tx = await db.Database.BeginTransactionAsync();
-        await hold(db);
-        var running = saves.Select(save => Task.Run(save)).ToList();
-        await Task.Delay(TimeSpan.FromSeconds(2));
-        await tx.CommitAsync();
-        var responses = await Task.WhenAll(running);
-        return [.. responses.Select(r => r.StatusCode).Order()];
     }
 
     /// <summary>A Draft for part of the order's counter sets (without the transport charge, which has no HSN).</summary>

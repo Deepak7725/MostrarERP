@@ -35,7 +35,7 @@ internal static partial class ReportDefinitions
         Def("gst-b2b-b2c", Finance, "GST summary: B2B and B2C", "The sales register added up as B2B (the customer had a GSTIN when it was raised) and B2C, with the GST split.", [Permissions.Invoices], B2bB2c),
         Def("hsn-summary", Finance, "GST summary: HSN", "Sales by HSN or SAC code and GST rate, credit notes taken off. For GSTR-1.", [Permissions.Invoices], HsnSummary),
         Def("outstanding-ageing", Finance, "Outstanding and ageing", "What each customer owes today, by days past the due date. Same numbers as the Outstanding screen. No dates.", [Permissions.Outstanding], OutstandingAgeing, dates: false),
-        Def("collections", Finance, "Collections", "Payments received in the dates (cancelled receipts are left out).", [Permissions.Receipts], Collections),
+        Def("collections", Finance, "Collections", "Payments received in the dates (cancelled and refunded receipts are left out).", [Permissions.Receipts], Collections),
         Def("payables", Finance, "Payables", "What we owe each supplier today, by days past the due date. Same numbers as the Payables screen. No dates.", [Permissions.Payables], PayablesAgeing, dates: false),
         Def("expenses", Finance, "Expenses", "Expenses dated in the dates.", [Permissions.Expenses], Expenses),
 
@@ -313,7 +313,7 @@ internal static partial class ReportDefinitions
 
     private static async Task<ReportTable> Collections(ReportContext c)
     {
-        var r = await c.Scope(c.Db.Receipts, Permissions.Receipts).Where(x => x.Status == ReceiptStatus.Received && x.ReceiptDate >= c.From && x.ReceiptDate <= c.To)
+        var r = await c.Scope(c.Db.Receipts, Permissions.Receipts).Where(x => x.Status == ReceiptStatus.Received && x.RefundedOn == null && x.ReceiptDate >= c.From && x.ReceiptDate <= c.To)
             .OrderBy(x => x.ReceiptDate).ThenBy(x => x.Number)
             .Select(x => new { x.Number, x.ReceiptDate, x.CustomerId, x.SalesOrderId, x.PaymentModeId, x.Reference, x.Amount }).ToListAsync(c.Ct).ConfigureAwait(false);
         var customers = await c.CustomersAsync(r.Select(x => (long?)x.CustomerId)).ConfigureAwait(false);

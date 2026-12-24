@@ -7,7 +7,8 @@ using Mostrar.Domain.Common;
 namespace Mostrar.Infrastructure.Persistence;
 
 /// <summary>
-/// Lets one person at a time change a customer's money: receipts, invoices, credit notes, credit used, and order cancels.
+/// Lets one person at a time change a customer's money: receipts, invoices, credit notes, credit used, and order cancels;
+/// since task F.46 also job card moves, challans, installations and Hold / Resume, because the order's status follows them all.
 /// Every such document belongs to one customer, so one lock on the customer row covers order advances, quantities left to bill
 /// or credit back, and customer credit, and there is no second lock to take in the wrong order.
 /// Open the save with this instead of BeginTransactionAsync, BEFORE loading what the checks use: anything read earlier may be stale.

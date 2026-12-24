@@ -10,7 +10,7 @@ import styles from './JobMoves.module.css'
 
 /**
  * Production board (task 2.4, spec §7, decided 28 Nov 2026): Not started → one column per stage → Packed. On a phone the stage
- * chips (with counts) pick one column; from 1024 px all columns sit side by side. Each card has one move button with a confirm.
+ * chips (with counts) pick one column; from 1024 px all columns sit side by side. Each card has one move button.
  */
 export function BoardPage() {
   const { data, isPending, isError, refetch } = useQuery({ queryKey: BOARD_KEY, queryFn: ({ signal }) => getBoard(signal), refetchInterval: 60_000 })

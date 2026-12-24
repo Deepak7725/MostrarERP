@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -39,6 +40,22 @@ public sealed class DatabasesFixture : IAsyncLifetime
     /// </summary>
     public async Task<AppDbContext> CreateContextAsync(DatabaseProvider provider, ICurrentUser? user = null, IClock? clock = null) =>
         new(DbContextOptionsConfigurator.Build(await GetAsync(provider).ConfigureAwait(false)), user, clock);
+
+    /// <summary>
+    /// Runs two saves at the same moment: rows both write near the end are held until each save has gone as far as it can, so
+    /// without a lock both have already passed their checks. Answers with 200 first when only one of them succeeded.
+    /// </summary>
+    public async Task<HttpStatusCode[]> AtOnceAsync(DatabaseProvider provider, Func<AppDbContext, Task> hold, params Func<Task<HttpResponseMessage>>[] saves)
+    {
+        await using var db = await CreateContextAsync(provider);
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await hold(db);
+        var running = saves.Select(save => Task.Run(save)).ToList();
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        await tx.CommitAsync();
+        var responses = await Task.WhenAll(running);
+        return [.. responses.Select(r => r.StatusCode).Order()];
+    }
 
     public Task InitializeAsync() => Task.CompletedTask;
 

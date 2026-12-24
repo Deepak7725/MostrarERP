@@ -79,6 +79,12 @@ public class PayablesTests(DatabasesFixture databases)
         // Bill 2 ₹590 due 40 days ago (31-60), bill 3 ₹1,180 due 70 days ago (61-90).
         var bill2 = await PostAsync<SupplierBillDto>(accounts, "/api/supplier-bills", Bill(supplier.Id, "SB-201", Today.AddDays(-70), Today.AddDays(-40), null, 1m, 500m));
         var bill3 = await PostAsync<SupplierBillDto>(accounts, "/api/supplier-bills", Bill(supplier.Id, "SB-301", Today.AddDays(-100), Today.AddDays(-70), null, 10m, 100m));
+
+        // Task F.46: only the description changes; another phone's old page is refused all the same.
+        var edit = Bill(supplier.Id, "SB-301", Today.AddDays(-100), Today.AddDays(-70), null, 10m, 100m) with { Version = bill3.Version };
+        await SendAsync<SupplierBillDto>(accounts, HttpMethod.Put, $"/api/supplier-bills/{bill3.Id}", edit with { Lines = [edit.Lines[0] with { Description = "MDF board, pre-laminated" }] });
+        Assert.Equal(HttpStatusCode.Conflict, (await accounts.PutAsJsonAsync(Uri($"/api/supplier-bills/{bill3.Id}"), edit)).StatusCode);
+
         var payables = (await accounts.GetFromJsonAsync<PayablesPageDto>(Uri("/api/payables")))!;
         var row = Assert.Single(payables.Items);
         Assert.Equal((1180m, 0m, 590m, 1180m, 0m, 2950m), (row.NotDue, row.Days1To30, row.Days31To60, row.Days61To90, row.Over90, row.Total));

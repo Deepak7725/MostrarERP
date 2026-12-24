@@ -104,7 +104,7 @@ export interface ProductionBoard {
   canMoveBack: boolean
 }
 
-export type JobMove = 'start' | 'finish-stage' | 'qc-pass' | 'rework' | 'move-back'
+export type JobMove = 'start' | 'finish-stage' | 'qc-pass' | 'rework' | 'move-back' | 'undo-move'
 
 export interface JobMoveInput {
   version: number

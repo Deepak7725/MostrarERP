@@ -223,10 +223,19 @@ internal sealed class SalesOrderService(
     }
 
     public Task<SalesOrderDto> HoldAsync(long id, SalesOrderActionRequest request, CancellationToken cancellationToken) =>
-        ChangeAsync(id, request, o => o.Hold(), null, cancellationToken);
+        ChangeAloneAsync(id, request, o => o.Hold(), cancellationToken);
 
     public Task<SalesOrderDto> ResumeAsync(long id, SalesOrderActionRequest request, CancellationToken cancellationToken) =>
-        ChangeAsync(id, request, o => o.Resume(), null, cancellationToken);
+        ChangeAloneAsync(id, request, o => o.Resume(), cancellationToken);
+
+    /// <summary>One save at a time for the customer, so a job card that moves or goes at the same moment is not missed (task F.46).</summary>
+    private async Task<SalesOrderDto> ChangeAloneAsync(long id, SalesOrderActionRequest request, Action<SalesOrder> step, CancellationToken cancellationToken)
+    {
+        await using var tx = await MoneyLock.BeginAsync(db, db.SalesOrders.Where(o => o.Id == id).Select(o => o.CustomerId), cancellationToken).ConfigureAwait(false);
+        var changed = await ChangeAsync(id, request, step, null, cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return changed;
+    }
 
     public async Task<SalesOrderDto> CancelAsync(long id, SalesOrderActionRequest request, CancellationToken cancellationToken)
     {
@@ -274,6 +283,7 @@ internal sealed class SalesOrderService(
         DomainRules.Apply(() => step(order));
         activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.StatusChange,
             $"{names[from.ToString()]} → {names[order.Status.ToString()]}" + (detail is null ? string.Empty : $" ({detail})"));
+        await OrderProgress.FollowAsync(db, activity, order.Id, "order resumed", cancellationToken).ConfigureAwait(false); // its jobs may have changed while on hold
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
@@ -395,7 +405,7 @@ internal sealed class SalesOrderService(
             new SalesOrderTotalsDto(o.PlaceOfSupply != o.SellerStateCode, o.Gross, o.Discount, o.Taxable, o.Cgst, o.Sgst, o.Igst, o.RoundOff, o.GrandTotal,
                 AmountInWords.Rupees(o.GrandTotal)),
             o.AdvanceRequired,
-            await db.Receipts.Where(r => r.SalesOrderId == o.Id && r.Status == ReceiptStatus.Received).SumAsync(r => (decimal?)r.Amount, cancellationToken).ConfigureAwait(false) ?? 0m,
+            await OrderMoney.ReceivedAsync(db, o.Id, cancellationToken).ConfigureAwait(false),
             design,
             o.CreatedAtUtc,
             o.CreatedById is { } by ? people.GetValueOrDefault(by) : null,

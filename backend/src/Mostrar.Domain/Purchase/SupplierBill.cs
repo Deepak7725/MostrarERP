@@ -142,7 +142,7 @@ public class SupplierBill : BranchEntity, IAssignable
     }
 }
 
-public class SupplierBillLine : CompanyEntity
+public class SupplierBillLine : CompanyEntity, IDocumentPart
 {
     public const int DescriptionMaxLength = 200;
     public const int HsnMaxLength = 8;
@@ -150,6 +150,8 @@ public class SupplierBillLine : CompanyEntity
     public const decimal MaxRate = 99_999_999m;
 
     public long SupplierBillId { get; private set; }
+
+    (Type Type, long Id) IDocumentPart.Document => (typeof(SupplierBill), SupplierBillId);
 
     public int SortOrder { get; private set; }
 

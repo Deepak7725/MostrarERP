@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, Dialog, Field, Input, Notice } from '../../shared/ui'
 import { downloadFile } from '../../shared/api/http'
+import { SCREENS, usePermission } from '../auth/permissions'
 import { todayIst } from '../crm/leadsApi'
 import { saveProblem } from '../settings/saveProblem'
 import styles from '../quotations/Quotations.module.css'
@@ -14,6 +15,9 @@ export function TallyExportDialog({ onClose }: { onClose: () => void }) {
   const [ledgers, setLedgers] = useState(savedLedgers)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  const receipts = usePermission(SCREENS.receipts)
+  const creditNotes = usePermission(SCREENS.creditNotes)
+  const missing = [!receipts && 'receipts', !creditNotes && 'credit notes'].filter(Boolean).join(' and ')
 
   const save = async () => {
     setBusy(true)
@@ -53,7 +57,9 @@ export function TallyExportDialog({ onClose }: { onClose: () => void }) {
         {errors.form && <Notice tone="bad">{errors.form}</Notice>}
         <Notice tone="info">
           Importing the same dates twice makes the vouchers twice in Tally. Import each period once. Ledger names must match your Tally.
+          Refunds are never in the file, and anything cancelled after an export stays in Tally: tell your accountant.
         </Notice>
+        {missing && <Notice tone="warn">{`${missing[0].toUpperCase()}${missing.slice(1)} are not in this file: you do not have access to them.`}</Notice>}
         <div className={styles.formGrid}>
           <Field label="From" required error={errors.from}>
             <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />

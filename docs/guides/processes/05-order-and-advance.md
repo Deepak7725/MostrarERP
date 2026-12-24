@@ -54,7 +54,7 @@ All three are under **More** at the top of the order.
 - **Hold**: the customer asked to wait. Production cannot move while the order is on hold. **Resume** takes it back to where it was.
 - **Edit**: change the promised date, installation or notes (lines and prices come from the quotation; revise the quotation before the order if they change).
 - **Cancel order**: only while nothing is invoiced. Cancelling keeps the order in the list as Cancelled and asks whether the money received is refunded or kept as customer credit.
-- **Mark refunded**: when you have paid a "To be refunded" receipt back, click **Mark refunded** on it (Receipts tab) and enter the date, how it was paid back and the UTR/cheque number. It then shows **Refunded** and no longer counts in Collections.
+- **Mark refunded**: when you have paid a "To be refunded" receipt back, click **Mark refunded** on it (Receipts tab) and enter the date, how it was paid back and the UTR/cheque number. It then shows **Refunded** and no longer counts in Collections. Tell your accountant: a refund does not reach Tally by itself.
 
 ---
 
@@ -62,6 +62,8 @@ All three are under **More** at the top of the order.
 
 - An order is always made from an approved quotation, never typed from scratch.
 - The advance rule is the same for everyone and fixed on the day the order is made.
+- **Advance received** counts all money received for the order, also a payment on its invoice. So it can be more than the order's Receipts tab adds up to.
+- A credit note is not money received. If an invoice was credited and its order still needs the advance to start, receive the payment first.
 - Receipts are not edited. A wrong receipt is **cancelled by the Owner** (with a reason) and recorded again.
 
 ## Common mistakes

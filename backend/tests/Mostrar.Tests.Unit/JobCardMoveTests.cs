@@ -41,6 +41,54 @@ public class JobCardMoveTests
     }
 
     [Fact]
+    public void Only_a_fresh_forward_move_is_undone()
+    {
+        var (card, stages) = NewCard();
+        card.Start(stages, Now);
+        card.UndoMove(stages, Now.AddMinutes(1));
+        Assert.Equal((JobCardStatus.Open, JobCardStageStatus.Waiting, null), (card.Status, stages[0].Status, stages[0].StartedAtUtc));
+        Assert.Throws<ArgumentException>(() => card.UndoMove(stages, Now.AddMinutes(1))); // nothing to undo
+
+        card.Start(stages, Now);
+        card.FinishStage(stages, Now.AddDays(1));
+        Assert.Throws<ArgumentException>(() => card.UndoMove(stages, Now.AddDays(1).AddMinutes(3))); // too late
+        card.UndoMove(stages, Now.AddDays(1).AddMinutes(1));
+        Assert.Equal((JobCardStatus.InProduction, 0, Now, null, JobCardStageStatus.Waiting), (card.Status, JobCard.CurrentIndex(stages), stages[0].StartedAtUtc, stages[0].DoneAtUtc, stages[1].Status));
+        Assert.Throws<ArgumentException>(() => card.UndoMove(stages, Now.AddDays(1).AddMinutes(1))); // the start itself is long ago
+
+        // Rework and Move back are decisions with a reason: not undone. A Done after Rework is, and shows Rework again.
+        card.FinishStage(stages, Now.AddDays(2));
+        card.SendToRework(stages, 0, Now.AddDays(2), "Glue marks");
+        Assert.Throws<ArgumentException>(() => card.UndoMove(stages, Now.AddDays(2)));
+        card.FinishStage(stages, Now.AddDays(3));
+        card.UndoMove(stages, Now.AddDays(3));
+        Assert.Equal((JobCardStatus.Rework, 0), (card.Status, JobCard.CurrentIndex(stages)));
+
+        card.FinishStage(stages, Now.AddDays(4));
+        card.PassQc(stages, Now.AddDays(4), null);
+        Assert.Throws<ArgumentException>(() => card.UndoMove(stages, Now.AddDays(4)));
+        card.FinishStage(stages, Now.AddDays(5));
+        card.UndoMove(stages, Now.AddDays(5));
+        Assert.Equal((JobCardStatus.InProduction, 2, null), (card.Status, JobCard.CurrentIndex(stages), stages[2].DoneAtUtc));
+        card.MoveBack(stages, 0, Now.AddDays(6), "Wrong colour");
+        Assert.Throws<ArgumentException>(() => card.UndoMove(stages, Now.AddDays(6)));
+    }
+
+    [Fact]
+    public void Undo_keeps_the_rework_badge_until_qc()
+    {
+        var card = NewCard().Card;
+        List<JobCardStage> stages = [new(1, 0, "Cutting", 2m), new(1, 1, "Assembly", 1m), new(1, 2, "QC", 0.5m, isQc: true), new(1, 3, "Packing", 1m)];
+        card.Start(stages, Now);
+        card.FinishStage(stages, Now);
+        card.FinishStage(stages, Now);
+        card.SendToRework(stages, 0, Now.AddDays(1), "Glue marks");
+        card.FinishStage(stages, Now.AddDays(2)); // Assembly, still Rework
+        card.UndoMove(stages, Now.AddDays(2));
+        Assert.Equal((JobCardStatus.Rework, 0), (card.Status, JobCard.CurrentIndex(stages)));
+    }
+
+    [Fact]
     public void Late_when_a_stage_overruns_or_the_target_is_too_close()
     {
         var (card, stages) = NewCard();
@@ -62,6 +110,7 @@ public class JobCardMoveTests
     [InlineData(SalesOrderStatus.Confirmed, true, false, SalesOrderStatus.InProduction)]
     [InlineData(SalesOrderStatus.Confirmed, false, false, SalesOrderStatus.Confirmed)]
     [InlineData(SalesOrderStatus.InProduction, true, true, SalesOrderStatus.Ready)]
+    [InlineData(SalesOrderStatus.InProduction, false, false, SalesOrderStatus.Confirmed)] // the only Start was undone
     [InlineData(SalesOrderStatus.Ready, true, false, SalesOrderStatus.InProduction)]
     [InlineData(SalesOrderStatus.OnHold, true, true, SalesOrderStatus.OnHold)]
     public void The_order_follows_its_jobs(SalesOrderStatus from, bool anyStarted, bool allPacked, SalesOrderStatus expected)

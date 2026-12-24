@@ -132,9 +132,11 @@ public class DeliveryChallan : BranchEntity, IAssignable
 }
 
 /// <summary>A job card sent on the challan.</summary>
-public class DeliveryChallanJob : CompanyEntity
+public class DeliveryChallanJob : CompanyEntity, IDocumentPart
 {
     public long ChallanId { get; private set; }
+
+    (Type Type, long Id) IDocumentPart.Document => (typeof(DeliveryChallan), ChallanId);
 
     public long JobCardId { get; private set; }
 
@@ -152,11 +154,13 @@ public class DeliveryChallanJob : CompanyEntity
 }
 
 /// <summary>A box on the challan: its number (1, 2, 3… in order) and what is in it.</summary>
-public class DeliveryChallanPackage : CompanyEntity
+public class DeliveryChallanPackage : CompanyEntity, IDocumentPart
 {
     public const int ContentsMaxLength = 300;
 
     public long ChallanId { get; private set; }
+
+    (Type Type, long Id) IDocumentPart.Document => (typeof(DeliveryChallan), ChallanId);
 
     public int BoxNumber { get; private set; }
 

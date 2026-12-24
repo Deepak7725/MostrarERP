@@ -119,7 +119,7 @@ internal static partial class ReportDefinitions
             .Select(o => new { o.AssignedToId, o.Taxable }).ToListAsync(c.Ct).ConfigureAwait(false);
         var sales = await c.Scope(c.Db.Invoices, Permissions.Invoices).Where(i => Raised.Contains(i.Status) && i.InvoiceDate >= c.From && i.InvoiceDate <= c.To)
             .Select(i => new { i.AssignedToId, i.Taxable }).ToListAsync(c.Ct).ConfigureAwait(false);
-        var money = await c.Scope(c.Db.Receipts, Permissions.Receipts).Where(r => r.Status == ReceiptStatus.Received && r.ReceiptDate >= c.From && r.ReceiptDate <= c.To)
+        var money = await c.Scope(c.Db.Receipts, Permissions.Receipts).Where(r => r.Status == ReceiptStatus.Received && r.RefundedOn == null && r.ReceiptDate >= c.From && r.ReceiptDate <= c.To)
             .Select(r => new { r.AssignedToId, r.Amount }).ToListAsync(c.Ct).ConfigureAwait(false);
         var people = leads.Select(x => x.AssignedToId).Concat(quotes.Select(x => x.AssignedToId)).Concat(orders.Select(x => x.AssignedToId))
             .Concat(sales.Select(x => x.AssignedToId)).Concat(money.Select(x => x.AssignedToId)).Distinct().ToList();

@@ -46,6 +46,7 @@ Watch **Outstanding**, **Overdue invoices**, **Collections this month**, **Not y
 - Check **Place of supply** and **HSN/SAC** on every draft before raising.
 - Never cancel and re-raise an invoice that has a payment: make a credit note.
 - Keep the ledger names in Export for Tally exactly as in Tally.
+- Tell the accountant about refunds, and about anything cancelled after an export: Tally does not hear about them by itself.
 
 ## Your process guides
 

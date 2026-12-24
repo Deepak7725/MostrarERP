@@ -72,6 +72,7 @@ For day-to-day spending that is not a supplier bill (transport, electricity, tea
 2. Choose **From** and **To** (one month is usual).
 3. Check the six **ledger names**: they must match your Tally exactly (Sales, Output CGST, Output SGST, Output IGST, Round Off, Cash). Your accountant corrects them once; the screen remembers them on this computer.
 4. Click **Download Tally file** and give the XML file to your accountant. It holds the period's invoices, receipts and credit notes.
+5. Tell your accountant about every **refund**, and every invoice, receipt or credit note **cancelled after an export**: the file does not carry these, so they are corrected in Tally by hand.
 
 ![Export for Tally](../images/proc10-10-tally.jpg)
 
@@ -92,5 +93,6 @@ For day-to-day spending that is not a supplier bill (transport, electricity, tea
 | Typing a supplier bill from scratch | Make it from the goods receipt so the quantities match |
 | Expense with no head | Ask the Owner to add the head in Settings → Lists |
 | Ledger names that differ from Tally | Copy them exactly from Tally once |
+| Refunding or cancelling after the export and saying nothing | Tell the accountant; Tally does not hear about it by itself |
 
 More detail: User manual, chapters 29 (Supplier bills, payables, expenses), 31 (Export for Tally) and 33 (Reports).

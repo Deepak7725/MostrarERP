@@ -150,6 +150,7 @@ internal sealed class InstallationService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginAsync(db, db.Installations.Where(i => i.Id == id).Select(i => i.CustomerId), cancellationToken).ConfigureAwait(false);
         var installation = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
         var order = await db.SalesOrders.AsNoTracking().SingleAsync(o => o.Id == installation.SalesOrderId, cancellationToken).ConfigureAwait(false);
         if (request.DoneOn > Today())
@@ -173,6 +174,7 @@ internal sealed class InstallationService(
         activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Installation done on {Date(request.DoneOn)}, signed off by {installation.SignOffName}.");
         await OrderProgress.FollowAsync(db, activity, order.Id, "installation done", cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 

@@ -98,6 +98,12 @@ public sealed class JobCardsController(IJobCardService cards) : ControllerBase
     public Task<JobCardDto> MoveBack(long id, JobCardMoveRequest request, [FromServices] IValidator<JobCardMoveRequest> validator, CancellationToken cancellationToken) =>
         Move(request, validator, () => cards.MoveBackAsync(id, request, cancellationToken), cancellationToken);
 
+    /// <summary>The caller's own last Start or Done, for 2 minutes.</summary>
+    [HttpPost("{id:long}/undo-move")]
+    [HasPermission(Permissions.ProductionBoard, PermissionActions.Edit)]
+    public Task<JobCardDto> UndoMove(long id, JobCardMoveRequest request, [FromServices] IValidator<JobCardMoveRequest> validator, CancellationToken cancellationToken) =>
+        Move(request, validator, () => cards.UndoMoveAsync(id, request, cancellationToken), cancellationToken);
+
     private static async Task<JobCardDto> Move(JobCardMoveRequest request, IValidator<JobCardMoveRequest> validator, Func<Task<JobCardDto>> move, CancellationToken cancellationToken)
     {
         await validator.ValidateOrThrowAsync(request, cancellationToken);
