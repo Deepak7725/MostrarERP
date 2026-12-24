@@ -9,7 +9,6 @@ namespace Mostrar.Infrastructure.Documents;
 internal sealed record ReceiptPrint(
     PrintBlock Seller,
     byte[]? Logo,
-    LogoPosition LogoPosition,
     byte[]? Signature,
     string Number,
     string Date,

@@ -51,6 +51,8 @@ export interface PrintLayout {
   terms: string | null
   footer: string | null
   version: number
+  /** The options this document prints; the screen shows only these and the footer. */
+  uses: Array<'logo' | 'signature' | 'bankDetails' | 'terms'>
 }
 
 export interface MessageTemplate {
@@ -62,6 +64,8 @@ export interface MessageTemplate {
   emailSubject: string
   emailBody: string
   version: number
+  /** False: the message only opens in WhatsApp, so its email texts are not shown. */
+  usesEmail: boolean
 }
 
 export type AlertTiming = 'None' | 'DaysBefore' | 'DaysAfter'
@@ -75,8 +79,6 @@ export interface AlertRule {
   canNotifyResponsible: boolean
   isOn: boolean
   notifyResponsible: boolean
-  emailCopy: boolean
-  whatsAppCopy: boolean
   days: number | null
   roleIds: number[]
   userIds: number[]
@@ -131,7 +133,7 @@ export const saveStatuses = (record: string, names: Array<{ key: string; customN
 
 export const getPrintLayouts = (signal?: AbortSignal) => apiFetch<PrintLayout[]>('/api/settings/templates/print', { signal })
 
-export const savePrintLayout = (document: string, input: Omit<PrintLayout, 'document' | 'name'>) =>
+export const savePrintLayout = (document: string, input: Omit<PrintLayout, 'document' | 'name' | 'uses'>) =>
   apiFetch<PrintLayout>(`/api/settings/templates/print/${encodeURIComponent(document)}`, { method: 'PUT', body: input })
 
 export const getMessages = (signal?: AbortSignal) => apiFetch<MessageTemplate[]>('/api/settings/templates/messages', { signal })
@@ -141,7 +143,7 @@ export const saveMessage = (kind: string, input: { whatsAppText: string; emailSu
 
 export const getNotifications = (signal?: AbortSignal) => apiFetch<NotificationSettings>('/api/settings/notifications', { signal })
 
-export type AlertInput = Pick<AlertRule, 'isOn' | 'notifyResponsible' | 'emailCopy' | 'whatsAppCopy' | 'days' | 'roleIds' | 'userIds' | 'version'>
+export type AlertInput = Pick<AlertRule, 'isOn' | 'notifyResponsible' | 'days' | 'roleIds' | 'userIds' | 'version'>
 
 export const saveAlert = (kind: string, input: AlertInput) =>
   apiFetch<AlertRule>(`/api/settings/notifications/${encodeURIComponent(kind)}`, { method: 'PUT', body: input })
@@ -176,7 +178,6 @@ export const EXAMPLE_VALUES: Record<string, string> = {
   '{Link}': 'https://mostrar.example/q/8F3K',
   '{CompanyName}': 'Mostrar Pack',
   '{ValidUntil}': '04-Dec-2026',
-  '{DeliveryDate}': '15-Dec-2026',
   '{DueDate}': '30-Nov-2026',
 }
 
@@ -199,9 +200,4 @@ export function recipientNames(alert: AlertRule, roles: RecipientOption[], users
     ...alert.userIds.map((id) => users.find((u) => u.id === id)?.name).filter((n): n is string => !!n),
   ]
   return names.length > 0 ? names.join(', ') : 'Nobody'
-}
-
-/** "In app, email" — the app copy is always sent. */
-export function channelNames(alert: Pick<AlertRule, 'emailCopy' | 'whatsAppCopy'>): string {
-  return ['In app', ...(alert.emailCopy ? ['email'] : []), ...(alert.whatsAppCopy ? ['WhatsApp'] : [])].join(', ')
 }

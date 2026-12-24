@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Mostrar.Application.Auth;
 using Mostrar.Application.Settings;
 using Mostrar.Domain.Identity;
+using Mostrar.Domain.Workflow;
 using Mostrar.Infrastructure.Persistence;
 using Mostrar.Tests.Integration.Auth;
 using Mostrar.Tests.Integration.Database;
@@ -150,8 +151,21 @@ public class WorkflowTests(DatabasesFixture databases)
         await using var api = await StartApiAsync(provider);
         using var owner = await SignInAsync(api, company.Owner);
 
+        // A row kept from before task F.51 (the sales order layout, number 2) is ignored.
+        await using (var db = await databases.CreateContextAsync(provider, new TestUser(company.Owner.Id, company.CompanyId)))
+        {
+            db.PrintLayouts.Add(new PrintLayout(company.CompanyId, (PrintDocument)2));
+            await db.SaveChangesAsync();
+        }
+
         var layouts = (await owner.GetFromJsonAsync<List<PrintLayoutDto>>(Uri("/api/settings/templates/print")))!;
-        Assert.Equal(8, layouts.Count);
+        Assert.Equal(["Quotation", "TaxInvoice", "DeliveryChallan", "Receipt", "CreditNote", "PurchaseOrder", "JobCard"], layouts.Select(l => l.Document));
+        Assert.Equal(["logo", "signature", "bankDetails", "terms"], layouts[0].Uses);
+        Assert.Equal(["signature", "bankDetails"], layouts[1].Uses);
+        Assert.Equal(["signature"], layouts[3].Uses); // a receipt always has its logo on the left
+        Assert.Empty(layouts[^1].Uses);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await owner.PutAsJsonAsync(Uri("/api/settings/templates/print/SalesOrder"), new SavePrintLayoutRequest("Left", true, true, null, null, 1))).StatusCode);
         var quotation = layouts.Single(l => l.Document == "Quotation");
         Assert.Contains("10 to 15 working days", quotation.Terms, StringComparison.Ordinal);
         Assert.DoesNotContain("advance", quotation.Terms, StringComparison.OrdinalIgnoreCase);
@@ -164,7 +178,8 @@ public class WorkflowTests(DatabasesFixture databases)
             (await owner.PutAsJsonAsync(Uri("/api/settings/templates/print/TaxInvoice"), new SavePrintLayoutRequest("Top", true, true, null, null, saved.Version))).StatusCode);
 
         var messages = (await owner.GetFromJsonAsync<List<MessageTemplateDto>>(Uri("/api/settings/templates/messages")))!;
-        Assert.Equal(["QuotationSent", "OrderConfirmed", "Dispatch", "PaymentReminder"], messages.Select(m => m.Kind));
+        Assert.Equal(["QuotationSent", "Dispatch", "PaymentReminder"], messages.Select(m => m.Kind));
+        Assert.Equal([true, false, false], messages.Select(m => m.UsesEmail));
         var sent = messages[0];
         Assert.Contains("{ValidUntil}", sent.Placeholders);
         Assert.Contains("{CustomerName}", sent.WhatsAppText, StringComparison.Ordinal);
@@ -190,7 +205,7 @@ public class WorkflowTests(DatabasesFixture databases)
         }
 
         await PutAsync<MessageTemplateDto>(owner, "/api/settings/templates/messages/PaymentReminder",
-            new SaveMessageTemplateRequest("Due {DueDate}", "Reminder", "Due {DueDate}", messages[3].Version));
+            new SaveMessageTemplateRequest("Due {DueDate}", "Reminder", "Due {DueDate}", messages[2].Version));
     }
 
     [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
@@ -202,7 +217,7 @@ public class WorkflowTests(DatabasesFixture databases)
 
         var settings = (await owner.GetFromJsonAsync<NotificationSettingsDto>(Uri("/api/settings/notifications")))!;
         Assert.Equal(7, settings.Alerts.Count);
-        Assert.All(settings.Alerts, a => Assert.True(a.IsOn && !a.EmailCopy && !a.WhatsAppCopy));
+        Assert.All(settings.Alerts, a => Assert.True(a.IsOn));
         var ownerRole = settings.Roles.Single(r => r.Name == Role.Owner).Id;
         var accountsRole = settings.Roles.Single(r => r.Name == Role.Accounts).Id;
 
@@ -219,33 +234,33 @@ public class WorkflowTests(DatabasesFixture databases)
         Assert.Contains(settings.Users, u => u.Id == company.Accounts.Id);
         Assert.DoesNotContain(settings.Users, u => u.Id == company.SuperAdmin.Id);
 
-        // Change days, copies and recipients (a role and a named user).
+        // Change days and recipients (a role and a named user).
         var overdue = byKind["PaymentOverdue"];
         var saved = await PutAsync<AlertRuleDto>(owner, "/api/settings/notifications/PaymentOverdue",
-            new SaveAlertRuleRequest(true, false, true, true, 5, [ownerRole], [company.Accounts.Id], overdue.Version));
-        Assert.Equal((5, true, true, false), (saved.Days, saved.EmailCopy, saved.WhatsAppCopy, saved.NotifyResponsible));
+            new SaveAlertRuleRequest(true, false, 5, [ownerRole], [company.Accounts.Id], overdue.Version));
+        Assert.Equal((5, false), (saved.Days, saved.NotifyResponsible));
         var reread = (await owner.GetFromJsonAsync<NotificationSettingsDto>(Uri("/api/settings/notifications")))!.Alerts.Single(a => a.Kind == "PaymentOverdue");
         Assert.Equal([ownerRole], reread.RoleIds);
         Assert.Equal([company.Accounts.Id], reread.UserIds);
 
         // On with nobody to receive it is refused; off with nobody is fine. Unknown roles are refused.
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PutAsJsonAsync(Uri("/api/settings/notifications/PaymentOverdue"),
-            new SaveAlertRuleRequest(true, false, false, false, 5, [], [], reread.Version))).StatusCode);
+            new SaveAlertRuleRequest(true, false, 5, [], [], reread.Version))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(Uri("/api/settings/notifications/PaymentOverdue"),
-            new SaveAlertRuleRequest(true, false, false, false, 5, [999999], [], reread.Version))).StatusCode);
+            new SaveAlertRuleRequest(true, false, 5, [999999], [], reread.Version))).StatusCode);
         var off = await PutAsync<AlertRuleDto>(owner, "/api/settings/notifications/PaymentOverdue",
-            new SaveAlertRuleRequest(false, false, false, false, 5, [], [], reread.Version));
+            new SaveAlertRuleRequest(false, false, 5, [], [], reread.Version));
         Assert.False(off.IsOn);
         Assert.Empty((await owner.GetFromJsonAsync<NotificationSettingsDto>(Uri("/api/settings/notifications")))!.Alerts.Single(a => a.Kind == "PaymentOverdue").RoleIds);
 
         // Stock alerts have no person responsible; days are ignored for alerts without timing.
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PutAsJsonAsync(Uri("/api/settings/notifications/LowStock"),
-            new SaveAlertRuleRequest(true, true, false, false, null, [], [], byKind["LowStock"].Version))).StatusCode);
+            new SaveAlertRuleRequest(true, true, null, [], [], byKind["LowStock"].Version))).StatusCode);
         var jobLate = await PutAsync<AlertRuleDto>(owner, "/api/settings/notifications/joblate",
-            new SaveAlertRuleRequest(true, false, false, false, 7, [ownerRole], [], byKind["JobLate"].Version));
+            new SaveAlertRuleRequest(true, false, 7, [ownerRole], [], byKind["JobLate"].Version));
         Assert.Null(jobLate.Days);
         Assert.Equal(HttpStatusCode.NotFound, (await owner.PutAsJsonAsync(Uri("/api/settings/notifications/Rain"),
-            new SaveAlertRuleRequest(false, false, false, false, null, [], [], 1))).StatusCode);
+            new SaveAlertRuleRequest(false, false, null, [], [], 1))).StatusCode);
     }
 
     private static async Task<List<ProductionStageDto>> StagesAsync(HttpClient client) =>

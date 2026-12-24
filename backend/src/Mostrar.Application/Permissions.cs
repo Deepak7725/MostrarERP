@@ -49,40 +49,44 @@ public static class Permissions
 
     private const PermissionActions Crud = View | Create | Edit | Delete;
 
-    /// <summary>Every row of the grid, in menu order, with the columns that make sense for it.</summary>
+    /// <summary>
+    /// Every row of the grid, in menu order. Only actions and scopes something checks (task F.51, kept by PermissionBoxesTests):
+    /// Dashboard and Reports count within the data scope of the screens behind them, so they have none of their own.
+    /// Rights saved earlier for a removed box are ignored, and go when the role is next saved.
+    /// </summary>
     public static IReadOnlyList<PermissionScreen> Screens { get; } =
     [
-        new(Dashboard, "Overview", "Dashboard", View, Scoped: true),
+        new(Dashboard, "Overview", "Dashboard", View, Scoped: false),
 
         new(Leads, "Sales", "Leads", Crud | Export, Scoped: true),
-        new(FollowUps, "Sales", "Follow-ups", Crud, Scoped: true),
-        new(Customers, "Sales", "Customers", Crud | Export, Scoped: true),
-        new(SiteDesigns, "Sales", "Site designs", Crud | Export | Print, Scoped: true),
+        new(FollowUps, "Sales", "Follow-ups", View | Edit, Scoped: true),
+        new(Customers, "Sales", "Customers", View | Create | Edit | Export, Scoped: true),
+        new(SiteDesigns, "Sales", "Site designs", Crud | Export, Scoped: true),
         new(SiteDesignBackdrops, "Sales", "Site designs: add backdrops", Create, Scoped: false),
         new(SiteDesignLibraries, "Sales", "Site designer libraries (props, palette, themes)", Crud, Scoped: false),
-        new(Quotations, "Sales", "Quotations", Crud | Approve | Export | Print, Scoped: true),
-        new(Orders, "Sales", "Orders", Crud | Export | Print, Scoped: true),
+        new(Quotations, "Sales", "Quotations", Crud | Approve | Export, Scoped: true),
+        new(Orders, "Sales", "Orders", View | Create | Edit | Export, Scoped: true),
 
         new(JobCards, "Operations", "Job cards", Crud | Export | Print, Scoped: true),
         new(ProductionBoard, "Operations", "Production board", View | Edit, Scoped: true),
-        new(Materials, "Operations", "Materials", Crud | Export, Scoped: false),
-        new(Suppliers, "Operations", "Suppliers", Crud | Export, Scoped: false),
+        new(Materials, "Operations", "Materials", View | Create | Edit | Export, Scoped: false),
+        new(Suppliers, "Operations", "Suppliers", View | Create | Edit | Export, Scoped: false),
         new(PurchaseOrders, "Operations", "Purchase orders", Crud | Approve | Export | Print, Scoped: true),
-        new(GoodsReceipts, "Operations", "Goods receipts", Crud | Export | Print, Scoped: true),
+        new(GoodsReceipts, "Operations", "Goods receipts", Crud | Export, Scoped: true),
         new(Dispatch, "Operations", "Dispatch", Crud | Export | Print, Scoped: true),
 
         new(Invoices, "Finance", "Invoices", Crud | Export | Print, Scoped: true),
-        new(Receipts, "Finance", "Receipts", Crud | Export | Print, Scoped: true),
+        new(Receipts, "Finance", "Receipts", View | Create | Delete | Export | Print, Scoped: true),
         new(CreditNotes, "Finance", "Credit notes", Crud | Export | Print, Scoped: true),
         new(Outstanding, "Finance", "Outstanding", View | Export | Print, Scoped: true),
         new(SupplierBills, "Finance", "Supplier bills", Crud | Export, Scoped: true),
-        new(SupplierPayments, "Finance", "Supplier payments", Crud | Export | Print, Scoped: true),
+        new(SupplierPayments, "Finance", "Supplier payments", Crud | Export, Scoped: true),
         new(Payables, "Finance", "Payables", View | Export | Print, Scoped: true),
         new(Expenses, "Finance", "Expenses", Crud | Export, Scoped: true),
 
-        new(Products, "Catalogue", "Products", Crud | Export, Scoped: false),
+        new(Products, "Catalogue", "Products", View | Create | Edit | Export, Scoped: false),
 
-        new(Reports, "Insights", "Reports", View | Export | Print, Scoped: true),
+        new(Reports, "Insights", "Reports", View | Export | Print, Scoped: false),
 
         new(SettingsCompany, "Settings", "Company and branches", View | Edit, Scoped: false),
         new(SettingsUsers, "Settings", "Users, roles and permissions", Crud | Export, Scoped: false),
@@ -114,14 +118,14 @@ public static class Permissions
             MaxDiscountPercent: 5m,
             PoApprovalLimit: 0m,
             [
-                new(Dashboard, View, DataScope.Own),
+                new(Dashboard, View, DataScope.All),
                 new(Leads, View | Create | Edit, DataScope.Own),
-                new(FollowUps, View | Create | Edit, DataScope.Own),
+                new(FollowUps, View | Edit, DataScope.Own),
                 new(Customers, View | Create | Edit, DataScope.Own),
                 new(SiteDesigns, View | Create | Edit, DataScope.Own),
                 new(SiteDesignBackdrops, Create, DataScope.All),
                 new(SiteDesignLibraries, View, DataScope.All),
-                new(Quotations, View | Create | Edit | Print, DataScope.Own),
+                new(Quotations, View | Create | Edit, DataScope.Own),
                 new(Orders, View | Create | Edit, DataScope.Own),
                 new(JobCards, View, DataScope.Own),
                 new(ProductionBoard, View, DataScope.Own),
@@ -131,7 +135,7 @@ public static class Permissions
                 new(CreditNotes, View, DataScope.Own),
                 new(Outstanding, View, DataScope.Own),
                 new(Products, View, DataScope.All),
-                new(Reports, View, DataScope.Own),
+                new(Reports, View, DataScope.All),
             ]),
         new(
             Role.Accounts,
@@ -157,7 +161,7 @@ public static class Permissions
                 new(CreditNotes, Create | View | Export | Print, DataScope.All), // cancelling a credit note (Delete) is the Owner's
                 new(Outstanding, View | Export | Print, DataScope.All),
                 new(SupplierBills, Crud | Export, DataScope.All),
-                new(SupplierPayments, Create | View | Export | Print, DataScope.All), // cancelling a payment (Delete) is the Owner's
+                new(SupplierPayments, Create | View | Export, DataScope.All), // cancelling a payment (Delete) is the Owner's
                 new(Payables, View | Export | Print, DataScope.All),
                 new(Expenses, Crud | Export, DataScope.All),
                 new(Products, View, DataScope.All),

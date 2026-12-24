@@ -7,13 +7,13 @@ import { SCREENS, usePermission } from '../auth/permissions'
 import { saveProblem } from './saveProblem'
 import { alertSchema, type AlertValues } from './schemas'
 import {
-  channelNames, describeWhen, getNotifications, NOTIFICATIONS_KEY, recipientNames, saveAlert, type AlertRule, type NotificationSettings,
+  describeWhen, getNotifications, NOTIFICATIONS_KEY, recipientNames, saveAlert, type AlertRule, type NotificationSettings,
 } from './workflowApi'
 import styles from './Settings.module.css'
 
 /**
- * Settings → Notifications (task 0.11, spec §2.10): for each alert, on/off, who receives it, email/WhatsApp copies and
- * the days. Only stored here; sending starts with task 1.11.
+ * Settings → Notifications (task 0.11, spec §2.10): for each alert, on/off, who receives it and the days. AlertService
+ * on the server makes the alerts from these once an hour.
  */
 export function NotificationsSection() {
   const canEdit = usePermission(SCREENS.settingsWorkflow, 'edit')
@@ -31,7 +31,6 @@ export function NotificationsSection() {
     },
     { id: 'when', header: 'When', value: (a) => describeWhen(a) },
     { id: 'who', header: 'Goes to', cell: (a) => <span className={styles.recipients}>{recipientNames(a, roles, users)}</span> },
-    { id: 'how', header: 'Sent by', value: (a) => channelNames(a) },
     { id: 'status', header: 'Status', cell: (a) => <Badge variant={a.isOn ? 'ok' : 'neutral'}>{a.isOn ? 'On' : 'Off'}</Badge> },
   ]
 
@@ -39,7 +38,7 @@ export function NotificationsSection() {
     <Card>
       <CardHeader
         title="Notifications"
-        description="Who is told when something needs attention. Alerts always show in the app (bell and dashboard); email and WhatsApp copies are optional. Sending starts with the alerts module."
+        description="Who is told when something needs attention. Alerts show under the bell and on the Dashboard, and are checked once an hour."
       />
       <CardBody>
         {settings.isLoadingError ? (
@@ -71,8 +70,6 @@ function AlertDialog({ alert, settings, onClose }: { alert: AlertRule; settings:
     defaultValues: {
       isOn: alert.isOn,
       notifyResponsible: alert.notifyResponsible,
-      emailCopy: alert.emailCopy,
-      whatsAppCopy: alert.whatsAppCopy,
       days: alert.days === null ? '' : String(alert.days),
       roleIds: alert.roleIds,
       userIds: alert.userIds,
@@ -94,8 +91,6 @@ function AlertDialog({ alert, settings, onClose }: { alert: AlertRule; settings:
       const saved = await saveAlert(alert.kind, {
         isOn: v.isOn,
         notifyResponsible: alert.canNotifyResponsible && v.notifyResponsible,
-        emailCopy: v.emailCopy,
-        whatsAppCopy: v.whatsAppCopy,
         days: timed ? Number(v.days) : null,
         roleIds: v.roleIds,
         userIds: v.userIds,
@@ -162,13 +157,6 @@ function AlertDialog({ alert, settings, onClose }: { alert: AlertRule; settings:
             </>
           )}
           {(e.roleIds?.message ?? e.userIds?.message) && <p className={styles.error} role="alert">{e.roleIds?.message ?? e.userIds?.message}</p>}
-        </div>
-        <div>
-          <span className={styles.label}>Also send a copy by</span>
-          <div className={styles.checkGrid}>
-            <Checkbox label="Email" {...form.register('emailCopy')} />
-            <Checkbox label="WhatsApp" hint="A ready-to-send WhatsApp link." {...form.register('whatsAppCopy')} />
-          </div>
         </div>
       </form>
     </Dialog>

@@ -190,7 +190,6 @@ public class BaseBuildingBlocksTests(DatabasesFixture databases)
             .ToPagedResultAsync(new PageRequest { Page = 2, PageSize = 5 });
 
         Assert.Equal(12, page.Total);
-        Assert.Equal(3, page.PageCount);
         Assert.Equal(Enumerable.Range(3, 5).Reverse().Select(i => $"Branch {i:00} {tag}"), page.Items);
 
         Assert.Throws<Mostrar.Application.Errors.InputValidationException>(() => db.Branches.ApplySort("secret", sortable, "name"));

@@ -223,7 +223,6 @@ export type SiteDesignValues = z.infer<typeof siteDesignSchema>
 export type WallValues = SiteDesignValues['walls'][number]
 export type OpeningValues = WallValues['openings'][number]
 export type UnitValues = WallValues['units'][number]
-export type PlacementValues = UnitValues['placements'][number]
 
 /** A unit with every finish left to the theme. */
 export const NO_FINISHES = { backdropId: null, cabinetColourId: null, shelfColourId: null, pillarColourId: null, glassColourId: null, boardColourId: null }

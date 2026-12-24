@@ -63,6 +63,7 @@ public interface IWorkflowSettingsService
 
 /// <param name="Document">The <see cref="PrintDocument"/> name, used in URLs.</param>
 /// <param name="Logo">"Left", "Centre" or "Right".</param>
+/// <param name="Uses">The options this document prints ("logo", "signature", "bankDetails", "terms"); the screen shows only these and the footer.</param>
 public sealed record PrintLayoutDto(
     string Document,
     string Name,
@@ -71,11 +72,13 @@ public sealed record PrintLayoutDto(
     bool ShowBankDetails,
     string? Terms,
     string? Footer,
-    int Version);
+    int Version,
+    IReadOnlyList<string> Uses);
 
 public sealed record SavePrintLayoutRequest(string Logo, bool ShowSignature, bool ShowBankDetails, string? Terms, string? Footer, int? Version);
 
 /// <param name="Kind">The <see cref="MessageKind"/> name, used in URLs.</param>
+/// <param name="UsesEmail">False when the message only opens in WhatsApp; the screen then hides the email texts.</param>
 /// <param name="Placeholders">The blanks this message may use, for example "{CustomerName}".</param>
 public sealed record MessageTemplateDto(
     string Kind,
@@ -84,7 +87,8 @@ public sealed record MessageTemplateDto(
     string WhatsAppText,
     string EmailSubject,
     string EmailBody,
-    int Version);
+    int Version,
+    bool UsesEmail);
 
 public sealed record SaveMessageTemplateRequest(string WhatsAppText, string EmailSubject, string EmailBody, int? Version);
 
@@ -112,8 +116,6 @@ public sealed record AlertRuleDto(
     bool CanNotifyResponsible,
     bool IsOn,
     bool NotifyResponsible,
-    bool EmailCopy,
-    bool WhatsAppCopy,
     int? Days,
     IReadOnlyList<long> RoleIds,
     IReadOnlyList<long> UserIds,
@@ -128,8 +130,6 @@ public sealed record NotificationSettingsDto(IReadOnlyList<AlertRuleDto> Alerts,
 public sealed record SaveAlertRuleRequest(
     bool IsOn,
     bool NotifyResponsible,
-    bool EmailCopy,
-    bool WhatsAppCopy,
     int? Days,
     IReadOnlyList<long> RoleIds,
     IReadOnlyList<long> UserIds,

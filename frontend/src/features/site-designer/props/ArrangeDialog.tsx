@@ -220,7 +220,7 @@ function Tile({ name, on, onPick, level, boxes, badge, why }: { name: string; on
         {boxes.map((b, i) => <rect key={i} x={b.x - b.l / 2} y={b.z - b.w / 2} width={b.l} height={b.w} rx={Math.min(b.l, b.w) / 4} />)}
       </svg>
       <span className={styles.name}>{on && <Check aria-hidden />}{name}</span>
-      {(why ?? badge) && <span className={why ? styles.why : styles.badge}>{why ?? badge}</span>}
+      {(why ?? badge) && <span className={why ? undefined : styles.badge}>{why ?? badge}</span>}
     </button>
   )
 }

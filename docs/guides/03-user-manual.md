@@ -4,7 +4,7 @@
 |---|---|
 | Who this is for | Mostrar's staff: Owner, Salesperson, Accounts |
 | Version | Grows with every build task. Each finished task adds its screens here. |
-| Last updated | 29 Nov 2026 (after task 5.5) |
+| Last updated | 24 Dec 2026 (task F.51) |
 
 > **What works today:** every module in this manual, chapters 1 to 34. For the move from the Excel sheets (sign-off checklist, training sheets per role, switch-over day) see the [Go-live pack](04-go-live.md).
 
@@ -148,6 +148,7 @@ If someone else saved the company while you were editing, your save is refused, 
 ![Add a branch](images/settings-3-add-branch.jpg)
 
   - **Branch name** and **Code** must be filled. The code uses letters and numbers only (like HO or TCR) and cannot be used twice.
+  - The address and phone are for your own use. Quotations, invoices and other documents print the **company's** address and phone.
   - Choose a **State** and enter a **GSTIN** only if the branch is in another state or registered separately; otherwise leave "Same as company".
 - Click a branch name to edit it. Branches are **switched off, never deleted** (untick **Active**), so old records keep their branch. The last active branch cannot be switched off.
 
@@ -193,12 +194,13 @@ A role is a set of rights. Pick a role on the left (on a phone, from the **Role*
 - **Owner** always has full access and cannot be changed. **Salesperson** and **Accounts** keep their names, but you can change their rights. Roles you add can be renamed or deleted.
 - **Max discount without approval** (%) and **PO approval limit** (₹): leave a box blank for "no limit". **See cost** shows cost prices, margins and supplier rates.
 
-**The permission grid** has one row per screen, grouped by area, and one column per action: View, Create, Edit, Delete, Approve, Export, Print. A dot means the screen has no such action.
+**The permission grid** has one row per screen, grouped by area, and one column per action: View, Create, Edit, Delete, Approve, Export, Print. A dot means the screen has no such action: only boxes that do something are shown.
 
 ![The permission grid](images/roles-2-grid.jpg)
 
 - Ticking any action also ticks **View**. Unticking **View** clears the whole row: the screen disappears from that role's menu.
-- **Records** chooses which records the role sees on that screen: **Own** (created by or assigned to the person), **Branch** (their branches) or **All**.
+- **Records** chooses which records the role sees on that screen: **Own** (created by or assigned to the person), **Branch** (their branches) or **All**. **Dashboard** and **Reports** have no choice here and say *As each screen*: they count only the records the role sees on the screens behind them.
+- Anyone who can view a quotation or a site design can also make its PDF, so those rows have no Print box.
 - **Save permissions** works only once you have changed something. Changes apply at each person's next click, with no need to sign in again. **Discard changes** puts the saved rights back.
 
 **Add a role:** click **New role**, give it a name, set the rights and click **Add role**. New roles start with no access, a 0% discount limit and a ₹0 PO limit.
@@ -266,7 +268,7 @@ GST rates, HSN/SAC codes and the rounding rule. By default only the Owner sees t
 - A code can't be added twice. A code that is used can only be switched off, not deleted.
 
 ### Lists
-The choices shown in drop-downs across the app: units, product categories, models, finishes, colours, lead sources, lost reasons, payment modes, expense heads, material categories, transporters and prop types. By default only the Owner sees this section.
+The choices shown in drop-downs across the app: units, product categories, models, finishes, colours, lead sources, lost reasons, payment modes, expense heads, material categories and prop types. (The transporter has no list: type the name on the delivery challan.) By default only the Owner sees this section.
 
 ![The Finishes list](images/lists-1-finishes.jpg)
 
@@ -292,7 +294,6 @@ How the work flows: a few rules, the production stages, and your own names for s
 - **Allow negative stock**: off at the start, so stock can't go below zero.
 - **Open leads need a next follow-up date**: on at the start, so an open lead can't be saved without one.
 - **Largest attachment (MB)**: the biggest photo or PDF that can be attached to a record. Starts at 10 MB; you can set 1 to 50.
-- The modules that use these rules (quotations, job cards, stock, follow-ups) come in later tasks.
 
 **Production stages**
 
@@ -322,31 +323,42 @@ What printed documents show, and ready-made texts for customer messages. By defa
 ![Print layout](images/templates-1-print.jpg)
 
 **Print layout**
-- Choose the document: Quotation, Sales order, Tax invoice, Delivery challan, Receipt, Credit note, Purchase order or Job card. Each one has its own options.
+- Choose the document: Quotation, Tax invoice, Delivery challan, Receipt, Credit note, Purchase order or Job card. Each one shows only the options it uses:
+
+| Document | Logo position | Signature | Bank details | Terms | Footer |
+|---|---|---|---|---|---|
+| Quotation | Yes | Yes | Yes | Yes | Yes |
+| Tax invoice | No | Yes | Yes | No | Yes |
+| Delivery challan | No | Yes | No | Yes | Yes |
+| Receipt | No | Yes | No | No | Yes |
+| Credit note | No | Yes | No | No | Yes |
+| Purchase order | Yes | Yes | No | Yes | Yes |
+| Job card | No | No | No | No | Yes |
+
 - **Logo position** (Left, Centre or Right), **Show signature** and **Show bank details** (the bank account marked for printing in Settings → Company).
 - **Terms and conditions** (one per line) and a short **Footer**.
-- A new install starts with the bank details on quotations, sales orders and invoices, a signature on everything except the job card, and these quotation terms: production time after design approval, packing included and transport at actuals, colours may vary from screen renders, and validity until the date shown.
-- The PDFs use these options when they are built (later tasks).
+- A new install starts with the bank details on quotations and invoices, a signature on everything except the job card, and these quotation terms: production time after design approval, packing included and transport at actuals, colours may vary from screen renders, and validity until the date shown.
+- A change shows on the next PDF you make. Quotations and purchase orders already made keep the terms saved on them.
 
 **Message texts**
 
 ![Message texts](images/templates-2-messages.jpg)
 
-- Choose the message: **Quotation sent**, **Order confirmed**, **Dispatch** or **Payment reminder**.
-- Each has a short **WhatsApp text**, an **Email subject** and a longer **Email text**.
-- Words in curly brackets are **blanks**, filled in when the message is sent: `{CustomerName}`, `{DocNo}`, `{Amount}`, `{Link}`, `{CompanyName}`, plus `{ValidUntil}` (quotation), `{DeliveryDate}` (order) or `{DueDate}` (payment reminder).
+- Choose the message: **Quotation sent**, **Dispatch** or **Payment reminder**.
+- Each has a short **WhatsApp text**. **Quotation sent** also has an **Email subject** and a longer **Email text**; the other two only open in WhatsApp.
+- Words in curly brackets are **blanks**, filled in when the message is sent: `{CustomerName}`, `{DocNo}`, `{Amount}`, `{Link}`, `{CompanyName}`, plus `{ValidUntil}` (quotation) or `{DueDate}` (payment reminder).
 - Click a blank under **Insert a blank** to put it where the cursor is.
 - The previews on the right show the texts with example values.
 - A misspelt blank (like `{Custmer}`) or one that belongs to another message is shown in red and can't be saved.
-- Sending the messages comes with the quotation, order and payment modules.
+- The texts are used by the send buttons on the quotation, by **WhatsApp** on the delivery challan and by **WhatsApp** on Outstanding.
 
 ### Notifications
 Who is told when something needs attention. By default only the Owner sees this section.
 
 ![Alerts](images/notifications-1-alerts.jpg)
 
-- The list shows each alert, when it is sent, who gets it, how it is sent, and whether it is on.
-- A new install has every alert **on**, shown **in the app** only (the bell and the dashboard), with these timings: quote expiring 2 days before the validity ends, design waiting after 3 days without an answer, delivery date at risk 3 days before the promised date, payment overdue 1 day after the due date.
+- The list shows each alert, when it is sent, who gets it, and whether it is on. Alerts show under the bell and on the Dashboard, and are checked once an hour.
+- A new install has every alert **on**, with these timings: quote expiring 2 days before the validity ends, design waiting after 3 days without an answer, delivery date at risk 3 days before the promised date, payment overdue 1 day after the due date.
 - Click an alert's name to change it:
 
 ![Change an alert](images/notifications-2-edit.jpg)
@@ -354,9 +366,8 @@ Who is told when something needs attention. By default only the Owner sees this 
 - **On**: switched-off alerts are not sent to anyone.
 - **Days before / Days after** (only for alerts that have a timing). 0 = on the day itself.
 - **Goes to**: the **Person responsible** (the person the lead, quotation, order or invoice is assigned to), any roles, and any named people. An alert that is on needs at least one.
-- **Also send a copy by**: Email and/or WhatsApp (a ready-to-send WhatsApp link). The app copy is always sent.
-- The alerts for **follow-ups, expiring quotations and designs waiting** work now and appear in the **bell** (see "The bell" in chapter 4). Late jobs, delivery at risk and low stock work too; overdue payments start with Billing.
-- **Email and WhatsApp copies are saved but not sent yet**: the app has no mail server, so only the bell is used for now.
+- The alerts for **follow-ups, expiring quotations and designs waiting** work now and appear in the **bell** (see "The bell" in chapter 4). Late jobs, delivery at risk, low stock and overdue payments work too.
+- Alerts show in the app only; no email or WhatsApp copy is sent.
 
 On a phone, each alert shows as a card:
 
@@ -2848,7 +2859,7 @@ An order is **Closed** by itself when everything on it is invoiced, all its invo
 
 Reports turn what is already in the ERP into tables you can read, download as Excel or print. Open **Reports** in the menu.
 
-**Who can use it:** anyone with **View** on the Reports row. A report is listed only if you can open the screens it reads, and its numbers cover only the records your data scope allows. A Salesperson sees reports about their own leads, quotations, orders and invoices; the cost reports are shown only to people who can **see cost** (the Owner).
+**Who can use it:** anyone with **View** on the Reports row. A report is listed only if you can open the screens it reads, and its numbers cover only the records you can see on those screens. A Salesperson sees reports about their own leads, quotations, orders and invoices; the cost reports are shown only to people who can **see cost** (the Owner).
 
 ### Reading a report
 

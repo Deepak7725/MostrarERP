@@ -941,8 +941,6 @@ public class ShopPlacement : CompanyEntity
         ShopUnitId = shopUnitId;
     }
 
-    public bool IsManual => Positions is not null;
-
     public void Set(int sortOrder, long propId, int shelf, int board, int quantity, IReadOnlyList<(int X, int Z)>? positions, long? bodyColourId, long? metalColourId)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(propId);

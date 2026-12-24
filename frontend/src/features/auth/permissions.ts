@@ -46,8 +46,6 @@ export const SCREENS = {
   auditLog: 'settings.audit',
 } as const
 
-export type ScreenKey = (typeof SCREENS)[keyof typeof SCREENS]
-
 /** API: PermissionsView (GET /api/auth/permissions). Full access arrives already expanded. */
 export interface Permissions {
   isSuperAdmin: boolean

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { alertSchema, messageSchema, stageSchema, workflowRulesSchema } from './schemas'
 import {
-  channelNames, describeWhen, fillExample, formatDays, parseHalfDays, recipientNames, unknownPlaceholders, type AlertRule,
+  describeWhen, fillExample, formatDays, parseHalfDays, recipientNames, unknownPlaceholders, type AlertRule,
 } from './workflowApi'
 
 describe('workflow helpers (task 0.11)', () => {
@@ -33,11 +33,10 @@ describe('workflow helpers (task 0.11)', () => {
     expect(describeWhen({ when: 'When stock falls', days: null })).toBe('When stock falls')
   })
 
-  it('lists who receives an alert and how', () => {
-    const alert = { notifyResponsible: true, roleIds: [1], userIds: [7, 99], emailCopy: true, whatsAppCopy: false } as AlertRule
+  it('lists who receives an alert', () => {
+    const alert = { notifyResponsible: true, roleIds: [1], userIds: [7, 99] } as AlertRule
     expect(recipientNames(alert, [{ id: 1, name: 'Owner' }], [{ id: 7, name: 'Ravi' }])).toBe('Person responsible, Owner, Ravi')
     expect(recipientNames({ ...alert, notifyResponsible: false, roleIds: [], userIds: [] }, [], [])).toBe('Nobody')
-    expect(channelNames(alert)).toBe('In app, email')
   })
 })
 
@@ -62,7 +61,7 @@ describe('workflow forms (task 0.11)', () => {
   })
 
   it('needs a recipient while an alert is on, and days for timed alerts', () => {
-    const base = { isOn: true, notifyResponsible: false, emailCopy: false, whatsAppCopy: false, days: '', roleIds: [], userIds: [] }
+    const base = { isOn: true, notifyResponsible: false, days: '', roleIds: [], userIds: [] }
     expect(alertSchema(false).safeParse(base).success).toBe(false)
     expect(alertSchema(false).safeParse({ ...base, isOn: false }).success).toBe(true)
     expect(alertSchema(false).safeParse({ ...base, roleIds: [3] }).success).toBe(true)

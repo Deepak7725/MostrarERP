@@ -98,7 +98,8 @@ public class HsnCode : CompanyEntity
     }
 }
 
-/// <summary>The simple lists of spec §2.7. All share one table and one generic screen (task 0.10).</summary>
+/// <summary>The simple lists of spec §2.7. All share one table and one generic screen (task 0.10).
+/// 10 was "transporters", which nothing used (removed in task F.51): never reuse it; old rows with it are ignored.</summary>
 public enum MasterList
 {
     Unit = 1,
@@ -110,7 +111,6 @@ public enum MasterList
     PaymentMode = 7,
     ExpenseHead = 8,
     MaterialCategory = 9,
-    Transporter = 10,
     ProductModel = 11,
 
     /// <summary>Prop types of the Site designer (Necklace, Earring…), task D.1.</summary>

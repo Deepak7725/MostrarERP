@@ -166,7 +166,7 @@ The website is edited by hand and is not published from the ERP (Website Showcas
 | Low stock | Owner | Stock below minimum |
 | Payment overdue | Accounts, Salesperson | Invoice past its due date |
 
-Alerts show in the app (bell icon and dashboard); the server checks once an hour, and an alert clears by itself when its cause is dealt with. A WhatsApp or email copy is optional per alert in **Settings → Notifications**.
+Alerts show in the app (bell icon and dashboard); the server checks once an hour, and an alert clears by itself when its cause is dealt with. Who gets each alert is set in **Settings → Notifications**; there are no WhatsApp or email copies (task F.51).
 
 ## 9. Who touches which step (summary)
 

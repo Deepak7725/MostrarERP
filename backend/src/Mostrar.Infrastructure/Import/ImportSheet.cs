@@ -107,8 +107,6 @@ internal sealed class ImportSheet
         }
     }
 
-    public bool Has(string heading) => columns.ContainsKey(heading);
-
     public string Text(int row, string heading) =>
         text.TryGetValue((row, heading), out var value) ? value : string.Empty;
 

@@ -1,13 +1,13 @@
 # Mostrar ERP + CRM
 
-One web app (CRM + ERP) for Mostrar Pack, a jewellery-display and packaging maker in Coimbatore. It also publishes chosen catalogue items to the company website. It covers:
+One web app (CRM + ERP) for Mostrar Pack, a jewellery-display and packaging maker in Coimbatore. It covers:
 
 > **enquiry → quotation → 3D design → order → job card → production → dispatch → GST invoice → payment**
 
 ## Read first
 | Doc | Use it for |
 |---|---|
-| [HANDOFF.md](HANDOFF.md) | **Start here in every new chat:** where the build is, decisions already made, how the owner wants to work, known pitfalls |
+| [HANDOFF.md](HANDOFF.md) | **Start here in every new chat:** where the build is, decisions already made, how the owner wants to work, known pitfalls. Older tasks: [docs/history.md](docs/history.md) |
 | [docs/guides/](docs/guides/) | 01 Installation guide (first-time setup on the server), 02 Developer setup, 03 User manual, with screenshots, 04 Go-live pack (sign-off checklist, training sheets, switch-over plan); `roles/` (3 role handbooks) and `processes/` (10 step-by-step process guides), each with screenshots and a Word file. **Update them in every task.** |
 | [docs/01-project-brief.md](docs/01-project-brief.md) | Goals, users, scope, tech decisions, phases |
 | [docs/02-process-map.md](docs/02-process-map.md) | The flow, every status, alerts, who does what |
@@ -42,11 +42,11 @@ Items marked **[Confirm]** in the docs are not decided. Do not hard-code a guess
 |---|---|
 | Back end | .NET 10 (LTS), ASP.NET Core Web API, EF Core 10 |
 | Databases | **SQL Server or PostgreSQL**, chosen in the first-time setup screen. The same build must run on both. |
-| Front end | React + TypeScript + Vite; own component kit with CSS Modules + Radix UI primitives; Lucide icons; TanStack Query, TanStack Table, React Hook Form + Zod, React Router, dayjs, Recharts; fonts Marcellus, IBM Plex Sans, IBM Plex Mono (self-hosted) |
+| Front end | React + TypeScript + Vite; own component kit with CSS Modules + Radix UI primitives; Lucide icons; TanStack Query, TanStack Table, React Hook Form + Zod, React Router, Recharts; fonts Marcellus, IBM Plex Sans, IBM Plex Mono (self-hosted) |
 | 3D (Site designer) | Three.js via React Three Fiber + drei; props as compressed `.glb` (gltf-transform, meshopt or Draco) |
 | PDF / Excel | QuestPDF / ClosedXML |
 | Logging | Serilog |
-| Tests | xUnit + Testcontainers (both databases); Vitest for the front end |
+| Tests | xUnit on both databases (local SQL Server and PostgreSQL); Vitest for the front end |
 
 Use the latest stable versions when scaffolding, then pin them (no floating versions).
 
@@ -83,9 +83,10 @@ MostrarERP/
   frontend/
     src/
       app/          layout, router, providers, menu
-      features/     one folder per module: settings, crm, catalogue, quotation, orders,
-                    production, inventory, dispatch, billing, dashboard, setup, system,
-                    site-designer (3D: scene/, plan/, elevation/, props/)
+      features/     one folder per module: auth, settings, crm, catalogue, quotations, orders,
+                    job-cards, materials, purchase, dispatch, invoices, receipts, collections,
+                    payables, reports, dashboard, dataImport, design-library, setup, system,
+                    ui-kit, site-designer (3D: scene/, plan/, props/, easy/, share/)
       shared/ui/    design-system components (Button, Field, Card, Badge, Table, Dialog…)
       shared/       hooks (usePermission…), api client, utils (money, dates)
       styles/       tokens.css (light + dark), fonts, global reset
@@ -107,7 +108,6 @@ Run from `backend/` unless stated.
 | Front end dev (from `frontend/`) | `npm run dev` |
 | Front end tests / lint / build (from `frontend/`) | `npm test` · `npm run lint` · `npm run build` |
 | Component showcase | `http://localhost:5173/ui` (every shared component, light and dark) |
-| Regenerate API types (from `frontend/`, API running) | `npm run gen:api` |
 
 Each migrations project has its own `IDesignTimeDbContextFactory` that sets its provider, so no extra flags are needed. **Every model change gets a migration in BOTH projects, with the same name.**
 
@@ -118,7 +118,7 @@ Each migrations project has its own `IDesignTimeDbContextFactory` that sets its 
 - To start again on a dev PC: stop the API, delete `App_Data/setup.json` (and the database), start the API, run the wizard.
 - A `Database` config section (`Provider`, `ConnectionString`) still works when no setup.json exists; it is for tests and special deployments only and also locks setup. `Database:MigrateOnStartup` (on in Development and Production, off in tests) applies new migrations when the API starts, so an update brings its database changes.
 - `Setup:DataPath` moves App_Data (the integration tests use a temp folder per run).
-- **Test databases:** each test run creates `mostrar_test_<id>` on the local SQL Server **and** PostgreSQL, migrates both, and drops them at the end (`tests/Mostrar.Tests.Integration/Database/DatabasesFixture.cs`). Docker is not used yet; a Testcontainers source can be added for CI without changing tests.
+- **Test databases:** each test run creates `mostrar_test_<id>` on the local SQL Server **and** PostgreSQL, migrates both, and drops them at the end (`tests/Mostrar.Tests.Integration/Database/DatabasesFixture.cs`). Docker is not used.
   - Settings (`TestDatabases` section, user secrets of the integration test project or environment variables): `SqlServer` (default: localhost, Windows login), `PostgreSql` (default: localhost:5432, user postgres), `PostgreSqlPassword`.
   - Set the PostgreSQL password once per machine: `dotnet user-secrets set "TestDatabases:PostgreSqlPassword" "<password>" --project tests/Mostrar.Tests.Integration`. Never put passwords in tracked files.
 - **Writing a database test:** join `[Collection(DatabasesGroup.Name)]`, take `DatabasesFixture`, and use `[Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]` so it runs on both.
@@ -145,7 +145,7 @@ Each migrations project has its own `IDesignTimeDbContextFactory` that sets its 
   - Every endpoint has `[HasPermission(Permissions.Leads, PermissionActions.Create)]` (key "crm.lead.create"). Screens (one row per screen) and the default role grids are defined once in `Application/Permissions.cs`; setup seeds them (`RoleSeeder`). Super Admin pages use `[Authorize(Policy = AuthPolicies.SuperAdmin)]`.
   - **Data scope** (Own / Branch / All, set per screen) is applied in queries through one shared helper: `query.WithinScope(permissions, Permissions.Leads)` (`Application/Authorization/DataScopeQuery`). Records with a responsible person implement `IAssignable`.
   - Cost fields: mark DTO properties `[CostField]`; they are left out of the JSON when the user lacks "See cost".
-  - Permissions are read per request through `ICurrentPermissions` (not stored in the token), so a role change applies at the next request. Two roles: the most generous wins. The Owner role is `IsFullAccess` and cannot be changed.
+  - Permissions are read per request through `ICurrentPermissions` (not stored in the token), so a role change applies at the next request. List only actions and scopes that something checks (`PermissionBoxesTests`). Two roles: the most generous wins. The Owner role is `IsFullAccess` and cannot be changed.
 - **Base classes** (`Domain/Common`): business records inherit `CompanyEntity` (documents: `BranchEntity`); platform records that belong to no company inherit `AuditableEntity`. They bring Id, stamps, soft delete and `Version`. Stamps have private setters; only the save pipeline sets them. Line rows of a document implement `IDocumentPart`, so a changed line raises the document's `Version` (load the document before saving its rows).
 - **Global query filters** (named, EF 10): `AppDbContext.CompanyFilter` (only the current user's company) and `AppDbContext.SoftDeleteFilter` (hide deleted rows), applied automatically to every type implementing `ICompanyOwned` / `ISoftDeletable`. Never bypass them except in Super Admin system screens, and then only the one you need: `IgnoreQueryFilters([AppDbContext.CompanyFilter])`. EF drops an ignored filter for the WHOLE query; for the soft-delete filter `Persistence/SoftDeleteGuard` (an EF query interceptor added in `DbContextOptionsConfigurator`) puts `!IsDeleted` back on every other table, so a name look-up of deleted customers or users never brings deleted documents into a list.
 - **Current user:** `ICurrentUser` (user, company, branch, Super Admin). In the API it is `HttpCurrentUser`, read from the access token's claims; outside a request (and before sign-in) it is "nobody" and sees no company data. Tests use `TestUser`.
@@ -165,7 +165,7 @@ Each migrations project has its own `IDesignTimeDbContextFactory` that sets its 
 
 ## Front-end conventions
 - **One folder per module** in `src/features/<module>`, holding its pages, components, hooks and API calls.
-- **API types** are generated from the API's OpenAPI file (`npm run gen:api`). Never hand-write a DTO type.
+- **API types** are written by hand in each module's `…Api.ts`, with the names of the C# record. Change both in the same commit (generated types were decided against).
 - **Server data** goes through TanStack Query. No ad-hoc `fetch` in components.
 - **Design system:** follow `docs/05-design-system.md` exactly.
   - Use only the tokens in `styles/tokens.css` and the components in `shared/ui/`. No raw hex colours, px font sizes or one-off buttons.

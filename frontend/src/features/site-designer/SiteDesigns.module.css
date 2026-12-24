@@ -508,21 +508,8 @@
 }
 
 /* Props tab (task D.5) */
-.countInput {
-  width: 6rem;
-}
-
 .countField {
   width: 6rem;
-}
-
-/* Fill an empty level: the words stand beside the count box. */
-.countLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--ink-2);
-  font-size: var(--text-sm);
 }
 
 .propColours {

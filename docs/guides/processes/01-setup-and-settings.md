@@ -73,7 +73,7 @@ The app starts with three roles:
 | **Salesperson** | Leads, follow-ups, customers, site designs, quotations (5% discount without approval), orders | Only their own records; no cost prices |
 | **Accounts** | Invoices, receipts, credit notes, outstanding, supplier bills and payments, expenses | All records, read-only outside billing; cost prices |
 
-To change a right, open **Settings → Roles & permissions**, pick the role, tick or untick the action on the screen's row (View, Create, Edit, Delete, Approve, Export, Print) and choose the **data scope** (Own, Branch, All). Click **Save**. The change applies at the person's next click; nobody needs to sign out.
+To change a right, open **Settings → Roles & permissions**, pick the role, tick or untick the action on the screen's row (View, Create, Edit, Delete, Approve, Export, Print; a row shows only the boxes that do something) and choose the **data scope** (Own, Branch, All). Dashboard and Reports have no data scope of their own: they follow the screens behind them. Click **Save**. The change applies at the person's next click; nobody needs to sign out.
 
 Things to know:
 - **Add** pages need Create and **Edit** pages need Edit on their screen. A person with View only sees "You don't have access to this page" if they open an Add link.
@@ -99,7 +99,7 @@ Each document type has a format such as `QT/{SEQ:4}` (QT/0001, QT/0002…). Befo
 
 ![Settings → Lists](../images/proc01-8-lists.jpg)
 
-Choose a list in the drop-down: **Units**, **Product categories**, **Models**, **Finishes**, **Colours**, **Lead sources**, **Lost reasons**, **Payment modes**, **Expense heads**, **Material categories**, **Transporters**, **Prop types**.
+Choose a list in the drop-down: **Units**, **Product categories**, **Models**, **Finishes**, **Colours**, **Lead sources**, **Lost reasons**, **Payment modes**, **Expense heads**, **Material categories**, **Prop types**. The transporter is typed on the delivery challan.
 
 - **Add** a new item, **Edit** to rename, the arrows to change the order.
 - An item already used is switched off instead of deleted, so old records still show it.
@@ -125,14 +125,14 @@ Click **Save settings** after changing anything.
 
 ![Settings → Templates](../images/proc01-10-templates.jpg)
 
-- **WhatsApp and email texts** for quotations, orders, dispatch and payment reminders. Words in braces such as `{CustomerName}` or `{Amount}` are filled in by the app.
-- **Print layout** per document: logo position (Left, Centre, Right), show the signature, show bank details, footer text and the quotation terms.
+- **Message texts** for quotations (WhatsApp and email), dispatch and payment reminders (WhatsApp only). Words in braces such as `{CustomerName}` or `{Amount}` are filled in by the app.
+- **Print layout** per document: logo position (Left, Centre, Right), show the signature, show bank details, terms and footer text. Each document shows only the options it uses.
 
 ## 10. Alerts
 
 ![Settings → Notifications](../images/proc01-11-notifications.jpg)
 
-Seven alerts (quotation about to expire, design waiting, delivery due, payment overdue and others) appear under the bell at the top. For each one choose **who** gets it (roles, named people, or the person responsible) and **when**.
+Seven alerts (quotation about to expire, design waiting, delivery due, payment overdue and others) appear under the bell at the top, checked once an hour. For each one choose **who** gets it (roles, named people, or the person responsible) and **when**.
 
 ---
 

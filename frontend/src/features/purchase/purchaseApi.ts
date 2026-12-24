@@ -334,7 +334,6 @@ export interface GoodsReceiptListQuery { sort: string; search: string; status: s
 export const GOODS_RECEIPTS_KEY = ['goods-receipts'] as const
 export const GOODS_RECEIPT_OPTIONS_KEY = ['goods-receipts', 'options'] as const
 export const goodsReceiptKey = (id: number) => ['goods-receipts', 'one', id] as const
-export const goodsReceiptOrderKey = (id: number) => ['goods-receipts', 'order', id] as const
 
 export const getGoodsReceipts = (q: GoodsReceiptListQuery & { page: number; pageSize: number }, signal?: AbortSignal) =>
   apiFetch<Paged<GoodsReceiptListItem>>(`/api/goods-receipts?${queryString({ ...q })}`, { signal })

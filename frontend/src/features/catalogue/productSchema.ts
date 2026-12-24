@@ -6,10 +6,6 @@ import type { Product, ProductInput, VariantInput } from './productsApi'
 // Same rules as the API's validators (Application/Catalogue/ProductContracts.cs). The server checks again.
 
 /** Sizes are kept in whole mm; the form holds them as mm text and the boxes convert to the unit the person chose (30 Nov 2026). */
-export const cmToMm = (cm: string): number | null => (cm.trim() === '' ? null : Math.round(Number(cm) * 10))
-
-export const mmToCm = (mm: number | null): string => (mm === null ? '' : String(mm / 10))
-
 const mmText = (mm: number | null): string => (mm === null ? '' : String(mm))
 const toMm = (text: string): number | null => (text.trim() === '' ? null : Number(text))
 

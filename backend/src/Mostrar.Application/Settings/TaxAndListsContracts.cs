@@ -121,7 +121,6 @@ public static class MasterLists
         (MasterList.PaymentMode, "Payment modes", "payment mode"),
         (MasterList.ExpenseHead, "Expense heads", "expense head"),
         (MasterList.MaterialCategory, "Material categories", "material category"),
-        (MasterList.Transporter, "Transporters", "transporter"),
         (MasterList.PropType, "Prop types", "prop type"),
     ];
 

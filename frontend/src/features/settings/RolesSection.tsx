@@ -400,7 +400,7 @@ function PermissionGrid({ form, screens, readOnly }: { form: UseFormReturn<RoleV
                           {SCOPES.map((scope) => <option key={scope} value={scope}>{scope}</option>)}
                         </Select>
                       ) : (
-                        <span className={styles.na}>{s.scoped ? '—' : 'All'}</span>
+                        <span className={styles.na}>{s.scoped ? '—' : s.key === SCREENS.dashboard || s.key === SCREENS.reports ? 'As each screen' : 'All'}</span>
                       )}
                     </td>
                   </tr>

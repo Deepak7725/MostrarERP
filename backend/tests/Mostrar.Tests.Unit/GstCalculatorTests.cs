@@ -75,7 +75,7 @@ public class GstCalculatorTests
     {
         var t = GstCalculator.Calculate(
             TamilNadu, Kerala, [new(2, 1000, 10, 18)],
-            [GstLineInput.Charge(1500, 18), GstLineInput.Charge(500, 5)],
+            [new(1, 1500, 0, 18), new(1, 500, 0, 5)],
             RoundOffRule.NearestRupee);
 
         Assert.Equal([270m, 25m], t.Charges.Select(c => c.Igst));

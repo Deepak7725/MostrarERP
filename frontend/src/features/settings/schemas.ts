@@ -212,8 +212,6 @@ export function alertSchema(timed: boolean) {
     .object({
       isOn: z.boolean(),
       notifyResponsible: z.boolean(),
-      emailCopy: z.boolean(),
-      whatsAppCopy: z.boolean(),
       days: z.string().trim(),
       roleIds: z.array(z.number()),
       userIds: z.array(z.number()),

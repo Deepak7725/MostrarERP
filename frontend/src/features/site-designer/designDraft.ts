@@ -13,7 +13,6 @@ export interface Draft<V> {
   /** Task F.33: a new design's own key, so saving it again never makes a second design. */
   clientKey?: string
 }
-export type DesignDraft = Draft<SiteDesignValues>
 /** A copy found on this device, and where it is kept. */
 export type KeptDraft<V = SiteDesignValues> = Draft<V> & { key: string }
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Mostrar.Application.Errors;
 using Mostrar.Application.Settings;
@@ -271,13 +272,16 @@ internal sealed class TemplateSettingsService(AppDbContext db) : ITemplateSettin
         }
     }
 
-    private static PrintLayoutDto ToDto(PrintLayout l) =>
-        new(l.Document.ToString(), PrintLayout.Documents.Single(d => d.Document == l.Document).Name, l.Logo.ToString(),
-            l.ShowSignature, l.ShowBankDetails, l.Terms, l.Footer, l.Version);
+    private static PrintLayoutDto ToDto(PrintLayout l)
+    {
+        var (_, name, uses) = PrintLayout.Documents.Single(d => d.Document == l.Document);
+        return new PrintLayoutDto(l.Document.ToString(), name, l.Logo.ToString(), l.ShowSignature, l.ShowBankDetails, l.Terms, l.Footer, l.Version,
+            [.. Enum.GetValues<PrintOptions>().Where(o => o != PrintOptions.None && uses.HasFlag(o)).Select(o => JsonNamingPolicy.CamelCase.ConvertName(o.ToString()))]);
+    }
 
     private static MessageTemplateDto ToDto(MessageTemplate m) =>
         new(m.Kind.ToString(), MessageTexts.Kinds.Single(k => k.Kind == m.Kind).Name, MessageTexts.Placeholders(m.Kind),
-            m.WhatsAppText, m.EmailSubject, m.EmailBody, m.Version);
+            m.WhatsAppText, m.EmailSubject, m.EmailBody, m.Version, MessageTexts.UsesEmail(m.Kind));
 }
 
 /// <summary>Settings → Notifications: who gets each alert, how and when (task 0.11, spec §2.10).</summary>
@@ -325,7 +329,7 @@ internal sealed class NotificationSettingsService(AppDbContext db) : INotificati
         }
 
         DomainRules.Apply(() => rule.Update(
-            request.IsOn, request.NotifyResponsible, request.EmailCopy, request.WhatsAppCopy, request.Days, roleIds.Count + userIds.Count > 0));
+            request.IsOn, request.NotifyResponsible, request.Days, roleIds.Count + userIds.Count > 0));
 
         foreach (var old in rule.Recipients.ToList())
         {
@@ -349,8 +353,8 @@ internal sealed class NotificationSettingsService(AppDbContext db) : INotificati
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         var d = Alerts.Of(rule.Kind);
         return new AlertRuleDto(
-            rule.Kind.ToString(), d.Name, d.When, d.Timing.ToString(), d.Responsible, rule.IsOn, rule.NotifyResponsible, rule.EmailCopy,
-            rule.WhatsAppCopy, rule.Days, [.. request.RoleIds.Distinct()], [.. request.UserIds.Distinct()], rule.Version);
+            rule.Kind.ToString(), d.Name, d.When, d.Timing.ToString(), d.Responsible, rule.IsOn, rule.NotifyResponsible,
+            rule.Days, [.. request.RoleIds.Distinct()], [.. request.UserIds.Distinct()], rule.Version);
     }
 
     private IQueryable<Domain.Identity.User> CompanyUsers() =>
@@ -361,7 +365,7 @@ internal sealed class NotificationSettingsService(AppDbContext db) : INotificati
         var d = Alerts.Of(r.Kind);
         var list = r.Recipients.ToList();
         return new AlertRuleDto(
-            r.Kind.ToString(), d.Name, d.When, d.Timing.ToString(), d.Responsible, r.IsOn, r.NotifyResponsible, r.EmailCopy, r.WhatsAppCopy, r.Days,
+            r.Kind.ToString(), d.Name, d.When, d.Timing.ToString(), d.Responsible, r.IsOn, r.NotifyResponsible, r.Days,
             [.. list.Where(x => x.RoleId is { } id && liveRoleIds.Contains(id)).Select(x => x.RoleId!.Value)],
             [.. list.Where(x => x.UserId is not null).Select(x => x.UserId!.Value)],
             r.Version);

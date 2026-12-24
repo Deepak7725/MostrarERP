@@ -6,16 +6,14 @@ import { ALL_NAV_ITEMS } from './nav'
 import { DataImportRoute, BoardRoute, ChallanFormRoute, ChallanRoute, DispatchRoute, InstallationRoute, DashboardRoute, ExpenseFormRoute, ExpenseRoute, ExpensesRoute, PayablesRoute, SupplierBillFormRoute, SupplierBillRoute, SupplierBillsRoute, SupplierPaymentRoute, SupplierPaymentsRoute, ChangePasswordRoute, ConvertLeadRoute, CreditNoteRoute, CreditNotesRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, JobCardFormRoute, JobCardRoute, JobCardsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, GoodsReceiptFormRoute, GoodsReceiptRoute, GoodsReceiptsRoute, InvoiceRoute, InvoicesRoute, MaterialFormRoute, MaterialRoute, MaterialsRoute, OrderRoute, OrdersRoute, OutstandingRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, PurchaseOrderFormRoute, PurchaseOrderRoute, PurchaseOrdersRoute, QuotationFormRoute, ReceiptsRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, ReportsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SupplierFormRoute, SupplierRoute, SuppliersRoute, SystemRoute, UiKitRoute } from './lazyPages'
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
-import { ComingSoonPage } from '../features/coming-soon/ComingSoonPage'
 import { CrashPage } from '../features/coming-soon/CrashPage'
 import { NotFoundPage } from '../features/coming-soon/NotFoundPage'
 import { SetupGate } from '../features/setup/SetupGate'
 
-// Every menu item gets a "Coming soon" page until its module is built. Each page sits behind its permission
+// Every menu item has its route here, by its address in nav.ts. Each page sits behind its permission
 // (task 0.6): people without View see "You don't have access to this page".
 const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
   const handle: RouteHandle = item.path === '/' ? {} : { crumbs: [item.group, item.label] }
-  // Built modules replace their "Coming soon" page here.
   const page =
     item.path === '/' ? <DashboardRoute />
     : item.path === '/settings' ? <SettingsRoute />
@@ -28,7 +26,7 @@ const moduleRoutes: RouteObject[] = ALL_NAV_ITEMS.map((item) => {
     : item.path === '/payables' ? <PayablesRoute />
     : item.path === '/reports' ? <ReportsRoute />
     : item.path === '/import' ? <DataImportRoute />
-    : <ComingSoonPage item={item} />
+    : null // lists have their own routes below
   const element = <ScreenGate item={item}>{page}</ScreenGate>
   if (item.path === '/') return { index: true, element, handle }
   // Leads (task 1.2): list, add, one lead, edit.

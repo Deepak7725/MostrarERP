@@ -54,7 +54,7 @@ public static class Alerts
     public static Definition Of(AlertKind kind) => All.Single(a => a.Kind == kind);
 }
 
-/// <summary>Settings of one alert: on/off, who receives it, the copies by email or WhatsApp, and the days.</summary>
+/// <summary>Settings of one alert: on/off, who receives it, and the days.</summary>
 public class AlertRule : CompanyEntity
 {
     public AlertKind Kind { get; private set; }
@@ -64,6 +64,7 @@ public class AlertRule : CompanyEntity
     /// <summary>The person responsible for the record (for example the lead's salesperson) receives it.</summary>
     public bool NotifyResponsible { get; private set; }
 
+    /// <summary>Nothing sends copies, so no screen shows these two (task F.51). The columns keep what was saved.</summary>
     public bool EmailCopy { get; private set; }
 
     public bool WhatsAppCopy { get; private set; }
@@ -87,7 +88,7 @@ public class AlertRule : CompanyEntity
     }
 
     /// <param name="hasOtherRecipients">Whether at least one role or user is chosen.</param>
-    public void Update(bool isOn, bool notifyResponsible, bool emailCopy, bool whatsAppCopy, int? days, bool hasOtherRecipients)
+    public void Update(bool isOn, bool notifyResponsible, int? days, bool hasOtherRecipients)
     {
         var definition = Alerts.Of(Kind);
         if (notifyResponsible && !definition.Responsible)
@@ -111,8 +112,6 @@ public class AlertRule : CompanyEntity
 
         IsOn = isOn;
         NotifyResponsible = notifyResponsible;
-        EmailCopy = emailCopy;
-        WhatsAppCopy = whatsAppCopy;
         Days = days;
     }
 }

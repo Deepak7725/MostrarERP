@@ -24,7 +24,7 @@ Field notes: `*` = required. "Lookup" = picked from a Settings list (master). Mo
 | Lists | Every list screen has search, filters, sort, pagination (server side), column show/hide, and **Export to Excel**. Decided 19 Nov 2026: **no saved filters**; the last search, filters, sort, page size and columns are remembered **on that device**. Export holds every row that matches the search and filters (all pages, in the list's sort) with the columns shown on screen, at most 10,000 rows; it needs the screen's **Export** right. |
 | Detail pages | Every main record has: an **Activity** timeline (notes, calls, status changes, files added or removed), **Attachments** (images, PDF; max size set in Settings) and **Print/PDF** where it is a document. Decided 19 Nov 2026: attachments are photos (JPG, PNG, WebP) and PDF, up to **10 MB** each by default (Settings → Workflow, 1–50 MB), stored on the server disk; seeing and downloading needs View on the record, adding needs Edit; the uploader or anyone with Edit can remove a file (hidden, never erased). Notes and calls are **fixed once saved** (a mistake is corrected with a new note). |
 | Permissions | Every screen and API checks `module.action`, for example `crm.lead.create`. Buttons the user cannot use are hidden. The server checks again on every call. |
-| Data scope | Per role and module: **Own** (records assigned to or created by the user), **Branch**, or **All**. |
+| Data scope | Per role and module: **Own** (records assigned to or created by the user), **Branch**, or **All**. Dashboard and Reports have none of their own: they count within the data scope of the screens behind them (task F.51). |
 | Cost fields | Cost price, margin and supplier rates are shown only to roles with **"See cost"** switched on. |
 | Dates | Stored in UTC, shown in IST as `dd-MMM-yyyy` (for example 17-Nov-2026). No financial years (decided 18 Nov 2026): reports and filters use from/to dates. |
 | Global | Top bar: global search (customer, lead, mobile, any document number), notifications bell, user menu. Decided 19 Nov 2026: results drop down under the box as you type, grouped by type, up to 5 per group; arrow keys + Enter open one; Ctrl+K or / jumps to it; full width on phones. Each module adds its own results and only shows records the person may see. |
@@ -73,14 +73,15 @@ Field notes: `*` = required. "Lookup" = picked from a Settings list (master). Mo
   - Decided 18 Nov 2026 (task 0.8): the Owner types a **temporary password** (for a new user and for a reset); the user must change it at the next sign-in. A reset also **lifts the sign-in lock** and signs the user out on every device. Users are **switched off, never deleted**; switching off signs them out at once. Only **Owners** give or take the Owner role, change an Owner or reset an Owner's password; a non-Owner who manages users cannot change their own roles or give a role with rights they don't have. *Changed 24 Dec 2026 (task F.50): nor change, switch off or reset anyone whose rights go beyond theirs, nor give or manage branches they don't work in when their records are "Branch".* Users list filters: search, role, branch, "show switched-off". The **WhatsApp number** field is left out until the WhatsApp alerts task.
 
 **2.4 Roles & permissions**: role name\*, description, and then:
-- **Permission grid:** rows = modules and their screens; columns = View, Create, Edit, Delete, Approve, Export, Print.
-- **Data scope** per module: Own / Branch / All.
+- **Permission grid:** rows = modules and their screens; columns = View, Create, Edit, Delete, Approve, Export, Print. A row shows only the boxes that do something (task F.51).
+- **Data scope** per module: Own / Branch / All (not for Dashboard and Reports, task F.51).
 - **See cost** (yes/no).
 - **Max discount %** without approval.
 - **PO approval limit** (₹).
 - Actions: copy role, and compare two roles side by side.
 - Decided 18 Nov 2026 (task 0.8): Settings has two sections, **Users** and **Roles & permissions** (role list on the left, a dropdown on phones; the chosen role's grid on the right; "Save permissions" stays off until something changes). **Salesperson and Accounts keep their names** and cannot be deleted, but their rights can change; other roles are deleted only when **no user has them**. **Copy** opens a filled-in new role ("… copy") that is saved only when the Owner presses Add role. **Compare** shows both roles side by side with differing rows marked and a "Show only differences" switch. A non-Owner who manages roles cannot edit a role they hold or add rights they don't have.
 - Decided 18 Nov 2026 (task 0.6): the grid has **one row per screen** (about 30 rows, Settings split into 5 sections: company & branches, users & roles, numbering, tax & lists, workflow & templates), each with its **own data scope**. A user with **two roles gets the most generous** of each (actions added up, widest scope, See cost if any role has it, highest limits). The **Owner role is full access and cannot be changed**. "Branch" scope = the user's default branch plus their allowed branches. A page the user may not view shows "You don't have access to this page. Ask your Owner." The **Super Admin sees System pages only**, never business data.
+- Changed 24 Dec 2026 (task F.51): **boxes with no effect are gone**: Follow-ups Create and Delete; Delete on Customers, Orders, Materials, Suppliers and Products (these are switched off or cancelled, never deleted); Print on Site designs, Quotations, Orders, Goods receipts and Supplier payments; Edit on Receipts. Anyone who can view a quotation or a site design can make its PDF. What was saved before stays in the database and is ignored; nobody's rights changed.
 
 Default roles created at setup:
 
@@ -89,7 +90,7 @@ Default roles created at setup:
 | Settings & users | Full | — | — |
 | CRM (leads, customers, follow-ups) | Full, All | View/Create/Edit, **Own** | View, All |
 | Catalogue | Full | View (no cost) | View |
-| Quotation & design | Full, approves discounts | View/Create/Edit/Print, Own, max discount 5% | View |
+| Quotation & design | Full, approves discounts | View/Create/Edit, Own, max discount 5% | View |
 | Sales orders | Full | View/Create/Edit, Own | View, All |
 | Job cards & production | Full | View (stage only), Own | — |
 | Inventory & purchase | Full | — | View |
@@ -128,7 +129,8 @@ Default roles created at setup:
 - Payment modes
 - Expense heads
 - Material categories
-- Transporters
+
+The Transporters list was removed (task F.51): nothing used it, the transporter is typed on the delivery challan.
 
 Each item has a name\*, code, sort order and active flag. Items in use cannot be deleted, only deactivated.
 
@@ -144,13 +146,24 @@ Each item has a name\*, code, sort order and active flag. Items in use cannot be
 - Decided 19 Nov 2026 (task 0.11), screen **Settings → Workflow** (Settings has three entries: Workflow, Templates, Notifications; all use the "Workflow, templates and notifications" permission row): quote validity 1–365 days; standard days in **half-day steps** (0.5–365), stages reordered with up/down arrows, at least one stage stays on, names unique among live stages, delete only when unused (job cards register `IUsageCheck<ProductionStage>`); a stage is on or off for all jobs for now, **per product type comes with the Catalogue**. Status names: **rename only** (badge colours stay as the design rules set them); blank = standard name; names unique within a record; the status keys are fixed in `Domain/Workflow/Statuses` and later modules use them.
 
 **2.9 Templates**
-- Print layout options per document: logo position, show signature, show bank details, terms and conditions text, footer text.
-- Message texts for WhatsApp and email (quotation sent, order confirmed, dispatch, payment reminder), with placeholders such as `{CustomerName}`, `{DocNo}`, `{Amount}`, `{Link}`.
+- Print layout options per document: logo position, show signature, show bank details, terms and conditions text, footer text. Each document shows only the options it uses (task F.51).
+- Message texts (quotation sent for WhatsApp and email; dispatch and payment reminder for WhatsApp only, task F.51), with placeholders such as `{CustomerName}`, `{DocNo}`, `{Amount}`, `{Link}`.
 - Decided 19 Nov 2026 (task 0.11), screen **Settings → Templates**: **one set of print options per document** (Quotation, Sales order, Tax invoice, Delivery challan, Receipt, Credit note, Purchase order, Job card): logo Left/Centre/Right, signature (starts on except job card), bank details (starts on for quotation, order, invoice), terms (up to 4000 characters; quotation starts with our sample's terms without the "50% advance" line), footer (500). **Separate texts** per message: WhatsApp (1000), email subject (200) and body (4000); only the 4 messages above. Blanks: `{CustomerName}` `{DocNo}` `{Amount}` `{Link}` `{CompanyName}` for all, plus `{ValidUntil}` (quotation sent), `{DeliveryDate}` (order confirmed), `{DueDate}` (payment reminder); any other `{Word}` is refused beside its field.
+- Changed 24 Dec 2026 (task F.51), these lines replace the lists above: **7 documents** (no Sales order, it is never printed) and **3 messages** (no Order confirmed, nothing sent it, so `{DeliveryDate}` is gone too). Only **Quotation sent** has an email subject and text; Dispatch and Payment reminder open in WhatsApp only. All documents have the footer; the other options are:
 
-**2.10 Notifications**: for each alert in the process map, section 8: on/off, who receives it (roles or users), channels (in-app always; email and WhatsApp link optional), and timing (days before or after).
+| Document | Logo position | Signature | Bank details | Terms |
+|---|---|---|---|---|
+| Quotation | Yes | Yes | Yes | Yes |
+| Tax invoice | No | Yes | Yes | No |
+| Delivery challan | No | Yes | No | Yes |
+| Receipt | No | Yes | No | No |
+| Credit note | No | Yes | No | No |
+| Purchase order | Yes | Yes | No | Yes |
+| Job card | No | No | No | No |
+
+**2.10 Notifications**: for each alert in the process map, section 8: on/off, who receives it (roles or users), and timing (days before or after).
 - Decided 19 Nov 2026 (task 0.11), screen **Settings → Notifications**: the 7 alerts ("Website publish failed" was dropped with the Website Showcase on 25 Nov 2026); all start **on, in the app only**; recipients are **roles and/or named users**, plus "Person responsible" (the person the record is assigned to; not for low stock); an alert that is on needs at least one recipient; a deleted role drops out of the lists. Starting timings: quote expiring 2 days before, design waiting after 3 days, delivery at risk 3 days before the promised date, payment overdue 1 day after the due date (0–90 days). Starting recipients follow process map §8 ("Salesperson" = the person responsible). Sending starts in task 1.11.
-- Decided 25 Nov 2026 (task 1.11): the **bell** shows the person's open alerts (dropdown, newest first, tap opens the record, Mark read / Mark all read); the server checks **once an hour** and at start; one alert per person and record, reworded as the days grow (unread again); an alert **clears by itself** when its cause is dealt with; **only the bell for now** (email/WhatsApp copies are saved but not sent until a mail server is chosen). Built now: follow-up due, quote expiring, design waiting; the others come with their modules.
+- Decided 25 Nov 2026 (task 1.11): the **bell** shows the person's open alerts (dropdown, newest first, tap opens the record, Mark read / Mark all read); the server checks **once an hour** and at start; one alert per person and record, reworded as the days grow (unread again); an alert **clears by itself** when its cause is dealt with; **only the bell for now** (the email and WhatsApp copy boxes, which never sent anything, were removed in task F.51). Built now: follow-up due, quote expiring, design waiting; the others come with their modules.
 
 **2.11 Financial years**: none (decided 18 Nov 2026). Document numbers run on without restarting, and reports use from/to dates.
 
@@ -525,7 +538,7 @@ Built in task 4.4 (decided 29 Nov 2026, all the recommended answers): there is *
 
 The Salesperson sees reports filtered to their own data. Owner-only reports need "See cost".
 
-Built in task 5.2 (decided 29 Nov 2026, all the recommended answers): one **Reports** page with a report drop-down grouped by area, From/To dates (default this month) where the report has dates, Excel (Export right) and Print (browser print, Save as PDF; Print right). A report is listed only for a person who can View the screens it reads, and its numbers use those screens' data scope; **cost reports** (Purchase register, Supplier-wise purchases, Order profitability, Customer-wise sales and margin) also need "See cost". Sales are before GST; credit notes are taken off only in the GST reports (Sales register shows them as minus rows; B2B = customer has a GSTIN; HSN summary nets them). Purchase reports come from purchase orders (Draft, Pending approval, Cancelled left out). Follow-up compliance counts open leads against Next follow-up plus calls, visits and WhatsApps logged in Activity. Profitability = order value before GST against material issued to its job cards net of returns. Outstanding and Payables ageing reuse the screens' services.
+Built in task 5.2 (decided 29 Nov 2026, all the recommended answers): one **Reports** page with a report drop-down grouped by area, From/To dates (default this month) where the report has dates, Excel (Export right) and Print (browser print, Save as PDF; Print right). A report is listed only for a person who can View the screens it reads, and its numbers use those screens' data scope (the Reports row has none of its own, task F.51); **cost reports** (Purchase register, Supplier-wise purchases, Order profitability, Customer-wise sales and margin) also need "See cost". Sales are before GST; credit notes are taken off only in the GST reports (Sales register shows them as minus rows; B2B = customer has a GSTIN; HSN summary nets them). Purchase reports come from purchase orders (Draft, Pending approval, Cancelled left out). Follow-up compliance counts open leads against Next follow-up plus calls, visits and WhatsApps logged in Activity. Profitability = order value before GST against material issued to its job cards net of returns. Outstanding and Payables ageing reuse the screens' services.
 
 ---
 

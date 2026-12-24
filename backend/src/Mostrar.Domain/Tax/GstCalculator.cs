@@ -1,14 +1,10 @@
 namespace Mostrar.Domain.Tax;
 
 /// <summary>
-/// One document line (or, with <see cref="Charge"/>, one other charge such as transport, installation or packing).
+/// One document line, or one other charge such as transport, installation or packing (quantity 1, no discount, spec §5).
 /// Rates and amounts are before GST.
 /// </summary>
-public sealed record GstLineInput(decimal Quantity, decimal Rate, decimal DiscountPercent, decimal GstPercent)
-{
-    /// <summary>An other charge: a lump sum with its own GST %, never discounted (spec §5).</summary>
-    public static GstLineInput Charge(decimal amount, decimal gstPercent) => new(1, amount, 0, gstPercent);
-}
+public sealed record GstLineInput(decimal Quantity, decimal Rate, decimal DiscountPercent, decimal GstPercent);
 
 /// <summary>A worked-out line. Every amount is in rupees, rounded to paise. Only one of CGST + SGST or IGST is used.</summary>
 public sealed record GstLineResult(

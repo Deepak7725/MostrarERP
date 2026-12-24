@@ -1,6 +1,6 @@
 import { Navigate, NavLink, useParams } from 'react-router'
 import { Bell, Building, Building2, FileText, Globe, Hash, History, ListChecks, Percent, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
-import { Card, PageHeader, State } from '../../shared/ui'
+import { PageHeader } from '../../shared/ui'
 import { cx } from '../../shared/lib/cx'
 import { can, SCREENS, usePermissions } from '../auth/permissions'
 import { AuditSection } from '../system/AuditSection'
@@ -19,7 +19,7 @@ import { WorkflowSection } from './WorkflowSection'
 import styles from './Settings.module.css'
 
 /** Settings sections (spec §2), in order. Each shows to people who may view its permission row. */
-const SECTIONS: Array<{ slug: string; label: string; screen: string; icon: LucideIcon; task?: string }> = [
+const SECTIONS: Array<{ slug: string; label: string; screen: string; icon: LucideIcon }> = [
   { slug: 'company', label: 'Company', screen: SCREENS.settingsCompany, icon: Building },
   { slug: 'branches', label: 'Branches', screen: SCREENS.settingsCompany, icon: Building2 },
   { slug: 'users', label: 'Users', screen: SCREENS.settingsUsers, icon: Users },
@@ -63,10 +63,6 @@ export function SettingsPage() {
         <div className={styles.content}>
           {!current || !can(permissions, current.screen) ? (
             <NoAccessPage />
-          ) : current.task ? (
-            <Card>
-              <State icon={<current.icon />} title={`${current.label} is coming`} description={`This section is built in task ${current.task} of the build plan.`} />
-            </Card>
           ) : current.slug === 'company' ? (
             <CompanySection />
           ) : current.slug === 'users' ? (

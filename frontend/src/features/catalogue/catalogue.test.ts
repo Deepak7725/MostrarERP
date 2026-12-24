@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cmToMm, fitWithin, formField, mmToCm, percentSchema, priceRange, productSchema, sizeText, toInput, toValues, type ProductValues } from './productSchema'
+import { fitWithin, formField, percentSchema, priceRange, productSchema, sizeText, toInput, toValues, type ProductValues } from './productSchema'
 import type { Product } from './productsApi'
 
 const valid = (): ProductValues => ({
@@ -14,14 +14,6 @@ const valid = (): ProductValues => ({
 })
 
 describe('sizes', () => {
-  it('turns cm into whole mm and back', () => {
-    expect(cmToMm('30')).toBe(300)
-    expect(cmToMm('12.5')).toBe(125)
-    expect(cmToMm(' ')).toBeNull()
-    expect(mmToCm(125)).toBe('12.5')
-    expect(mmToCm(null)).toBe('')
-  })
-
   it('prints a size line, skipping blanks', () => {
     expect(sizeText({ lengthMm: 300, widthMm: 125, heightMm: 300 })).toBe('30 × 12.5 × 30 cm')
     expect(sizeText({ lengthMm: null, widthMm: null, heightMm: 300 })).toBe('30 cm')

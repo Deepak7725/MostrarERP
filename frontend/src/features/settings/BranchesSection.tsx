@@ -174,7 +174,7 @@ function BranchDialog({ branch, onClose }: { branch: Branch | null; onClose: () 
         <Field label="Code" required hint="Letters and numbers, like HO or TCR." error={e.code?.message}>
           <Input className="mono" autoCapitalize="characters" maxLength={20} {...form.register('code')} />
         </Field>
-        <Field label="Address line 1" className={styles.wide} error={e.line1?.message}>
+        <Field label="Address line 1" hint="For your own use. Documents print the company's address and phone." className={styles.wide} error={e.line1?.message}>
           <Input {...form.register('line1')} />
         </Field>
         <Field label="Address line 2" className={styles.wide} error={e.line2?.message}>

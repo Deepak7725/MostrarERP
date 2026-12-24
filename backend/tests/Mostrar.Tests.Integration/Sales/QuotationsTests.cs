@@ -585,7 +585,7 @@ public class QuotationsTests(DatabasesFixture databases)
         await using (var db = await databases.CreateContextAsync(provider))
         {
             var rule = await db.AlertRules.IgnoreQueryFilters().SingleAsync(r => r.CompanyId == s.Company.CompanyId && r.Kind == AlertKind.QuoteExpiring);
-            rule.Update(false, true, false, false, rule.Days, false);
+            rule.Update(false, true, rule.Days, false);
             await db.SaveChangesAsync();
         }
 

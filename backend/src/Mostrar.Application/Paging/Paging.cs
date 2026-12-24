@@ -33,10 +33,7 @@ public sealed record PageRequest
 }
 
 /// <summary>The standard list response: one page of items and the total count.</summary>
-public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize)
-{
-    public int PageCount => Total == 0 ? 1 : (int)Math.Ceiling(Total / (double)PageSize);
-}
+public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
 
 public static class PagingExtensions
 {

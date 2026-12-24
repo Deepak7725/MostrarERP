@@ -59,5 +59,3 @@ export function Drawer({
     </RadixDialog.Root>
   )
 }
-
-export const DrawerClose = RadixDialog.Close

@@ -3,17 +3,30 @@ using Mostrar.Domain.Common;
 
 namespace Mostrar.Domain.Workflow;
 
-/// <summary>The printed documents that have their own print options (spec §2.9, decided 19 Nov 2026).</summary>
+/// <summary>
+/// The printed documents that have their own print options (spec §2.9). 2 was the sales order, which is never printed
+/// (removed in task F.51): never reuse it; old rows with it are ignored.
+/// </summary>
 public enum PrintDocument
 {
     Quotation = 1,
-    SalesOrder = 2,
     TaxInvoice = 3,
     DeliveryChallan = 4,
     Receipt = 5,
     CreditNote = 6,
     PurchaseOrder = 7,
     JobCard = 8,
+}
+
+/// <summary>The print options a document really uses; the others are not shown (task F.51). Every document has a footer.</summary>
+[Flags]
+public enum PrintOptions
+{
+    None = 0,
+    Logo = 1,
+    Signature = 2,
+    BankDetails = 4,
+    Terms = 8,
 }
 
 public enum LogoPosition
@@ -29,16 +42,15 @@ public class PrintLayout : CompanyEntity
     public const int TermsMaxLength = 4000;
     public const int FooterMaxLength = 500;
 
-    public static IReadOnlyList<(PrintDocument Document, string Name)> Documents { get; } =
+    public static IReadOnlyList<(PrintDocument Document, string Name, PrintOptions Uses)> Documents { get; } =
     [
-        (PrintDocument.Quotation, "Quotation"),
-        (PrintDocument.SalesOrder, "Sales order"),
-        (PrintDocument.TaxInvoice, "Tax invoice"),
-        (PrintDocument.DeliveryChallan, "Delivery challan"),
-        (PrintDocument.Receipt, "Receipt"),
-        (PrintDocument.CreditNote, "Credit note"),
-        (PrintDocument.PurchaseOrder, "Purchase order"),
-        (PrintDocument.JobCard, "Job card"),
+        (PrintDocument.Quotation, "Quotation", PrintOptions.Logo | PrintOptions.Signature | PrintOptions.BankDetails | PrintOptions.Terms),
+        (PrintDocument.TaxInvoice, "Tax invoice", PrintOptions.Signature | PrintOptions.BankDetails),
+        (PrintDocument.DeliveryChallan, "Delivery challan", PrintOptions.Signature | PrintOptions.Terms),
+        (PrintDocument.Receipt, "Receipt", PrintOptions.Signature),
+        (PrintDocument.CreditNote, "Credit note", PrintOptions.Signature),
+        (PrintDocument.PurchaseOrder, "Purchase order", PrintOptions.Logo | PrintOptions.Signature | PrintOptions.Terms),
+        (PrintDocument.JobCard, "Job card", PrintOptions.None),
     ];
 
     /// <summary>
@@ -73,7 +85,7 @@ public class PrintLayout : CompanyEntity
         Document = document;
 
         // Starting options: bank details where the customer pays; signature on everything except the job card.
-        ShowBankDetails = document is PrintDocument.Quotation or PrintDocument.SalesOrder or PrintDocument.TaxInvoice;
+        ShowBankDetails = document is PrintDocument.Quotation or PrintDocument.TaxInvoice;
         ShowSignature = document != PrintDocument.JobCard;
         Terms = document == PrintDocument.Quotation ? StartingQuotationTerms : null;
     }
@@ -95,11 +107,13 @@ public class PrintLayout : CompanyEntity
     internal static string? NormaliseLines(string? text) => text?.Replace("\r\n", "\n", StringComparison.Ordinal);
 }
 
-/// <summary>The customer messages that have a ready-made text (spec §2.9).</summary>
+/// <summary>
+/// The customer messages that have a ready-made text (spec §2.9). 2 was "order confirmed", which nothing sent (removed in
+/// task F.51): never reuse it; old rows with it are ignored.
+/// </summary>
 public enum MessageKind
 {
     QuotationSent = 1,
-    OrderConfirmed = 2,
     Dispatch = 3,
     PaymentReminder = 4,
 }
@@ -156,10 +170,12 @@ public static partial class MessageTexts
     public static IReadOnlyList<(MessageKind Kind, string Name)> Kinds { get; } =
     [
         (MessageKind.QuotationSent, "Quotation sent"),
-        (MessageKind.OrderConfirmed, "Order confirmed"),
         (MessageKind.Dispatch, "Dispatch"),
         (MessageKind.PaymentReminder, "Payment reminder"),
     ];
+
+    /// <summary>Only the quotation is sent by email; the others open in WhatsApp, so their email texts are not shown (task F.51).</summary>
+    public static bool UsesEmail(MessageKind kind) => kind == MessageKind.QuotationSent;
 
     private static readonly string[] Common = ["{CustomerName}", "{DocNo}", "{Amount}", "{Link}", "{CompanyName}"];
 
@@ -167,7 +183,6 @@ public static partial class MessageTexts
     public static IReadOnlyList<string> Placeholders(MessageKind kind) => kind switch
     {
         MessageKind.QuotationSent => [.. Common, "{ValidUntil}"],
-        MessageKind.OrderConfirmed => [.. Common, "{DeliveryDate}"],
         MessageKind.PaymentReminder => [.. Common, "{DueDate}"],
         _ => Common,
     };
@@ -185,10 +200,6 @@ public static partial class MessageTexts
             "Dear {CustomerName}, thank you for your enquiry. Our quotation {DocNo} for {Amount} is ready, valid until {ValidUntil}: {Link}\n- {CompanyName}",
             "Quotation {DocNo} from {CompanyName}",
             "Dear {CustomerName},\n\nThank you for your enquiry. Please find our quotation {DocNo} for {Amount} at the link below. It is valid until {ValidUntil}.\n\n{Link}\n\nFor any changes, just reply to this email.\n\nRegards,\n{CompanyName}"),
-        MessageKind.OrderConfirmed => new(
-            "Dear {CustomerName}, your order {DocNo} for {Amount} is confirmed. Expected delivery: {DeliveryDate}. Details: {Link}\n- {CompanyName}",
-            "Order {DocNo} confirmed",
-            "Dear {CustomerName},\n\nThank you for your order. Your order {DocNo} for {Amount} is confirmed, and we expect to deliver it by {DeliveryDate}.\n\n{Link}\n\nRegards,\n{CompanyName}"),
         MessageKind.Dispatch => new(
             "Dear {CustomerName}, your order {DocNo} has been dispatched. Details: {Link}\n- {CompanyName}",
             "Order {DocNo} dispatched",

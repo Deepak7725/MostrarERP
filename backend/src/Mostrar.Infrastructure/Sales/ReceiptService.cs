@@ -579,7 +579,6 @@ internal sealed class ReceiptService(
         var print = new ReceiptPrint(
             seller,
             images.GetValueOrDefault(CompanyImageKind.Logo),
-            layout.Logo,
             layout.ShowSignature ? images.GetValueOrDefault(CompanyImageKind.Signature) : null,
             r.Number,
             Pdf.Date(r.ReceiptDate),

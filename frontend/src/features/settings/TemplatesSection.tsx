@@ -41,6 +41,7 @@ function PrintCard() {
   const layouts = useQuery({ queryKey: PRINT_KEY, queryFn: ({ signal }) => getPrintLayouts(signal) })
   const layout = layouts.data?.find((l) => l.document === documentKey) ?? layouts.data?.[0]
   const form = useForm<PrintLayoutValues>({ resolver: zodResolver(printLayoutSchema) })
+  const uses = (option: PrintLayout['uses'][number]) => layout?.uses.includes(option) ?? false
   const e = form.formState.errors
   const base = useFormBase(layout, layout?.document, form.formState.isDirty)
   useEffect(() => {
@@ -71,7 +72,7 @@ function PrintCard() {
 
   return (
     <Card>
-      <CardHeader title="Print layout" description="What each printed document shows. The PDFs use these options when they are built." />
+      <CardHeader title="Print layout" description="What each printed document shows. Only the options that document uses are listed." />
       <CardBody>
         {layouts.isLoadingError ? (
           <State kind="error" title="Could not load the print options" action={<Button onClick={() => void layouts.refetch()}>Try again</Button>} />
@@ -95,22 +96,28 @@ function PrintCard() {
             {problem && <Notice tone="bad">{problem}</Notice>}
             <fieldset disabled={!canEdit} className={styles.fieldset}>
               <div className={styles.grid}>
-                <Field label="Logo position" error={e.logo?.message}>
-                  <Select {...form.register('logo')}>
-                    {(Object.keys(LOGO_LABELS) as Array<keyof typeof LOGO_LABELS>).map((k) => (
-                      <option key={k} value={k}>{LOGO_LABELS[k]}</option>
-                    ))}
-                  </Select>
-                </Field>
-                <div className={styles.stack}>
-                  <Checkbox label="Show signature" hint="The signature from Settings → Company, above the signatory line." {...form.register('showSignature')} />
-                  <Checkbox label="Show bank details" hint="The bank account marked for printing." {...form.register('showBankDetails')} />
-                </div>
-                <div className={styles.wide}>
-                  <Field label="Terms and conditions" hint="One term per line. Leave empty to print none." error={e.terms?.message}>
-                    <Textarea rows={6} maxLength={4000} {...form.register('terms')} />
+                {uses('logo') && (
+                  <Field label="Logo position" error={e.logo?.message}>
+                    <Select {...form.register('logo')}>
+                      {(Object.keys(LOGO_LABELS) as Array<keyof typeof LOGO_LABELS>).map((k) => (
+                        <option key={k} value={k}>{LOGO_LABELS[k]}</option>
+                      ))}
+                    </Select>
                   </Field>
-                </div>
+                )}
+                {(uses('signature') || uses('bankDetails')) && (
+                  <div className={styles.stack}>
+                    {uses('signature') && <Checkbox label="Show signature" hint="The signature from Settings → Company, above the signatory line." {...form.register('showSignature')} />}
+                    {uses('bankDetails') && <Checkbox label="Show bank details" hint="The bank account marked for printing." {...form.register('showBankDetails')} />}
+                  </div>
+                )}
+                {uses('terms') && (
+                  <div className={styles.wide}>
+                    <Field label="Terms and conditions" hint="One term per line. Leave empty to print none." error={e.terms?.message}>
+                      <Textarea rows={6} maxLength={4000} {...form.register('terms')} />
+                    </Field>
+                  </div>
+                )}
                 <div className={styles.wide}>
                   <Field label="Footer" hint="A short line at the bottom of every page, for example a thank-you note." error={e.footer?.message}>
                     <Textarea rows={2} maxLength={500} {...form.register('footer')} />
@@ -244,25 +251,31 @@ function MessageForm({ message }: { message: MessageTemplate }) {
             <Field label="WhatsApp text" required hint={`${values.whatsAppText?.length ?? 0} / 1000 characters`} error={e.whatsAppText?.message}>
               <Textarea rows={5} maxLength={1000} {...bind('whatsAppText')} />
             </Field>
-            <Field label="Email subject" required error={e.emailSubject?.message}>
-              <Input maxLength={200} {...bind('emailSubject')} />
-            </Field>
-            <Field label="Email text" required error={e.emailBody?.message}>
-              <Textarea rows={9} maxLength={4000} {...bind('emailBody')} />
-            </Field>
+            {message.usesEmail && (
+              <>
+                <Field label="Email subject" required error={e.emailSubject?.message}>
+                  <Input maxLength={200} {...bind('emailSubject')} />
+                </Field>
+                <Field label="Email text" required error={e.emailBody?.message}>
+                  <Textarea rows={9} maxLength={4000} {...bind('emailBody')} />
+                </Field>
+              </>
+            )}
           </div>
           <div className={styles.stack}>
             <div>
               <span className={styles.label}>WhatsApp preview</span>
               <p className={styles.messagePreview}>{fillExample(values.whatsAppText ?? '')}</p>
             </div>
-            <div>
-              <span className={styles.label}>Email preview</span>
-              <p className={styles.messagePreview}>
-                <span className={styles.previewSubject}>{fillExample(values.emailSubject ?? '')}</span>
-                {fillExample(values.emailBody ?? '')}
-              </p>
-            </div>
+            {message.usesEmail && (
+              <div>
+                <span className={styles.label}>Email preview</span>
+                <p className={styles.messagePreview}>
+                  <span className={styles.previewSubject}>{fillExample(values.emailSubject ?? '')}</span>
+                  {fillExample(values.emailBody ?? '')}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </fieldset>

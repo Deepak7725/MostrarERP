@@ -121,6 +121,29 @@ public class PermissionsTests(DatabasesFixture databases)
     }
 
     [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Rights_saved_before_a_box_was_removed_are_ignored(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        await using var api = await StartApiAsync(provider);
+        await using (var db = await databases.CreateContextAsync(provider, new TestUser(company.Owner.Id, company.CompanyId)))
+        {
+            // As a role saved before task F.51 looks in the database.
+            var rows = await db.RolePermissions.Where(p => p.RoleId == company.SalespersonRoleId).ToListAsync();
+            rows.Single(r => r.ScreenKey == Permissions.Quotations)
+                .Change(PermissionActions.View | PermissionActions.Create | PermissionActions.Edit | PermissionActions.Print, DataScope.Own);
+            rows.Single(r => r.ScreenKey == Permissions.Orders).Change(PermissionActions.Print, DataScope.Own);
+            rows.Single(r => r.ScreenKey == Permissions.Reports).Change(PermissionActions.View, DataScope.Own);
+            await db.SaveChangesAsync();
+        }
+
+        var mine = await PermissionsOfAsync(api, company.Salesperson);
+        Assert.Equal(["view", "create", "edit"], mine.Screens[Permissions.Quotations].Actions);
+        Assert.Equal("Own", mine.Screens[Permissions.Quotations].Scope);
+        Assert.DoesNotContain(Permissions.Orders, mine.Screens.Keys);
+        Assert.Equal("All", mine.Screens[Permissions.Reports].Scope);
+    }
+
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
     public async Task Setup_seeds_three_roles_with_the_owner_full_and_fixed(DatabaseProvider provider)
     {
         var company = await TestCompany.CreateAsync(databases, provider);

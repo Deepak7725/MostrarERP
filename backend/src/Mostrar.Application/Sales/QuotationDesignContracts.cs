@@ -36,9 +36,6 @@ public sealed record SaveQuotationDesignRequest(DateOnly? SentOn, string? Feedba
 /// <summary>Send, ask changes, approve, un-approve. <see cref="ApprovedBy"/> is needed to approve.</summary>
 public sealed record QuotationDesignActionRequest(string? Feedback, string? ApprovedBy, DateOnly? ApprovedOn, int? Version);
 
-/// <summary>The approved design of a quotation, for the PDF and the page badge.</summary>
-public sealed record ApprovedDesignDto(string Revision, DateOnly? ApprovedOn, string? ApprovedBy);
-
 public interface IQuotationDesignService
 {
     /// <summary>The panel of the quotation (any version of it): view right and data scope of Quotations apply.</summary>

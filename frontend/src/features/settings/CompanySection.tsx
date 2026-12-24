@@ -362,7 +362,7 @@ function BankDialog({ account, onClose, onSaved }: { account: BankAccount | null
         <Field label="IFSC" required error={e.ifsc?.message}>
           <Input className="mono" autoCapitalize="characters" {...form.register('ifsc')} />
         </Field>
-        <Field label="UPI ID" hint="Printed as a QR code on invoices later." className={styles.wide} error={e.upiId?.message}>
+        <Field label="UPI ID" hint="Printed as a QR code on invoices." className={styles.wide} error={e.upiId?.message}>
           <Input placeholder="mostrarpack@hdfcbank" {...form.register('upiId')} />
         </Field>
       </form>

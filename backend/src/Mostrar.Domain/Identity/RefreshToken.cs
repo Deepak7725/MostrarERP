@@ -55,8 +55,4 @@ public class RefreshToken
         ExpiresAtUtc = expiresAtUtc;
         Device = device is { Length: > DeviceMaxLength } ? device[..DeviceMaxLength] : device;
     }
-
-    public bool IsUsable(DateTime utcNow) => UsedAtUtc is null && RevokedAtUtc is null && ExpiresAtUtc > utcNow;
-
-    public void MarkUsed(DateTime utcNow) => UsedAtUtc = utcNow;
 }
