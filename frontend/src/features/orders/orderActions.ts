@@ -15,7 +15,7 @@ type OrderFacts = Pick<Order, 'status' | 'installationRequired' | 'progress'> & 
 export const advanceDue = (o: AdvanceMoney): number =>
   Math.max(Math.min(o.advanceRequired - o.advanceReceived, o.leftToReceive), 0)
 
-/** What is still open on the order, most urgent first, whoever does it. Goods go out before the bill until task G.4. */
+/** What is still open on the order, most urgent first, whoever does it. Goods go out before the bill. */
 function openSteps(o: OrderFacts): OrderStep[] {
   const p = o.progress
   if (o.status === 'OnHold') return ['resume']
