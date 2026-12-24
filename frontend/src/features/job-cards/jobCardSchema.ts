@@ -29,17 +29,32 @@ export const newComponent = (): ComponentValues => ({ name: '', size: '', quanti
 
 /**
  * One component per ordered product line (charges are left out) with the product size in the chosen unit; a new card starts
- * with them (live walk-through, 1 Dec 2026). The workshop then adds the parts.
+ * with them (live walk-through, 1 Dec 2026). The workshop then adds the parts. A long description: its first line is the name, the
+ * rest goes to the notes (task G.2); what does not fit there ends in "…" and is read on the order.
  */
 export function componentsFromOrder(order: Order, unit: LengthUnit = getLengthUnit()): ComponentValues[] {
   return order.lines.map((l) => ({
-    name: l.description,
+    ...nameAndNotes(l.description, l.variantLabel),
     size: sizeText(l, unit),
     quantity: String(Math.max(1, Math.round(l.quantity))),
     material: '',
-    finish: [l.finish, l.colour].filter(Boolean).join(' '),
-    notes: l.variantLabel ?? '',
+    finish: shorten([l.finish, l.colour].filter(Boolean).join(' '), 100),
   }))
+}
+
+const shorten = (value: string, max: number) => (value.length <= max ? value : `${value.slice(0, max - 1)}…`)
+
+function nameAndNotes(description: string, variant: string | null): { name: string; notes: string } {
+  const [first, ...more] = description.trim().split(/\s*\n\s*/)
+  const space = first.lastIndexOf(' ', 150)
+  const end = first.length <= 150 ? first.length : space > 0 ? space : 150
+  return { name: first.slice(0, end), notes: shorten([variant, first.slice(end).trim(), ...more].filter(Boolean).join(' · '), 300) }
+}
+
+/** The one card "Start making" sends: the whole order, named after its customer and number. */
+export function cardFromOrder(order: Order, targetDate: string): JobCardInput {
+  const title = `${shorten(order.customerName, 150 - order.number.length - 3)} · ${order.number}`
+  return toInput({ title, targetDate, notes: '', components: componentsFromOrder(order) })
 }
 
 export function toValues(card: JobCard | null, fallback: { targetDate: string; components: ComponentValues[] }): JobCardValues {

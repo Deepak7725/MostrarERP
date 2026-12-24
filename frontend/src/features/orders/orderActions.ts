@@ -2,8 +2,8 @@ import type { NextStepState } from '../../shared/ui'
 import { formatINR } from '../../shared/lib/format'
 import type { Order } from './ordersApi'
 
-/** Same keys as SalesOrderService.Steps on the server. */
-export type OrderStep = 'resume' | 'receive' | 'jobCard' | 'job' | 'openChallan' | 'challan' | 'invoice' | 'planVisit' | 'openVisit' | 'refund'
+/** Same keys as SalesOrderService.Steps on the server; `start` (jobCard and job in one tap, task G.2) is known only here. */
+export type OrderStep = 'resume' | 'receive' | 'start' | 'jobCard' | 'job' | 'openChallan' | 'challan' | 'invoice' | 'planVisit' | 'openVisit' | 'refund'
 
 /** Fixed order of the buttons beside the main one, so they never swap places. */
 const STEPS: OrderStep[] = ['resume', 'receive', 'jobCard', 'job', 'openChallan', 'challan', 'invoice', 'planVisit', 'openVisit', 'refund']
@@ -40,6 +40,7 @@ function stepText(step: OrderStep, o: OrderFacts): string {
       const advance = advanceDue(o)
       return advance > 0 ? `receive the advance of ${formatINR(advance)}` : `receive the balance of ${formatINR(o.leftToReceive)}`
     }
+    case 'start': return o.progress.jobs === 0 ? 'start the work; one job card is made for the whole order' : 'start the work'
     case 'jobCard': return 'make the job card for the workshop'
     case 'job': return o.status === 'Confirmed' ? 'start the work' : o.progress.jobsLeft > 1 ? `finish the ${o.progress.jobsLeft} jobs in the workshop` : 'finish the job in the workshop'
     case 'challan': return 'make the challan to send the goods'
@@ -57,9 +58,13 @@ function stepText(step: OrderStep, o: OrderFacts): string {
  */
 export function orderNext(o: OrderFacts, can: Record<OrderStep, boolean>, doers: Partial<Record<OrderStep, string>>): { state: NextStepState; main: OrderStep | null; others: OrderStep[] } {
   const open = openSteps(o).filter((s) => doers[s])
-  // The server starts no job before the advance is in.
-  const may = (s: OrderStep) => can[s] && !(s === 'job' && o.status === 'Confirmed' && advanceDue(o) > 0)
-  const main = open.find(may) ?? null
+  // One tap makes the job card (or takes the only one) and starts it. The server starts no job before the advance is in.
+  const oneTap = can.start && o.status === 'Confirmed' && o.progress.jobs <= 1
+  const starts = (s: OrderStep) => s === 'job' || (s === 'jobCard' && oneTap)
+  const tooEarly = o.status === 'Confirmed' && advanceDue(o) > 0
+  const may = (s: OrderStep) => can[s] && !(s === 'job' && tooEarly)
+  const step = open.find((s) => may(s) && !(tooEarly && starts(s))) ?? null
+  const main = step && oneTap && starts(step) ? 'start' : step
   const extra: OrderStep[] = ['receive', 'jobCard', 'invoice']
   const others = STEPS.filter((s) => s !== main && may(s) && (open.includes(s) || extra.includes(s)))
   const first = open[0]

@@ -16,6 +16,7 @@ import { createInvoice, INVOICES_KEY } from '../invoices/invoicesApi'
 import { DispatchPanel, InstallationDialog } from '../dispatch/DispatchPanel'
 import { InvoicesPanel } from '../invoices/InvoicesPage'
 import { JobCardsPanel } from '../job-cards/JobCardsPanel'
+import { useStartMaking } from '../job-cards/useStartMaking'
 import { ReceiveDialog } from '../receipts/ReceiptDialogs'
 import { ReceiptsPanel } from '../receipts/ReceiptsPanel'
 import { RECEIPTS_KEY } from '../receipts/receiptsApi'
@@ -53,6 +54,7 @@ export function OrderPage() {
   const canEditDispatch = usePermission(SCREENS.dispatch, 'edit')
   const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
   const [invoicing, setInvoicing] = useState(false)
+  const making = useStartMaking()
   const navigate = useNavigate()
   const { data: o, isLoadingError: isError } = useQuery({ queryKey: orderKey(id), queryFn: ({ signal }) => getOrder(id, signal) })
   const { data: options } = useQuery({ queryKey: ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getOrderOptions(signal) })
@@ -67,6 +69,9 @@ export function OrderPage() {
   const balance = o.leftToReceive
   const canTakePayment = canReceive && o.status !== 'Cancelled' && o.status !== 'Closed' && balance > 0
   const canMakeCard = canMakeJobCard && (o.status === 'Confirmed' || o.status === 'InProduction')
+
+  // One card takes 1 to 100 components; any other order goes through the form.
+  const canStart = canMakeCard && canMoveJobs && o.lines.length > 0 && o.lines.length <= 100
 
   const done = async (saved: Order, message: string) => {
     queryClient.setQueryData(orderKey(saved.id), saved)
@@ -105,14 +110,15 @@ export function OrderPage() {
 
   const { jobId, challanId, installationId } = o.progress
   const { state, main, others } = orderNext(o, {
-    resume: o.canResume, receive: canTakePayment, jobCard: canMakeCard, job: canMoveJobs, challan: canMakeDispatch, openChallan: canEditDispatch, invoice: o.canInvoice,
+    resume: o.canResume, receive: canTakePayment, start: canStart, jobCard: canMakeCard, job: canMoveJobs, challan: canMakeDispatch, openChallan: canEditDispatch, invoice: o.canInvoice,
     planVisit: canMakeDispatch, openVisit: canEditDispatch, refund: canReceive,
   }, options.doers)
   const oneJob = jobId !== null && canSeeJobCards
   const buttons: Record<OrderStep, { label: string; icon: ReactNode; loading?: boolean; run: () => void }> = {
     resume: { label: 'Resume', icon: <Play />, loading: busy === 'resume', run: () => void act('resume', 'Order resumed') },
     receive: { label: 'Receive payment', icon: <IndianRupee />, run: () => setDialog('receive') },
-    jobCard: { label: 'Make job card', icon: <ClipboardList />, run: () => void navigate(`/job-cards/new?orderId=${o.id}`) },
+    start: { label: 'Start making', icon: <Play />, loading: making.starting, run: () => void making.start(o) },
+    jobCard: { label: canStart && o.progress.jobs === 0 ? 'Make in parts' : 'Make job card', icon: <ClipboardList />, run: () => void navigate(`/job-cards/new?orderId=${o.id}`) },
     job: oneJob
       ? { label: 'Open job', icon: <ClipboardList />, run: () => void navigate(`/job-cards/${jobId}`) }
       : { label: 'Open the board', icon: <SquareKanban />, run: () => void navigate('/production') },

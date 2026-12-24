@@ -46,7 +46,7 @@ The receipt shows on the order's **Receipts** tab and in **Receipts**. **Print**
 
 ## 4. Why production may not start yet
 
-If the advance received is less than required, **Start** on a job card is refused with the exact amounts, for example: *"Production cannot start: the advance received is ₹0.00 of the ₹41,164.25 required. Receive the payment on order SO/0001 first."* Nobody can override this, not even the Owner. Record the receipt, then start.
+Until the advance is in, the order's button is **Receive payment**; once it is in, it is **Start making** (Process 6). If the advance received is less than required, **Start** on a job card is refused with the exact amounts, for example: *"Production cannot start: the advance received is ₹0.00 of the ₹41,164.25 required. Receive the payment on order SO/0001 first."* Nobody can override this, not even the Owner. Record the receipt, then start.
 
 ## 5. Hold, change or cancel
 

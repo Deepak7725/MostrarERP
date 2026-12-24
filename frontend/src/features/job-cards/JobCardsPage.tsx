@@ -17,7 +17,7 @@ const EXPORT_KEYS: Record<string, string[]> = {
 }
 
 /**
- * Job cards (task 2.3, spec §7). A card is made from an order (Make job card on its page), so there is no "New" button here.
+ * Job cards (task 2.3, spec §7). A card is made from an order (Start making or Make in parts on its page), so there is no "New" button here.
  * Standard list kit: search, status filter, columns, export.
  */
 export function JobCardsPage() {
@@ -71,7 +71,7 @@ export function JobCardsPage() {
                   list.isFiltered ? (
                     <State title="No job card matches" description="Change the search or filters." />
                   ) : (
-                    <State title="No job cards yet" description="Open an order and choose Make job card." />
+                    <State title="No job cards yet" description="Open an order and choose Start making." />
                   )
                 }
               />

@@ -119,7 +119,12 @@ public sealed record JobCardOptionsDto(IReadOnlyList<StatusOptionDto> Statuses);
 
 public sealed record JobCardComponentRequest(string? Name, string? Size, int Quantity, string? Material, string? Finish, string? Notes);
 
-public sealed record CreateJobCardRequest(long OrderId, string? Title, DateOnly TargetDate, string? Notes, IReadOnlyList<JobCardComponentRequest>? Components);
+/// <param name="Start">
+/// "Start making" on the order (task G.2): the card is made and started in one save. An order that has a card already starts that
+/// one, or gets it back when it is started; never a second.
+/// </param>
+public sealed record CreateJobCardRequest(
+    long OrderId, string? Title, DateOnly TargetDate, string? Notes, IReadOnlyList<JobCardComponentRequest>? Components, bool Start = false);
 
 public sealed record SaveJobCardRequest(string? Title, DateOnly TargetDate, string? Notes, IReadOnlyList<JobCardComponentRequest>? Components, int? Version);
 
@@ -140,7 +145,7 @@ public interface IJobCardService
 
     Task<JobCardDto> GetAsync(long id, CancellationToken cancellationToken);
 
-    /// <summary>Makes a card on a Confirmed or In production order: number, components and the stages copied from Settings, in one transaction.</summary>
+    /// <summary>Makes a card on a Confirmed or In production order: number, components and the stages copied from Settings, in one transaction. With <c>Start</c> it is started too.</summary>
     Task<JobCardDto> CreateAsync(CreateJobCardRequest request, CancellationToken cancellationToken);
 
     /// <summary>Changes an Open card; the components list replaces the old one.</summary>

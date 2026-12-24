@@ -14,11 +14,22 @@ The stages and their standard days come from Settings → Workflow. The Owner ca
 
 ---
 
-## 1. Make a job card
+## 1. Start making
 
-A job card is one piece of work for the workshop: for example "Counter sets" and "Busts, trays and stands" for the same order.
+Open the order and tap **Start making**. That one tap makes one job card with everything on the order and starts its first stage. The order turns **In production**.
 
-1. Open the order and click **Make job card** (or **Job cards → New** and pick the order).
+![Start making](../images/orders-8-start.jpg)
+
+- Wrong tap? **Undo** in the message. **Start making** then starts the same card again; there is never a second one.
+- Advance not in yet? Nothing is made; the button is **Receive payment** (Process 5).
+
+![Started, with Undo](../images/orders-9-started.jpg)
+
+## 2. A big shop: make in parts
+
+Use **Make in parts** when the shop is made in pieces that move on the board separately: for example "Counter sets" and "Busts, trays and stands" for the same order.
+
+1. Open the order and click **Make in parts** (**Make job card** once the order has a card).
 2. Type a **Title** the workshop understands.
 3. The **Target date** starts at the promised date minus the last stage's days. Change it if needed.
 4. **Components**: a new card already lists every product on the order (name, size, quantity, finish and colour; charges left out). Adjust them: name, size, quantity, material, finish, notes. **Copy order lines** adds them again if you deleted too many. **Add component** for parts not on the order (glass tops, plinths).
@@ -32,7 +43,7 @@ A job card is one piece of work for the workshop: for example "Counter sets" and
 
 ![The workshop copy](../images/proc06-10-jobcard-pdf.jpg)
 
-## 2. Move jobs on the production board
+## 3. Move jobs on the production board
 
 ![Production board](../images/proc06-3-board.jpg)
 
@@ -51,7 +62,7 @@ On a phone the board shows one stage at a time with chips to switch stages, so i
 
 ![The board on a phone](../images/proc06-4-board-phone.jpg)
 
-## 3. Quality check
+## 4. Quality check
 
 When a job reaches **QC**, the card shows **QC check**:
 - **Pass**: the job moves to Packing.
@@ -59,7 +70,7 @@ When a job reaches **QC**, the card shows **QC check**:
 
 ![QC check with rework](../images/proc06-8-qc.jpg)
 
-## 4. Packed and ready
+## 5. Packed and ready
 
 After **Packing → Done** the job is **Packed**. When every job card of the order is packed, the order becomes **Ready** by itself and can be dispatched (Process 8).
 
@@ -69,7 +80,7 @@ The **Stages** tab on the job card shows when each stage started and finished, a
 
 ![Stages on the job card](../images/proc06-6-stages.jpg)
 
-## 5. All job cards
+## 6. All job cards
 
 ![Job cards](../images/proc06-7-jobs.jpg)
 
@@ -87,7 +98,7 @@ The **Stages** tab on the job card shows when each stage started and finished, a
 
 | Mistake | Do this instead |
 |---|---|
-| One huge job card for a whole shop | Split by what the workshop builds separately (counters, busts, boxes) so progress is visible |
+| **Start making** for a big shop built in pieces | Use **Make in parts**: split by what the workshop builds separately (counters, busts, boxes) so progress is visible |
 | Moving cards at the end of the day from memory | Tap Done when the stage really finishes; the board is the workshop's live picture |
 | Fixing a QC problem without recording it | Use **Rework** with a reason; it shows in the job's history |
 

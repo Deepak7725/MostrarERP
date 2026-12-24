@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Order } from '../orders/ordersApi'
-import { componentsFromOrder, jobCardSchema, newComponent, toInput } from './jobCardSchema'
+import { cardFromOrder, componentsFromOrder, jobCardSchema, newComponent, toInput } from './jobCardSchema'
 
 describe('job card form', () => {
   const valid = { title: 'Counter 1', targetDate: '2026-12-20', notes: '', components: [{ ...newComponent(), name: 'Main base', size: '86.4 × 40.4 × 1' }] }
@@ -34,5 +34,19 @@ describe('job card form', () => {
       { name: 'Counter set', size: '30 × 12 × 30 cm', quantity: '1', material: '', finish: 'Matt Navy', notes: 'Standard' },
       { name: 'Ring block', size: '', quantity: '9', material: '', finish: '', notes: '' },
     ])
+  })
+
+  it('Start making: a long description is split into name and notes, and the card always fits the form', () => {
+    const line = (description: string) => ({ description, quantity: 1, finish: 'F'.repeat(100), colour: 'Navy', variantLabel: 'Large', lengthMm: null, widthMm: null, heightMm: null })
+    const order = { number: 'SO/0007', customerName: 'S'.repeat(150), lines: [
+      line('Wall unit\r\nWith lights\nGlass doors'), line(`${'Counter '.repeat(20)}end`), line(`A\n${'x'.repeat(498)}`), line('y'.repeat(500)),
+    ] } as unknown as Order
+    const card = cardFromOrder(order, '2027-01-20')
+    expect(card.title).toHaveLength(150)
+    expect(card.title).toMatch(/… · SO\/0007$/)
+    expect(card.components[0]).toMatchObject({ name: 'Wall unit', notes: 'Large · With lights · Glass doors' })
+    expect(card.components[1]).toMatchObject({ name: 'Counter '.repeat(18).trim(), notes: 'Large · Counter Counter end' })
+    expect(card.components[2].notes).toMatch(/…$/)
+    expect(jobCardSchema.safeParse({ ...card, notes: '', components: card.components.map((c) => ({ ...c, quantity: '1', size: '', material: '' })) }).success).toBe(true)
   })
 })

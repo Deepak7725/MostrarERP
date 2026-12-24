@@ -6,7 +6,7 @@ import { Button, ChoiceChips, Dialog, Field, Input, Notice, Select, Textarea, us
 import { recordKey, uploadAttachment } from '../../shared/records/recordsApi'
 import { ORDERS_KEY } from '../orders/ordersApi'
 import { saveProblem } from '../settings/saveProblem'
-import { JOB_CARDS_KEY, moveJob, type JobCardStatus, type JobMove } from './jobCardsApi'
+import { JOB_CARDS_KEY, moveJob, TAP_MS, type JobCardStatus, type JobMove } from './jobCardsApi'
 import styles from './JobMoves.module.css'
 
 /** What the buttons need to know about a job: the board card, or the job card page (see `pageTarget`). */
@@ -24,9 +24,6 @@ export interface MoveTarget {
 }
 
 export type Mode = 'qc' | 'back'
-
-/** The button stays busy this long, so a quick second tap never lands on the next step or on the card that slides under the finger. */
-const TAP_MS = 600
 
 const refresh = (queryClient: QueryClient, id: number) => Promise.all([
   queryClient.invalidateQueries({ queryKey: JOB_CARDS_KEY }),

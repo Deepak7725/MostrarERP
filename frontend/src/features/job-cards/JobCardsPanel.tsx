@@ -16,7 +16,7 @@ export function JobCardsPanel({ orderId }: { orderId: number }) {
       data={data?.items ?? []}
       getRowId={(j) => String(j.id)}
       loading={isPending}
-      empty={<State title="No job cards yet" description="Use Make job card to give the workshop its copy." />}
+      empty={<State title="No job cards yet" description="They are made when the work on this order starts." />}
     />
   )
 }

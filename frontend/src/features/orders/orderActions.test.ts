@@ -3,9 +3,9 @@ import { advanceDue, orderNext, type OrderStep } from './orderActions'
 import type { Order, OrderProgress, OrderStatus } from './ordersApi'
 
 type Facts = Parameters<typeof orderNext>[0]
-const ALL: OrderStep[] = ['resume', 'receive', 'jobCard', 'job', 'openChallan', 'challan', 'invoice', 'planVisit', 'openVisit', 'refund']
+const ALL: OrderStep[] = ['resume', 'receive', 'start', 'jobCard', 'job', 'openChallan', 'challan', 'invoice', 'planVisit', 'openVisit', 'refund']
 const rights = (...steps: OrderStep[]) => Object.fromEntries(ALL.map((s) => [s, steps.includes(s)])) as Record<OrderStep, boolean>
-const doers: Record<OrderStep, string> = {
+const doers: Record<Exclude<OrderStep, 'start'>, string> = {
   resume: 'Salesperson', receive: 'Accounts', jobCard: 'the Owner', job: 'the Owner', openChallan: 'the Owner', challan: 'the Owner',
   invoice: 'Accounts', planVisit: 'the Owner', openVisit: 'the Owner', refund: 'Accounts',
 }
@@ -31,9 +31,9 @@ describe('what is next on an order', () => {
     ['advance due', order('Confirmed', due, { jobs: 0 }),
       'receive | next: receive the advance of ₹500.00', 'receive | next: receive the advance of ₹500.00', '- | Waiting for Accounts: receive the advance of ₹500.00'],
     ['advance in, no job card', order('Confirmed', {}, { jobs: 0, jobsLeft: 0, jobId: null }),
-      'jobCard | next: make the job card for the workshop', '- | Waiting for the Owner: make the job card for the workshop', '- | Waiting for the Owner: make the job card for the workshop'],
+      'start | next: start the work; one job card is made for the whole order', '- | Waiting for the Owner: make the job card for the workshop', '- | Waiting for the Owner: make the job card for the workshop'],
     ['job card made, not started', order('Confirmed'),
-      'job | next: start the work', '- | Waiting for the Owner: start the work', '- | Waiting for the Owner: start the work'],
+      'start | next: start the work', '- | Waiting for the Owner: start the work', '- | Waiting for the Owner: start the work'],
     ['in production', order('InProduction'),
       'job | next: finish the job in the workshop', '- | Waiting for the Owner: finish the job in the workshop', '- | Waiting for the Owner: finish the job in the workshop'],
     ['in production, three jobs left', order('InProduction', {}, { jobs: 4, jobsLeft: 3, jobId: null }),
@@ -62,6 +62,17 @@ describe('what is next on an order', () => {
       '- | Waiting for Accounts: settle its invoices (Invoices tab), then the order closes by itself', '- | Waiting for Accounts: settle its invoices (Invoices tab), then the order closes by itself', '- | Waiting for Accounts: settle its invoices (Invoices tab), then the order closes by itself'],
   ])('%s: Owner, Accounts, Salesperson', (_, o, forOwner, forAccounts, forSales) => {
     expect([sees(o, owner), sees(o, accounts), sees(o, sales)]).toEqual([forOwner, forAccounts, forSales])
+  })
+
+  it('one tap starts the work only for who may make the card and start it (task G.2)', () => {
+    const none = order('Confirmed', {}, { jobs: 0, jobsLeft: 0, jobId: null })
+    expect(sees(none, rights('jobCard'))).toBe('jobCard | next: make the job card for the workshop')
+    expect(sees(order('Confirmed'), rights('job'))).toBe('job | next: start the work')
+    expect(sees(order('Confirmed', {}, { jobs: 3, jobsLeft: 3, jobId: null }), owner)).toBe('job | next: start the work')
+    expect(orderNext(none, { ...owner, resume: false, refund: false }, doers).others).toEqual(['receive', 'jobCard', 'invoice'])
+    // The advance is due and someone else receives it: wait, but parts may be prepared.
+    const early = orderNext(order('Confirmed', due, { jobs: 0 }), rights('start', 'jobCard', 'job'), doers)
+    expect(early).toMatchObject({ main: null, others: ['jobCard'], state: { kind: 'waiting', who: 'Accounts' } })
   })
 
   it('no job starts before the advance is in; a job card may be made', () => {

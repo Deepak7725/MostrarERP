@@ -142,10 +142,14 @@ export const exportJobCards = (q: JobCardListQuery, columns: string[]) =>
 export const getJobCardOptions = (signal?: AbortSignal) => apiFetch<JobCardOptions>('/api/job-cards/options', { signal })
 export const getJobCardDefaults = (orderId: number, signal?: AbortSignal) => apiFetch<{ targetDate: string }>(`/api/job-cards/defaults?orderId=${orderId}`, { signal })
 export const getJobCard = (id: number, signal?: AbortSignal) => apiFetch<JobCard>(`/api/job-cards/${id}`, { signal })
-export const createJobCard = (orderId: number, input: JobCardInput) => apiFetch<JobCard>('/api/job-cards', { body: { orderId, ...input } })
+/** `start`: "Start making" (task G.2): made and started in one save; an order that has a card gets that one, never a second. */
+export const createJobCard = (orderId: number, input: JobCardInput, start = false) => apiFetch<JobCard>('/api/job-cards', { body: { orderId, ...input, start } })
 export const updateJobCard = (id: number, input: JobCardInput, version: number) =>
   apiFetch<JobCard>(`/api/job-cards/${id}`, { method: 'PUT', body: { ...input, version } })
 export const deleteJobCard = (id: number, version: number) => apiFetch<void>(`/api/job-cards/${id}?version=${version}`, { method: 'DELETE' })
+/** A move button stays busy this long, so a quick second tap never lands on the next step or on the card that slides under the finger. */
+export const TAP_MS = 600
+
 export const BOARD_KEY = ['job-cards', 'board'] as const
 export const getBoard = (signal?: AbortSignal) => apiFetch<ProductionBoard>('/api/production/board', { signal })
 export const moveJob = (id: number, move: JobMove, input: JobMoveInput) => apiFetch<JobCard>(`/api/job-cards/${id}/${move}`, { body: input })

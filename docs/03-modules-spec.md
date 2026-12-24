@@ -355,6 +355,7 @@ Decided 25 Nov 2026 (task 1.10): revisions belong to the quotation **number** (e
 
 ### Rules
 - The **next-step line** (task G.1) names one step from the order's status, its open work and the person's rights: advance, job card, job, challan, invoice, installation, balance. Who has no right to it reads *Waiting for* the roles that do.
+- **Start making** (task G.2): one tap on a Confirmed order with the advance in makes one job card from all its product lines (title = customer · order number) and starts it, in one save. Needs Job cards Create and Production board Edit. An order that has a card starts that one or gets it back, never a second; if the advance is short no card is made. *Make in parts* opens the job card form. Undo leaves the card Open.
 - After production starts only the promised date and Installation required can change, until Closed or Cancelled; unticking is refused once an installation exists (task G.1).
 - An order has one draft invoice at a time: *Make invoice* opens the draft there is (task G.1).
 - Status moves automatically from the linked records: first job card started → In production; all job cards packed → Ready; challan dispatched → Dispatched; installation signed → Installed; fully invoiced and paid → Closed.

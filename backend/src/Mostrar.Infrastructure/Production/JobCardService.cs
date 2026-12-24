@@ -146,6 +146,34 @@ internal sealed class JobCardService(
         await using var tx = await MoneyLock.BeginAsync(db, db.SalesOrders.Where(o => o.Id == request.OrderId).Select(o => o.CustomerId), cancellationToken).ConfigureAwait(false);
         var order = await db.SalesOrders.WithinScope(me, Permissions.Orders).SingleOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That order was not found.");
+        if (request.Start)
+        {
+            if (!me.Can(Permissions.ProductionBoard, PermissionActions.Edit))
+            {
+                throw new ForbiddenException("You may make a job card, but not start the work.");
+            }
+
+            // Every card of the order counts here, also one this person may not see: there is never a second.
+            var existing = await db.JobCards.Where(j => j.SalesOrderId == order.Id).OrderBy(j => j.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+            if (existing is not null)
+            {
+                if (!await OnBoard(me).AnyAsync(j => j.Id == existing.Id, cancellationToken).ConfigureAwait(false))
+                {
+                    throw new ForbiddenException("This order already has a job card, and it is not one of yours.");
+                }
+
+                EnsureCanMove(order);
+                if (existing.Status == JobCardStatus.Open)
+                {
+                    await StepAsync(order, existing, checkAdvance: true, Start, cancellationToken).ConfigureAwait(false);
+                    await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                    await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                return await MovedDtoAsync(me, existing, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
         if (!CanMake.Contains(order.Status))
         {
             throw new BusinessRuleException($"A job card cannot be made: the order is {order.Status}.");
@@ -163,8 +191,16 @@ internal sealed class JobCardService(
         activity.Add(JobCard.RecordKey, card.Id, ActivityKind.Note, $"Made on order {order.Number}.");
         activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Job card {card.Number} made: {card.Title}.");
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        if (request.Start)
+        {
+            await StepAsync(order, card, checkAdvance: true, Start, cancellationToken).ConfigureAwait(false); // refused: the card is not made either
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return await GetAsync(card.Id, cancellationToken).ConfigureAwait(false);
+        return request.Start
+            ? await MovedDtoAsync(me, card, cancellationToken).ConfigureAwait(false)
+            : await GetAsync(card.Id, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<JobCardDto> UpdateAsync(long id, SaveJobCardRequest request, CancellationToken cancellationToken)
@@ -271,11 +307,13 @@ internal sealed class JobCardService(
     }
 
     public Task<JobCardDto> StartAsync(long id, JobCardMoveRequest request, CancellationToken cancellationToken) =>
-        MoveAsync(id, request, checkAdvance: true, (card, stages, now) =>
-        {
-            card.Start(stages, now);
-            return $"Production started: {stages[0].Name}.";
-        }, cancellationToken);
+        MoveAsync(id, request, checkAdvance: true, Start, cancellationToken);
+
+    private static string Start(JobCard card, List<JobCardStage> stages, DateTime now)
+    {
+        card.Start(stages, now);
+        return $"Production started: {stages[0].Name}.";
+    }
 
     public Task<JobCardDto> FinishStageAsync(long id, JobCardMoveRequest request, CancellationToken cancellationToken) =>
         MoveAsync(id, request, checkAdvance: false, (card, stages, now) =>
@@ -329,7 +367,6 @@ internal sealed class JobCardService(
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The one place a job moves: checks the order, applies the step, writes Activity and lets the order follow its jobs.</summary>
     private async Task<JobCardDto> MoveAsync(long id, JobCardMoveRequest request, bool checkAdvance, Func<JobCard, List<JobCardStage>, DateTime, string> step, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -344,6 +381,14 @@ internal sealed class JobCardService(
         }
 
         var order = await db.SalesOrders.FirstAsync(o => o.Id == card.SalesOrderId, cancellationToken).ConfigureAwait(false);
+        await StepAsync(order, card, checkAdvance, step, cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return await MovedDtoAsync(me, card, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void EnsureCanMove(SalesOrder order)
+    {
         if (order.Status == SalesOrderStatus.OnHold)
         {
             throw new BusinessRuleException($"Order {order.Number} is on hold. Resume the order first.");
@@ -353,7 +398,15 @@ internal sealed class JobCardService(
         {
             throw new BusinessRuleException($"Jobs of order {order.Number} can no longer move (it is {order.Status}).");
         }
+    }
 
+    /// <summary>
+    /// The one place a job moves: checks the order, applies the step, writes Activity and lets the order follow its jobs. The caller
+    /// holds the <see cref="MoneyLock"/>, saves and commits.
+    /// </summary>
+    private async Task StepAsync(SalesOrder order, JobCard card, bool checkAdvance, Func<JobCard, List<JobCardStage>, DateTime, string> step, CancellationToken cancellationToken)
+    {
+        EnsureCanMove(order);
         if (checkAdvance)
         {
             var received = await OrderMoney.ReceivedAsync(db, order.Id, cancellationToken).ConfigureAwait(false);
@@ -364,18 +417,19 @@ internal sealed class JobCardService(
             }
         }
 
-        var stages = await db.JobCardStages.Where(s => s.JobCardId == id).OrderBy(s => s.SortOrder).ThenBy(s => s.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var stages = await db.JobCardStages.Where(s => s.JobCardId == card.Id).OrderBy(s => s.SortOrder).ThenBy(s => s.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var text = DomainRules.Apply(() => step(card, stages, clock.UtcNow));
         activity.Add(JobCard.RecordKey, card.Id, ActivityKind.StatusChange, text);
         var why = card.Status == JobCardStatus.Open ? $"start of job card {card.Number} undone"
             : order.Status == SalesOrderStatus.Ready ? $"job card {card.Number} moved back" : $"job card {card.Number} started";
         await OrderProgress.FollowAsync(db, activity, order.Id, why, cancellationToken).ConfigureAwait(false);
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
 
-        // Someone may move jobs on the board without seeing the job cards themselves: they get back only what the board shows.
+    /// <summary>Someone may move jobs on the board without seeing the job cards themselves: they get back only what the board shows.</summary>
+    private async Task<JobCardDto> MovedDtoAsync(EffectivePermissions me, JobCard card, CancellationToken cancellationToken)
+    {
         var dto = await ToDtoAsync(me, card, cancellationToken).ConfigureAwait(false);
-        return me.Can(Permissions.JobCards, PermissionActions.View) && await Visible(me).AnyAsync(j => j.Id == id, cancellationToken).ConfigureAwait(false)
+        return me.Can(Permissions.JobCards, PermissionActions.View) && await Visible(me).AnyAsync(j => j.Id == card.Id, cancellationToken).ConfigureAwait(false)
             ? dto
             : dto with { Showroom = null, Notes = null, AssignedTo = null, CreatedBy = null, Components = [], Stages = [.. dto.Stages.Select(s => s with { Note = null })] };
     }

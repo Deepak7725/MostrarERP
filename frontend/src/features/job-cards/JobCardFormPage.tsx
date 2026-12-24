@@ -37,7 +37,7 @@ export function JobCardFormPage() {
     enabled: orderId !== null && cardId === null,
   })
 
-  if (orderId === null) return <State title="Choose an order first" description="Open an order and choose Make job card." />
+  if (orderId === null) return <State title="Choose an order first" description="Open an order and choose Make in parts." />
   if (cardFailed || orderFailed) return <State kind="error" title="Could not open this job card" description="It may not exist, or you may not have access to it." />
   if (!order || (cardId !== null && !card) || (cardId === null && !defaults)) return <PageSkeleton />
   if (card && !card.canEdit) return <State title="This job card can no longer be changed" description="Only an Open card can be edited." />

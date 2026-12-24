@@ -2084,7 +2084,7 @@ The lines and totals are copied from the quotation and do not change afterwards.
 ![An order](images/orders-3-page.jpg)
 
 - **The line under the order number always says what happens next.** It is one of three:
-  - **Next:** what you can do now, with the dark button for it: **Receive payment** while the advance is due, **Make job card**, **Open job** (or **Open the board** when several jobs are open), **New challan** or **Open challan**, **Make invoice**, **Plan installation**, **Open installation**, then **Receive payment** for the balance. **Resume** on an order that is on hold.
+  - **Next:** what you can do now, with the dark button for it: **Receive payment** while the advance is due, **Start making** (chapter 21), **Open job** (or **Open the board** when several jobs are open), **New challan** or **Open challan**, **Make invoice**, **Plan installation**, **Open installation**, then **Receive payment** for the balance. **Resume** on an order that is on hold.
   - **Waiting for** somebody else, for example *Waiting for Accounts: receive the advance of ₹50,000.00*. You have nothing to do. The name is the role that may do it (Settings → Roles & permissions).
   - **All done.** The order is closed or cancelled. **Back to orders** takes you to the list.
 
@@ -2174,9 +2174,25 @@ When you have actually paid the money back, open the order's **Receipts** tab (o
 
 A job card is the workshop's copy of one piece of an order, for example "Counter 1, main showcase". It lists every part to make with its size, quantity, material and finish, and it prints on A4 **without prices**. One order can have several job cards (one per counter, for instance).
 
-### Make a job card
+### Start making: one tap
 
-1. Open the **order** and choose **Make job card**. (The button shows for people with the Create right on **Job cards**, and only while the order is **Confirmed** or **In production**. An order that is on hold, cancelled or closed takes no new card.)
+When the advance is in, the order's main button is **Start making**. One tap makes **one job card for the whole order** and starts its first stage. You stay on the order, which turns **In production**; its main button is now **Open job**.
+
+![Start making on a confirmed order](images/orders-8-start.jpg)
+
+- The card is named after the customer and the order number, for example *Lotus Jewellers · SO/0007*, and lists every product on the order (charges such as transport are left out). Its target date is worked out as described below. A long description is split: its first line is the component's name, the rest goes into its note. What does not fit there ends in **…**; read it on the order.
+- **Tapped by mistake?** Tap **Undo** in the message. The order is Confirmed again, and the job card stays, not started. Then you can change the card (**Open job** → **Edit**) or tap **Start making** again: the same card starts.
+- **There is never a second card.** Tap again if the internet dropped: you get the card that was already made.
+- **The advance is missing:** nothing is made. The line says to receive the advance, and the button is **Receive payment**.
+- The button needs the Create right on **Job cards** and the Edit right on the **Production board**. An order with no products, or with more than 100, goes through the form below.
+
+![After the tap, with Undo in the message](images/orders-9-started.jpg)
+
+### Make in parts (a big shop)
+
+Use this when a shop is made in pieces, one job card per counter for example, so each piece moves on the board by itself.
+
+1. Open the **order** and choose **Make in parts** (**Make job card** once the order has a card). (The button shows for people with the Create right on **Job cards**, and only while the order is **Confirmed** or **In production**. An order that is on hold, cancelled or closed takes no new card.)
 2. Type a **title**. The **target date** is filled in for you: the order's promised delivery date minus the days of the last production stage (packing). Change it if you like.
 3. A new card starts with **one component for every product on the order** (charges such as transport are left out): name, size (from the product's size, in the unit chosen in **Show sizes in**), pieces, finish and colour, with the product's size name as the note. Change or delete rows, and add the parts. Each component has a name, **size** with its unit (typed the way the workshop writes it: `86.4 × 40.4 × 1 cm`, `24 cm high`, `13.4 × 6 × 4/2 cm`; sizes copied from the order already end in their unit, for example `45 × 45 × 15 mm`), **pieces**, **material** (`MDF 18 mm`) and **finish** with colour (`Navy velvet`). Each row can also have a short note.
 4. **Copy order lines** adds the order's products again (useful after you deleted rows).

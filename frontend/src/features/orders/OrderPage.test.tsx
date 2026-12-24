@@ -3,11 +3,15 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ApiError } from '../../shared/api/http'
 import { ToastProvider } from '../../shared/ui'
 import { OrderPage } from './OrderPage'
 import type { Order, OrderProgress } from './ordersApi'
 
 const api = vi.hoisted(() => ({ getOrder: vi.fn(), updateOrder: vi.fn() }))
+const jobs = vi.hoisted(() => ({ createJobCard: vi.fn(), moveJob: vi.fn(), getJobCardDefaults: async () => ({ targetDate: '2027-01-18' }) }))
+vi.mock('../job-cards/jobCardsApi', async (real) => ({ ...(await real<typeof import('../job-cards/jobCardsApi')>()), ...jobs }))
+Element.prototype.hasPointerCapture ??= () => false // jsdom has none; a tap on a message's button asks for it
 const refused = vi.hoisted(() => new Set<string>())
 vi.mock('./ordersApi', async (real) => ({ ...(await real<typeof import('./ordersApi')>()), ...api, getOrderOptions: async () => ({
   statuses: [], people: [{ id: 2, name: 'Meena' }], canAssign: true,
@@ -41,6 +45,8 @@ beforeEach(() => {
   localStorage.clear()
   sessionStorage.clear()
   api.updateOrder.mockReset().mockResolvedValue(order())
+  jobs.createJobCard.mockReset().mockResolvedValue({ id: 4, number: 'JC/0004', version: 3, stages: [{ name: 'Making', status: 'InProgress' }] })
+  jobs.moveJob.mockReset().mockResolvedValue({})
 })
 
 describe('one order (task F.47)', () => {
@@ -62,6 +68,32 @@ describe('one order (task F.47)', () => {
     expect(screen.getByRole('button', { name: 'Make invoice' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name }))
     expect(at()).toBe(path)
+  })
+
+  describe('Start making (task G.2)', () => {
+    const line = { description: 'Counter set', quantity: 2, unit: 'Nos', rate: 50, taxable: 100, gstPercent: 18, finish: null, colour: null, variantLabel: null, lengthMm: null, widthMm: null, heightMm: null }
+    const confirmed = () => order({ status: 'Confirmed', lines: [line], progress: { ...progress, jobs: 0 } } as unknown as Partial<Order>)
+
+    it('two taps send one card with the whole order; Undo is offered', async () => {
+      const { user } = open(confirmed())
+      expect(await screen.findByRole('button', { name: 'Make in parts' })).toBeInTheDocument()
+      await user.dblClick(screen.getByRole('button', { name: 'Start making' }))
+      await user.click(await screen.findByRole('button', { name: 'Undo' }))
+      expect(jobs.createJobCard).toHaveBeenCalledTimes(1)
+      expect(jobs.createJobCard).toHaveBeenCalledWith(7, expect.objectContaining({ title: 'Sri Lakshmi · SO/0007', targetDate: '2027-01-18', components: [expect.objectContaining({ name: 'Counter set', quantity: 2 })] }), true)
+      expect(jobs.moveJob).toHaveBeenCalledWith(4, 'undo-move', { version: 3 })
+    })
+
+    it('the advance went missing meanwhile: the reason is said and Receive payment takes over', async () => {
+      const { user } = open(confirmed())
+      const button = await screen.findByRole('button', { name: 'Start making' })
+      jobs.createJobCard.mockRejectedValue(new ApiError(422, { detail: 'Production cannot start: the advance received is ₹0.00.' }))
+      api.getOrder.mockResolvedValue({ ...confirmed(), advanceRequired: 50 })
+      await user.click(button)
+      expect((await screen.findAllByText(/Production cannot start/)).length).toBeGreaterThan(0)
+      expect(await screen.findByRole('button', { name: 'Receive payment' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Start making' })).toBeNull()
+    })
   })
 
   it('without the right it says who it waits for, with no button of its own', async () => {

@@ -279,6 +279,66 @@ public class JobCardsTests(DatabasesFixture databases)
         Assert.Equal("InProduction", (await OrderGetAsync(owner, order.Id)).Status);
     }
 
+    /// <summary>Task G.2: "Start making" makes one card and starts it, in one save. Two taps, a lost answer or an undo never make a second.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Start_making_makes_and_starts_one_card(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider, advancePercent: 50m);
+        await using (var db = await databases.CreateContextAsync(provider, new TestUser(s.Company.Owner.Id, s.Company.CompanyId)))
+        {
+            var role = await db.Roles.SingleAsync(r => r.Name == Role.Salesperson);
+            (await db.RolePermissions.SingleAsync(p => p.RoleId == role.Id && p.ScreenKey == Application.Permissions.JobCards))
+                .Change(PermissionActions.View | PermissionActions.Create, DataScope.All);
+            (await db.RolePermissions.SingleAsync(p => p.RoleId == role.Id && p.ScreenKey == Application.Permissions.Orders))
+                .Change(PermissionActions.View, DataScope.All);
+            await db.SaveChangesAsync();
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        using var accounts = await SignInAsync(api, s.Company.Accounts);
+        var order = await OrderAsync(owner, s, (await CustomerAsync(owner, "One Tap Jewellers")).Id);
+        CreateJobCardRequest Body(bool start = true) => new(order.Id, $"One Tap Jewellers · {order.Number}", Today.AddDays(10), null, [new("Counter set", null, 1, null, null, null)], start);
+        Task<HttpResponseMessage> Tap(HttpClient client) => client.PostAsJsonAsync(Uri("/api/job-cards"), Body());
+        async Task<IReadOnlyList<JobCardListItemDto>> Cards() => (await owner.GetFromJsonAsync<PagedResult<JobCardListItemDto>>(Uri($"/api/job-cards?orderId={order.Id}&sort=number")))!.Items;
+
+        // The advance is missing: refused with the reason, and no card is left behind. Nor for someone who may not start work.
+        using (var refused = await Tap(owner))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+            Assert.Contains("advance received", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        await SendAsync<ReceiptDto>(owner, HttpMethod.Post, "/api/receipts", new CreateReceiptRequest(order.Id, Today, s.Cash, null, null, order.AdvanceRequired));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Tap(accounts)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Tap(sales)).StatusCode);
+        Assert.Empty(await Cards());
+
+        // Two taps at once, then one more after a lost answer: one card, started, and the order is in production.
+        var answers = await Task.WhenAll(Tap(owner), Tap(owner));
+        Assert.All(answers, a => Assert.Equal(HttpStatusCode.OK, a.StatusCode));
+        var card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, "/api/job-cards", Body());
+        Assert.Equal((Assert.Single(await Cards()).Id, "InProduction", "InProgress"), (card.Id, card.Status, card.Stages[0].Status));
+        Assert.Equal("Counter set", Assert.Single(card.Components).Name);
+        Assert.Equal("InProduction", (await OrderGetAsync(owner, order.Id)).Status);
+
+        // Undo, then Start making again: the same card.
+        var undone = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{card.Id}/undo-move", new JobCardMoveRequest(card.Version, null, null));
+        Assert.Equal(("Open", "Confirmed"), (undone.Status, (await OrderGetAsync(owner, order.Id)).Status));
+        var again = await SendAsync<JobCardDto>(owner, HttpMethod.Post, "/api/job-cards", Body());
+        Assert.Equal((card.Id, "InProduction"), (again.Id, again.Status));
+        Assert.Single(await Cards());
+
+        // A big shop is still made in parts: without the flag a second card is made, not started.
+        Assert.Equal("Open", (await SendAsync<JobCardDto>(owner, HttpMethod.Post, "/api/job-cards", Body(start: false))).Status);
+        Assert.Equal(2, (await Cards()).Count);
+
+        // On hold: nothing starts, and the reason is said.
+        await SendAsync<SalesOrderDto>(owner, HttpMethod.Post, $"/api/orders/{order.Id}/hold", new SalesOrderActionRequest(null, (await OrderGetAsync(owner, order.Id)).Version));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Tap(owner)).StatusCode);
+    }
+
     /// <summary>Task F.46: the advance counts every payment for the order, also one received on its invoice, but never a credit note.</summary>
     [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
     public async Task The_advance_counts_money_received_on_the_invoice_but_not_credit_notes(DatabaseProvider provider)

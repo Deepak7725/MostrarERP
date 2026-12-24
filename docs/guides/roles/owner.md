@@ -12,6 +12,7 @@ You run the company in the app. The **Owner** role has every right, sees every r
 |---|---|---|---|
 | Morning | Look at the dashboard: follow-ups, quotes waiting for approval, late orders, late jobs, money due, low stock | Dashboard | — |
 | Morning | Approve discounts and purchase orders waiting for you | Dashboard → Quotes waiting for approval, or the WhatsApp link from the salesperson | Process 4, 7 |
+| When an advance is in | Open the order and tap **Start making**: the job card is made and started | Orders | Process 6 |
 | During the day | Move job cards on the production board, from your phone in the workshop | Production board | Process 6 |
 | When material arrives | Receive goods, post to stock | Purchase orders → Receive goods | Process 7 |
 | When an order is ready | Challan, dispatch, delivery, installation | Order → Dispatch | Process 8 |
