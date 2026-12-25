@@ -4,8 +4,8 @@ import { Link, useParams } from 'react-router'
 import { Ban } from 'lucide-react'
 import { SCREENS, usePermission } from '../auth/permissions'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, KeyValueList, NextStep, Notice, PageHeader, State,
-  Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, KeyValueList, LineCell, LinesTable, NextStep, Notice, RecordHeader, State, Tabs,
+  TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
@@ -13,7 +13,8 @@ import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { cancelSupplierPayment, getSupplierPayment, PAYMENT_STATUS_BADGE, paymentKey, refreshPayables } from './payablesApi'
 import { supplierPaymentNext } from './payablesNext'
 import { ReasonDialog } from './PayablesDialogs'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 
 /** One supplier payment (/supplier-payments/:id): the bills it paid, Cancel (Owner), Activity and Files. */
 export function SupplierPaymentPage() {
@@ -24,32 +25,29 @@ export function SupplierPaymentPage() {
   const canSeeBills = usePermission(SCREENS.supplierBills, 'view')
   const canSeePayables = usePermission(SCREENS.payables, 'view')
   const [cancelling, setCancelling] = useState(false)
-  const { data: p, isLoadingError: isError } = useQuery({ queryKey: paymentKey(id), queryFn: ({ signal }) => getSupplierPayment(id, signal) })
+  const { data: p, isLoadingError: isError, error } = useQuery({ queryKey: paymentKey(id), queryFn: ({ signal }) => getSupplierPayment(id, signal) })
 
-  if (isError) return <State kind="error" title="Could not open this payment" description="It may not exist, or you may not have access to it." />
+  if (isError) return <RecordError title="Could not open this payment" error={error} />
   if (!p || !canSee) return <PageSkeleton />
 
   const rows: KeyValue[] = [
     { label: 'Supplier', value: <Link className={styles.link} to={`/suppliers/${p.supplierId}`}>{p.supplier}</Link> },
-    { label: 'Date', value: formatDate(p.paymentDate) },
-    { label: 'Paid by', value: p.mode },
     { label: 'Bank account', value: p.bankAccount ?? '—' },
     { label: 'Reference', value: p.reference ?? '—' },
-    { label: 'Amount', value: <strong>{formatINR(p.amount)}</strong> },
   ]
 
   return (
     <>
       <Breadcrumbs items={[{ label: 'Supplier payments', to: '/supplier-payments' }, { label: p.number }]} />
-      <PageHeader
-        sticky
-        title={
-          <span className={styles.titleRow}>
-            <span className={styles.docNo}>{p.number}</span>
-            <Badge variant={PAYMENT_STATUS_BADGE[p.status]}>{p.status}</Badge>
-          </span>
-        }
-        description={p.supplier}
+      <RecordHeader
+        title={p.supplier}
+        number={p.number}
+        badge={<Badge variant={PAYMENT_STATUS_BADGE[p.status]}>{p.status}</Badge>}
+        facts={[
+          { label: 'Amount', value: formatINR(p.amount) },
+          { label: 'Date', value: formatDate(p.paymentDate) },
+          { label: 'Paid by', value: p.mode },
+        ]}
         actions={p.canCancel && <Button variant="ghost" icon={<Ban />} onClick={() => setCancelling(true)}>Cancel payment</Button>}
       />
       <NextStep
@@ -60,7 +58,7 @@ export function SupplierPaymentPage() {
         }
       />
       <div className={styles.stack}>
-        {p.status === 'Cancelled' && p.cancelReason && <Notice tone="warn">Cancelled: {p.cancelReason}</Notice>}
+        {p.status === 'Cancelled' && p.cancelReason && <Notice tone="bad">Cancelled: {p.cancelReason}</Notice>}
         <DetailLayout
           main={
             <Card>
@@ -75,26 +73,15 @@ export function SupplierPaymentPage() {
                     {p.bills.length === 0 ? (
                       <State title="No bill is paid by this payment" description="A cancelled payment no longer pays any bill." />
                     ) : (
-                      <div className={styles.tableWrap}>
-                        <table className={styles.lines}>
-                          <thead>
-                            <tr>
-                              <th>Bill</th>
-                              <th>Bill date</th>
-                              <th className={styles.num}>Paid</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {p.bills.map((b) => (
-                              <tr key={b.billId}>
-                                <td className={styles.wide}><Link className={styles.link} to={`/supplier-bills/${b.billId}`}>{b.billNo}</Link></td>
-                                <td><span className={styles.cellLabel}>Bill date</span>{formatDate(b.billDate)}</td>
-                                <td className={styles.num}><span className={styles.cellLabel}>Paid</span>{formatINR(b.amount)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                      <LinesTable caption="Bills paid" columns={['Bill', 'Bill date', { header: 'Paid', num: true }]}>
+                        {p.bills.map((b) => (
+                          <tr key={b.billId}>
+                            <LineCell wide><Link className={styles.link} to={`/supplier-bills/${b.billId}`}>{b.billNo}</Link></LineCell>
+                            <LineCell label="Bill date">{formatDate(b.billDate)}</LineCell>
+                            <LineCell num total label="Paid">{formatINR(b.amount)}</LineCell>
+                          </tr>
+                        ))}
+                      </LinesTable>
                     )}
                   </TabsContent>
                   <TabsContent value="activity"><RecordActivity type="supplier-payment" id={p.id} /></TabsContent>

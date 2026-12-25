@@ -90,7 +90,7 @@ export function EasyShopDialog({ values, drawWalls, unitTypes, library, propType
   }
 
   return (
-    <Dialog open roomy stickyFooter onOpenChange={(open) => !open && onClose()} title="Make my shop" onSubmit={() => onUse(shop)}
+    <Dialog open roomy onOpenChange={(open) => !open && onClose()} title="Make my shop" onSubmit={() => onUse(shop)}
       footer={
         <>
           <p className={styles.status} role="status">{[count(all.length, 'unit'), count(pieces, 'prop')].join(' · ')}</p>

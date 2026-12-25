@@ -15,7 +15,7 @@ export function supplierBillNext(
     case 'Paid':
       return { state: { kind: 'done', text: 'This bill is paid.' }, main: null }
     case 'Cancelled':
-      return { state: { kind: 'done', text: 'This bill was cancelled.' }, main: null }
+      return { state: { kind: 'stopped', text: 'This bill was cancelled.' }, main: null }
   }
 }
 
@@ -23,6 +23,6 @@ export function supplierBillNext(
 export function supplierPaymentNext(p: Pick<SupplierPayment, 'status' | 'amount' | 'supplier'>): NextStepState {
   switch (p.status) {
     case 'Paid': return { kind: 'done', text: `${formatINR(p.amount)} is paid to ${p.supplier}.` }
-    case 'Cancelled': return { kind: 'done', text: 'This payment was cancelled. Its bills owe the money again.' }
+    case 'Cancelled': return { kind: 'stopped', text: 'This payment was cancelled. Its bills owe the money again.' }
   }
 }

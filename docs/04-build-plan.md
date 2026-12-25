@@ -281,7 +281,7 @@ Goal: after the 3D design, each person sees **one next step** instead of a chain
 
 No migration and no new library expected.
 
-**Live changes after G.7, all at once (owner, 24 Dec 2026: "do the live changes at last, after all G tasks, for me"):**
+**Live changes after G.7 (now together with Phase 7), all at once (owner, 24 Dec 2026: "do the live changes at last, after all G tasks, for me"):**
 1. The owner commits; build both Plesk packages with `publish.ps1 -Update`. Upload the API first, then the screens; **System → Info** must say *All files right*.
 2. On the live site, Settings → Workflow → Production stages: *Material issue* becomes **Making** 8.5 days; *Finishing* stays 2; *QC* 1.5 with QC check ticked; switch off Cutting / CNC / laser, Assembly, Wrapping and Packing (user manual ch. 3, *Workflow*).
 3. Render once.
@@ -291,6 +291,31 @@ Claude does these in the browser. The owner signs in to the live site and to Ple
 **Looked at and left out:** a separate *Today* list (dashboard tiles, the board and G.1 cover it; look again after a month of use); job cards or invoices made by themselves (they are left behind when an order changes, a known complaint about other products); customers approving by link (a forwarded link could approve); invoices raised without a person; one *bill and send* box; a "simple mode" setting (two flows to teach and test); a new service on top of the others (would open up the money code hardened in F.45–F.48).
 
 **For the accountant, when they can be asked (research, not advice; no task waits for this):** (1) must the tax invoice be raised before or when the goods leave, also when we install later? CGST s.31 reads that way, and our challan has no prices or HSN, so it does not replace an invoice. (2) Is *Installation* taxed with the goods or by itself, and may it be billed before it is done? (3) One order in several loads: one full invoice first, or one per load? (4) From which value is an e-way bill needed inside Tamil Nadu (₹1 lakh?) and outside (₹50,000)? The app has no e-way bill box or reminder. (5) Is our receipt enough as the GST receipt voucher for an advance? It shows no goods, tax rate or place of supply. (6) Until when may an invoice be cancelled instead of credited?
+
+---
+
+## Phase 7: Safe money, clear deliveries, premium screens (approved by the owner 25 Dec 2026, before go-live)
+Six agents (product designer, workflow, front end, back end, speed, accessibility) reviewed the whole app on their own; the best ideas were chosen. No rewrite and no new library. All recommended answers approved; the owner asked for every task to be built without waiting.
+
+**Owner's answers (25 Dec 2026):** (1) record pages lead with the customer's name, large. (2) *Needs attention* comes first on the dashboard. (3) On phones *Columns* and *Export* sit inside *Filters*. (4) Cancelled or lost work says *Stopped*, not a green *All done*. (5) Call and WhatsApp buttons on the customer's 3D link. (6) Only the Owner may use *Close with what was sent*.
+
+| ✓ | ID | Task | Needs | Size | Done when |
+|---|---|---|---|---|---|
+| [x] | H.1 | **Safe saves.** `MoneyLock.BeginForSupplierAsync` before the checks when a supplier bill is saved or changed and when a goods receipt is posted; an Id tie-breaker in `ApplySort`; a finished invoice or credit note number is at most 16 characters (GST). | – | S | Two saves at once give one bill and never more goods than ordered; pages never repeat or miss a row; both databases |
+| [x] | H.2 | **See what was sent.** The challan (page and PDF) lists items and quantities from the job cards; the draft invoice shows *sent* beside each line where it is known; *Not yet invoiced* includes orders sent in part; a *Waiting for advance* tile with count and ₹. | H.1 | M | A part-sent order is found, billed and proved from the screens; both databases |
+| [x] | H.3 | **Money follows the customer.** *Use credit* on an order (as its advance); *Credit paid back* (date, mode, reference) that can never be spent again; *Close with what was sent* (Owner, with a reason): the order stops at the quantities sent, spare advance becomes customer credit. | H.2 | L | Cancel, revise and re-order never asks for money twice; a part-sent order can reach Closed; both databases |
+| [x] | H.4 | **Bill again.** A credit note asks *Bill these goods again?*; yes frees those quantities for a new invoice. **[Confirm] with the accountant before it is used on a real invoice.** | H.3 | M | A paid wrong invoice is credited, billed again, and paid with the credit; both databases |
+| [x] | H.5 | **Clean and consistent.** Shared page styles out of `Quotations.module.css`; one `LinesTable`; one look for money; no Marcellus digits; badge font; danger buttons for cancel and delete; *Stopped* line; dark status colours apart; cut-off controls; readable status names while loading; record errors with *Try again*; focus ring, focus back after a box, page titles. | – | M | `/ui` and typical pages compared before and after, light and dark, 375 and 1440 px |
+| [x] | H.6 | **Faster.** Pages open without the first-visit wait; the shell shows while starting; site photos made smaller before upload; 3D models checked, not downloaded again; the dashboard chart without Recharts; search waits for a pause in typing; no double requests. | H.5 | M | First opening of Orders measured before and after; unsaved typing never lost |
+| [x] | H.7 | **Premium lists.** One labelled date range filter; toolbar in line with the table; flat, two-line rows on phones; Columns and Export inside Filters there. | H.5 | M | Every list at 375 and 1440 px, light and dark |
+| [x] | H.8 | **Premium record pages.** One shared `RecordHeader`: name large; number, status, total and date beside it. | H.5 | M | Every record page uses it |
+| [x] | H.9 | **Dashboard.** Needs attention first, one card per area, zeros quiet. | H.2, H.6 | M | On a phone the first screen says what to do |
+| [x] | H.10 | **Customer's 3D link.** Company logo, large view, clear *Present*, call and WhatsApp. | H.5 | M | Opened signed out, on a phone and a desktop; no private data in the public answer |
+
+**After go-live:** reports landing page and charts, chasing Sent quotations of existing customers, splitting a job card, small product photos, 3D move buttons nearer for keyboard users, ₹1 on credit notes in parts (accountant), the reset-against-refresh race of a session.
+**Looked at and left out:** editing order lines, Tailwind, one configurable page template, a job queue, read models, offline mode, memoised quotation rows.
+**For the accountant:** (1) paid wrong invoice: credit note, then a new invoice? (2) may the last part credit note absorb ₹1? (3) may old customer dues stay in Tally until paid (there is no import for them)? (4) money given back goes to Tally as Payment vouchers: right ledger, and which bank for *Mark refunded* (the app does not store it)? (5) GST on an advance that moves to another order, is paid back, or stays after *Close with what was sent*? (6) a customer pays more than they owe: give it back, or take it as an advance?
+**At the live update (G and H together):** make a backup of the live database first (two migrations, `JobCardOrderLine` and `MoneyFollowsCustomer`, run when the API starts); then check that `READ_COMMITTED_SNAPSHOT` is on for the live SQL Server database (EF turns it on only for databases it creates).
 
 ---
 

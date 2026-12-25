@@ -4,7 +4,7 @@ import { downloadFile } from '../../shared/api/http'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { todayIst } from '../crm/leadsApi'
 import { saveProblem } from '../settings/saveProblem'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 import { LABELS, monthStart, savedLedgers, STORE, tallyUrl, type Ledgers } from './tally'
 
 /** Export for Tally (task 4.5): vouchers for invoices, receipts and credit notes of a date range, as a Tally XML file. */
@@ -45,7 +45,7 @@ export function TallyExportDialog({ onClose }: { onClose: () => void }) {
       wide
       onOpenChange={(open) => !open && onClose()}
       title="Export for Tally"
-      description="Sales vouchers for raised invoices, Receipt vouchers for receipts and Credit Note vouchers for credit notes."
+      description="Sales vouchers for raised invoices, Receipt vouchers for receipts, Credit Note vouchers for credit notes and Payment vouchers for money given back."
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
@@ -57,7 +57,7 @@ export function TallyExportDialog({ onClose }: { onClose: () => void }) {
         {errors.form && <Notice tone="bad">{errors.form}</Notice>}
         <Notice tone="info">
           Importing the same dates twice makes the vouchers twice in Tally. Import each period once. Ledger names must match your Tally.
-          Refunds are never in the file, and anything cancelled after an export stays in Tally: tell your accountant.
+          Anything cancelled after an export stays in Tally: tell your accountant.
         </Notice>
         {missing && <Notice tone="warn">{`${missing[0].toUpperCase()}${missing.slice(1)} are not in this file: you do not have access to them.`}</Notice>}
         <div className={styles.formGrid}>

@@ -13,6 +13,9 @@ import {
   CardBody,
   CardHeader,
   DataTable,
+  DateRange,
+  LineCell,
+  LinesTable,
   Dialog,
   DialogClose,
   Drawer,
@@ -140,17 +143,18 @@ export function UiKitPage() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
+  const [dates, setDates] = useState({ from: '', to: '' })
   const [tableState, setTableState] = useState<'rows' | 'loading' | 'empty'>('rows')
   const [loadingButton, setLoadingButton] = useState(false)
 
   const columns = useMemo<Column<QuoteRow>[]>(
     () => [
       { id: 'no', header: 'Quotation', value: (r) => r.no, mono: true, primary: true, sortable: true },
-      { id: 'customer', header: 'Customer', value: (r) => r.customer, sortable: true, cell: (r) => <a href="#ui-Table">{r.customer}</a> },
-      { id: 'city', header: 'City', value: (r) => r.city },
+      { id: 'customer', header: 'Customer', phone: 'plain', value: (r) => r.customer, sortable: true, cell: (r) => <a href="#ui-Table">{r.customer}</a> },
+      { id: 'city', header: 'City', phone: 'plain', value: (r) => r.city },
       { id: 'date', header: 'Date', value: (r) => r.date, sortable: true, cell: (r) => formatDate(r.date) },
       { id: 'status', header: 'Status', value: (r) => r.status, cell: (r) => <Badge variant={r.badge}>{r.status}</Badge> },
-      { id: 'total', header: 'Total', value: (r) => r.total, align: 'end', sortable: true, cell: (r) => formatINR(r.total, { whole: true }) },
+      { id: 'total', header: 'Total', phone: 'amount', value: (r) => r.total, sortable: true, money: (r) => r.total },
     ],
     [],
   )
@@ -312,35 +316,44 @@ export function UiKitPage() {
 
       <Section title="Table">
         <Card>
-          <Toolbar
-            actions={
-              <>
-                <Button icon={<Download />}>Export</Button>
-                <Button variant="primary" icon={<Plus />}>
-                  New quotation
-                </Button>
-              </>
-            }
-          >
-            <SearchInput label="Search quotations" placeholder="Search customer" value={search} onChange={setSearch} />
-            <Field label="Show" hideLabel>
-              <Select value={tableState} onChange={(e) => setTableState(e.target.value as typeof tableState)}>
-                <option value="rows">Show rows</option>
-                <option value="loading">Show loading</option>
-                <option value="empty">Show empty</option>
-              </Select>
-            </Field>
-          </Toolbar>
-          <DataTable
-            caption="Quotations"
-            columns={columns}
-            data={rows}
-            getRowId={(r) => r.no}
-            loading={tableState === 'loading'}
-            empty={<State title="No quotations yet" description="Create your first quotation from a lead or a site design." />}
-          />
-          <Pagination page={page} pageSize={pageSize} total={214} onPageChange={setPage} onPageSizeChange={setPageSize} />
+          <CardBody>
+            <Toolbar
+              filtersOn={dates.from || dates.to ? 1 : 0}
+              tools={<Button size="sm" icon={<Download />}>Export</Button>}
+              actions={<Button variant="primary" icon={<Plus />}>New quotation</Button>}
+            >
+              <SearchInput label="Search quotations" placeholder="Search customer" value={search} onChange={setSearch} />
+              <Field label="Show" hideLabel>
+                <Select value={tableState} onChange={(e) => setTableState(e.target.value as typeof tableState)}>
+                  <option value="rows">Show rows</option>
+                  <option value="loading">Show loading</option>
+                  <option value="empty">Show empty</option>
+                </Select>
+              </Field>
+              <DateRange label="Quotation date" from={dates.from} to={dates.to} onChange={setDates} />
+            </Toolbar>
+            <DataTable
+              caption="Quotations"
+              columns={columns}
+              data={rows}
+              getRowId={(r) => r.no}
+              loading={tableState === 'loading'}
+              empty={<State title="No quotations yet" description="Create your first quotation from a lead or a site design." />}
+            />
+            <Pagination page={page} pageSize={pageSize} total={214} onPageChange={setPage} onPageSizeChange={setPageSize} />
+          </CardBody>
         </Card>
+      </Section>
+
+      <Section title="Lines table">
+        <LinesTable caption="Order lines" columns={['Item', 'GST', { header: 'Qty', num: true }, { header: 'Amount', num: true }]}>
+          <tr>
+            <LineCell wide><Input aria-label="Item" defaultValue="Ring tray, navy velvet" /></LineCell>
+            <LineCell label="GST"><Select aria-label="GST" defaultValue="18"><option value="18">18%</option><option value="5">5%</option></Select></LineCell>
+            <LineCell num label="Qty">40</LineCell>
+            <LineCell num label="Amount">{formatINR(18000)}</LineCell>
+          </tr>
+        </LinesTable>
       </Section>
 
       <Section title="Tab links">
@@ -469,6 +482,7 @@ export function UiKitPage() {
           <NextStep state={{ kind: 'next', text: 'receive the advance of ₹50,000.00' }} action={<Button variant="primary">Receive payment</Button>} />
           <NextStep state={{ kind: 'waiting', who: 'Accounts', text: 'receive the advance of ₹50,000.00' }} />
           <NextStep state={{ kind: 'done', text: 'The order is sent, billed and paid.' }} action={<Button>Back to orders</Button>} />
+          <NextStep state={{ kind: 'stopped', text: 'This order was cancelled.' }} action={<Button>Back to orders</Button>} />
         </div>
       </Section>
 

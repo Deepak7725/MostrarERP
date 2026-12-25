@@ -1,10 +1,11 @@
 import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
+import { statusName } from '../../shared/lib/statusName'
 import type { Paged } from '../settings/settingsApi'
 
 // API types for Job cards (task 2.3). Same shapes as Application/Production/JobCardContracts.cs.
 
-export type JobCardStatus = 'Open' | 'InProduction' | 'QC' | 'Packed' | 'Done' | 'OnHold' | 'Rework'
+export type JobCardStatus = 'Open' | 'InProduction' | 'QC' | 'Packed' | 'Done' | 'OnHold' | 'Rework' | 'Cancelled'
 
 export interface JobCardListItem {
   id: number
@@ -24,6 +25,8 @@ export interface JobCardComponent {
   material: string | null
   finish: string | null
   notes: string | null
+  /** The order line these pieces are; null for a typed part. Lets the challan and the invoice say what was sent (task H.2). */
+  orderLineId: number | null
 }
 
 export interface JobCard {
@@ -164,7 +167,8 @@ export const JOB_CARD_BADGE: Record<JobCardStatus, BadgeVariant> = {
   Done: 'ok',
   OnHold: 'warn',
   Rework: 'bad',
+  Cancelled: 'bad',
 }
 
 /** The name Settings → Workflow gives a status (the key while the options load). */
-export const jobCardStatusName = (options: JobCardOptions | undefined, key: string): string => options?.statuses.find((s) => s.key === key)?.name ?? key
+export const jobCardStatusName = (options: JobCardOptions | undefined, key: string): string => statusName(options?.statuses, key)

@@ -24,9 +24,11 @@ public sealed record DashboardQuotesDto(int WaitingApproval, IReadOnlyList<Dashb
 /// <summary>
 /// Orders screen: <see cref="Late"/> and <see cref="DueThisWeek"/> are the Orders list's "late" and "week" filters;
 /// <see cref="ByStatus"/> counts the orders that are still going (Confirmed to Installed, and On hold).
-/// <see cref="NotInvoiced"/> (also needs the Invoices screen): Ready, Dispatched or Installed orders with quantity still to bill.
+/// <see cref="NotInvoiced"/> (also needs the Invoices screen): the list's "ToBill" filter: Ready, Dispatched or
+/// Installed orders with quantity still to bill, and orders sent in part with something sent not yet billed (task H.2).
+/// <see cref="WaitingAdvance"/> counts the list's "WaitingAdvance" filter, <see cref="AdvanceDue"/> is the ₹ of those advances still to come.
 /// </summary>
-public sealed record DashboardOrdersDto(int InProduction, int Late, int DueThisWeek, IReadOnlyList<DashboardSliceDto> ByStatus, int? NotInvoiced);
+public sealed record DashboardOrdersDto(int InProduction, int Late, int DueThisWeek, IReadOnlyList<DashboardSliceDto> ByStatus, int? NotInvoiced, int WaitingAdvance, decimal AdvanceDue);
 
 /// <summary>Production board: jobs per column and the late ones, as on the board.</summary>
 public sealed record DashboardProductionDto(int Jobs, int Late, IReadOnlyList<DashboardSliceDto> Columns);

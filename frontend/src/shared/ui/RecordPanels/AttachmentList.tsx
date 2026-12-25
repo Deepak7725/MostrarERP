@@ -67,7 +67,8 @@ export function AttachmentList({
         errors.push(`${file.name}: only photos (JPG, PNG, WebP) and PDF files can be attached.`)
         continue
       }
-      if (file.size > maxSizeMb * 1024 * 1024) {
+      // A photo is made smaller on its way (recordsApi), so only the server can say it is still too big.
+      if (ext === '.pdf' && file.size > maxSizeMb * 1024 * 1024) {
         errors.push(`${file.name} is ${formatFileSize(file.size)}. The largest allowed is ${maxSizeMb} MB.`)
         continue
       }

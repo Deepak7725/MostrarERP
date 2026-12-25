@@ -682,7 +682,7 @@ internal sealed class ShopDesignService(
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         return d?.PlanPictureKey is null
             ? throw new NotFoundException("This design has no plan picture.")
-            : new DesignFileContent(d.PlanPictureType!, $"plan-{id}{AttachmentTypes.ExtensionFor(d.PlanPictureType!)}", files.OpenRead(d.PlanPictureKey));
+            : new DesignFileContent(d.PlanPictureType!, $"plan-{id}{AttachmentTypes.ExtensionFor(d.PlanPictureType!)}", files.OpenRead(d.PlanPictureKey), d.PlanPictureKey);
     }
 
     private async Task<ShopDesign> FindAsync(EffectivePermissions me, long id, int? version, CancellationToken cancellationToken, bool forRevision = false)

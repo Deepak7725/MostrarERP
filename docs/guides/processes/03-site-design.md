@@ -101,6 +101,10 @@ Turn to the best view and tap **Take snapshot**. The picture is saved in the des
 
 **More**, then **Mark shown to customer**, records the date the customer saw it.
 
+**The customer's own link.** When you send the quotation (Process 4), the message carries a link that opens the shop in 3D on the customer's phone. No sign-in, no prices. They can turn it, tap **Walk** or **Present**, open the **Design sheet (PDF)**, and reach you with **Call us** or **WhatsApp**. It works until the quotation's **Valid till** day.
+
+![The customer's 3D page on a phone](../images/site-designs-23-shared-3d.jpg)
+
 ## 6. Make the quotation
 
 Click **Make quotation** (on a phone it is under **More**). The app makes a Draft quotation with one line per unit and prop, with the prices from the catalogue, one line per kind of **base** at its price (Design library → Base types, or the price typed on the base), one line per kind of **tray** at its price (pads included), and the extra charges from the Design library. Continue with Process 4 (Quotation and approval).

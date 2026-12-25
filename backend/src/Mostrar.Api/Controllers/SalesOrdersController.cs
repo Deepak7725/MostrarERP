@@ -82,6 +82,36 @@ public sealed class SalesOrdersController(ISalesOrderService orders) : Controlle
     public Task<SalesOrderDto> Cancel(long id, SalesOrderActionRequest request, [FromServices] IValidator<SalesOrderActionRequest> validator, CancellationToken cancellationToken) =>
         Act(request, validator, () => orders.CancelAsync(id, request, cancellationToken), cancellationToken);
 
+    /// <summary>Task H.3: customer credit as the order's advance (the Create right on Receipts, like receiving money).</summary>
+    [HttpPost("{id:long}/use-credit")]
+    [HasPermission(Permissions.Receipts, PermissionActions.Create)]
+    public async Task<SalesOrderDto> UseCredit(long id, OrderCreditRequest request, [FromServices] IValidator<OrderCreditRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await orders.UseCreditAsync(id, request, cancellationToken);
+    }
+
+    [HttpPost("{id:long}/take-off-credit")]
+    [HasPermission(Permissions.Receipts, PermissionActions.Create)]
+    public async Task<SalesOrderDto> TakeOffCredit(long id, OrderVersionRequest request, [FromServices] IValidator<OrderVersionRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await orders.TakeOffCreditAsync(id, request, cancellationToken);
+    }
+
+    /// <summary>Task H.3: what to ask before closing with what was sent. The service allows only full access (the Owner).</summary>
+    [HttpGet("{id:long}/close-short")]
+    [HasPermission(Permissions.Orders, PermissionActions.Edit)]
+    public Task<CloseShortOptionsDto> CloseShortOptions(long id, CancellationToken cancellationToken) => orders.CloseShortOptionsAsync(id, cancellationToken);
+
+    [HttpPost("{id:long}/close-short")]
+    [HasPermission(Permissions.Orders, PermissionActions.Edit)]
+    public async Task<SalesOrderDto> CloseShort(long id, CloseShortRequest request, [FromServices] IValidator<CloseShortRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await orders.CloseShortAsync(id, request, cancellationToken);
+    }
+
     private static async Task<SalesOrderDto> Act(SalesOrderActionRequest request, IValidator<SalesOrderActionRequest> validator, Func<Task<SalesOrderDto>> action, CancellationToken cancellationToken)
     {
         await validator.ValidateOrThrowAsync(request, cancellationToken);

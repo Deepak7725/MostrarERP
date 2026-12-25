@@ -5,7 +5,7 @@ import { Button, Dialog, Field, Input, Notice, Skeleton, Textarea } from '../../
 import { emailLink, looksLikeEmail, whatsAppLink } from '../quotations/quotationsApi'
 import { saveProblem } from '../settings/saveProblem'
 import { actOnPurchaseOrder, getPurchaseOrderShare, type PurchaseOrder, type PurchaseOrderShare } from './purchaseApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 
 const FORM_ID = 'purchase-order-send'
 

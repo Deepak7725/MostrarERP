@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { fitWithin, formField, percentSchema, priceRange, productSchema, sizeText, toInput, toValues, type ProductValues } from './productSchema'
+import { fitWithin } from '../../shared/lib/shrinkPhoto'
+import { formField, percentSchema, priceRange, productSchema, sizeText, toInput, toValues, type ProductValues } from './productSchema'
 import type { Product } from './productsApi'
 
 const valid = (): ProductValues => ({

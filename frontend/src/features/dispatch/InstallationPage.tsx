@@ -3,15 +3,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { CircleCheck, Pencil, Trash2 } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, KeyValueList, NextStep, PageHeader, State, useToast,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, KeyValueList, NextStep, RecordHeader, useToast,
   type KeyValue,
 } from '../../shared/ui'
 import { formatDate } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
 import { OrderNextStep } from '../orders/OrderNextStep'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
-import { saveProblem } from '../settings/saveProblem'
-import styles from '../quotations/Quotations.module.css'
+import { ConfirmDelete } from '../settings/ConfirmDelete'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 import { InstallationDialog } from './DispatchPanel'
 import { FittedDialog } from './FittedDialog'
 import {
@@ -28,28 +29,11 @@ export function InstallationPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [dialog, setDialog] = useState<'edit' | 'fitted' | 'delete' | null>(null)
-  const [busy, setBusy] = useState(false)
-  const { data: i, isLoadingError: isError } = useQuery({ queryKey: installationKey(id), queryFn: ({ signal }) => getInstallation(id, signal) })
+  const { data: i, isLoadingError: isError, error } = useQuery({ queryKey: installationKey(id), queryFn: ({ signal }) => getInstallation(id, signal) })
   const { data: statuses } = useQuery({ queryKey: [...INSTALLATIONS_KEY, 'statuses'], queryFn: ({ signal }) => getInstallationStatuses(signal) })
 
-  if (isError) return <State kind="error" title="Could not open this installation" description="It may not exist, or you may not have access to it." />
+  if (isError) return <RecordError title="Could not open this installation" error={error} />
   if (!i) return <PageSkeleton />
-
-  const remove = async () => {
-    setBusy(true)
-    try {
-      await deleteInstallation(i.id)
-      await queryClient.invalidateQueries({ queryKey: INSTALLATIONS_KEY })
-      queryClient.removeQueries({ queryKey: installationKey(i.id) })
-      toast({ tone: 'success', title: 'Installation deleted' })
-      void navigate(`/orders/${i.orderId}`)
-    } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'installation').message })
-      setDialog(null)
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const mobile = i.siteContact?.match(/\d{10}/)?.[0]
   const rows: KeyValue[] = [
@@ -60,24 +44,21 @@ export function InstallationPage() {
     ...(i.siteContact
       ? [{ label: 'Meet', value: mobile ? <a className={styles.link} href={`tel:+91${mobile}`}>{i.siteContact}</a> : i.siteContact }]
       : []),
-    { label: 'Planned', value: formatDate(i.plannedDate) },
-    { label: 'Fitted by', value: i.doneBy ?? '—' },
-    ...(i.doneOn ? [{ label: 'Fitted on', value: formatDate(i.doneOn) }] : []),
     ...(i.signOffName ? [{ label: 'Signed by', value: i.signOffName }] : []),
   ]
 
   return (
     <>
       <Breadcrumbs items={[{ label: 'Dispatch', to: '/dispatch?tab=installations' }, { label: `Installation · ${i.orderNumber}` }]} />
-      <PageHeader
-        sticky
-        title={
-          <span className={styles.titleRow}>
-            <span>Installation</span>
-            <Badge variant={INSTALLATION_BADGE[i.status]}>{statusName(statuses, i.status)}</Badge>
-          </span>
-        }
-        description={`${i.customerName} · ${i.orderNumber}`}
+      <RecordHeader
+        title={i.customerName}
+        number={`Installation · ${i.orderNumber}`}
+        badge={<Badge variant={INSTALLATION_BADGE[i.status]}>{statusName(statuses, i.status)}</Badge>}
+        facts={[
+          { label: 'Planned', value: formatDate(i.plannedDate) },
+          i.doneOn !== null && { label: 'Fitted on', value: formatDate(i.doneOn) },
+          i.doneBy !== null && { label: 'Fitted by', value: i.doneBy },
+        ]}
         actions={
           <>
             {i.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => setDialog('edit')}>Change</Button>}
@@ -85,7 +66,7 @@ export function InstallationPage() {
           </>
         }
       />
-      {i.status === 'Done' ? <OrderNextStep orderId={i.orderId} done={`Fitted, and signed by ${i.signOffName}.`} /> : (
+      {i.status === 'Done' ? <OrderNextStep orderId={i.orderId} done={{ kind: 'done', text: `Fitted, and signed by ${i.signOffName}.` }} /> : (
       <NextStep
         state={i.canMarkDone ? { kind: 'next', text: 'fit it at the shop, then add a photo and who signed' }
           : { kind: 'waiting', who: i.waitingFor ?? 'the Owner', text: 'fit it at the shop' }}
@@ -134,19 +115,19 @@ export function InstallationPage() {
       {dialog === 'edit' && <InstallationDialog orderId={i.orderId} installation={i} onClose={() => setDialog(null)} />}
       {dialog === 'fitted' && <FittedDialog orderId={i.orderId} installationId={i.id} onClose={() => setDialog(null)} />}
       {dialog === 'delete' && (
-        <Dialog
-          open
-          onOpenChange={(open) => !open && setDialog(null)}
+        <ConfirmDelete
           title="Delete this installation?"
-          footer={
-            <>
-              <Button variant="ghost" onClick={() => setDialog(null)}>Keep it</Button>
-              <Button variant="primary" loading={busy} onClick={() => void remove()}>Delete installation</Button>
-            </>
-          }
-        >
-          <p>The planned visit for {i.orderNumber} is removed. You can plan it again from the order.</p>
-        </Dialog>
+          description={`The planned visit for ${i.orderNumber} is removed. You can plan it again from the order.`}
+          action="Delete installation"
+          onClose={() => setDialog(null)}
+          onConfirm={async () => {
+            await deleteInstallation(i.id)
+            await queryClient.invalidateQueries({ queryKey: INSTALLATIONS_KEY })
+            queryClient.removeQueries({ queryKey: installationKey(i.id) })
+            toast({ tone: 'success', title: 'Installation deleted' })
+            void navigate(`/orders/${i.orderId}`)
+          }}
+        />
       )}
     </>
   )

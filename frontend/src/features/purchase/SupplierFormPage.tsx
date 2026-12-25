@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
 import {
-  Breadcrumbs, Card, CardBody, CardHeader, Checkbox, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
+  Breadcrumbs, Card, CardBody, CardHeader, Checkbox, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, Textarea, useToast,
 } from '../../shared/ui'
 import { INDIAN_STATES } from '../../shared/lib/india'
 import { useFormBase } from '../../shared/hooks/useFormBase'
@@ -13,19 +13,20 @@ import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { saveProblem } from '../settings/saveProblem'
 import { createSupplier, getSupplier, supplierKey, SUPPLIERS_KEY, updateSupplier, type Supplier } from './purchaseApi'
 import { supplierSchema, toInput, toValues, type SupplierValues } from './supplierSchema'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 
 /** Add a supplier (/suppliers/new) or edit one (/suppliers/:id/edit). */
 export function SupplierFormPage() {
   const { id } = useParams()
   const supplierId = id ? Number(id) : null
-  const { data: latest, isLoadingError: isError } = useQuery({
+  const { data: latest, isLoadingError: isError, error } = useQuery({
     queryKey: supplierKey(supplierId ?? 0),
     queryFn: ({ signal }) => getSupplier(supplierId!, signal),
     enabled: supplierId !== null,
   })
   const supplier = useFormBase(latest, supplierId)
-  if (isError) return <State kind="error" title="Could not load this supplier" description="It may not exist, or you may not have access to it." />
+  if (isError) return <RecordError title="Could not load this supplier" error={error} />
   if (supplierId !== null && !supplier) return <PageSkeleton />
   return <SupplierForm key={supplier?.version ?? 'new'} supplier={supplier ?? null} />
 }
@@ -120,7 +121,8 @@ function SupplierForm({ supplier }: { supplier: Supplier | null }) {
           </Card>
         </div>
         <SaveBar
-          dirty={dirty || !supplier}
+          dirty={dirty}
+          canSave={dirty || !supplier}
           saving={form.formState.isSubmitting}
           saveLabel={supplier ? 'Save' : 'Add supplier'}
           onCancel={() => void navigate(supplier ? `/suppliers/${supplier.id}` : '/suppliers')}

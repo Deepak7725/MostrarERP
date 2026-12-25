@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Dialog } from 'radix-ui'
 import { Pause, Play, X } from 'lucide-react'
+import { useReturnFocus } from '../../../shared/hooks/useReturnFocus'
 import { Button, Spinner } from '../../../shared/ui'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import type { Library, SceneShop } from './look'
@@ -21,6 +22,7 @@ export function PresentView({ title, shop, library, unitTypes, eyeHeightMm, onCl
   onClose: () => void
 }) {
   const box = useRef<HTMLDivElement>(null)
+  const giveFocusBack = useReturnFocus(true)
   // Someone who asked their device for less movement starts standing still.
   const [playing, setPlaying] = useState(() => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 
@@ -42,7 +44,7 @@ export function PresentView({ title, shop, library, unitTypes, eyeHeightMm, onCl
       <Dialog.Portal>
         {/* Stops the page behind from scrolling. */}
         <Dialog.Overlay />
-        <Dialog.Content ref={box} className={styles.present} aria-describedby={undefined}>
+        <Dialog.Content ref={box} className={styles.present} aria-describedby={undefined} onCloseAutoFocus={giveFocusBack}>
           <Suspense fallback={<div className={styles.loading}><Spinner /> Loading the shop…</div>}>
             <ShopScene shop={shop} library={library} unitTypes={unitTypes} mode="walk" eyeHeightMm={eyeHeightMm} touring={playing} onTakeOver={() => setPlaying(false)} />
           </Suspense>

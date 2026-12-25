@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { onSessionEnded } from '../../shared/api/http'
 import { hasUnsavedWork, letUnsavedWorkGo } from '../../shared/lib/unsavedWork'
 import { Button, State, useToast } from '../../shared/ui'
+import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { SESSION_KEY, type SessionUser } from './authApi'
 import { SignInAgain } from './SignInAgain'
 import { useSessionQuery } from './useSession'
@@ -56,7 +57,7 @@ export function AuthGate() {
       />
     )
   }
-  if (user === undefined) return null // first check, usually a few milliseconds
+  if (user === undefined) return <PageSkeleton full />
   if (user === null) {
     const next = location.pathname === '/' ? '' : `?next=${encodeURIComponent(location.pathname + location.search)}`
     return <Navigate to={`/login${next}`} replace />

@@ -4,7 +4,7 @@
 |---|---|
 | Who this is for | Mostrar's staff: Owner, Salesperson, Accounts |
 | Version | Grows with every build task. Each finished task adds its screens here. |
-| Last updated | 24 Dec 2026 (task G.3) |
+| Last updated | 25 Dec 2026 (tasks H.1 to H.10) |
 
 > **What works today:** every module in this manual, chapters 1 to 34. For the move from the Excel sheets (sign-off checklist, training sheets per role, switch-over day) see the [Go-live pack](04-go-live.md).
 
@@ -157,8 +157,8 @@ Everyone who signs in has a user here. By default only the Owner sees this secti
 
 ![Users](images/users-1-list.jpg)
 
-- The list shows each person's name and email, mobile, roles, default branch, last sign-in and status. Search by name, email or mobile, or pick a **role** or **branch** to narrow the list. Switched-off users are hidden until you tick **Show switched-off users**.
-- Click a column heading (Name, Mobile, Last sign-in, Status) to sort; **Columns** hides columns you don't need; **Export** saves the list to Excel. See chapter 7, *Lists*.
+- The list shows each person's name with email and mobile, role and branch, last sign-in and status. Search by name, email or mobile, or pick a **role** or **branch** to narrow the list. Switched-off users are hidden until you tick **Show switched-off users**.
+- Click a column heading (Name, Last sign-in, Status) to sort; **Columns** hides columns you don't need; **Export** saves the list to Excel. See chapter 7, *Lists*.
 - A yellow **Locked** badge means the person typed a wrong password 5 times. **Reset password** lifts the lock at once.
 
 **Add a user:** click **Add user**.
@@ -171,12 +171,12 @@ Everyone who signs in has a user here. By default only the Owner sees this secti
 4. Choose the **Default branch**. If there are other branches, tick the ones the person **also works in**: "Branch" records then include those branches too.
 5. Click **Save**.
 
-**Edit a user:** click the name (or **Edit**). Changes apply at the person's next click.
+**Edit a user:** click the name (or **…** at the end of the row, then **Edit**). Changes apply at the person's next click.
 
 - **Switch someone off** (untick **Active**) when they leave. They are signed out on every device at once and cannot sign in again. Users are **never deleted**, so their history stays; tick **Active** again to bring them back.
 - You cannot switch yourself off, and the **last active Owner** cannot be switched off or lose the Owner role. Make someone else an Owner first.
 
-**Reset password:** click **Reset password** on the person's row and type a new temporary password. The person is signed out everywhere, any lock is lifted, and they choose their own password at the next sign-in. You cannot reset your own password here; use **Change password** in your account menu.
+**Reset password:** click **…** at the end of the person's row, then **Reset password**, and type a new temporary password. The person is signed out everywhere, any lock is lifted, and they choose their own password at the next sign-in. You cannot reset your own password here; use **Change password** in your account menu.
 
 **Rules that keep the business safe**
 - Only an **Owner** can give or take away the Owner role, change an Owner's details or reset an Owner's password.
@@ -230,11 +230,12 @@ Every document gets its number from here: leads, customers (the customer code), 
   - Two documents cannot have the same format.
   - **Next number**: where counting continues. Use it once when you start, to carry on from your old numbers (for example 88 if your last invoice was INV/0087). Only the **Owner** can change it, and never to a number already used. The line under the box shows the next number as it will look.
   - If you change the format after documents were numbered, they keep their old numbers. New documents use the new format.
+  - **Invoice** and **credit note** numbers may be at most **16 characters**: that is the GST rule. A longer format is refused.
 - **Separate number for each branch**: tick it when each branch should count on its own. The format must then contain `{BR}`. Each branch gets its own next number, and counting carries on after the highest number used so far, so no number repeats. Save first, then open the document again to set each branch's next number.
 
 ![Quotations numbered per branch](images/settings-7-numbering-branches.jpg)
 
-On a phone, each document shows as a card:
+On a phone, each document is a short row:
 
 ![Numbering on a phone](images/settings-8-numbering-phone.jpg)
 
@@ -279,7 +280,7 @@ The choices shown in drop-downs across the app: units, product categories, model
 - **Order**: the up and down arrows move an item one place. Drop-downs show the items in this order. The arrows are hidden while you search.
 - The bin icon deletes an item that is not used anywhere yet. Once leads, quotations and so on use an item, it has no bin: switch it off instead.
 
-On a phone, each item shows as a card with its arrows and bin:
+On a phone, each item is a short row with its arrows and bin:
 
 ![Lists on a phone](images/lists-2-phone.jpg)
 
@@ -378,7 +379,7 @@ Who is told when something needs attention. By default only the Owner sees this 
 - The alerts for **follow-ups, expiring quotations and designs waiting** work now and appear in the **bell** (see "The bell" in chapter 4). Late jobs, delivery at risk, low stock and overdue payments work too.
 - Alerts show in the app only; no email or WhatsApp copy is sent.
 
-On a phone, each alert shows as a card:
+On a phone, each alert is a short row:
 
 ![Alerts on a phone](images/notifications-3-phone.jpg)
 
@@ -397,7 +398,7 @@ Who changed what, and when. Every add, edit and delete in your company is kept h
 
 ![Settings → Audit log](images/settings-10-audit.jpg)
 
-- **Filters:** search inside the old and new values, the person, the module, the kind of record, the action (Added, Edited, Deleted), a record number and a from/to date. **Clear filters** resets them.
+- **Filters:** search inside the old and new values, the person, the module, the kind of record, the action (Added, Edited, Deleted), a record number and the dates. **Clear filters** resets them.
 - Click the **date** of a row to see each field's old and new value. **All changes to this record** shows that one record's history.
 - **Export** gives an Excel file of all rows that match the filters (needs the Export tick on the Audit log row).
 - **Support team** means a change made by our support team (for example switching a module on or off). **System** means a change made by setup.
@@ -499,7 +500,7 @@ The app works on a phone. Tap **☰** (top left) to open the menu, then tap a pa
 |---|---|
 | ![Phone menu](images/app-phone-menu.jpg) | ![Phone page](images/app-phone-page.jpg) |
 
-**Tables become cards on a phone:** each row is shown as a card, with every value labelled.
+**Lists on a phone:** each record is a short row of two or three lines. Tap anywhere on the row to open it.
 
 **Made for fingers:** on a phone or tablet the buttons and boxes are larger than on a computer with a mouse, and the page does not zoom in when you tap a box.
 
@@ -514,7 +515,11 @@ Every module works the same way.
 ![A list with search, filters, export and paging](images/app-table.jpg)
 
 - **Search box:** type part of a name; capital letters don't matter ("lakshmi" finds "Lakshmi Jewellers").
-- **Filters** sit beside the search. On a phone they are folded away: tap **Filters** to open them under the search. **Clear filters** appears when something is filtered and resets the search and filters.
+- **Filters** sit beside the search. On a phone they are folded away with **Columns** and **Export**: tap **Filters** to open them under the search. The number on the button says how many filters are on. **Clear filters** appears when something is filtered and resets the search and filters.
+- **Dates:** tap the dates button and pick **This month**, **Last month**, **Last 3 months** or **All dates**. For other dates, fill in **From** and **To** in the same box.
+
+![The dates button, open](images/app-dates-filter.jpg)
+
 - **Column headers with arrows:** click to sort; click again to reverse. The whole list is sorted, not just the page you see.
 - **Columns:** tick or untick the columns you want to see. The name column always stays.
 
@@ -527,7 +532,7 @@ Every module works the same way.
 
 ![Scrolling a long list: the search, the headings and the page bar stay in view](images/app-sticky-list.jpg)
 - **Status badges:** grey = draft or new, navy = sent or in progress, amber = waiting or due soon, green = done or paid, red = late, overdue or cancelled, gold = featured.
-- **On a phone** each row becomes a card. Sorting follows the last sort chosen on a bigger screen.
+- **On a phone** each record is a short row: the name, the amount and the status first. Tap anywhere on it. Sorting follows the last sort chosen on a bigger screen.
 
 ![A list on a phone: the filters are behind one button](images/app-list-phone-filters.jpg)
 
@@ -535,12 +540,14 @@ Every module works the same way.
 
 ![A record page](images/app-detail-page.jpg)
 
-- **At the top:** the path back (for example *Sales › Quotations › QT/0012*), the number and status, and the actions (Edit, PDF, Send on WhatsApp…).
-- **The number, status and main buttons stay at the top** while you scroll down the page, so **Edit**, **PDF** or **Move** are always one click away.
+- **At the top:** the path back (for example *Sales › Quotations › QT/0012*), then **who it is about, in large letters** (the customer, supplier, material or product). Under the name: the number, the status and up to three facts you ask for most, for example *Total*, *Balance* and *Promised* on an order.
+- **A very long name** stops after two lines. **Full name** opens the rest, **Shorter name** closes it.
+- **The browser tab** says the number too, so you find the right tab when several are open.
+- **The name, number, status and facts stay at the top** while you scroll down. On a computer the buttons (**Edit**, **PDF**…) stay there too. On a phone the buttons are one row under the heading that scrolls away with the page; push the row sideways when there are many.
 - **The page remembers your tab:** each kind of record (order, quotation, invoice…) opens on the tab you used last on that computer or phone. Job cards still open on *Components* while they are Open and on *Stages* after that.
 
-![Scrolled down a customer: the number, status and Edit stay at the top](images/app-sticky-detail.jpg)
-- **Progress dots** show where the job is: Quotation → Order → Production → Dispatch → Invoice → Paid. Done steps are gold. On a phone the row slides by itself so the current step is in view.
+![Scrolled down a customer: the name, number and facts stay at the top](images/app-sticky-detail.jpg)
+- **Progress dots** show where the job is. On an order: Confirmed → In production → Ready → Dispatched → Installed → Closed. Done steps are gold. On a phone the row slides by itself so the current step is in view.
 - **The line under the heading always says what happens next** (see *What next?* below), with the page's one dark button. Things you need rarely are under **More**.
 - **Left:** tabs with the record's details, its **Activity** and its **Attachments**. **Right:** a summary card. On a tablet held upright and on a phone the tabs (or the drawing) come first and the summary is below them.
 - **Activity:** choose **Note** or **Call**, type what happened and click **Add note** / **Add call**. Status changes and files added or removed appear by themselves. Newest is at the top; **Show more** loads older lines. A saved note **cannot be changed or deleted**: to correct one, add a new note.
@@ -548,11 +555,12 @@ Every module works the same way.
 
 **What next? The line on every record page**
 
-Under the number of every record there is one line. You never have to remember the next step. It is one of three:
+Under the heading of every record there is one line. You never have to remember the next step. It is one of four:
 
 - **Next:** what you can do now, with the dark button for it.
 - **Waiting for** somebody else, for example *Waiting for Accounts*. You have nothing to do here. The name is the role that may do it (Settings → Roles & permissions).
 - **All done.** Nothing is left on this record. A button takes you on, for example to its order.
+- **Stopped.** (grey, without a tick) This record goes no further: the order was cancelled, the lead was lost, the customer said no, or it was switched off. The words say which, and what you can still do.
 
 ![Next, on a customer whose payment is overdue](images/next-1-customer.jpg)
 
@@ -560,18 +568,20 @@ Under the number of every record there is one line. You never have to remember t
 
 ![All done here, and what the order needs](images/next-3-done.jpg)
 
+![A cancelled order says Stopped](images/next-5-stopped.jpg)
+
 | Page | What the line leads you through |
 |---|---|
 | **Lead** | New shop design → Open design or New quotation → Follow-up done. Won opens the customer |
-| **Customer** | **Receive payment** when money is overdue (for people who may receive it), else **New shop design** |
+| **Customer** | Money is overdue: use the free credit first, if there is any, then **Receive payment** (for people who may receive it). Else **New shop design** |
 | **Shop design** | **Edit design** until something from us stands in it → **Make quotation** → then it follows the quotation |
 | **Quotation** | Send → Customer said yes → Open the order (chapter 16) |
-| **Order** | Every step from the advance to the last payment (chapter 19) |
+| **Order** | Every step from the advance to the last payment, with **Use credit** before **Receive payment** when the customer has free credit (chapter 19) |
 | **Job card** | Start → each stage → QC check. Packed: what the order needs next |
 | **Challan** | **Dispatch**, then what the order needs next |
 | **Installation** | **Fitted**, then what the order needs next |
-| **Invoice** | **Raise invoice** → **Receive payment** → what the order needs next |
-| **Credit note** | All done, with **Back to the invoice** |
+| **Invoice** | **Raise invoice** → **Use credit** if the customer has free credit → **Receive payment** → what the order needs next |
+| **Credit note** | All done, with **Back to the invoice**. When the goods must be billed again: **Make invoice** |
 | **Purchase order** | Approve (or Send for approval) → Send on WhatsApp → Receive goods |
 | **Goods receipt** | **Post to stock** → **Make supplier bill** |
 | **Supplier bill** | **Pay supplier** until it is paid |
@@ -579,6 +589,15 @@ Under the number of every record there is one line. You never have to remember t
 | **Material** | **Order this** when stock is low. If it is on a purchase order already, the line names that order, so nobody orders it twice |
 
 Products, suppliers, settings and reports have no such line: nothing is ever waiting there.
+
+**The page did not open?** Two messages are possible:
+
+- *The server did not answer as it should.* Check your internet, then tap **Try again**. Nothing is lost.
+- *It may have been deleted, or you may not have access to it.* Go back to the list, or ask the Owner.
+
+The dashboard and the lists have **Try again** as well.
+
+![A page that could not be opened, with Try again](images/app-try-again.jpg)
 
 **An empty list** tells you how its first record is made, with the button for it. If you may not make it, it says who does.
 
@@ -588,7 +607,7 @@ Products, suppliers, settings and reports have no such line: nothing is ever wai
 
 ![Attachments](images/app-attachments.jpg)
 
-- Drop photos or PDFs on the box, or click **Choose files**. Only **JPG, PNG, WebP and PDF**, up to the size set in Settings → Workflow (10 MB at the start).
+- Drop photos or PDFs on the box, or click **Choose files**. Only **JPG, PNG, WebP and PDF**, up to the size set in Settings → Workflow (10 MB at the start). Photos from your phone are made smaller before they are sent, so they go up quickly.
 - Click a file name to open it in a new tab; the arrow button downloads it.
 - The bin button removes a file. It shows for the person who added the file and for anyone who can edit the record. Removed files are hidden, never erased, and the audit log keeps a record.
 - On the server each file is kept in a folder named after its record (for example the product code, the site design number and revision, or the order number), under the name it was uploaded with. Our support team can find it there by hand if ever needed.
@@ -655,7 +674,7 @@ Every add, edit and delete, with who did it, when, and the old and new values. K
 
 ![Audit log](images/system-1-audit.jpg)
 
-- **Filters:** search inside the old and new values, the person, the module (Company & branches, Users & roles, Numbering, Tax & lists, Workflow & templates, Feature switches), the kind of record, the action (Added, Edited, Deleted), a record number, and a from/to date (India time). **Clear filters** resets them. A company picker appears only when there is more than one company.
+- **Filters:** search inside the old and new values, the person, the module (Company & branches, Users & roles, Numbering, Tax & lists, Workflow & templates, Feature switches), the kind of record, the action (Added, Edited, Deleted), a record number, and the dates (India time). **Clear filters** resets them. A company picker appears only when there is more than one company.
 - **Sort:** click the **When**, **Record** or **Action** heading (newest first at the start). 25 rows per page; the server does the paging.
 - **Columns** and **Export** work as in every list: the Excel file holds all rows that match the filters.
 - **Changed** lists the fields an edit touched. "System" means a change made by setup, before anyone signed in.
@@ -710,7 +729,7 @@ A **Salesperson** sees only their own leads. The **Owner** (and anyone whose rol
 - Search by showroom, contact, mobile number or lead number. Pick a **source** to see, for example, only the Instagram enquiries. The Owner can also pick a **salesperson**.
 - A **Next follow-up** date in red has passed: that lead is overdue for a call or visit.
 - Sort, choose columns and export to Excel as in every list (chapter 7, *Lists*). Export is for the Owner by default.
-- On a phone each lead becomes a card:
+- On a phone each lead is a short row:
 
 ![Leads on a phone](images/leads-6-phone.jpg)
 
@@ -750,11 +769,11 @@ Check it is not the same enquiry (click the name to open that lead, if it is you
 
 ![A lead](images/leads-4-lead-page.jpg)
 
-- At the top: the lead number, its **status**, and the steps **New → Contacted → Requirement taken → Quoted → Won**.
+- At the top: the lead's name, with its number, **status**, **Contact**, **Follow-up** date (with *Overdue* when it has passed) and **Assigned to** under it. Below that, the steps **New → Contacted → Requirement taken → Quoted → Won**.
 - **Summary** on the right: contact, mobile (tap it on a phone to call), email, place, source, who it is assigned to, the next follow-up and who added it. **Notes** sit below.
 - **Activity**: log a **call**, **visit**, **WhatsApp** message or **note** after every conversation. Status changes are added here by themselves. Lines can't be changed once saved; add a new one to correct a mistake.
 - **Attachments**: add photos of the shop or a PDF (chapter 7, *Record pages*).
-- **The line under the number says the next step** (chapter 7, *What next?*), with its dark button: **New shop design** on a new or contacted lead, **Open design** (or **New quotation** when there is no design) once the requirement is taken, and **Follow-up done** once it is quoted, while you wait for the answer. **Convert to customer** is under **More**.
+- **The line under the heading says the next step** (chapter 7, *What next?*), with its dark button: **New shop design** on a new or contacted lead, **Open design** (or **New quotation** when there is no design) once the requirement is taken, and **Follow-up done** once it is quoted, while you wait for the answer. **Convert to customer** is under **More**. A lost lead says **Stopped**: use **Change status** if they ask again.
 - **Follow-up done** (chapter 13) logs what happened and sets the next date in one step. **WhatsApp** opens a chat with the contact.
 - **More** holds the rest: **Edit** changes the details and **Change status** changes the status by hand.
 - **Convert to customer** (chapter 14) turns a lead that is going ahead into a customer, or links it to one you already have. The lead becomes **Won** and shows the customer's code and name in its Summary.
@@ -821,7 +840,7 @@ A **Salesperson** sees only their own customers. The **Owner** (and anyone whose
 - The list shows the **active** customers, by name. Tick **Show switched-off** to see the ones you no longer deal with.
 - Search by name, customer code, GSTIN, city or the main contact's name or mobile number. The Owner can also pick a **salesperson**.
 - Sort, choose columns and export to Excel as in every list (chapter 7, *Lists*). Export is for the Owner by default.
-- On a phone each customer becomes a card.
+- On a phone each customer is a short row.
 
 ### Convert a lead to a customer
 Open the lead and click **Convert to customer**.
@@ -852,10 +871,11 @@ Click **Add customer** on the list. It is the same form (business, billing addre
 
 ![A customer](images/customers-4-page.jpg)
 
-- **The line under the code says the next step** (chapter 7, *What next?*): **Receive payment** when money is overdue and you may receive it, else **New shop design**, or **New quotation** when you may not design.
-- At the top: the customer code and whether it is **Active**. **Edit** changes the details. Untick **Active** in the form to switch a customer off; it is hidden from the lists, never deleted.
+- **The line under the heading says the next step** (chapter 7, *What next?*): when money is overdue, use the customer's free credit on the overdue invoice (**Open the invoice**) or **Receive payment**, if you may do that; else **New shop design**, or **New quotation** when you may not design.
+- At the top: the customer's name, with the code, whether it is **Active**, what they **owe**, what is **Overdue** and the **Salesperson**. **Edit** changes the details. Untick **Active** in the form to switch a customer off; it is hidden from the lists, never deleted.
 - **Summary** on the right: the main contact (tap the mobile to call), GSTIN, PAN, billing address, salesperson, payment terms and who added it. **Notes** sit below.
-- **Contacts**, **Showrooms**, **Leads**, **Shop designs**, **Quotations**, **Activity** and **Attachments** are the tabs. Orders, invoices and payments will appear here as those parts of the app are built.
+- **Contacts**, **Showrooms**, **Leads**, **Shop designs**, **Quotations**, **Activity** and **Attachments** are the tabs, with **Receipts** for people who may see them.
+- **Money** card: the customer's **Free credit**, the open invoices, and the credit you paid back. **Pay back credit** is there too (chapter 28).
 
 **Contacts.** Click **Add contact** (name, role, mobile, email). One contact is the **Primary** one: quotations and messages go to it. To change it, edit the other contact and tick **Primary contact**. The speech-bubble beside a mobile number opens WhatsApp to that number. A customer always keeps at least one contact.
 
@@ -869,7 +889,9 @@ Click **Add customer** on the list. It is the same form (business, billing addre
 
 **Activity and Attachments** work as on a lead (chapter 7, *Record pages*): log a call, visit, WhatsApp message or note; add photos or a PDF. The conversion is written into Activity by itself.
 
-On a phone the page stacks and the contacts become cards:
+![The Money card of a customer with free credit](images/customers-8-money-credit.jpg)
+
+On a phone the page stacks and the contacts are short rows:
 
 ![A customer on a phone](images/customers-6-phone.jpg)
 
@@ -915,7 +937,7 @@ Click **Add product**. You land on the product page, where you can add photos. T
 
 ![A product](images/products-2-page.jpg)
 
-- The tabs are **Sizes**, **Photos** and **Activity**. **Summary** on the right shows the category, model, unit, HSN code, GST rate, price, finishes and colours.
+- The tabs are **Sizes**, **Photos** and **Activity**. The price and the category are under the name; **Summary** on the right shows the model, unit, HSN code, GST rate, finishes and colours.
 - **Sizes** lists each size with its sale price (and cost price, if you may see it).
 - **Activity** works as on a lead (chapter 7, *Record pages*): price updates are written there by themselves.
 
@@ -991,8 +1013,8 @@ Click **New quotation** on the list, or **New quotation** on the **Quotations** 
 
 ![A quotation](images/quotations-4-page.jpg)
 
-- **The line under the number always says what happens next**, as on an order (chapter 19): **Next:** what you can do now, with the dark button for it · **Waiting for** somebody else · **All done**, with a button to the order or the newer version.
-- At the top: the number and version, the status, and buttons for everything else you can do now. The lines and totals are shown as they will print. **Summary** on the right shows who it is for, the contact, showroom, place of supply, dates and salesperson. **Versions** lists the other versions; click one to open it.
+- **The line under the heading always says what happens next**, as on an order (chapter 19): **Next:** what you can do now, with the dark button for it · **Waiting for** somebody else · **All done**, with a button to the order or the newer version · **Stopped** when the customer said no (use **Revise** to offer a new price).
+- At the top: the customer's name, with the number and version, the status, **Total**, **Valid till** and **Salesperson**, and buttons for everything else you can do now. The lines and totals are shown as they will print. **Summary** on the right shows who it is for, the contact, showroom, place of supply, dates and salesperson. **Versions** lists the other versions; click one to open it.
 - **Activity** records every step by itself (sent, approved, revised, expired…); **Attachments** keeps photos or PDFs.
 - While it is a **Draft**: **Edit** changes it, **Delete** removes a Draft that was never sent (version 1 only; the number is not used again).
 
@@ -1014,7 +1036,7 @@ Click **New quotation** on the list, or **New quotation** on the **Quotations** 
 - **Revise** (on a Sent, Approved, Rejected or Expired quotation, and on a Converted one after its order is cancelled) makes the next version as a new **Draft**, dated today, with the same lines. The old version becomes **Revised** and can no longer change.
 - **Expired**: a Draft, Pending approval or Sent quotation becomes Expired by itself after its **Valid till** date. If it was sent and the customer still says yes, **Customer said yes** keeps the old price: the box says that the quotation expired, and Activity records it. To quote a new price, use **Revise**.
 
-On a phone each line becomes a card and the page stacks:
+On a phone each line is a block with its labels, and the page stacks:
 
 ![A quotation on a phone](images/quotations-6-phone.jpg)
 
@@ -2105,9 +2127,11 @@ Make the quotation from the design (**Make quotation**), then use the quotation'
 
 ![The Send box with the design links](images/site-designs-24-share-box.jpg)
 
-- The customer taps the 3D link and the shop opens on their phone, tablet or computer **without signing in**. They can turn it around (**3D**) and walk through it (**Walk**), tap **Present** to watch the tour, and use **Full screen**. A line under the picture says the ceiling lights are for the picture only. They cannot change anything, and **no prices** are shown.
-- The page shows the design revision on the quotation, and says how long the link works: until the quotation's **Valid till** day. After that, or once the quotation is **revised**, the page shows a short note instead (send the new version's links).
-- The design sheet link opens the same A4 design sheet as **Print → Design sheet**.
+- The customer taps the 3D link and the shop opens on their phone, tablet or computer **without signing in**. At the top they see your logo and the name of their shop.
+- They can turn the shop with a finger, tap **Walk** to walk through it (**3D view** goes back), and tap **Present** to watch the tour. They cannot change anything, and **no prices** and no document numbers are shown.
+- **Call us** and **WhatsApp** reach you with one tap. They use the company phone in **Settings → Company**: keep it right. No phone there, no buttons. **WhatsApp** shows only for a mobile number.
+- A line under the picture says how long the link works: until the quotation's **Valid till** day. After that, or once the quotation is **revised**, the page says **This link has closed** and asks the customer to contact you: send the new version's links.
+- **Design sheet (PDF)** at the bottom opens the same A4 design sheet as **Print → Design sheet**.
 - Snapshots on the design sheet are as they were taken.
 
 ![The 3D link on a phone](images/site-designs-23-shared-3d.jpg)
@@ -2142,7 +2166,8 @@ The lines and totals are copied from the quotation and do not change afterwards.
 ### The orders list
 
 - **Menu → Sales → Orders.** Each row shows the customer, the order and quotation numbers, the status, the total, the dates and the salesperson. A red **Late** mark shows when the promised date has passed and the goods have not gone out.
-- Filter by **status** (**Not yet invoiced** shows ready, dispatched and installed orders with something left to bill), **salesperson** (people who see everyone's orders), and **Due this week** or **Late**. Search by customer, order number or quotation number. Choose columns and **Export** as on the other lists.
+- Filter by **status**, **salesperson** (people who see everyone's orders), and **Due this week** or **Late**. Search by customer, order number or quotation number. Choose columns and **Export** as on the other lists.
+- Two choices in the status box are questions, not statuses. **Waiting for advance**: confirmed orders whose advance is not fully in, so production cannot start. **Not yet invoiced**: orders that are ready or sent, also only a part of them, with something still to bill.
 - A salesperson sees only their own orders.
 
 ![The orders list](images/orders-1-list.jpg)
@@ -2151,15 +2176,17 @@ The lines and totals are copied from the quotation and do not change afterwards.
 
 ![An order](images/orders-3-page.jpg)
 
-- **The line under the order number always says what happens next.** It is one of three:
-  - **Next:** what you can do now, with the dark button for it: **Receive payment** while the advance is due, **Start making** (chapter 21), **Open job** (or **Open the board** when several jobs are open), **New challan** or **Open challan**, **Make invoice**, **Fitted** (chapter 32), then **Receive payment** for the balance. **Resume** on an order that is on hold.
+- **At the top:** the customer's name, with the order number, the status, the **Total**, the **Balance** and the **Promised** date (marked **Late** when it has passed).
+- **The line under it always says what happens next.** It is one of four:
+  - **Next:** what you can do now, with the dark button for it: **Use credit** or **Receive payment** while the advance is due, **Start making** (chapter 21), **Open job** (or **Open the board** when several jobs are open), **New challan** or **Open challan**, **Make invoice**, **Fitted** (chapter 32), then **Receive payment** for the balance. **Resume** on an order that is on hold.
   - **Waiting for** somebody else, for example *Waiting for Accounts: receive the advance of ₹50,000.00*. You have nothing to do. The name is the role that may do it (Settings → Roles & permissions).
-  - **All done.** The order is closed or cancelled. **Back to orders** takes you to the list.
+  - **All done.** The order is closed: sent, billed and paid. **Back to orders** takes you to the list.
+  - **Stopped.** *This order was cancelled.* Nothing more is done on it.
 
 ![Waiting for somebody else](images/orders-6-waiting.jpg)
 
-- Other things you can do now are the lighter buttons at the top. **Edit**, **Hold** and **Cancel order** are under **More**. The progress bar shows Confirmed → In production → Ready → Dispatched → Installed → Closed. The later steps are set by themselves as job cards, dispatch and invoices are built.
-- **Advance** (right) shows the **advance required** and the **advance received**. The required amount is the advance % in **Settings → Workflow** applied to the order total on the day the order was made (nothing is required when the % is 0). It cannot be changed on one order. The received amount is the total of the order's receipts (see chapter 20). **Balance on order** is what the customer still owes: it also takes off what was paid or credited on the order's invoices.
+- Other things you can do now are the lighter buttons at the top. **Edit**, **Hold**, **Close with what was sent** (Owner) and **Cancel order** are under **More**. The progress bar shows Confirmed → In production → Ready → Dispatched → Installed → Closed. The later steps are set by themselves as job cards, dispatch and invoices are built.
+- **Advance** (right) shows the **advance required** and the **advance received**. The required amount is the advance % in **Settings → Workflow** applied to the order total on the day the order was made (nothing is required when the % is 0). It cannot be changed on one order. The received amount is the total of the order's receipts and of the customer credit used on it (see chapter 20). **Balance**, at the top of the page beside the total and the promised date, is what the customer still owes: it also takes off what was paid or credited on the order's invoices.
 - **Lines** tab: the items, charges and totals copied from the quotation. **Design** tab: the 3D design revision the customer approved with the quotation, with **Open 3D design** (or the approved design revision of an older quotation). A newer revision of the design does not change it (picture below). **Activity** records every step by itself; **Attachments** keeps photos or PDFs.
 - **Edit** changes the promised delivery date, installation, notes and (for people who see everyone's orders) the salesperson. **Hold** pauses an order (Confirmed, In production or Ready); while it is on hold its jobs cannot move on the Production board. **Resume** puts it back in step with its jobs (all packed = **Ready**). Once production has started, only the **Owner** can cancel the order.
 - **Forgot Installation required, or the date moved?** **More → Edit** lets you change the **promised delivery date** and **Installation required** until the order is Closed or Cancelled, also after production started. The notes and the salesperson are fixed once production starts. Once an installation is planned, the tick stays: delete the planned installation first if it is not needed.
@@ -2168,7 +2195,8 @@ The lines and totals are copied from the quotation and do not change afterwards.
 
 - The status follows the job cards by itself: the first job started makes the order **In production**; when every job card is **Packed** it becomes **Ready** (and back to In production if the Owner moves a job back). Deleting a job card counts too: if the ones left are all packed, the order is **Ready**.
 - After that, dispatch, installation and money move it on: **Dispatched** when every job card has gone on a dispatched challan, **Installed** when it is saved as **Fitted**, and **Closed** when it is fully invoiced and paid. The **Dispatch** tab is described in chapter 32.
-- **Cancel order** asks for a reason, which stays on the order. If money has been received on the order, it also asks what happens to it (see chapter 20). A cancelled order cannot be changed.
+- **Cancel order** asks for a reason, which stays on the order. If money has been received on the order, it also asks what happens to it (see chapter 20). Customer credit that was used on the order simply becomes free credit again. A cancelled order cannot be changed.
+- **Some goods were already sent?** Then the order cannot be cancelled. If the customer drops the rest, use *Close with what was sent*, just below.
 - **The customer walks away after production started:** the **Owner** can cancel as long as nothing was dispatched and no invoice is raised. The job cards stop where they are and leave the production board; no more material can be issued to them. Bring unused material back with **Return** on each job card's **Materials** tab. To quote again, open the quotation and use **Revise**, or **Make quotation** on the shop design.
 - **Receive payment** and the **Receipts** tab are described in chapter 20.
 - **Make invoice** and the **Invoices** tab are described in chapter 27. An order with a raised invoice cannot be cancelled until its invoices are cancelled.
@@ -2177,9 +2205,31 @@ The lines and totals are copied from the quotation and do not change afterwards.
 
 ![A cancelled order](images/orders-4-cancelled.jpg)
 
+### Close with what was sent
+
+**What it is for:** the customer took some of the goods and does not want the rest. The order shrinks to what was really sent, so it can be billed, paid and closed.
+
+**Who:** only the **Owner**. **Where:** on the order, **More → Close with what was sent**. It shows once something of the order was dispatched. Make sure no challan is still waiting to go: dispatch it or delete it first.
+
+1. The table shows each item with **Ordered**, **Billed** and **Sent**. Check **Keep on the order**: it starts with what was sent.
+2. An **empty box** means the job cards do not say how many were sent. **Count them** and type the number.
+3. Transport and installation charges stay in full. Type less if the customer does not pay all of it.
+4. Read **What happens**, type **Why is the rest dropped?** and tap **Close with what was sent**. To stop, tap **Keep the order open**.
+
+What happens then:
+
+- The order keeps only these quantities and its total goes down.
+- Job cards that were not sent are **Cancelled**. Bring their unused material back with **Return** on the job card's **Materials** tab.
+- If the customer paid more than the new total, the extra becomes **customer credit**. Use it on another order, or pay it back (chapter 28).
+- The order goes on as always: bill it, receive the balance, and it closes by itself.
+
+> **This cannot be undone.** You cannot keep less than was already billed or sent. An order on hold must be resumed first.
+
+![Close with what was sent](images/orders-11-close-short.jpg)
+
 ## 20. Receipts (advances)
 
-A receipt records money received from a customer. This chapter covers the **advance** against an order. Payments against raised invoices, and customer credit, are in chapter 28.
+A receipt records money received from a customer. This chapter covers the **advance** against an order. Payments against raised invoices, and paying credit back, are in chapter 28.
 
 ### Receive a payment
 
@@ -2192,6 +2242,20 @@ A receipt records money received from a customer. This chapter covers the **adva
 
 The total received on an order **cannot go above the order total**. Payments and credit notes on the order's invoices count too, so the same money is never asked for twice. The box tells you how much more can be received, and the order stops showing **Receive payment** once the order is fully paid, cancelled or closed.
 
+### Use the customer's credit on an order
+
+**When:** the customer has free credit, for example from an order they cancelled, and orders again. **Use the credit first, then receive the rest.**
+
+1. On the order tap **Use credit**. The button shows by itself when there is free credit. (It needs the Create right on **Receipts**.)
+2. The box fills in what the advance still needs, or the most that can be used if that is less. Change it if you like.
+3. Tap **Use credit**.
+
+The credit counts as advance, so production can start when it covers the advance. When the invoice is raised, the credit is taken off it by itself. If the invoice is raised already, the credit goes on the invoice at once.
+
+![Use customer credit](images/orders-10-use-credit.jpg)
+
+**Wrong order, or the customer changed their mind?** Tap **Take credit off** on the **Advance** card. The credit is free again. What an invoice already used stays on the invoice.
+
 **After the invoice is raised**, money taken here goes against the order's open invoice straight away (the oldest first), so the invoice shows it as an advance taken off and **Outstanding** drops by the same amount. Anything left over waits as an advance for the order's next invoice.
 
 ### On the order
@@ -2199,13 +2263,13 @@ The total received on an order **cannot go above the order total**. Payments and
 ![The order's Receipts tab](images/receipts-2-order-tab.jpg)
 
 - The **Receipts** tab lists the order's receipts with the amount, how it was paid, the reference and the bank account. **Print** opens the receipt as a PDF.
-- **Advance received** (right) is all the money received for this order: its own receipts that are still valid, and payments set against its invoices. It can therefore be more than the **Receipts** tab adds up to. Credit notes are not money received, so they do not count. **Balance on order** is the order total less what has been received. A cancelled order shows neither **Still to receive** nor **Balance on order**.
+- **Advance received** (right) is all the money received for this order: its own receipts that are still valid, customer credit used on it, and payments set against its invoices. It can therefore be more than the **Receipts** tab adds up to. Credit notes are not money received, so they do not count. **Balance** (at the top of the page) is the order total less what has been received. A cancelled order shows neither **Still to receive** nor **Balance**.
 - Every receipt also adds a line to the order's **Activity**.
 - The customer's page has the same **Receipts** tab, listing all their receipts.
 
 ### A wrong receipt
 
-A receipt is never edited. The **Owner** can **Cancel** it with a reason: it stays in the list, marked **Cancelled**, and no longer counts as received. To correct an amount, cancel the wrong receipt and save a new one. Accounts can record receipts but cannot cancel them (the Owner can change this in Settings → Roles & permissions, with the Delete right on Receipts). If its money was taken off an invoice, the invoice owes that money again (chapter 28).
+A receipt is never edited. The **Owner** can **Cancel** it with a reason: it stays in the list, marked **Cancelled**, and no longer counts as received. To correct an amount, cancel the wrong receipt and save a new one. Accounts can record receipts but cannot cancel them (the Owner can change this in Settings → Roles & permissions, with the Delete right on Receipts). If its money was taken off an invoice, the invoice owes that money again (chapter 28). If its credit was used on another order, that order loses it too. A receipt of which a part was **paid back** to the customer cannot be cancelled: the Owner cancels the pay-back entry first (chapter 28).
 
 ### Cancelling an order that has receipts
 
@@ -2216,11 +2280,13 @@ A receipt is never edited. The **Owner** can **Cancel** it with a reason: it sta
 
 ![Cancel an order that has receipts](images/receipts-5-cancel-order.jpg)
 
-The choice is written on each receipt of that order (the Receipts tab shows "To be refunded" or "Kept as customer credit") and in the order's Activity. Customer credit can be used on the customer's invoices (chapter 28). The receipts of a cancelled order can no longer be cancelled.
+The choice is written on each receipt of that order (the Receipts tab shows "To be refunded" or "Kept as customer credit") and in the order's Activity. Customer credit can be used on the customer's other orders and invoices, or paid back later (chapter 28). The question is asked only when the order has receipts of its own. The receipts of a cancelled order can no longer be cancelled.
 
 ### Mark a refund as paid
 
-When you have actually paid the money back, open the order's **Receipts** tab (or Money in → Receipts) and click **Mark refunded** on the receipt that says "To be refunded". Enter the **Refund date** (not before the receipt date, not in the future), **Paid back by** (Cash, Bank transfer, UPI…) and the **Reference** (UTR or cheque number), then **Mark refunded**. The receipt now shows **Refunded** with the date, mode and reference, the order's Activity gets a line, and the dashboard's **Collections this month** and the **Collections** and **Salesperson performance** reports leave that money out (also in the month it was received). A refund does not reach Tally by itself (chapter 31). The button is for people with the Create right on **Receipts** (Owner and Accounts at the start). It cannot be undone.
+When you have actually paid the money back, open the order's **Receipts** tab (or Money in → Receipts) and click **Mark refunded** on the receipt that says "To be refunded". Enter the **Refund date** (not before the receipt date, not in the future), **Paid back by** (Cash, Bank transfer, UPI…) and the **Reference** (UTR or cheque number), then **Mark refunded**. The receipt now shows **Refunded** with the date, mode and reference, the order's Activity gets a line, and the dashboard's **Collections this month** and the **Collections** and **Salesperson performance** reports leave that money out (also in the month it was received). The refund is in the Tally file as a **Payment** voucher on the day it was paid (chapter 31). The button is for people with the Create right on **Receipts** (Owner and Accounts at the start). It cannot be undone.
+
+> **Mark refunded or Pay back credit?** The order was cancelled and you chose **Refund to the customer**: use **Mark refunded** on the receipt. The money is **free credit** of the customer: use **Pay back credit** on the customer's page (chapter 28). Never both for the same money.
 
 ### The Receipts list
 
@@ -2228,7 +2294,7 @@ When you have actually paid the money back, open the order's **Receipts** tab (o
 
 ![The Receipts list](images/receipts-4-list.jpg)
 
-- Search by receipt number, customer, order number or reference. Filter by **status**, **Paid by**, and a **From / To** date. Choose columns and **Export**, as on the other lists.
+- Search by receipt number, customer, order number or reference. Filter by **status**, **Paid by**, and the **dates**. Choose columns and **Export**, as on the other lists.
 - A salesperson sees only receipts of their own orders (view only by default).
 - There is no "New receipt" button here: receipts are always recorded from an order.
 
@@ -2268,7 +2334,9 @@ Use this when a shop is made in pieces, one job card per counter for example, so
 
 ![The job card form](images/job-cards-2-form.jpg)
 
-On a phone every row turns into a small card, as on the quotation editor.
+On a phone every row is a block with its labels, as on the quotation editor.
+
+**Keep the names as they were copied.** The challan, the invoice and *Close with what was sent* read from these rows how many pieces of each order item went out. If you type the items yourself, or change a name, the app no longer knows and says **Not known**: then you count.
 
 ### On the order
 
@@ -2283,6 +2351,7 @@ The order has a **Job cards** tab listing its cards, and each card also writes a
 - **The line at the top moves the job on**: **Start**, then **Done →** the next stage, then **QC check**, the same buttons as on the Production board (chapter 22). While the advance is still due or the order is on hold, it says that instead. When the job is **Packed**, it says what the order needs next.
 - **Components** and **Stages**, plus **Activity** and **Attachments** (reference pictures, drawings). The **Stages** tab shows each stage with its planned days, when it started and finished, and any QC or rework note; the Owner's **Move back** is there too. Every move writes a line in **Activity**.
 - **Print** makes the A4 workshop copy. **Edit** and **Delete** show only while the card is **Open**; once production starts a card can no longer be changed. A deleted card disappears from the lists and its number is not used again.
+- **Cancelled**: the customer did not take these goods (*Close with what was sent*, chapter 19). The line says **Stopped**. The job no longer moves. Unused material can still go back with **Return** on the **Materials** tab.
 - Only people with the right on **Job cards** see these screens. A salesperson sees only the cards of their own orders (view only by default).
 
 ### The Job cards list
@@ -2396,7 +2465,7 @@ When stock comes in at a new rate, the average cost is worked out by quantity: 1
 
 ### On a phone
 
-Each material becomes a card with its stock and Low badge.
+Each material is a short row with its stock and Low badge.
 
 ![Materials on a phone](images/materials-4-phone.jpg)
 
@@ -2459,7 +2528,7 @@ The limit is set per role in **Settings → Roles & permissions** (**PO approval
 
 ### On a phone
 
-Each order becomes a card with its status, total and dates. No page scrolls sideways.
+Each order is a short row with its supplier, total and status. No page scrolls sideways.
 
 ![Purchase orders on a phone](images/purchase-5-phone.jpg)
 
@@ -2511,7 +2580,7 @@ On a **posted** receipt, **Make supplier bill** is the next step: it starts the 
 
 ### On a phone
 
-Each line becomes a small card with Received, Accepted, Rejected and Rate. No page scrolls sideways.
+Each line is a block with Received, Accepted, Rejected and Rate. No page scrolls sideways.
 
 ![A receipt on a phone](images/goodsreceipts-4-phone.jpg)
 
@@ -2570,7 +2639,7 @@ When a material falls **to or below its minimum stock**, the Owner gets a **Low 
 
 ### On a phone
 
-The Materials tab shows each material as a small card; the boxes fit the screen.
+The Materials tab shows each material as a short row; the boxes fit the screen.
 
 ![The Materials tab on a phone](images/stockmoves-5-phone.jpg)
 
@@ -2595,7 +2664,8 @@ The Materials tab shows each material as a small card; the boxes fit the screen.
 2. A **Draft** opens with every line still left to bill, at the full quantity left. A Draft has **no number yet**.
 3. Check the **Invoice date** (today; it can be earlier, never later) and the **Place of supply** (from the order). Same state as yours gives **CGST + SGST**; another state gives **IGST**.
 4. Change a line's **Qty** to bill less now. **0** leaves the line for a later invoice. You cannot bill more than is left; the line says "2 of 4 left to bill".
-5. A line without an **HSN/SAC** code on the order shows a box marked **Needed**. Charges added from the Design library list already carry their code from the quotation, so nothing is needed; only a charge typed by hand without a code asks for it (for example 998739 for installation).
+   Beside it the line says how many were sent: **2 sent**, or **not sent yet**. If you type more than was sent, it says **More than was sent**. That is a hint, not a stop: you may bill before you send. When the job cards do not say, nothing is shown.
+5. A line without an **HSN/SAC** code on the order shows a box marked **HSN/SAC needed**. Charges added from the Design library list already carry their code from the quotation, so nothing is needed; only a charge typed by hand without a code asks for it (for example 998739 for installation).
 6. Click **Save draft**. Amounts and totals are worked out again when you save.
 
 ![A Draft invoice: the installation line needs its HSN/SAC code](images/invoices-3-draft.jpg)
@@ -2626,7 +2696,7 @@ Click **PDF** and choose the copy: **Original** (for the customer), **Duplicate*
 ### Cancel or delete
 
 - A **Draft** made by mistake: **Delete draft**. Nothing is lost; the order's lines are free to bill again.
-- A **raised** invoice is never edited. To correct it, **Cancel invoice** with a reason. The number stays used and the invoice stays in the list as **Cancelled**; the advance taken off goes back to the order, and its lines are free to bill again on a new invoice. An invoice with a **payment or credit note** on it cannot be cancelled: make a **credit note** instead (chapter 28).
+- A **raised** invoice is never edited. To correct one that nobody has paid on, **Cancel invoice** with a reason (an advance alone is fine). The number stays used and the invoice stays in the list as **Cancelled**; the advance taken off goes back to the order, and its lines are free to bill again on a new invoice. An invoice with a **payment, used credit or a credit note** on it cannot be cancelled: make a **credit note** instead (chapter 28, *Which one do I use?*).
 - While an invoice is raised, its order cannot be cancelled. A receipt used on it can be cancelled by the Owner (chapter 28): the invoice then owes that money again.
 
 ### Finding invoices
@@ -2635,7 +2705,7 @@ The list searches by invoice number, customer or order, filters by status and da
 
 ### On a phone
 
-The details and totals stack under each other and the lines become small cards. No page scrolls sideways.
+The details and totals stack under each other and each line is a block with its labels. No page scrolls sideways.
 
 ![An invoice on a phone](images/invoices-6-phone.jpg)
 
@@ -2646,6 +2716,17 @@ At the start the **Owner** and **Accounts** make, raise, cancel and print invoic
 ## 28. Payments, credit notes and outstanding
 
 After an invoice is raised, this is where you record the customer's payments, correct an invoice with a credit note, and see who owes what.
+
+### Which one do I use?
+
+| What happened | Do this | Where | Who |
+|---|---|---|---|
+| The customer cancels the **whole order**, nothing was sent or billed | **Cancel order**, then **Refund to the customer** or **Keep as customer credit** | Order → **More** | Once production has started, only the **Owner** |
+| Part was sent, the customer **drops the rest** | **Close with what was sent** | Order → **More** | Only the **Owner** |
+| The invoice is **wrong and not paid** | **Cancel invoice**, then **Make invoice** again | Invoice, then its order | Owner, Accounts |
+| The invoice is **wrong and already paid** (also part paid) | **Make credit note** for all of it, with **Bill these goods again** ticked → **Make invoice** → **Use credit**. **Ask the accountant before the first real use** | Invoice | Whoever may make credit notes |
+| **Goods came back**, or the price was reduced | **Make credit note**, with **Bill these goods again** left empty | Invoice | Whoever may make credit notes |
+| The customer **paid too much** | The app takes no more than what is owed. Record what is owed and give the extra back, or record it as the advance of their next order. If the money shows as **Free credit** already: **Use credit** on the next order or invoice, or **Pay back credit** | Customer page → **Money** | Owner, Accounts |
 
 ### Receive payment
 
@@ -2678,13 +2759,36 @@ A customer has credit when:
 
 - they paid part of a payment without setting it against an invoice (a payment can never go above what they owe),
 - an order was cancelled and its advance was kept as **customer credit** (chapter 20), or
-- a credit note was made on an invoice that was already paid (see below).
+- a credit note was made on an invoice that was already paid (see below), or
+- an order was closed with what was sent, and the customer had paid more than the new total (chapter 19).
 
-Credit is never used by itself. When the customer owes on an invoice, its page shows a note and a **Use credit** button: type how much to use (up to the credit and the balance) and click **Use credit**. The oldest credit is used first.
+The customer's page shows it on the **Money** card as **Free credit**. You decide where it goes; it is never used by itself:
+
+- **On an order:** **Use credit** on the order's page. It counts as advance (chapter 20).
+- **On an invoice:** its page says **Next: Use credit** while the customer owes on it. Type how much (up to the credit and the balance) and click **Use credit**. The oldest credit is used first.
+- **Back to the customer:** **Pay back credit**, just below.
+
+Use the credit **before** you receive new money. The Receive payment box reminds you when there is some.
+
+### Pay back credit
+
+**When:** the customer wants the money back and will not order again soon. First pay it (bank, UPI or cash), then record it here.
+
+1. Open the **customer**. On the **Money** card click **Pay back credit**. (It needs the Create right on **Receipts**.)
+2. Check the **Amount**, the **Date** and **Paid back by**. For everything except Cash choose **From bank account**. Type the **Reference** (UTR or cheque number).
+3. Click **Save pay-back**. The free credit goes down, and the card lists it under *Credit paid back*.
+
+If the customer still owes on an invoice, the box says so: using the credit there is usually better.
+
+![Pay back credit](images/collections-7-pay-back.jpg)
+
+- **Wrong entry?** The **Owner** clicks **Cancel entry** and types why. The money is free credit again.
+- The **Collections** report and the dashboard take the money off on the day it was paid back. It is in the Tally file as a **Payment** voucher (chapter 31).
+- Did you cancel an order and choose **Refund to the customer**? That money is not free credit. Use **Mark refunded** on its receipt (chapter 20).
 
 ### The invoice page
 
-The line at the top says the next step: **Raise invoice** on a Draft (after typing any missing HSN/SAC code and saving), then **Receive payment** with the balance, or **Waiting for** the role that receives it. Once it is paid, it says what the order still needs and opens the order.
+The line at the top says the next step: **Raise invoice** on a Draft (after typing any missing HSN/SAC code and saving), then **Use credit** when the customer has free credit, then **Receive payment** with the balance, or **Waiting for** the role that receives it. Once it is paid, it says what the order still needs and opens the order.
 
 The **Totals** card lists everything taken off the invoice: the advance, each payment (**Paid RC/…**), credit used, and each **credit note**, then the **Balance due**. The printed invoice shows the same lines.
 
@@ -2692,12 +2796,13 @@ The **Totals** card lists everything taken off the invoice: the advance, each pa
 
 ### Credit notes
 
-Use a credit note to give money back on a raised invoice: goods returned, a rate reduced, a charge not used.
+Use a credit note to take something off a raised invoice: goods returned, a rate reduced, a charge not used, or a wrong invoice that was already paid.
 
 1. On the invoice, click **Make credit note**.
 2. Check the **Date** and type the **Reason**.
 3. On each line, type the **quantity to credit back** (for example 1 of 4 counter sets). The box shows how much of each line can still be credited.
-4. Click **Make credit note**. It is issued at once with the next number (CN/…); there is no Draft.
+4. **Bill these goods again**: leave it **empty** when goods came back or the price was reduced. Tick it only when the invoice was wrong and you will make a new one (see below).
+5. Click **Make credit note**. It is issued at once with the next number (CN/…); there is no Draft.
 
 GST is reversed **the same way as the invoice** (CGST + SGST, or IGST) at the line's rate. The credit note lowers the invoice's balance. If the invoice was already (nearly) paid, the part that does not fit becomes **customer credit**.
 
@@ -2705,12 +2810,25 @@ GST is reversed **the same way as the invoice** (CGST + SGST, or IGST) at the li
 
 **Menu → Money in → Credit notes** lists them (search, status and date filters, Export). Each credit note has a **PDF** laid out like the tax invoice, with the HSN summary.
 
+### A wrong invoice that is already paid
+
+> **Ask the accountant before the first real use.** It makes a credit note and a second invoice for the same goods, and both go into the GST returns.
+
+A paid invoice cannot be cancelled. This is the way to correct it:
+
+1. On the wrong invoice click **Make credit note**. Type the full quantity on **every** line and the reason, and tick **Bill these goods again**.
+2. The credit note's page says **Next: make the new invoice**. Click **Make invoice**. (An order that was Closed opens again by itself.)
+3. Correct the draft, save it and **Raise invoice**.
+4. Click **Use credit** on the new invoice. The money the customer paid goes from the old invoice to the new one.
+
+![Bill these goods again, ticked](images/collections-8-bill-again.jpg)
+
 ### Cancel a receipt or a credit note
 
 Only the **Owner** cancels, always with a reason; the number stays used.
 
-- **Cancel a receipt** (Receipts list or tab): everything it paid on invoices, and any of its credit used, is taken back. Those invoices go back to **Raised** or **Part paid**.
-- **Cancel a credit note** (its page): the invoice owes that amount again, and any of its credit used on other invoices is taken back.
+- **Cancel a receipt** (Receipts list or tab): everything it paid on invoices, and any of its credit used on orders and invoices, is taken back. Those invoices go back to **Raised** or **Part paid**.
+- **Cancel a credit note** (its page): the invoice owes that amount again, and any of its credit used elsewhere is taken back. It cannot be cancelled once its goods were billed again, its credit was paid back, or its order was closed with what was sent.
 
 ### Outstanding
 
@@ -2723,7 +2841,7 @@ Only the **Owner** cancels, always with a reason; the number stays used.
 | 31–60, 61–90 days | … |
 | Over 90 | More than 90 days past the due date |
 
-The four cards at the top add up **all** matching customers: total owed, overdue, over 60 days late, and customer credit. Search by customer, tick **Overdue only**, sort by any column, **Export** to Excel or **Print** the page. Click a customer to open their page, where the **Money** card lists their open invoices.
+The four figures at the top add up **all** matching customers: total owed, overdue, over 60 days late, and customer credit. Search by customer, tick **Overdue only**, sort by any column, **Export** to Excel or **Print** the page. Click a customer to open their page, where the **Money** card lists their open invoices.
 
 You see the money of **your own** customers only (or your branch's, or everyone's, as your role says), and of any customer who has an invoice in your name. On another customer's page the **Money** card says *Only the people responsible for this customer can see their money.*
 
@@ -2739,7 +2857,7 @@ The bell shows **Payment overdue** for an invoice that still owes money a set nu
 
 ### On a phone
 
-The cards stack and each customer becomes a small card with its age groups. The Receive payment box lists the invoices one under the other. No page scrolls sideways.
+The figures stack and each customer is a short row with the total owed. The Receive payment box lists the invoices one under the other. No page scrolls sideways.
 
 ![Outstanding on a phone, dark mode](images/collections-5-phone.jpg)
 
@@ -2747,11 +2865,11 @@ The cards stack and each customer becomes a small card with its age groups. The 
 
 At the start:
 
-- **Owner**: everything, and the only one who cancels a receipt or a credit note.
-- **Accounts**: receive payments, use credit, make and print credit notes, see Outstanding and send reminders.
+- **Owner**: everything, and the only one who cancels a receipt, a credit note or a pay-back entry.
+- **Accounts**: receive payments, use credit, pay credit back, make and print credit notes, see Outstanding and send reminders.
 - **Salesperson**: sees only their own customers' credit notes and outstanding.
 
-Receiving a payment and using credit need **Create** on the **Receipts** row. Credit notes have their own row, **Credit notes** (an existing install gives it only to the Owner; tick it for Accounts in Settings → Roles & permissions). Outstanding uses the **Outstanding** row.
+Receiving a payment, using credit and paying it back need **Create** on the **Receipts** row. Credit notes have their own row, **Credit notes** (an existing install gives it only to the Owner; tick it for Accounts in Settings → Roles & permissions). Outstanding uses the **Outstanding** row.
 
 ## 29. Supplier bills, payments, payables and expenses
 
@@ -2808,7 +2926,7 @@ The list has filters for head and **Export**; the expense page has **Edit** and 
 
 ### On a phone
 
-The lists become cards, the bill lines stack, and the Pay supplier box lists the bills one under the other. No page scrolls sideways.
+The lists become short rows, the bill lines stack, and the Pay supplier box lists the bills one under the other. No page scrolls sideways.
 
 ![Payables on a phone, dark mode](images/payables-5-phone.jpg)
 
@@ -2826,63 +2944,68 @@ The screens have their own rows in Settings → Roles & permissions: **Supplier 
 
 The **Dashboard** is the first page after you sign in (**Menu → Overview → Dashboard**). It shows what needs doing today in one place, so you don't have to open every list.
 
-### What you see
+### Needs attention: start here
 
-Everyone opens the same page, but each person sees only the cards for the screens they are allowed to open (Settings → Roles & permissions), and the numbers are counted over **their own** records when their rights are "Own". So with the starting roles:
+The first card is your list of things to do. One line is one thing: what it is, and how late.
 
-- The **Owner** sees everything: sales, production and money.
-- A **Salesperson** sees *their* follow-ups, open leads and quotes, *their* orders, *their* customers' outstanding and *their* sales.
-- **Accounts** sees sales, orders not yet invoiced, overdue invoices, collections, payables due and expenses.
+- **Tap a line** and the page opens where you do it.
+- A **red** picture means it is late, or will be soon: orders, jobs, overdue invoices.
+- The others: follow-ups of today, quotations waiting for approval or about to expire, designs waiting for an answer, orders ready to send, orders to bill, orders waiting for their advance, suppliers to pay, and low stock.
+- It shows up to eight lines. **Show all** opens the rest, **Show fewer** closes them.
+- *Nothing needs you right now* means you are done.
 
-The cards come in three rows:
+### The figures
 
-| Row | Cards |
+Everyone opens the same page, but each person sees only the figures of the screens they may open (Settings → Roles & permissions), counted over **their own** records when their rights are "Own". A part that is not for you is left out.
+
+| Card | Figures |
 |---|---|
 | **Sales** | Follow-ups today (and how many are overdue), Open leads (and how many are new this month), Quotes waiting for approval (and the value of all open quotes), Sales this month (and last month), before GST, less the credit notes issued that month |
 | **Production** | Orders in production, Ready to send (everything packed, not sent yet), Late orders (promised date passed, not yet sent), Deliveries due this week, Late jobs (on the production board) |
-| **Money** | Outstanding (and how much is overdue), Overdue invoices, Collections this month, Not yet invoiced (Ready, Dispatched or Installed orders with something still to bill), Payables due this week, Expenses this month, Low stock |
+| **Stock** | Low stock |
+| **Money** | Outstanding (and how much is overdue), Overdue invoices, Collections this month, **Waiting for advance** (confirmed orders whose advance is not fully in, and how much is still to come), Not yet invoiced (orders ready, sent or part sent with something still to bill), Payables due this week, Expenses this month |
 
-**Click any card** to open the list behind it, already filtered the same way. For example *Late orders* opens Orders with the "Late" filter, and *Overdue invoices* opens Outstanding with **Overdue only** ticked. The number on the card and the list always agree. (One exception: *Not yet invoiced* opens Orders filtered to **Ready**, because the list has one status filter. Dispatched and Installed orders still to bill are counted on the card, so check them under those filters.)
+**Tap any figure** to open the list behind it, already filtered the same way: *Late orders* opens Orders with the "Late" filter, *Not yet invoiced* opens Orders with that status. The figure and the list agree. A zero is grey: nothing to do there.
 
 How the numbers are counted:
 
 - **Sales** is the value of **raised invoices before GST**, by invoice date. Cancelled invoices are left out.
 - **This week** means **today and the next 6 days**. Anything already past its date is counted as **overdue** or **late** instead.
 - **This month** runs from the 1st of the month to today.
+- **Collections this month** is the money received less the money paid back to customers.
 - **Open quotes** are Draft, Waiting for approval, Sent and Approved quotations, at their totals **with GST**, as on the Quotations list.
 
 ![The Owner's dashboard](images/dashboard-1-owner.jpg)
 
-### Below the cards
+### Below the figures
 
 - **Sales by month**: a bar chart of sales (before GST) for this month and the 5 months before it. This month's bar is gold.
-- **Needs attention**: your open alerts from the bell, newest first. Click one to open its record.
 - **New leads by source**: leads added this month, by where they came from.
 - **Pipeline**: open quotations by status, with their count and value.
 - **Orders by status**: the orders still going.
 - **Production board**: how many jobs are in each column of the board.
 
-The page loads fresh each time you open it, or when you come back to it.
+The page loads fresh each time you open it, or when you come back to it. If it could not load, tap **Try again**.
 
 ### On a phone
 
-The cards stack one under another, and the chart and lists follow below them. Nothing scrolls sideways.
+**Needs attention** comes first, then the figures one under the other, then the chart and the lists. Nothing scrolls sideways.
 
 ![The dashboard on a phone, dark mode](images/dashboard-2-phone.jpg)
 
 ### Who can do what
 
-The dashboard has its own row in Settings → Roles & permissions (**Dashboard**, View). Every starting role has it. Which cards a person sees depends on their other rows: take away **Payables**, for example, and the *Payables due this week* card goes too. The Super Admin's switches in System → Feature switches work the same way: switch off *Supplier bills & expenses*, and the Payables and Expenses cards go for everyone.
+The dashboard has its own row in Settings → Roles & permissions (**Dashboard**, View). Every starting role has it. Which figures a person sees depends on their other rows: take away **Payables**, for example, and *Payables due this week* goes too. The Super Admin's switches in System → Feature switches work the same way: switch off *Supplier bills & expenses*, and the Payables and Expenses figures go for everyone.
 
 ## 31. Export for Tally
 
-If Mostrar keeps its books in Tally, you do not need to type the sales again. The ERP makes one file with the invoices, receipts and credit notes of a period, and your accountant imports it into Tally.
+If Mostrar keeps its books in Tally, you do not need to type the sales again. The ERP makes one file with the invoices, receipts, credit notes and money paid back to customers of a period, and your accountant imports it into Tally.
 
 **Who can use it:** anyone with **Export** on the Invoices row (the Owner and Accounts at the start).
 
 ### Making the file
 
-1. Open **Invoices** and click **Export for Tally**.
+1. Open **Invoices** and click **Export for Tally** (on a phone, tap **Filters** first).
 2. Choose **From** and **To** (it starts with this month). One year at most.
 3. Check the six **ledger names**. They must be spelled exactly as in your Tally: *Sales*, *Output CGST*, *Output SGST*, *Output IGST*, *Round Off* and *Cash* are the usual ones. Your accountant corrects them once; the screen remembers them on this computer.
 
@@ -2897,11 +3020,13 @@ If Mostrar keeps its books in Tally, you do not need to type the sales again. Th
 | Raised, Part paid and Paid invoices | **Sales** vouchers: the customer owes the total; Sales, CGST, SGST or IGST and Round off are credited |
 | Receipts that are still valid (advances and payments) | **Receipt** vouchers: the bank or Cash is debited, the customer is credited |
 | Credit notes that are issued | **Credit Note** vouchers: the Sales voucher turned round |
+| Money paid back to customers: receipts marked **Refunded**, and **Pay back credit** | **Payment** vouchers, dated on the day it was paid back: the customer is debited, the bank or Cash is credited |
 
 - Drafts, cancelled invoices, cancelled receipts and cancelled credit notes are **left out**.
 - A receipt paid in **Cash** uses your Cash ledger. A bank receipt uses the **bank name** of the account chosen on the receipt, so the ledger in Tally should have that same name. An account or payment mode you removed later in Settings keeps its name in the file.
 - Each customer is added to Tally as a ledger under **Sundry Debtors** (Tally says "already exists" for the ones it has, and carries on).
 - You see only the records your own data scope allows, as on the lists. Without the View right on **Receipts** or **Credit notes** those are not in the file, and the box says so.
+- **Refunded receipts:** the Payment voucher uses the bank of the receipt, because *Mark refunded* does not ask which bank the money left from. Its note asks to check the bank.
 
 ### Importing in Tally
 
@@ -2911,7 +3036,7 @@ In Tally, open the company, then **Import → Data → Vouchers** (or **Gateway 
 
 ### What Tally does not hear about by itself
 
-The file shows how things stand on the day you download it. **A refund is never in the file, and an invoice, receipt or credit note cancelled after you exported it stays in Tally.** Tell your accountant about each one, so it is corrected in Tally by hand.
+The file shows how things stand on the day you download it. **An invoice, receipt, credit note or pay-back entry cancelled after you exported it stays in Tally.** Tell your accountant about each one, so it is corrected in Tally by hand.
 
 **Not included:** supplier bills, supplier payments and expenses, stock items, TDS/TCS.
 
@@ -2934,7 +3059,8 @@ When job cards are **Packed**, you make a **delivery challan** that goes with th
 
 ### Print, dispatch and deliver
 
-- **Print** gives the challan PDF: customer, delivery address, the job cards, the boxes, the transport details, and lines to sign. It shows **no prices**.
+- **Print** gives the challan PDF: customer, delivery address, each job card with **what is sent and how many**, the boxes, the transport details, and lines to sign. It shows **no prices**.
+- The page lists the same: under each job card its items with size, finish and quantity. **Count the goods against this list before they leave.**
 - **Dispatch** (when the truck leaves) asks you to confirm. Its job cards become **Done**. When every job card of the order has been dispatched, the order becomes **Dispatched**.
 - After that, the line at the top says **All done** and what the order needs next, for example the invoice, with **Open the order**.
 - Was a job moved back to the workshop after the challan was made? The line names it: finish that job, or **Edit challan** and take it off.
@@ -2979,7 +3105,9 @@ A photo is saved as soon as you add it. If you close the box after that, the ord
 
 ### When an order closes
 
-An order is **Closed** by itself when everything on it is invoiced, all its invoices are **Paid**, and it is dispatched (and installed, if installation is required). The order opens again (back to Dispatched or Installed) if that stops being true, for example when the Owner cancels a receipt.
+An order is **Closed** by itself when everything on it is sent and invoiced, all its invoices are **Paid**, and it is dispatched (and installed, if installation is required). The order opens again (back to Dispatched or Installed) if that stops being true, for example when the Owner cancels a receipt, or a wrong invoice is billed again.
+
+The customer does not want the rest? The order would never close by itself. The Owner uses **Close with what was sent** (chapter 19).
 
 ## 33. Reports
 
@@ -2990,7 +3118,7 @@ Reports turn what is already in the ERP into tables you can read, download as Ex
 ### Reading a report
 
 1. Click the **Report** box and choose one. They are grouped by area: **CRM, Sales, Production, Stock & purchase, Finance** and **Owner only**.
-2. Reports that work on dates show **From** and **To** (they start with this month). Reports that describe "today" (Pending orders, Stock summary, Outstanding and ageing and similar) have no dates. **Stock ledger** also has a **Material** box.
+2. Reports that work on dates have a **Dates** button (it starts with this month): pick a month, or fill in **From** and **To**. Reports that describe "today" (Pending orders, Stock summary, Outstanding and ageing and similar) have no dates. **Stock ledger** also has a **Material** box.
 3. The table shows the rows and, where it makes sense, a **Total** row in bold. On screen the first 500 rows are drawn; the Excel file always has all of them.
 
 ![Choosing a report](images/reports-1-choose.png)
@@ -3025,7 +3153,7 @@ Reports turn what is already in the ERP into tables you can read, download as Ex
 | | GST summary: B2B and B2C | The register added up by type |
 | | GST summary: HSN | Sales by HSN/SAC and GST rate, credit notes taken off |
 | | Outstanding and ageing | Same figures as the Outstanding screen |
-| | Collections | Payments received in the dates |
+| | Collections | Payments received in the dates, and credit paid back to customers (with a minus) |
 | | Payables | Same figures as the Payables screen |
 | | Expenses | Expenses in the dates |
 | Owner only | Order profitability | Per order: value before GST, material cost, margin and margin % |

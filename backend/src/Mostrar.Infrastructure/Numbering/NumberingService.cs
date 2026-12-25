@@ -55,7 +55,11 @@ public sealed class NumberingService(AppDbContext db, ICurrentUser currentUser, 
                 ?? throw new BusinessRuleException("That branch was not found.");
         }
 
-        return NumberFormat.Apply(series.Format, sequence.Value, branchCode);
+        var number = NumberFormat.Apply(series.Format, sequence.Value, branchCode);
+        return number.Length <= NumberFormat.MaxLengthOf(documentType)
+            ? number
+            : throw new BusinessRuleException($"The next number, {number}, has {number.Length} characters. GST allows {NumberFormat.MaxLengthOf(documentType)}. "
+                + $"Ask the Owner to shorten the {DocumentTypeNames.Of(documentType).ToLowerInvariant()} format in Settings → Numbering.");
     }
 
     private async Task<SeriesInfo?> LoadSeriesAsync(DocumentType documentType, CancellationToken cancellationToken) =>

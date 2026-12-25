@@ -5,6 +5,7 @@ import {
   type TypedActivityKind,
 } from '../../shared/ui'
 import { recordKey } from '../../shared/records/recordsApi'
+import { statusName } from '../../shared/lib/statusName'
 import { saveProblem } from '../settings/saveProblem'
 import { FollowUpChips } from './FollowUpChips'
 import { followUpDone, FOLLOW_UP_OPTIONS_KEY, FOLLOW_UPS_KEY, getFollowUpOptions } from './followUpsApi'
@@ -34,7 +35,7 @@ export function FollowUpDoneDialog({ lead: live, onClose }: {
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const name = (key: string) => options?.statuses.find((s) => s.key === key)?.name ?? key
+  const name = (key: string) => statusName(options?.statuses, key)
   const choices = options?.statuses.filter((s) => s.canSetByHand && s.key !== lead.status) ?? []
   const lost = status === 'Lost'
   const pickDate = (date: string) => {

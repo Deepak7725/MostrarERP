@@ -1,7 +1,18 @@
+import { formatINR } from '../../shared/lib/format'
 import type { ReceiptOptions } from './receiptsApi'
 
 /** An amount as the Amount box holds it: whole paise, so 1000.1 − 999.8 is "0.3" and not "0.30000000000006821". */
 export const paiseText = (amount: number): string => String(Math.round(amount * 100) / 100)
+
+/**
+ * The next step where the customer has free credit (task H.3): it goes in before anyone asks them for money. `most`: what the Use
+ * credit box starts with, never above what is left on the record. `due`: the advance or the balance this is about.
+ */
+export function creditText(credit: number, most: number, due: number, what: 'advance' | 'balance'): string {
+  const use = Math.min(credit, most)
+  const rest = Number(paiseText(due - use))
+  return `use ${formatINR(use)} of the customer's credit for the ${what}${rest > 0 ? `; ${formatINR(rest)} is still to receive after that` : ''}`
+}
 
 /** What "Full balance" fills in: the invoice the box was opened from, else all the customer owes. Never above what they owe. */
 export function fullBalance(account: { owed: number; openInvoices: { id: number; balance: number }[] } | undefined, invoiceId?: number): number {

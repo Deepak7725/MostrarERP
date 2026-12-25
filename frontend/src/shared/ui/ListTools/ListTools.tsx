@@ -1,9 +1,11 @@
 import { useState, type ReactNode, type Ref } from 'react'
 import { DropdownMenu } from 'radix-ui'
 import { Check, Columns3, Download, Ellipsis } from 'lucide-react'
+import { cx } from '../../lib/cx'
 import { Button } from '../Button/Button'
 import { useToast } from '../Toast/toastContext'
 import type { Column } from '../Table/DataTable'
+import { phoneRole } from '../Table/phoneRole'
 import styles from './ListTools.module.css'
 
 /**
@@ -39,7 +41,7 @@ export function ColumnChooser<T>({
             return (
               <DropdownMenu.CheckboxItem
                 key={c.id}
-                className={styles.item}
+                className={cx(styles.item, phoneRole(c) === 'hidden' && styles.notOnPhone)}
                 checked={on}
                 disabled={on && shown.length === 1}
                 onSelect={(e) => e.preventDefault()}
@@ -104,14 +106,19 @@ export interface MoreItem {
   disabled?: boolean
 }
 
-/** "More" menu of a page header (design §5.2): the rarely used actions (Hold, Cancel, Delete). Items the person may not use are `false`; no items, no button. */
-export function MoreMenu({ items, loading, ref }: { items: (MoreItem | false | null | undefined)[]; /** An item's work is under way (the menu itself has closed). */ loading?: boolean; ref?: Ref<HTMLButtonElement> }) {
+/**
+ * "More" menu of a page header (design §5.2): the rarely used actions (Hold, Cancel, Delete). Items the person may not use are `false`; no items, no button.
+ * `row`: the name of a list row; the button is then only the three dots, so the row's actions always fit.
+ */
+export function MoreMenu({ items, loading, row, ref }: { row?: string; items: (MoreItem | false | null | undefined)[]; /** An item's work is under way (the menu itself has closed). */ loading?: boolean; ref?: Ref<HTMLButtonElement> }) {
   const shown = items.filter((i) => !!i)
   if (shown.length === 0) return null
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
-        <Button ref={ref} variant="secondary" icon={<Ellipsis />} loading={loading}>More</Button>
+        {row
+          ? <Button ref={ref} variant="ghost" size="sm" iconOnly icon={<Ellipsis />} loading={loading} aria-label={`More for ${row}`} />
+          : <Button ref={ref} variant="secondary" icon={<Ellipsis />} loading={loading}>More</Button>}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className={styles.menu} align="end" sideOffset={6} collisionPadding={16}>

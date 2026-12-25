@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { FileDown, X } from 'lucide-react'
 import { Badge, Button, useToast, type Column } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 import { downloadReceiptPdf, RECEIPT_BADGE, type Receipt } from './receiptsApi'
 
 const OUTCOME_TEXT = { Refund: 'To be refunded', Credit: 'Kept as customer credit' } as const
@@ -28,17 +28,18 @@ export function receiptColumns(opts: { withOrder: boolean; withCustomer: boolean
         </span>
       ),
     },
-    { id: 'receiptDate', header: 'Date', sortKey: 'receiptDate', cell: (r) => <span className={styles.nowrap}>{formatDate(r.receiptDate)}</span> },
+    { id: 'receiptDate', header: 'Date', phone: 'plain', sortKey: 'receiptDate', cell: (r) => <span className={styles.nowrap}>{formatDate(r.receiptDate)}</span> },
     {
       id: 'amount',
       header: 'Amount',
+      phone: 'amount',
       sortKey: 'amount',
-      align: 'end',
-      cell: (r) => <span className={styles.num}>{formatINR(r.amount)}</span>,
+      money: (r) => r.amount,
     },
     {
       id: 'mode',
       header: 'Paid by',
+      phone: 'plain',
       cell: (r) => (
         <span className={styles.person}>
           <span>{r.mode}</span>
@@ -58,6 +59,8 @@ export function receiptColumns(opts: { withOrder: boolean; withCustomer: boolean
           {/* Here, not among the actions: on a laptop those are out of sight to the right, and this is the order's next step (task G.1). */}
           {r.canMarkRefunded && <Button size="sm" aria-label={`Mark receipt ${r.number} refunded`} onClick={() => opts.onRefund(r)}>Mark refunded</Button>}
           {r.refundedOn && <span className={styles.meta}>{[formatDate(r.refundedOn), r.refundMode, r.refundReference].filter(Boolean).join(' · ')}</span>}
+          {r.creditOnOrders && <span className={styles.meta}>Credit used on {r.creditOnOrders}</span>}
+          {r.paidBack > 0 && <span className={styles.meta}>{formatINR(r.paidBack)} paid back</span>}
           {r.credit > 0 && <span className={styles.meta}>{formatINR(r.credit)} credit left</span>}
         </span>
       ),

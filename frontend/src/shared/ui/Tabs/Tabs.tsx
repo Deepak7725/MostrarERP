@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, type ComponentProps } from 'react'
 import { Tabs as RadixTabs } from 'radix-ui'
+import { useSelectedInSight } from '../../hooks/useSelectedInSight'
 import { cx } from '../../lib/cx'
 import styles from './Tabs.module.css'
 import { useRememberedTab } from './useRememberedTab'
 
 /**
- * Design system §4 Tabs: text tabs; the selected one gets ink text and a 2px gold underline. Arrow keys move between tabs.
+ * Design system §4 Tabs: text tabs; the selected one gets ink text and a 2px gold underline, and is scrolled into sight. Arrow keys move between tabs.
  * `remember="order"` reopens the screen on the last tab used (with `defaultValue` as the first-time tab).
  */
 export function Tabs({ className, remember, ...rest }: ComponentProps<typeof RadixTabs.Root> & { remember?: string }) {
@@ -24,7 +25,8 @@ function RememberedTabs({ className, remember, defaultValue = '', ...rest }: Com
 }
 
 export function TabsList({ className, ...rest }: ComponentProps<typeof RadixTabs.List>) {
-  return <RadixTabs.List className={cx(styles.list, className)} {...rest} />
+  const ref = useSelectedInSight<HTMLDivElement>()
+  return <RadixTabs.List ref={ref} className={cx(styles.list, className)} {...rest} />
 }
 
 export function TabsTrigger({ className, ...rest }: ComponentProps<typeof RadixTabs.Trigger>) {

@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import {
-  Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar,
+  Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
@@ -27,7 +27,7 @@ export function JobCardsPage() {
   const canCreate = usePermission(SCREENS.jobCards, 'create')
   const canSeeOrders = usePermission(SCREENS.orders)
   const list = useListState('production.jobcards', { filters: FILTERS, sort: '-number' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...JOB_CARDS_KEY, 'list', params],
@@ -44,7 +44,8 @@ export function JobCardsPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />

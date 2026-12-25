@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { Plus } from 'lucide-react'
 import {
-  Badge, Button, Card, CardBody, Checkbox, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar,
+  Badge, Button, Card, CardBody, Checkbox, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn,
   type Column,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
@@ -20,7 +20,7 @@ export function CustomersPage() {
   const canExport = usePermission(SCREENS.customers, 'export')
   const navigate = useNavigate()
   const list = useListState('crm.customers', { filters: CUSTOMER_FILTERS, sort: 'businessName' })
-  const query = { sort: list.sort, search: list.search, assignedToId: list.filters.assignedToId, showInactive: list.filters.showInactive }
+  const query = { sort: list.sort, search: list.searchFor, assignedToId: list.filters.assignedToId, showInactive: list.filters.showInactive }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...CUSTOMERS_KEY, 'list', params],
@@ -46,6 +46,7 @@ export function CustomersPage() {
     {
       id: 'contact',
       header: 'Contact',
+      phone: 'plain',
       cell: (c) =>
         c.contactName ? (
           <span className={styles.person}>
@@ -56,9 +57,9 @@ export function CustomersPage() {
           ''
         ),
     },
-    { id: 'city', header: 'City', sortKey: 'city', value: (c) => c.city },
-    { id: 'gstin', header: 'GSTIN', sortKey: 'gstin', value: (c) => c.gstin ?? '' },
-    { id: 'assignedTo', header: 'Salesperson', value: (c) => c.assignedTo ?? '' },
+    { id: 'city', header: 'City', phone: 'plain', sortKey: 'city', value: (c) => c.city },
+    { id: 'gstin', header: 'GSTIN', phone: 'hidden', sortKey: 'gstin', value: (c) => c.gstin ?? '' },
+    { id: 'assignedTo', header: 'Salesperson', phone: 'plain', value: (c) => c.assignedTo ?? '' },
     {
       id: 'status',
       header: 'Status',
@@ -78,7 +79,8 @@ export function CustomersPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, CUSTOMER_FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />

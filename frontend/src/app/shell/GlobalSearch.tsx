@@ -5,6 +5,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { CornerDownLeft, Search, X } from 'lucide-react'
 import { apiFetch } from '../../shared/api/http'
 import { Spinner } from '../../shared/ui'
+import { useReturnFocus } from '../../shared/hooks/useReturnFocus'
 import { cx } from '../../shared/lib/cx'
 import styles from './GlobalSearch.module.css'
 
@@ -28,6 +29,7 @@ const MIN = 2
  */
 export function GlobalSearch({ className }: { className?: string }) {
   const [open, setOpen] = useState(false)
+  const giveFocusBack = useReturnFocus(open)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -50,7 +52,7 @@ export function GlobalSearch({ className }: { className?: string }) {
       </RadixDialog.Trigger>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className={styles.overlay} />
-        <RadixDialog.Content className={styles.panel} aria-describedby={undefined}>
+        <RadixDialog.Content className={styles.panel} aria-describedby={undefined} onCloseAutoFocus={giveFocusBack}>
           <RadixDialog.Title className="sr-only">Search</RadixDialog.Title>
           {open && <SearchBody onDone={() => setOpen(false)} />}
         </RadixDialog.Content>

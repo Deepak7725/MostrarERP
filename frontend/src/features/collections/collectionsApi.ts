@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
 import type { Paged } from '../settings/settingsApi'
+import { DASHBOARD_KEY } from '../dashboard/dashboardApi'
 import { INVOICES_KEY, type InvoiceTotals } from '../invoices/invoicesApi'
 import { ORDERS_KEY } from '../orders/ordersApi'
 import { RECEIPTS_KEY, type Receipt } from '../receipts/receiptsApi'
@@ -33,7 +34,7 @@ export interface OutstandingRow {
   customerName: string
   salesperson: string | null
   invoices: number
-  oldestDue: string
+  oldestDue: string | null // null: only free credit, nothing owed
   notDue: number
   days1To30: number
   days31To60: number
@@ -102,6 +103,29 @@ export interface CreditNote {
   applied: number
   canCancel: boolean
   version: number
+  /** Its goods are free for a new invoice (task H.4). */
+  billAgain: boolean
+  /** Of its customer credit, what is still free. */
+  creditLeft: number
+  paidBack: number
+}
+
+/** Customer credit paid back to the customer (task H.3). */
+export interface CreditRefund {
+  id: number
+  customerId: number
+  refundDate: string
+  mode: string
+  reference: string | null
+  bankAccount: string | null
+  amount: number
+  /** The receipts and credit notes the money came from: "REC/0001, CN/0002". */
+  sources: string
+  status: 'Paid' | 'Cancelled'
+  cancelReason: string | null
+  paidBy: string | null
+  canCancel: boolean
+  version: number
 }
 
 /** An invoice line with what can still be credited back. */
@@ -128,6 +152,7 @@ export interface CreditNoteListQuery {
 
 export const OUTSTANDING_KEY = ['outstanding'] as const
 export const CREDIT_NOTES_KEY = ['credit-notes'] as const
+export const CREDIT_REFUNDS_KEY = ['credit-refunds'] as const
 export const accountKey = (customerId: number) => ['outstanding', 'account', customerId] as const
 export const creditNoteKey = (id: number) => ['credit-notes', 'one', id] as const
 
@@ -156,10 +181,22 @@ export const exportCreditNotes = (q: CreditNoteListQuery, columns: string[]) =>
   downloadFile(`/api/credit-notes/export?${queryString({ ...q, columns: columns.join(',') })}`)
 export const getCreditNote = (id: number, signal?: AbortSignal) => apiFetch<CreditNote>(`/api/credit-notes/${id}`, { signal })
 export const getCreditable = (invoiceId: number, signal?: AbortSignal) => apiFetch<CreditableLine[]>(`/api/credit-notes/creditable/${invoiceId}`, { signal })
-export const createCreditNote = (input: { invoiceId: number; noteDate: string; reason: string; lines: { invoiceLineId: number; quantity: number }[]; clientKey: string }, signal?: AbortSignal) =>
+export const createCreditNote = (input: { invoiceId: number; noteDate: string; reason: string; lines: { invoiceLineId: number; quantity: number }[]; billAgain: boolean; clientKey: string }, signal?: AbortSignal) =>
   apiFetch<CreditNote>('/api/credit-notes', { body: input, signal })
 export const cancelCreditNote = (id: number, reason: string, version: number) => apiFetch<CreditNote>(`/api/credit-notes/${id}/cancel`, { body: { reason, version } })
 export const downloadCreditNotePdf = (id: number) => downloadFile(`/api/credit-notes/${id}/pdf`)
+
+export const getCreditRefunds = (customerId: number, signal?: AbortSignal) => apiFetch<CreditRefund[]>(`/api/credit-refunds?customerId=${customerId}`, { signal })
+export const payBackCredit = (input: {
+  customerId: number
+  refundDate: string
+  paymentModeId: number
+  reference: string | null
+  bankAccountId: number | null
+  amount: number
+  clientKey: string
+}, signal?: AbortSignal) => apiFetch<CreditRefund>('/api/credit-refunds', { body: input, signal })
+export const cancelCreditRefund = (id: number, reason: string, version: number) => apiFetch<CreditRefund>(`/api/credit-refunds/${id}/cancel`, { body: { reason, version } })
 
 export const CREDIT_NOTE_BADGE: Record<CreditNoteStatus, BadgeVariant> = { Issued: 'ok', Cancelled: 'bad' }
 
@@ -179,13 +216,15 @@ export function splitOldestFirst(amount: number, invoices: OpenInvoice[], firstI
   return out
 }
 
-/** Everything that shows money owed or received is fetched again after a payment, credit use or credit note. */
+/** Everything that shows money owed or received is fetched again after a payment, credit use, pay-back or credit note. */
 export async function refreshMoney(queryClient: QueryClient) {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: INVOICES_KEY }),
     queryClient.invalidateQueries({ queryKey: RECEIPTS_KEY }),
     queryClient.invalidateQueries({ queryKey: OUTSTANDING_KEY }),
     queryClient.invalidateQueries({ queryKey: CREDIT_NOTES_KEY }),
+    queryClient.invalidateQueries({ queryKey: CREDIT_REFUNDS_KEY }),
+    queryClient.invalidateQueries({ queryKey: DASHBOARD_KEY }),
     queryClient.invalidateQueries({ queryKey: ORDERS_KEY }),
     queryClient.invalidateQueries({ queryKey: ['records'] }),
   ])

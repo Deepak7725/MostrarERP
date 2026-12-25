@@ -8,7 +8,7 @@ const choices: MoveChoice[] = [
 
 describe('checkMoveRows', () => {
   it('accepts good rows', () => {
-    expect(checkMoveRows([{ materialId: '1', quantity: '4' }, { materialId: '2', quantity: '0.5' }], 'return', choices)).toEqual({})
+    expect(checkMoveRows([{ materialId: '1', quantity: '4' }, { materialId: '2', quantity: '1.005' }], 'return', choices)).toEqual({})
   })
 
   it('needs a material once, a quantity above 0 and at most three decimals', () => {

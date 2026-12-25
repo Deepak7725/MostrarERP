@@ -338,7 +338,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
     public async Task<DesignFileContent> OpenBackdropImageAsync(long id, CancellationToken cancellationToken)
     {
         var backdrop = await db.Backdrops.AsNoTracking().SingleOrDefaultAsync(b => b.Id == id, cancellationToken).ConfigureAwait(false) ?? throw NotFound("backdrop");
-        return new DesignFileContent(backdrop.ImageType, $"backdrop-{id}{AttachmentTypes.ExtensionFor(backdrop.ImageType)}", files.OpenRead(backdrop.ImageKey));
+        return new DesignFileContent(backdrop.ImageType, $"backdrop-{id}{AttachmentTypes.ExtensionFor(backdrop.ImageType)}", files.OpenRead(backdrop.ImageKey), backdrop.ImageKey);
     }
 
     // ----- Props -----
@@ -437,7 +437,7 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         var prop = await db.DesignProps.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, cancellationToken).ConfigureAwait(false) ?? throw NotFound("prop");
         return prop.ModelKey is null
             ? throw new NotFoundException("This prop has no 3D model yet.")
-            : new DesignFileContent(GlbFile.ContentType, $"prop-{id}.glb", files.OpenRead(prop.ModelKey));
+            : new DesignFileContent(GlbFile.ContentType, $"prop-{id}.glb", files.OpenRead(prop.ModelKey), prop.ModelKey);
     }
 
     // ----- Extra charges -----

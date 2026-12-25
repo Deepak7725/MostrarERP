@@ -1,18 +1,17 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import {
-  Badge, Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar,
+  Badge, Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn,
   type Column,
 } from '../../shared/ui'
-import { formatDate, formatINR } from '../../shared/lib/format'
+import { formatDate } from '../../shared/lib/format'
 import { useListState } from '../../shared/hooks/useListState'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
-import quotationStyles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 import {
   exportOrders, getOrderOptions, getOrders, ORDER_BADGE, ORDER_OPTIONS_KEY, orderStatusName, ORDERS_KEY, type OrderListItem,
 } from './ordersApi'
 
-const styles = quotationStyles
 const FILTERS = { status: 'all', assignedToId: '', due: '' }
 
 /** Screen column → the server's export column keys (Application/Sales SalesOrderExport). */
@@ -36,7 +35,7 @@ export function OrdersPage() {
   const canCreate = usePermission(SCREENS.orders, 'create')
   const canSeeQuotations = usePermission(SCREENS.quotations)
   const list = useListState('sales.orders', { filters: FILTERS, sort: '-number' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...ORDERS_KEY, 'list', params],
@@ -60,8 +59,8 @@ export function OrdersPage() {
       ),
     },
     { id: 'status', header: 'Status', sortKey: 'status', cell: (o) => <Badge variant={ORDER_BADGE[o.status]}>{orderStatusName(options, o.status)}</Badge> },
-    { id: 'total', header: 'Total', sortKey: 'grandTotal', align: 'end', cell: (o) => <span className={styles.num}>{formatINR(o.grandTotal)}</span> },
-    { id: 'orderDate', header: 'Date', sortKey: 'orderDate', cell: (o) => <span className={styles.nowrap}>{formatDate(o.orderDate)}</span> },
+    { id: 'total', header: 'Total', phone: 'amount', sortKey: 'grandTotal', money: (o) => o.grandTotal },
+    { id: 'orderDate', header: 'Date', phone: 'plain', sortKey: 'orderDate', cell: (o) => <span className={styles.nowrap}>{formatDate(o.orderDate)}</span> },
     {
       id: 'promisedDate',
       header: 'Promised',
@@ -72,7 +71,7 @@ export function OrdersPage() {
         </span>
       ),
     },
-    { id: 'assignedTo', header: 'Salesperson', value: (o) => o.assignedTo ?? '' },
+    { id: 'assignedTo', header: 'Salesperson', phone: 'plain', value: (o) => o.assignedTo ?? '' },
   ]
   const exportColumns = columns.filter((c) => !list.hidden.includes(c.id)).flatMap((c) => EXPORT_KEYS[c.id] ?? [])
 
@@ -82,7 +81,8 @@ export function OrdersPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
@@ -94,6 +94,7 @@ export function OrdersPage() {
             <Select aria-label="Status" value={list.filters.status} onChange={(e) => list.setFilters({ status: e.target.value })}>
               <option value="all">All statuses</option>
               {options?.statuses.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
+              <option value="WaitingAdvance">Waiting for advance</option>
               {canSeeInvoices && <option value="ToBill">Not yet invoiced</option>}
             </Select>
             <Select aria-label="Due" value={list.filters.due} onChange={(e) => list.setFilters({ due: e.target.value })}>

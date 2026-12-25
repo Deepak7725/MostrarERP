@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { SCREENS, usePermission } from '../auth/permissions'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 
 /**
  * A message that names "Settings → Company" or "Settings → Tax", with that name as a link (task F.48). It opens in a new tab, so the

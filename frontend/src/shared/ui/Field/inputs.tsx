@@ -77,7 +77,7 @@ export function Textarea({
   return <textarea ref={ref} className={cx(styles.control, styles.textarea, className)} {...control} {...rest} />
 }
 
-/** Native select (works best on phones), styled like the other inputs. */
+/** Native select (works best on phones), styled like the other inputs. `className` sizes the whole box, arrow included. */
 export function Select({
   className,
   children,
@@ -86,8 +86,8 @@ export function Select({
 }: SelectHTMLAttributes<HTMLSelectElement> & { ref?: Ref<HTMLSelectElement> }) {
   const control = useFieldControl()
   return (
-    <div className={styles.selectWrap}>
-      <select ref={ref} className={cx(styles.control, styles.select, className)} {...control} {...rest}>
+    <div className={cx(styles.selectWrap, className)}>
+      <select ref={ref} className={cx(styles.control, styles.select)} {...control} {...rest}>
         {children}
       </select>
       <ChevronDown className={styles.chevron} size={16} aria-hidden="true" />

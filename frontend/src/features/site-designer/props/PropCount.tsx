@@ -1,7 +1,6 @@
 import { Card, CardBody, CardHeader, DataTable, State, type Column } from '../../../shared/ui'
 import { makeLook, type Library } from '../scene/look'
 import { count } from '../../../shared/lib/count'
-import { formatINR } from '../../../shared/lib/format'
 import { BASE_SHAPE_NAMES, countBases, type SceneBase } from '../scene/bases'
 import { countTrays, padText, type SceneTray } from '../scene/trays'
 import { countProps, propName, type CountRow, type Placement } from './props'
@@ -25,7 +24,7 @@ export function PropCount({ placements, library, themeId, bases = [], trays = []
         return <span><strong>{propName(p)}</strong>{p && <span className={styles.meta}> {p.productCode}</span>}</span>
       },
     },
-    { id: 'colours', header: 'Body / metal', value: (r) => `${colourName(r.bodyColourId, 'propBody')} / ${colourName(r.metalColourId, 'propMetal')}` },
+    { id: 'colours', header: 'Body / metal', phone: 'plain', value: (r) => `${colourName(r.bodyColourId, 'propBody')} / ${colourName(r.metalColourId, 'propMetal')}` },
     { id: 'count', header: 'Count', align: 'end', mono: true, value: (r) => r.count },
   ]
   return (
@@ -56,8 +55,8 @@ function BaseCount({ bases, library, colourName }: { bases: SceneBase[]; library
         </span>
       ),
     },
-    { id: 'colour', header: 'Colour', value: ({ base: b }) => colourName(b.colourId) },
-    { id: 'price', header: 'Price', align: 'end', mono: true, value: ({ base: b }) => b.rate ? formatINR(b.rate) : null },
+    { id: 'colour', header: 'Colour', phone: 'plain', value: ({ base: b }) => colourName(b.colourId) },
+    { id: 'price', header: 'Price', money: ({ base: b }) => b.rate || null },
     { id: 'count', header: 'Count', align: 'end', mono: true, value: (r) => r.count },
   ]
   return (
@@ -80,8 +79,8 @@ function TrayCount({ trays, library, colourName }: { trays: SceneTray[]; library
         </span>
       ),
     },
-    { id: 'colours', header: 'Tray / pads', value: ({ tray: t }) => `${colourName(t.colourId, 'board')} / ${colourName(t.padColourId, 'propBody')}` },
-    { id: 'price', header: 'Price', align: 'end', mono: true, value: ({ tray: t }) => t.rate ? formatINR(t.rate) : null },
+    { id: 'colours', header: 'Tray / pads', phone: 'plain', value: ({ tray: t }) => `${colourName(t.colourId, 'board')} / ${colourName(t.padColourId, 'propBody')}` },
+    { id: 'price', header: 'Price', money: ({ tray: t }) => t.rate || null },
     { id: 'count', header: 'Count', align: 'end', mono: true, value: (r) => r.count },
   ]
   const total = rows.reduce((n, r) => n + r.count, 0)

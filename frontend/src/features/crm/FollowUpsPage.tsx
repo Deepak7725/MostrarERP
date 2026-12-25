@@ -5,6 +5,7 @@ import { CalendarCheck, MessageCircle, Phone } from 'lucide-react'
 import { activityKind, Badge, Button, Notice, PageHeader, Select, Skeleton, State } from '../../shared/ui'
 import { formatDate } from '../../shared/lib/format'
 import { cx } from '../../shared/lib/cx'
+import { statusName } from '../../shared/lib/statusName'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { FollowUpDoneDialog } from './FollowUpDoneDialog'
 import {
@@ -103,7 +104,7 @@ function FollowUpCard({ item, today, options, showPerson, canOpenLead, onDone }:
 }) {
   const late = daysBetween(item.nextFollowUpDate, today)
   const when = late > 0 ? `${formatDate(item.nextFollowUpDate)} · ${late} ${late === 1 ? 'day' : 'days'} late` : late === 0 ? 'Today' : formatDate(item.nextFollowUpDate)
-  const statusName = options?.statuses.find((s) => s.key === item.status)?.name ?? item.status
+  const status = statusName(options?.statuses, item.status)
   const last = item.lastActivity
 
   return (
@@ -121,7 +122,7 @@ function FollowUpCard({ item, today, options, showPerson, canOpenLead, onDone }:
         {item.city && <> · {item.city}</>}
       </p>
       <p className={styles.line}>
-        <Badge variant={STATUS_BADGE[item.status]}>{statusName}</Badge>
+        <Badge variant={STATUS_BADGE[item.status]}>{status}</Badge>
         <span className={cx(styles.when, late > 0 && styles.overdue)}>{when}</span>
         {showPerson && item.assignedTo && <span className={styles.person}>{item.assignedTo}</span>}
       </p>

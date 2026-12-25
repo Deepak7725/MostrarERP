@@ -41,7 +41,7 @@ internal sealed class ShopDesignSheets(IShopDesignService designs, AppDbContext 
         if (sheet == ShopDesignSheet.DesignSheet)
         {
             var keys = await db.Attachments.AsNoTracking()
-                .Where(a => a.RecordType == ShopDesign.RecordKey && a.RecordId == id && a.FileName.StartsWith("Snapshot ") && a.ContentType == "image/png")
+                .Where(a => a.RecordType == ShopDesign.RecordKey && a.RecordId == id && a.FileName.StartsWith("Snapshot ") && (a.ContentType == Application.Records.AttachmentTypes.Png || a.ContentType == Application.Records.AttachmentTypes.Jpeg))
                 .OrderByDescending(a => a.Id).Take(MaxSnapshots).Select(a => a.StorageKey)
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
             foreach (var key in keys)

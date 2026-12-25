@@ -71,7 +71,7 @@ export function ListsSection() {
           i.name
         ),
     },
-    { id: 'code', header: 'Code', mono: true, value: (i) => i.code ?? '' },
+    { id: 'code', header: 'Code', phone: 'plain', mono: true, value: (i) => i.code ?? '' },
     { id: 'status', header: 'Status', cell: (i) => <Badge variant={i.isActive ? 'ok' : 'neutral'}>{i.isActive ? 'Active' : 'Off'}</Badge> },
     {
       id: 'actions',
@@ -128,12 +128,10 @@ export function ListsSection() {
             ))}
           </Select>
         </div>
-        <Toolbar>
+        <Toolbar filtersOn={includeInactive ? 1 : 0}>
           <SearchInput label="Search items" placeholder="Name or code" value={search} onChange={setSearch} />
-        </Toolbar>
-        <div className={styles.toolbarBelow}>
           <Checkbox label="Show switched-off items" checked={includeInactive} onChange={(ev) => setIncludeInactive(ev.target.checked)} />
-        </div>
+        </Toolbar>
         {items.isLoadingError ? (
           <State kind="error" title="Could not load the items" action={<Button onClick={() => void items.refetch()}>Try again</Button>} />
         ) : (

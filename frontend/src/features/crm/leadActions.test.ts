@@ -54,19 +54,22 @@ describe('the next-step lines (task G.6)', () => {
 
   it('a customer: overdue money first, then new work', () => {
     const names = { receive: 'Accounts', newDesign: 'Salesperson', newQuotation: 'Salesperson' }
-    const yes = { receive: true, newDesign: true, newQuotation: true }
-    const no = { receive: false, newDesign: false, newQuotation: false }
-    const sees = (overdue: number | null, can: typeof yes, isActive = true) => {
-      const { state, main } = customerNext({ isActive, overdue }, can, names)
+    const yes = { useCredit: true, receive: true, newDesign: true, newQuotation: true }
+    const no = { useCredit: false, receive: false, newDesign: false, newQuotation: false }
+    const sees = (overdue: number | null, can: typeof yes, isActive = true, credit = 0) => {
+      const { state, main } = customerNext({ isActive, overdue, credit }, can, names)
       return `${main ?? '-'} | ${state.kind === 'waiting' ? `Waiting for ${state.who}` : state.kind}: ${state.text}`
     }
     expect(sees(500, yes)).toBe('receive | next: receive the ₹500.00 that is overdue')
+    expect(sees(500, yes, true, 80)).toBe("useCredit | next: use the customer's credit of ₹80.00 on the overdue invoice") // before asking for money (task H.3)
+    expect(sees(500, { ...yes, useCredit: false }, true, 80)).toBe('receive | next: receive the ₹500.00 that is overdue')
+    expect(sees(0, no, true, 80)).toBe('- | done: No payment is overdue.')
     expect(sees(500, yes, false)).toBe('receive | next: receive the ₹500.00 that is overdue')
     expect(sees(500, { ...yes, receive: false })).toBe('newDesign | next: start a shop design for new work')
     expect(sees(0, { ...yes, newDesign: false })).toBe('newQuotation | next: make a quotation for new work')
     expect(sees(500, no)).toBe('- | Waiting for Accounts: receive the ₹500.00 that is overdue')
     expect(sees(0, no)).toBe('- | done: No payment is overdue.')
     expect(sees(null, no)).toBe('- | Waiting for Salesperson: start a shop design for new work')
-    expect(sees(0, yes, false)).toBe('- | done: This customer is switched off.')
+    expect(sees(0, yes, false)).toBe('- | stopped: This customer is switched off.')
   })
 })

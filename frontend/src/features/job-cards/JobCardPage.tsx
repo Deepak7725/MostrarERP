@@ -3,8 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { FileDown, Pencil, Trash2 } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, KeyValueList, NextStep, PageHeader, State, Tabs, TabsContent, TabsList,
-  TabsTrigger, useToast, type KeyValue,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, KeyValueList, LineCell, LinesTable, NextStep, RecordHeader, State, Tabs,
+  TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatDateTime } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
@@ -14,8 +14,9 @@ import { advanceDue } from '../orders/orderActions'
 import { CheckingOrder } from '../orders/CheckingOrder'
 import { OrderNextStep } from '../orders/OrderNextStep'
 import { getOrder, orderKey } from '../orders/ordersApi'
-import quotationStyles from '../quotations/Quotations.module.css'
-import { saveProblem } from '../settings/saveProblem'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
+import { ConfirmDelete } from '../settings/ConfirmDelete'
 import {
   deleteJobCard, downloadJobCardPdf, getJobCard, getJobCardOptions, JOB_CARD_BADGE, JOB_CARD_OPTIONS_KEY, jobCardKey, jobCardStatusName, JOB_CARDS_KEY,
   type JobCard,
@@ -25,8 +26,6 @@ import { JobMaterials } from './JobMaterials'
 import { jobCardDone, jobCardNext } from './jobCardNext'
 import { JobMoves, MoveDialog, type Mode, type MoveTarget } from './JobMoves'
 import moveStyles from './JobMoves.module.css'
-
-const styles = quotationStyles
 
 /** One job card (/job-cards/:id): components, stages, Activity and Attachments; Print, Edit and Delete while Open. */
 export function JobCardPage() {
@@ -41,15 +40,14 @@ export function JobCardPage() {
   const stock = !isSwitchedOff(usePermissions().data, [SCREENS.materials]) // Inventory & purchase module (task 3.4 Materials tab)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [asking, setAsking] = useState<Mode | null>(null) // kept here: the line's button goes away while the order is on hold, what was typed stays
-  const [busy, setBusy] = useState(false)
-  const { data: j, isLoadingError: isError } = useQuery({ queryKey: jobCardKey(id), queryFn: ({ signal }) => getJobCard(id, signal) })
+  const { data: j, isLoadingError: isError, error } = useQuery({ queryKey: jobCardKey(id), queryFn: ({ signal }) => getJobCard(id, signal) })
   // The server starts no job before the advance is in: say so before the tap.
   const order = useQuery({
     queryKey: orderKey(j?.orderId ?? 0), queryFn: ({ signal }) => getOrder(j!.orderId, signal), enabled: canSeeOrders && j?.status === 'Open',
   })
   const { data: options } = useQuery({ queryKey: JOB_CARD_OPTIONS_KEY, queryFn: ({ signal }) => getJobCardOptions(signal) })
 
-  if (isError) return <State kind="error" title="Could not open this job card" description="It may not exist, or you may not have access to it." />
+  if (isError) return <RecordError title="Could not open this job card" error={error} />
   if (!j || !options) return <PageSkeleton />
 
   const print = async () => {
@@ -59,33 +57,16 @@ export function JobCardPage() {
       toast({ tone: 'error', title: 'Could not make the PDF. Try again.' })
     }
   }
-  const remove = async () => {
-    setBusy(true)
-    try {
-      await deleteJobCard(j.id, j.version)
-      await queryClient.invalidateQueries({ queryKey: JOB_CARDS_KEY })
-      queryClient.removeQueries({ queryKey: jobCardKey(j.id) })
-      toast({ tone: 'success', title: `Job card ${j.number} deleted` })
-      void navigate('/job-cards')
-    } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'job card').message })
-      setConfirmDelete(false)
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const done = jobCardDone(j)
   const { state, main } = jobCardNext(
     j, may, { editOrder: who(SCREENS.orders, 'edit'), receive: who(SCREENS.receipts, 'create'), move: who(SCREENS.productionBoard, 'edit') },
-    order.data ? advanceDue(order.data) : 0,
+    order.data ? advanceDue(order.data) : 0, order.data?.creditAvailable,
   )
 
   const rows: KeyValue[] = [
     { label: 'Order', value: <Link className={styles.link} to={`/orders/${j.orderId}`}>{j.orderNumber}</Link> },
     { label: 'Customer', value: <Link className={styles.link} to={`/customers/${j.customerId}`}>{j.customerName}</Link> },
     ...(j.showroom ? [{ label: 'Delivery site', value: j.showroom }] : []),
-    { label: 'Target date', value: formatDate(j.targetDate) },
     { label: 'Salesperson', value: j.assignedTo ?? '—' },
     { label: 'Made on', value: `${formatDate(j.createdAtUtc)}${j.createdBy ? ` by ${j.createdBy}` : ''}` },
   ]
@@ -93,16 +74,11 @@ export function JobCardPage() {
   return (
     <>
       <Breadcrumbs items={[{ label: 'Job cards', to: '/job-cards' }, { label: j.number }]} />
-      <PageHeader
-        sticky
-        title={
-          <span className={styles.titleRow}>
-            <span className={styles.docNo}>{j.number}</span>
-            <Badge variant={JOB_CARD_BADGE[j.status]}>{jobCardStatusName(options, j.status)}</Badge>
-            <JobBadges late={j.late} rework={false} onHold={j.onHold} />
-          </span>
-        }
-        description={j.title}
+      <RecordHeader
+        title={j.customerName}
+        number={j.number}
+        badge={<><Badge variant={JOB_CARD_BADGE[j.status]}>{jobCardStatusName(options, j.status)}</Badge><JobBadges late={j.late} rework={false} onHold={j.onHold} /></>}
+        facts={[{ label: 'Job', value: j.title }, { label: 'Target date', value: formatDate(j.targetDate) }]}
         actions={
           <>
             {canPrint && <Button variant="secondary" icon={<FileDown />} onClick={() => void print()}>Print</Button>}
@@ -176,19 +152,19 @@ export function JobCardPage() {
       </div>
       {asking && <MoveDialog job={pageTarget(j)} mode={asking} onClose={() => setAsking(null)} />}
       {confirmDelete && (
-        <Dialog
-          open
-          onOpenChange={(open) => !open && setConfirmDelete(false)}
+        <ConfirmDelete
           title="Delete this job card?"
-          footer={
-            <>
-              <Button variant="ghost" onClick={() => setConfirmDelete(false)}>Keep it</Button>
-              <Button variant="primary" loading={busy} onClick={() => void remove()}>Delete job card</Button>
-            </>
-          }
-        >
-          <p>{j.number} ({j.title}) and its components are removed from the lists. The number is not used again.</p>
-        </Dialog>
+          description={`${j.number} (${j.title}) and its components are removed from the lists. The number is not used again.`}
+          action="Delete job card"
+          onClose={() => setConfirmDelete(false)}
+          onConfirm={async () => {
+            await deleteJobCard(j.id, j.version)
+            await queryClient.invalidateQueries({ queryKey: JOB_CARDS_KEY })
+            queryClient.removeQueries({ queryKey: jobCardKey(j.id) })
+            toast({ tone: 'success', title: `Job card ${j.number} deleted` })
+            void navigate('/job-cards')
+          }}
+        />
       )}
     </>
   )
@@ -196,35 +172,22 @@ export function JobCardPage() {
 
 function Components({ card }: { card: JobCard }) {
   return (
-    <div className={styles.tableWrap}>
-      <table className={styles.lines}>
-        <thead>
-          <tr>
-            <th>Component</th>
-            <th>Size</th>
-            <th className={styles.num}>Pcs</th>
-            <th>Material</th>
-            <th>Finish</th>
-          </tr>
-        </thead>
-        <tbody>
-          {card.components.map((c, i) => (
-            <tr key={i}>
-              <td className={styles.wide}>
-                <span className={styles.itemText}>
-                  <span>{c.name}</span>
-                  {c.notes && <span className={styles.meta}>{c.notes}</span>}
-                </span>
-              </td>
-              <td><span className={styles.cellLabel}>Size</span>{c.size ?? '—'}</td>
-              <td className={styles.num}><span className={styles.cellLabel}>Pcs</span>{c.quantity}</td>
-              <td><span className={styles.cellLabel}>Material</span>{c.material ?? '—'}</td>
-              <td><span className={styles.cellLabel}>Finish</span>{c.finish ?? '—'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <LinesTable caption="Components" columns={['Component', 'Size', { header: 'Pcs', num: true }, 'Material', 'Finish']}>
+      {card.components.map((c, i) => (
+        <tr key={i}>
+          <LineCell wide>
+            <span className={styles.itemText}>
+              <span>{c.name}</span>
+              {c.notes && <span className={styles.meta}>{c.notes}</span>}
+            </span>
+          </LineCell>
+          <LineCell label="Size">{c.size ?? '—'}</LineCell>
+          <LineCell num label="Pcs">{c.quantity}</LineCell>
+          <LineCell label="Material">{c.material ?? '—'}</LineCell>
+          <LineCell label="Finish">{c.finish ?? '—'}</LineCell>
+        </tr>
+      ))}
+    </LinesTable>
   )
 }
 
@@ -248,7 +211,7 @@ function pageTarget(card: JobCard): MoveTarget {
 /** Task 2.4: the stages as a timeline (planned days, started, done, notes) with Move back below (Owner); the next move is the page's main button. */
 function Stages({ card }: { card: JobCard }) {
   if (card.stages.length === 0) return <State title="No stages" description="Add production stages in Settings → Workflow; new job cards copy them." />
-  const status = (s: JobCard['stages'][number]) => s.status === 'Done' ? 'Done' : s.status === 'InProgress' ? 'In progress' : 'Waiting'
+  const status = (s: JobCard['stages'][number]) => s.status === 'Done' ? 'Done' : s.status !== 'InProgress' ? 'Waiting' : card.status === 'Cancelled' ? 'Stopped here' : 'In progress'
   return (
     <>
       <ol className={moveStyles.timeline}>

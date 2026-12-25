@@ -148,7 +148,7 @@ export function ArrangeDialog({ form, path, index, unitTypes, library, check, on
   }
 
   return (
-    <Dialog open wide stickyFooter onOpenChange={(open) => !open && onClose()} title={title} onSubmit={() => ready && place()}
+    <Dialog open wide onOpenChange={(open) => !open && onClose()} title={title} onSubmit={() => ready && place()}
       footer={
         <>
           <p className={styles.status} role="status" data-warn={!!fewer || !!wide?.left.length || undefined}>

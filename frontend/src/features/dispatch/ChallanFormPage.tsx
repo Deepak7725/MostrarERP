@@ -14,7 +14,8 @@ import { todayIst } from '../crm/leadsApi'
 import { ORDERS_KEY } from '../orders/ordersApi'
 import { formField } from '../quotations/quotationSchema'
 import { saveProblem } from '../settings/saveProblem'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 import {
   CHALLANS_KEY, challanKey, createChallan, getChallan, getDispatchOptions, dispatchOptionsKey, updateChallan, type Challan, type ChallanInput, type DispatchOptions,
 } from './dispatchApi'
@@ -38,17 +39,17 @@ export function ChallanFormPage() {
   const { id } = useParams()
   const [search] = useSearchParams()
   const challanId = id ? Number(id) : null
-  const { data: latest, isLoadingError: challanFailed } = useQuery({ queryKey: challanKey(challanId ?? 0), queryFn: ({ signal }) => getChallan(challanId!, signal), enabled: challanId !== null })
+  const { data: latest, isLoadingError: challanFailed, error: challanError } = useQuery({ queryKey: challanKey(challanId ?? 0), queryFn: ({ signal }) => getChallan(challanId!, signal), enabled: challanId !== null })
   const challan = useFormBase(latest, challanId)
   const orderId = challan?.orderId ?? (Number(search.get('orderId')) || null)
-  const { data: options, isLoadingError: optionsFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed, error: optionsError } = useQuery({
     queryKey: dispatchOptionsKey(orderId ?? 0, challanId ?? undefined),
     queryFn: ({ signal }) => getDispatchOptions(orderId!, challanId ?? undefined, signal),
     enabled: orderId !== null,
   })
 
   if (orderId === null) return <State title="Choose an order first" description="Open an order and use New challan on its Dispatch tab." />
-  if (challanFailed || optionsFailed) return <State kind="error" title="Could not open this challan" description="It may not exist, or you may not have access to it." />
+  if (challanFailed || optionsFailed) return <RecordError title="Could not open this challan" error={challanError ?? optionsError} />
   if (!options || (challanId !== null && !challan)) return <PageSkeleton />
   if (challan && !challan.canEditTransport) return <State title="This challan can no longer be changed" description="A delivered challan stays as it is." />
   return <ChallanForm key={challan?.version ?? 'new'} challan={challan ?? null} options={options} />
@@ -159,7 +160,13 @@ function ChallanForm({ challan, options }: { challan: Challan | null; options: D
                           label={`${j.number} · ${j.title}`}
                           disabled={transportOnly}
                           checked={field.value.includes(j.jobCardId)}
-                          onChange={(ev) => field.onChange(ev.target.checked ? [...field.value, j.jobCardId] : field.value.filter((x) => x !== j.jobCardId))}
+                          onChange={(ev) => {
+                            field.onChange(ev.target.checked ? [...field.value, j.jobCardId] : field.value.filter((x) => x !== j.jobCardId))
+                            // Its own box goes and comes with it; a box the person wrote themselves stays.
+                            if (ev.target.checked) return boxes.append({ contents: j.title }, { shouldFocus: false })
+                            const own = form.getValues('packages').findIndex((p) => p.contents === j.title)
+                            if (own >= 0) boxes.remove(own)
+                          }}
                         />
                       ))}
                     </div>
@@ -213,7 +220,8 @@ function ChallanForm({ challan, options }: { challan: Challan | null; options: D
           </Card>
         </div>
         <SaveBar
-          dirty={dirty || !challan}
+          dirty={dirty}
+          canSave={dirty || !challan}
           saving={form.formState.isSubmitting}
           saveLabel={challan ? 'Save' : 'Make challan'}
           onCancel={() => void navigate(challan ? `/dispatch/challans/${challan.id}` : `/orders/${options.orderId}`)}

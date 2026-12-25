@@ -36,6 +36,10 @@ export interface Receipt {
   refundMode: string | null
   refundReference: string | null
   canMarkRefunded: boolean
+  /** Numbers of the orders its credit was set on (task H.3). */
+  creditOnOrders: string | null
+  /** Its credit paid back to the customer. */
+  paidBack: number
 }
 
 export interface ReceiptOptions {

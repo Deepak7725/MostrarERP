@@ -35,6 +35,9 @@ internal sealed class SharedDesigns(AppDbContext db, IClock clock, IServiceScope
             var logo = await sp.GetRequiredService<AppDbContext>().CompanyImages.AsNoTracking().Where(i => i.Kind == CompanyImageKind.Logo)
                 .Select(i => new { i.ContentType, i.Data }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
+            var phone = await sp.GetRequiredService<AppDbContext>().Companies.AsNoTracking().Where(c => c.Id == link.CompanyId).Select(c => c.Phone)
+                .FirstAsync(cancellationToken).ConfigureAwait(false);
+
             // Only what this design uses leaves the server: its theme, its backdrops, its props.
             var units = d.Walls.SelectMany(w => w.Units).Concat(d.FreeUnits).ToList();
             var themes = lib.Themes.Where(t => t.Id == d.ThemeId).ToList();
@@ -51,7 +54,8 @@ internal sealed class SharedDesigns(AppDbContext db, IClock clock, IServiceScope
                     .Select(b => new SharedBackdropDto(b.Id, b.Name, b.RepeatWidthMm, b.RepeatHeightMm, b.IsActive, b.Version))],
                 [.. lib.Props.Where(p => propIds.Contains(p.Id))],
                 lib.Walk.EyeHeightMm,
-                d.FloorTileMm, d.FloorBorderMm, d.FloorInlayMm, d.FloorAccentColourId);
+                d.FloorTileMm, d.FloorBorderMm, d.FloorInlayMm, d.FloorAccentColourId,
+                string.IsNullOrWhiteSpace(phone) ? null : phone);
             return new SharedLinkResult<SharedDesignDto>(link.State, companyName, dto);
         }).ConfigureAwait(false);
     }

@@ -6,7 +6,8 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Plus, Trash2 } from 'lucide-react'
 import {
-  Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
+  Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, LineCell, LinesTable, MoneyInput, Notice, PageHeader, SaveBar, Select,
+  State, Textarea, useToast,
 } from '../../shared/ui'
 import { formatINR } from '../../shared/lib/format'
 import { useFormBase } from '../../shared/hooks/useFormBase'
@@ -21,14 +22,15 @@ import {
 } from './purchaseApi'
 import { getMaterial, materialKey } from '../materials/materialsApi'
 import { lineOf, newLine, purchaseOrderSchema, toInput, toPreview, toValues, type PurchaseOrderValues } from './purchaseOrderSchema'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 
 /** New purchase order (/purchase-orders/new) or edit a Draft (/purchase-orders/:id/edit). */
 export function PurchaseOrderFormPage() {
   const { id } = useParams()
   const poId = id ? Number(id) : null
-  const { data: options, isLoadingError: optionsFailed, isFetchedAfterMount: optionsFresh } = useQuery({ queryKey: PURCHASE_ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getPurchaseOrderOptions(signal) })
-  const { data: latest, isLoadingError: poFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed, error: optionsError, isFetchedAfterMount: optionsFresh } = useQuery({ queryKey: PURCHASE_ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getPurchaseOrderOptions(signal) })
+  const { data: latest, isLoadingError: poFailed, error: poError } = useQuery({
     queryKey: purchaseOrderKey(poId ?? 0),
     queryFn: ({ signal }) => getPurchaseOrder(poId!, signal),
     enabled: poId !== null,
@@ -38,7 +40,7 @@ export function PurchaseOrderFormPage() {
   const materialId = poId === null ? Number(search.get('materialId')) || null : null // "Order this" on a low material (task G.6)
   const supplierId = poId === null ? search.get('supplierId') : null // from the supplier's page
   const material = useQuery({ queryKey: materialKey(materialId ?? 0), queryFn: ({ signal }) => getMaterial(materialId!, signal), enabled: materialId !== null })
-  if (optionsFailed || poFailed) return <State kind="error" title="Could not load this purchase order" description="It may not exist, or you may not have access to it." />
+  if (optionsFailed || poFailed) return <RecordError title="Could not load this purchase order" error={optionsError ?? poError} />
   // The first line copies the rate and quantity once, so they must not come from an old copy on this device.
   const waits = ((materialId !== null || supplierId !== null) && !optionsFresh) || (materialId !== null && !material.isFetchedAfterMount)
   if (!options || (poId !== null && !po) || waits) return <PageSkeleton />
@@ -135,25 +137,12 @@ function PurchaseOrderForm({ po, start, options }: { po: PurchaseOrder | null; s
             <CardHeader title="Lines" />
             <CardBody>
               {typeof e.lines?.message === 'string' && <Notice tone="bad">{e.lines.message}</Notice>}
-              <div className={styles.tableWrap}>
-                <table className={styles.lines}>
-                  <thead>
-                    <tr>
-                      <th>Material</th>
-                      <th>Qty</th>
-                      <th>Rate</th>
-                      <th>GST</th>
-                      <th className={styles.num}>Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lines.fields.map((row, i) => (
-                      <LineRow key={row.id} form={form} index={i} options={options} amount={amounts?.[i]} onPick={(id) => pickMaterial(i, id)}
-                        onRemove={lines.fields.length > 1 ? () => lines.remove(i) : null} />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <LinesTable caption="Purchase order lines" columns={['Material', 'Qty', 'Rate', 'GST', { header: 'Amount', num: true }]}>
+                {lines.fields.map((row, i) => (
+                  <LineRow key={row.id} form={form} index={i} options={options} amount={amounts?.[i]} onPick={(id) => pickMaterial(i, id)}
+                    onRemove={lines.fields.length > 1 ? () => lines.remove(i) : null} />
+                ))}
+              </LinesTable>
               <div className={styles.addRow}>
                 <Button variant="secondary" icon={<Plus />} onClick={() => lines.append(newLine())}>Add line</Button>
               </div>
@@ -179,7 +168,8 @@ function PurchaseOrderForm({ po, start, options }: { po: PurchaseOrder | null; s
           </Card>
         </div>
         <SaveBar
-          dirty={dirty || !po}
+          dirty={dirty}
+          canSave={dirty || !po}
           saving={form.formState.isSubmitting}
           saveLabel={po ? 'Save' : 'Save purchase order'}
           summary={preview.data ? <>Total <strong>{formatINR(preview.data.totals.grandTotal)}</strong></> : undefined}
@@ -201,11 +191,10 @@ function LineRow({ form, index: i, options, amount, onPick, onRemove }: {
   const line = useWatch({ control: form.control, name: `lines.${i}` })
   const err = form.formState.errors.lines?.[i]
   const material = options.materials.find((m) => String(m.id) === line.materialId)
-  const label = (text: string) => <span className={styles.cellLabel} aria-hidden="true">{text}</span>
 
   return (
     <tr>
-      <td className={styles.wide}>
+      <LineCell wide>
         <span className={styles.itemText}>
           <Field label={`Line ${i + 1} material`} hideLabel error={err?.materialId?.message}>
             <Select {...form.register(`lines.${i}.materialId`, { onChange: (ev) => onPick(ev.target.value) })}>
@@ -219,33 +208,29 @@ function LineRow({ form, index: i, options, amount, onPick, onRemove }: {
             </span>
           )}
         </span>
-      </td>
-      <td>
-        {label('Qty')}
+      </LineCell>
+      <LineCell label="Qty">
         <Field label={`Line ${i + 1} quantity`} hideLabel error={err?.quantity?.message}>
           <Input inputMode="decimal" className={styles.narrow} {...form.register(`lines.${i}.quantity`)} />
         </Field>
         {material && <span className={styles.meta}>{material.unit}</span>}
-      </td>
-      <td>
-        {label('Rate')}
+      </LineCell>
+      <LineCell label="Rate">
         <Field label={`Line ${i + 1} rate`} hideLabel error={err?.rate?.message}>
           <MoneyInput className={styles.mid} {...form.register(`lines.${i}.rate`)} />
         </Field>
-      </td>
-      <td>
-        {label('GST')}
+      </LineCell>
+      <LineCell label="GST">
         <Field label={`Line ${i + 1} GST`} hideLabel error={err?.taxRateId?.message}>
           <Select className={styles.mid} {...form.register(`lines.${i}.taxRateId`)}>
             <option value="">GST…</option>
             {active(options.taxRates, line.taxRateId).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </Select>
         </Field>
-      </td>
-      <td className={styles.num}>
-        {label('Amount')}
+      </LineCell>
+      <LineCell num label="Amount">
         {amount === undefined ? '—' : formatINR(amount)}
-      </td>
+      </LineCell>
     </tr>
   )
 }

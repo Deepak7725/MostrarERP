@@ -68,9 +68,33 @@ internal sealed class NumberingSettingsService(AppDbContext db, ICurrentPermissi
             DomainRules.Apply(() => counter.SetNextNumber(next.NextNumber));
         }
 
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         var branches = await LoadBranchesAsync(cancellationToken).ConfigureAwait(false);
+        CheckLength(series, counters, branches);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ToDto(series, counters, branches);
+    }
+
+    /// <summary>
+    /// GST (task H.1): the next 1,000 invoice or credit note numbers of every active branch must fit in 16 characters. Later numbers,
+    /// and a branch code made longer afterwards, are caught when the number is given (NumberingService).
+    /// </summary>
+    private static void CheckLength(NumberSeries series, List<NumberCounter> counters, List<BranchInfo> branches)
+    {
+        var limit = NumberFormat.MaxLengthOf(series.DocumentType);
+        if (limit == NumberFormat.NumberMaxLength)
+        {
+            return;
+        }
+
+        long Last(long branch) => (counters.SingleOrDefault(c => c.BranchId == branch)?.NextNumber ?? 1) + NumberFormat.NumbersAhead - 1;
+        IEnumerable<string> numbers = NumberFormat.UsesBranch(series.Format)
+            ? branches.Select(b => NumberFormat.Apply(series.Format, Last(series.PerBranch ? b.Id : NumberCounter.AllBranches), b.Code))
+            : [NumberFormat.Apply(series.Format, Last(NumberCounter.AllBranches), null)];
+        if (numbers.FirstOrDefault(n => n.Length > limit) is { } tooLong)
+        {
+            throw new InputValidationException("format",
+                $"GST allows {limit} characters. This format soon gives {tooLong}, which has {tooLong.Length}. Use a shorter prefix, branch code or fewer digits.");
+        }
     }
 
     private async Task<List<BranchInfo>> LoadBranchesAsync(CancellationToken cancellationToken) =>

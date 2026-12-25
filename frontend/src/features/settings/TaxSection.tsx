@@ -7,6 +7,7 @@ import {
   Badge, Button, Card, CardBody, CardHeader, Checkbox, DataTable, Dialog, Field, Input, Notice, NumberInput, Pagination, SearchInput, Select, State,
   Toolbar, useToast, type Column,
 } from '../../shared/ui'
+import { useSearchPause } from '../../shared/hooks/useSearchPause'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { ConfirmDelete } from './ConfirmDelete'
 import { saveProblem } from './saveProblem'
@@ -52,7 +53,7 @@ function RatesCard() {
           r.name
         ),
     },
-    { id: 'use', header: 'Used', value: (r) => (r.inUse ? 'In use' : 'Not used yet') },
+    { id: 'use', header: 'Used', phone: 'plain', value: (r) => (r.inUse ? 'In use' : 'Not used yet') },
     { id: 'status', header: 'Status', cell: (r) => statusBadge(r.isActive) },
     {
       id: 'actions',
@@ -216,9 +217,10 @@ function HsnCard() {
   const [pageSize, setPageSize] = useState(25)
   const [editing, setEditing] = useState<HsnCode | 'new' | null>(null)
   const [deleting, setDeleting] = useState<HsnCode | null>(null)
+  const searchFor = useSearchPause(search)
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
-    queryKey: [...HSN_KEY, { page, pageSize, search, includeInactive }],
-    queryFn: ({ signal }) => getHsnCodes({ page, pageSize, search, includeInactive }, signal),
+    queryKey: [...HSN_KEY, { page, pageSize, search: searchFor, includeInactive }],
+    queryFn: ({ signal }) => getHsnCodes({ page, pageSize, search: searchFor, includeInactive }, signal),
     placeholderData: keepPreviousData,
   })
 
@@ -235,8 +237,8 @@ function HsnCard() {
           h.code
         ),
     },
-    { id: 'type', header: 'Type', value: (h) => (h.isService ? 'SAC (service)' : 'HSN (goods)') },
-    { id: 'description', header: 'Description', value: (h) => h.description },
+    { id: 'type', header: 'Type', phone: 'plain', value: (h) => (h.isService ? 'SAC (service)' : 'HSN (goods)') },
+    { id: 'description', header: 'Description', phone: 'plain', value: (h) => h.description },
     { id: 'rate', header: 'Usual GST', value: (h) => h.defaultTaxRateName ?? 'Not set' },
     { id: 'status', header: 'Status', cell: (h) => statusBadge(h.isActive) },
     {
@@ -265,12 +267,10 @@ function HsnCard() {
         actions={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add code</Button>}
       />
       <CardBody>
-        <Toolbar>
+        <Toolbar filtersOn={includeInactive ? 1 : 0}>
           <SearchInput label="Search codes" placeholder="Code or description" value={search} onChange={first(setSearch)} />
-        </Toolbar>
-        <div className={styles.toolbarBelow}>
           <Checkbox label="Show switched-off codes" checked={includeInactive} onChange={(ev) => first(setIncludeInactive)(ev.target.checked)} />
-        </div>
+        </Toolbar>
         {isError ? (
           <State kind="error" title="Could not load the codes" action={<Button onClick={() => void refetch()}>Try again</Button>} />
         ) : (

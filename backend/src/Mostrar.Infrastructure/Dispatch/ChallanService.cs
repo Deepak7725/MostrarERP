@@ -112,8 +112,9 @@ internal sealed class ChallanService(
             ? await db.DeliveryChallanJobs.AsNoTracking().Where(j => j.ChallanId == id).Select(j => j.JobCardId).ToListAsync(cancellationToken).ConfigureAwait(false)
             : [];
         var names = await StatusNames.OfAsync(db, StatusRecord.JobCard, cancellationToken).ConfigureAwait(false);
-        var free = jobs.Where(j => mine.Contains(j.Id) || (j.Status == JobCardStatus.Packed && !elsewhere.Contains(j.Id)))
-            .Select(j => new ChallanJobDto(j.Id, j.Number, j.Title, names[j.Status.ToString()])).ToList();
+        var packed = jobs.Where(j => mine.Contains(j.Id) || (j.Status == JobCardStatus.Packed && !elsewhere.Contains(j.Id))).ToList();
+        var parts = await ComponentsAsync([.. packed.Select(j => j.Id)], cancellationToken).ConfigureAwait(false);
+        var free = packed.Select(j => new ChallanJobDto(j.Id, j.Number, j.Title, names[j.Status.ToString()], [.. parts[j.Id]])).ToList();
         var showrooms = await db.CustomerShowrooms.AsNoTracking().Where(s => s.CustomerId == order.CustomerId).OrderBy(s => s.Name)
             .Select(s => new ShowroomOptionDto(s.Id, s.Name)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var customer = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(c => c.Id == order.CustomerId)
@@ -131,7 +132,7 @@ internal sealed class ChallanService(
         var create = me.Can(Permissions.Dispatch, PermissionActions.Create);
         var orderNames = await StatusNames.OfAsync(db, StatusRecord.SalesOrder, cancellationToken).ConfigureAwait(false);
         return new DispatchOptionsDto(order.Id, order.Number, customer, orderNames[order.Status.ToString()], order.InstallationRequired, order.ShowroomId, showrooms, free,
-            jobs.Count(j => j.Status != JobCardStatus.Done),
+            jobs.Count(j => j.Status is not (JobCardStatus.Done or JobCardStatus.Cancelled)),
             CanNewChallan: create && CanSend.Contains(order.Status) && free.Count > mine.Count,
             CanPlanInstallation: create && order.InstallationRequired && anySent && !planned
                 && order.Status is not (SalesOrderStatus.Cancelled or SalesOrderStatus.OnHold),
@@ -406,13 +407,33 @@ internal sealed class ChallanService(
         db.DeliveryChallanPackages.AddRange(request.Packages.Select((p, i) => new DeliveryChallanPackage(challanId, i + 1, p)));
     }
 
+    /// <summary>The components of these job cards, in the card's order. A card cannot change after it is started, so a challan keeps saying what was sent.</summary>
+    private async Task<ILookup<long, ChallanComponentDto>> ComponentsAsync(List<long> jobIds, CancellationToken cancellationToken)
+    {
+        var rows = await db.JobCardComponents.AsNoTracking().Where(c => jobIds.Contains(c.JobCardId)).OrderBy(c => c.SortOrder).ThenBy(c => c.Id)
+            .Select(c => new
+            {
+                c.JobCardId,
+                c.Name,
+                c.Size,
+                c.Finish,
+                c.Quantity,
+                UnitId = db.SalesOrderLines.Where(l => l.Id == c.SalesOrderLineId).Select(l => l.UnitId).FirstOrDefault(),
+            }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var unitIds = rows.Select(r => r.UnitId).OfType<long>().Distinct().ToList();
+        var units = await db.MasterItems.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(m => unitIds.Contains(m.Id))
+            .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken).ConfigureAwait(false);
+        return rows.ToLookup(r => r.JobCardId, r => new ChallanComponentDto(r.Name, r.Size, r.Finish, r.Quantity, r.UnitId is { } unit ? units.GetValueOrDefault(unit) : null));
+    }
+
     private async Task<ChallanDto> ToDtoAsync(EffectivePermissions me, DeliveryChallan c, CancellationToken cancellationToken)
     {
         var jobIds = await db.DeliveryChallanJobs.AsNoTracking().Where(j => j.ChallanId == c.Id).Select(j => j.JobCardId).ToListAsync(cancellationToken).ConfigureAwait(false);
         var jobNames = await StatusNames.OfAsync(db, StatusRecord.JobCard, cancellationToken).ConfigureAwait(false);
         var cards = await db.JobCards.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(j => jobIds.Contains(j.Id)).OrderBy(j => j.Id)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var jobs = cards.Select(j => new ChallanJobDto(j.Id, j.Number, j.Title, jobNames[j.Status.ToString()])).ToList();
+        var parts = await ComponentsAsync(jobIds, cancellationToken).ConfigureAwait(false);
+        var jobs = cards.Select(j => new ChallanJobDto(j.Id, j.Number, j.Title, jobNames[j.Status.ToString()], [.. parts[j.Id]])).ToList();
         var packages = await db.DeliveryChallanPackages.AsNoTracking().Where(p => p.ChallanId == c.Id).OrderBy(p => p.BoxNumber)
             .Select(p => new ChallanPackageDto(p.BoxNumber, p.Contents)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var customer = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(x => x.Id == c.CustomerId)

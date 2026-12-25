@@ -164,6 +164,58 @@ public class NumberingTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.Forbidden, (await accounts.GetAsync(Uri("/api/settings/numbering"))).StatusCode);
     }
 
+    /// <summary>Task H.1: GST allows 16 characters on an invoice or credit note. Settings refuses a format that soon passes it, and no longer number is ever given.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Invoice_and_credit_note_numbers_stay_within_16_characters(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        var user = new TestUser(company.Owner.Id, company.CompanyId);
+        long head, cbe;
+        await using (var db = await databases.CreateContextAsync(provider, user))
+        {
+            var old = await db.Branches.SingleAsync();
+            old.SetCode("HO");
+            head = old.Id;
+
+            var branch = new Branch(company.CompanyId, "Coimbatore", "COIMB");
+            db.Branches.Add(branch);
+            await db.SaveChangesAsync();
+            cbe = branch.Id;
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, company.Owner);
+        async Task RefusedAsync(string type, SaveNumberSeriesRequest request)
+        {
+            using var response = await owner.PutAsJsonAsync(Uri($"/api/settings/numbering/{type}"), request);
+            var body = await response.Content.ReadAsStringAsync();
+            Assert.True(response.StatusCode == HttpStatusCode.BadRequest, body);
+            Assert.Contains("GST allows 16", body, StringComparison.Ordinal);
+        }
+
+        // 16 is fine, 17 is not; the longest branch code counts; other documents keep their own limit.
+        var invoice = await GetAsync(owner, "Invoice");
+        await RefusedAsync("invoice", new SaveNumberSeriesRequest("MOSTRARINV/26/{SEQ:4}", false, null, invoice.Version)); // 18
+        await RefusedAsync("invoice", new SaveNumberSeriesRequest("INVO/{BR}/A/{SEQ:4}", true, null, invoice.Version));    // INVO/COIMB/A/1000
+        await RefusedAsync("invoice", new SaveNumberSeriesRequest("MOSTRARINV/{SEQ:4}", false,
+            [new SetNextNumberRequest(null, 99_500, Assert.Single(invoice.Counters).Version)], invoice.Version));              // passes 99,999 soon
+        invoice = await SaveAsync(owner, "invoice", new SaveNumberSeriesRequest("INV/{BR}/A/{SEQ:4}", true, null, invoice.Version));
+        Assert.Equal("INV/COIMB/A/0001", await SaveDocumentAsync(provider, user, DocumentType.Invoice, cbe));
+        await RefusedAsync("creditNote", new SaveNumberSeriesRequest("CREDITNOTE/26/{SEQ:4}", false, null, (await GetAsync(owner, "CreditNote")).Version));
+        await SaveAsync(owner, "quotation", new SaveNumberSeriesRequest("QUOTATION/COIMBATORE/{SEQ:4}", false, null, (await GetAsync(owner, "Quotation")).Version));
+
+        // A format saved earlier that grows past 16: the number is not given, and the counter does not move.
+        await using (var db = await databases.CreateContextAsync(provider, user))
+        {
+            await db.NumberCounters.Where(c => c.DocumentType == DocumentType.Invoice && c.BranchId == cbe).ExecuteUpdateAsync(x => x.SetProperty(c => c.NextNumber, 10_000));
+        }
+
+        var refused = await Assert.ThrowsAsync<Mostrar.Application.Errors.BusinessRuleException>(() => SaveDocumentAsync(provider, user, DocumentType.Invoice, cbe));
+        Assert.Contains("INV/COIMB/A/10000", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(10_000, (await GetAsync(owner, "Invoice")).Counters.Single(c => c.BranchId == cbe).NextNumber);
+        Assert.Equal("INV/HO/A/0001", await SaveDocumentAsync(provider, user, DocumentType.Invoice, head));
+    }
+
     // ---- helpers ----
 
     private static readonly TestClock Clock = new(DateTime.UtcNow);

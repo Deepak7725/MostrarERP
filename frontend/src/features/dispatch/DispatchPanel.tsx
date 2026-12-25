@@ -7,7 +7,7 @@ import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { ORDERS_KEY } from '../orders/ordersApi'
 import { saveProblem } from '../settings/saveProblem'
 import { todayIst } from '../crm/leadsApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 import { challanColumns, installationColumns } from './dispatchColumns'
 import {
   CHALLANS_KEY, dispatchOptionsKey, getChallans, getChallanStatuses, getDispatchOptions, getInstallations, getInstallationStatuses, INSTALLATIONS_KEY,

@@ -39,7 +39,8 @@ public static class PagingExtensions
 {
     /// <summary>
     /// Sorts by the request's sort keys, allowing only the keys in <paramref name="sortable"/> (anything else is a 400).
-    /// Falls back to <paramref name="defaultSort"/> when the request has none.
+    /// Falls back to <paramref name="defaultSort"/> when the request has none. Rows with an Id get it as the last key (task H.1), or
+    /// equal rows could change places between two pages; a row type without one must arrive in a fixed order.
     /// </summary>
     public static IQueryable<T> ApplySort<T>(
         this IQueryable<T> query,
@@ -67,7 +68,14 @@ public static class PagingExtensions
                 : descending ? ordered.ThenByDescending(match.Value) : ordered.ThenBy(match.Value);
         }
 
-        return ordered ?? query;
+        if (ordered is null || typeof(T).GetProperty("Id") is not { } id)
+        {
+            return ordered ?? query;
+        }
+
+        var row = Expression.Parameter(typeof(T), "x");
+        var byId = Expression.Lambda<Func<T, object?>>(Expression.Convert(Expression.Property(row, id), typeof(object)), row);
+        return keys[0].StartsWith('-') ? ordered.ThenByDescending(byId) : ordered.ThenBy(byId);
     }
 
     /// <summary>Counts, then fetches one page. The query must already be sorted (paging without order is random).</summary>

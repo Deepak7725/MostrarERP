@@ -34,7 +34,7 @@ export function purchaseOrderNext(po: PoFacts, who: Record<'edit' | 'approve' | 
     case 'Closed':
       return done('This order is closed.')
     case 'Cancelled':
-      return done('This order was cancelled.')
+      return { state: { kind: 'stopped', text: 'This order was cancelled.' }, main: null }
   }
 }
 

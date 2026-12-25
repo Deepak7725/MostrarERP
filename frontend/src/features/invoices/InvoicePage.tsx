@@ -7,8 +7,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { FileDown, FileMinus, IndianRupee, Send, Trash2, Wallet, X } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, LeaveGuard, NextStep, Notice, PageHeader, SaveBar, Select,
-  State, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, LeaveGuard, LineCell, LinesTable,
+  NextStep, Notice, RecordHeader, SaveBar, Select, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { INDIAN_STATES, stateName } from '../../shared/lib/india'
@@ -25,15 +25,17 @@ import { getOrder, orderKey, ORDERS_KEY } from '../orders/ordersApi'
 import { formField } from '../quotations/quotationSchema'
 import { RECEIPTS_KEY } from '../receipts/receiptsApi'
 import { CreditNoteDialog, ReceivePaymentDialog, UseCreditDialog } from '../collections/CollectionDialogs'
+import { MoneySource } from '../collections/MoneySource'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
 import { SettingsText } from '../settings/SettingsText'
-import { invoiceNext, missingHsn } from './invoiceNext'
+import { invoiceNext, missingHsn, sentNote } from './invoiceNext'
 import {
   cancelInvoice, deleteInvoice, downloadInvoicePdf, getInvoice, getInvoiceStatuses, INVOICE_BADGE, INVOICE_STATUSES_KEY, invoiceKey, invoiceStatusName, INVOICES_KEY,
-  raiseInvoice, updateInvoice, type Invoice, type InvoiceCopy,
+  applyCredit, raiseInvoice, updateInvoice, type Invoice, type InvoiceCopy,
 } from './invoicesApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 
 // Same rules as the API's validator (Application/Sales/InvoiceContracts.cs). The server also checks what is left to bill.
 const qty = /^\d{1,8}(\.\d{1,3})?$/
@@ -60,12 +62,12 @@ export function InvoicePage() {
 }
 
 function OneInvoice({ id }: { id: number }) {
-  const { data: latest, isLoadingError: isError } = useQuery({ queryKey: invoiceKey(id), queryFn: ({ signal }) => getInvoice(id, signal) })
+  const { data: latest, isLoadingError: isError, error } = useQuery({ queryKey: invoiceKey(id), queryFn: ({ signal }) => getInvoice(id, signal) })
   const { data: statuses } = useQuery({ queryKey: INVOICE_STATUSES_KEY, queryFn: ({ signal }) => getInvoiceStatuses(signal) })
   const [dialog, setDialog] = useState<InvoiceDialog | null>(null)
   const [, lookAgain] = useReducer((n: number) => n + 1, 0)
   const inv = useFormBase(latest, id, hasUnsavedWork() || dialog !== null) // an open box holds typing too
-  if (isError) return <State kind="error" title="Could not open this invoice" description="It may have been deleted, or you may not have access to it." />
+  if (isError) return <RecordError title="Could not open this invoice" error={error} />
   if (!inv) return <PageSkeleton />
   return <InvoiceView key={inv.version} inv={inv} dialog={dialog} setDialog={setDialog} onReset={lookAgain} statusName={(k) => invoiceStatusName(statuses, k)} />
 }
@@ -131,28 +133,31 @@ function InvoiceView({ inv, statusName, dialog, setDialog, onReset }: {
     ...(inv.customerGstin ? [{ label: 'GSTIN', value: inv.customerGstin, mono: true }] : []),
     { label: 'Order', value: <Link className={styles.link} to={`/orders/${inv.orderId}`}>{inv.orderNumber}</Link> },
     ...(inv.shipTo ? [{ label: 'Ship to', value: inv.shipTo }] : []),
+    ...(inv.creditNotes.length > 0 ? [{
+      label: inv.creditNotes.length === 1 ? 'Credit note' : 'Credit notes',
+      value: <span className={styles.stack}>{inv.creditNotes.map((n) => <span key={n.id}><Link className={styles.link} to={`/credit-notes/${n.id}`}>{n.number}</Link> · <span className={styles.nowrap}>{formatINR(n.amount)}</span></span>)}</span>,
+    }] : []),
     ...(inv.canEdit ? [] : [
       { label: 'Invoice date', value: formatDate(inv.invoiceDate) },
       { label: 'Place of supply', value: `${stateName(inv.placeOfSupply)} (${inv.placeOfSupply})` },
     ]),
-    { label: 'Due date', value: formatDate(inv.dueDate) },
   ]
 
   return (
     <>
       <Breadcrumbs items={[{ label: 'Invoices', to: '/invoices' }, { label: title }]} />
-      <PageHeader
-        sticky
-        title={
-          <span className={styles.titleRow}>
-            <span className={styles.docNo}>{title}</span>
-            <Badge variant={INVOICE_BADGE[inv.status]}>{statusName(inv.status)}</Badge>
-          </span>
-        }
-        description={inv.customerName}
+      <RecordHeader
+        title={inv.customerName}
+        number={title}
+        badge={<Badge variant={INVOICE_BADGE[inv.status]}>{statusName(inv.status)}</Badge>}
+        facts={[
+          { label: 'Total', value: formatINR(inv.totals.grandTotal) },
+          inv.status !== 'Draft' && inv.status !== 'Cancelled' && { label: 'Balance', value: formatINR(inv.balance) },
+          { label: 'Due', value: formatDate(inv.dueDate) },
+        ]}
         actions={
           <>
-            {inv.canUseCredit && <Button variant="secondary" icon={<Wallet />} onClick={() => setDialog('credit')}>Use credit</Button>}
+            {inv.canReceivePayment && inv.canUseCredit && <Button variant="secondary" icon={<IndianRupee />} onClick={() => setDialog('pay')}>Receive payment</Button>}
             {inv.canCreditNote && <Button variant="ghost" icon={<FileMinus />} onClick={() => setDialog('creditNote')}>Make credit note</Button>}
             {canPrint && <Button variant="secondary" icon={<FileDown />} onClick={() => setDialog('print')}>PDF</Button>}
             {inv.canCancel && <Button variant="ghost" icon={<X />} onClick={() => setDialog('cancel')}>Cancel invoice</Button>}
@@ -165,6 +170,7 @@ function InvoiceView({ inv, statusName, dialog, setDialog, onReset }: {
           state={step.state}
           action={
             step.main === 'raise' ? <Button variant="primary" icon={<Send />} disabled={dirty || !inv.canRaise || missingHsn(inv)} onClick={() => setDialog('raise')}>Raise invoice</Button>
+              : step.main === 'credit' ? <Button variant="primary" icon={<Wallet />} onClick={() => setDialog('credit')}>Use credit</Button>
               : step.main === 'pay' ? <Button variant="primary" icon={<IndianRupee />} onClick={() => setDialog('pay')}>Receive payment</Button>
                 : step.main === 'openOrder' && <Button asChild variant="primary"><Link to={`/orders/${inv.orderId}`}>Open the order</Link></Button>
           }
@@ -181,7 +187,6 @@ function InvoiceView({ inv, statusName, dialog, setDialog, onReset }: {
             </Notice>
           )}
           {inv.status === 'Cancelled' && <Notice tone="bad">Cancelled: {inv.cancelReason}</Notice>}
-          {inv.canUseCredit && <Notice tone="info">{inv.customerName} has {formatINR(inv.creditAvailable)} credit. Use credit sets it against this invoice.</Notice>}
           <DetailLayout
             main={
               <Card>
@@ -193,8 +198,10 @@ function InvoiceView({ inv, statusName, dialog, setDialog, onReset }: {
                       <TabsTrigger value="files">Files</TabsTrigger>
                     </TabsList>
                     <TabsContent value="lines">
-                      {inv.canEdit && <Header form={form} />}
-                      <Lines inv={inv} form={inv.canEdit ? form : null} />
+                      <div className={styles.stack}>
+                        {inv.canEdit && <Header form={form} />}
+                        <Lines inv={inv} form={inv.canEdit ? form : null} />
+                      </div>
                     </TabsContent>
                     <TabsContent value="activity"><RecordActivity type="invoice" id={inv.id} /></TabsContent>
                     <TabsContent value="files"><RecordAttachments type="invoice" id={inv.id} /></TabsContent>
@@ -232,7 +239,7 @@ function InvoiceView({ inv, statusName, dialog, setDialog, onReset }: {
             toast({ tone: 'success', title: `Invoice ${saved.number} raised` })
           }}
         >
-          <p>It gets the next invoice number and can no longer be changed (only cancelled).{inv.advanceAvailable > 0 && ` Up to ${formatINR(inv.advanceAvailable)} advance is taken off.`}</p>
+          <p>It gets the next invoice number and can no longer be changed. A wrong invoice is cancelled, or credited once it is paid.{inv.advanceAvailable > 0 && ` Up to ${formatINR(inv.advanceAvailable)} advance is taken off.`}</p>
         </ConfirmDialog>
       )}
       {dialog === 'cancel' && (
@@ -262,7 +269,13 @@ function InvoiceView({ inv, statusName, dialog, setDialog, onReset }: {
       )}
       {dialog === 'print' && <PrintDialog inv={inv} onClose={() => setDialog(null)} />}
       {dialog === 'pay' && <ReceivePaymentDialog customerId={inv.customerId} invoiceId={inv.id} onClose={() => setDialog(null)} />}
-      {dialog === 'credit' && <UseCreditDialog inv={inv} onClose={() => setDialog(null)} />}
+      {dialog === 'credit' && (
+        <UseCreditDialog
+          on={{ what: 'invoice', version: inv.version, number: inv.number ?? '', customerName: inv.customerName, creditAvailable: inv.creditAvailable, left: inv.balance }}
+          onUse={async (amount, version) => { queryClient.setQueryData(invoiceKey(inv.id), await applyCredit(inv.id, amount, version)) }}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog === 'creditNote' && <CreditNoteDialog inv={inv} onClose={() => setDialog(null)} onDone={(note) => void navigate(`/credit-notes/${note.id}`)} />}
     </>
   )
@@ -284,67 +297,46 @@ function Header({ form }: { form: UseFormReturn<InvoiceValues> }) {
   )
 }
 
-/** The lines. On a Draft (form given) the quantity and a missing HSN can be typed; amounts update when saved. */
+/** The lines. On a Draft (form given) the quantity and a missing HSN can be typed; amounts update when saved, and Taxable is left to Totals so the item keeps its room. */
 function Lines({ inv, form }: { inv: Invoice; form: UseFormReturn<InvoiceValues> | null }) {
-  const gstHead = inv.totals.isInterState ? 'IGST' : 'CGST + SGST'
-  const label = (text: string) => <span className={styles.cellLabel} aria-hidden="true">{text}</span>
   return (
-    <div className={styles.tableWrap}>
-      <table className={styles.lines}>
-        <thead>
-          <tr>
-            <th>Item</th>
-            <th>HSN/SAC</th>
-            <th className={form ? undefined : styles.num}>Qty</th>
-            <th className={styles.num}>Rate</th>
-            <th className={styles.num}>Taxable</th>
-            <th className={styles.num}>{gstHead}</th>
-            <th className={styles.num}>Amount</th>
+    <LinesTable caption="Invoice lines" columns={['Item', { header: 'Qty', num: !form }, { header: 'Rate', num: true }, ...(form ? [] : [{ header: 'Taxable', num: true }]), { header: 'GST', num: true }, { header: 'Amount', num: true }]}>
+      {inv.lines.map((l, i) => {
+        const err = form?.formState.errors.lines?.[i]
+        const sent = form && sentNote(l, Number(form.watch(`lines.${i}.quantity`)))
+        return (
+          <tr key={l.salesOrderLineId}>
+            <LineCell wide>
+              <span className={styles.itemText}>
+                <span>{l.description}</span>
+                <span className={styles.meta}>
+                  {[l.details, (!form || l.hsnFromOrder) && l.hsnCode && `HSN ${l.hsnCode}`, l.discountPercent > 0 ? `${l.discountPercent}% discount` : null, form ? `${l.leftToBill} of ${l.ordered} left to bill` : null, sent?.text].filter(Boolean).join(' · ')}
+                </span>
+                {sent?.over && <span className={styles.meta} role="status">{sent.over}</span>}
+                {form && !l.hsnFromOrder && (
+                  <Field label={`Line ${i + 1} HSN/SAC`} hideLabel error={err?.hsnCode?.message}>
+                    <Input className={styles.sizeInput} placeholder="HSN/SAC needed" {...form.register(`lines.${i}.hsnCode`)} />
+                  </Field>
+                )}
+              </span>
+            </LineCell>
+            <LineCell num={!form} label="Qty">
+              {form ? (
+                <Field label={`Line ${i + 1} quantity`} hideLabel error={err?.quantity?.message}>
+                  <Input inputMode="decimal" className={styles.narrow} {...form.register(`lines.${i}.quantity`)} />
+                </Field>
+              ) : (
+                <>{l.quantity} {l.unit}</>
+              )}
+            </LineCell>
+            <LineCell num label="Rate">{formatINR(l.rate)}</LineCell>
+            {!form && <LineCell num label="Taxable">{formatINR(l.taxable)}</LineCell>}
+            <LineCell num label="GST">{formatINR(l.gst)} <span className={styles.under}>{l.gstPercent}%</span></LineCell>
+            <LineCell num total label="Amount">{formatINR(l.amount)}</LineCell>
           </tr>
-        </thead>
-        <tbody>
-          {inv.lines.map((l, i) => {
-            const err = form?.formState.errors.lines?.[i]
-            return (
-              <tr key={l.salesOrderLineId}>
-                <td className={styles.wide}>
-                  <span className={styles.itemText}>
-                    <span>{l.description}</span>
-                    <span className={styles.meta}>
-                      {[l.details, l.discountPercent > 0 ? `${l.discountPercent}% discount` : null, form ? `${l.leftToBill} of ${l.ordered} left to bill` : null].filter(Boolean).join(' · ')}
-                    </span>
-                  </span>
-                </td>
-                <td>
-                  {label('HSN/SAC')}
-                  {form && !l.hsnFromOrder ? (
-                    <Field label={`Line ${i + 1} HSN/SAC`} hideLabel error={err?.hsnCode?.message}>
-                      <Input className={styles.narrow} placeholder="Needed" {...form.register(`lines.${i}.hsnCode`)} />
-                    </Field>
-                  ) : (
-                    <span>{l.hsnCode ?? '—'}</span>
-                  )}
-                </td>
-                <td className={form ? undefined : styles.num}>
-                  {label('Qty')}
-                  {form ? (
-                    <Field label={`Line ${i + 1} quantity`} hideLabel error={err?.quantity?.message}>
-                      <Input inputMode="decimal" className={styles.narrow} {...form.register(`lines.${i}.quantity`)} />
-                    </Field>
-                  ) : (
-                    <>{l.quantity} {l.unit}</>
-                  )}
-                </td>
-                <td className={styles.num}>{label('Rate')}{formatINR(l.rate)}</td>
-                <td className={styles.num}>{label('Taxable')}{formatINR(l.taxable)}</td>
-                <td className={styles.num}>{label(gstHead)}{formatINR(l.gst)} <span className={styles.meta}>{l.gstPercent}%</span></td>
-                <td className={styles.num}>{label('Amount')}{formatINR(l.amount)}</td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+        )
+      })}
+    </LinesTable>
   )
 }
 
@@ -362,9 +354,9 @@ function Totals({ inv }: { inv: Invoice }) {
       {t.roundOff !== 0 && <><dt>Round off</dt><dd>{formatINR(t.roundOff)}</dd></>}
       <dt className={styles.grand}>Invoice total</dt>
       <dd className={styles.grand}>{formatINR(t.grandTotal)}</dd>
-      {inv.advances.map((a) => (
-        <Fragment key={a.receiptId}>
-          <dt>Advance {a.receiptNumber}</dt>
+      {inv.advances.map((a, i) => (
+        <Fragment key={i}>
+          <dt>{a.isCredit ? 'Credit used' : 'Advance'} <MoneySource creditNoteId={a.creditNoteId} number={a.receiptNumber} /></dt>
           <dd>− {formatINR(a.amount)}</dd>
         </Fragment>
       ))}
@@ -372,8 +364,7 @@ function Totals({ inv }: { inv: Invoice }) {
         <Fragment key={`${p.kind}-${p.sourceId}`}>
           <dt>
             {p.kind === 'CreditNote'
-              ? <>Credit note <Link className={styles.link} to={`/credit-notes/${p.sourceId}`}>{p.number}</Link></>
-              : `${p.kind === 'Payment' ? 'Paid' : 'Credit used'} ${p.number}`}
+              ? 'Credit note' : p.kind === 'Payment' ? 'Paid' : 'Credit used'} <MoneySource creditNoteId={p.kind === 'Payment' ? null : p.sourceId} number={p.number} />
           </dt>
           <dd>− {formatINR(p.amount)}</dd>
         </Fragment>
@@ -432,7 +423,7 @@ function CancelDialog({ inv, onClose, onSave }: { inv: Invoice; onClose: () => v
   }
   return (
     <Dialog onSubmit={() => void save()} open onOpenChange={(open) => !open && onClose()} title={`Cancel invoice ${inv.number}?`}
-      footer={<><Button variant="ghost" onClick={onClose}>Keep invoice</Button><Button type="submit" variant="primary" loading={busy}>Cancel invoice</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>Keep invoice</Button><Button type="submit" variant="danger" loading={busy}>Cancel invoice</Button></>}>
       <p>The number stays used and the invoice stays in the list as Cancelled.{inv.advanceAdjusted > 0 && ` The ${formatINR(inv.advanceAdjusted)} advance goes back to the order.`}</p>
       <Field label="Reason" required error={error ?? undefined}>
         <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />

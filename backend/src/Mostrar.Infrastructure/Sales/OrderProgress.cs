@@ -35,7 +35,7 @@ internal static class OrderProgress
 
         // Tracking queries: rows already loaded and changed in this request come back with their new values, a removed one too.
         var jobs = (await db.JobCards.Where(j => j.SalesOrderId == orderId).ToListAsync(cancellationToken).ConfigureAwait(false))
-            .Where(j => db.Entry(j).State != EntityState.Deleted).ToList();
+            .Where(j => db.Entry(j).State != EntityState.Deleted && j.Status != JobCardStatus.Cancelled).ToList(); // dropped goods (task H.3) hold nothing up
         if (jobs.Count > 0)
         {
             order.FollowJobs(jobs.Any(j => j.Status != JobCardStatus.Open), jobs.All(j => j.Status is JobCardStatus.Packed or JobCardStatus.Done));
@@ -65,12 +65,21 @@ internal static class OrderProgress
         var liveIds = invoices.Select(i => i.Id).ToList();
         var billed = await db.InvoiceLines.AsNoTracking().Where(l => liveIds.Contains(l.InvoiceId)).GroupBy(l => l.SalesOrderLineId)
             .Select(g => new { g.Key, Quantity = g.Sum(l => l.Quantity) }).ToDictionaryAsync(g => g.Key, g => g.Quantity, cancellationToken).ConfigureAwait(false);
-        var lines = await db.SalesOrderLines.AsNoTracking().Where(l => l.SalesOrderId == orderId).Select(l => new { l.Id, l.Quantity })
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        // Goods credited to be billed again are not billed (task H.4); the note's own status may not be saved yet, its lines are.
+        var freeing = (await db.CreditNotes.Where(n => n.BillAgain && liveIds.Contains(n.InvoiceId)).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .Where(n => n.Status == CreditNoteStatus.Issued).Select(n => n.Id).ToList();
+        var freed = await (
+                from c in db.CreditNoteLines.AsNoTracking()
+                join l in db.InvoiceLines.AsNoTracking() on c.InvoiceLineId equals l.Id
+                where freeing.Contains(c.CreditNoteId)
+                group c.Quantity by l.SalesOrderLineId into g
+                select new { g.Key, Quantity = g.Sum() })
+            .ToDictionaryAsync(g => g.Key, g => g.Quantity, cancellationToken).ConfigureAwait(false);
+        var lines = await db.SalesOrderLines.Where(l => l.SalesOrderId == orderId).ToListAsync(cancellationToken).ConfigureAwait(false);
 
         var allDispatched = jobs.Count > 0 && jobs.All(j => j.Status == JobCardStatus.Done);
         var installed = installations.Any(i => i.Status == InstallationStatus.Done);
-        var settled = invoices.Count > 0 && invoices.All(i => i.Status == InvoiceStatus.Paid) && lines.All(l => billed.GetValueOrDefault(l.Id) >= l.Quantity);
+        var settled = invoices.Count > 0 && invoices.All(i => i.Status == InvoiceStatus.Paid) && lines.All(l => billed.GetValueOrDefault(l.Id) - freed.GetValueOrDefault(l.Id) >= l.Quantity);
         order.FollowDelivery(allDispatched, installed, settled);
     }
 }
@@ -80,31 +89,108 @@ internal static class OrderMoney
 {
     /// <summary>
     /// Money that came in for the order: its own receipts, and other receipts set against its invoices ("Receive payment" on the
-    /// invoice, "Use credit" of money paid earlier). A credit note is not money received (task F.46).
+    /// invoice, "Use credit" of money paid earlier), and customer credit set on the order as its advance (task H.3). A credit note is
+    /// not money received (task F.46), so credit made by a credit note of this same order does not count again; from another order it does.
     /// </summary>
     public static async Task<decimal> ReceivedAsync(AppDbContext db, long orderId, CancellationToken cancellationToken)
     {
-        var own = await db.Receipts.Where(r => r.SalesOrderId == orderId && r.Status == ReceiptStatus.Received)
-            .SumAsync(r => (decimal?)r.Amount, cancellationToken).ConfigureAwait(false) ?? 0m;
-        var elsewhere = await db.InvoicePayments
-            .Where(p => p.ReceiptId != null && LiveInvoices(db, orderId).Any(i => i.Id == p.InvoiceId) && !db.Receipts.Any(r => r.Id == p.ReceiptId && r.SalesOrderId == orderId))
-            .SumAsync(p => (decimal?)p.Amount, cancellationToken).ConfigureAwait(false) ?? 0m;
-        return own + elsewhere;
+        var received = await ReceivedAsync(db, db.SalesOrders.Where(o => o.Id == orderId).Select(o => o.Id), cancellationToken).ConfigureAwait(false);
+        return received.GetValueOrDefault(orderId);
     }
 
-    /// <summary>The order total less the money received, credit notes, and their credit used on its invoices. Never below zero.</summary>
-    public static async Task<decimal> LeftToReceiveAsync(AppDbContext db, SalesOrder order, CancellationToken cancellationToken)
+    /// <summary>The same for many orders at once, by order id; an order without money is not in it.</summary>
+    public static async Task<Dictionary<long, decimal>> ReceivedAsync(AppDbContext db, IQueryable<long> orderIds, CancellationToken cancellationToken)
     {
+        var own = await db.Receipts.Where(r => r.Status == ReceiptStatus.Received && r.SalesOrderId != null && orderIds.Contains(r.SalesOrderId.Value))
+            .GroupBy(r => r.SalesOrderId!.Value).Select(g => new { OrderId = g.Key, Amount = g.Sum(r => r.Amount - r.Released) }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var credit = await CreditOn(db, orderIds, ownNotes: false).GroupBy(c => c.SalesOrderId).Select(g => new { OrderId = g.Key, Amount = g.Sum(c => c.Amount) })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var elsewhere = await (
+                from p in db.InvoicePayments
+                join i in db.Invoices on p.InvoiceId equals i.Id
+                where p.ReceiptId != null && i.Status != InvoiceStatus.Draft && i.Status != InvoiceStatus.Cancelled && orderIds.Contains(i.SalesOrderId)
+                group p.Amount by i.SalesOrderId into g
+                select new { OrderId = g.Key, Amount = g.Sum() })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return own.Concat(credit).Concat(elsewhere).GroupBy(x => x.OrderId).ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
+    }
+
+    /// <summary>Customer credit set on the orders; <paramref name="ownNotes"/>: only that made by a credit note on an invoice of the same order, or only the rest.</summary>
+    private static IQueryable<OrderCredit> CreditOn(AppDbContext db, IQueryable<long> orderIds, bool ownNotes) =>
+        db.OrderCredits.AsNoTracking().Where(c => orderIds.Contains(c.SalesOrderId)
+            && ownNotes == db.CreditNotes.Any(n => n.Id == c.CreditNoteId && db.Invoices.Any(i => i.Id == n.InvoiceId && i.SalesOrderId == c.SalesOrderId)));
+
+    /// <summary>Rupees credited to be billed again (task H.4), by order: the customer owes them once more on the new invoice.</summary>
+    public static async Task<Dictionary<long, decimal>> ToBillAgainAsync(AppDbContext db, IQueryable<long> orderIds, CancellationToken cancellationToken) =>
+        await (
+                from n in db.CreditNotes
+                join i in db.Invoices on n.InvoiceId equals i.Id
+                where n.BillAgain && n.Status == CreditNoteStatus.Issued && orderIds.Contains(i.SalesOrderId)
+                group n.GrandTotal by i.SalesOrderId into g
+                select new { g.Key, Amount = g.Sum() })
+            .ToDictionaryAsync(g => g.Key, g => g.Amount, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// The order total less the money received, credit notes, and their credit used on the order or its invoices, plus what was credited
+    /// to be billed again. Never below zero.
+    /// </summary>
+    public static async Task<decimal> LeftToReceiveAsync(AppDbContext db, SalesOrder order, CancellationToken cancellationToken) =>
+        Math.Max(await BalanceAsync(db, order, cancellationToken).ConfigureAwait(false), 0m);
+
+    /// <summary>The same, but below zero when more came in than the order needs: after it was closed with what was sent (task H.3).</summary>
+    public static async Task<decimal> BalanceAsync(AppDbContext db, SalesOrder order, CancellationToken cancellationToken)
+    {
+        var ids = db.SalesOrders.Where(o => o.Id == order.Id).Select(o => o.Id);
+        var again = (await ToBillAgainAsync(db, ids, cancellationToken).ConfigureAwait(false)).GetValueOrDefault(order.Id);
+        var ownCredit = await CreditOn(db, ids, ownNotes: true).SumAsync(c => (decimal?)c.Amount, cancellationToken).ConfigureAwait(false) ?? 0m;
         var received = await ReceivedAsync(db, order.Id, cancellationToken).ConfigureAwait(false);
         var invoices = LiveInvoices(db, order.Id);
         var credited = await invoices.SumAsync(i => (decimal?)i.Credited, cancellationToken).ConfigureAwait(false) ?? 0m;
         var creditUsed = await db.InvoicePayments.Where(p => p.ReceiptId == null && invoices.Any(i => i.Id == p.InvoiceId))
             .SumAsync(p => (decimal?)p.Amount, cancellationToken).ConfigureAwait(false) ?? 0m;
-        return Math.Max(order.GrandTotal - received - credited - creditUsed, 0m);
+        return order.GrandTotal + again - received - credited - creditUsed - ownCredit;
     }
 
     private static IQueryable<Invoice> LiveInvoices(AppDbContext db, long orderId) =>
         db.Invoices.Where(i => i.SalesOrderId == orderId && i.Status != InvoiceStatus.Draft && i.Status != InvoiceStatus.Cancelled);
+}
+
+/// <summary>
+/// An order line and how many of it went out on dispatched challans; <see cref="Sent"/> null = not known, and then
+/// <see cref="AtLeast"/> is what the linked rows do prove (0 = nothing). Never read null as "none sent".
+/// </summary>
+internal sealed record SentLine(long OrderId, long LineId, bool IsCharge, decimal Ordered, decimal? Sent, decimal AtLeast);
+
+/// <summary>What was sent of an order, as far as its job cards say (task H.2).</summary>
+internal static class OrderGoods
+{
+    /// <summary>
+    /// A job card is Done only through a dispatched challan, so the sent quantity is that of the Done cards' components copied from the
+    /// line. Nothing is guessed from a name: where a sent card has a typed or renamed row that may stand for more of the line, or the numbers do not fit it, the answer is null.
+    /// </summary>
+    public static async Task<List<SentLine>> SentAsync(AppDbContext db, IQueryable<long> orderIds, CancellationToken cancellationToken)
+    {
+        var lines = await db.SalesOrderLines.AsNoTracking().Where(l => orderIds.Contains(l.SalesOrderId))
+            .Select(l => new { l.SalesOrderId, l.Id, l.IsCharge, l.Quantity }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var parts = (await (
+                    from c in db.JobCardComponents.AsNoTracking()
+                    join j in db.JobCards.AsNoTracking() on c.JobCardId equals j.Id
+                    where orderIds.Contains(j.SalesOrderId)
+                    select new { j.SalesOrderId, j.Id, IsSent = j.Status == JobCardStatus.Done, LineId = c.SalesOrderLineId, c.Quantity })
+                .ToListAsync(cancellationToken).ConfigureAwait(false))
+            .ToLookup(p => p.SalesOrderId);
+        return [.. lines.Select(l =>
+        {
+            var gone = parts[l.SalesOrderId].Where(p => p.IsSent).ToList();
+            decimal sent = gone.Where(p => p.LineId == l.Id).Sum(p => p.Quantity);
+
+            // A row that was typed or renamed on a sent card may be more of this line, or just a part: too few proves nothing then.
+            var mayBeTyped = gone.Any(p => p.LineId is null);
+            var wholeNumber = l.Quantity == decimal.Truncate(l.Quantity); // a card counts pieces, so 2.5 metres cannot be read from it
+            var fits = !l.IsCharge && sent <= l.Quantity && (sent == 0m || wholeNumber);
+            return new SentLine(l.SalesOrderId, l.Id, l.IsCharge, l.Quantity, fits && (sent == l.Quantity || !mayBeTyped) ? sent : null, fits ? sent : 0m);
+        })];
+    }
 }
 
 /// <summary>Status key → the name shown (Settings → Workflow renames; no row = the standard name).</summary>

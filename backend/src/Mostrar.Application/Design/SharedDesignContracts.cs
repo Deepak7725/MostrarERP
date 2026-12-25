@@ -12,13 +12,15 @@ public sealed record SharedBackdropDto(long Id, string Name, int? RepeatWidthMm,
 
 /// <summary>Everything the customer's 3D page draws. Only the theme, backdrops and props this design uses are listed.</summary>
 /// <param name="Logo">The company logo as a data address, or null.</param>
+/// <param name="CompanyPhone">The company's own phone from Settings, as on the quotation; null when blank. Never a person's number.</param>
 public sealed record SharedDesignDto(
     string CompanyName, string? Logo, string PartyName, string? Showroom, string FloorName, string Number, string Revision, DateOnly ValidTill,
     long? ThemeId, long? FloorColourId, long? CeilingColourId, long? WallColourId, int WallThicknessMm,
     IReadOnlyList<ShopWallDto> Walls, IReadOnlyList<ShopUnitDto> FreeUnits,
     IReadOnlyList<UnitTypeDto> UnitTypes, IReadOnlyList<PaletteColourDto> Colours, IReadOnlyList<DesignThemeDto> Themes,
     IReadOnlyList<SharedBackdropDto> Backdrops, IReadOnlyList<DesignPropDto> Props, int EyeHeightMm,
-    int FloorTileMm = 0, int FloorBorderMm = 0, int FloorInlayMm = 0, long? FloorAccentColourId = null);
+    int FloorTileMm = 0, int FloorBorderMm = 0, int FloorInlayMm = 0, long? FloorAccentColourId = null,
+    string? CompanyPhone = null);
 
 /// <summary>The link's state, and the value only while it is <see cref="QuotationLinkState.Open"/>.</summary>
 public sealed record SharedLinkResult<T>(QuotationLinkState State, string CompanyName, T? Value)

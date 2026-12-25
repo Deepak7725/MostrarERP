@@ -1,68 +1,89 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { Card, Skeleton, State, ThemeToggle } from '../../../shared/ui'
+import { FileText, Link2Off, MessageCircle, Phone } from 'lucide-react'
+import { ApiError } from '../../../shared/api/http'
+import { Button, State } from '../../../shared/ui'
 import { formatDate } from '../../../shared/lib/format'
-import { DesignViews } from '../scene/DesignViews'
 import { fromDesign, type Library } from '../scene/look'
-import { getSharedDesign, sharedDesignKey, sharedFiles } from './sharedDesignApi'
+import { contactLinks } from './contactLinks'
+import { ShopStage, StageLoader } from './ShopStage'
+import { getSharedDesign, sharedDesignKey, sharedFiles, sharedSheetUrl } from './sharedDesignApi'
 import styles from './SharedDesignPage.module.css'
 
-// Task F.49: the 3D part loads while the design is still on its way. A failed download is shown by DesignViews, which asks again.
+// Task F.49: the 3D part loads while the design is still on its way. A failed download is shown by ShopStage, which asks again.
 void import('../scene/ShopScene').catch(() => {})
 
 /**
- * The customer's 3D view (task D.9, decided 27 Nov 2026): opened from the WhatsApp or email link without signing in.
- * 3D and Walk only, view only, no prices. The link follows its quotation:
- * after Valid till, or once the quotation is revised, the page shows the server's message instead.
+ * The customer's 3D view (tasks D.9 and H.10): opened from the WhatsApp or email link without signing in, the one page customers
+ * see. The company's logo, the shop, a large 3D view with Walk and Present, and Call / WhatsApp; no prices, no document numbers.
+ * The link follows its quotation: after Valid till, or once the quotation is revised, the page shows the server's message instead.
  */
 export function SharedDesignPage() {
   const { token = '' } = useParams()
-  const { data: d, error, isPending } = useQuery({
+  const { data: d, error, isPending, refetch } = useQuery({
     queryKey: sharedDesignKey(token),
     queryFn: ({ signal }) => getSharedDesign(token, signal),
     retry: false,
     refetchOnWindowFocus: false,
   })
+  const closed = error instanceof ApiError && (error.status === 404 || error.status === 410) ? error : null
+
+  // A closed link still says whose it is: the server sends the company's name as the title (410 only).
+  const company = d?.companyName ?? (closed?.status === 410 ? closed.problem.title : undefined)
+  // The customer's tab carries the company's name, never the app's.
+  useEffect(() => {
+    document.title = company ? `Your shop design · ${company}` : 'Your shop design'
+  }, [company])
 
   const library = useMemo<Library | null>(
     () => (d ? { colours: d.colours, themes: d.themes, backdrops: d.backdrops, props: d.props, files: sharedFiles(token) } : null),
     [d, token],
   )
   const shop = useMemo(() => (d ? fromDesign(d) : null), [d])
+  const contact = contactLinks(d?.companyPhone, d ? [d.partyName, d.floorName].join(', ') : '')
 
   return (
     <div className={styles.page}>
       <header className={styles.top}>
-        <div className={styles.brand}>
-          {d?.logo && <img className={styles.logo} src={d.logo} alt="" />}
-          <span className={styles.company}>{d?.companyName ?? ''}</span>
+        {d?.logo ? <img className={styles.logo} src={d.logo} alt={d.companyName} /> : <span className={styles.company}>{company ?? 'Your shop design'}</span>}
+        <div className={styles.contact}>
+          {contact.call && (
+            <Button asChild className={styles.reach}><a href={contact.call} aria-label={`Call ${company}`}><Phone aria-hidden="true" /><span className={styles.word}>Call us</span></a></Button>
+          )}
+          {contact.whatsApp && (
+            <Button asChild className={styles.reach}><a href={contact.whatsApp} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${company}`}><MessageCircle aria-hidden="true" /><span className={styles.word}>WhatsApp</span></a></Button>
+          )}
         </div>
-        <ThemeToggle />
       </header>
 
       <main className={styles.main}>
-        {isPending && (
-          <Card className={styles.card}>
-            <Skeleton width="60%" height="1.6em" />
-            <Skeleton height="min(60vh, 480px)" />
-          </Card>
-        )}
+        {isPending && <div className={styles.stage}><StageLoader words="Opening your shop design…" /></div>}
 
         {error && !d && (
-          <Card className={styles.card}>
-            <State kind="error" title="This link does not open" description={error.message} />
-          </Card>
+          <div className={styles.closed}>
+            {closed
+              ? <State icon={<Link2Off />} title={closed.status === 410 ? 'This link has closed' : 'This link does not open'} description={closed.message} />
+              : <State title="We could not open your design" description="Please check your internet connection and try again." action={<Button className={styles.gold} onClick={() => void refetch()}>Try again</Button>} />}
+          </div>
         )}
 
         {d && shop && library && (
           <>
-            <div className={styles.title}>
-              <h1>{d.partyName}</h1>
-              <p>{[d.showroom, d.floorName, `Rev ${d.revision}`].filter(Boolean).join(' · ')}</p>
-            </div>
-            <DesignViews views={['3d', 'walk']} shop={shop} library={library} unitTypes={d.unitTypes} eyeHeightMm={d.eyeHeightMm} presentTitle={`${d.partyName} · ${d.floorName}`} />
-            <p className={styles.note}>View only · works till {formatDate(d.validTill)} · Ceiling lights are for the picture only, they are not in the quotation.</p>
+            <ShopStage
+              heading={
+                <div className={styles.title}>
+                  <h1>{d.partyName}</h1>
+                  <p>{[d.showroom, d.floorName].filter(Boolean).join(' · ')}</p>
+                </div>
+              }
+              presentTitle={`${d.partyName} · ${d.floorName}`}
+              shop={shop} library={library} unitTypes={d.unitTypes} eyeHeightMm={d.eyeHeightMm}
+            />
+            <footer className={styles.foot}>
+              <p>This link works till {formatDate(d.validTill)}. Ceiling lights are for the picture only, they are not in the quotation.</p>
+              <a className={styles.sheet} href={sharedSheetUrl(token)} target="_blank" rel="noopener noreferrer"><FileText aria-hidden="true" /> Design sheet (PDF)</a>
+            </footer>
           </>
         )}
       </main>

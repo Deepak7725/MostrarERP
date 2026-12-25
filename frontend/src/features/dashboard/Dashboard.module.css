@@ -1,68 +1,226 @@
-.section {
-  margin-bottom: var(--space-6);
-}
+/* Dashboard (task H.9, design §5.5): what needs doing, one card per area, then the chart and the breakdowns. */
 
-.heading {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 400;
-  margin-bottom: var(--space-3);
-}
-
-.stats {
+.page {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-4);
 }
 
-.link {
-  display: block;
+/* The cards share each row and always fill it, however many parts the person may see. */
+.areas,
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.areas > *,
+.details > * {
+  flex: 1 1 min(100%, 18rem);
   min-width: 0;
-  color: inherit;
-  text-decoration: none;
-  border-radius: var(--radius-lg);
-  transition: transform var(--motion-fast) var(--ease);
 }
 
-/* Cards in a row line up at the same height. */
-.link > * {
-  height: 100%;
-}
-
-.link:hover {
-  transform: translateY(-1px);
-}
-
-.link:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
-}
-
-.breakdowns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Production, and Stock under it: together as high as the cards beside them. */
+.stack {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
 }
 
+.stack > :last-child {
+  flex: 1;
+}
+
+.details > .chart {
+  flex: 2 1 min(100%, 24rem);
+}
+
+/* ---- Cards: tighter than a form card ---- */
+
+.card {
+  overflow: hidden;
+}
+
+.card .head {
+  padding: var(--space-3) var(--space-4);
+}
+
+.card .body {
+  padding: var(--space-4);
+}
+
+.wait {
+  padding: var(--space-4);
+}
+
+/* ---- Needs attention ---- */
+
+.todo,
+.figures,
 .rows {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+/* The line above the first row is hidden under the card's header line. */
+.todo,
+.figures {
   display: grid;
+  margin-top: -1px;
+}
+
+.todo {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+}
+
+.figures {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.todoLink,
+.figure {
+  display: flex;
+  align-items: center;
   gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  transition: background-color var(--motion-fast) var(--ease);
+}
+
+.todoLink {
+  min-height: 60px;
+}
+
+.figure {
+  min-height: 48px;
+  justify-content: space-between;
+}
+
+.todoLink:hover,
+.figure:hover {
+  background: var(--sunken);
+}
+
+/* Inside the row: the card would cut a ring around it. */
+.todoLink:focus-visible,
+.figure:focus-visible {
+  outline-offset: -2px;
+}
+
+.icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+
+.icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.late {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  line-height: 1.35;
+}
+
+.what {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+
+.go {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--ink-3);
+}
+
+.calm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.calm svg {
+  width: 20px;
+  height: 20px;
+  color: var(--ok);
+}
+
+.more {
+  padding: var(--space-1) var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+/* ---- Areas ---- */
+
+.value {
+  flex: none;
+  font-size: var(--text-lg);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.bad {
+  color: var(--bad);
+}
+
+.warn {
+  color: var(--warn);
+}
+
+/* Nothing there: it must not shout as loud as a problem. */
+.quiet .label {
+  color: var(--ink-2);
+}
+
+.quiet .value {
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+/* ---- Breakdowns ---- */
+
+/* Name, bar and number on one line; the names share one width. */
+.rows {
+  display: grid;
+  grid-template-columns: fit-content(10rem) minmax(1.5rem, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
 }
 
 .row {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-1) var(--space-3);
+  grid-template-columns: subgrid;
+  align-items: center;
   font-size: var(--text-sm);
 }
 
@@ -74,12 +232,12 @@
 
 .rowValue {
   font-family: var(--font-mono);
+  font-size: var(--text-xs);
   color: var(--ink-2);
   text-align: right;
 }
 
 .bar {
-  grid-column: 1 / -1;
   height: 6px;
   border-radius: var(--radius-full);
   background: var(--sunken);
@@ -93,62 +251,11 @@
   border-radius: var(--radius-full);
 }
 
-.alerts {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.alert {
-  display: grid;
-  gap: 2px;
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--line);
-  color: inherit;
-  text-decoration: none;
-  font-size: var(--text-sm);
-}
-
-.alerts li:last-child .alert {
-  border-bottom: none;
-}
-
-.alert:hover .alertText {
-  color: var(--accent);
-}
-
-.alert:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.alertWhen {
-  font-size: var(--text-xs);
-  color: var(--ink-3);
-}
-
-.unread .alertText {
-  font-weight: 500;
-}
-
-.muted {
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-}
-
-@media (max-width: 1100px) {
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .columns,
-  .breakdowns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 480px) {
-  .stats {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 640px) {
+  .page,
+  .stack,
+  .areas,
+  .details {
+    gap: var(--space-3);
   }
 }

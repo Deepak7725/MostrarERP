@@ -6,7 +6,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Plus, Trash2 } from 'lucide-react'
 import {
-  Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
+  Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, LineCell, LinesTable, MoneyInput, Notice, PageHeader, SaveBar, Select,
+  State, Textarea, useToast,
 } from '../../shared/ui'
 import { useFormBase } from '../../shared/hooks/useFormBase'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
@@ -18,7 +19,8 @@ import {
   updateGoodsReceipt, type GoodsReceipt, type GoodsReceiptOptions,
 } from './purchaseApi'
 import { goodsReceiptSchema, linesFromOrder, newLine, rejected, toInput, toValues, type GoodsReceiptValues } from './goodsReceiptSchema'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 
 /** New goods receipt (/goods-receipts/new, or ?po=ID from a purchase order) or edit a Draft (/goods-receipts/:id/edit). */
 export function GoodsReceiptFormPage() {
@@ -26,8 +28,8 @@ export function GoodsReceiptFormPage() {
   const grnId = id ? Number(id) : null
   const [search] = useSearchParams()
   const poParam = search.get('po') ?? ''
-  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: GOODS_RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getGoodsReceiptOptions(signal) })
-  const { data: latest, isLoadingError: grnFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed, error: optionsError } = useQuery({ queryKey: GOODS_RECEIPT_OPTIONS_KEY, queryFn: ({ signal }) => getGoodsReceiptOptions(signal) })
+  const { data: latest, isLoadingError: grnFailed, error: grnError } = useQuery({
     queryKey: goodsReceiptKey(grnId ?? 0),
     queryFn: ({ signal }) => getGoodsReceipt(grnId!, signal),
     enabled: grnId !== null,
@@ -39,7 +41,7 @@ export function GoodsReceiptFormPage() {
     queryFn: ({ signal }) => getGoodsReceiptOrder(Number(poParam), signal),
     enabled: grnId === null && poParam !== '',
   })
-  if (optionsFailed || grnFailed) return <State kind="error" title="Could not load this goods receipt" description="It may not exist, or you may not have access to it." />
+  if (optionsFailed || grnFailed) return <RecordError title="Could not load this goods receipt" error={optionsError ?? grnError} />
   if (order.isLoadingError) return <State title="This purchase order cannot receive goods" description="Goods are received only against an Approved, Sent or Part received order." />
   if (!options || (grnId !== null && !grn) || (poParam !== '' && grnId === null && !order.data)) return <PageSkeleton />
   if (!options.canSeeCost) return <State title="You need the “See cost” right" description="Purchase rates are costs. Ask the Owner to switch “See cost” on for your role." />
@@ -172,25 +174,12 @@ function GoodsReceiptForm({ grn, options, poId, start }: {
             <CardHeader title="Lines" />
             <CardBody>
               {typeof e.lines?.message === 'string' && <Notice tone="bad">{e.lines.message}</Notice>}
-              <div className={styles.tableWrap}>
-                <table className={styles.lines}>
-                  <thead>
-                    <tr>
-                      <th>Material</th>
-                      <th>Received</th>
-                      <th>Accepted</th>
-                      <th className={styles.num}>Rejected</th>
-                      <th>Rate</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lines.fields.map((row, i) => (
-                      <LineRow key={row.id} form={form} index={i} options={options} onPick={(m) => pickMaterial(i, m)}
-                        onRemove={lines.fields.length > 1 ? () => lines.remove(i) : null} />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <LinesTable caption="Receipt lines" columns={['Material', 'Received', 'Accepted', { header: 'Rejected', num: true }, 'Rate']}>
+                {lines.fields.map((row, i) => (
+                  <LineRow key={row.id} form={form} index={i} options={options} onPick={(m) => pickMaterial(i, m)}
+                    onRemove={lines.fields.length > 1 ? () => lines.remove(i) : null} />
+                ))}
+              </LinesTable>
               {!withOrder && (
                 <div className={styles.addRow}>
                   <Button variant="secondary" icon={<Plus />} onClick={() => lines.append(newLine())}>Add line</Button>
@@ -209,7 +198,8 @@ function GoodsReceiptForm({ grn, options, poId, start }: {
           </Card>
         </div>
         <SaveBar
-          dirty={dirty || !grn}
+          dirty={dirty}
+          canSave={dirty || !grn}
           saving={form.formState.isSubmitting}
           saveLabel={grn ? 'Save' : 'Save receipt'}
           onCancel={() => void navigate(grn ? `/goods-receipts/${grn.id}` : '/goods-receipts')}
@@ -230,12 +220,11 @@ function LineRow({ form, index: i, options, onPick, onRemove }: {
   const err = form.formState.errors.lines?.[i]
   const material = options.materials.find((m) => String(m.id) === line.materialId)
   const fromOrder = line.purchaseOrderLineId !== ''
-  const label = (text: string) => <span className={styles.cellLabel} aria-hidden="true">{text}</span>
   const rej = rejected(line)
 
   return (
     <tr>
-      <td className={styles.wide}>
+      <LineCell wide>
         <span className={styles.itemText}>
           {fromOrder ? (
             <>
@@ -259,9 +248,8 @@ function LineRow({ form, index: i, options, onPick, onRemove }: {
             </span>
           )}
         </span>
-      </td>
-      <td>
-        {label('Received')}
+      </LineCell>
+      <LineCell label="Received">
         <Field label={`Line ${i + 1} received`} hideLabel error={err?.receivedQuantity?.message}>
           <Input
             inputMode="decimal"
@@ -275,23 +263,20 @@ function LineRow({ form, index: i, options, onPick, onRemove }: {
           />
         </Field>
         {material && <span className={styles.meta}>{material.unit}</span>}
-      </td>
-      <td>
-        {label('Accepted')}
+      </LineCell>
+      <LineCell label="Accepted">
         <Field label={`Line ${i + 1} accepted`} hideLabel error={err?.acceptedQuantity?.message}>
           <Input inputMode="decimal" className={styles.narrow} {...form.register(`lines.${i}.acceptedQuantity`)} />
         </Field>
-      </td>
-      <td className={styles.num}>
-        {label('Rejected')}
+      </LineCell>
+      <LineCell num label="Rejected">
         {rej === null ? '—' : rej}
-      </td>
-      <td>
-        {label('Rate')}
+      </LineCell>
+      <LineCell label="Rate">
         <Field label={`Line ${i + 1} rate`} hideLabel error={err?.rate?.message}>
           <MoneyInput className={styles.mid} {...form.register(`lines.${i}.rate`)} />
         </Field>
-      </td>
+      </LineCell>
     </tr>
   )
 }

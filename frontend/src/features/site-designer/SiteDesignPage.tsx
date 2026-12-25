@@ -4,7 +4,7 @@ import { useSession } from '../auth/useSession'
 import { Link, useNavigate, useParams } from 'react-router'
 import { CopyPlus, Eye, FileText, Pencil, Printer, Trash2 } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, Dialog, KeyValueList, MoreMenu, NextStep, Notice, PageHeader, State, Tabs, TabsContent, TabsList,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, Dialog, KeyValueList, MoreMenu, NextStep, Notice, RecordHeader, State, Tabs, TabsContent, TabsList,
   TabsTrigger, useToast, type Column, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatDateTime } from '../../shared/lib/format'
@@ -22,6 +22,7 @@ import { PropCount } from './props/PropCount'
 import { PrintSheets } from './PrintSheets'
 import { LengthUnitSelect } from '../../shared/length/LengthField'
 import { formatSize, useLengthUnit } from '../../shared/length/lengthUnit'
+import { RecordError } from '../../shared/records/RecordError'
 import { mm } from './plan/plan'
 import { planUnits } from './plan/units'
 import { designButtons, designNext, hasLinesToQuote, type DesignAction } from './designActions'
@@ -49,10 +50,10 @@ export function SiteDesignPage() {
   const who = useWho()
   const lengthUnit = useLengthUnit()
   const me = useSession()
-  const { data: d, isLoadingError: isError } = useQuery({ queryKey: siteDesignKey(id), queryFn: ({ signal }) => getSiteDesign(id, signal) })
+  const { data: d, isLoadingError: isError, error } = useQuery({ queryKey: siteDesignKey(id), queryFn: ({ signal }) => getSiteDesign(id, signal) })
   const { data: options, isPending: loadingOptions } = useQuery({ queryKey: SITE_DESIGN_OPTIONS_KEY, queryFn: ({ signal }) => getSiteDesignOptions(signal) })
 
-  if (isError) return <State kind="error" title="Could not open this shop design" description="It may have been deleted, or you may not have access to it." />
+  if (isError) return <RecordError title="Could not open this shop design" error={error} />
   if (!d || loadingOptions) return <PageSkeleton /> // the theme's backdrop counts for the next step
 
   const newest = d.revisions[d.revisions.length - 1]
@@ -135,15 +136,15 @@ export function SiteDesignPage() {
     delete: { label: 'Delete', icon: <Trash2 />, run: () => setDeleting(true) },
   }
 
-  // Snapshots go to this revision's files as "Snapshot 1.png", "Snapshot 2.png"… (task D.6).
+  // Snapshots go to this revision's files as "Snapshot 1", "Snapshot 2"… (task D.6); a big one is made smaller and becomes a JPG.
   const saveSnapshot = async (png: Blob) => {
     try {
       const files = await getAttachments('shop-design', d.id)
-      const used = files.items.map((f) => Number(/^Snapshot (\d+)\.png$/.exec(f.fileName)?.[1] ?? 0))
+      const used = files.items.map((f) => Number(/^Snapshot (\d+)\.(?:png|jpg)$/.exec(f.fileName)?.[1] ?? 0))
       const name = `Snapshot ${Math.max(0, ...used) + 1}.png`
-      await uploadAttachment('shop-design', d.id, new File([png], name, { type: 'image/png' }))
+      const { fileName } = await uploadAttachment('shop-design', d.id, new File([png], name, { type: 'image/png' }))
       await queryClient.invalidateQueries({ queryKey: recordKey('shop-design', d.id) })
-      toast({ tone: 'success', title: `${name} saved to Files` })
+      toast({ tone: 'success', title: `${fileName} saved to Files` })
     } catch (err) {
       toast({ tone: 'error', title: saveProblem(err, 'snapshot').message })
     }
@@ -158,8 +159,6 @@ export function SiteDesignPage() {
     ...(d.quotation
       ? [{ label: 'Quotation', value: <Link className={styles.link} to={`/quotations/${d.quotation.id}`}>{d.quotation.number} · v{d.quotation.versionNumber}</Link> }]
       : []),
-    { label: 'Floor', value: d.floorName },
-    { label: 'Salesperson', value: d.assignedTo ?? '—' },
     { label: 'Theme', value: options?.themes.find((t) => t.id === d.themeId)?.name ?? 'None' },
     { label: 'Wall thickness', value: mm(d.wallThicknessMm) },
     {
@@ -215,23 +214,19 @@ export function SiteDesignPage() {
         </span>
       ),
     },
-    { id: 'size', header: 'W × D × H', align: 'end', cell: (u) => <span className={styles.num}>{formatSize([u.widthMm, u.depthMm, u.heightMm], lengthUnit)}</span> },
-    { id: 'pillar', header: 'Pillar', align: 'end', cell: (u) => <span className={styles.num}>{u.pillarAfterMm ? mm(u.pillarAfterMm) : '—'}</span> },
-    { id: 'boards', header: 'Boards', align: 'end', cell: (u) => <span className={styles.num}>{u.boardCount ? `${u.boardCount} × ${formatSize([u.boardLengthMm ?? 0, u.boardWidthMm ?? 0], lengthUnit)}` : '—'}</span> },
+    { id: 'size', header: 'W × D × H', phone: 'plain', align: 'end', cell: (u) => <span className={styles.num}>{formatSize([u.widthMm, u.depthMm, u.heightMm], lengthUnit)}</span> },
+    { id: 'pillar', header: 'Pillar', align: 'end', cell: (u) => (u.pillarAfterMm ? <span className={styles.num}>{mm(u.pillarAfterMm)}</span> : '—') },
+    { id: 'boards', header: 'Boards', align: 'end', cell: (u) => (u.boardCount ? <span className={styles.num}>{`${u.boardCount} × ${formatSize([u.boardLengthMm ?? 0, u.boardWidthMm ?? 0], lengthUnit)}`}</span> : '—') },
   ]
 
   return (
     <>
       <Breadcrumbs items={[{ label: 'Site designs', to: '/site-designs' }, { label: designNo(d) }]} />
-      <PageHeader
-        sticky
-        title={
-          <span className={styles.titleRow}>
-            <span className={styles.docNo}>{designNo(d)}</span>
-            <Badge variant={STATUS_BADGE[d.status]}>{statusName(options, d.status)}</Badge>
-          </span>
-        }
-        description={`${d.partyName} · ${d.floorName}`}
+      <RecordHeader
+        title={d.partyName}
+        number={designNo(d)}
+        badge={<Badge variant={STATUS_BADGE[d.status]}>{statusName(options, d.status)}</Badge>}
+        facts={[{ label: 'Floor', value: d.floorName }, { label: 'Salesperson', value: d.assignedTo ?? '—' }]}
         actions={
           <>
             {header.map((key) => (

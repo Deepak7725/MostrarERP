@@ -123,7 +123,7 @@ export function PropsTab({ library }: { library: DesignLibrary | undefined }) {
       description="Catalogue sizes the designer places in units, drawn at their real size from Products. Upload a .glb model from Blender (up to 1.5 MB and 20,000 triangles); until then the prop is a grey block."
       action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add prop</Button>}
       toolbar={
-        <Toolbar>
+        <Toolbar filtersOn={typeId ? 1 : 0}>
           <SearchInput label="Search props" placeholder="Product, code or size" value={search} onChange={setSearch} />
           <Select aria-label="Prop type" value={typeId} onChange={(ev) => setTypeId(ev.target.value)}>
             <option value="">All prop types</option>

@@ -16,6 +16,26 @@ public class JobCardMoveTests
     }
 
     [Fact]
+    public void A_dropped_job_is_cancelled_for_good_and_never_late()
+    {
+        var (card, stages) = NewCard();
+        card.Start(stages, Now);
+        card.Cancel();
+        Assert.Equal((JobCardStatus.Cancelled, false), (card.Status, card.IsOnBoard));
+        Assert.False(JobCard.IsLate(card.Status, stages, new DateOnly(2026, 1, 1), Now));
+        Assert.Throws<ArgumentException>(() => card.FinishStage(stages, Now));
+        Assert.Throws<ArgumentException>(card.Cancel);
+
+        var (sent, sentStages) = NewCard();
+        sent.Start(sentStages, Now);
+        sent.FinishStage(sentStages, Now);
+        sent.PassQc(sentStages, Now, null);
+        sent.FinishStage(sentStages, Now);
+        sent.MarkDispatched();
+        Assert.Throws<ArgumentException>(sent.Cancel); // what went out stays Done
+    }
+
+    [Fact]
     public void Stages_are_done_in_order_with_qc_pass_or_rework()
     {
         var (card, stages) = NewCard();

@@ -69,7 +69,7 @@ export function PriceUpdatePage() {
 
   const columns: Column<PriceChange>[] = [
     { id: 'product', header: 'Product', primary: true, cell: (r) => <span>{r.name}<br /><span className={styles.meta}>{r.code}</span></span> },
-    { id: 'size', header: 'Size', value: (r) => r.label },
+    { id: 'size', header: 'Size', phone: 'plain', value: (r) => r.label },
     { id: 'old', header: 'Now', align: 'end', cell: (r) => <span className={`${styles.nowrap} ${styles.from}`}>{formatINR(r.oldPrice)}</span> },
     { id: 'new', header: 'New', align: 'end', cell: (r) => <span className={`${styles.nowrap} ${r.newPrice > r.oldPrice ? styles.up : styles.down}`}>{formatINR(r.newPrice)}</span> },
   ]

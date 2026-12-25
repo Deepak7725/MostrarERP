@@ -220,7 +220,7 @@ internal sealed class AlertService(AppDbContext db, ICurrentUser user, IClock cl
         var last = today.AddDays(days);
         var orders = await db.SalesOrders.AsNoTracking()
             .Where(o => InMaking.Contains(o.Status) && o.PromisedDate <= last
-                && db.JobCards.Any(j => j.SalesOrderId == o.Id && j.Status != JobCardStatus.Packed && j.Status != JobCardStatus.Done))
+                && db.JobCards.Any(j => j.SalesOrderId == o.Id && j.Status != JobCardStatus.Packed && j.Status != JobCardStatus.Done && j.Status != JobCardStatus.Cancelled))
             .Select(o => new { o.Id, o.AssignedToId, o.Number, o.PromisedDate })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return orders.ConvertAll(o =>

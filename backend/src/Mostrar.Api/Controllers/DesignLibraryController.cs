@@ -301,11 +301,11 @@ public sealed class DesignLibraryController(IDesignLibraryService library) : Con
         return NoContent();
     }
 
-    /// <summary>Pictures and models are private to signed-in users; the browser may keep them for an hour.</summary>
+    /// <summary>Pictures and models are private to signed-in users; the browser keeps them but asks each time, so the right is checked and an unchanged file is not sent again.</summary>
     private FileStreamResult Send(DesignFileContent file)
     {
         Response.Headers.XContentTypeOptions = "nosniff";
-        Response.Headers.CacheControl = "private, max-age=3600";
-        return File(file.Content, file.ContentType, enableRangeProcessing: true);
+        Response.Headers.CacheControl = "private, no-cache"; // ask each time; an unchanged file answers 304 (task H.6)
+        return File(file.Content, file.ContentType, lastModified: null, new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{file.ETag}\""), enableRangeProcessing: true);
     }
 }

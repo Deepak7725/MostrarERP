@@ -316,14 +316,18 @@ internal static partial class ReportDefinitions
         var r = await c.Scope(c.Db.Receipts, Permissions.Receipts).Where(x => x.Status == ReceiptStatus.Received && x.RefundedOn == null && x.ReceiptDate >= c.From && x.ReceiptDate <= c.To)
             .OrderBy(x => x.ReceiptDate).ThenBy(x => x.Number)
             .Select(x => new { x.Number, x.ReceiptDate, x.CustomerId, x.SalesOrderId, x.PaymentModeId, x.Reference, x.Amount }).ToListAsync(c.Ct).ConfigureAwait(false);
-        var customers = await c.CustomersAsync(r.Select(x => (long?)x.CustomerId)).ConfigureAwait(false);
-        var modes = await c.MastersAsync(r.Select(x => (long?)x.PaymentModeId)).ConfigureAwait(false);
+        // Customer credit paid back (task H.3) goes out on its own day, as a minus row, so the total is what stayed.
+        var back = await c.Scope(c.Db.CreditRefunds, Permissions.Receipts).Where(x => x.Status == CreditRefundStatus.Paid && x.RefundDate >= c.From && x.RefundDate <= c.To)
+            .Select(x => new { x.RefundDate, x.CustomerId, x.PaymentModeId, x.Reference, x.Amount }).ToListAsync(c.Ct).ConfigureAwait(false);
+        var customers = await c.CustomersAsync(r.Select(x => (long?)x.CustomerId).Concat(back.Select(x => (long?)x.CustomerId))).ConfigureAwait(false);
+        var modes = await c.MastersAsync(r.Select(x => (long?)x.PaymentModeId).Concat(back.Select(x => (long?)x.PaymentModeId))).ConfigureAwait(false);
         var orderIds = r.Where(x => x.SalesOrderId != null).Select(x => x.SalesOrderId!.Value).Distinct().ToList();
         var orders = await c.Db.SalesOrders.AsNoTracking().Where(o => orderIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Number, c.Ct).ConfigureAwait(false);
         var rows = r.Select(x => new object?[]
             {
                 x.Number, x.ReceiptDate, customers.Of(x.CustomerId), x.SalesOrderId is { } oid && orders.TryGetValue(oid, out var no) ? no : null, modes.Of(x.PaymentModeId), x.Reference, x.Amount,
-            }).ToList();
+            }).Concat(back.Select(x => new object?[] { "Credit paid back", x.RefundDate, customers.Of(x.CustomerId), null, modes.Of(x.PaymentModeId), x.Reference, -x.Amount }))
+            .OrderBy(x => (DateOnly)x[1]!).ToList();
         return new([Col("number", "Receipt"), Col("date", "Date", "date"), Col("customer", "Customer"), Col("order", "Order"), Col("mode", "Mode"), Col("reference", "Reference"), Col("amount", "Amount", "money", true)], rows);
     }
 

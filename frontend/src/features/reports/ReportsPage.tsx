@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { Printer } from 'lucide-react'
-import { Button, Card, CardBody, DataTable, ExportButton, Field, Input, PageHeader, Select, State, Toolbar, type Column } from '../../shared/ui'
+import { Button, Card, CardBody, DataTable, DateRange, ExportButton, Field, PageHeader, Select, State, Toolbar, type Column } from '../../shared/ui'
 import { getMaterials } from '../materials/materialsApi'
-import { todayIst } from '../crm/leadsApi'
+import { datesText, todayIst } from '../../shared/lib/dateRange'
 import { monthStart } from '../invoices/tally'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { formatCell } from './reportFormat'
+import styles from '../../shared/ui/page.module.css'
 import { exportReport, getReport, getReports, REPORTS_KEY, type ReportInfo, type ReportValue } from './reportsApi'
 
 /** The most rows drawn on screen; the Excel file has them all. */
@@ -38,11 +39,10 @@ export function ReportsPage() {
   const areas = [...new Set(reports.map((r) => r.area))].map((area) => ({ area, items: reports.filter((r) => r.area === area) }))
 
   const query = { from, to, materialId }
-  const badDates = info?.usesDates && (!from || !to || to < from)
   const result = useQuery({
     queryKey: [...REPORTS_KEY, info?.key, info?.usesDates ? from : '', info?.usesDates ? to : '', info?.usesMaterial ? materialId : ''],
     queryFn: ({ signal }) => getReport(info as ReportInfo, query, signal),
-    enabled: info !== null && !badDates,
+    enabled: info !== null,
   })
   const materials = useQuery({
     queryKey: ['materials', 'for-reports'],
@@ -58,7 +58,11 @@ export function ReportsPage() {
     hideable: false,
     align: c.format === 'money' || c.format === 'number' || c.format === 'percent' ? 'end' : 'start',
     // The Total row's first cell is the word "Total", whatever the column's format.
-    cell: (r) => (r.total ? <strong>{i === 0 ? String(r.cells[0] ?? 'Total') : formatCell(r.cells[i], c.format)}</strong> : formatCell(r.cells[i], c.format)),
+    cell: (r) => {
+      const text = r.total && i === 0 ? String(r.cells[0] ?? 'Total') : formatCell(r.cells[i], c.format)
+      if (r.total && (i === 0 || r.cells[i] != null)) return <strong>{text}</strong>
+      return c.format === 'text' || text === '—' ? text : <span className={styles.nowrap}>{text}</span>
+    },
   }))
   const shown = data ? data.rows.slice(0, SCREEN_ROWS) : []
   const rows: Row[] = [
@@ -78,7 +82,7 @@ export function ReportsPage() {
             <Toolbar
               actions={
                 <>
-                  {canPrint && info && <Button variant="secondary" icon={<Printer />} onClick={() => window.print()}>Print</Button>}
+                  {canPrint && info && <Button size="sm" variant="secondary" icon={<Printer />} onClick={() => window.print()}>Print</Button>}
                   {canExport && info && <ExportButton onExport={() => exportReport(info, query)} />}
                 </>
               }
@@ -94,14 +98,9 @@ export function ReportsPage() {
                 </Select>
               </Field>
               {info?.usesDates && (
-                <>
-                  <Field label="From" error={badDates ? 'Check the dates' : undefined}>
-                    <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-                  </Field>
-                  <Field label="To">
-                    <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-                  </Field>
-                </>
+                <Field label="Dates">
+                  <DateRange bothNeeded from={from} to={to} onChange={(r) => { setFrom(r.from); setTo(r.to) }} />
+                </Field>
               )}
               {info?.usesMaterial && (
                 <Field label="Material">
@@ -117,8 +116,9 @@ export function ReportsPage() {
             ) : result.isLoadingError ? (
               <State kind="error" title="Could not run this report" action={<Button onClick={() => void result.refetch()}>Try again</Button>} />
             ) : (
-              <>
-                <p>{info.description}</p>
+              <div className={styles.stack}>
+                {/* The dates in full: a printed report must say them, not “This month”. */}
+                <p>{info.description}{info.usesDates && <> <strong>{datesText({ from, to })}</strong></>}</p>
                 <DataTable
                   caption={info.name}
                   columns={columns}
@@ -128,7 +128,7 @@ export function ReportsPage() {
                   empty={<State title="Nothing in these dates" description="Try other dates." />}
                 />
                 {data && data.rows.length > SCREEN_ROWS && <p>{`Showing the first ${SCREEN_ROWS} of ${data.rows.length} rows. Download the Excel file to get all of them.`}</p>}
-              </>
+              </div>
             )}
           </CardBody>
         </Card>

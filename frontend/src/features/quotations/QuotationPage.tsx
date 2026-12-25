@@ -6,8 +6,8 @@ import { SCREENS, usePermission } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
 import { ConvertToOrderDialog } from '../orders/ConvertToOrderDialog'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, KeyValueList, NextStep, Notice, PageHeader, StatusSteps, State,
-  Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, isFinished, KeyValueList, LineCell, LinesTable, NextStep, Notice,
+  RecordHeader, StatusSteps, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { stateName } from '../../shared/lib/india'
@@ -29,6 +29,8 @@ import { quotationDraftKey, readQuotationDraft } from './quotationDraft'
 import { canSayYes, quotationNext, type QuotationStep } from './quotationNext'
 import { SendDialog, type SendChannel } from './SendDialog'
 import styles from './Quotations.module.css'
+import page from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 
 /** The main steps (process map §2). Revised, Expired and Rejected are side exits shown by the badge. */
 const STEPS = ['Draft', 'Sent', 'Approved', 'Converted'] as const
@@ -51,7 +53,7 @@ export function QuotationPage() {
   // Kept with the page address, so it outlives the reload of the quotation and goes with the next change.
   const notCarried = (useLocation().state as { notCarried?: string[] | null } | null)?.notCarried
   const [sending, setSending] = useState<SendChannel | null>(null)
-  const { data: q, isLoadingError: isError } = useQuery({ queryKey: quotationKey(id), queryFn: ({ signal }) => getQuotation(id, signal) })
+  const { data: q, isLoadingError: isError, error } = useQuery({ queryKey: quotationKey(id), queryFn: ({ signal }) => getQuotation(id, signal) })
   const { data: options } = useQuery({ queryKey: QUOTATION_OPTIONS_KEY, queryFn: ({ signal }) => getQuotationOptions(signal) })
   const { data: designs, isLoadingError: designsFailed } = useQuery({ queryKey: designsKey(id), queryFn: ({ signal }) => getDesigns(id, signal) })
   const [params, setParams] = useSearchParams()
@@ -71,7 +73,7 @@ export function QuotationPage() {
     }, { replace: true })
   }, [cameBack, setParams])
 
-  if (isError) return <State kind="error" title="Could not open this quotation" description="It may have been deleted, or you may not have access to it." />
+  if (isError) return <RecordError title="Could not open this quotation" error={error} />
   if (!q || !options) return <PageSkeleton />
 
   const approved = approvedDesign(designs)
@@ -144,24 +146,22 @@ export function QuotationPage() {
   const rows: KeyValue[] = [
     {
       label: q.customerId ? 'Customer' : 'Lead',
-      value: <Link className={styles.link} to={q.customerId ? `/customers/${q.customerId}` : `/leads/${q.leadId}`}>{q.partyCode} · {q.partyName}</Link>,
+      value: <Link className={page.link} to={q.customerId ? `/customers/${q.customerId}` : `/leads/${q.leadId}`}>{q.partyCode} · {q.partyName}</Link>,
     },
     ...(q.contactName ? [{ label: 'Contact', value: q.contactName }] : []),
-    ...(q.mobile ? [{ label: 'Mobile', value: <a className={styles.link} href={`tel:+91${q.mobile}`}>{q.mobile}</a>, mono: true }] : []),
+    ...(q.mobile ? [{ label: 'Mobile', value: <a className={page.link} href={`tel:+91${q.mobile}`}>{q.mobile}</a>, mono: true }] : []),
     ...(q.gstin ? [{ label: 'GSTIN', value: q.gstin, mono: true }] : []),
     ...(q.showroom ? [{ label: 'Showroom', value: q.showroom }] : []),
     ...(q.shopDesign
       ? [{
           label: 'Shop design',
           value: canSeeDesigns
-            ? <Link className={styles.link} to={`/site-designs/${q.shopDesign.id}`}>{q.shopDesign.number} · Rev {q.shopDesign.revision}</Link>
+            ? <Link className={page.link} to={`/site-designs/${q.shopDesign.id}`}>{q.shopDesign.number} · Rev {q.shopDesign.revision}</Link>
             : `${q.shopDesign.number} · Rev ${q.shopDesign.revision}`,
         }]
       : []),
     { label: 'Place of supply', value: `${stateName(q.placeOfSupply)} (${q.placeOfSupply})` },
     { label: 'Date', value: formatDate(q.quoteDate) },
-    { label: 'Valid till', value: formatDate(q.validTill) },
-    { label: 'Salesperson', value: q.assignedTo ?? '—' },
     ...(q.approvedDiscountPercent !== null
       ? [{ label: 'Discount approved', value: `Up to ${q.approvedDiscountPercent}%${q.discountApprovedBy ? ` by ${q.discountApprovedBy}` : ''}` }]
       : []),
@@ -171,15 +171,15 @@ export function QuotationPage() {
   return (
     <>
       <Breadcrumbs items={[{ label: 'Quotations', to: '/quotations' }, { label: docNo(q) }]} />
-      <PageHeader
-        sticky
-        title={
-          <span className={styles.titleRow}>
-            <span className={styles.docNo}>{docNo(q)}</span>
-            <Badge variant={STATUS_BADGE[q.status]}>{name(q.status)}</Badge>
-          </span>
-        }
-        description={q.partyName}
+      <RecordHeader
+        title={q.partyName}
+        number={docNo(q)}
+        badge={<Badge variant={STATUS_BADGE[q.status]}>{name(q.status)}</Badge>}
+        facts={[
+          { label: 'Total', value: formatINR(q.totals.grandTotal) },
+          { label: 'Valid till', value: formatDate(q.validTill) },
+          { label: 'Salesperson', value: q.assignedTo ?? '—' },
+        ]}
         actions={
           <>
             {q.canShare && main !== 'send' && button('send')}
@@ -196,9 +196,9 @@ export function QuotationPage() {
           </>
         }
       />
-      <NextStep state={nextState} action={main && button(main, nextState.kind === 'done' ? 'secondary' : 'primary')} />
+      <NextStep state={nextState} action={main && button(main, isFinished(nextState) ? 'secondary' : 'primary')} />
       {step >= 0 && <StatusSteps label="Quotation progress" steps={STEPS.map(name)} current={step} />}
-      <div className={styles.stack}>
+      <div className={page.stack}>
         {readQuotationDraft(quotationDraftKey(me.id, q.id, q)) && (
           <Notice tone="warn" title="You have unsaved changes on this device"
             action={<Button size="sm" onClick={() => void navigate(`/quotations/${q.id}/edit`)}>Show them</Button>}>
@@ -247,7 +247,7 @@ export function QuotationPage() {
         </Card>
         <DetailLayout
           main={
-            <div className={styles.stack}>
+            <div className={page.stack}>
               {/* The older design list is for quotations without a 3D design, or that already use it (task F.47). */}
               {(!q.shopDesign || designsFailed || (designs?.items.length ?? 0) > 0) && <DesignPanel quotationId={q.id} />}
               <Card>
@@ -269,7 +269,7 @@ export function QuotationPage() {
             </div>
           }
           aside={
-            <div className={styles.stack}>
+            <div className={page.stack}>
               <Card>
                 <CardHeader title="Summary" />
                 <CardBody>
@@ -284,7 +284,7 @@ export function QuotationPage() {
                       rows={q.versions.map((v) => ({
                         label: v.id === q.id ? `v${v.versionNumber} (this one)` : `v${v.versionNumber}`,
                         value:
-                          v.id === q.id ? name(v.status) : <Link className={styles.link} to={`/quotations/${v.id}`}>{name(v.status)} · {formatINR(v.grandTotal)}</Link>,
+                          v.id === q.id ? name(v.status) : <Link className={page.link} to={`/quotations/${v.id}`}>{name(v.status)} · {formatINR(v.grandTotal)}</Link>,
                       }))}
                     />
                   </CardBody>
@@ -294,7 +294,7 @@ export function QuotationPage() {
                 <Card>
                   <CardHeader title="Terms" />
                   <CardBody>
-                    <p className={styles.notes}>{q.terms}</p>
+                    <p className={page.notes}>{q.terms}</p>
                   </CardBody>
                 </Card>
               )}
@@ -302,7 +302,7 @@ export function QuotationPage() {
                 <Card>
                   <CardHeader title="Notes" />
                   <CardBody>
-                    <p className={styles.notes}>{q.notes}</p>
+                    <p className={page.notes}>{q.notes}</p>
                   </CardBody>
                 </Card>
               )}
@@ -362,47 +362,33 @@ export function QuotationPage() {
 export function LinesView({ lines, charges, totals }: { lines: QuotationLine[]; charges: QuotationLine[]; totals: QuotationTotals }) {
   const unit = useLengthUnit()
   return (
-    <div className={styles.stack}>
-      <div className={styles.tableWrap}>
-      <table className={styles.lines}>
-        <thead>
-          <tr>
-            <th>Item</th>
-            <th className={styles.num}>Qty</th>
-            <th className={styles.num}>Rate</th>
-            <th className={styles.num}>Disc</th>
-            <th className={styles.num}>GST</th>
-            <th className={styles.num}>Taxable</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l, i) => (
-            <tr key={i}>
-              <td className={styles.wide}>
-                <span className={styles.itemCell}>
-                  {l.productVariantId !== null && (
-                    <span className={styles.thumb}>{l.photoId ? <img src={attachmentUrl(l.photoId)} alt="" loading="lazy" /> : <Image size={18} aria-hidden="true" />}</span>
-                  )}
-                  <span className={styles.itemText}>
-                    <span>{l.description}</span>
-                    <span className={styles.meta}>
-                      {[l.productCode, sizeText({ lengthMm: l.lengthMm ?? null, widthMm: l.widthMm ?? null, heightMm: l.heightMm ?? null }, unit), l.finish, l.colour,
-                        l.hsnCode && `HSN ${l.hsnCode}`].filter(Boolean).join(' · ')}
-                    </span>
+    <div className={page.stack}>
+      <LinesTable caption="Quotation lines" columns={['Item', { header: 'Qty', num: true }, { header: 'Rate', num: true }, { header: 'Disc', num: true }, { header: 'GST', num: true }, { header: 'Taxable', num: true }]}>
+        {lines.map((l, i) => (
+          <tr key={i}>
+            <LineCell wide>
+              <span className={styles.itemCell}>
+                {l.productVariantId !== null && (
+                  <span className={styles.thumb}>{l.photoId ? <img src={attachmentUrl(l.photoId)} alt="" loading="lazy" /> : <Image size={18} aria-hidden="true" />}</span>
+                )}
+                <span className={page.itemText}>
+                  <span>{l.description}</span>
+                  <span className={page.meta}>
+                    {[l.productCode, sizeText({ lengthMm: l.lengthMm ?? null, widthMm: l.widthMm ?? null, heightMm: l.heightMm ?? null }, unit), l.finish, l.colour,
+                      l.hsnCode && `HSN ${l.hsnCode}`].filter(Boolean).join(' · ')}
                   </span>
                 </span>
-              </td>
-              <td className={styles.num}><span className={styles.cellLabel}>Qty</span>{l.quantity} {l.unit}</td>
-              <td className={styles.num}><span className={styles.cellLabel}>Rate</span>{formatINR(l.rate)}</td>
-              <td className={styles.num}><span className={styles.cellLabel}>Disc</span>{l.discountPercent ? `${l.discountPercent}%` : '—'}</td>
-              <td className={styles.num}><span className={styles.cellLabel}>GST</span>{l.gstPercent}%</td>
-              <td className={styles.num}><span className={styles.cellLabel}>Taxable</span>{formatINR(l.taxable)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      </div>
-      <div className={styles.bottom}>
+              </span>
+            </LineCell>
+            <LineCell num label="Qty">{l.quantity} {l.unit}</LineCell>
+            <LineCell num label="Rate">{formatINR(l.rate)}</LineCell>
+            <LineCell num label="Disc">{l.discountPercent ? `${l.discountPercent}%` : '—'}</LineCell>
+            <LineCell num label="GST">{l.gstPercent}%</LineCell>
+            <LineCell num total label="Taxable">{formatINR(l.taxable)}</LineCell>
+          </tr>
+        ))}
+      </LinesTable>
+      <div className={page.bottom}>
         <div>
           {charges.length > 0 && (
             <KeyValueList rows={charges.map((c) => ({ label: `${c.description} (GST ${c.gstPercent}%)`, value: formatINR(c.taxable) }))} />
@@ -417,7 +403,7 @@ export function LinesView({ lines, charges, totals }: { lines: QuotationLine[]; 
 /** Gross, discount, taxable, CGST + SGST or IGST, round off, total and the amount in words. */
 export function Totals({ totals: t }: { totals: QuotationTotals }) {
   return (
-    <dl className={styles.totals} aria-label="Totals">
+    <dl className={page.totals} aria-label="Totals">
       <dt>Gross</dt>
       <dd>{formatINR(t.gross)}</dd>
       {t.discount > 0 && (
@@ -447,9 +433,9 @@ export function Totals({ totals: t }: { totals: QuotationTotals }) {
           <dd>{formatINR(t.roundOff)}</dd>
         </>
       )}
-      <dt className={styles.grand}>Total</dt>
-      <dd className={styles.grand}>{formatINR(t.grandTotal)}</dd>
-      <p className={styles.words}>{t.amountInWords}</p>
+      <dt className={page.grand}>Total</dt>
+      <dd className={page.grand}>{formatINR(t.grandTotal)}</dd>
+      <p className={page.words}>{t.amountInWords}</p>
     </dl>
   )
 }
@@ -483,7 +469,7 @@ function CustomerApprovedDialog({ q, onClose, onSave }: { q: Quotation; onClose:
         </>
       }
     >
-      <div className={styles.stack}>
+      <div className={page.stack}>
         {error && <Notice tone="bad">{error}</Notice>}
         {q.status === 'Expired' && <Notice tone="warn">This quotation expired on {formatDate(q.validTill)}. Yes keeps the old price.</Notice>}
         <KeyValueList

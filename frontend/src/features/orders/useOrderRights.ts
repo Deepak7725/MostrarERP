@@ -13,6 +13,7 @@ export function useOrderRights(): (o: Order) => Record<OrderStep, boolean> {
     const jobCard = makeCard && (o.status === 'Confirmed' || o.status === 'InProduction')
     return {
       resume: o.canResume,
+      useCredit: o.canUseCredit,
       receive: receive && o.status !== 'Cancelled' && o.status !== 'Closed' && o.leftToReceive > 0,
       // One card takes 1 to 100 components; any other order goes through the form.
       start: jobCard && move && o.lines.length > 0 && o.lines.length <= 100,

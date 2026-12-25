@@ -34,13 +34,13 @@ public sealed record OpenInvoiceDto(long Id, string Number, DateOnly InvoiceDate
 /// <summary>What a customer owes and has as credit, with the open invoices (for "Receive payment" and the customer page).</summary>
 public sealed record CustomerAccountDto(long CustomerId, string CustomerName, decimal Owed, decimal Overdue, decimal Credit, IReadOnlyList<OpenInvoiceDto> OpenInvoices);
 
-/// <summary>One customer on the Outstanding screen: what is owed per ageing group (days past the due date).</summary>
+/// <summary>One customer on the Outstanding screen: what is owed per ageing group (days past the due date). A customer with free credit and nothing owed has no <see cref="OldestDue"/>.</summary>
 public sealed record OutstandingRowDto(
     long CustomerId,
     string CustomerName,
     string? Salesperson,
     int Invoices,
-    DateOnly OldestDue,
+    DateOnly? OldestDue,
     decimal NotDue,
     decimal Days1To30,
     decimal Days31To60,
@@ -109,6 +109,8 @@ public sealed record CreditNoteLineDto(long InvoiceLineId, string Description, s
     decimal GstPercent, decimal Taxable, decimal Gst, decimal Amount);
 
 /// <param name="Applied">Taken off the invoice's balance; the rest of the total became customer credit.</param>
+/// <param name="BillAgain">Task H.4: its quantities are free for a new invoice; it cannot be cancelled once they were billed again.</param>
+/// <param name="CreditLeft">Of that customer credit, what is not used or paid back yet.</param>
 public sealed record CreditNoteDto(
     long Id,
     string Number,
@@ -124,12 +126,15 @@ public sealed record CreditNoteDto(
     InvoiceTotalsDto Totals,
     decimal Applied,
     bool CanCancel,
-    int Version);
+    int Version,
+    bool BillAgain = false,
+    decimal CreditLeft = 0m,
+    decimal PaidBack = 0m);
 
 public sealed record CreditNoteLineRequest(long InvoiceLineId, decimal Quantity);
 
-/// <summary>Lines with quantity 0 are left out.</summary>
-public sealed record CreateCreditNoteRequest(long InvoiceId, DateOnly NoteDate, string? Reason, IReadOnlyList<CreditNoteLineRequest> Lines, Guid? ClientKey = null);
+/// <summary>Lines with quantity 0 are left out. <see cref="BillAgain"/>: "Bill these goods again" (task H.4), frees the credited quantities for a new invoice.</summary>
+public sealed record CreateCreditNoteRequest(long InvoiceId, DateOnly NoteDate, string? Reason, IReadOnlyList<CreditNoteLineRequest> Lines, Guid? ClientKey = null, bool BillAgain = false);
 
 public sealed record CancelCreditNoteRequest(string? Reason, int? Version);
 

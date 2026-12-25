@@ -159,6 +159,8 @@ internal sealed class SupplierBillService(
     public async Task<SupplierBillDto> CreateAsync(SaveSupplierBillRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        // One save at a time for the supplier (task H.1): the goods receipt and the bill number are checked inside the lock.
+        await using var tx = await MoneyLock.BeginForSupplierAsync(db, request.SupplierId, cancellationToken).ConfigureAwait(false);
         var check = await CheckAsync(request, null, cancellationToken).ConfigureAwait(false);
         var bill = new SupplierBill(currentUser.UserId);
         DomainRules.Apply(() =>
@@ -167,15 +169,11 @@ internal sealed class SupplierBillService(
             bill.SetTotals(check.Totals);
         });
 
-        await using (var tx = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
-        {
-            db.SupplierBills.Add(bill);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            SyncLines(bill.Id, [], request.Lines, check.Totals);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
-        }
-
+        db.SupplierBills.Add(bill);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        SyncLines(bill.Id, [], request.Lines, check.Totals);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(bill.Id, cancellationToken).ConfigureAwait(false);
     }
 
@@ -183,6 +181,9 @@ internal sealed class SupplierBillService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        // The lock of the supplier the bill will have is enough: the checks look only at that supplier's bills and receipts. A payment
+        // that holds the old supplier's lock changes this bill's Version, so one of the two is refused. One lock can never deadlock.
+        await using var tx = await MoneyLock.BeginForSupplierAsync(db, request.SupplierId, cancellationToken).ConfigureAwait(false);
         var bill = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
         if (!bill.IsEditable)
         {
@@ -198,6 +199,7 @@ internal sealed class SupplierBillService(
         });
         SyncLines(id, existing, request.Lines, check.Totals);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 

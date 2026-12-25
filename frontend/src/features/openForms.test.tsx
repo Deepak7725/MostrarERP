@@ -171,7 +171,7 @@ describe('the invoice page', () => {
   const invoice = (more: object) => ({
     id: 6, number: null, status: 'Draft', customerId: 3, customerName: 'Ruby Jewels', orderId: 7, orderNumber: 'SO/7', invoiceDate: '2026-12-01', dueDate: '2026-12-31', placeOfSupply: '33', totals,
     lines: [{ salesOrderLineId: 1, description: 'Counter', details: null, quantity: 2, unit: 'Nos', ordered: 4, leftToBill: 4, hsnCode: '4421', hsnFromOrder: true, rate: 50, discountPercent: 0, taxable: 100, gst: 18, gstPercent: 18, amount: 118 }],
-    advances: [], payments: [], advanceAvailable: 0, balance: 118, creditAvailable: 0, canEdit: true, version: 1, ...more,
+    advances: [], payments: [], creditNotes: [], advanceAvailable: 0, balance: 118, creditAvailable: 0, canEdit: true, version: 1, ...more,
   })
   const page = { path: '/invoices/:id', element: <InvoicePage /> }
 
@@ -183,11 +183,11 @@ describe('the invoice page', () => {
     await user.type(await qty(), '3')
     await arrives(client, invoiceKey(6), invoice({ version: 2 }))
     expect(await qty()).toHaveValue('3')
-    const saved = invoice({ version: 5, lines: [{ ...invoice({}).lines[0], quantity: 3, taxable: 150 }] })
+    const saved = invoice({ version: 5, lines: [{ ...invoice({}).lines[0], quantity: 3, amount: 177 }] })
     api.updateInvoice.mockResolvedValue(saved)
     api.getInvoice.mockResolvedValue(saved)
     await user.click(screen.getByRole('button', { name: 'Save draft' }))
-    await waitFor(() => expect(screen.getByText('₹150.00')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('₹177.00')).toBeInTheDocument())
     expect(api.updateInvoice.mock.calls[0][1]).toMatchObject({ version: 1 })
   })
 
@@ -226,7 +226,7 @@ describe('the invoice page', () => {
 it('the order Edit box sends the version it was filled from', async () => {
   const order = (more: object) => ({
     id: 7, number: 'SO/0007', orderDate: '2026-12-20', promisedDate: '2027-01-20', customerId: 8, customerName: 'Sri Lakshmi', customerCode: 'CU/0008', quotationId: 3, quotationNumber: 'QT/0003', quotationVersion: 2,
-    placeOfSupply: '33', status: 'Confirmed', lines: [], charges: [], advanceRequired: 0, advanceReceived: 0, leftToReceive: 100, approvedDesign: null, shopDesign: null, installationRequired: false, assignedToId: 2, notes: null,
+    placeOfSupply: '33', status: 'Confirmed', lines: [], charges: [], advanceRequired: 0, advanceReceived: 0, ownReceived: 0, leftToReceive: 100, approvedDesign: null, shopDesign: null, installationRequired: false, assignedToId: 2, notes: null, credits: [], creditAvailable: 0,
     totals: { gross: 100, discount: 0, taxable: 100, cgst: 9, sgst: 9, igst: 0, roundOff: 0, grandTotal: 118, isInterState: false, amountInWords: '' }, createdAtUtc: '2026-12-20T05:00:00Z', canEdit: true, canEditAll: true, version: 1, ...more,
     progress: { jobs: 0, jobsLeft: 0, jobId: null, challanId: null, installationId: null, installationDone: false, leftToBill: true, refundDue: 0 },
   })
@@ -298,7 +298,7 @@ describe('Settings', () => {
     api.getUser.mockResolvedValue(person({}))
     api.updateUser.mockRejectedValue(stale())
     const { client, user } = open('/users', { path: '/users', element: <UsersSection /> })
-    await user.click(await screen.findByRole('button', { name: /Ravi/ }))
+    await user.click(await screen.findByRole('button', { name: 'Ravi' }))
     await user.type(await screen.findByRole('textbox', { name: /^(Full )?[Nn]ame/ }), ' K')
     const key = client.getQueryCache().getAll().find((q) => (q.state.data as { fullName?: string } | undefined)?.fullName)!.queryKey
     await arrives(client, key, person({ version: 2, mobile: '9999999999' }))

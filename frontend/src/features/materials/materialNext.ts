@@ -10,7 +10,7 @@ type Right = 'create' | 'edit' | 'approve'
  */
 export function materialNext(m: Facts, may: Record<Right, boolean>, who: Record<Right, string>): { state: NextStepState; main: 'order' | 'openOrder' | null } {
   const done = (text: string) => ({ state: { kind: 'done', text } as const, main: null })
-  if (!m.isActive) return done('This material is switched off.')
+  if (!m.isActive) return { state: { kind: 'stopped', text: 'This material is switched off.' }, main: null }
   if (m.minimumStock === null) return done(m.canEdit ? 'No minimum stock is set. Add one with Edit to be told when it runs low.' : 'No minimum stock is set.')
   if (!m.isLow) return done('Stock is enough.')
   const order = m.openOrderNumber ? `purchase order ${m.openOrderNumber}` : 'the purchase order for it'

@@ -7,8 +7,19 @@
 ```
 Order ─► Make invoice (Draft) ─► check quantities and HSN ─► Raise (INV number, advance taken off)
       ─► Receive payment ─► Part paid ─► Paid
-      ─► Credit note (goods back, price correction)      Part payment left unset ─► Customer credit ─► Use credit
+      ─► Credit note (goods back, price correction)      Part payment left unset ─► Customer credit ─► Use credit, or Pay back credit
 ```
+
+## Which one do I use?
+
+| What happened | Do this | Where | Who |
+|---|---|---|---|
+| The customer cancels the **whole order**, nothing was sent or billed | **Cancel order**, then **Refund to the customer** or **Keep as customer credit** | Order → **More** | Once production has started, only the **Owner** |
+| Part was sent, the customer **drops the rest** | **Close with what was sent** | Order → **More** | Only the **Owner** |
+| The invoice is **wrong and not paid** | **Cancel invoice**, then **Make invoice** again | Invoice, then its order | Owner, Accounts |
+| The invoice is **wrong and already paid** (also part paid) | **Make credit note** for all of it, with **Bill these goods again** ticked → **Make invoice** → **Use credit**. **Ask the accountant before the first real use** | Invoice | Whoever may make credit notes |
+| **Goods came back**, or the price was reduced | **Make credit note**, with **Bill these goods again** left empty | Invoice | Whoever may make credit notes |
+| The customer **paid too much** | The app takes no more than what is owed. Record what is owed and give the extra back, or record it as the advance of their next order. If the money shows as **Free credit** already: **Use credit** on the next order or invoice, or **Pay back credit** | Customer page → **Money** | Owner, Accounts |
 
 ---
 
@@ -19,7 +30,7 @@ Order ─► Make invoice (Draft) ─► check quantities and HSN ─► Raise (
 ![The order, with Make invoice](../images/proc09-1-make-invoice.jpg)
 
 2. Check the **Invoice date** (today; it can be earlier, never later) and the **Place of supply** (from the order). Same state as yours gives **CGST + SGST**; another state gives **IGST**.
-3. To bill only part of the order, lower the **quantity** on a line (0 leaves it off). The rest stays to bill on a later invoice.
+3. To bill only part of the order, lower the **quantity** on a line (0 leaves it off). The rest stays to bill on a later invoice. The line also says how many were **sent**. *More than was sent* is a hint: check the challan, but you may still bill.
 4. Every line needs an **HSN/SAC** code. Type any missing one (charges such as Transport often need it: 996511). Base, tray and backdrop lines bring the code set on their type in **Design library**, so set it there once.
 5. Click **Save draft**. A draft has no number yet and can be deleted.
 
@@ -27,7 +38,7 @@ Order ─► Make invoice (Draft) ─► check quantities and HSN ─► Raise (
 
 ## 2. Raise it
 
-The line at the top of the invoice always says the next step: **Raise invoice**, then **Receive payment**, then what the order still needs.
+The line at the top of the invoice always says the next step: **Raise invoice**, then **Use credit** if the customer has some, then **Receive payment**, then what the order still needs.
 
 Click **Raise invoice** and confirm. The box shows the total and how much advance will be taken off.
 
@@ -66,7 +77,17 @@ The invoice shows the HSN summary, CGST/SGST or IGST, amount in words, the advan
 
 ![No answer from the server](../images/collections-6-no-answer.jpg)
 
-**Use credit**: on an invoice, use the customer's credit to pay it.
+**Use credit**: when the customer has free credit, the invoice's next step is **Use credit**. Use it before you receive new money. On an order that is not billed yet, use it there (Process 5).
+
+**Pay back credit**: the customer wants the credit back.
+
+1. Pay it first (bank, UPI or cash).
+2. Open the customer. On the **Money** card click **Pay back credit**.
+3. Check the **Amount**, **Date**, **Paid back by**, **From bank account** and **Reference**, then click **Save pay-back**.
+
+![Pay back credit](../images/collections-7-pay-back.jpg)
+
+Wrong entry? The **Owner** clicks **Cancel entry** on the same card. Money of a **cancelled order** that you chose to refund is not recorded here: use **Mark refunded** on its receipt (Process 5).
 
 ## 5. Outstanding
 
@@ -82,7 +103,8 @@ When goods come back or a price was wrong:
 
 1. On the raised invoice click **Make credit note**.
 2. Type the **Reason** and, for each line, the quantity to **credit back** (never more than was billed and not yet credited).
-3. Click **Make credit note**. It gets a number (CN/0001…), reverses the GST the same way as the invoice and lowers the invoice balance.
+3. Leave **Bill these goods again** empty. It is only for a wrong invoice (step 7).
+4. Click **Make credit note**. It gets a number (CN/0001…), reverses the GST the same way as the invoice and lowers the invoice balance.
 
 ![Make credit note](../images/proc09-9-credit-note.jpg)
 
@@ -90,12 +112,22 @@ When goods come back or a price was wrong:
 
 ![The credit note PDF](../images/proc09-14-credit-note-pdf.jpg)
 
-## 7. Cancelling
+## 7. A wrong invoice, and cancelling
+
+**Wrong, and already paid?** It cannot be cancelled. **Ask the accountant before the first real use**, then:
+
+1. **Make credit note** on the invoice: full quantity on every line, the reason, and tick **Bill these goods again**.
+2. On the credit note click **Make invoice**. Correct the draft and **Raise invoice**.
+3. Click **Use credit** on the new invoice: the customer's money moves over.
+
+![Bill these goods again, ticked](../images/collections-8-bill-again.jpg)
+
+**Cancelling:**
 
 - A **Draft** made by mistake: **Delete draft**.
-- A **raised** invoice with no payment: **Cancel invoice** with a reason (the number stays used; the advance goes back to the order).
-- A raised invoice with a payment or credit note: make a **credit note** instead.
-- A wrong **receipt** or **credit note** is cancelled by the **Owner** only.
+- A **raised** invoice that nobody has paid on (an advance alone is fine): **Cancel invoice** with a reason (the number stays used; the advance goes back to the order).
+- A raised invoice with a payment, used credit or a credit note: make a **credit note** instead, as above.
+- A wrong **receipt**, **credit note** or **pay-back entry** is cancelled by the **Owner** only.
 - Already exported to Tally? Tell your accountant: a later cancellation does not reach Tally by itself.
 
 ![Invoices](../images/proc09-11-invoices.jpg)
@@ -112,7 +144,8 @@ On a phone:
 |---|---|
 | Invoicing before checking the place of supply | Check it on the draft: it decides CGST + SGST or IGST |
 | Recording a payment without setting it against the invoice | Type the amount under **Pay now**; otherwise it sits as credit |
-| Cancelling an invoice that has a payment | Make a credit note |
+| Cancelling an invoice that has a payment | Make a credit note (*Which one do I use?*, above) |
+| Ticking **Bill these goods again** for goods that came back | Leave it empty, or the goods show as still to bill |
 | Typing a payment again on another phone after a lost connection | Press **Try again** on the first one, or look in **Receipts** first |
 
 More detail: User manual, chapters 27 (Invoices) and 28 (Payments, credit notes and outstanding).

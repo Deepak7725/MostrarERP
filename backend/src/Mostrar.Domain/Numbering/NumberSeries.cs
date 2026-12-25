@@ -142,6 +142,16 @@ public static partial class NumberFormat
     /// <summary>The longest number a format can produce (format text plus a long branch code and number).</summary>
     public const int NumberMaxLength = 60;
 
+    /// <summary>GST (rule 46, rule 53): an invoice or credit note number has at most 16 characters (task H.1).</summary>
+    public const int GstNumberMaxLength = 16;
+
+    /// <summary>How many numbers ahead a GST format must stay within its limit when it is saved in Settings.</summary>
+    public const int NumbersAhead = 1000;
+
+    /// <summary>The longest number a document of this type may carry.</summary>
+    public static int MaxLengthOf(DocumentType type) =>
+        type is DocumentType.Invoice or DocumentType.CreditNote ? GstNumberMaxLength : NumberMaxLength;
+
     /// <summary>Why the format can't be used, or null when it is fine.</summary>
     public static string? Check(string? format, bool perBranch)
     {

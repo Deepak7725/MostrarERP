@@ -19,6 +19,7 @@ export function quotationNext(
   const next = (main: QuotationStep, text: string) => ({ state: { kind: 'next', text } as const, main })
   const waiting = (who: string | undefined, text: string, main: QuotationStep | null = null) => ({ state: { kind: 'waiting', who: who ?? 'the Owner', text } as const, main })
   const done = (text: string, main: QuotationStep | null = null) => ({ state: { kind: 'done', text } as const, main })
+  const stopped = (text: string, main: QuotationStep | null = null) => ({ state: { kind: 'stopped', text } as const, main })
   const discount = `${q.totals.highestDiscountPercent}%`
 
   switch (q.status) {
@@ -44,11 +45,11 @@ export function quotationNext(
       return doers.order ? waiting(doers.order, 'make the order') : done('The customer said yes.')
     case 'Converted':
       // It can be revised only once its order was cancelled.
-      return q.canRevise ? done('Its order was cancelled. Use Revise if the customer still wants it.', q.orderId === null ? null : 'openOrder')
+      return q.canRevise ? stopped('Its order was cancelled. Use Revise if the customer still wants it.', q.orderId === null ? null : 'openOrder')
         : done('The order is made.', q.orderId === null ? null : 'openOrder')
     case 'Revised':
       return done('A newer version replaced this one.', 'openNewest')
     case 'Rejected':
-      return done('The customer said no. Use Revise to offer a new price.')
+      return stopped('The customer said no. Use Revise to offer a new price.')
   }
 }

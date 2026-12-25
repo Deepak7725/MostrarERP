@@ -67,8 +67,8 @@ public sealed class PublicDesignsController(ISharedDesigns shared) : ControllerB
         }
 
         Response.Headers.XContentTypeOptions = "nosniff";
-        Response.Headers.CacheControl = "private, max-age=3600";
-        return File(file.Content, file.ContentType, enableRangeProcessing: true);
+        Response.Headers.CacheControl = "private, no-cache"; // ask each time; an unchanged file answers 304 (task H.6)
+        return File(file.Content, file.ContentType, lastModified: null, new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{file.ETag}\""), enableRangeProcessing: true);
     }
 
     /// <summary>The key is in the address: keep it out of caches, search engines and the next site's Referer.</summary>

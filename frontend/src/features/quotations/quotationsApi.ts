@@ -1,5 +1,6 @@
 import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
+import { statusName as nameOf } from '../../shared/lib/statusName'
 import type { HsnOption, ListOption } from '../catalogue/productsApi'
 import type { Option } from '../crm/leadsApi'
 import type { Paged } from '../settings/settingsApi'
@@ -249,16 +250,7 @@ export const makeQuotationFromDesign = (shopDesignId: number) => apiFetch<Quotat
 export const getQuotationShare = (id: number, signal?: AbortSignal) => apiFetch<QuotationShare>(`/api/quotations/${id}/share`, { signal })
 export const downloadQuotationPdf = (id: number) => downloadFile(`/api/quotations/${id}/pdf`)
 
-/**
- * wa.me link for a mobile number (10 digits = India, so 91 is added; a number with its country code is kept), or null
- * when the number is not usable.
- */
-export function whatsAppLink(mobile: string, text: string): string | null {
-  const digits = mobile.replace(/\D/g, '').replace(/^0+/, '')
-  const number = digits.length === 10 ? `91${digits}` : digits
-  if (number.length < 11 || number.length > 15) return null
-  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`
-}
+export { whatsAppLink } from '../../shared/lib/whatsApp'
 
 /** mailto link that opens the person's own mail app; the address may be left blank. */
 export const emailLink = (email: string, subject: string, body: string) =>
@@ -280,7 +272,7 @@ export const STATUS_BADGE: Record<QuotationStatus, BadgeVariant> = {
 
 /** The name Settings → Workflow gives a status (the key while the options load). */
 export function statusName(options: QuotationOptions | undefined, key: string): string {
-  return options?.statuses.find((s) => s.key === key)?.name ?? key
+  return nameOf(options?.statuses, key)
 }
 
 /** "QT/0001 · v2" */

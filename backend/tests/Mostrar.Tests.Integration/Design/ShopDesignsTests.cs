@@ -1100,6 +1100,20 @@ public class ShopDesignsTests(DatabasesFixture databases)
 
         Assert.Equal(HttpStatusCode.OK, await UploadSnapshotAsync(sales, design.Id)); // not a real picture: left out
 
+        // A large snapshot is kept as a JPEG: it is on the sheet as well.
+        async Task<int> PicturesAsync() => System.Text.Encoding.Latin1.GetString(await accounts.GetByteArrayAsync(Uri($"/api/site-designs/{design.Id}/sheets/DesignSheet")))
+            .Split("/Subtype /Image").Length - 1;
+        var before = await PicturesAsync();
+        using (var form = new MultipartFormDataContent())
+        {
+            var jpeg = new ByteArrayContent(Convert.FromBase64String("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/wAALCAAIAAgBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAABP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AI//Z"));
+            form.Add(jpeg, "file", "Snapshot 3.jpg");
+            using var uploaded = await sales.PostAsync(Uri($"/api/records/shop-design/{design.Id}/attachments"), form);
+            Assert.Equal("image/jpeg", (await uploaded.Content.ReadFromJsonAsync<AttachmentDto>())!.ContentType);
+        }
+
+        Assert.Equal(before + 1, await PicturesAsync());
+
         var keep = Environment.GetEnvironmentVariable("MOSTRAR_SHEETS_DIR");
         foreach (var sheet in new[] { "WallElevation", "PropLayout", "DesignSheet" })
         {
@@ -1560,11 +1574,20 @@ public class ShopDesignsTests(DatabasesFixture databases)
             Assert.DoesNotContain("10% off", json, StringComparison.Ordinal);
             var shared = (await opened.Content.ReadFromJsonAsync<SharedDesignDto>())!;
             Assert.Equal(("CMR Jewellery", "First floor", "A", quote.ValidTill), (shared.PartyName, shared.FloorName, shared.Revision, shared.ValidTill));
+            Assert.Null(shared.CompanyPhone); // blank in Settings
             Assert.Equal([used.Id], shared.Backdrops.Select(b => b.Id));
             Assert.Equal([propId], shared.Props.Select(p => p.Id));
             Assert.Equal(18, shared.Walls[0].Units[0].Placements[0].Quantity);
             Assert.Equal((300, 350), (shared.Walls[0].Units[0].Bases!.Single().WidthMm, shared.Walls[0].Units[0].Trays!.Single().WidthMm));
         }
+
+        // Task H.10: the company's own phone, once Settings has one.
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.Companies.IgnoreQueryFilters().Where(c => db.Quotations.IgnoreQueryFilters().Any(q => q.Id == quote.Id && q.CompanyId == c.Id)).ExecuteUpdateAsync(u => u.SetProperty(c => c.Phone, "0422 255 0101"));
+        }
+
+        Assert.Equal("0422 255 0101", (await anyone.GetFromJsonAsync<SharedDesignDto>(view))!.CompanyPhone);
 
         using (var pdf = await anyone.GetAsync(sheet))
         {
@@ -1573,7 +1596,22 @@ public class ShopDesignsTests(DatabasesFixture databases)
         }
 
         // Files: only the ones this design uses (the prop here has no model yet).
-        Assert.Equal(HttpStatusCode.OK, (await anyone.GetAsync(image)).StatusCode);
+        System.Net.Http.Headers.EntityTagHeaderValue tag;
+        using (var picture = await anyone.GetAsync(image))
+        {
+            Assert.Equal((HttpStatusCode.OK, true), (picture.StatusCode, picture.Headers.CacheControl!.NoCache));
+            tag = picture.Headers.ETag!;
+        }
+
+        async Task<HttpStatusCode> AskAgainAsync()
+        {
+            using var ask = new HttpRequestMessage(HttpMethod.Get, image);
+            ask.Headers.IfNoneMatch.Add(tag);
+            using var answer = await anyone.SendAsync(ask);
+            return answer.StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.NotModified, await AskAgainAsync()); // task H.6
         Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(Uri($"/{DesignLinks.PublicPath}{token}/backdrops/{unused.Id}/image"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(Uri($"/{DesignLinks.PublicPath}{token}/props/{propId}/model"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(Uri($"/{DesignLinks.PublicPath}{token}/props/{otherPropId}/model"))).StatusCode);
@@ -1592,6 +1630,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
 
         Assert.Equal(HttpStatusCode.Gone, (await anyone.GetAsync(sheet)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(image)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, await AskAgainAsync()); // no 304 for a picture kept from before
         Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(Uri($"/{DesignLinks.PublicPath}{new string('x', 43)}"))).StatusCode);
     }
 

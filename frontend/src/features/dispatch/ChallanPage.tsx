@@ -3,10 +3,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { CircleCheck, FileDown, MessageCircle, Pencil, Trash2, Truck } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, NextStep, Notice, PageHeader, State, StatusSteps,
-  Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, LineCell, LinesTable, NextStep, Notice,
+  RecordHeader, StatusSteps, Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
-import { formatDate } from '../../shared/lib/format'
+import { formatDate, formatNumber } from '../../shared/lib/format'
 import { RecordActivity } from '../../shared/records/RecordPanels'
 import { recordKey } from '../../shared/records/recordsApi'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
@@ -17,8 +17,10 @@ import { CheckingOrder } from '../orders/CheckingOrder'
 import { OrderNextStep } from '../orders/OrderNextStep'
 import { getOrder, orderKey, ORDERS_KEY } from '../orders/ordersApi'
 import { whatsAppLink } from '../quotations/quotationsApi'
+import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { saveProblem } from '../settings/saveProblem'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 import { challanDone, challanNext } from './challanNext'
 import {
   CHALLAN_BADGE, CHALLANS_KEY, challanKey, deleteChallan, deliverChallan, dispatchChallan, downloadChallanPdf, getChallan, getChallanStatuses,
@@ -39,14 +41,14 @@ export function ChallanPage() {
   const canSeeOrders = usePermission(SCREENS.orders, 'view')
   const mayResume = usePermission(SCREENS.orders, 'edit')
   const who = useWho()
-  const { data: c, isLoadingError: isError } = useQuery({ queryKey: challanKey(id), queryFn: ({ signal }) => getChallan(id, signal) })
+  const { data: c, isLoadingError: isError, error } = useQuery({ queryKey: challanKey(id), queryFn: ({ signal }) => getChallan(id, signal) })
   // A held or cancelled order sends nothing.
   const { data: order, isLoading: checkingOrder } = useQuery({
     queryKey: orderKey(c?.orderId ?? 0), queryFn: ({ signal }) => getOrder(c!.orderId, signal), enabled: canSeeOrders && c?.status === 'Ready',
   })
   const { data: statuses } = useQuery({ queryKey: [...CHALLANS_KEY, 'statuses'], queryFn: ({ signal }) => getChallanStatuses(signal) })
 
-  if (isError) return <State kind="error" title="Could not open this challan" description="It may not exist, or you may not have access to it." />
+  if (isError) return <RecordError title="Could not open this challan" error={error} />
   if (!c) return <PageSkeleton />
 
   const saved = async (next: Challan, message: string) => {
@@ -80,22 +82,6 @@ export function ChallanPage() {
     }
   }
 
-  const remove = async () => {
-    setBusy(true)
-    try {
-      await deleteChallan(c.id)
-      await queryClient.invalidateQueries({ queryKey: CHALLANS_KEY })
-      queryClient.removeQueries({ queryKey: challanKey(c.id) })
-      toast({ tone: 'success', title: `Challan ${c.number} deleted` })
-      void navigate(`/orders/${c.orderId}`)
-    } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'challan').message })
-      setDialog(null)
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const whatsApp = async () => {
     // Opened before the request so the browser does not block it as a pop-up.
     const tab = window.open('', '_blank')
@@ -120,9 +106,7 @@ export function ChallanPage() {
   const rows: KeyValue[] = [
     { label: 'Order', value: <Link className={styles.link} to={`/orders/${c.orderId}`}>{c.orderNumber}</Link> },
     { label: 'Customer', value: <Link className={styles.link} to={`/customers/${c.customerId}`}>{c.customerName}</Link> },
-    { label: 'Deliver to', value: c.deliverTo },
     ...(c.deliveryAddress ? [{ label: 'Address', value: c.deliveryAddress }] : []),
-    { label: 'Challan date', value: formatDate(c.challanDate) },
     ...(c.dispatchedOn ? [{ label: 'Dispatched', value: formatDate(c.dispatchedOn) }] : []),
     ...(c.deliveredOn ? [{ label: 'Delivered', value: `${formatDate(c.deliveredOn)} · ${c.receivedBy ?? ''}` }] : []),
   ]
@@ -136,15 +120,15 @@ export function ChallanPage() {
   return (
     <>
       <Breadcrumbs items={[{ label: 'Dispatch', to: '/dispatch' }, { label: c.number }]} />
-      <PageHeader
-        sticky
-        title={
-          <span className={styles.titleRow}>
-            <span className={styles.docNo}>{c.number}</span>
-            <Badge variant={CHALLAN_BADGE[c.status]}>{statusName(statuses, c.status)}</Badge>
-          </span>
-        }
-        description={c.customerName}
+      <RecordHeader
+        title={c.customerName}
+        number={c.number}
+        badge={<Badge variant={CHALLAN_BADGE[c.status]}>{statusName(statuses, c.status)}</Badge>}
+        facts={[
+          { label: 'Deliver to', value: c.deliverTo },
+          { label: 'Date', value: formatDate(c.challanDate) },
+          { label: 'Boxes', value: c.packages.length },
+        ]}
         actions={
           <>
             {c.canPrint && <Button variant="secondary" icon={<FileDown />} onClick={() => void print()}>Print</Button>}
@@ -178,43 +162,35 @@ export function ChallanPage() {
                   </TabsList>
                   <TabsContent value="goods">
                     <div className={styles.stack}>
-                    <div className={styles.tableWrap}>
-                      <table className={styles.lines}>
-                        <thead>
-                          <tr>
-                            <th>Job card</th>
-                            <th>What is sent</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {c.jobs.map((j) => (
-                            <tr key={j.jobCardId}>
-                              <td><Link className={styles.link} to={`/job-cards/${j.jobCardId}`}>{j.number}</Link></td>
-                              <td>{j.title}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <LinesTable caption="Job cards on this challan" columns={['Job card', 'What is sent']}>
+                      {c.jobs.map((j) => (
+                        <tr key={j.jobCardId}>
+                          <LineCell><Link className={styles.link} to={`/job-cards/${j.jobCardId}`}>{j.number}</Link></LineCell>
+                          <LineCell wide>
+                            <div className={styles.itemText}>
+                              <strong>{j.title}</strong>
+                              <ul className={styles.plainList} aria-label={`Items of ${j.number}`}>
+                                {j.components.map((item, i) => (
+                                  <li key={i} className={styles.sentItem}>
+                                    <span>{item.name} <span className={styles.meta}>{[item.size, item.finish].filter(Boolean).join(' · ')}</span></span>
+                                    <span className={styles.num}>{[formatNumber(item.quantity), item.unit].filter(Boolean).join(' ')}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          </LineCell>
+                        </tr>
+                      ))}
+                    </LinesTable>
                     {c.packages.length > 0 && (
-                      <div className={styles.tableWrap}>
-                        <table className={styles.lines}>
-                          <thead>
-                            <tr>
-                              <th>Box</th>
-                              <th>Contents</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {c.packages.map((p) => (
-                              <tr key={p.boxNumber}>
-                                <td className={styles.num}>{p.boxNumber}</td>
-                                <td>{p.contents}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                      <LinesTable caption="Boxes" columns={[{ header: 'Box', num: true }, 'Contents']}>
+                        {c.packages.map((p) => (
+                          <tr key={p.boxNumber}>
+                            <LineCell num label="Box">{p.boxNumber}</LineCell>
+                            <LineCell label="Contents">{p.contents}</LineCell>
+                          </tr>
+                        ))}
+                      </LinesTable>
                     )}
                     </div>
                   </TabsContent>
@@ -264,19 +240,19 @@ export function ChallanPage() {
       )}
       {dialog === 'deliver' && <DeliverDialog challan={c} onSaved={(next) => saved(next, `Challan ${c.number} delivered`)} onClose={() => setDialog(null)} />}
       {dialog === 'delete' && (
-        <Dialog
-          open
-          onOpenChange={(open) => !open && setDialog(null)}
+        <ConfirmDelete
           title="Delete this challan?"
-          footer={
-            <>
-              <Button variant="ghost" onClick={() => setDialog(null)}>Keep it</Button>
-              <Button variant="primary" loading={busy} onClick={() => void remove()}>Delete challan</Button>
-            </>
-          }
-        >
-          <p>{c.number} is removed and its job cards can go on another challan. The number is not used again.</p>
-        </Dialog>
+          description={`${c.number} is removed and its job cards can go on another challan. The number is not used again.`}
+          action="Delete challan"
+          onClose={() => setDialog(null)}
+          onConfirm={async () => {
+            await deleteChallan(c.id)
+            await queryClient.invalidateQueries({ queryKey: CHALLANS_KEY })
+            queryClient.removeQueries({ queryKey: challanKey(c.id) })
+            toast({ tone: 'success', title: `Challan ${c.number} deleted` })
+            void navigate(`/orders/${c.orderId}`)
+          }}
+        />
       )}
     </>
   )

@@ -4,15 +4,16 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
-  Breadcrumbs, Button, Card, CardBody, Dialog, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
+  Breadcrumbs, Button, Card, CardBody, Dialog, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, Textarea, useToast,
 } from '../../shared/ui'
 import { INDIAN_STATES } from '../../shared/lib/india'
 import { useFormBase } from '../../shared/hooks/useFormBase'
+import { RecordError } from '../../shared/records/RecordError'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { saveProblem } from '../settings/saveProblem'
 import { useSession } from '../auth/useSession'
 import {
-  createLead, findLeadsByMobile, getLead, getLeadOptions, LEAD_OPTIONS_KEY, leadKey, LEADS_KEY, updateLead,
+  createLead, findLeadsByMobile, getLead, getLeadOptions, LEAD_OPTIONS_KEY, leadKey, LEADS_KEY, statusName, updateLead,
   type DuplicateLead, type Lead, type LeadInput, type LeadOptions,
 } from './leadsApi'
 import { findCustomerMatches, type CustomerMatch } from './customersApi'
@@ -24,15 +25,15 @@ import styles from './Leads.module.css'
 export function LeadFormPage() {
   const { id } = useParams()
   const leadId = id ? Number(id) : null
-  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: LEAD_OPTIONS_KEY, queryFn: ({ signal }) => getLeadOptions(signal) })
-  const { data: latest, isLoadingError: leadFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed, error: optionsError } = useQuery({ queryKey: LEAD_OPTIONS_KEY, queryFn: ({ signal }) => getLeadOptions(signal) })
+  const { data: latest, isLoadingError: leadFailed, error: leadError } = useQuery({
     queryKey: leadKey(leadId ?? 0),
     queryFn: ({ signal }) => getLead(leadId!, signal),
     enabled: leadId !== null,
   })
   const lead = useFormBase(latest, leadId)
   if (optionsFailed || leadFailed)
-    return <State kind="error" title="Could not load this lead" description="It may have been deleted, or you may not have access to it." />
+    return <RecordError title="Could not load this lead" error={optionsError ?? leadError} />
   if (!options || (leadId !== null && !lead)) return <PageSkeleton />
   return <LeadForm key={lead?.version ?? 'new'} lead={lead ?? null} options={options} />
 }
@@ -219,7 +220,7 @@ function LeadForm({ lead, options }: { lead: Lead | null; options: LeadOptions }
                   <strong>{d.businessName}</strong>
                 )}{' '}
                 <span className={styles.meta}>
-                  {d.number} · {d.status}
+                  {d.number} · {statusName(options, d.status)}
                   {d.assignedTo ? ` · ${d.assignedTo}` : ''}
                 </span>
               </li>

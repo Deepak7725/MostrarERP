@@ -15,6 +15,7 @@
   --sunken: #f0ece4;
   --line: #e3ddd2;
   --line-strong: #c5bdae;
+  --line-control: #8f8676; /* borders of boxes to type or tick in: 3:1 */
   --ink: #1a2130;
   --ink-2: #525a68;
   --ink-3: #646c79; /* reference #6b7280, darkened to pass WCAG AA on --bg and --sunken */
@@ -22,6 +23,7 @@
   --accent-hover: #2b374e;
   --accent-ink: #fff;
   --accent-soft: #e8eaef;
+  --accent-soft-ink: #1c2638;
   --gold: #85600f;
   --gold-soft: #f5ecd6;
   --ok: #24704a;
@@ -42,10 +44,10 @@
   --nav-ink-strong: #fff;
   --nav-highlight: #dcb766;
   --scrim: #0a0e158c;
-  --focus-ring: #c9a24a;
+  --focus-ring: #9a7222; /* 3:1 on every light background and on the navy sidebar (contrast.test.ts) */
 
   /* Typography */
-  --font-display: "Marcellus", "Cormorant Garamond", Georgia, serif;
+  --font-display: "Marcellus", "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; /* Plex draws the digits: styles/marcellus.css */
   --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   --text-2xs: 0.6875rem;
@@ -100,13 +102,15 @@
   --sunken: #121823;
   --line: #29323f;
   --line-strong: #434e5f;
+  --line-control: #6b7789;
   --ink: #e9ebef;
   --ink-2: #aab1bd;
   --ink-3: #8b93a1;
   --accent: #dcb766;
   --accent-hover: #e8ca85;
   --accent-ink: #1a1408;
-  --accent-soft: #322a18;
+  --accent-soft: #1b2b48;
+  --accent-soft-ink: #9fbdf2;
   --gold: #dcb766;
   --gold-soft: #322a18;
   --ok: #6cc592;
@@ -123,6 +127,7 @@
   --nav-raised: #182030;
   --nav-line: #1f2836;
   --scrim: #000000a6;
+  --focus-ring: #c9a24a;
   --shadow-sm: 0 1px 2px #0000004d;
   --shadow-md: 0 6px 16px #00000066;
   --shadow-lg: 0 18px 44px #0000008c;
@@ -137,13 +142,15 @@
     --sunken: #121823;
     --line: #29323f;
     --line-strong: #434e5f;
+    --line-control: #6b7789;
     --ink: #e9ebef;
     --ink-2: #aab1bd;
     --ink-3: #8b93a1;
     --accent: #dcb766;
     --accent-hover: #e8ca85;
     --accent-ink: #1a1408;
-    --accent-soft: #322a18;
+    --accent-soft: #1b2b48;
+    --accent-soft-ink: #9fbdf2;
     --gold: #dcb766;
     --gold-soft: #322a18;
     --ok: #6cc592;
@@ -160,6 +167,7 @@
     --nav-raised: #182030;
     --nav-line: #1f2836;
     --scrim: #000000a6;
+    --focus-ring: #c9a24a;
     --shadow-sm: 0 1px 2px #0000004d;
     --shadow-md: 0 6px 16px #00000066;
     --shadow-lg: 0 18px 44px #0000008c;

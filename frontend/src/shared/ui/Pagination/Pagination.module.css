@@ -4,7 +4,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   flex-wrap: wrap;
-  padding: var(--space-3) var(--space-5);
+  padding: var(--space-3) 0; /* level with the table */
   border-top: 1px solid var(--line);
   font-size: var(--text-sm);
 }
@@ -30,12 +30,8 @@
   white-space: nowrap;
 }
 
-/* Narrow cards on phones: tighter side padding and a narrower page-size box, so nothing spills sideways. */
+/* Narrow cards on phones: a narrower page-size box, so nothing spills sideways. */
 @media (max-width: 480px) {
-  .pagination {
-    padding: var(--space-3);
-  }
-
   .size {
     width: 120px;
   }

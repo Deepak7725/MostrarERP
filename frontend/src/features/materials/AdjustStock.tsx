@@ -33,7 +33,7 @@ function AdjustDialog({ material: m, onClose }: { material: Material; onClose: (
     const found: Record<string, string> = {}
     const q = Number(quantity)
     if (!quantity.trim() || !Number.isFinite(q) || q <= 0) found.quantity = 'Enter a quantity above 0.'
-    else if (Math.round(q * 1000) !== q * 1000) found.quantity = 'Use at most three decimals.'
+    else if (Number(q.toFixed(3)) !== q) found.quantity = 'Use at most three decimals.'
     const r = Number(rate)
     if (way === 'add' && rate.trim() && (!Number.isFinite(r) || r < 0)) found.rate = 'Enter a rate of 0 or more.'
     if (!reason.trim()) found.reason = 'Enter the reason.'

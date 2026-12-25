@@ -262,6 +262,65 @@ public class PayablesTests(DatabasesFixture databases)
         }
     }
 
+    /// <summary>Task H.1: one goods receipt gives one bill, also when two people save at the same moment, or move another bill onto it.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task A_goods_receipt_is_billed_once_when_saved_twice_at_once(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        long board, nos;
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            db.TaxRates.Add(new TaxRate(company.CompanyId, 18m, 1, true));
+            await db.SaveChangesAsync();
+            var items = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == company.CompanyId).ToListAsync();
+            board = items.Single(m => m.List == MasterList.MaterialCategory && m.Name == "Board").Id;
+            nos = items.Single(m => m.List == MasterList.Unit && m.Name == "Nos").Id;
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, company.Owner);
+        using var accounts = await SignInAsync(api, company.Accounts);
+        const string bills = "/api/supplier-bills";
+        var mdf = await PostAsync<MaterialDto>(owner, "/api/materials", new SaveMaterialRequest("MDF-18", "MDF board 18 mm", board, nos, null, null, null, null, true, null, null, null, null));
+        Task<SupplierDto> SupplierAsync(string name) => PostAsync<SupplierDto>(owner, "/api/suppliers", new SaveSupplierRequest(name, null, null, null, null, null, null, null, null, "33", 30, null, true, null));
+        var supplier = await SupplierAsync("Sri Board Traders");
+        var other = await SupplierAsync("Kovai Boards");
+        async Task<long> ReceiptAsync()
+        {
+            var grn = await PostAsync<GoodsReceiptDto>(owner, "/api/goods-receipts", new SaveGoodsReceiptRequest(null, supplier.Id, null, null, null, null, [new(mdf.Id, null, 10m, 10m, 100m, null)], null));
+            return (await PostAsync<GoodsReceiptDto>(owner, $"/api/goods-receipts/{grn.Id}/post", new GoodsReceiptActionRequest(grn.Version))).Id;
+        }
+
+        Task HoldAsync(AppDbContext db) => db.Suppliers.IgnoreQueryFilters().Where(x => x.Id == supplier.Id).ExecuteUpdateAsync(x => x.SetProperty(r => r.Version, r => r.Version));
+        async Task<int> LiveBillsAsync(long grnId)
+        {
+            await using var db = await databases.CreateContextAsync(provider);
+            return await db.SupplierBills.IgnoreQueryFilters().CountAsync(b => b.GoodsReceiptId == grnId);
+        }
+
+        // Two new bills of one receipt.
+        var first = await ReceiptAsync();
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity], await databases.AtOnceAsync(provider, HoldAsync,
+            () => owner.PostAsJsonAsync(Uri(bills), Bill(supplier.Id, "A-1", Today, null, first, 10m, 100m)),
+            () => accounts.PostAsJsonAsync(Uri(bills), Bill(supplier.Id, "A-2", Today, null, first, 10m, 100m))));
+        Assert.Equal(1, await LiveBillsAsync(first));
+
+        // Two saved bills, one of them of another supplier, moved onto one receipt.
+        var second = await ReceiptAsync();
+        var mine = await PostAsync<SupplierBillDto>(owner, bills, Bill(supplier.Id, "B-1", Today, null, null, 10m, 100m));
+        var moved = await PostAsync<SupplierBillDto>(owner, bills, Bill(other.Id, "B-2", Today, null, null, 10m, 100m));
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity], await databases.AtOnceAsync(provider, HoldAsync,
+            () => owner.PutAsJsonAsync(Uri($"{bills}/{mine.Id}"), Bill(supplier.Id, "B-1", Today, null, second, 10m, 100m) with { Version = mine.Version }),
+            () => accounts.PutAsJsonAsync(Uri($"{bills}/{moved.Id}"), Bill(supplier.Id, "B-2", Today, null, second, 10m, 100m) with { Version = moved.Version })));
+        Assert.Equal(1, await LiveBillsAsync(second));
+
+        // The same bill number typed by two people.
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest], await databases.AtOnceAsync(provider, HoldAsync,
+            () => owner.PostAsJsonAsync(Uri(bills), Bill(supplier.Id, "C-1", Today, null, null, 1m, 100m)),
+            () => accounts.PostAsJsonAsync(Uri(bills), Bill(supplier.Id, "c-1", Today, null, null, 1m, 100m))));
+    }
+
     private static SaveSupplierBillRequest Bill(long supplierId, string no, DateOnly date, DateOnly? due, long? grnId, decimal qty, decimal rate) =>
         new(supplierId, no, date, due, grnId, null, [new SaveSupplierBillLineRequest("MDF board 18 mm", "4421", qty, rate, 18m)], null);
 

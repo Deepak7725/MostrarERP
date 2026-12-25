@@ -33,6 +33,8 @@ export interface InvoiceLine {
   leftToBill: number
   /** 0 on a Draft = not billed now. */
   quantity: number
+  /** On a Draft: how many went out on dispatched challans. null = not known (never the same as 0). */
+  sent: number | null
   rate: number
   discountPercent: number
   gstPercent: number
@@ -69,7 +71,7 @@ export interface Invoice {
   cancelReason: string | null
   lines: InvoiceLine[]
   totals: InvoiceTotals
-  advances: { receiptId: number; receiptNumber: string; receiptDate: string; amount: number }[]
+  advances: InvoiceAdvance[]
   /** On a Draft: advance on the order not used by another invoice (taken off at Raise). */
   advanceAvailable: number
   advanceAdjusted: number
@@ -87,8 +89,21 @@ export interface Invoice {
   canDelete: boolean
   canReceivePayment: boolean
   canUseCredit: boolean
+  /** False too when everything is credited back. */
   canCreditNote: boolean
+  /** Issued ones with their whole amount; none without the right to see credit notes. */
+  creditNotes: { id: number; number: string; date: string; amount: number; billAgain: boolean }[]
   version: number
+}
+
+/** The order's advance taken off the invoice. `isCredit`: customer credit set on the order; its source is `creditNoteId` or `receiptId`, and a receipt can come twice. */
+export interface InvoiceAdvance {
+  receiptId: number | null
+  receiptNumber: string
+  receiptDate: string
+  amount: number
+  isCredit: boolean
+  creditNoteId: number | null
 }
 
 /** Money set against an invoice after Raise: a receipt ("Payment"), credit from a credit note ("Credit") or a credit note itself. */
@@ -142,4 +157,4 @@ export const downloadInvoicePdf = (id: number, copy: InvoiceCopy) => downloadFil
 
 export const INVOICE_BADGE: Record<InvoiceStatus, BadgeVariant> = { Draft: 'neutral', Raised: 'accent', PartPaid: 'warn', Paid: 'ok', Cancelled: 'bad' }
 
-export const invoiceStatusName = (statuses: StatusOption[] | undefined, key: string) => statuses?.find((s) => s.key === key)?.name ?? key
+export { statusName as invoiceStatusName } from '../../shared/lib/statusName'

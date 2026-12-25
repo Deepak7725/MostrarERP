@@ -1,49 +1,56 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
-import { CalendarPlus, CircleCheck, ClipboardList, FileText, IndianRupee, Pause, Pencil, Play, SquareKanban, Truck, X } from 'lucide-react'
+import { CalendarPlus, CircleCheck, ClipboardList, FileText, IndianRupee, Pause, Pencil, Play, SquareKanban, Truck, Undo2, Wallet, X } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, DetailLayout, Dialog, Field, Input, KeyValueList, MoreMenu, NextStep, Notice, PageHeader, Select,
-  StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useRememberedTab, useToast, type KeyValue,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, DetailLayout, Dialog, Field, Input, isFinished, KeyValueList, LineCell, LinesTable, MoreMenu,
+  NextStep, Notice, RecordHeader, Select, State, StatusSteps, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useRememberedTab, useToast,
+  type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { stateName } from '../../shared/lib/india'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
-import { recordKey } from '../../shared/records/recordsApi'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
-import { createInvoice, INVOICES_KEY } from '../invoices/invoicesApi'
+import { UseCreditDialog } from '../collections/CollectionDialogs'
+import { refreshMoney } from '../collections/collectionsApi'
+import { MoneySource } from '../collections/MoneySource'
+import { useMakeInvoice } from '../invoices/useMakeInvoice'
 import { DispatchPanel, InstallationDialog } from '../dispatch/DispatchPanel'
 import { FittedDialog } from '../dispatch/FittedDialog'
 import { InvoicesPanel } from '../invoices/InvoicesPage'
 import { JobCardsPanel } from '../job-cards/JobCardsPanel'
+import { JOB_CARDS_KEY } from '../job-cards/jobCardsApi'
 import { useStartMaking } from '../job-cards/useStartMaking'
 import { ReceiveDialog } from '../receipts/ReceiptDialogs'
+import { paiseText } from '../receipts/receiptRules'
 import { ReceiptsPanel } from '../receipts/ReceiptsPanel'
-import { RECEIPTS_KEY } from '../receipts/receiptsApi'
 import { saveProblem } from '../settings/saveProblem'
 import { Totals } from '../quotations/QuotationPage'
 import { sizeText } from '../catalogue/productSchema'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
-import quotationStyles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
+import { CloseShortDialog } from './CloseShortDialog'
+import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { useOrderRights } from './useOrderRights'
 import { advanceDue, orderNext, type OrderStep } from './orderActions'
 import {
-  actOnOrder, getOrder, getOrderOptions, ORDER_BADGE, ORDER_OPTIONS_KEY, orderKey, orderStatusName, ORDERS_KEY, updateOrder, type Order, type OrderAction,
+  actOnOrder, applyOrderCredit, getOrder, getOrderOptions, ORDER_BADGE, ORDER_OPTIONS_KEY, orderKey, orderStatusName, takeOffCredit, updateOrder, type Order, type OrderAction,
   type OrderLine, type OrderOptions, type OrderStatus,
 } from './ordersApi'
 
-const styles = quotationStyles
-
 /** The main steps (process map §2). On hold and Cancelled are side exits shown by the badge. */
 const STEPS: OrderStatus[] = ['Confirmed', 'InProduction', 'Ready', 'Dispatched', 'Installed', 'Closed']
+
+const paise = (amount: number) => Number(paiseText(amount))
 
 /** One order (/orders/:id): lines, design, advance, what can be done next, Activity and Attachments. */
 export function OrderPage() {
   const id = Number(useParams().id)
   const queryClient = useQueryClient()
   const toast = useToast()
-  const [dialog, setDialog] = useState<'edit' | 'cancel' | 'receive' | 'visit' | 'fitted' | null>(null)
+  const [dialog, setDialog] = useState<'edit' | 'cancel' | 'receive' | 'visit' | 'fitted' | 'credit' | 'takeOff' | 'closeShort' | null>(null)
   const [busy, setBusy] = useState<OrderAction | null>(null)
   const canSeeReceipts = usePermission(SCREENS.receipts, 'view')
   const canSeeJobCards = usePermission(SCREENS.jobCards, 'view')
@@ -51,15 +58,15 @@ export function OrderPage() {
   const canSeeDispatch = usePermission(SCREENS.dispatch, 'view')
   const mayOnOrder = useOrderRights()
   const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
-  const [invoicing, setInvoicing] = useState(false)
+  const invoice = useMakeInvoice()
   const making = useStartMaking()
   const navigate = useNavigate()
-  const { data: o, isLoadingError: isError } = useQuery({ queryKey: orderKey(id), queryFn: ({ signal }) => getOrder(id, signal) })
+  const { data: o, isLoadingError: isError, error } = useQuery({ queryKey: orderKey(id), queryFn: ({ signal }) => getOrder(id, signal) })
   const { data: options } = useQuery({ queryKey: ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getOrderOptions(signal) })
   const [, rememberTab] = useRememberedTab('order', 'lines')
   const [tabJump, setTabJump] = useState(0) // a new number opens the tabs again on the remembered one
 
-  if (isError) return <State kind="error" title="Could not open this order" description="It may not exist, or you may not have access to it." />
+  if (isError) return <RecordError title="Could not open this order" error={error} />
   if (!o || !options) return <PageSkeleton />
 
   const name = (key: string) => orderStatusName(options, key)
@@ -69,9 +76,8 @@ export function OrderPage() {
   const done = async (saved: Order, message: string) => {
     queryClient.setQueryData(orderKey(saved.id), saved)
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ORDERS_KEY }),
-      queryClient.invalidateQueries({ queryKey: recordKey('sales-order', o.id) }),
-      queryClient.invalidateQueries({ queryKey: RECEIPTS_KEY }),
+      refreshMoney(queryClient),
+      queryClient.invalidateQueries({ queryKey: JOB_CARDS_KEY }),
     ])
     toast({ tone: 'success', title: message })
   }
@@ -88,25 +94,14 @@ export function OrderPage() {
     }
   }
 
-  const makeInvoice = async () => {
-    setInvoicing(true)
-    try {
-      const draft = await createInvoice(o.id)
-      await queryClient.invalidateQueries({ queryKey: INVOICES_KEY })
-      void navigate(`/invoices/${draft.id}`)
-    } catch (err) {
-      toast({ tone: 'error', title: saveProblem(err, 'order').message })
-    } finally {
-      setInvoicing(false)
-    }
-  }
-
+  const credited = paise(o.credits.reduce((sum, c) => sum + c.amount, 0))
   const { jobId, challanId, installationId } = o.progress
   const may = mayOnOrder(o)
   const { state, main, others } = orderNext(o, may, options.doers)
   const oneJob = jobId !== null && canSeeJobCards
   const buttons: Record<OrderStep, { label: string; icon: ReactNode; loading?: boolean; run: () => void }> = {
     resume: { label: 'Resume', icon: <Play />, loading: busy === 'resume', run: () => void act('resume', 'Order resumed') },
+    useCredit: { label: 'Use credit', icon: <Wallet />, run: () => setDialog('credit') },
     receive: { label: 'Receive payment', icon: <IndianRupee />, run: () => setDialog('receive') },
     start: { label: 'Start making', icon: <Play />, loading: making.starting, run: () => void making.start(o) },
     jobCard: { label: may.start && o.progress.jobs === 0 ? 'Make in parts' : 'Make job card', icon: <ClipboardList />, run: () => void navigate(`/job-cards/new?orderId=${o.id}`) },
@@ -119,7 +114,7 @@ export function OrderPage() {
     openVisit: { label: 'Open installation', icon: <CalendarPlus />, run: () => void navigate(`/dispatch/installations/${installationId}`) },
     refund: { label: 'Show receipts', icon: <IndianRupee />, run: () => { rememberTab('receipts'); setTabJump(tabJump + 1) } },
     challan: { label: 'New challan', icon: <Truck />, run: () => void navigate(`/dispatch/challans/new?orderId=${o.id}`) },
-    invoice: { label: 'Make invoice', icon: <FileText />, loading: invoicing, run: () => void makeInvoice() },
+    invoice: { label: 'Make invoice', icon: <FileText />, loading: invoice.making, run: () => void invoice.make(o.id) },
   }
   const stepButton = (key: OrderStep, variant: 'primary' | 'secondary') => (
     <Button key={key} variant={variant} icon={buttons[key].icon} loading={buttons[key].loading} onClick={buttons[key].run}>{buttons[key].label}</Button>
@@ -134,7 +129,6 @@ export function OrderPage() {
     { label: 'Quotation', value: <Link className={styles.link} to={`/quotations/${o.quotationId}`}>{o.quotationNumber} · v{o.quotationVersion}</Link> },
     { label: 'Place of supply', value: `${stateName(o.placeOfSupply)} (${o.placeOfSupply})` },
     { label: 'Order date', value: formatDate(o.orderDate) },
-    { label: 'Promised delivery', value: <>{formatDate(o.promisedDate)} {o.isLate && <Badge variant="bad">Late</Badge>}</> },
     { label: 'Installation', value: o.installationRequired ? 'Required' : 'Not required' },
     { label: 'Salesperson', value: o.assignedTo ?? '—' },
     { label: 'Made on', value: `${formatDate(o.createdAtUtc)}${o.createdBy ? ` by ${o.createdBy}` : ''}` },
@@ -146,22 +140,21 @@ export function OrderPage() {
     // A cancelled order is owed nothing (live walk-through, 1 Dec 2026).
     ...(o.status === 'Cancelled' ? [] : [
       { label: 'Still to receive', value: formatINR(advanceDue(o)) },
-      { label: 'Balance on order', value: formatINR(balance) },
     ]),
   ]
 
   return (
     <>
       <Breadcrumbs items={[{ label: 'Orders', to: '/orders' }, { label: o.number }]} />
-      <PageHeader
-        sticky
-        title={
-          <span className={styles.titleRow}>
-            <span className={styles.docNo}>{o.number}</span>
-            <Badge variant={ORDER_BADGE[o.status]}>{name(o.status)}</Badge>
-          </span>
-        }
-        description={o.customerName}
+      <RecordHeader
+        title={o.customerName}
+        number={o.number}
+        badge={<Badge variant={ORDER_BADGE[o.status]}>{name(o.status)}</Badge>}
+        facts={[
+          { label: 'Total', value: formatINR(o.totals.grandTotal) },
+          o.status !== 'Cancelled' && { label: 'Balance', value: formatINR(balance) }, // a cancelled order is owed nothing
+          { label: 'Promised', value: <>{formatDate(o.promisedDate)}{o.isLate && <> <Badge variant="bad">Late</Badge></>}</> },
+        ]}
         actions={
           <>
             {others.map((key) => stepButton(key, 'secondary'))}
@@ -169,6 +162,7 @@ export function OrderPage() {
               items={[
                 o.canEdit && { label: 'Edit', icon: <Pencil />, onSelect: () => setDialog('edit') },
                 o.canHold && { label: 'Hold', icon: <Pause />, disabled: busy !== null, onSelect: () => void act('hold', 'Order put on hold') },
+                o.canCloseShort && { label: 'Close with what was sent', icon: <CircleCheck />, onSelect: () => setDialog('closeShort') },
                 o.canCancel && { label: 'Cancel order', icon: <X />, onSelect: () => setDialog('cancel') },
               ]}
             />
@@ -177,11 +171,12 @@ export function OrderPage() {
       />
       <NextStep
         state={state}
-        action={main ? stepButton(main, 'primary') : state.kind === 'done' && <Button asChild><Link to="/orders">Back to orders</Link></Button>}
+        action={main ? stepButton(main, 'primary') : isFinished(state) && <Button asChild><Link to="/orders">Back to orders</Link></Button>}
       />
       {step >= 0 && <StatusSteps label="Order progress" steps={STEPS.map(name)} current={step} />}
       <div className={styles.stack}>
         {o.status === 'Cancelled' && <Notice tone="bad">Order cancelled: {o.cancelReason}</Notice>}
+        {o.shortCloseReason && <Notice tone="info">Closed with what was sent: {o.shortCloseReason}</Notice>}
         <DetailLayout
           main={
             <Card>
@@ -254,7 +249,27 @@ export function OrderPage() {
               <Card>
                 <CardHeader title="Advance" />
                 <CardBody>
-                  <KeyValueList rows={advanceRows} />
+                  <div className={styles.stack}>
+                    <KeyValueList rows={advanceRows} />
+                    {o.credits.length > 0 && (
+                      <ul className={styles.plainList} aria-label="Customer credit on this order">
+                        {o.credits.map((c, i) => (
+                          <li key={i} className={styles.sentItem}>
+                            <span className={styles.person}>
+                              <span>Customer credit from <MoneySource creditNoteId={c.kind === 'CreditNote' ? c.sourceId : null} number={c.number} /></span>
+                              {c.used > 0 && <span className={styles.meta}>{formatINR(c.used)} used on its invoice</span>}
+                            </span>
+                            <span className={styles.num}>{formatINR(c.amount)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {o.canTakeOffCredit && (
+                      <div className={styles.lineActions}>
+                        <Button size="sm" variant="ghost" icon={<Undo2 />} onClick={() => setDialog('takeOff')}>Take credit off</Button>
+                      </div>
+                    )}
+                  </div>
                 </CardBody>
               </Card>
               <Card>
@@ -276,12 +291,25 @@ export function OrderPage() {
         />
       </div>
       {dialog === 'edit' && <EditDialog order={o} options={options} onClose={() => setDialog(null)} onSaved={(saved) => done(saved, 'Order saved')} />}
-      {dialog === 'receive' && <ReceiveDialog orderId={o.id} orderNumber={o.number} maxAmount={balance} advanceDue={advanceDue(o)} onClose={() => setDialog(null)} />}
+      {dialog === 'receive' && <ReceiveDialog orderId={o.id} orderNumber={o.number} maxAmount={balance} advanceDue={advanceDue(o)} credit={o.creditAvailable} onClose={() => setDialog(null)} />}
+      {dialog === 'credit' && (
+        <UseCreditDialog
+          on={{
+            what: 'order', version: o.version, number: o.number, customerName: o.customerName, creditAvailable: o.creditAvailable, left: balance,
+            start: advanceDue(o) || undefined,
+          }}
+          onUse={async (amount, version) => { queryClient.setQueryData(orderKey(o.id), await applyOrderCredit(o.id, amount, version)) }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'takeOff' && <TakeOffDialog order={o} onClose={() => setDialog(null)} onSaved={(saved) => done(saved, 'Credit taken off the order')} />}
+      {dialog === 'closeShort' && <CloseShortDialog order={o} onClose={() => setDialog(null)} onSaved={(saved) => done(saved, 'Order closed with what was sent')} />}
       {dialog === 'visit' && <InstallationDialog orderId={o.id} installation={null} onClose={() => setDialog(null)} />}
       {dialog === 'fitted' && <FittedDialog orderId={o.id} installationId={installationId} onClose={() => setDialog(null)} />}
       {dialog === 'cancel' && (
         <CancelDialog
-          received={o.advanceReceived}
+          received={o.ownReceived}
+          credited={credited}
           onClose={() => setDialog(null)}
           onSave={async (reason, outcome) => {
             await done(await actOnOrder(o.id, 'cancel', o.version, reason, outcome), 'Order cancelled')
@@ -292,40 +320,43 @@ export function OrderPage() {
   )
 }
 
+/** Gives back the credit no invoice took. The version is the one of the box's opening, so a repeat never takes more. */
+function TakeOffDialog({ order: live, onClose, onSaved }: { order: Order; onClose: () => void; onSaved: (saved: Order) => Promise<void> }) {
+  const [order] = useState(live)
+  const unused = paise(order.credits.reduce((sum, c) => sum + c.amount - c.used, 0))
+  return (
+    <ConfirmDelete
+      title="Take credit off this order?"
+      description={`${unused > 0 ? formatINR(unused) : 'The credit'} goes back to ${order.customerName}'s free credit. What an invoice already used stays.`}
+      action="Take credit off"
+      onClose={onClose}
+      onConfirm={async () => onSaved(await takeOffCredit(order.id, order.version))}
+    />
+  )
+}
+
 function LinesView({ order: o }: { order: Order }) {
   const unit = useLengthUnit()
   const row = (l: OrderLine, i: number) => (
     <tr key={`${l.isCharge}-${i}`}>
-      <td className={styles.wide}>
+      <LineCell wide>
         <span className={styles.itemText}>
           <span>{l.description}</span>
           <span className={styles.meta}>{[l.productCode, !l.productCode && sizeText(l, unit), l.finish, l.colour, l.hsnCode && `HSN ${l.hsnCode}`].filter(Boolean).join(' · ')}</span>
         </span>
-      </td>
-      <td className={styles.num}><span className={styles.cellLabel}>Qty</span>{l.quantity} {l.unit}</td>
-      <td className={styles.num}><span className={styles.cellLabel}>Rate</span>{formatINR(l.rate)}</td>
-      <td className={styles.num}><span className={styles.cellLabel}>Disc</span>{l.discountPercent ? `${l.discountPercent}%` : '—'}</td>
-      <td className={styles.num}><span className={styles.cellLabel}>GST</span>{l.gstPercent}%</td>
-      <td className={styles.num}><span className={styles.cellLabel}>Taxable</span>{formatINR(l.taxable)}</td>
+      </LineCell>
+      <LineCell num label="Qty">{l.quantity} {l.unit}</LineCell>
+      <LineCell num label="Rate">{formatINR(l.rate)}</LineCell>
+      <LineCell num label="Disc">{l.discountPercent ? `${l.discountPercent}%` : '—'}</LineCell>
+      <LineCell num label="GST">{l.gstPercent}%</LineCell>
+      <LineCell num total label="Taxable">{formatINR(l.taxable)}</LineCell>
     </tr>
   )
   return (
     <div className={styles.stack}>
-      <div className={styles.tableWrap}>
-        <table className={styles.lines}>
-          <thead>
-            <tr>
-              <th>Item</th>
-              <th className={styles.num}>Qty</th>
-              <th className={styles.num}>Rate</th>
-              <th className={styles.num}>Disc</th>
-              <th className={styles.num}>GST</th>
-              <th className={styles.num}>Taxable</th>
-            </tr>
-          </thead>
-          <tbody>{[...o.lines, ...o.charges].map(row)}</tbody>
-        </table>
-      </div>
+      <LinesTable caption="Order lines" columns={['Item', { header: 'Qty', num: true }, { header: 'Rate', num: true }, { header: 'Disc', num: true }, { header: 'GST', num: true }, { header: 'Taxable', num: true }]}>
+        {[...o.lines, ...o.charges].map(row)}
+      </LinesTable>
       <div className={styles.bottom}>
         <div />
         <Totals totals={{ ...o.totals, highestDiscountPercent: 0 }} />
@@ -405,8 +436,11 @@ function EditDialog({ order: live, options, onClose, onSaved }: {
   )
 }
 
-/** Cancelling asks what happens to money already received (task 2.1): refund it or keep it as customer credit. */
-function CancelDialog({ received, onClose, onSave }: { received: number; onClose: () => void; onSave: (reason: string, outcome: string | null) => Promise<void> }) {
+/**
+ * Cancelling asks what happens to money received on this order (task 2.1): refund it or keep it as customer credit. `credited`: customer
+ * credit set on it goes back by itself (task H.3).
+ */
+function CancelDialog({ received, credited, onClose, onSave }: { received: number; credited: number; onClose: () => void; onSave: (reason: string, outcome: string | null) => Promise<void> }) {
   const [reason, setReason] = useState('')
   const [outcome, setOutcome] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -438,12 +472,13 @@ function CancelDialog({ received, onClose, onSave }: { received: number; onClose
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Keep order</Button>
-          <Button type="submit" variant="primary" loading={busy}>Cancel order</Button>
+          <Button type="submit" variant="danger" loading={busy}>Cancel order</Button>
         </>
       }
     >
       <div className={styles.stack}>
         <Notice tone="warn">If work has started, the job cards stop where they are. Return unused material on each job card's Materials tab.</Notice>
+        {credited > 0 && <Notice tone="info">The {formatINR(credited)} customer credit on this order becomes free credit again.</Notice>}
         <Field label="Why is it cancelled?" required error={error ?? undefined}>
           <Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>

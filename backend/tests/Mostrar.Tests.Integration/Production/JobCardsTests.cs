@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Mostrar.Application.Auth;
 using Mostrar.Application.Crm;
+using Mostrar.Application.Design;
 using Mostrar.Application.Inventory;
 using Mostrar.Application.Notifications;
 using Mostrar.Application.Paging;
@@ -88,6 +89,25 @@ public class JobCardsTests(DatabasesFixture databases)
         // The workshop copy prints.
         var pdf = await owner.GetByteArrayAsync(Uri($"/api/job-cards/{first.Id}/pdf"));
         Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(pdf, 0, 4));
+
+        // The newest snapshot of the quotation's shop design is on it, also when it was kept as a JPEG.
+        var design = await SendAsync<ShopDesignDto>(owner, HttpMethod.Post, "/api/site-designs", new SaveShopDesignRequest(customer.Id, null, null, "Ground floor", null, null,
+            [.. Enumerable.Range(0, 4).Select(i => new SaveShopWallRequest(null, ((char)('A' + i)).ToString(), 6000, 3000, 90, []))], null));
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.Quotations.IgnoreQueryFilters().Where(q => q.Id == order.QuotationId).ExecuteUpdateAsync(x => x.SetProperty(q => q.ShopDesignId, design.Id));
+        }
+
+        using (var form = new MultipartFormDataContent())
+        {
+            var jpeg = new ByteArrayContent(Convert.FromBase64String("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/wAALCAAIAAgBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAABP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AI//Z"));
+            form.Add(jpeg, "file", "Snapshot 1.jpg");
+            using var uploaded = await owner.PostAsync(Uri($"/api/records/shop-design/{design.Id}/attachments"), form);
+            Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
+        }
+
+        static int Pictures(byte[] file) => System.Text.Encoding.Latin1.GetString(file).Split("/Subtype /Image").Length - 1;
+        Assert.Equal(Pictures(pdf) + 1, Pictures(await owner.GetByteArrayAsync(Uri($"/api/job-cards/{first.Id}/pdf"))));
 
         // Delete an Open card; its number is not reused.
         Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(Uri($"/api/job-cards/{second.Id}?version={second.Version}"))).StatusCode);

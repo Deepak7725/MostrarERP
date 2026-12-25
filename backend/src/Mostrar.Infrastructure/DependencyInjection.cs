@@ -168,6 +168,7 @@ public static class DependencyInjection
         services.AddScoped<IGlobalSearchProvider, Sales.InvoiceSearchProvider>();
         // Collections (task 4.2): credit notes, outstanding with ageing, payment reminders.
         services.AddScoped<Application.Sales.ICreditNoteService, Sales.CreditNoteService>();
+        services.AddScoped<Application.Sales.ICreditRefundService, Sales.CreditRefundService>();
         services.AddScoped<Application.Records.IRecordType, Sales.CreditNoteRecordType>();
         services.AddScoped<Application.Sales.IOutstandingService, Sales.OutstandingService>();
 

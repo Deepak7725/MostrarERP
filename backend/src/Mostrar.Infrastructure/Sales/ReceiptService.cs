@@ -144,8 +144,8 @@ internal sealed class ReceiptService(
         var advances = await (
                 from a in db.InvoiceAdvances.AsNoTracking()
                 join i in db.Invoices.AsNoTracking() on a.InvoiceId equals i.Id
-                where ids.Contains(a.ReceiptId)
-                select new { a.ReceiptId, i.Number, a.Amount })
+                where a.ReceiptId != null && ids.Contains(a.ReceiptId.Value)
+                select new { ReceiptId = a.ReceiptId!.Value, i.Number, a.Amount })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var payments = await (
                 from p in db.InvoicePayments.AsNoTracking()
@@ -154,16 +154,29 @@ internal sealed class ReceiptService(
                 select new { ReceiptId = p.ReceiptId!.Value, i.Number, p.Amount })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var uses = advances.Concat(payments).GroupBy(u => u.ReceiptId).ToDictionary(g => g.Key, g => g.ToList());
+        var onOrders = (await (
+                    from c in db.OrderCredits.AsNoTracking()
+                    join o in db.SalesOrders.AsNoTracking() on c.SalesOrderId equals o.Id
+                    where c.ReceiptId != null && ids.Contains(c.ReceiptId.Value)
+                    select new { ReceiptId = c.ReceiptId!.Value, o.Number, c.Amount })
+                .ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(c => c.ReceiptId);
+        var paidBack = await CustomerCredit.PaidBack(db).Where(p => p.ReceiptId != null && ids.Contains(p.ReceiptId.Value)).GroupBy(p => p.ReceiptId!.Value)
+            .Select(g => new { g.Key, Amount = g.Sum(p => p.Amount) }).ToDictionaryAsync(g => g.Key, g => g.Amount, cancellationToken).ConfigureAwait(false);
         return rows.Select(x =>
         {
             var own = uses.GetValueOrDefault(x.R.Id) ?? [];
             var numbers = string.Join(", ", own.Select(u => u.Number).OfType<string>().Distinct());
-            var countsAsCredit = x.R.Status == ReceiptStatus.Received && (x.R.SalesOrderId is null || x.R.OrderCancelOutcome == ReceiptOutcome.Credit);
-            return ToDto(me, x, numbers.Length == 0 ? null : numbers, countsAsCredit ? x.R.Amount - own.Sum(u => u.Amount) : 0m);
+            // The same sum as CustomerCredit.SourcesAsync.
+            var back = paidBack.GetValueOrDefault(x.R.Id);
+            var credit = x.R.Status != ReceiptStatus.Received ? 0m
+                : (x.R.SalesOrderId is null || x.R.OrderCancelOutcome == ReceiptOutcome.Credit ? x.R.Amount : x.R.Released)
+                    - payments.Where(p => p.ReceiptId == x.R.Id).Sum(p => p.Amount) - onOrders[x.R.Id].Sum(c => c.Amount) - back;
+            var orders = string.Join(", ", onOrders[x.R.Id].Select(c => c.Number).Distinct());
+            return ToDto(me, x, numbers.Length == 0 ? null : numbers, credit, orders.Length == 0 ? null : orders, back);
         }).ToList();
     }
 
-    private static ReceiptDto ToDto(EffectivePermissions me, Row x, string? invoices, decimal credit)
+    private static ReceiptDto ToDto(EffectivePermissions me, Row x, string? invoices, decimal credit, string? creditOnOrders, decimal paidBack)
     {
         var r = x.R;
         return new ReceiptDto(
@@ -184,15 +197,17 @@ internal sealed class ReceiptService(
             x.ReceivedBy,
             invoices,
             credit,
-            r.Status == ReceiptStatus.Received && x.OrderStatus != SalesOrderStatus.Cancelled && me.Can(Permissions.Receipts, PermissionActions.Delete),
+            r.Status == ReceiptStatus.Received && paidBack == 0m && x.OrderStatus != SalesOrderStatus.Cancelled && me.Can(Permissions.Receipts, PermissionActions.Delete),
             r.Version,
             r.RefundedOn,
             x.RefundMode,
             r.RefundReference,
-            r.CanMarkRefunded && me.Can(Permissions.Receipts, PermissionActions.Create));
+            r.CanMarkRefunded && me.Can(Permissions.Receipts, PermissionActions.Create),
+            creditOnOrders,
+            paidBack);
     }
 
-    private static string BankLabel(string bankName, string? accountNumber) =>
+    internal static string BankLabel(string bankName, string? accountNumber) =>
         accountNumber is { Length: > 4 } n ? $"{bankName} · …{n[^4..]}" : bankName;
 
     // shortcut: "no bank account needed" is decided by the mode being named Cash; when the lists get a flag for it, use that.
@@ -250,7 +265,8 @@ internal sealed class ReceiptService(
         receipt.SetNumber(await numbering.NextAsync(DocumentType.Receipt, order.BranchId, cancellationToken).ConfigureAwait(false));
         activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Receipt {receipt.Number}: ₹{Money(receipt.Amount)} received by {mode}.");
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        if (await SetAgainstRaisedInvoicesAsync(receipt, mode, cancellationToken).ConfigureAwait(false))
+        if (await OrderCredits.SetAgainstRaisedInvoicesAsync(db, activity, order.Id, [(receipt.Id, null, receipt.Amount)],
+            take => $"Receipt {receipt.Number}: ₹{Money(take)} received on the order by {mode}.", cancellationToken).ConfigureAwait(false))
         {
             await OrderProgress.FollowAsync(db, activity, order.Id, "money", cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -371,42 +387,15 @@ internal sealed class ReceiptService(
             : throw MoneyLock.AlreadySaved($"receipt {first.Number}", first.Amount, first.ReceiptDate, cancelled ? "cancelled" : null);
     }
 
-    /// <summary>
-    /// Task F.9: money taken on an order whose invoice is already raised goes against that invoice's balance (oldest first) as an
-    /// advance, the same way advances are used when an invoice is raised; any rest stays free for the next invoice.
-    /// </summary>
-    private async Task<bool> SetAgainstRaisedInvoicesAsync(Receipt receipt, string mode, CancellationToken cancellationToken)
-    {
-        var open = (await db.Invoices.Where(i => i.SalesOrderId == receipt.SalesOrderId
-                && (i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid)).OrderBy(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false))
-            .Where(i => i.Balance > 0).ToList();
-        var left = receipt.Amount;
-        var names = open.Count > 0 ? await InvoiceService.StatusNamesAsync(db, cancellationToken).ConfigureAwait(false) : null;
-        foreach (var invoice in open)
-        {
-            if (left <= 0)
-            {
-                break;
-            }
-
-            var take = Math.Min(left, invoice.Balance);
-            var from = invoice.Status;
-            DomainRules.Apply(() => invoice.AddAdvance(take));
-            db.InvoiceAdvances.Add(new InvoiceAdvance(invoice.Id, receipt.Id, take));
-            activity.Add(Invoice.RecordKey, invoice.Id, ActivityKind.Note, $"Receipt {receipt.Number}: ₹{Money(take)} received on the order by {mode}."
-                + (from != invoice.Status ? $" {names![from.ToString()]} → {names![invoice.Status.ToString()]}." : string.Empty));
-            left -= take;
-        }
-
-        return left < receipt.Amount;
-    }
+    private Task<string> CheckPaymentAsync(DateOnly date, long modeId, long? bankAccountId, CancellationToken cancellationToken) =>
+        CheckPaymentAsync(db, clock, "receiptDate", date, modeId, bankAccountId, "went to", cancellationToken);
 
     /// <summary>Date not in the future, an active payment mode, and a bank account unless the mode is Cash. Returns the mode's name.</summary>
-    private async Task<string> CheckPaymentAsync(DateOnly date, long modeId, long? bankAccountId, CancellationToken cancellationToken)
+    internal static async Task<string> CheckPaymentAsync(AppDbContext db, IClock clock, string dateField, DateOnly date, long modeId, long? bankAccountId, string bankMoney, CancellationToken cancellationToken)
     {
         if (date > IndiaTime.DateOf(clock.UtcNow))
         {
-            throw new InputValidationException("receiptDate", "The date cannot be in the future.");
+            throw new InputValidationException(dateField, "The date cannot be in the future.");
         }
 
         var mode = await db.MasterItems.AsNoTracking().Where(m => m.Id == modeId && m.List == MasterList.PaymentMode && m.IsActive)
@@ -414,7 +403,7 @@ internal sealed class ReceiptService(
             ?? throw new InputValidationException("paymentModeId", "Choose how it was paid.");
         if (bankAccountId is null && !IsCash(mode))
         {
-            throw new InputValidationException("bankAccountId", "Choose the bank account the money went to.");
+            throw new InputValidationException("bankAccountId", $"Choose the bank account the money {bankMoney}.");
         }
 
         if (bankAccountId is { } bankId && !await db.BankAccounts.AnyAsync(b => b.Id == bankId, cancellationToken).ConfigureAwait(false))
@@ -438,6 +427,8 @@ internal sealed class ReceiptService(
         {
             throw new BusinessRuleException("The order is cancelled: its money was already settled as a refund or customer credit.");
         }
+
+        await CustomerCredit.CheckNotPaidBackAsync(db, id, null, $"receipt {receipt.Number}", cancellationToken).ConfigureAwait(false);
 
         // Task 4.2 (decided 28 Nov 2026): what the receipt paid on invoices is taken back; they go back to Raised or Part paid.
         var reason = request.Reason!.Trim();
@@ -463,6 +454,7 @@ internal sealed class ReceiptService(
 
         db.InvoiceAdvances.RemoveRange(advances);
         db.InvoicePayments.RemoveRange(payments);
+        var orderIds = await OrderCredits.TakeOffAsync(db, activity, id, null, $"Receipt {receipt.Number}", reason, cancellationToken).ConfigureAwait(false);
         var note = $"Receipt {receipt.Number} of ₹{Money(receipt.Amount)} cancelled ({reason}).";
         if (receipt.SalesOrderId is { } order)
         {
@@ -473,7 +465,7 @@ internal sealed class ReceiptService(
             activity.Add(Customer.RecordKey, receipt.CustomerId, ActivityKind.Note, note);
         }
 
-        await OrderProgress.FollowAsync(db, activity, invoices.Select(i => i.SalesOrderId), "money", cancellationToken).ConfigureAwait(false);
+        await OrderProgress.FollowAsync(db, activity, invoices.Select(i => i.SalesOrderId).Concat(orderIds), "money", cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);

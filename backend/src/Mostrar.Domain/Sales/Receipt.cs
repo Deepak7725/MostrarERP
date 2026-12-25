@@ -53,6 +53,9 @@ public class Receipt : BranchEntity, IAssignable
 
     public ReceiptOutcome? OrderCancelOutcome { get; private set; }
 
+    /// <summary>The part of an advance its order no longer needs, now customer credit: the order was closed with what was sent (task H.3).</summary>
+    public decimal Released { get; private set; }
+
     /// <summary>When the money of a cancelled order (outcome Refund) was paid back; blank until then (live walk-through, 1 Dec 2026).</summary>
     public DateOnly? RefundedOn { get; private set; }
 
@@ -127,6 +130,18 @@ public class Receipt : BranchEntity, IAssignable
         }
 
         OrderCancelOutcome = outcome;
+    }
+
+    /// <summary>Turns part of an order's advance into customer credit (see <see cref="Released"/>); the service checks that no invoice uses it.</summary>
+    public void Release(decimal amount)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+        if (Status != ReceiptStatus.Received || SalesOrderId is null || OrderCancelOutcome is not null || Released + amount > Amount)
+        {
+            throw new ArgumentException("Only unused money of a valid advance can become customer credit.", nameof(amount));
+        }
+
+        Released += amount;
     }
 
     /// <summary>Records that the money of a cancelled order was paid back to the customer.</summary>

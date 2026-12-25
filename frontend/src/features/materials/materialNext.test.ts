@@ -23,9 +23,10 @@ it('a low material is ordered once: its open order is finished, approved, sent, 
   }
 })
 
-it('enough stock, no minimum or switched off is all done', () => {
-  for (const m of [{ ...low, isLow: false }, { ...low, isActive: false }, { ...low, isLow: false, minimumStock: null }, { ...low, isLow: false, minimumStock: null, canEdit: false }]) {
+it('enough stock or no minimum is all done, switched off is stopped', () => {
+  for (const m of [{ ...low, isLow: false }, { ...low, isLow: false, minimumStock: null }, { ...low, isLow: false, minimumStock: null, canEdit: false }]) {
     const { state, main } = materialNext(m, all, who)
     expect([state.kind, state.text !== '', main]).toEqual(['done', true, null])
   }
+  expect(materialNext({ ...low, isActive: false }, all, who)).toMatchObject({ state: { kind: 'stopped' }, main: null })
 })

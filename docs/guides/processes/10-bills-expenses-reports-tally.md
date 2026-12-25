@@ -50,7 +50,7 @@ For day-to-day spending that is not a supplier bill (transport, electricity, tea
 
 ![Reports](../images/proc10-7-reports.jpg)
 
-**Reports**: choose a report, set **From** and **To** dates, read it on screen, **Export** to Excel or **Print**. Accounts sees 21 reports; the Owner also sees the cost and profit reports.
+**Reports**: choose a report, pick the **Dates**, read it on screen, **Export** to Excel or **Print**. Accounts sees 21 reports; the Owner also sees the cost and profit reports.
 
 | Area | Reports |
 |---|---|
@@ -71,8 +71,8 @@ For day-to-day spending that is not a supplier bill (transport, electricity, tea
 1. Open **Invoices** and click **Export for Tally**.
 2. Choose **From** and **To** (one month is usual).
 3. Check the six **ledger names**: they must match your Tally exactly (Sales, Output CGST, Output SGST, Output IGST, Round Off, Cash). Your accountant corrects them once; the screen remembers them on this computer.
-4. Click **Download Tally file** and give the XML file to your accountant. It holds the period's invoices, receipts and credit notes.
-5. Tell your accountant about every **refund**, and every invoice, receipt or credit note **cancelled after an export**: the file does not carry these, so they are corrected in Tally by hand.
+4. Click **Download Tally file** and give the XML file to your accountant. It holds the period's invoices, receipts, credit notes, and the money paid back to customers (as **Payment** vouchers).
+5. Tell your accountant about every invoice, receipt, credit note or pay-back entry **cancelled after an export**: the file does not carry that, so it is corrected in Tally by hand. For a refund, the accountant checks the bank: the file uses the bank of the receipt.
 
 ![Export for Tally](../images/proc10-10-tally.jpg)
 
@@ -80,7 +80,7 @@ For day-to-day spending that is not a supplier bill (transport, electricity, tea
 
 ## Month-end checklist (Accounts)
 
-1. Every delivered order invoiced (dashboard: **Not yet invoiced** = 0).
+1. Every delivered order invoiced (dashboard: **Not yet invoiced** = 0; tap it for the list).
 2. Every bank and cash receipt recorded and set against invoices.
 3. Every supplier bill and expense of the month entered.
 4. **GST summary: HSN** and **Sales register** checked with your accountant.
@@ -93,6 +93,6 @@ For day-to-day spending that is not a supplier bill (transport, electricity, tea
 | Typing a supplier bill from scratch | Make it from the goods receipt so the quantities match |
 | Expense with no head | Ask the Owner to add the head in Settings → Lists |
 | Ledger names that differ from Tally | Copy them exactly from Tally once |
-| Refunding or cancelling after the export and saying nothing | Tell the accountant; Tally does not hear about it by itself |
+| Cancelling after the export and saying nothing | Tell the accountant; Tally does not hear about it by itself |
 
 More detail: User manual, chapters 29 (Supplier bills, payables, expenses), 31 (Export for Tally) and 33 (Reports).

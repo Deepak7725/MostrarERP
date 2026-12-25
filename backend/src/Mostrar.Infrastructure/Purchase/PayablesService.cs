@@ -85,7 +85,7 @@ internal sealed class PayablesService(
             rows = rows.Where(r => r.Total > r.NotDue);
         }
 
-        return [.. rows.AsQueryable().ApplySort(request.Sort, Sortable, "-total")];
+        return [.. rows.OrderBy(r => r.SupplierId).AsQueryable().ApplySort(request.Sort, Sortable, "-total")];
     }
 
     public async Task<SupplierAccountDto> AccountAsync(long supplierId, CancellationToken cancellationToken)

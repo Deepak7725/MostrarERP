@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { Badge, type Column } from '../../shared/ui'
 import { formatDate } from '../../shared/lib/format'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 import { JOB_CARD_BADGE, type JobCardListItem } from './jobCardsApi'
 
 /** Columns of the job card tables: the Job cards list and the order's tab (which leaves out customer and order). */

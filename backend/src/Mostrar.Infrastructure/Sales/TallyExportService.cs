@@ -32,16 +32,26 @@ internal sealed class TallyExportService(AppDbContext db, ICurrentPermissions pe
             .Where(r => r.Status == ReceiptStatus.Received && r.ReceiptDate >= from && r.ReceiptDate <= to)
             .OrderBy(r => r.ReceiptDate).ThenBy(r => r.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        var customerIds = invoices.Select(i => i.CustomerId).Concat(notes.Select(n => n.CustomerId)).Concat(receipts.Select(r => r.CustomerId)).Distinct().ToList();
+        // Task H.3: customer credit paid back is money out.
+        var paidBack = !me.Can(Permissions.Receipts, PermissionActions.View) ? [] : await db.CreditRefunds.WithinScope(me, Permissions.Receipts).AsNoTracking()
+            .Where(r => r.Status == CreditRefundStatus.Paid && r.RefundDate >= from && r.RefundDate <= to)
+            .OrderBy(r => r.RefundDate).ThenBy(r => r.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        // Money of a cancelled order given back ("Mark refunded") is money out too, on the day it was paid back.
+        var refunded = !me.Can(Permissions.Receipts, PermissionActions.View) ? [] : await db.Receipts.WithinScope(me, Permissions.Receipts).AsNoTracking().Where(r => !r.IsDeleted)
+            .Where(r => r.Status == ReceiptStatus.Received && r.RefundedOn >= from && r.RefundedOn <= to)
+            .OrderBy(r => r.RefundedOn).ThenBy(r => r.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var customerIds = invoices.Select(i => i.CustomerId).Concat(notes.Select(n => n.CustomerId)).Concat(receipts.Select(r => r.CustomerId)).Concat(paidBack.Select(r => r.CustomerId)).Concat(refunded.Select(r => r.CustomerId)).Distinct().ToList();
         var customers = await db.Customers.AsNoTracking().Where(c => customerIds.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, c => c.BusinessName, cancellationToken).ConfigureAwait(false);
         var invoiceNumbers = await db.Invoices.AsNoTracking().Where(i => notes.Select(n => n.InvoiceId).Contains(i.Id))
             .ToDictionaryAsync(i => i.Id, i => i.Number, cancellationToken).ConfigureAwait(false);
-        var modeIds = receipts.Select(r => r.PaymentModeId).Distinct().ToList();
+        var modeIds = receipts.Select(r => r.PaymentModeId).Concat(paidBack.Select(r => r.PaymentModeId)).Concat(refunded.Select(r => r.RefundModeId!.Value)).Distinct().ToList();
         // A payment mode or bank account removed since keeps its name here; without it the money would land in Cash (task F.46).
         var modes = await db.MasterItems.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(m => m.List == MasterList.PaymentMode && modeIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken).ConfigureAwait(false);
-        var bankIds = receipts.Where(r => r.BankAccountId != null).Select(r => r.BankAccountId!.Value).Distinct().ToList();
+        var bankIds = receipts.Select(r => r.BankAccountId).Concat(paidBack.Select(r => r.BankAccountId)).Concat(refunded.Select(r => r.BankAccountId)).OfType<long>().Distinct().ToList();
         var banks = await db.BankAccounts.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(b => bankIds.Contains(b.Id))
             .ToDictionaryAsync(b => b.Id, b => b.BankName, cancellationToken).ConfigureAwait(false);
 
@@ -51,14 +61,18 @@ internal sealed class TallyExportService(AppDbContext db, ICurrentPermissions pe
         vouchers.AddRange(notes.Select(n => TallyXml.Sale("Credit Note", n.NoteDate, n.Number, customers[n.CustomerId],
             $"Credit note {n.Number} against invoice {invoiceNumbers.GetValueOrDefault(n.InvoiceId)}: {n.Reason}",
             n.Taxable, n.Cgst, n.Sgst, n.Igst, n.RoundOff, n.GrandTotal, request)));
-        vouchers.AddRange(receipts.Select(r =>
-        {
-            var mode = modes.GetValueOrDefault(r.PaymentModeId, string.Empty);
-            var bank = IsCash(mode) ? request.CashLedger.Trim()
-                : r.BankAccountId is { } id && banks.TryGetValue(id, out var name) ? name : request.CashLedger.Trim();
-            var narration = r.Reference is { Length: > 0 } ? $"Receipt {r.Number} ({mode}, {r.Reference})" : $"Receipt {r.Number} ({mode})";
-            return TallyXml.Receipt(r.ReceiptDate, r.Number, customers[r.CustomerId], narration, bank, r.Amount);
-        }));
+        string Mode(long modeId) => modes.GetValueOrDefault(modeId, string.Empty);
+        string Bank(long modeId, long? bankId) => !IsCash(Mode(modeId)) && bankId is { } id && banks.TryGetValue(id, out var name) ? name : request.CashLedger.Trim();
+        string How(long modeId, string? reference) => reference is { Length: > 0 } ? $"({Mode(modeId)}, {reference})" : $"({Mode(modeId)})";
+        vouchers.AddRange(receipts.Select(r => TallyXml.Receipt(r.ReceiptDate, r.Number, customers[r.CustomerId], $"Receipt {r.Number} {How(r.PaymentModeId, r.Reference)}",
+            Bank(r.PaymentModeId, r.BankAccountId), r.Amount)));
+        vouchers.AddRange(paidBack.Select(r => TallyXml.Payment(r.RefundDate, $"CREDIT-BACK-{r.Id}", customers[r.CustomerId], $"Customer credit paid back {How(r.PaymentModeId, r.Reference)}",
+            Bank(r.PaymentModeId, r.BankAccountId), r.Amount)));
+
+        // shortcut: a refund does not store the bank it was paid from, so this is the bank the money came into. [Confirm] with the accountant; ask for the bank on Mark refunded if it is often another one.
+        vouchers.AddRange(refunded.Select(r => TallyXml.Payment(r.RefundedOn!.Value, $"REFUND-{r.Number}", customers[r.CustomerId],
+            $"Refund of receipt {r.Number} {How(r.RefundModeId!.Value, r.RefundReference)}" + (IsCash(Mode(r.RefundModeId.Value)) ? string.Empty : ". Check the bank: it is the one of the receipt."),
+            Bank(r.RefundModeId.Value, r.BankAccountId), r.Amount)));
 
         var content = TallyXml.Build(vouchers, [.. customers.Values]);
         return new TallyFile(string.Create(CultureInfo.InvariantCulture, $"tally-{from:yyyyMMdd}-{to:yyyyMMdd}.xml"), content);

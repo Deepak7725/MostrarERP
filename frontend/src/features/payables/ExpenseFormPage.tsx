@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
-import { Breadcrumbs, Card, CardBody, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast } from '../../shared/ui'
+import { Breadcrumbs, Card, CardBody, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, Select, Textarea, useToast } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { useFormBase } from '../../shared/hooks/useFormBase'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
@@ -16,7 +16,8 @@ import { onceText, useSafeSave } from '../receipts/useSafeSave'
 import { saveProblem } from '../settings/saveProblem'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { createExpense, EXPENSE_OPTIONS_KEY, EXPENSES_KEY, expenseKey, getExpense, getExpenseOptions, updateExpense, type Expense, type ExpenseInput, type ExpenseOptions } from './payablesApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 
 const money = /^\d{1,9}(\.\d{1,2})?$/
 
@@ -49,10 +50,10 @@ const toValues = (x: Expense | ExpenseInput | null): Values => ({
 export function ExpenseFormPage() {
   const { id } = useParams()
   const expenseId = id ? Number(id) : null
-  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: EXPENSE_OPTIONS_KEY, queryFn: ({ signal }) => getExpenseOptions(signal) })
-  const { data: latest, isLoadingError: isError } = useQuery({ queryKey: expenseKey(expenseId ?? 0), queryFn: ({ signal }) => getExpense(expenseId!, signal), enabled: expenseId !== null })
+  const { data: options, isLoadingError: optionsFailed, error: optionsError } = useQuery({ queryKey: EXPENSE_OPTIONS_KEY, queryFn: ({ signal }) => getExpenseOptions(signal) })
+  const { data: latest, isLoadingError: isError, error } = useQuery({ queryKey: expenseKey(expenseId ?? 0), queryFn: ({ signal }) => getExpense(expenseId!, signal), enabled: expenseId !== null })
   const expense = useFormBase(latest, expenseId)
-  if (optionsFailed || isError) return <State kind="error" title="Could not load this expense" description="It may not exist, or you may not have access to it." />
+  if (optionsFailed || isError) return <RecordError title="Could not load this expense" error={optionsError ?? error} />
   if (!options || (expenseId !== null && !expense)) return <PageSkeleton />
   return <ExpenseForm key={expense?.version ?? 'new'} expense={expense ?? null} options={options} />
 }
@@ -163,7 +164,8 @@ function ExpenseForm({ expense, options }: { expense: Expense | null; options: E
           </Card>
         </div>
         <SaveBar
-          dirty={dirty || !expense}
+          dirty={dirty}
+          canSave={dirty || !expense}
           saving={form.formState.isSubmitting}
           saveLabel={expense ? 'Save' : 'Save expense'}
           onCancel={() => void navigate(expense ? `/expenses/${expense.id}` : '/expenses')}

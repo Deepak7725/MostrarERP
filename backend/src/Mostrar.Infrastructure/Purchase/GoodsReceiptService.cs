@@ -190,6 +190,9 @@ internal sealed class GoodsReceiptService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        // One save at a time for the supplier (task H.1): the balance, the stock and the order are read inside the lock.
+        var supplierId = await db.GoodsReceipts.Where(g => g.Id == id).Select(g => g.SupplierId).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginForSupplierAsync(db, supplierId, cancellationToken).ConfigureAwait(false);
         var grn = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
         var rows = await db.GoodsReceiptLines.Where(l => l.GoodsReceiptId == id).OrderBy(l => l.SortOrder).ToListAsync(cancellationToken).ConfigureAwait(false);
         var lines = rows.Select(l => new LineIn(l.MaterialId, l.PurchaseOrderLineId, l.ReceivedQuantity, l.AcceptedQuantity, l.Rate, l.Note)).ToList();
@@ -218,6 +221,7 @@ internal sealed class GoodsReceiptService(
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 

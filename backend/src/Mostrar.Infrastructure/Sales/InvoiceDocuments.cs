@@ -67,7 +67,7 @@ internal static class InvoiceDocuments
             totals,
             "₹" + Pdf.Money(dto.Totals.GrandTotal),
             [
-                .. dto.Advances.Select(a => new PrintTotal($"Advance received {a.ReceiptNumber} · {Short(a.ReceiptDate)}", "− " + Pdf.Money(a.Amount))),
+                .. dto.Advances.Select(a => new PrintTotal($"{(a.IsCredit ? "Credit used" : "Advance received")} {a.ReceiptNumber} · {Short(a.ReceiptDate)}", "− " + Pdf.Money(a.Amount))),
                 .. dto.Payments.Where(p => p.Amount > 0).Select(p => new PrintTotal(
                     $"{p.Kind switch { "Payment" => "Paid", "Credit" => "Credit used", _ => "Credit note" }} {p.Number} · {Short(p.Date)}", "− " + Pdf.Money(p.Amount))),
             ],

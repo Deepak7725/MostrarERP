@@ -46,6 +46,7 @@ export function ContactsPanel({ customer }: { customer: Customer }) {
     {
       id: 'mobile',
       header: 'Phone',
+      phone: 'plain',
       cell: (c) => (
         <span className={styles.person}>
           <span className={styles.contactLinks}>
@@ -201,6 +202,7 @@ export function ShowroomsPanel({ customer }: { customer: Customer }) {
     {
       id: 'contact',
       header: 'Person to meet',
+      phone: 'plain',
       cell: (s) =>
         s.contactName || s.contactMobile ? (
           <span className={styles.person}>

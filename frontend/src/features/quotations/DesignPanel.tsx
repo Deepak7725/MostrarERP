@@ -12,6 +12,8 @@ import {
   actOnDesign, addDesign, deleteDesign, DESIGN_BADGE, designsKey, getDesigns, saveDesign, type DesignAction, type QuotationDesign,
 } from './designsApi'
 import styles from './Quotations.module.css'
+import page from '../../shared/ui/page.module.css'
+import { readableKey } from '../../shared/lib/statusName'
 
 type Asking = { kind: 'changes' | 'approve' | 'edit'; design: QuotationDesign }
 
@@ -53,7 +55,7 @@ export function DesignPanel({ quotationId }: { quotationId: number }) {
   const act = (d: QuotationDesign, action: DesignAction, message: string) =>
     run(`${action}-${d.id}`, () => actOnDesign(quotationId, d, action), message)
 
-  const name = (key: QuotationDesign['status']) => data?.statusNames[key] ?? key
+  const name = (key: QuotationDesign['status']) => data?.statusNames[key] ?? readableKey(key)
 
   return (
     <Card>
@@ -85,7 +87,7 @@ export function DesignPanel({ quotationId }: { quotationId: number }) {
                       <strong>Rev {d.revision}</strong>
                       <Badge variant={DESIGN_BADGE[d.status]}>{name(d.status)}</Badge>
                     </span>
-                    <span className={styles.meta}>
+                    <span className={page.meta}>
                       {[
                         d.sentOn && `Sent ${formatDate(d.sentOn)}`,
                         d.status === 'Approved' && d.approvedBy && `Approved by ${d.approvedBy}${d.approvedOn ? `, ${formatDate(d.approvedOn)}` : ''}`,
@@ -227,7 +229,7 @@ function DesignDialog({ asking, contacts, onClose, onSave }: {
         </>
       }
     >
-      <form id="design-form" className={styles.stack} noValidate onSubmit={(e) => { e.preventDefault(); void submit() }}>
+      <form id="design-form" className={page.stack} noValidate onSubmit={(e) => { e.preventDefault(); void submit() }}>
         {form && <Notice tone="bad">{form}</Notice>}
         {kind === 'approve' && (
           <>

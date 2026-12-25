@@ -1,5 +1,6 @@
 import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
+import { statusName as nameOf } from '../../shared/lib/statusName'
 import type { Paged } from '../settings/settingsApi'
 
 // API types for Leads (task 1.2). Same shapes as Application/Crm/LeadContracts.cs.
@@ -137,10 +138,7 @@ export const STATUS_BADGE: Record<LeadStatus, BadgeVariant> = {
 
 /** The name Settings → Workflow gives a status (the key while the options load). */
 export function statusName(options: LeadOptions | undefined, key: string): string {
-  return options?.statuses.find((s) => s.key === key)?.name ?? key
+  return nameOf(options?.statuses, key)
 }
 
-/** Today in India as yyyy-MM-dd (the API's DateOnly format). */
-export function todayIst(now: Date = new Date()): string {
-  return new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10)
-}
+export { todayIst } from '../../shared/lib/dateRange'

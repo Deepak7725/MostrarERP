@@ -29,7 +29,7 @@ Open **Settings** from the bottom of the menu (Admin → Settings). The left sid
 2. Check the **Company name** (it prints on every document) and type the **Legal name** if it differs (for example "Mostrar Pack Private Limited").
 3. Check the **State**. It decides CGST + SGST (same state as the customer) or IGST (another state) on every quotation and invoice. Change it only with your accountant.
 4. Type the **GSTIN** and **PAN**. A GSTIN with a wrong check digit is refused, so a typing mistake cannot reach an invoice. **Invoices cannot be raised until the company GSTIN is filled in.**
-5. Type the **phone**, **email**, **website** and the **address** (line 1, line 2, city, PIN code).
+5. Type the **phone** (the customer's 3D page uses it for its **Call us** and **WhatsApp** buttons), **email**, **website** and the **address** (line 1, line 2, city, PIN code).
 6. Click **Save company**. A short message "Company saved" appears at the bottom right for 3 seconds.
 7. Under **Logo**, click **Choose file**, pick a PNG or JPG of up to 1 MB, then **Upload**. A wide logo on a white background prints best.
 8. Under **Signature**, do the same with a picture of the authorised signature. It prints above "Authorised signatory" when Settings → Templates says so.
@@ -58,7 +58,7 @@ Open **Settings** from the bottom of the menu (Admin → Settings). The left sid
 
 **Later changes**
 
-- **Forgot password:** click **Reset password** on the person's row and type a new temporary password. They are signed out everywhere and choose their own at the next sign-in. This also unlocks an account locked after five wrong passwords. If someone other than the Owner manages users, they can do this only for people who have no more rights than they do; the box says so and stays grey. The Owner can do it for everyone.
+- **Forgot password:** click **…** at the end of the person's row, then **Reset password**, and type a new temporary password. They are signed out everywhere and choose their own at the next sign-in. This also unlocks an account locked after five wrong passwords. If someone other than the Owner manages users, they can do this only for people who have no more rights than they do; the box says so and stays grey. The Owner can do it for everyone.
 - **Someone leaves:** click **Edit**, untick **Active**, **Save**. They are signed out on every device at once. Users are never deleted, so their history stays.
 
 ## 4. Who may do what
@@ -84,7 +84,7 @@ Things to know:
 
 ![Settings → Numbering](../images/proc01-6-numbering.jpg)
 
-Each document type has a format such as `QT/{SEQ:4}` (QT/0001, QT/0002…). Before go-live, set the **Next number** of each type to continue from your old numbering (for example the next invoice after your last paper invoice). A number can never go back to one already used.
+Each document type has a format such as `QT/{SEQ:4}` (QT/0001, QT/0002…). Before go-live, set the **Next number** of each type to continue from your old numbering (for example the next invoice after your last paper invoice). A number can never go back to one already used. **Invoice** and **credit note** numbers may be at most **16 characters** (the GST rule); a longer format is refused.
 
 ## 6. GST rates and HSN/SAC codes
 

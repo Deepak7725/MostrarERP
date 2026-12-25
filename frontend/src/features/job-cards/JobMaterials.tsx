@@ -8,7 +8,7 @@ import { saveProblem } from '../settings/saveProblem'
 import {
   getJobMaterials, jobMaterialsKey, MATERIALS_KEY, moveJobMaterials, type JobMaterialLine, type JobMaterials as JobMaterialsData,
 } from '../materials/materialsApi'
-import quotationStyles from '../quotations/Quotations.module.css'
+import pageStyles from '../../shared/ui/page.module.css'
 import { checkMoveRows, type Kind, type MoveChoice, type MoveRow } from './jobMaterialsRules'
 import styles from './JobMoves.module.css'
 
@@ -25,23 +25,23 @@ export function JobMaterials({ jobCardId, jobNumber }: { jobCardId: number; jobN
   if (isError) return <State kind="error" title="Could not load the materials" action={<Button onClick={() => void refetch()}>Try again</Button>} />
 
   const seeCost = data?.totalCost !== undefined
-  const num = (n: number) => <span className={quotationStyles.num}>{formatNumber(n)}</span>
+  const num = (n: number) => <span className={pageStyles.num}>{formatNumber(n)}</span>
   const columns: Column<JobMaterialLine>[] = [
     {
       id: 'material',
       header: 'Material',
       primary: true,
       cell: (l) => (
-        <span className={quotationStyles.person}>
+        <span className={pageStyles.person}>
           <span>{l.name}</span>
-          <span className={quotationStyles.meta}>{l.code} · {l.unit}</span>
+          <span className={pageStyles.meta}>{l.code} · {l.unit}</span>
         </span>
       ),
     },
     { id: 'issued', header: 'Issued', align: 'end', cell: (l) => num(l.issued) },
     { id: 'returned', header: 'Returned', align: 'end', cell: (l) => num(l.returned) },
     { id: 'net', header: 'On the job', align: 'end', cell: (l) => num(l.net) },
-    ...(seeCost ? [{ id: 'cost', header: 'Cost', align: 'end' as const, cell: (l: JobMaterialLine) => <span className={quotationStyles.num}>{formatINR(l.cost ?? 0)}</span> }] : []),
+    ...(seeCost ? [{ id: 'cost', header: 'Cost', money: (l: JobMaterialLine) => l.cost }] : []),
   ]
 
   return (
@@ -60,7 +60,7 @@ export function JobMaterials({ jobCardId, jobNumber }: { jobCardId: number; jobN
         loading={isPending}
         empty={<State title="No material issued yet" description={data?.canIssue ? 'Issue material from the store as the work needs it.' : 'Material issued from the store shows here.'} />}
       />
-      {seeCost && data.lines.length > 0 && <p>Material cost: <strong className={quotationStyles.num}>{formatINR(data.totalCost ?? 0)}</strong></p>}
+      {seeCost && data.lines.length > 0 && <p>Material cost: <strong className={pageStyles.num}>{formatINR(data.totalCost ?? 0)}</strong></p>}
       {kind && data && <MoveDialog jobCardId={jobCardId} jobNumber={jobNumber} kind={kind} data={data} onClose={() => setKind(null)} />}
     </div>
   )

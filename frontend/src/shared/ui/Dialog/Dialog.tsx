@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from 'react'
 import { Dialog as RadixDialog } from 'radix-ui'
 import { X } from 'lucide-react'
+import { useReturnFocus } from '../../hooks/useReturnFocus'
 import { cx } from '../../lib/cx'
 import styles from './Dialog.module.css'
 
@@ -17,32 +18,28 @@ export interface DialogProps {
   wide?: boolean
   /** As big as the screen allows (the whole screen on a phone): a live picture with many choices beside it (task F.53). */
   roomy?: boolean
-  /** The footer stays in sight while the box scrolls (a picture and choices taller than a phone, task F.52). */
-  stickyFooter?: boolean
   /**
    * Makes the body and footer one form, so Enter in a field saves: give the footer's main button `type="submit"`.
    * The submit never reaches a form on the page behind the dialog.
    */
   onSubmit?: () => void
-  /** Without a trigger (opened from a menu): the button that gets the focus back on closing. */
+  /** Only when the button that opened the box is not the one that should get the focus back; the box finds the opener, or its menu's button, by itself. */
   returnTo?: RefObject<HTMLElement | null>
   children?: ReactNode
 }
 
-/** Design system §4 Dialog: scrim, raised surface, 14px radius, focus trapped, Esc closes. */
-export function Dialog({ open, onOpenChange, trigger, title, description, footer, wide = false, roomy = false, stickyFooter = false, onSubmit, returnTo, children }: DialogProps) {
+/** Design system §4 Dialog: scrim, raised surface, 14px radius, focus trapped, Esc closes. The footer stays in sight while a tall box scrolls. */
+export function Dialog({ open, onOpenChange, trigger, title, description, footer, wide = false, roomy = false, onSubmit, returnTo, children }: DialogProps) {
+  const giveFocusBack = useReturnFocus(!!open, returnTo)
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
       <RadixDialog.Portal>
         <RadixDialog.Overlay className={styles.overlay} />
         <RadixDialog.Content
-          className={cx(styles.content, wide && styles.wide, roomy && styles.roomy, stickyFooter && styles.stickyFooter)}
+          className={cx(styles.content, wide && styles.wide, roomy && styles.roomy)}
           onInteractOutside={(e) => e.preventDefault()} // a tap beside the box must not throw away what was typed (task F.48)
-          onCloseAutoFocus={returnTo && ((e) => {
-            e.preventDefault()
-            returnTo.current?.focus()
-          })}
+          onCloseAutoFocus={trigger ? undefined : giveFocusBack} // Radix looks after its own trigger
           onOpenAutoFocus={(e) => {
             // Start on the first field (or footer button for confirms), not on the close button. `data-first` on a button
             // wins: for a box whose first footer button would lose work on Enter.

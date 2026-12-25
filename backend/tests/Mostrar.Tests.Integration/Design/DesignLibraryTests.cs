@@ -133,6 +133,22 @@ public class DesignLibraryTests(DatabasesFixture databases)
         using (var model = await sales.GetAsync(Uri($"/api/design/props/{prop.Id}/model")))
         {
             Assert.Equal("model/gltf-binary", model.Content.Headers.ContentType?.MediaType);
+
+            // Task H.6: the browser keeps it and asks each time; unchanged = 304 without the bytes, a new file is sent, no sign-in = refused.
+            Assert.True(model.Headers.CacheControl is { Private: true, NoCache: true });
+            async Task<HttpStatusCode> AskAsync(HttpClient who)
+            {
+                using var ask = new HttpRequestMessage(HttpMethod.Get, Uri($"/api/design/props/{prop.Id}/model"));
+                ask.Headers.IfNoneMatch.Add(model.Headers.ETag!);
+                using var answer = await who.SendAsync(ask);
+                return answer.StatusCode;
+            }
+
+            Assert.Equal(HttpStatusCode.NotModified, await AskAsync(sales));
+            using var nobody = api.CreateClient();
+            Assert.Equal(HttpStatusCode.Unauthorized, await AskAsync(nobody));
+            await ReadAsync<DesignPropDto>(await UploadModelAsync(owner, prop.Id, Glb(triangles: 13)));
+            Assert.Equal(HttpStatusCode.OK, await AskAsync(sales));
         }
 
         var removed = await ReadAsync<DesignPropDto>(await owner.DeleteAsync(Uri($"/api/design/props/{prop.Id}/model")));

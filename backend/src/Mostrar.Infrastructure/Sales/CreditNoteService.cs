@@ -177,6 +177,15 @@ internal sealed class CreditNoteService(
         var roundOff = await db.Companies.AsNoTracking().Where(c => c.Id == db.CurrentCompanyId).Select(c => c.RoundOff).FirstAsync(cancellationToken).ConfigureAwait(false);
         var totals = GstCalculator.Calculate(invoice.SellerStateCode, invoice.PlaceOfSupply,
             wanted.Select(w => new GstLineInput(w.Quantity, w.Row.Order.Rate, w.Row.Order.DiscountPercent, w.Row.Line.GstPercent)), [], roundOff);
+
+        // Rounded with the invoice's earlier notes, so notes in parts never give back a rupee more or less than the invoice; the last one takes its exact rest.
+        var earlier = await db.CreditNotes.AsNoTracking().Where(n => n.InvoiceId == invoice.Id && n.Status == CreditNoteStatus.Issued)
+            .Select(n => new { n.GrandTotal, Exact = n.GrandTotal - n.RoundOff }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var exact = totals.GrandTotal - totals.RoundOff;
+        var isLast = lines.Values.All(l => l.Credited + wanted.Where(w => w.Row == l).Sum(w => w.Quantity) == l.Line.Quantity);
+        var credited = isLast ? invoice.GrandTotal : Math.Min(GstCalculator.Round(earlier.Sum(n => n.Exact) + exact, roundOff), invoice.GrandTotal);
+        var total = credited - earlier.Sum(n => n.GrandTotal);
+        totals = totals with { GrandTotal = total, RoundOff = total - exact };
         // Task F.45: the buyer of its invoice, so both stay in the same GST group; the seller of today. [Confirm] with the accountant.
         var parties = await InvoiceDocuments.PartiesTodayAsync(db, invoice, cancellationToken).ConfigureAwait(false);
         if (invoice.BuyerBlock is not null)
@@ -184,7 +193,7 @@ internal sealed class CreditNoteService(
             parties = parties with { Buyer = invoice.BuyerBlock, BuyerGstin = invoice.BuyerGstin };
         }
 
-        var note = DomainRules.Apply(() => new CreditNote(invoice, request.NoteDate, request.Reason!.Trim(), totals, parties) { ClientKey = request.ClientKey });
+        var note = DomainRules.Apply(() => new CreditNote(invoice, request.NoteDate, request.Reason!.Trim(), totals, parties) { ClientKey = request.ClientKey, BillAgain = request.BillAgain });
         var number = await numbering.NextAsync(DocumentType.CreditNote, invoice.BranchId, cancellationToken).ConfigureAwait(false);
         DomainRules.Apply(() => note.Issue(number, invoice));
         db.CreditNotes.Add(note);
@@ -196,10 +205,17 @@ internal sealed class CreditNoteService(
             db.CreditNoteLines.Add(DomainRules.Apply(() => new CreditNoteLine(note.Id, row.Line.Id, i, quantity, row.Line.HsnCode, amounts)));
         }
 
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false); // OrderProgress reads the lines
         var credit = note.GrandTotal - note.Applied;
-        activity.Add(CreditNote.RecordKey, note.Id, ActivityKind.Note, $"Issued against invoice {invoice.Number} ({note.Reason}).");
+        var again = note.BillAgain ? " These goods can be billed again." : string.Empty;
+        activity.Add(CreditNote.RecordKey, note.Id, ActivityKind.Note, $"Issued against invoice {invoice.Number} ({note.Reason}).{again}");
         activity.Add(Invoice.RecordKey, invoice.Id, ActivityKind.Note, $"Credit note {number} of ₹{Money(note.GrandTotal)} ({note.Reason})."
-            + (credit > 0 ? $" ₹{Money(credit)} kept as customer credit." : string.Empty));
+            + (credit > 0 ? $" ₹{Money(credit)} kept as customer credit." : string.Empty) + again);
+        if (note.BillAgain)
+        {
+            activity.Add(SalesOrder.RecordKey, invoice.SalesOrderId, ActivityKind.Note, $"Credit note {number} on invoice {invoice.Number} ({note.Reason}): its goods can be billed again.");
+        }
+
         await OrderProgress.FollowAsync(db, activity, invoice.SalesOrderId, "money", cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -217,7 +233,8 @@ internal sealed class CreditNoteService(
         }
 
         var cancelled = first.Status == CreditNoteStatus.Cancelled;
-        if (!cancelled && first.InvoiceId == request.InvoiceId && first.NoteDate == request.NoteDate && first.Reason == request.Reason!.Trim())
+        if (!cancelled && first.InvoiceId == request.InvoiceId && first.NoteDate == request.NoteDate && first.Reason == request.Reason!.Trim()
+            && first.BillAgain == request.BillAgain)
         {
             var saved = await db.CreditNoteLines.AsNoTracking().Where(l => l.CreditNoteId == first.Id).Select(l => new CreditNoteLineRequest(l.InvoiceLineId, l.Quantity))
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -243,6 +260,12 @@ internal sealed class CreditNoteService(
             throw new BusinessRuleException("This credit note is already cancelled.");
         }
 
+        await CustomerCredit.CheckNotPaidBackAsync(db, null, id, $"credit note {note.Number}", cancellationToken).ConfigureAwait(false);
+        if (await BilledTwiceAsync(note, cancellationToken).ConfigureAwait(false) is { } why)
+        {
+            throw new BusinessRuleException(why);
+        }
+
         // Its left-over money used on other invoices (or later on its own) is taken back first.
         var reason = request.Reason!.Trim();
         var used = await db.InvoicePayments.Where(p => p.CreditNoteId == id).ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -257,10 +280,24 @@ internal sealed class CreditNoteService(
         }
 
         db.InvoicePayments.RemoveRange(used);
+        var orderIds = await OrderCredits.TakeOffAsync(db, activity, null, id, $"Credit note {note.Number}", reason, cancellationToken).ConfigureAwait(false);
         DomainRules.Apply(() => note.Cancel(reason, invoices[note.InvoiceId]));
         activity.Add(CreditNote.RecordKey, id, ActivityKind.StatusChange, $"Issued → Cancelled ({reason})");
         activity.Add(Invoice.RecordKey, note.InvoiceId, ActivityKind.Note, $"Credit note {note.Number} cancelled ({reason}).");
-        await OrderProgress.FollowAsync(db, activity, invoices.Values.Select(i => i.SalesOrderId), "money", cancellationToken).ConfigureAwait(false);
+
+        // Those invoices are owed again: money kept on their orders pays them, and what an order no longer needs is customer credit.
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        orderIds = [.. invoices.Values.Select(i => i.SalesOrderId).Concat(orderIds).Distinct()];
+        foreach (var order in await db.SalesOrders.Where(o => orderIds.Contains(o.Id)).ToListAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var kept = await OrderCredits.FreeSpareAsync(db, activity, order, cancellationToken).ConfigureAwait(false);
+            if (kept > 0)
+            {
+                activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Credit note {note.Number} cancelled ({reason}): ₹{Money(kept)} received is now customer credit.");
+            }
+        }
+
+        await OrderProgress.FollowAsync(db, activity, orderIds, "money", cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
@@ -277,6 +314,45 @@ internal sealed class CreditNoteService(
         var file = await InvoiceDocuments.RenderCreditNoteAsync(db, note, dto, invoiceDate, cancellationToken).ConfigureAwait(false);
         await copies.KeepAsync(file.Content, file.FileName, Files.DocumentCopies.CreditNotes).ConfigureAwait(false);
         return file;
+    }
+
+    /// <summary>
+    /// Why cancelling a "bill again" note would bill goods twice; null when it would not. Its goods are on an invoice again: a raised one
+    /// whose line for them was written after the note (a line only changes while its invoice is a Draft; a Draft does not count, raising
+    /// it checks what is left). Or the order was closed with what was sent since, so there is no room for them.
+    /// </summary>
+    private async Task<string?> BilledTwiceAsync(CreditNote note, CancellationToken cancellationToken)
+    {
+        if (!note.BillAgain)
+        {
+            return null;
+        }
+
+        var goods = await (
+                from c in db.CreditNoteLines
+                join l in db.InvoiceLines on c.InvoiceLineId equals l.Id
+                join o in db.SalesOrderLines on l.SalesOrderLineId equals o.Id
+                where c.CreditNoteId == note.Id
+                select new { o.Id, Ordered = o.Quantity, c.Quantity })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var orderLineIds = goods.ConvertAll(g => g.Id);
+        var again = await (
+                from l in db.InvoiceLines
+                join i in db.Invoices on l.InvoiceId equals i.Id
+                where i.Id != note.InvoiceId && (i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid || i.Status == InvoiceStatus.Paid)
+                    && l.UpdatedAtUtc >= note.CreatedAtUtc && orderLineIds.Contains(l.SalesOrderLineId)
+                orderby i.Id
+                select i.Number)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (again is not null)
+        {
+            return $"The goods of this credit note were billed again on invoice {again}, so it cannot be cancelled: they would be billed twice.";
+        }
+
+        var billed = await InvoiceBalances.BilledAsync(db, orderLineIds, null, cancellationToken).ConfigureAwait(false);
+        return goods.Exists(g => billed.GetValueOrDefault(g.Id) + g.Quantity > g.Ordered)
+            ? "The order was closed with what was sent after this credit note, so it cannot be cancelled: more would be billed than the order holds."
+            : null;
     }
 
     private sealed record InvoiceLineRow(InvoiceLine Line, SalesOrderLine Order, string Description, string? Unit, decimal Credited);
@@ -322,13 +398,22 @@ internal sealed class CreditNoteService(
         var customer = InvoiceDocuments.Block(note.BuyerBlock)?.Title
             ?? await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).Where(c => c.Id == note.CustomerId).Select(c => c.BusinessName)
                 .FirstAsync(cancellationToken).ConfigureAwait(false);
+        var paidBack = await CustomerCredit.PaidBack(db).Where(p => p.CreditNoteId == note.Id).SumAsync(p => (decimal?)p.Amount, cancellationToken).ConfigureAwait(false) ?? 0m;
+        var creditLeft = note.Status == CreditNoteStatus.Cancelled ? 0m : note.GrandTotal - note.Applied - paidBack
+            - (await db.InvoicePayments.Where(p => p.CreditNoteId == note.Id).SumAsync(p => (decimal?)p.Amount, cancellationToken).ConfigureAwait(false) ?? 0m)
+            - (await db.OrderCredits.Where(c => c.CreditNoteId == note.Id).SumAsync(c => (decimal?)c.Amount, cancellationToken).ConfigureAwait(false) ?? 0m);
+        var canCancel = note.Status == CreditNoteStatus.Issued && me.Can(Permissions.CreditNotes, PermissionActions.Delete) && paidBack == 0m
+            && await BilledTwiceAsync(note, cancellationToken).ConfigureAwait(false) is null;
         return new CreditNoteDto(note.Id, note.Number, note.NoteDate, note.InvoiceId, invoiceNumber ?? string.Empty, note.CustomerId, customer, note.Reason,
             note.Status.ToString(), note.CancelReason, lines,
             new InvoiceTotalsDto(note.PlaceOfSupply != note.SellerStateCode, note.Taxable, note.Cgst, note.Sgst, note.Igst, note.RoundOff, note.GrandTotal,
                 AmountInWords.Rupees(note.GrandTotal)),
             note.Applied,
-            CanCancel: note.Status == CreditNoteStatus.Issued && me.Can(Permissions.CreditNotes, PermissionActions.Delete),
-            note.Version);
+            CanCancel: canCancel,
+            note.Version,
+            note.BillAgain,
+            creditLeft,
+            paidBack);
     }
 
     private IQueryable<CreditNote> Visible(EffectivePermissions me) => db.CreditNotes.WithinScope(me, Permissions.CreditNotes);

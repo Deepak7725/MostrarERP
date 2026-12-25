@@ -9,7 +9,7 @@ import type { ReceiptOptions } from '../receipts/receiptsApi'
 
 export type SupplierBillStatus = 'Open' | 'PartPaid' | 'Paid' | 'Cancelled'
 export const BILL_STATUS_NAME: Record<SupplierBillStatus, string> = { Open: 'Open', PartPaid: 'Part paid', Paid: 'Paid', Cancelled: 'Cancelled' }
-export const BILL_STATUS_BADGE: Record<SupplierBillStatus, BadgeVariant> = { Open: 'accent', PartPaid: 'warn', Paid: 'ok', Cancelled: 'neutral' }
+export const BILL_STATUS_BADGE: Record<SupplierBillStatus, BadgeVariant> = { Open: 'accent', PartPaid: 'warn', Paid: 'ok', Cancelled: 'bad' }
 
 export interface SupplierBillListItem {
   id: number
@@ -90,7 +90,7 @@ export interface BillFromReceipt {
 export interface SupplierBillListQuery { sort: string; search: string; status: string; supplierId: string; from: string; to: string }
 
 export type SupplierPaymentStatus = 'Paid' | 'Cancelled'
-export const PAYMENT_STATUS_BADGE: Record<SupplierPaymentStatus, BadgeVariant> = { Paid: 'ok', Cancelled: 'neutral' }
+export const PAYMENT_STATUS_BADGE: Record<SupplierPaymentStatus, BadgeVariant> = { Paid: 'ok', Cancelled: 'bad' }
 
 export interface SupplierPaymentListItem {
   id: number

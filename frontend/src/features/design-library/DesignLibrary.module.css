@@ -94,7 +94,7 @@
   width: 44px;
   height: 36px;
   padding: 2px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line-control);
   border-radius: var(--radius-sm);
   background: var(--surface);
   cursor: pointer;

@@ -170,7 +170,7 @@ internal static class InvoicePdf
                         totals.Item().PaddingTop(1.5f, Unit.Millimetre).BorderTop(0.6f).BorderBottom(0.6f).BorderColor(Pdf.Ink)
                             .PaddingVertical(2.5f, Unit.Millimetre).Row(r =>
                             {
-                                r.RelativeItem().Text("Invoice total").FontFamily(Pdf.Display).FontSize(13);
+                                r.RelativeItem().Text($"{char.ToUpperInvariant(m.DocumentWord[0])}{m.DocumentWord[1..]} total").FontFamily(Pdf.Display).FontSize(13);
                                 r.AutoItem().Text(m.GrandTotal).FontFamily(Pdf.Display, Pdf.Sans).FontSize(13);
                             });
                         foreach (var advance in m.Advances)
@@ -222,13 +222,13 @@ internal static class InvoicePdf
         {
             table.ColumnsDefinition(c =>
             {
-                c.ConstantColumn(10, Unit.Millimetre);
+                c.ConstantColumn(8, Unit.Millimetre);
                 c.RelativeColumn();
-                c.ConstantColumn(13, Unit.Millimetre);
+                c.ConstantColumn(17.5f, Unit.Millimetre); // an 8 digit HSN/SAC code on one line
                 c.ConstantColumn(15, Unit.Millimetre);
-                c.ConstantColumn(19, Unit.Millimetre);
+                c.ConstantColumn(21.5f, Unit.Millimetre);
                 c.ConstantColumn(10, Unit.Millimetre);
-                c.ConstantColumn(20, Unit.Millimetre);
+                c.ConstantColumn(21.5f, Unit.Millimetre); // up to 99,99,999.99
                 c.ConstantColumn(18, Unit.Millimetre);
                 c.ConstantColumn(21, Unit.Millimetre);
             });
@@ -340,7 +340,7 @@ internal static class InvoicePdf
 
             col.Item().Row(row =>
             {
-                row.RelativeItem().Text("This is a computer-generated invoice").FontSize(7).FontColor(Pdf.Ink3);
+                row.RelativeItem().Text($"This is a computer-generated {m.DocumentWord}").FontSize(7).FontColor(Pdf.Ink3);
                 row.AutoItem().Text(t =>
                 {
                     t.DefaultTextStyle(s => s.FontSize(7).FontColor(Pdf.Ink3));

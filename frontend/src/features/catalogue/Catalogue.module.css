@@ -235,18 +235,6 @@
   color: var(--ink-2);
 }
 
-.titleRow {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-
-.docNo {
-  font-family: var(--font-mono);
-  font-size: var(--text-xl);
-}
-
 .link {
   color: var(--ink);
   font-weight: 500;

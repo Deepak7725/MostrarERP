@@ -38,7 +38,10 @@ public static class ChallanExport
     ];
 }
 
-public sealed record ChallanJobDto(long JobCardId, string Number, string Title, string Status);
+/// <summary>What is on a job card, so the challan says what was sent (task H.2). No prices. <see cref="Unit"/> is the order line's; null when the row was typed.</summary>
+public sealed record ChallanComponentDto(string Name, string? Size, string? Finish, int Quantity, string? Unit);
+
+public sealed record ChallanJobDto(long JobCardId, string Number, string Title, string Status, IReadOnlyList<ChallanComponentDto> Components);
 
 public sealed record ChallanPackageDto(int BoxNumber, string Contents);
 

@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import {
   Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Tabs, TabsContent, TabsList,
-  TabsTrigger, Toolbar,
+  TabsTrigger, Toolbar, filtersOn,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
@@ -12,6 +12,8 @@ import {
 import { challanColumns, installationColumns } from './dispatchColumns'
 
 /** Screen column → the server's export column keys (Application/Dispatch ChallanExport, InstallationExport). */
+const CHALLAN_FILTERS = { status: '' }
+const INSTALLATION_FILTERS = { status: 'Planned' }
 const CHALLAN_EXPORT: Record<string, string[]> = {
   number: ['number', 'customerName'], status: ['status'], order: ['orderNumber'], challanDate: ['challanDate'], boxes: ['boxes'], transport: ['transporter', 'vehicleNumber'],
 }
@@ -54,8 +56,8 @@ function ChallanList() {
   const canCreate = usePermission(SCREENS.dispatch, 'create')
   const canSeeOrders = usePermission(SCREENS.orders)
   const who = useWho()
-  const list = useListState('dispatch.challans', { filters: { status: '' }, sort: '-number' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const list = useListState('dispatch.challans', { filters: CHALLAN_FILTERS, sort: '-number' })
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...CHALLANS_KEY, 'list', params],
@@ -68,7 +70,8 @@ function ChallanList() {
   return (
     <>
       <Toolbar
-        actions={
+        filtersOn={filtersOn(list.filters, CHALLAN_FILTERS)}
+        tools={
           <>
             {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
             <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
@@ -113,8 +116,8 @@ function InstallationList() {
   const canCreate = usePermission(SCREENS.dispatch, 'create')
   const canSeeOrders = usePermission(SCREENS.orders)
   const who = useWho()
-  const list = useListState('dispatch.installations', { filters: { status: 'Planned' }, sort: 'plannedDate' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const list = useListState('dispatch.installations', { filters: INSTALLATION_FILTERS, sort: 'plannedDate' })
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...INSTALLATIONS_KEY, 'list', params],
@@ -127,7 +130,8 @@ function InstallationList() {
   return (
     <>
       <Toolbar
-        actions={
+        filtersOn={filtersOn(list.filters, INSTALLATION_FILTERS)}
+        tools={
           <>
             {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
             <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />

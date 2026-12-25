@@ -32,10 +32,10 @@ describe('what is next on a quotation', () => {
     ['Approved', q('Approved', { canRevise: true }), seller, 'order | next: make the order'],
     ['Approved, may not make orders', q('Approved'), viewer, '- | Waiting for Salesperson: make the order'],
     ['Converted', q('Converted', { orderId: 7 }), seller, 'openOrder | done: The order is made.'],
-    ['Converted, order cancelled', q('Converted', { orderId: 7, canRevise: true }), seller, 'openOrder | done: Its order was cancelled. Use Revise if the customer still wants it.'],
+    ['Converted, order cancelled', q('Converted', { orderId: 7, canRevise: true }), seller, 'openOrder | stopped: Its order was cancelled. Use Revise if the customer still wants it.'],
     ['Converted, order not theirs', q('Converted'), viewer, '- | done: The order is made.'],
     ['Revised', q('Revised'), seller, 'openNewest | done: A newer version replaced this one.'],
-    ['Rejected', q('Rejected', { canRevise: true }), seller, '- | done: The customer said no. Use Revise to offer a new price.'],
+    ['Rejected', q('Rejected', { canRevise: true }), seller, '- | stopped: The customer said no. Use Revise to offer a new price.'],
   ])('%s', (_, facts, may, line) => expect(sees(facts, may)).toBe(line))
 
   it('waits for nobody when the Orders module is off', () => {

@@ -13,8 +13,9 @@
   top: 50%;
   transform: translate(-50%, -50%);
   width: min(480px, 100vw - 2rem);
-  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem); /* dvh: not under a phone browser's address bar */
   overflow: auto;
+  scroll-padding-bottom: 5.5rem; /* a field reached with the keyboard stops above the footer */
   background: var(--surface-raised);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -99,13 +100,21 @@
   flex-wrap: wrap;
   padding: var(--space-4) var(--space-5);
   border-top: 1px solid var(--line);
-}
-
-.stickyFooter .footer {
   position: sticky;
   bottom: 0;
   z-index: 2;
   background: var(--surface-raised);
+}
+
+/* Hardly any height (a phone on its side, its keyboard open): the fields need it all, so the footer scrolls with them. */
+@media (max-height: 420px) {
+  .footer {
+    position: static;
+  }
+
+  .content {
+    scroll-padding-bottom: 0;
+  }
 }
 
 @keyframes fade {

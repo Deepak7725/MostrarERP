@@ -2,16 +2,16 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { Plus } from 'lucide-react'
 import {
-  Badge, Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, Notice, PageHeader, Pagination, SearchInput, Select, State, Toolbar, type Column,
+  Badge, Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, Notice, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn, type Column,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
-import { formatDate, formatINR } from '../../shared/lib/format'
+import { formatDate } from '../../shared/lib/format'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   exportPurchaseOrders, getPurchaseOrderOptions, getPurchaseOrders, PO_STATUS_BADGE, poStatusName, PURCHASE_ORDER_OPTIONS_KEY, PURCHASE_ORDERS_KEY,
   type PurchaseOrderListItem, type PurchaseOrderOptions,
 } from './purchaseApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 
 const FILTERS = { status: '', supplierId: '' }
 
@@ -42,9 +42,9 @@ function columnsFor(options: PurchaseOrderOptions | undefined, showSupplier: boo
     { id: 'status', header: 'Status', sortKey: 'status', cell: (p) => <Badge variant={PO_STATUS_BADGE[p.status]}>{poStatusName(options, p.status)}</Badge> },
     // The API leaves the total out for people without See cost, so the column goes too.
     ...(options?.canSeeCost
-      ? [{ id: 'total', header: 'Total', sortKey: 'grandTotal', align: 'end' as const, cell: (p: PurchaseOrderListItem) => <span className={styles.num}>{formatINR(p.grandTotal ?? 0)}</span> }]
+      ? [{ id: 'total', header: 'Total', phone: 'amount' as const, sortKey: 'grandTotal', money: (p: PurchaseOrderListItem) => p.grandTotal }]
       : []),
-    { id: 'poDate', header: 'Date', sortKey: 'poDate', cell: (p) => <span className={styles.nowrap}>{formatDate(p.poDate)}</span> },
+    { id: 'poDate', header: 'Date', phone: 'plain', sortKey: 'poDate', cell: (p) => <span className={styles.nowrap}>{formatDate(p.poDate)}</span> },
     { id: 'expectedDate', header: 'Expected', sortKey: 'expectedDate', cell: (p) => (p.expectedDate ? <span className={styles.nowrap}>{formatDate(p.expectedDate)}</span> : '—') },
   ]
 }
@@ -57,7 +57,7 @@ export function PurchaseOrdersPage() {
   const canApprove = usePermission(SCREENS.purchaseOrders, 'approve')
   const navigate = useNavigate()
   const list = useListState('purchase.orders', { filters: FILTERS, sort: '-number' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...PURCHASE_ORDERS_KEY, 'list', params],
@@ -88,7 +88,8 @@ export function PurchaseOrdersPage() {
             </Notice>
           )}
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />

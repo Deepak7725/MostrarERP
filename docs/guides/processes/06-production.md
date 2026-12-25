@@ -32,7 +32,7 @@ Use **Make in parts** when the shop is made in pieces that move on the board sep
 1. Open the order and click **Make in parts** (**Make job card** once the order has a card).
 2. Type a **Title** the workshop understands.
 3. The **Target date** starts at the promised date minus the last stage's days. Change it if needed.
-4. **Components**: a new card already lists every product on the order (name, size, quantity, finish and colour; charges left out). Adjust them: name, size, quantity, material, finish, notes. **Copy order lines** adds them again if you deleted too many. **Add component** for parts not on the order (glass tops, plinths).
+4. **Components**: a new card already lists every product on the order (name, size, quantity, finish and colour; charges left out). Adjust them: name, size, quantity, material, finish, notes. **Copy order lines** adds them again if you deleted too many. **Add component** for parts not on the order (glass tops, plinths). **Keep the names as they were copied**: that is how the challan and the invoice know how many were sent.
 5. Click **Make job card**. It gets a number (JC/0001…) and appears under **Not started** on the board.
 
 ![New job card](../images/proc06-1-new-job.jpg)
@@ -93,6 +93,7 @@ The **Stages** tab on the job card shows when each stage started and finished, a
 ## Rules to remember
 
 - A job card can be changed or deleted only while it is **Open**. Once started, it is history.
+- A job is **Cancelled** when the Owner closes its order with what was sent (Process 5). It no longer moves; bring unused material back with **Return** on its **Materials** tab.
 - Nothing moves while the order is **On hold**.
 - Material is issued to a job card from its **Materials** tab while the job is not packed (Process 7).
 

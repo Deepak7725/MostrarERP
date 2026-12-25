@@ -34,6 +34,10 @@ public class NumberFormatTests
     public void Bad_formats_are_refused(string format, bool perBranch) => Assert.NotNull(NumberFormat.Check(format, perBranch));
 
     [Fact]
+    public void Only_invoices_and_credit_notes_have_the_GST_limit() =>
+        Assert.Equal([DocumentType.Invoice, DocumentType.CreditNote], Enum.GetValues<DocumentType>().Where(t => NumberFormat.MaxLengthOf(t) == 16));
+
+    [Fact]
     public void Same_shape_is_spotted_whatever_the_digits() =>
         Assert.Equal(NumberFormat.Shape("qt/{SEQ:4}"), NumberFormat.Shape("QT/{SEQ:6}"));
 

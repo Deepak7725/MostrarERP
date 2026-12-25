@@ -2,12 +2,12 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { Plus } from 'lucide-react'
 import {
-  Badge, Button, Card, CardBody, Checkbox, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, State, Toolbar, type Column,
+  Badge, Button, Card, CardBody, Checkbox, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, State, Toolbar, filtersOn, type Column,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { exportSuppliers, getSuppliers, SUPPLIERS_KEY, type SupplierListItem } from './purchaseApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 
 const FILTERS = { showInactive: false }
 
@@ -26,7 +26,7 @@ export function SuppliersPage() {
   const canExport = usePermission(SCREENS.suppliers, 'export')
   const navigate = useNavigate()
   const list = useListState('purchase.suppliers', { filters: FILTERS, sort: 'name' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...SUPPLIERS_KEY, 'list', params],
@@ -48,8 +48,8 @@ export function SuppliersPage() {
         </span>
       ),
     },
-    { id: 'mobile', header: 'Mobile', cell: (s) => (s.mobile ? <a className={styles.link} href={`tel:+91${s.mobile}`}>{s.mobile}</a> : '—') },
-    { id: 'city', header: 'City', sortKey: 'city', cell: (s) => [s.city, s.state].filter(Boolean).join(', ') },
+    { id: 'mobile', header: 'Mobile', phone: 'plain', cell: (s) => (s.mobile ? <a className={styles.link} href={`tel:+91${s.mobile}`}>{s.mobile}</a> : '—') },
+    { id: 'city', header: 'City', phone: 'plain', sortKey: 'city', cell: (s) => [s.city, s.state].filter(Boolean).join(', ') },
     { id: 'terms', header: 'Payment terms', sortKey: 'paymentTermsDays', align: 'end', cell: (s) => (s.paymentTermsDays == null ? '—' : `${s.paymentTermsDays} days`) },
     { id: 'status', header: 'Status', cell: (s) => <Badge variant={s.isActive ? 'ok' : 'neutral'}>{s.isActive ? 'Active' : 'Switched off'}</Badge> },
   ]
@@ -62,7 +62,8 @@ export function SuppliersPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />

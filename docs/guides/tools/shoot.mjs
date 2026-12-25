@@ -104,9 +104,9 @@ for (const shot of plan.shots) {
       await sleep(1500) // the page margin and charts slide into place
       clip = { x: 0, y: 0, width: phone ? 390 : 1280, height: h, scale: phone ? 1 : 0.625 }
     } else {
-      clip = { x: 0, y: 0, width: phone ? 390 : 1280, height: phone ? 844 : 800, scale: phone ? 1 : 0.625 }
+      clip = { x: 0, y: await evaluate('return scrollY'), width: phone ? 390 : 1280, height: phone ? 844 : 800, scale: phone ? 1 : 0.625 } // the part scrolled to
     }
-    const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 82, clip, captureBeyondViewport: true })
+    const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 82, clip, captureBeyondViewport: !!(shot.el || shot.full) }) // beyond the window only when needed: it lays the page out again
     writeFileSync(join(IMAGES, shot.out), Buffer.from(data, 'base64'))
     console.log('ok  ', shot.out)
   } catch (error) {

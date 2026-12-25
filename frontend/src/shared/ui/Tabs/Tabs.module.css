@@ -4,7 +4,8 @@
 
 .list {
   display: flex;
-  gap: var(--space-5);
+  gap: var(--space-4);
+  margin-inline: calc(-1 * var(--space-1)); /* the words, not their room for the focus ring, line up with the content */
   border-bottom: 1px solid var(--line);
   overflow-x: auto;
   scrollbar-width: none;
@@ -12,7 +13,7 @@
 
 .trigger {
   position: relative;
-  padding: var(--space-3) 0;
+  padding: var(--space-3) var(--space-1);
   border: 0;
   background: none;
   color: var(--ink-2);
@@ -22,6 +23,11 @@
   transition: color var(--motion-fast) var(--ease);
 }
 
+/* Inside the tab: the row scrolls sideways, so a ring around it would be cut. */
+.trigger:focus-visible {
+  outline-offset: -2px;
+}
+
 .trigger:hover {
   color: var(--ink);
 }
@@ -29,8 +35,8 @@
 .trigger::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
+  left: var(--space-1);
+  right: var(--space-1);
   bottom: -1px;
   height: 2px;
   background: var(--gold);

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Bug } from 'lucide-react'
-import { Button, Card, CardBody, CardHeader, DataTable, Dialog, Input, Pagination, SearchInput, Skeleton, State, Toolbar, type Column } from '../../shared/ui'
+import { Button, Card, CardBody, CardHeader, DataTable, DateRange, Dialog, Pagination, SearchInput, Skeleton, State, Toolbar, type Column } from '../../shared/ui'
+import { useSearchPause } from '../../shared/hooks/useSearchPause'
 import { formatDateTime } from '../../shared/lib/format'
 import { ERRORS_KEY, getError, getErrors, type ErrorRow } from './systemApi'
 import styles from './System.module.css'
@@ -17,9 +18,10 @@ export function ErrorsSection() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [openId, setOpenId] = useState<number | null>(null)
+  const searchFor = useSearchPause(search)
   const { data, isPending, isLoadingError: isError, error, refetch } = useQuery({
-    queryKey: [...ERRORS_KEY, { page, pageSize, search, from, to }],
-    queryFn: ({ signal }) => getErrors({ page, pageSize, search, from, to }, signal),
+    queryKey: [...ERRORS_KEY, { page, pageSize, search: searchFor, from, to }],
+    queryFn: ({ signal }) => getErrors({ page, pageSize, search: searchFor, from, to }, signal),
     placeholderData: keepPreviousData,
   })
   const first = (setter: (v: string) => void) => (v: string) => {
@@ -39,10 +41,10 @@ export function ErrorsSection() {
         </button>
       ),
     },
-    { id: 'who', header: 'Who', value: (r) => r.userName ?? 'Not signed in' },
-    { id: 'company', header: 'Company', value: (r) => r.companyName ?? '—' },
-    { id: 'request', header: 'Request', cell: (r) => <span className={styles.path}>{`${r.method} ${r.path}`}</span> },
-    { id: 'message', header: 'Error', cell: (r) => <span className={styles.fields}>{r.message}</span> },
+    { id: 'who', header: 'Who', phone: 'plain', value: (r) => r.userName ?? 'Not signed in' },
+    { id: 'company', header: 'Company', phone: 'plain', value: (r) => r.companyName ?? '—' },
+    { id: 'request', header: 'Request', phone: 'plain', cell: (r) => <span className={styles.path}>{`${r.method} ${r.path}`}</span> },
+    { id: 'message', header: 'Error', phone: 'plain', cell: (r) => <span className={styles.fields}>{r.message}</span> },
   ]
 
   return (
@@ -50,21 +52,15 @@ export function ErrorsSection() {
       <CardHeader title="Errors" description="Unexpected server errors from the last 30 days. Staff see only a short message and a trace id." />
       <CardBody>
         <Toolbar
-          actions={filtered && (
+          filtersOn={from || to ? 1 : 0}
+          tools={filtered && (
             <Button variant="ghost" size="sm" onClick={() => { setSearch(''); setFrom(''); setTo(''); setPage(1) }}>
               Clear filters
             </Button>
           )}
         >
           <SearchInput label="Search errors" placeholder="Message, address or trace id" value={search} onChange={first(setSearch)} />
-          <label className={styles.filter}>
-            <span className={styles.filterLabel}>From</span>
-            <Input type="date" value={from} max={to || undefined} onChange={(e) => first(setFrom)(e.target.value)} />
-          </label>
-          <label className={styles.filter}>
-            <span className={styles.filterLabel}>To</span>
-            <Input type="date" value={to} min={from || undefined} onChange={(e) => first(setTo)(e.target.value)} />
-          </label>
+          <DateRange label="Error date" from={from} to={to} onChange={(r) => { setFrom(r.from); setTo(r.to); setPage(1) }} />
         </Toolbar>
         {isError ? (
           <State kind="error" title="Could not load the errors" description={error.message} action={<Button onClick={() => void refetch()}>Try again</Button>} />

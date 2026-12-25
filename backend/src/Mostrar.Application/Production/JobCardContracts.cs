@@ -41,7 +41,8 @@ public static class JobCardExport
     ];
 }
 
-public sealed record JobCardComponentDto(string Name, string? Size, int Quantity, string? Material, string? Finish, string? Notes);
+/// <param name="OrderLineId">The order line it was copied from; null = typed, or not known (task H.2).</param>
+public sealed record JobCardComponentDto(string Name, string? Size, int Quantity, string? Material, string? Finish, string? Notes, long? OrderLineId = null);
 
 /// <param name="Status">Waiting, InProgress or Done.</param>
 public sealed record JobCardStageDto(string Name, decimal PlannedDays, bool IsQc = false, string Status = "Waiting", DateTime? StartedAtUtc = null, DateTime? DoneAtUtc = null, string? Note = null);
@@ -117,7 +118,8 @@ public sealed record JobCardDefaultsDto(DateOnly TargetDate);
 
 public sealed record JobCardOptionsDto(IReadOnlyList<StatusOptionDto> Statuses);
 
-public sealed record JobCardComponentRequest(string? Name, string? Size, int Quantity, string? Material, string? Finish, string? Notes);
+/// <param name="OrderLineId">Only for a row copied from an order line that still stands for it: <c>Quantity</c> then counts as that many of the line. Null for parts.</param>
+public sealed record JobCardComponentRequest(string? Name, string? Size, int Quantity, string? Material, string? Finish, string? Notes, long? OrderLineId = null);
 
 /// <param name="Start">
 /// "Start making" on the order (task G.2): the card is made and started in one save. An order that has a card already starts that

@@ -51,7 +51,7 @@ export function designNext(
       case 'Approved': return step(may.order, who.order, 'make the order')
       case 'Converted': return done('The order is made.', 'openQuotation')
       case 'Revised': return done('The quotation has a newer version.', 'openQuotation')
-      case 'Rejected': return done('The customer said no to the quotation.', 'openQuotation')
+      case 'Rejected': return { state: { kind: 'stopped', text: 'The customer said no to the quotation.' }, main: 'openQuotation' }
     }
   }
 

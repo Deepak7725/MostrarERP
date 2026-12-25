@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { PackageCheck, Pencil, Receipt, Trash2 } from 'lucide-react'
 import { isSwitchedOff, SCREENS, usePermission, usePermissions, useWho } from '../auth/permissions'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, KeyValueList, NextStep, Notice, PageHeader, State,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, isFinished, KeyValueList, LineCell, LinesTable, NextStep, Notice, RecordHeader,
   Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
@@ -18,7 +18,8 @@ import {
 } from './purchaseApi'
 import { goodsReceiptNext } from './purchaseNext'
 import { MATERIALS_KEY } from '../materials/materialsApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 
 /** One goods receipt (/goods-receipts/:id): lines, Post, Activity and Files. */
 export function GoodsReceiptPage() {
@@ -33,15 +34,14 @@ export function GoodsReceiptPage() {
   const who = useWho()
   const [posting, setPosting] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const { data: grn, isLoadingError: isError } = useQuery({ queryKey: goodsReceiptKey(id), queryFn: ({ signal }) => getGoodsReceipt(id, signal) })
+  const { data: grn, isLoadingError: isError, error } = useQuery({ queryKey: goodsReceiptKey(id), queryFn: ({ signal }) => getGoodsReceipt(id, signal) })
 
-  if (isError) return <State kind="error" title="Could not open this goods receipt" description="It may have been deleted, or you may not have access to it." />
+  if (isError) return <RecordError title="Could not open this goods receipt" error={error} />
   if (!grn || !canSeeLines) return <PageSkeleton />
 
   const rows: KeyValue[] = [
     { label: 'Supplier', value: <Link className={styles.link} to={`/suppliers/${grn.supplierId}`}>{grn.supplier}</Link> },
     { label: 'Purchase order', value: grn.purchaseOrderId ? <Link className={styles.link} to={`/purchase-orders/${grn.purchaseOrderId}`}>{grn.purchaseOrderNumber}</Link> : 'Direct (no order)' },
-    { label: 'Date', value: formatDate(grn.grnDate) },
     { label: 'Supplier invoice', value: grn.supplierInvoiceNo ? `${grn.supplierInvoiceNo}${grn.supplierInvoiceDate ? ` · ${formatDate(grn.supplierInvoiceDate)}` : ''}` : '—' },
   ]
   const { state, main } = goodsReceiptNext({ ...grn, canEdit: grn.canEdit && canSeeCost }, { bill: canBill, billsOff }, {
@@ -53,15 +53,11 @@ export function GoodsReceiptPage() {
   return (
     <>
       <Breadcrumbs items={[{ label: 'Goods receipts', to: '/goods-receipts' }, { label: grn.number }]} />
-      <PageHeader
-        sticky
-        title={
-          <span className={styles.titleRow}>
-            <span className={styles.docNo}>{grn.number}</span>
-            <Badge variant={GRN_STATUS_BADGE[grn.status]}>{grn.status}</Badge>
-          </span>
-        }
-        description={grn.supplier}
+      <RecordHeader
+        title={grn.supplier}
+        number={grn.number}
+        badge={<Badge variant={GRN_STATUS_BADGE[grn.status]}>{grn.status}</Badge>}
+        facts={[{ label: 'Date', value: formatDate(grn.grnDate) }, { label: 'Supplier invoice', value: grn.supplierInvoiceNo ?? '—' }]}
         actions={
           <>
             {main !== 'edit' && grn.canEdit && canSeeCost && <Button variant="secondary" icon={<Pencil />} onClick={edit}>Edit</Button>}
@@ -77,7 +73,7 @@ export function GoodsReceiptPage() {
           : main === 'delete' ? <Button variant="primary" icon={<Trash2 />} onClick={() => setDeleting(true)}>Delete</Button>
           : main === 'bill' ? <Button variant="primary" icon={<Receipt />} onClick={() => void navigate(`/supplier-bills/new?grn=${grn.id}`)}>Make supplier bill</Button>
           : grn.billId !== null ? <Button asChild><Link to={`/supplier-bills/${grn.billId}`}>Open bill {grn.billNo}</Link></Button>
-          : state.kind === 'done' && <Button asChild><Link to="/goods-receipts">Back to goods receipts</Link></Button>
+          : isFinished(state) && <Button asChild><Link to="/goods-receipts">Back to goods receipts</Link></Button>
         }
       />
       <div className={styles.stack}>
@@ -154,35 +150,22 @@ export function GoodsReceiptPage() {
 function Lines({ grn }: { grn: GoodsReceipt }) {
   const showRate = grn.lines.some((l) => l.rate !== undefined)
   return (
-    <div className={styles.tableWrap}>
-      <table className={styles.lines}>
-        <thead>
-          <tr>
-            <th>Material</th>
-            <th className={styles.num}>Received</th>
-            <th className={styles.num}>Accepted</th>
-            <th className={styles.num}>Rejected</th>
-            {showRate && <th className={styles.num}>Rate</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {grn.lines.map((l, i) => (
-            <tr key={i}>
-              <td className={styles.wide}>
-                <span className={styles.itemText}>
-                  <span>{l.materialName}</span>
-                  <span className={styles.meta}>{[l.materialCode, l.note].filter(Boolean).join(' · ')}</span>
-                </span>
-              </td>
-              <td className={styles.num}><span className={styles.cellLabel}>Received</span>{l.receivedQuantity} {l.unit}</td>
-              <td className={styles.num}><span className={styles.cellLabel}>Accepted</span>{l.acceptedQuantity} {l.unit}</td>
-              <td className={styles.num}><span className={styles.cellLabel}>Rejected</span>{l.rejectedQuantity}</td>
-              {showRate && <td className={styles.num}><span className={styles.cellLabel}>Rate</span>{formatINR(l.rate ?? 0)}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <LinesTable caption="Receipt lines" columns={['Material', { header: 'Received', num: true }, { header: 'Accepted', num: true }, { header: 'Rejected', num: true }, showRate && { header: 'Rate', num: true }]}>
+      {grn.lines.map((l, i) => (
+        <tr key={i}>
+          <LineCell wide>
+            <span className={styles.itemText}>
+              <span>{l.materialName}</span>
+              <span className={styles.meta}>{[l.materialCode, l.note].filter(Boolean).join(' · ')}</span>
+            </span>
+          </LineCell>
+          <LineCell num label="Received">{l.receivedQuantity} {l.unit}</LineCell>
+          <LineCell num label="Accepted">{l.acceptedQuantity} {l.unit}</LineCell>
+          <LineCell num label="Rejected">{l.rejectedQuantity}</LineCell>
+          {showRate && <LineCell num label="Rate">{formatINR(l.rate ?? 0)}</LineCell>}
+        </tr>
+      ))}
+    </LinesTable>
   )
 }
 

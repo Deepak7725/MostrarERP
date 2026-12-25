@@ -119,8 +119,12 @@ internal static partial class ReportDefinitions
             .Select(o => new { o.AssignedToId, o.Taxable }).ToListAsync(c.Ct).ConfigureAwait(false);
         var sales = await c.Scope(c.Db.Invoices, Permissions.Invoices).Where(i => Raised.Contains(i.Status) && i.InvoiceDate >= c.From && i.InvoiceDate <= c.To)
             .Select(i => new { i.AssignedToId, i.Taxable }).ToListAsync(c.Ct).ConfigureAwait(false);
+        sales.AddRange(await c.Scope(c.Db.CreditNotes, Permissions.Invoices).Where(n => n.Status == CreditNoteStatus.Issued && n.NoteDate >= c.From && n.NoteDate <= c.To)
+            .Select(n => new { n.AssignedToId, Taxable = -n.Taxable }).ToListAsync(c.Ct).ConfigureAwait(false)); // like the dashboard's sales
         var money = await c.Scope(c.Db.Receipts, Permissions.Receipts).Where(r => r.Status == ReceiptStatus.Received && r.RefundedOn == null && r.ReceiptDate >= c.From && r.ReceiptDate <= c.To)
             .Select(r => new { r.AssignedToId, r.Amount }).ToListAsync(c.Ct).ConfigureAwait(false);
+        money.AddRange(await c.Scope(c.Db.CreditRefunds, Permissions.Receipts).Where(r => r.Status == CreditRefundStatus.Paid && r.RefundDate >= c.From && r.RefundDate <= c.To)
+            .Select(r => new { r.AssignedToId, Amount = -r.Amount }).ToListAsync(c.Ct).ConfigureAwait(false));
         var people = leads.Select(x => x.AssignedToId).Concat(quotes.Select(x => x.AssignedToId)).Concat(orders.Select(x => x.AssignedToId))
             .Concat(sales.Select(x => x.AssignedToId)).Concat(money.Select(x => x.AssignedToId)).Distinct().ToList();
         var names = await c.UsersAsync(people).ConfigureAwait(false);
@@ -190,6 +194,11 @@ internal static partial class ReportDefinitions
         var ids = o.Select(x => x.Id).ToList();
         var billed = await c.Db.Invoices.AsNoTracking().Where(i => ids.Contains(i.SalesOrderId) && Raised.Contains(i.Status))
             .GroupBy(i => i.SalesOrderId).Select(g => new { g.Key, Total = g.Sum(i => i.GrandTotal) }).ToDictionaryAsync(g => g.Key, g => g.Total, c.Ct).ConfigureAwait(false);
+        foreach (var (orderId, amount) in await OrderMoney.ToBillAgainAsync(c.Db, c.Db.SalesOrders.Where(x => ids.Contains(x.Id)).Select(x => x.Id), c.Ct).ConfigureAwait(false))
+        {
+            billed[orderId] = billed.GetValueOrDefault(orderId) - amount; // credited to be billed again (task H.4)
+        }
+
         var customers = await c.CustomersAsync(o.Select(x => (long?)x.CustomerId)).ConfigureAwait(false);
         var users = await c.UsersAsync(o.Select(x => x.AssignedToId)).ConfigureAwait(false);
         var statuses = await StatusNames.OfAsync(c.Db, StatusRecord.SalesOrder, c.Ct).ConfigureAwait(false);
@@ -225,7 +234,7 @@ internal static partial class ReportDefinitions
     private static async Task<ReportTable> JobsByStage(ReportContext c)
     {
         var jobs = await c.Scope(c.Db.JobCards, Permissions.JobCards)
-            .Where(j => j.Status != JobCardStatus.Done && !c.Db.SalesOrders.Any(o => o.Id == j.SalesOrderId && o.Status == SalesOrderStatus.Cancelled))
+            .Where(j => j.Status != JobCardStatus.Done && j.Status != JobCardStatus.Cancelled && !c.Db.SalesOrders.Any(o => o.Id == j.SalesOrderId && o.Status == SalesOrderStatus.Cancelled))
             .Select(j => new { j.Id, j.Status, j.TargetDate }).ToListAsync(c.Ct).ConfigureAwait(false);
         var ids = jobs.Select(j => j.Id).ToList();
         var stages = (await c.Db.JobCardStages.AsNoTracking().Where(s => ids.Contains(s.JobCardId)).Select(s => new { s.JobCardId, s.SortOrder, s.Name, s.Status })
@@ -253,7 +262,7 @@ internal static partial class ReportDefinitions
     private static async Task<ReportTable> JobDelays(ReportContext c)
     {
         var jobs = await c.Scope(c.Db.JobCards, Permissions.JobCards)
-            .Where(j => j.Status != JobCardStatus.Done && j.Status != JobCardStatus.Packed && j.TargetDate < c.Today
+            .Where(j => j.Status != JobCardStatus.Done && j.Status != JobCardStatus.Packed && j.Status != JobCardStatus.Cancelled && j.TargetDate < c.Today
                 && !c.Db.SalesOrders.Any(o => o.Id == j.SalesOrderId && o.Status == SalesOrderStatus.Cancelled)).OrderBy(j => j.TargetDate)
             .Select(j => new { j.Number, j.SalesOrderId, j.Title, j.TargetDate, j.Status }).ToListAsync(c.Ct).ConfigureAwait(false);
         var orderIds = jobs.Select(j => j.SalesOrderId).Distinct().ToList();

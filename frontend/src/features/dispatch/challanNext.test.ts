@@ -9,7 +9,7 @@ it.each(STATUSES)('a challan that is %s always has a line, and a button whenever
   for (const can of [true, false]) for (const order of [undefined, 'Ready', 'OnHold', 'Cancelled']) for (const mayResume of [true, false]) for (const unpackedJob of [null, 'JC/0001']) {
     const c = { status, canEdit: can, canDispatch: can && unpackedJob === null, unpackedJob }
     const done = challanDone(c, order)
-    if (done !== null) { expect(done).toMatch(/\.$/); continue }
+    if (done !== null) { expect(done.text).toMatch(/\.$/); continue }
     const { state, main } = challanNext(c, order, mayResume, who)
     expect(state.text).not.toBe('')
     expect(main !== null).toBe(state.kind === 'next')
@@ -27,5 +27,6 @@ it('sends the goods, waits, or stops with its order (task G.6)', () => {
   expect(challanDone(movedBack, 'InProduction')).toBeNull()
   expect(challanNext(movedBack, 'InProduction', true, who)).toMatchObject({ main: 'edit', state: { kind: 'next', text: expect.stringContaining('JC/0001') } })
   expect(challanNext({ ...movedBack, canEdit: false }, undefined, true, who).state).toMatchObject({ kind: 'waiting', who: 'the Owner' })
-  expect([challanDone(ready, 'Ready'), challanDone(viewer, 'Cancelled'), challanDone({ ...ready, canDispatch: false }, undefined)]).toEqual([null, 'These goods are not sent.', 'These goods are not sent.'])
+  const notSent = { kind: 'stopped', text: 'These goods are not sent.' }
+  expect([challanDone(ready, 'Ready'), challanDone(viewer, 'Cancelled'), challanDone({ ...ready, canDispatch: false }, undefined)]).toEqual([null, notSent, notSent])
 })

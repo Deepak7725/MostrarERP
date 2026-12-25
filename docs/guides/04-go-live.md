@@ -4,11 +4,21 @@
 |---|---|
 | Who this is for | Mostrar's Owner, and our team, for the move from the Excel sheets to the ERP |
 | What is in it | 1. The sign-off checklist · 2. Training sheets for Owner, Salesperson and Accounts · 3. The switch-over plan · 4. The first month |
-| Last updated | 24 Dec 2026 (task F.50) |
+| Last updated | 25 Dec 2026 (tasks H.1 to H.10) |
 
 The app is built and tested by our team with sample data. Before the old sheets are retired, Mostrar tries each check below **with its own real data** and signs it off. Our team sits with you for the checks and the training.
 
-> **Still needed from Mostrar before go-live:** the server (hosting) choice, the real customer list and price list (for Data import), the open orders and opening outstanding sheets, the prop list for the Site designer, and the accountant's test import of the Tally file.
+> **Still needed from Mostrar before go-live:** the server (hosting) choice, the real customer list and price list (for Data import), the open orders sheet, the prop list for the Site designer, the accountant's test import of the Tally file, and the accountant's answers to the questions below.
+
+### Questions for the accountant
+
+| Question | Our recommendation | Answer |
+|---|---|---|
+| **Old customer dues** (invoices made before the first day): where do they stay? | **In Tally until they are paid.** The app has no import for them. The app shows only what was billed in the app | |
+| **An open order with an advance already in Tally**: how is that advance entered? | Recorded as a receipt in the app it also goes into the Tally file, so it must not be booked twice | |
+| **A wrong invoice that is already paid**: is a credit note and then a new invoice right for GST? (*Bill these goods again*, manual ch. 28) | Do not use it for real before the answer | |
+| **A credit note for the last part of an invoice** may differ by up to ₹1 because of rounding. Is that right? | Try one and show the PDF | |
+| **Money paid back to customers** comes into Tally as **Payment** vouchers. Are the ledgers right? | Check with the test import | |
 
 ---
 
@@ -71,6 +81,14 @@ Tick each line when it works with your real data. Write any problem in *Notes*; 
 | ☐ A payment against it shows in outstanding, with the right ageing (ch. 28) | Accounts | |
 | ☐ Supplier bills, supplier payments and expenses are recorded (ch. 29) | Accounts | |
 | ☐ The dashboard figures match the lists they open (ch. 30) | Owner | |
+| ☐ An order of a customer with free credit: **Use credit**, and production can start (ch. 20) | Accounts | |
+| ☐ **Take credit off** makes that credit free again (ch. 20) | Accounts | |
+| ☐ **Pay back credit** on a customer: the free credit goes down, *Collections* too (ch. 28) | Accounts | |
+| ☐ A draft invoice says how many were **sent** (ch. 27) | Accounts | |
+| ☐ A wrong, unpaid invoice is cancelled and billed again (ch. 27) | Accounts | |
+| ☐ A wrong, **paid** invoice: credit note with **Bill these goods again**, new invoice, **Use credit**. *Only after the accountant said yes* (ch. 28) | Accounts + accountant | |
+| ☐ Goods came back: credit note with the box left empty; the goods do **not** show as still to bill (ch. 28) | Accounts | |
+| ☐ Orders → **Waiting for advance** and **Not yet invoiced** show the right orders (ch. 19) | Accounts | |
 | ☐ The accountant imports the *Export for Tally* file into Tally without errors (ch. 31) | Accountant | |
 
 ### H. Dispatch, reports and safety (Phase 5)
@@ -78,6 +96,9 @@ Tick each line when it works with your real data. Write any problem in *Notes*; 
 | Check | Who | Notes |
 |---|---|---|
 | ☐ A delivery challan prints; the order moves Dispatched → Installed (**Fitted**, with a photo) → Closed (ch. 32) | Owner | |
+| ☐ The challan lists every item with its quantity, and it matches the goods on the truck (ch. 32) | Owner | |
+| ☐ **Close with what was sent** on a part-sent order: the total goes down, the rest is cancelled, the order closes once paid (ch. 19). *It cannot be undone: use an order made for the test* | Owner | |
+| ☐ The customer's 3D link opens on a phone, and **Call us** and **WhatsApp** reach the right number (ch. 18) | Salesperson | |
 | ☐ Three reports you check today match your own figures (ch. 33) | Owner | |
 | ☐ A salesperson sees only their own leads, quotations and reports | Owner | |
 | ☐ **System → Info** says **All files right** for the screens and the API, and shows no *Not the same release* | Our team | |
@@ -107,13 +128,14 @@ For each role there is also a full **role handbook** ([Owner](roles/owner.md), [
 
 | Every day | Where (manual) |
 |---|---|
-| Look at the dashboard: open orders, late jobs, money due | ch. 30 |
+| Work through **Needs attention** on the dashboard | ch. 30 |
 | Move job cards on the production board (phone) | ch. 21–22 |
 | Approve discounts and purchase orders above the limits | ch. 16, 24 |
 | **Now and then** | |
 | Add a user, reset a password, change a role's rights | ch. 3 |
 | Receive goods, issue and adjust stock | ch. 25–26 |
 | Dispatch, installation and sign-off | ch. 32 |
+| A customer drops the rest of an order: **Close with what was sent** | ch. 19 |
 | Reports, profitability | ch. 33 |
 
 ### Salesperson
@@ -140,7 +162,8 @@ Tip: the app works on the phone (ch. 6). Sign in once with **Keep me signed in**
 | **Now and then** | |
 | Supplier bills, supplier payments, expenses | ch. 29 |
 | Export for Tally (a date range) | ch. 31 |
-| Credit notes | ch. 28 |
+| Use a customer's credit, or pay it back | ch. 20, 28 |
+| Credit notes, and *Which one do I use?* | ch. 28 |
 | GST registers and finance reports | ch. 33 |
 
 ---
@@ -155,7 +178,8 @@ Go live on the **1st of a month**, so the month's figures all come from one plac
 | | Customers, products, prices and materials imported (checklist B) | Owner + our team |
 | | Training for each role (section 2); the sales team tries the app on real enquiries | Our team |
 | **Last day of the old month** | Count the stock; import the opening stock | Owner |
-| | Enter the open orders and opening outstanding from the sheets | Owner + Accounts + our team |
+| | Enter the open orders from the sheet (each from a quotation) | Owner + Accounts + our team |
+| | **Old customer dues stay in Tally** until they are paid (recommended; the accountant confirms). Do not type them into the app | Accounts + accountant |
 | | Note the last numbers used in the sheets; set the next numbers in Settings → Numbering | Owner |
 | | Take a backup | Our team |
 | **Day 1** | Everyone works only in the app | Everyone |
@@ -176,6 +200,6 @@ The app is working when (project brief §9):
 | ☐ A quotation is made and sent in under 10 minutes |
 | ☐ The Owner sees every open order's stage and the late jobs without calling anyone |
 | ☐ Stock matches a physical count |
-| ☐ Outstanding payments are visible per customer, with ageing |
+| ☐ Outstanding payments are visible per customer, with ageing (dues from before the first day are still in Tally) |
 
 When all five are ticked, the old sheets are retired for good.

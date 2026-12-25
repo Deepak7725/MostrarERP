@@ -33,7 +33,7 @@ namespace Mostrar.Infrastructure.Sales;
 /// Sales orders (task 2.2, spec §6). Rules decided 28 Nov 2026: see <see cref="SalesOrder"/>. An order is made from an
 /// quotation in one transaction (number, copied lines, quotation → Converted; since task G.3 also its sent and approved steps).
 /// </summary>
-internal sealed class SalesOrderService(
+internal sealed partial class SalesOrderService(
     AppDbContext db,
     QuotationService quotations,
     ICurrentPermissions permissions,
@@ -81,7 +81,7 @@ internal sealed class SalesOrderService(
     {
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
         var today = Today();
-        var page = await Rows(me, request, filter).ToPagedResultAsync(request, cancellationToken).ConfigureAwait(false);
+        var page = await (await RowsAsync(me, request, filter, cancellationToken).ConfigureAwait(false)).ToPagedResultAsync(request, cancellationToken).ConfigureAwait(false);
         return new PagedResult<SalesOrderListItemDto>([.. page.Items.Select(r => r.ToDto(today))], page.Total, page.Page, page.PageSize);
     }
 
@@ -91,11 +91,36 @@ internal sealed class SalesOrderService(
         var names = await StatusNamesAsync(cancellationToken).ConfigureAwait(false);
         var picked = ExportRules.Pick(SalesOrderExport.Columns(key => names.GetValueOrDefault(key, key)), columns);
         var today = Today();
-        var rows = await Rows(me, request, filter).ToExportRowsAsync(cancellationToken).ConfigureAwait(false);
+        var rows = await (await RowsAsync(me, request, filter, cancellationToken).ConfigureAwait(false)).ToExportRowsAsync(cancellationToken).ConfigureAwait(false);
         return exporter.Build("Orders", picked, [.. rows.Select(r => r.ToDto(today))]);
     }
 
-    private IQueryable<Row> Rows(EffectivePermissions me, PageRequest request, SalesOrderListFilter filter)
+    public async Task<(int Count, decimal Due)> WaitingAdvanceAsync(CancellationToken cancellationToken)
+    {
+        var due = await AdvanceDueAsync(await permissions.GetAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        return (due.Count, due.Values.Sum());
+    }
+
+    /// <summary>Confirmed orders still waiting for (part of) their advance, by the rule that stops production (JobCardService), with what is still due.</summary>
+    private async Task<Dictionary<long, decimal>> AdvanceDueAsync(EffectivePermissions me, CancellationToken cancellationToken)
+    {
+        var confirmed = Visible(me).AsNoTracking().Where(o => o.Status == SalesOrderStatus.Confirmed && o.AdvanceRequired > 0m);
+        var required = await confirmed.Select(o => new { o.Id, o.AdvanceRequired }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var received = await OrderMoney.ReceivedAsync(db, confirmed.Select(o => o.Id), cancellationToken).ConfigureAwait(false);
+        return required.Select(o => (o.Id, Due: o.AdvanceRequired - received.GetValueOrDefault(o.Id))).Where(o => o.Due > 0m).ToDictionary(o => o.Id, o => o.Due);
+    }
+
+    /// <summary>In production with part of it sent, and not all of that billed.</summary>
+    private async Task<List<long>> PartSentToBillAsync(EffectivePermissions me, CancellationToken cancellationToken)
+    {
+        var partSent = Visible(me).Where(o => o.Status == SalesOrderStatus.InProduction
+            && db.JobCards.Any(j => j.SalesOrderId == o.Id && j.Status == JobCardStatus.Done)).Select(o => o.Id);
+        var lines = (await OrderGoods.SentAsync(db, partSent, cancellationToken).ConfigureAwait(false)).Where(l => !l.IsCharge).ToList();
+        var billed = await InvoiceBalances.BilledAsync(db, [.. lines.Select(l => l.LineId)], null, cancellationToken).ConfigureAwait(false);
+        return [.. lines.Where(l => (l.Sent ?? l.Ordered) > billed.GetValueOrDefault(l.LineId)).Select(l => l.OrderId).Distinct()];
+    }
+
+    private async Task<IQueryable<Row>> RowsAsync(EffectivePermissions me, PageRequest request, SalesOrderListFilter filter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(filter);
@@ -103,14 +128,18 @@ internal sealed class SalesOrderService(
         var customers = db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
         var quotations = db.Quotations.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
 
+        var billed = InvoiceBalances.Rows(db);
         if (string.Equals(filter.Status, SalesOrderListFilters.ToBill, StringComparison.OrdinalIgnoreCase))
         {
             // Same rule as "Make invoice" (InvoiceBalances.BilledAsync): a line still has quantity not on a raised invoice.
-            query = query.Where(o => (o.Status == SalesOrderStatus.Ready || o.Status == SalesOrderStatus.Dispatched || o.Status == SalesOrderStatus.Installed)
-                && db.SalesOrderLines.Any(l => l.SalesOrderId == o.Id && l.Quantity > (db.InvoiceLines
-                    .Where(b => b.SalesOrderLineId == l.Id && db.Invoices.Any(i => i.Id == b.InvoiceId
-                        && (i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid || i.Status == InvoiceStatus.Paid)))
-                    .Sum(b => (decimal?)b.Quantity) ?? 0m)));
+            var partSent = await PartSentToBillAsync(me, cancellationToken).ConfigureAwait(false);
+            query = query.Where(o => partSent.Contains(o.Id) || (o.Status == SalesOrderStatus.Ready || o.Status == SalesOrderStatus.Dispatched || o.Status == SalesOrderStatus.Installed)
+                && db.SalesOrderLines.Any(l => l.SalesOrderId == o.Id && l.Quantity > (billed.Where(b => b.OrderLineId == l.Id).Sum(b => (decimal?)b.Quantity) ?? 0m)));
+        }
+        else if (string.Equals(filter.Status, SalesOrderListFilters.WaitingAdvance, StringComparison.OrdinalIgnoreCase))
+        {
+            var waiting = (await AdvanceDueAsync(me, cancellationToken).ConfigureAwait(false)).Keys.ToList();
+            query = query.Where(o => waiting.Contains(o.Id));
         }
         else if (!string.IsNullOrWhiteSpace(filter.Status) && !string.Equals(filter.Status, SalesOrderListFilters.All, StringComparison.OrdinalIgnoreCase))
         {
@@ -302,7 +331,7 @@ internal sealed class SalesOrderService(
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (sent is not null)
         {
-            throw new BusinessRuleException($"Goods of this order were already dispatched (challan {sent}), so it cannot be cancelled.");
+            throw new BusinessRuleException($"Goods of this order were already dispatched (challan {sent}), so it cannot be cancelled. If the customer drops the rest, the Owner can close it with what was sent.");
         }
 
         if (await db.Invoices.AnyAsync(i => i.SalesOrderId == id && (i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid || i.Status == InvoiceStatus.Paid), cancellationToken).ConfigureAwait(false))
@@ -313,6 +342,17 @@ internal sealed class SalesOrderService(
         // Task 2.1: money received on the order must be settled as a refund or as customer credit (a note until Billing).
         var receipts = await db.Receipts.Where(r => r.SalesOrderId == id && r.Status == ReceiptStatus.Received).ToListAsync(cancellationToken).ConfigureAwait(false);
         var detail = reason;
+
+        // Money of a receipt that is customer credit in part already is all customer credit now: "to be refunded" is for whole receipts only.
+        var spare = receipts.Where(r => r.Released > 0m).ToList();
+        foreach (var receipt in spare.Where(r => r.Released < r.Amount))
+        {
+            var rest = receipt.Amount - receipt.Released;
+            DomainRules.Apply(() => receipt.Release(rest));
+            detail += $"; ₹{CustomerCredit.Money(rest)} of receipt {receipt.Number} is customer credit";
+        }
+
+        receipts = [.. receipts.Except(spare)];
         if (receipts.Count > 0)
         {
             var total = receipts.Sum(r => r.Amount);
@@ -325,6 +365,13 @@ internal sealed class SalesOrderService(
             }
 
             detail += $"; ₹{total.ToString("N2", CultureInfo.InvariantCulture)} received: {(outcome == ReceiptOutcome.Refund ? "to be refunded" : "kept as customer credit")}";
+        }
+
+        // Task H.3: credit set on the order goes back to the customer; no invoice holds any of it (checked above).
+        var credit = await OrderCredits.GiveBackAsync(db, id, null, ownReceiptsToo: false, cancellationToken).ConfigureAwait(false);
+        if (credit > 0)
+        {
+            detail += $"; ₹{CustomerCredit.Money(credit)} of customer credit is free again";
         }
 
         var cancelled = await ChangeAsync(id, request, order => order.Cancel(reason), detail, cancellationToken).ConfigureAwait(false);
@@ -346,12 +393,6 @@ internal sealed class SalesOrderService(
         await OrderProgress.FollowAsync(db, activity, order.Id, "order resumed", cancellationToken).ConfigureAwait(false); // its jobs may have changed while on hold
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task<bool> LeftToBillAsync(List<SalesOrderLine> lines, CancellationToken cancellationToken)
-    {
-        var billed = await InvoiceBalances.BilledAsync(db, [.. lines.Select(l => l.Id)], null, cancellationToken).ConfigureAwait(false);
-        return lines.Any(l => l.Quantity > billed.GetValueOrDefault(l.Id));
     }
 
     private async Task<SalesOrder> FindAsync(EffectivePermissions me, long id, int? version, CancellationToken cancellationToken)
@@ -402,7 +443,7 @@ internal sealed class SalesOrderService(
         {
             var v = l.ProductVariantId is { } id ? variants.GetValueOrDefault(id) : null;
             var gst = l.Cgst + l.Sgst + l.Igst;
-            return new SalesOrderLineDto(l.IsCharge, v?.Code, v?.Label, l.Description, Item(l.FinishId), Item(l.ColourId), Item(l.UnitId), l.HsnCode,
+            return new SalesOrderLineDto(l.Id, l.IsCharge, v?.Code, v?.Label, l.Description, Item(l.FinishId), Item(l.ColourId), Item(l.UnitId), l.HsnCode,
                 l.Quantity, l.Rate, l.DiscountPercent, l.GstPercent, l.Taxable, gst, l.Taxable + gst, v?.LengthMm ?? l.LengthMm, v?.WidthMm ?? l.WidthMm, v?.HeightMm ?? l.HeightMm);
         }).ToList();
 
@@ -433,6 +474,10 @@ internal sealed class SalesOrderService(
 
         var canAct = me.Can(Permissions.Orders, PermissionActions.Edit);
         var progress = await ProgressAsync(o, stored, cancellationToken).ConfigureAwait(false);
+        var leftToReceive = await OrderMoney.LeftToReceiveAsync(db, o, cancellationToken).ConfigureAwait(false);
+        var credits = await OrderCredits.ListAsync(db, o.Id, cancellationToken).ConfigureAwait(false);
+        var seesMoney = me.Can(Permissions.Receipts, PermissionActions.View);
+        var available = seesMoney ? await CustomerCredit.TotalAsync(db, o.CustomerId, cancellationToken).ConfigureAwait(false) : 0m;
         var jobIds = await db.JobCards.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(j => j.SalesOrderId == o.Id)
             .Select(j => j.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var materialCost = (await Inventory.StockCost.PerMaterialAsync(db, jobIds, cancellationToken).ConfigureAwait(false)).Values
@@ -479,15 +524,25 @@ internal sealed class SalesOrderService(
             materialCost,
             CanInvoice: me.Can(Permissions.Invoices, PermissionActions.Create) && o.Status is not (SalesOrderStatus.Cancelled or SalesOrderStatus.OnHold)
                 && progress.LeftToBill,
-            LeftToReceive: await OrderMoney.LeftToReceiveAsync(db, o, cancellationToken).ConfigureAwait(false),
+            LeftToReceive: leftToReceive,
+            // The receipts CancelAsync settles: whole ones, not those that became customer credit.
+            OwnReceived: await db.Receipts.Where(r => r.SalesOrderId == o.Id && r.Status == ReceiptStatus.Received && r.Released == 0m)
+                .SumAsync(r => (decimal?)r.Amount, cancellationToken).ConfigureAwait(false) ?? 0m,
             ShopDesign: shopDesign,
             CanEditAll: canAct && o.IsOpen,
-            Progress: progress);
+            Progress: progress,
+            Credits: seesMoney ? [.. credits.Select(c => new SalesOrderCreditDto(c.ReceiptId is null ? "CreditNote" : "Receipt", c.ReceiptId ?? c.CreditNoteId!.Value,
+                c.Number, c.Date, c.Amount, c.Amount - c.Unused))] : [],
+            CreditAvailable: available,
+            CanUseCredit: CanTakeMoney(o) && available > 0 && leftToReceive > 0 && me.Can(Permissions.Receipts, PermissionActions.Create),
+            CanTakeOffCredit: credits.Any(c => c.Unused > 0) && me.Can(Permissions.Receipts, PermissionActions.Create),
+            CanCloseShort: canAct && me.IsFullAccess && o.CanCloseShort && await PartSentAsync(o, stored, cancellationToken).ConfigureAwait(false),
+            ShortCloseReason: o.ShortCloseReason);
     }
 
     private async Task<SalesOrderProgressDto> ProgressAsync(SalesOrder o, List<SalesOrderLine> lines, CancellationToken cancellationToken)
     {
-        var jobs = await db.JobCards.AsNoTracking().Where(j => j.SalesOrderId == o.Id).Select(j => new { j.Id, j.Status }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var jobs = await db.JobCards.AsNoTracking().Where(j => j.SalesOrderId == o.Id && j.Status != JobCardStatus.Cancelled).Select(j => new { j.Id, j.Status }).ToListAsync(cancellationToken).ConfigureAwait(false);
         var left = jobs.Where(j => j.Status is not (JobCardStatus.Packed or JobCardStatus.Done)).ToList();
         var challanId = await db.DeliveryChallans.Where(c => c.SalesOrderId == o.Id && c.Status == ChallanStatus.Ready).OrderBy(c => c.Id)
             .Select(c => (long?)c.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
@@ -497,7 +552,7 @@ internal sealed class SalesOrderService(
             .Where(r => r.SalesOrderId == o.Id && r.Status == ReceiptStatus.Received && r.OrderCancelOutcome == ReceiptOutcome.Refund && r.RefundedOn == null)
             .SumAsync(r => r.Amount, cancellationToken).ConfigureAwait(false);
         return new SalesOrderProgressDto(jobs.Count, left.Count, left.Count == 1 ? left[0].Id : null, challanId, visit?.Id, visit?.Status == InstallationStatus.Done,
-            await LeftToBillAsync(lines, cancellationToken).ConfigureAwait(false), refundDue);
+            await InvoiceBalances.LeftToBillAsync(db, lines, cancellationToken).ConfigureAwait(false), refundDue);
     }
 }
 

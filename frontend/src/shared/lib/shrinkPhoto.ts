@@ -1,12 +1,18 @@
-import { fitWithin } from './productSchema'
+/** The size after shrinking a photo so no side is over `max` pixels (never enlarges). */
+export function fitWithin(width: number, height: number, max: number): { width: number; height: number } {
+  const scale = Math.min(1, max / Math.max(width, height))
+  return { width: Math.round(width * scale), height: Math.round(height * scale) }
+}
 
 /**
- * Shrinks a photo whose longest side is over `maxSide` (1600 px for products) to a JPEG (quality 85, white background). Smaller photos and anything the browser
- * cannot draw are sent as they are. shortcut: done in the browser, no server thumbnails.
+ * Shrinks a photo whose longest side is over `maxSide` to a JPEG (quality 85, white background, turned the way it was taken).
+ * Smaller photos, PDFs and anything the browser cannot draw are sent as they are; the file never gets bigger.
+ * shortcut: done in the browser, no server thumbnails.
  */
-export async function shrink(file: File, maxSide = 1600): Promise<File> {
+export async function shrink(file: File, maxSide: number): Promise<File> {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file
   try {
-    const bitmap = await createImageBitmap(file)
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
     const { width, height } = fitWithin(bitmap.width, bitmap.height, maxSide)
     if (width === bitmap.width) {
       bitmap.close()

@@ -129,12 +129,6 @@ export const percentSchema = z
   .refine((v) => Number(v) !== 0, 'Enter a percentage other than 0.')
   .refine((v) => Number(v) >= -90 && Number(v) <= 100, 'Enter a percentage from -90 to +100.')
 
-/** The size after shrinking a photo so no side is over `max` pixels (never enlarges). */
-export function fitWithin(width: number, height: number, max: number): { width: number; height: number } {
-  const scale = Math.min(1, max / Math.max(width, height))
-  return { width: Math.round(width * scale), height: Math.round(height * scale) }
-}
-
 /** "₹1,000.00", "₹1,000.00 – ₹1,200.00" or nothing when no size is on. */
 export function priceRange(from: number | null, to: number | null): string {
   if (from === null || to === null) return '—'

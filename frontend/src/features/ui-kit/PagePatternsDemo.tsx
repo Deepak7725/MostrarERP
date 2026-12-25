@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { FileText, Pencil, Send } from 'lucide-react'
 import {
   ActivityTimeline, AttachmentList, Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Field, Input, KeyValueList,
-  LeaveGuard, MoneyInput, PageHeader, SaveBar, Select, StatusSteps, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast,
+  LeaveGuard, MoneyInput, NextStep, RecordHeader, SaveBar, Select, StatusSteps, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast,
   type ActivityItem, type AttachmentItem,
 } from '../../shared/ui'
 import { formatINR } from '../../shared/lib/format'
@@ -47,22 +47,19 @@ function DetailDemo() {
   return (
     <div className={styles.demoFrame}>
       <Breadcrumbs items={[{ label: 'Sales', to: '/ui' }, { label: 'Quotations', to: '/ui' }, { label: 'QT/0012' }]} />
-      <PageHeader
-        title={
-          <span className={styles.titleRow}>
-            <span className={styles.docNo}>QT/0012</span>
-            <Badge variant="accent">Sent</Badge>
-          </span>
-        }
-        description="Lakshmi Jewellers, Thrissur"
+      <RecordHeader
+        title="Lakshmi Jewellers"
+        number="QT/0012"
+        badge={<Badge variant="accent">Sent</Badge>}
+        facts={[{ label: 'Total', value: formatINR(184_500) }, { label: 'Valid till', value: '02-Dec-2026' }, { label: 'Salesperson', value: 'Priya R' }]}
         actions={
           <>
             <Button variant="secondary" icon={<Pencil />}>Edit</Button>
             <Button variant="secondary" icon={<FileText />}>PDF</Button>
-            <Button variant="primary" icon={<Send />}>Send on WhatsApp</Button>
           </>
         }
       />
+      <NextStep state={{ kind: 'next', text: 'send it to the customer' }} action={<Button variant="primary" icon={<Send />}>Send on WhatsApp</Button>} />
       <StatusSteps steps={['Quotation', 'Order', 'Production', 'Dispatch', 'Invoice', 'Paid']} current={0} />
       <DetailLayout
         main={
@@ -115,11 +112,7 @@ function DetailDemo() {
               <KeyValueList
                 rows={[
                   { label: 'Customer', value: 'Lakshmi Jewellers' },
-                  { label: 'Quotation no.', value: 'QT/0012', mono: true },
                   { label: 'Date', value: '17-Nov-2026' },
-                  { label: 'Valid till', value: '02-Dec-2026' },
-                  { label: 'Salesperson', value: 'Priya R' },
-                  { label: 'Total', value: formatINR(184_500) },
                 ]}
               />
             </CardBody>

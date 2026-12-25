@@ -39,6 +39,7 @@ internal sealed class JobCardComponentConfiguration : IEntityTypeConfiguration<J
         builder.Property(x => x.Notes).HasMaxLength(JobCardComponent.NotesMaxLength);
 
         builder.HasOne<JobCard>().WithMany().HasForeignKey(x => x.JobCardId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SalesOrderLine>().WithMany().HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.JobCardId);
     }
 }

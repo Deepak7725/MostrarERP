@@ -3,14 +3,14 @@ import { advanceDue, orderNext, type OrderStep } from './orderActions'
 import type { Order, OrderProgress, OrderStatus } from './ordersApi'
 
 type Facts = Parameters<typeof orderNext>[0]
-const ALL: OrderStep[] = ['resume', 'receive', 'start', 'jobCard', 'job', 'openChallan', 'challan', 'invoice', 'fit', 'planVisit', 'openVisit', 'refund']
+const ALL: OrderStep[] = ['resume', 'useCredit', 'receive', 'start', 'jobCard', 'job', 'openChallan', 'challan', 'invoice', 'fit', 'planVisit', 'openVisit', 'refund']
 const rights = (...steps: OrderStep[]) => Object.fromEntries(ALL.map((s) => [s, steps.includes(s)])) as Record<OrderStep, boolean>
-const doers: Record<Exclude<OrderStep, 'start' | 'fit'>, string> = {
+const doers: Record<Exclude<OrderStep, 'start' | 'fit' | 'useCredit'>, string> = {
   resume: 'Salesperson', receive: 'Accounts', jobCard: 'the Owner', job: 'the Owner', openChallan: 'the Owner', challan: 'the Owner',
   invoice: 'Accounts', planVisit: 'the Owner', openVisit: 'the Owner', refund: 'Accounts',
 }
 const owner = rights(...ALL)
-const accounts = rights('receive', 'invoice', 'refund')
+const accounts = rights('useCredit', 'receive', 'invoice', 'refund')
 const sales = rights('resume')
 
 const due = { advanceRequired: 500, advanceReceived: 0, leftToReceive: 1000 }
@@ -18,10 +18,10 @@ const paid = { advanceRequired: 500, advanceReceived: 500, leftToReceive: 500 }
 const settled = { advanceRequired: 500, advanceReceived: 1000, leftToReceive: 0 }
 const progress: OrderProgress = { jobs: 1, jobsLeft: 1, jobId: 4, challanId: null, installationId: null, installationDone: false, leftToBill: true, refundDue: 0 }
 const order = (status: OrderStatus, more: Partial<Order> = {}, p: Partial<OrderProgress> = {}): Facts =>
-  ({ status, installationRequired: false, ...paid, ...more, progress: { ...progress, ...p } })
+  ({ status, installationRequired: false, creditAvailable: 0, ...paid, ...more, progress: { ...progress, ...p } })
 /** "main button | the line", as each person sees it. */
 const sees = (o: Facts, can: Record<OrderStep, boolean>) => {
-  const { state, main } = orderNext(o, can, doers)
+  const { state, main } = orderNext(o, o.creditAvailable > 0 ? can : { ...can, useCredit: false }, doers)
   return `${main ?? '-'} | ${state.kind === 'waiting' ? `Waiting for ${state.who}` : state.kind}: ${state.text}`
 }
 
@@ -55,7 +55,7 @@ describe('what is next on an order', () => {
     ['on hold', order('OnHold', due),
       'resume | next: resume the order to carry on', '- | Waiting for Salesperson: resume the order to carry on', 'resume | next: resume the order to carry on'],
     ['cancelled', order('Cancelled'),
-      '- | done: This order was cancelled.', '- | done: This order was cancelled.', '- | done: This order was cancelled.'],
+      '- | stopped: This order was cancelled.', '- | stopped: This order was cancelled.', '- | stopped: This order was cancelled.'],
     ['cancelled, money to give back', order('Cancelled', {}, { refundDue: 500 }),
       'refund | next: give back ₹500.00 to the customer and mark it refunded', 'refund | next: give back ₹500.00 to the customer and mark it refunded', '- | Waiting for Accounts: give back ₹500.00 to the customer and mark it refunded'],
     ['an invoice with a balance of its own', order('Dispatched', settled, { ...sent, leftToBill: false }),
@@ -69,7 +69,7 @@ describe('what is next on an order', () => {
     expect(sees(none, rights('jobCard'))).toBe('jobCard | next: make the job card for the workshop')
     expect(sees(order('Confirmed'), rights('job'))).toBe('job | next: start the work')
     expect(sees(order('Confirmed', {}, { jobs: 3, jobsLeft: 3, jobId: null }), owner)).toBe('job | next: start the work')
-    expect(orderNext(none, { ...owner, resume: false, refund: false }, doers).others).toEqual(['receive', 'jobCard', 'invoice'])
+    expect(orderNext(none, { ...owner, resume: false, refund: false, useCredit: false }, doers).others).toEqual(['receive', 'jobCard', 'invoice'])
     // The advance is due and someone else receives it: wait, but parts may be prepared.
     const early = orderNext(order('Confirmed', due, { jobs: 0 }), rights('start', 'jobCard', 'job'), doers)
     expect(early).toMatchObject({ main: null, others: ['jobCard'], state: { kind: 'waiting', who: 'Accounts' } })
@@ -83,7 +83,7 @@ describe('what is next on an order', () => {
   })
 
   it('keeps the other steps beside it, always in the same order', () => {
-    const can = { ...owner, resume: false, refund: false }
+    const can = { ...owner, resume: false, refund: false, useCredit: false }
     expect(orderNext(order('Confirmed', due, { jobs: 0 }), can, doers).others).toEqual(['jobCard', 'invoice'])
     expect(orderNext(order('InProduction'), can, doers).others).toEqual(['receive', 'jobCard', 'invoice'])
     expect(orderNext(order('Ready', due, sent), { ...can, jobCard: false }, doers)).toMatchObject({ main: 'receive', others: ['challan', 'invoice'] })
@@ -93,6 +93,29 @@ describe('what is next on an order', () => {
     expect(orderNext(order('Dispatched', { installationRequired: true, ...settled }, billed), { ...can, receive: false, invoice: false, jobCard: false }, doers)).toMatchObject({ main: 'fit', others: ['planVisit'] })
     expect(orderNext(order('Dispatched', { installationRequired: true, ...settled }, { ...billed, installationId: 3 }), { ...can, receive: false, invoice: false, jobCard: false }, doers)).toMatchObject({ main: 'fit', others: ['openVisit'] })
     expect(sees(order('Dispatched', { installationRequired: true }, billed), rights('planVisit'))).toBe('planVisit | next: plan the installation')
+  })
+
+  describe('the customer has free credit (task H.3)', () => {
+    it('it goes in before anyone asks them for money, with the rupees', () => {
+      const advance = "use ₹500.00 of the customer's credit for the advance"
+      const early = order('Confirmed', { ...due, creditAvailable: 800 }, { jobs: 0 })
+      expect(sees(early, owner)).toBe(`useCredit | next: ${advance}`)
+      expect(sees(early, accounts)).toBe(`useCredit | next: ${advance}`)
+      expect(sees(early, sales)).toBe(`- | Waiting for Accounts: ${advance}`)
+      expect(orderNext(early, accounts, doers).others).toEqual(['receive', 'invoice'])
+      expect(sees(order('Confirmed', { ...due, creditAvailable: 200 }), owner)).toBe("useCredit | next: use ₹200.00 of the customer's credit for the advance; ₹300.00 is still to receive after that")
+    })
+
+    it('and for the balance, never above what is left', () => {
+      const billed = { ...sent, leftToBill: false }
+      expect(sees(order('Installed', { creditAvailable: 900 }, billed), accounts)).toBe("useCredit | next: use ₹500.00 of the customer's credit for the balance")
+      expect(sees(order('Dispatched', { creditAvailable: 900 }, sent), accounts)).toBe('invoice | next: make the invoice')
+    })
+
+    it('work goes on meanwhile, and a settled order asks nothing', () => {
+      expect(orderNext(order('InProduction', { creditAvailable: 900 }), { ...owner, resume: false, refund: false }, doers)).toMatchObject({ main: 'job', others: ['useCredit', 'receive', 'jobCard', 'invoice'] })
+      expect(sees(order('Closed', { ...settled, creditAvailable: 900 }), owner)).toMatch(/^- \| done/)
+    })
   })
 
   it('waits for nobody when no role may dispatch', () => {

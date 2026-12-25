@@ -1,4 +1,5 @@
 import { apiFetch, apiUrl, downloadFile } from '../api/http'
+import { shrink } from '../lib/shrinkPhoto'
 import type { ActivityItem, AttachmentItem, TypedActivityKind } from '../ui'
 
 /**
@@ -25,9 +26,16 @@ const base = (type: string, id: number) => `/api/records/${encodeURIComponent(ty
 export const getAttachments = (type: string, id: number, signal?: AbortSignal) =>
   apiFetch<AttachmentList>(`${base(type, id)}/attachments`, { signal })
 
-export function uploadAttachment(type: string, id: number, file: File) {
+/** The longest side of a photo as it is sent, in pixels (task H.6): phone photos of 3 to 8 MB become about 1 MB or less. */
+const PHOTO_MAX_SIDE = 2000
+
+/** Logos, drawings and design snapshots are PNGs: they keep their sharp lines and clear background unless the file is really big. */
+const PNG_KEEP_BYTES = 5 * 1024 * 1024
+
+export async function uploadAttachment(type: string, id: number, file: File) {
   const form = new FormData()
-  form.append('file', file)
+  const keep = file.type === 'image/png' && file.size <= PNG_KEEP_BYTES
+  form.append('file', keep ? file : await shrink(file, PHOTO_MAX_SIDE))
   return apiFetch<AttachmentItem>(`${base(type, id)}/attachments`, { body: form })
 }
 

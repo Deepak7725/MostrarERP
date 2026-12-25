@@ -1,4 +1,4 @@
-import type { NextStepState } from '../../shared/ui'
+import type { FinishedState, NextStepState } from '../../shared/ui'
 import { formatINR } from '../../shared/lib/format'
 import type { JobCard } from './jobCardsApi'
 
@@ -11,18 +11,19 @@ type Facts = Pick<JobCard, 'status' | 'orderStatus' | 'onHold' | 'canMove' | 'st
 const LIVE = ['Confirmed', 'InProduction', 'Ready', 'OnHold']
 
 /** The job itself has nothing left to do: its line is the order's (OrderNextStep) after this sentence. Null while there is work. */
-export function jobCardDone(j: Facts): string | null {
-  if (j.status === 'Done') return 'The job is sent.'
-  if (j.status === 'Packed') return 'The job is packed.'
-  return LIVE.includes(j.orderStatus) ? null : 'Work on this job has stopped.'
+export function jobCardDone(j: Facts): FinishedState | null {
+  if (j.status === 'Cancelled') return { kind: 'stopped', text: 'The job was cancelled: the customer did not take these goods.' }
+  if (j.status === 'Done') return { kind: 'done', text: 'The job is sent.' }
+  if (j.status === 'Packed') return { kind: 'done', text: 'The job is packed.' }
+  return LIVE.includes(j.orderStatus) ? null : { kind: 'stopped', text: 'There is no more work on this job.' }
 }
 
 /**
  * The job card's next-step line and its main button while there is work (task G.6). `advanceDue`: what still stops the start, 0 when
- * the person may not see the order (the server says it then).
+ * the person may not see the order (the server says it then). `credit`: the customer's free credit, which goes in first (task H.3).
  */
 export function jobCardNext(
-  j: Facts, may: { editOrder: boolean; receive: boolean }, who: { editOrder: string; receive: string; move: string }, advanceDue: number,
+  j: Facts, may: { editOrder: boolean; receive: boolean }, who: { editOrder: string; receive: string; move: string }, advanceDue: number, credit = 0,
 ): { state: NextStepState; main: JobCardStep | null } {
   const step = (can: boolean, doer: string, text: string, main: JobCardStep) =>
     can ? { state: { kind: 'next', text } as const, main } : { state: { kind: 'waiting', who: doer, text } as const, main: null }
@@ -32,7 +33,7 @@ export function jobCardNext(
   switch (j.status) {
     case 'Open':
       return advanceDue > 0
-        ? step(may.receive, who.receive, `receive the advance of ${formatINR(advanceDue)}; the work can start after that`, 'openOrder')
+        ? step(may.receive, who.receive, `${credit > 0 ? 'use the customer\'s credit for' : 'receive'} the advance of ${formatINR(advanceDue)}; the work can start after that`, 'openOrder')
         : step(j.canMove, who.move, 'start the work', 'move')
     case 'QC':
       return step(j.canMove, who.move, 'check the quality, then pass it or send it back', 'move')
@@ -41,7 +42,8 @@ export function jobCardNext(
     case 'InProduction':
     case 'OnHold':
     case 'Packed':
-    case 'Done': // the last three never get here: jobCardDone and onHold come first
+    case 'Done':
+    case 'Cancelled': // the last four never get here: jobCardDone and onHold come first
       return step(j.canMove, who.move, `finish ${stage}`, 'move')
   }
 }

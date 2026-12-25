@@ -6,7 +6,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Plus, Trash2 } from 'lucide-react'
 import {
-  Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
+  Breadcrumbs, Button, Card, CardBody, CardHeader, Field, Input, LeaveGuard, LineCell, LinesTable, MoneyInput, Notice, PageHeader, SaveBar, Select,
+  State, Textarea, useToast,
 } from '../../shared/ui'
 import { formatINR } from '../../shared/lib/format'
 import { useFormBase } from '../../shared/hooks/useFormBase'
@@ -18,7 +19,8 @@ import {
   BILL_OPTIONS_KEY, billKey, createBill, getBill, getBillFromReceipt, getBillOptions, refreshPayables, updateBill, type BillFromReceipt, type SupplierBill, type SupplierBillOptions,
 } from './payablesApi'
 import { billTotal, lineAmount, linesFromReceipt, newLine, supplierBillSchema, toInput, toValues, type BillLineValues, type SupplierBillValues } from './supplierBillSchema'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 
 /** New supplier bill (/supplier-bills/new, or ?grn=ID from a goods receipt) or edit one (/supplier-bills/:id/edit). */
 export function SupplierBillFormPage() {
@@ -26,15 +28,16 @@ export function SupplierBillFormPage() {
   const billId = id ? Number(id) : null
   const [search] = useSearchParams()
   const grnParam = search.get('grn') ?? ''
-  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: BILL_OPTIONS_KEY, queryFn: ({ signal }) => getBillOptions(signal) })
-  const { data: latest, isLoadingError: billFailed } = useQuery({ queryKey: billKey(billId ?? 0), queryFn: ({ signal }) => getBill(billId!, signal), enabled: billId !== null })
+  const { data: options, isLoadingError: optionsFailed, error: optionsError } = useQuery({ queryKey: BILL_OPTIONS_KEY, queryFn: ({ signal }) => getBillOptions(signal) })
+  const { data: latest, isLoadingError: billFailed, error: billError } = useQuery({ queryKey: billKey(billId ?? 0), queryFn: ({ signal }) => getBill(billId!, signal), enabled: billId !== null })
   const bill = useFormBase(latest, billId)
   const receipt = useQuery({
-    queryKey: ['supplier-bills', 'from-receipt', Number(grnParam)],
+    queryKey: ['bill-from-receipt', Number(grnParam)], // not under supplier-bills: once the bill is saved the receipt cannot be read here again
+    gcTime: 0,
     queryFn: ({ signal }) => getBillFromReceipt(Number(grnParam), signal),
     enabled: billId === null && grnParam !== '',
   })
-  if (optionsFailed || billFailed) return <State kind="error" title="Could not load this bill" description="It may not exist, or you may not have access to it." />
+  if (optionsFailed || billFailed) return <RecordError title="Could not load this bill" error={optionsError ?? billError} />
   if (receipt.isLoadingError) return <State title="This goods receipt cannot be billed" description="Only a posted goods receipt without a live bill can be billed." />
   if (!options || (billId !== null && !bill) || (grnParam !== '' && billId === null && !receipt.data)) return <PageSkeleton />
   if (bill && !bill.canEdit) return <State title="This bill cannot be changed" description="A bill with a payment on it, or a cancelled bill, is final. Cancel the payment first." />
@@ -161,24 +164,11 @@ function SupplierBillForm({ bill, options, start }: { bill: SupplierBill | null;
             <CardHeader title="Lines" />
             <CardBody>
               {typeof e.lines?.message === 'string' && <Notice tone="bad">{e.lines.message}</Notice>}
-              <div className={styles.tableWrap}>
-                <table className={styles.lines}>
-                  <thead>
-                    <tr>
-                      <th>Item</th>
-                      <th>Qty</th>
-                      <th>Rate</th>
-                      <th>GST</th>
-                      <th className={styles.num}>Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lines.fields.map((row, i) => (
-                      <LineRow key={row.id} form={form} index={i} rates={options.gstPercents} onRemove={lines.fields.length > 1 ? () => lines.remove(i) : null} />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <LinesTable caption="Bill lines" columns={['Item', 'Qty', 'Rate', 'GST', { header: 'Amount', num: true }]}>
+                {lines.fields.map((row, i) => (
+                  <LineRow key={row.id} form={form} index={i} rates={options.gstPercents} onRemove={lines.fields.length > 1 ? () => lines.remove(i) : null} />
+                ))}
+              </LinesTable>
               <div className={styles.addRow}>
                 <Button variant="secondary" icon={<Plus />} onClick={() => lines.append(newLine())}>Add line</Button>
               </div>
@@ -196,7 +186,8 @@ function SupplierBillForm({ bill, options, start }: { bill: SupplierBill | null;
           </Card>
         </div>
         <SaveBar
-          dirty={dirty || !bill}
+          dirty={dirty}
+          canSave={dirty || !bill}
           saving={form.formState.isSubmitting}
           saveLabel={bill ? 'Save' : 'Save bill'}
           summary={<>About <strong>{formatINR(billTotal(values.lines ?? []))}</strong></>}
@@ -215,12 +206,11 @@ function LineRow({ form, index: i, rates, onRemove }: {
 }) {
   const line = useWatch({ control: form.control, name: `lines.${i}` }) as BillLineValues
   const err = form.formState.errors.lines?.[i]
-  const label = (text: string) => <span className={styles.cellLabel} aria-hidden="true">{text}</span>
   const amount = lineAmount(line)
   const shown = rates.includes(Number(line.gstPercent)) || line.gstPercent === '' ? rates : [...rates, Number(line.gstPercent)].sort((a, b) => a - b)
   return (
     <tr>
-      <td className={styles.wide}>
+      <LineCell wide>
         <span className={styles.itemText}>
           <Field label={`Line ${i + 1} description`} hideLabel error={err?.description?.message}>
             <Input placeholder="What was bought" {...form.register(`lines.${i}.description`)} />
@@ -234,32 +224,28 @@ function LineRow({ form, index: i, rates, onRemove }: {
             </span>
           )}
         </span>
-      </td>
-      <td>
-        {label('Qty')}
+      </LineCell>
+      <LineCell label="Qty">
         <Field label={`Line ${i + 1} quantity`} hideLabel error={err?.quantity?.message}>
           <Input inputMode="decimal" className={styles.narrow} {...form.register(`lines.${i}.quantity`)} />
         </Field>
-      </td>
-      <td>
-        {label('Rate')}
+      </LineCell>
+      <LineCell label="Rate">
         <Field label={`Line ${i + 1} rate`} hideLabel error={err?.rate?.message}>
           <MoneyInput className={styles.mid} {...form.register(`lines.${i}.rate`)} />
         </Field>
-      </td>
-      <td>
-        {label('GST')}
+      </LineCell>
+      <LineCell label="GST">
         <Field label={`Line ${i + 1} GST rate`} hideLabel error={err?.gstPercent?.message}>
           <Select {...form.register(`lines.${i}.gstPercent`)}>
             <option value="">Choose…</option>
             {shown.map((r) => <option key={r} value={r}>{r}%</option>)}
           </Select>
         </Field>
-      </td>
-      <td className={styles.num}>
-        {label('Amount')}
+      </LineCell>
+      <LineCell num label="Amount">
         {amount === null ? '—' : formatINR(amount)}
-      </td>
+      </LineCell>
     </tr>
   )
 }

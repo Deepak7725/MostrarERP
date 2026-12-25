@@ -2,13 +2,13 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { Plus } from 'lucide-react'
 import {
-  Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, Input, PageHeader, Pagination, SearchInput, Select, State, Toolbar, type Column,
+  Button, Card, CardBody, ColumnChooser, DataTable, DateRange, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn, type Column,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
-import { formatDate, formatINR } from '../../shared/lib/format'
+import { formatDate } from '../../shared/lib/format'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { EXPENSE_OPTIONS_KEY, EXPENSES_KEY, exportExpenses, getExpenseOptions, getExpenses, type ExpenseListItem } from './payablesApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 
 const FILTERS = { headId: '', from: '', to: '' }
 
@@ -36,11 +36,11 @@ const columns: Column<ExpenseListItem>[] = [
       </span>
     ),
   },
-  { id: 'amount', header: 'Amount', sortKey: 'amount', align: 'end', cell: (x) => formatINR(x.amount) },
-  { id: 'gstAmount', header: 'GST included', align: 'end', cell: (x) => (x.gstAmount == null ? '—' : formatINR(x.gstAmount)) },
-  { id: 'mode', header: 'Mode', cell: (x) => x.mode ?? '—' },
-  { id: 'paidTo', header: 'Paid to', cell: (x) => x.paidTo ?? '—' },
-  { id: 'note', header: 'Note', cell: (x) => x.note ?? '—' },
+  { id: 'amount', header: 'Amount', phone: 'amount', sortKey: 'amount', money: (x) => x.amount },
+  { id: 'gstAmount', header: 'GST included', money: (x) => x.gstAmount },
+  { id: 'mode', header: 'Mode', phone: 'plain', cell: (x) => x.mode ?? '—' },
+  { id: 'paidTo', header: 'Paid to', phone: 'plain', cell: (x) => x.paidTo ?? '—' },
+  { id: 'note', header: 'Note', phone: 'plain', cell: (x) => x.note ?? '—' },
 ]
 
 /** Expenses (task 4.3, spec §10). */
@@ -51,7 +51,7 @@ export function ExpensesPage() {
   const canExport = usePermission(SCREENS.expenses, 'export')
   const list = useListState('billing.expenses', { filters: FILTERS, sort: '-expenseDate' })
   const { data: options } = useQuery({ queryKey: EXPENSE_OPTIONS_KEY, queryFn: ({ signal }) => getExpenseOptions(signal) })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const request = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...EXPENSES_KEY, 'list', request],
@@ -71,7 +71,8 @@ export function ExpensesPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
@@ -84,8 +85,7 @@ export function ExpensesPage() {
               <option value="">All heads</option>
               {options?.heads.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
             </Select>
-            <Input type="date" aria-label="From date" value={list.filters.from} onChange={(e) => list.setFilters({ from: e.target.value })} />
-            <Input type="date" aria-label="To date" value={list.filters.to} onChange={(e) => list.setFilters({ to: e.target.value })} />
+            <DateRange label="Expense date" from={list.filters.from} to={list.filters.to} onChange={list.setFilters} />
           </Toolbar>
           {isError ? (
             <State kind="error" title="Could not load the expenses" action={<Button onClick={() => void refetch()}>Try again</Button>} />

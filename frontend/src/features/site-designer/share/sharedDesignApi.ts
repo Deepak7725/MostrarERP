@@ -29,6 +29,8 @@ export interface SharedDesign extends ShopFloor {
   backdrops: SceneBackdrop[]
   props: DesignProp[]
   eyeHeightMm: number
+  /** The company's phone as typed in Settings (task H.10); null or missing = no Call and WhatsApp buttons. */
+  companyPhone?: string | null
 }
 
 const base = (token: string) => `/api/public/designs/${encodeURIComponent(token)}`
@@ -43,3 +45,6 @@ export const sharedFiles = (token: string): SceneFiles => ({
   backdrop: (b) => apiUrl(`${base(token)}/backdrops/${b.id}/image?v=${b.version}`),
   model: (p) => apiUrl(`${base(token)}/props/${p.id}/model?v=${p.version}`),
 })
+
+/** The customer's design sheet PDF: the same link as in the message, it opens and closes with this page. */
+export const sharedSheetUrl = (token: string) => apiUrl(`${base(token)}/sheet`)

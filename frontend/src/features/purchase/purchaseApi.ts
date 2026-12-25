@@ -1,5 +1,6 @@
 import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
+import { statusName } from '../../shared/lib/statusName'
 import type { Paged } from '../settings/settingsApi'
 
 // API types for Suppliers and Purchase orders (task 3.2). Same shapes as Application/Purchase/*Contracts.cs.
@@ -235,7 +236,7 @@ export const PO_STATUS_BADGE: Record<PurchaseOrderStatus, BadgeVariant> = {
 }
 
 /** The name Settings → Workflow gives a status (the key while the options load). */
-export const poStatusName = (options: PurchaseOrderOptions | undefined, key: string) => options?.statuses.find((s) => s.key === key)?.name ?? key
+export const poStatusName = (options: PurchaseOrderOptions | undefined, key: string) => statusName(options?.statuses, key)
 
 // ---- Goods receipts (task 3.3) ----
 

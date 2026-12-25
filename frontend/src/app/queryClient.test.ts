@@ -39,3 +39,26 @@ it('a save refused because the record changed: the lists and pages are read agai
   stop()
   vi.unstubAllGlobals()
 })
+
+it('asks once for names and choices two parts of a page need, but again for money and after a save (task H.6)', async () => {
+  const client = createQueryClient()
+  const mountTwice = async (queryKey: readonly unknown[]) => {
+    const read = vi.fn(async () => 'x')
+    const mount = () => new QueryObserver(client, { queryKey, queryFn: read }).subscribe(() => {})
+    const stops = [mount()]
+    await vi.waitFor(() => expect(client.getQueryData(queryKey)).toBe('x'))
+    stops.push(mount())
+    await vi.waitFor(() => expect(client.isFetching()).toBe(0))
+    return { read, stop: () => stops.forEach((s) => s()) }
+  }
+  const options = await mountTwice(['orders', 'options'])
+  expect(options.read).toHaveBeenCalledTimes(1)
+  await client.invalidateQueries({ queryKey: ['orders'] })
+  expect(options.read).toHaveBeenCalledTimes(2)
+  options.stop()
+  for (const key of [['orders', 'one', 1], ['quotations', 'options'], ['receipts', 'options'], ['products', 'options']]) {
+    const { read, stop } = await mountTwice(key)
+    expect(read, key.join()).toHaveBeenCalledTimes(2)
+    stop()
+  }
+})

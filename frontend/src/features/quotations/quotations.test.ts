@@ -53,7 +53,7 @@ describe('quotation editor rules', () => {
     expect(addDays('2026-11-25', 15)).toBe('2026-12-10')
     expect(addDays('2026-12-25', 15)).toBe('2027-01-09')
     expect(docNo({ number: 'QT/0001', versionNumber: 2 })).toBe('QT/0001 · v2')
-    expect(statusName(undefined, 'PendingApproval')).toBe('PendingApproval')
+    expect(statusName(undefined, 'PendingApproval')).toBe('Pending approval')
   })
 
   it('loads a saved quotation into the editor, finding a typed line HSN code by its code', () => {

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { Navigate, Outlet, useLocation } from 'react-router'
-import { getSetupState, SETUP_STATE_KEY } from './setupApi'
+import { setupStateQuery } from './setupApi'
 
 /**
  * Sends everyone to the setup wizard until first-time setup is done (brief §7.4 step 1),
@@ -8,14 +9,9 @@ import { getSetupState, SETUP_STATE_KEY } from './setupApi'
  */
 export function SetupGate() {
   const location = useLocation()
-  const { data: state } = useQuery({
-    queryKey: SETUP_STATE_KEY,
-    queryFn: ({ signal }) => getSetupState(signal),
-    staleTime: Infinity,
-    retry: false,
-  })
+  const { data: state } = useQuery(setupStateQuery)
 
-  if (state === undefined) return null // first check, usually a few milliseconds
+  if (state === undefined) return <PageSkeleton full />
 
   const onSetup = location.pathname === '/setup'
   if (state === 'required' && !onSetup) return <Navigate to="/setup" replace />

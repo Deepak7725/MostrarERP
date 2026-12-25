@@ -143,6 +143,57 @@ public class GoodsReceiptsTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.Forbidden, (await sales.GetAsync(Uri("/api/goods-receipts"))).StatusCode);
     }
 
+    /// <summary>
+    /// Task H.1: receipts of one order posted at the same moment take turns: two that fit are both posted, never more than ordered,
+    /// and none is posted on an order closed at that moment.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Receipts_posted_at_once_take_turns_and_never_pass_the_order(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        long board, nos, rate;
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            var gst = new TaxRate(company.CompanyId, 18m, 1, true);
+            db.TaxRates.Add(gst);
+            await db.SaveChangesAsync();
+            var items = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == company.CompanyId).ToListAsync();
+            board = items.Single(m => m.List == MasterList.MaterialCategory && m.Name == "Board").Id;
+            nos = items.Single(m => m.List == MasterList.Unit && m.Name == "Nos").Id;
+            rate = gst.Id;
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, company.Owner);
+        var mdf = await PostAsync<MaterialDto>(owner, "/api/materials", new SaveMaterialRequest("MDF-18", "MDF board 18 mm", board, nos, null, null, null, null, true, null, null, null, null));
+        var supplier = await PostAsync<SupplierDto>(owner, "/api/suppliers", new SaveSupplierRequest("Sri Board Traders", null, null, null, null, null, null, null, null, "33", 30, null, true, null));
+        var po = await PostAsync<PurchaseOrderDto>(owner, "/api/purchase-orders", new SavePurchaseOrderRequest(supplier.Id, null, null, null, [new(mdf.Id, 10m, 100m, rate)], null));
+        po = await ActAsync(owner, po.Id, "submit");
+        var line = (await owner.GetFromJsonAsync<GoodsReceiptOrderDto>(Uri($"/api/goods-receipts/order/{po.Id}")))!.Lines.Single().PurchaseOrderLineId;
+        Task<GoodsReceiptDto> DraftAsync(decimal quantity) => PostAsync<GoodsReceiptDto>(owner, "/api/goods-receipts",
+            new SaveGoodsReceiptRequest(null, supplier.Id, po.Id, null, null, null, [new(mdf.Id, line, quantity, quantity, 100m, null)], null));
+        Func<Task<HttpResponseMessage>> Post(GoodsReceiptDto g) => () => owner.PostAsJsonAsync(Uri($"/api/goods-receipts/{g.Id}/post"), new GoodsReceiptActionRequest(g.Version));
+        Task<HttpStatusCode[]> AtOnceAsync(params Func<Task<HttpResponseMessage>>[] saves) => databases.AtOnceAsync(provider,
+            db => db.Suppliers.IgnoreQueryFilters().Where(x => x.Id == supplier.Id).ExecuteUpdateAsync(x => x.SetProperty(r => r.Version, r => r.Version)), saves);
+        async Task<decimal> StockAsync() => (await owner.GetFromJsonAsync<MaterialDto>(Uri($"/api/materials/{mdf.Id}")))!.StockOnHand;
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK], await AtOnceAsync(Post(await DraftAsync(3m)), Post(await DraftAsync(2m))));
+        Assert.Equal(5m, await StockAsync());
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest], await AtOnceAsync(Post(await DraftAsync(3m)), Post(await DraftAsync(3m))));
+        Assert.Equal(8m, await StockAsync());
+
+        // Close and post at once: a receipt posted first is on the order; after Close nothing comes in.
+        var last = await DraftAsync(1m);
+        po = (await owner.GetFromJsonAsync<PurchaseOrderDto>(Uri($"/api/purchase-orders/{po.Id}")))!;
+        await AtOnceAsync(Post(last), () => owner.PostAsJsonAsync(Uri($"/api/purchase-orders/{po.Id}/close"), new PurchaseOrderActionRequest(null, po.Version)));
+        var closed = (await owner.GetFromJsonAsync<PurchaseOrderDto>(Uri($"/api/purchase-orders/{po.Id}")))!.Status;
+        var receipt = (await owner.GetFromJsonAsync<GoodsReceiptDto>(Uri($"/api/goods-receipts/{last.Id}")))!;
+        Assert.Equal("Closed", closed);
+        Assert.Equal(receipt.Status == "Posted" ? 9m : 8m, await StockAsync());
+    }
+
     private static async Task<PurchaseOrderDto> ActAsync(HttpClient client, long id, string action)
     {
         var current = (await client.GetFromJsonAsync<PurchaseOrderDto>(Uri($"/api/purchase-orders/{id}")))!;

@@ -58,6 +58,7 @@ internal sealed class SalesOrderConfiguration : IEntityTypeConfiguration<SalesOr
         builder.Property(x => x.SellerStateCode).HasMaxLength(2).IsRequired();
         builder.Property(x => x.Notes).HasMaxLength(SalesOrder.NotesMaxLength);
         builder.Property(x => x.CancelReason).HasMaxLength(SalesOrder.ReasonMaxLength);
+        builder.Property(x => x.ShortCloseReason).HasMaxLength(SalesOrder.ReasonMaxLength);
 
         builder.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<CustomerShowroom>().WithMany().HasForeignKey(x => x.ShowroomId).OnDelete(DeleteBehavior.Restrict);
@@ -170,8 +171,55 @@ internal sealed class InvoiceAdvanceConfiguration : IEntityTypeConfiguration<Inv
         builder.Property(x => x.Amount).HasPrecision(18, 2);
         builder.HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Receipt>().WithMany().HasForeignKey(x => x.ReceiptId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<OrderCredit>().WithMany().HasForeignKey(x => x.OrderCreditId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.InvoiceId);
         builder.HasIndex(x => x.ReceiptId);
+        builder.HasIndex(x => x.OrderCreditId);
+    }
+}
+
+// Customer credit on an order, and paid back (task H.3).
+internal sealed class OrderCreditConfiguration : IEntityTypeConfiguration<OrderCredit>
+{
+    public void Configure(EntityTypeBuilder<OrderCredit> builder)
+    {
+        builder.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Receipt>().WithMany().HasForeignKey(x => x.ReceiptId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CreditNote>().WithMany().HasForeignKey(x => x.CreditNoteId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.SalesOrderId);
+        builder.HasIndex(x => x.ReceiptId);
+        builder.HasIndex(x => x.CreditNoteId);
+    }
+}
+
+internal sealed class CreditRefundConfiguration : IEntityTypeConfiguration<CreditRefund>
+{
+    public void Configure(EntityTypeBuilder<CreditRefund> builder)
+    {
+        builder.Property(x => x.Reference).HasMaxLength(Receipt.ReferenceMaxLength);
+        builder.Property(x => x.CancelReason).HasMaxLength(Receipt.ReasonMaxLength);
+
+        builder.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MasterItem>().WithMany().HasForeignKey(x => x.PaymentModeId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<BankAccount>().WithMany().HasForeignKey(x => x.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(x => x.AssignedToId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => x.CustomerId);
+        builder.HasIndex(x => x.RefundDate);
+    }
+}
+
+internal sealed class CreditRefundPartConfiguration : IEntityTypeConfiguration<CreditRefundPart>
+{
+    public void Configure(EntityTypeBuilder<CreditRefundPart> builder)
+    {
+        builder.HasOne<CreditRefund>().WithMany().HasForeignKey(x => x.CreditRefundId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Receipt>().WithMany().HasForeignKey(x => x.ReceiptId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CreditNote>().WithMany().HasForeignKey(x => x.CreditNoteId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.CreditRefundId);
+        builder.HasIndex(x => x.ReceiptId);
+        builder.HasIndex(x => x.CreditNoteId);
     }
 }
 

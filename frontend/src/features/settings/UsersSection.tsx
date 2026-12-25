@@ -4,8 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { KeyRound, Pencil, Plus } from 'lucide-react'
 import {
-  Badge, Button, Card, CardBody, CardHeader, Checkbox, ColumnChooser, DataTable, Dialog, ExportButton, Field, Input, Notice, Pagination, PasswordInput,
-  SearchInput, Select, Spinner, State, Toolbar, useToast, type Column,
+  Badge, Button, Card, CardBody, CardHeader, Checkbox, ColumnChooser, DataTable, Dialog, ExportButton, Field, Input, MoreMenu, Notice, Pagination, PasswordInput,
+  SearchInput, Select, Spinner, State, Toolbar, useToast, filtersOn, type Column,
 } from '../../shared/ui'
 import { cx } from '../../shared/lib/cx'
 import { formatDate } from '../../shared/lib/format'
@@ -35,7 +35,7 @@ export function UsersSection() {
   const [editing, setEditing] = useState<number | 'new' | null>(null)
   const [resetting, setResetting] = useState<UserListItem | null>(null)
   const { roleId, branchId, includeInactive } = list.filters
-  const query = { sort: list.sort, search: list.search, roleId, branchId, includeInactive }
+  const query = { sort: list.sort, search: list.searchFor, roleId, branchId, includeInactive }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...USERS_KEY, params],
@@ -61,12 +61,21 @@ export function UsersSection() {
             u.fullName
           )}
           <span className={styles.meta}>{u.email}</span>
+          {u.mobile && <span className={styles.meta}>{u.mobile}</span>}
         </span>
       ),
     },
-    { id: 'mobile', header: 'Mobile', mono: true, sortKey: 'mobile', value: (u) => u.mobile ?? '' },
-    { id: 'roles', header: 'Roles', value: (u) => u.roles.join(', ') },
-    { id: 'branch', header: 'Branch', cell: (u) => <span className={styles.nowrap}>{u.defaultBranch ?? ''}</span> },
+    {
+      id: 'roles',
+      header: 'Role and branch',
+      phone: 'plain',
+      cell: (u) => (
+        <span className={styles.person}>
+          {u.roles.join(', ')}
+          {u.defaultBranch && <span className={styles.meta}>{u.defaultBranch}</span>}
+        </span>
+      ),
+    },
     {
       id: 'lastSignIn',
       header: 'Last sign-in',
@@ -92,18 +101,20 @@ export function UsersSection() {
             align: 'end' as const,
             hideable: false,
             cell: (u: UserListItem) => (
-              <span className={styles.rowEnd}>
-                <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => setEditing(u.id)}>Edit</Button>
-                {u.id !== session.id && (
-                  <Button size="sm" variant="ghost" icon={<KeyRound />} onClick={() => setResetting(u)}>Reset password</Button>
-                )}
-              </span>
+              <MoreMenu
+                row={u.fullName}
+                items={[
+                  { label: 'Edit', icon: <Pencil />, onSelect: () => setEditing(u.id) },
+                  u.id !== session.id && { label: 'Reset password', icon: <KeyRound />, onSelect: () => setResetting(u) },
+                ]}
+              />
             ),
           },
         ]
       : []),
   ]
-  const exportColumns = columns.filter((c) => !list.hidden.includes(c.id)).flatMap((c) => USER_EXPORT_KEYS[c.id] ?? [])
+  const hidden = list.hidden.filter((h) => columns.some((c) => c.id === h)) // Mobile and Branch were columns once
+  const exportColumns = columns.filter((c) => !hidden.includes(c.id)).flatMap((c) => USER_EXPORT_KEYS[c.id] ?? [])
 
   return (
     <Card>
@@ -114,10 +125,11 @@ export function UsersSection() {
       />
       <CardBody>
         <Toolbar
-          actions={
+          filtersOn={filtersOn(list.filters, USER_FILTERS)}
+          tools={
             <>
               {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
-              <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
+              <ColumnChooser columns={columns} hidden={hidden} onChange={list.setHidden} />
               {canExport && <ExportButton onExport={() => exportUsers(query, exportColumns)} />}
             </>
           }
@@ -131,10 +143,8 @@ export function UsersSection() {
             <option value="">All branches</option>
             {options?.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </Select>
-        </Toolbar>
-        <div className={styles.toolbarBelow}>
           <Checkbox label="Show switched-off users" checked={includeInactive} onChange={(e) => list.setFilters({ includeInactive: e.target.checked })} />
-        </div>
+        </Toolbar>
         {isError ? (
           <State kind="error" title="Could not load the users" action={<Button onClick={() => void refetch()}>Try again</Button>} />
         ) : (
@@ -142,7 +152,7 @@ export function UsersSection() {
             <DataTable
               caption="Users"
               columns={columns}
-              hiddenColumns={list.hidden}
+              hiddenColumns={hidden}
               sort={list.sort}
               onSortChange={list.setSort}
               data={data?.items ?? []}
@@ -166,10 +176,8 @@ const USER_FILTERS = { roleId: '', branchId: '', includeInactive: false }
 
 /** Screen column → the server's export column keys (Application/Settings UserExport). */
 const USER_EXPORT_KEYS: Record<string, string[]> = {
-  name: ['fullName', 'email'],
-  mobile: ['mobile'],
-  roles: ['roles'],
-  branch: ['defaultBranch'],
+  name: ['fullName', 'email', 'mobile'],
+  roles: ['roles', 'defaultBranch'],
   lastSignIn: ['lastSignInAtUtc'],
   status: ['status'],
 }

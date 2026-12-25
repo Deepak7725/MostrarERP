@@ -1,7 +1,12 @@
-/* The customer's 3D view (task D.9): a slim brand bar and the 3D card, no app menu. */
+/* The customer's 3D view (tasks D.9, H.10): a navy bar with the company, the shop's name, and the 3D view in all the room that is left. */
 
 .page {
+  --control-md: 44px; /* finger-sized with a mouse too: there are only a few buttons */
+  --control-sm: 44px;
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--bg);
   color: var(--ink);
 }
@@ -10,70 +15,216 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
+  gap: var(--space-4);
+  min-height: 72px;
+  padding: var(--space-3) var(--space-5);
+  background: var(--nav);
+  color: var(--nav-ink-strong);
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
+/* Logos are made for white paper: a light plate keeps a dark one readable on navy. */
 .logo {
-  height: 36px;
-  width: auto;
-  max-width: 120px;
+  height: 48px;
+  max-width: min(200px, 50vw);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--nav-ink-strong);
   object-fit: contain;
 }
 
 .company {
+  min-width: 0;
   font-family: var(--font-display);
-  font-size: var(--text-lg);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--text-xl);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.contact {
+  flex: none;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.page .reach {
+  border-color: var(--nav-ink-muted);
+  background: transparent;
+  color: var(--nav-ink-strong);
+}
+
+.page .reach:hover {
+  background: var(--nav-raised);
+}
+
+.reach svg,
+.sheet svg {
+  width: 18px;
+  height: 18px;
 }
 
 .main {
-  display: grid;
-  gap: var(--space-3);
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: var(--space-4);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 var(--space-5);
 }
 
-.card {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) 0;
+}
+
+.title {
+  min-width: 0;
 }
 
 .title h1 {
-  margin: 0;
-  font-family: var(--font-display);
   font-size: var(--text-xl);
-  font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
 .title p {
-  margin: var(--space-1) 0 0;
+  margin-top: 2px;
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
 
-.note {
-  margin: 0;
-  color: var(--ink-3);
+.views {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* The one gold button: navy on the light gold of the sidebar, the same in light and dark. */
+.page .gold {
+  border-color: var(--nav-highlight);
+  background: var(--nav-highlight);
+  color: var(--nav);
+  font-weight: 600;
+}
+
+.page .gold:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--nav-highlight) 85%, var(--nav-ink-strong));
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 320px;
+  border-radius: var(--radius-lg);
+  background: var(--sunken);
+  overflow: hidden;
+}
+
+/* A flex item has no height a child can take a share of: the scene fills it by position. */
+.page .stage > * {
+  position: absolute;
+  inset: 0;
+}
+
+.wait {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   text-align: center;
 }
 
-@media (max-width: 480px) {
+.waitTitle {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+}
+
+.closed {
+  flex: 1;
+  display: grid;
+  place-content: center;
+}
+
+.sheet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-5);
+  padding: var(--space-2) 0;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.foot p {
+  flex: 1 1 16rem;
+}
+
+/* Phones: the picture from edge to edge, the two buttons side by side, Call and WhatsApp as icons. */
+@media (max-width: 640px) {
+  .top {
+    min-height: 60px;
+    padding: var(--space-2) var(--space-4);
+  }
+
+  .logo {
+    height: 44px;
+  }
+
+  .company {
+    font-size: var(--text-lg);
+  }
+
+  .word {
+    display: none;
+  }
+
+  .page .reach {
+    width: 44px;
+    padding: 0;
+  }
+
   .main {
-    padding: var(--space-3);
+    padding: 0;
+  }
+
+  .bar {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .title,
+  .views {
+    flex: 1 1 100%;
+  }
+
+  .title h1 {
+    font-size: var(--text-lg);
+  }
+
+  .wide {
+    flex: 1;
+  }
+
+  .stage,
+  .page .stage > * {
+    border-radius: 0;
+  }
+
+  .foot {
+    padding: var(--space-2) var(--space-4);
   }
 }

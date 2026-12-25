@@ -2,13 +2,16 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { History } from 'lucide-react'
 import {
-  Badge, Button, Card, CardBody, CardHeader, ColumnChooser, DataTable, Dialog, ExportButton, Input, Pagination, SearchInput, Select, Skeleton, State,
-  Toolbar,
+  Badge, Button, Card, CardBody, CardHeader, ColumnChooser, DataTable, DateRange, Dialog, ExportButton, Input, Pagination, SearchInput, Select, Skeleton, State,
+  Toolbar, filtersOn,
   type BadgeVariant, type Column,
 } from '../../shared/ui'
+import { useSearchPause } from '../../shared/hooks/useSearchPause'
 import { formatDateTime } from '../../shared/lib/format'
 import { useListState } from '../../shared/hooks/useListState'
 import { AUDIT_KEY, EMPTY_AUDIT_FILTERS, exportAudit, getAudit, getAuditEntry, getAuditOptions, type AuditAction, type AuditApi, type AuditFilters, type AuditRow } from './systemApi'
+import { cx } from '../../shared/lib/cx'
+import shared from '../../shared/ui/page.module.css'
 import styles from './System.module.css'
 
 /** Action words and badge colours (design §5.4: a status is always a word). */
@@ -39,12 +42,13 @@ const EXPORT_KEYS: Record<string, string[]> = {
 export function AuditSection({ base = '/api/system/audit', canExport = true }: { base?: AuditApi; canExport?: boolean }) {
   const list = useListState<AuditFilters>(base === '/api/audit' ? 'settings.audit' : 'system.audit', { filters: EMPTY_AUDIT_FILTERS, sort: '-occurredAt' })
   const { filters, sort, page, pageSize } = list
+  const asked = { ...filters, search: useSearchPause(filters.search) }
   const [openId, setOpenId] = useState<number | null>(null)
 
   const options = useQuery({ queryKey: [...AUDIT_KEY, base, 'options'], queryFn: ({ signal }) => getAuditOptions(base, signal), staleTime: 60_000 })
   const { data, isPending, isLoadingError: isError, error, refetch } = useQuery({
-    queryKey: [...AUDIT_KEY, base, { page, pageSize, sort, filters }],
-    queryFn: ({ signal }) => getAudit(base, { page, pageSize, sort, filters }, signal),
+    queryKey: [...AUDIT_KEY, base, { page, pageSize, sort, filters: asked }],
+    queryFn: ({ signal }) => getAudit(base, { page, pageSize, sort, filters: asked }, signal),
     placeholderData: keepPreviousData,
   })
 
@@ -63,17 +67,17 @@ export function AuditSection({ base = '/api/system/audit', canExport = true }: {
       hideable: false,
       sortKey: 'occurredAt',
       cell: (r) => (
-        <button type="button" className={styles.linkButton} onClick={() => setOpenId(r.id)}>
+        <button type="button" className={cx(styles.linkButton, shared.nowrap)} onClick={() => setOpenId(r.id)}>
           {formatDateTime(r.occurredAtUtc)}
         </button>
       ),
     },
-    { id: 'who', header: 'Who', value: (r) => r.userName },
-    ...(manyCompanies ? [{ id: 'company', header: 'Company', value: (r: AuditRow) => r.companyName ?? '—' }] : []),
+    { id: 'who', header: 'Who', phone: 'plain', value: (r) => r.userName },
+    ...(manyCompanies ? [{ id: 'company', header: 'Company', phone: 'plain' as const, value: (r: AuditRow) => r.companyName ?? '—' }] : []),
     { id: 'module', header: 'Module', value: (r) => r.module },
-    { id: 'record', header: 'Record', sortKey: 'recordType', value: (r) => `${r.recordTypeName} #${r.recordId}` },
-    { id: 'action', header: 'Action', sortKey: 'action', cell: (r) => <Badge variant={ACTIONS[r.action].variant}>{ACTIONS[r.action].label}</Badge> },
-    { id: 'fields', header: 'Changed', cell: (r) => <span className={styles.fields}>{r.fields.length ? r.fields.join(', ') : '—'}</span> },
+    { id: 'record', header: 'Record', phone: 'plain', sortKey: 'recordType', value: (r) => `${r.recordTypeName} #${r.recordId}` },
+    { id: 'action', header: 'Action', phone: 'status', sortKey: 'action', cell: (r) => <Badge variant={ACTIONS[r.action].variant}>{ACTIONS[r.action].label}</Badge> },
+    { id: 'fields', header: 'Changed', phone: 'plain', cell: (r) => (r.fields.length ? <span className={styles.fields}>{r.fields.join(', ')}</span> : '—') },
   ]
   const exportColumns = columns.filter((c) => !list.hidden.includes(c.id)).flatMap((c) => EXPORT_KEYS[c.id] ?? [])
 
@@ -82,7 +86,8 @@ export function AuditSection({ base = '/api/system/audit', canExport = true }: {
       <CardHeader title="Audit log" description="Every add, edit and delete, with who did it and the old and new values. Kept forever." />
       <CardBody>
         <Toolbar
-          actions={
+          filtersOn={filtersOn(filters, EMPTY_AUDIT_FILTERS)}
+          tools={
             <>
               {filtered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
               <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
@@ -113,18 +118,8 @@ export function AuditSection({ base = '/api/system/audit', canExport = true }: {
             <option value="">All actions</option>
             {(Object.keys(ACTIONS) as AuditAction[]).map((a) => <option key={a} value={a}>{ACTIONS[a].label}</option>)}
           </Select>
-          <label className={styles.filter}>
-            <span className={styles.filterLabel}>Record no.</span>
-            <Input inputMode="numeric" value={filters.recordId} onChange={(e) => set({ recordId: e.target.value })} />
-          </label>
-          <label className={styles.filter}>
-            <span className={styles.filterLabel}>From</span>
-            <Input type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => set({ from: e.target.value })} />
-          </label>
-          <label className={styles.filter}>
-            <span className={styles.filterLabel}>To</span>
-            <Input type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => set({ to: e.target.value })} />
-          </label>
+          <Input className={styles.recordNo} inputMode="numeric" aria-label="Record no." placeholder="Record no." value={filters.recordId} onChange={(e) => set({ recordId: e.target.value })} />
+          <DateRange label="Changed on" from={filters.from} to={filters.to} onChange={set} />
         </Toolbar>
         {isError ? (
           <State kind="error" title="Could not load the audit log" description={error.message} action={<Button onClick={() => void refetch()}>Try again</Button>} />

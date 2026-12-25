@@ -1,6 +1,8 @@
 /* Present (task F.39): the shop over the whole screen, a thin line of words and buttons on top of it. */
 
 .present {
+  --control-md: 44px; /* shown to customers, often on a touch screen */
+  --control-sm: 44px;
   position: fixed;
   inset: 0;
   z-index: 120;

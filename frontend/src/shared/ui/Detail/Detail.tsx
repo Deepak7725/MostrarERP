@@ -1,7 +1,8 @@
-import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Check, ChevronRight } from 'lucide-react'
 import { cx } from '../../lib/cx'
+import { setPageTitle } from '../../lib/pageTitle'
 import styles from './Detail.module.css'
 
 export interface Crumb {
@@ -10,8 +11,10 @@ export interface Crumb {
   to?: string
 }
 
-/** Design §5.2: breadcrumbs above the page header of a detail page ("Sales › Quotations › QT/0012"). */
+/** Design §5.2: breadcrumbs above the page header of a detail page ("Sales › Quotations › QT/0012"). They also name the browser tab. */
 export function Breadcrumbs({ items }: { items: Crumb[] }) {
+  const title = items.map((c) => c.label).reverse().join(' · ')
+  useEffect(() => setPageTitle(title), [title])
   return (
     <nav aria-label="Breadcrumb" className={styles.crumbs}>
       <ol>

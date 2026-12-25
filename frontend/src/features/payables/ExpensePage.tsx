@@ -4,14 +4,15 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { Pencil, Trash2 } from 'lucide-react'
 import { SCREENS, usePermission } from '../auth/permissions'
 import {
-  Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, KeyValueList, NextStep, PageHeader, State, Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
+  Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, KeyValueList, NextStep, RecordHeader, Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
 import { deleteExpense, EXPENSES_KEY, expenseKey, getExpense } from './payablesApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 
 /** One expense (/expenses/:id): details, a photo of the bill under Files, and Activity. */
 export function ExpensePage() {
@@ -22,15 +23,12 @@ export function ExpensePage() {
   const canSee = usePermission(SCREENS.expenses, 'view')
   const canAdd = usePermission(SCREENS.expenses, 'create')
   const [deleting, setDeleting] = useState(false)
-  const { data: x, isLoadingError: isError } = useQuery({ queryKey: expenseKey(id), queryFn: ({ signal }) => getExpense(id, signal) })
+  const { data: x, isLoadingError: isError, error } = useQuery({ queryKey: expenseKey(id), queryFn: ({ signal }) => getExpense(id, signal) })
 
-  if (isError) return <State kind="error" title="Could not open this expense" description="It may have been deleted, or you may not have access to it." />
+  if (isError) return <RecordError title="Could not open this expense" error={error} />
   if (!x || !canSee) return <PageSkeleton />
 
   const rows: KeyValue[] = [
-    { label: 'Date', value: formatDate(x.expenseDate) },
-    { label: 'Head', value: x.head },
-    { label: 'Amount', value: <strong>{formatINR(x.amount)}</strong> },
     { label: 'GST included', value: x.gstAmount == null ? '—' : formatINR(x.gstAmount) },
     { label: 'Paid by', value: x.mode ?? '—' },
     { label: 'Paid to', value: x.paidTo ?? '—' },
@@ -39,10 +37,13 @@ export function ExpensePage() {
   return (
     <>
       <Breadcrumbs items={[{ label: 'Expenses', to: '/expenses' }, { label: x.head }]} />
-      <PageHeader
-        sticky
-        title={`${x.head} · ${formatINR(x.amount)}`}
-        description={formatDate(x.expenseDate)}
+      <RecordHeader
+        title={x.head}
+        facts={[
+          { label: 'Amount', value: formatINR(x.amount) },
+          { label: 'Date', value: formatDate(x.expenseDate) },
+          Boolean(x.paidTo) && { label: 'Paid to', value: x.paidTo },
+        ]}
         actions={
           <>
             {x.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/expenses/${x.id}/edit`)}>Edit</Button>}

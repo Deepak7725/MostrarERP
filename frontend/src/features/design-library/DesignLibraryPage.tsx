@@ -100,8 +100,8 @@ function ColoursTab({ library }: { library: DesignLibrary | undefined }) {
         </span>
       ),
     },
-    { id: 'material', header: 'Material', value: (c) => c.material },
-    { id: 'hex', header: 'Colour code', mono: true, value: (c) => c.hex },
+    { id: 'material', header: 'Material', phone: 'plain', value: (c) => c.material },
+    { id: 'hex', header: 'Colour code', phone: 'plain', mono: true, value: (c) => c.hex },
     { id: 'usedFor', header: 'Used for', value: (c) => c.usedFor.join(', ') },
     { id: 'status', header: 'Status', cell: (c) => <StatusBadge active={c.isActive} /> },
     {
@@ -119,7 +119,7 @@ function ColoursTab({ library }: { library: DesignLibrary | undefined }) {
       description="Every surface in a shop design picks from these swatches, so every colour can be made in the workshop. A colour used in a theme can be switched off but not deleted."
       action={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add colour</Button>}
       toolbar={
-        <Toolbar>
+        <Toolbar filtersOn={showOff ? 1 : 0}>
           <SearchInput label="Search colours" placeholder="Name, code or material" value={search} onChange={setSearch} />
           <Checkbox label="Show switched-off" checked={showOff} onChange={(ev) => setShowOff(ev.target.checked)} />
         </Toolbar>
@@ -260,6 +260,7 @@ function ThemesTab({ library }: { library: DesignLibrary | undefined }) {
     {
       id: 'swatches',
       header: 'Colours',
+      phone: 'plain',
       cell: (t) => (
         <span className={styles.swatchRow}>
           {THEME_SLOTS.filter(({ slot }) => t.picks[slot]).map(({ slot, label }) => {

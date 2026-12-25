@@ -40,6 +40,18 @@
   vertical-align: middle;
 }
 
+/* A small laptop: tighter sides, so the last columns of a wide list still fit. */
+@media (max-width: 1400px) {
+  .table :is(th, td) {
+    padding-inline: var(--space-3);
+  }
+}
+
+/* A dash is quieter than a value. */
+.table td[data-blank] {
+  color: var(--ink-3);
+}
+
 .table tbody tr {
   transition: background-color var(--motion-fast) var(--ease);
 }
@@ -60,6 +72,10 @@
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   text-transform: uppercase;
+}
+
+.money {
+  white-space: nowrap;
 }
 
 .sortButton {
@@ -101,11 +117,10 @@
   padding: 0;
 }
 
-/* Phones: each row becomes a card with "Label …… value" lines. */
+/* Phones: flat rows divided by lines, two or three lines each. Every column has a place (phoneRole.ts). */
 @media (max-width: 640px) {
   .wrap {
     position: relative; /* the hidden header row stays inside, so the page never scrolls sideways */
-    padding: 0 var(--space-3);
   }
 
   .table thead {
@@ -117,70 +132,162 @@
   }
 
   .table,
-  .table tbody,
-  .table tr,
-  .table td {
+  .table tbody {
     display: block;
     width: 100%;
   }
 
   .table tbody tr {
-    margin-bottom: var(--space-3);
-    padding: var(--space-2) var(--space-4);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    background: var(--surface);
+    position: relative; /* the title's link covers the row */
+    isolation: isolate;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-3);
+    row-gap: 2px;
+    min-height: 44px;
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--line);
+  }
+
+  /* No toolbar above: the card's own line is enough. */
+  .wrap:first-child tbody tr:first-child {
+    padding-top: 0;
+    border-top: 0;
   }
 
   .table tbody tr:hover:not(.emptyRow, .skeletonRow) {
-    background: var(--surface);
+    background: none;
+  }
+
+  .table tbody tr:has(.title :is(a, button)):active {
+    background: var(--sunken);
+  }
+
+  /* Ends the first line. */
+  .table tbody tr::after {
+    content: '';
+    order: 2;
+    flex: 0 0 100%;
   }
 
   .table td {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-4);
-    padding: 6px 0;
-    border-top: 0;
+    display: block;
+    order: 3;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .table td.title {
+    order: 0;
+    flex: 1 1 0;
+    color: var(--ink);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+
+  .table td.title :is(a, button)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  /* The row is the finger-sized target, not the name in it. */
+  .table td.title button {
+    min-height: 0;
+  }
+
+  .table td.status {
+    order: 1;
+    max-width: 55%;
+    align-self: stretch;
     text-align: right;
   }
 
-  .table td::before {
-    content: attr(data-label);
-    flex-shrink: 0;
-    color: var(--ink-2);
-    font-family: var(--font-mono);
-    font-size: var(--text-2xs);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    text-align: left;
+  .table td.status > span {
+    align-items: flex-end;
   }
 
-  .table td.primary {
-    padding: var(--space-2) 0;
-    border-bottom: 1px solid var(--line);
-    margin-bottom: var(--space-1);
-    font-weight: 500;
+  .table td.amount {
+    order: 1;
+    color: var(--ink);
     font-size: var(--text-sm);
-    justify-content: flex-start;
-    text-align: left;
+    font-weight: 500;
+    text-align: right;
+    white-space: nowrap;
   }
 
-  .table td.primary::before {
-    content: none;
+  /* The amount stands under the status: the status keeps a line free at its foot and the amount moves up into it. */
+  .table tr:has(> .status):has(> .amount) .status {
+    min-width: 6.5rem;
+    padding-bottom: 1.5rem;
   }
 
-  .emptyRow {
-    border: 0 !important;
-    padding: 0 !important;
+  .table tr:has(> .status) .amount {
+    order: 2;
+    flex: 0 0 100%;
+    margin-top: calc(-1.375rem - 2px);
+    line-height: 1.375rem;
+    pointer-events: none; /* its empty left part lies over the title */
   }
 
-  .emptyRow td {
+  /* A name with a smaller line under it goes on one line here. */
+  .table td:is(.plain, .fact) > span {
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+  }
+
+  .table td.fact::before {
+    content: attr(data-label) ' ';
+    color: var(--ink-3);
+    font-family: var(--font-body);
+    text-transform: none;
+  }
+
+  .table td.actions {
+    order: 4;
+    margin: calc(var(--space-2) * -1) 0 calc(var(--space-2) * -1) auto; /* the buttons are 44 px high to the finger, not to the eye */
+  }
+
+  /* The row's other links and buttons lie above the title's link, with room for a finger. */
+  .table td:not(.title) :is(a, button) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .table td:not(.title) a {
+    margin-block: calc(var(--space-3) * -1);
+    padding-block: var(--space-3);
+  }
+
+  .table td.hidden,
+  .table td[data-blank],
+  .table tr:not(.skeletonRow) td:has(> span:only-child:empty) {
+    display: none;
+  }
+
+  .skeletonRow td:is(.fact, .plain, .amount) {
+    flex: 0 0 30%;
+  }
+
+  .skeletonRow td.status {
+    flex: 0 0 20%;
+  }
+
+  .table .emptyRow {
     display: block;
+    border: 0;
+    padding: 0;
   }
 
-  .emptyRow td::before {
+  .table .emptyRow::after {
     content: none;
   }
 }

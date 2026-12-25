@@ -26,7 +26,7 @@ vi.mock('../payables/payablesApi', async (real) => ({
 vi.mock('../invoices/invoicesApi', async (real) => ({
   ...(await real<typeof import('../invoices/invoicesApi')>()), raiseInvoice, getInvoiceStatuses: async () => [],
   getInvoice: async () => ({
-    id: 6, number: null, status: 'Draft', customerId: 3, customerName: 'Ruby', orderId: 7, orderNumber: 'SO/7', invoiceDate: '2026-12-01', dueDate: '2026-12-31', placeOfSupply: '33', lines: [], advances: [], payments: [],
+    id: 6, number: null, status: 'Draft', customerId: 3, customerName: 'Ruby', orderId: 7, orderNumber: 'SO/7', invoiceDate: '2026-12-01', dueDate: '2026-12-31', placeOfSupply: '33', lines: [], advances: [], payments: [], creditNotes: [],
     totals: { taxable: 100, cgst: 9, sgst: 9, igst: 0, roundOff: 0, grandTotal: 118, isInterState: false, amountInWords: '' }, advanceAvailable: 0, balance: 118, creditAvailable: 0, canEdit: true, canRaise: true, version: 1,
   }),
 }))

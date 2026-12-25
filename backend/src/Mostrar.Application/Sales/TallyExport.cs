@@ -22,7 +22,7 @@ public sealed record TallyExportRequest(
 
 /// <summary>
 /// One voucher. <see cref="Entries"/> carry the amount as credit (+) or debit (−); they add up to 0.
-/// <see cref="Type"/> is the Tally voucher type: Sales, Receipt or Credit Note.
+/// <see cref="Type"/> is the Tally voucher type: Sales, Receipt, Credit Note or Payment.
 /// </summary>
 public sealed record TallyVoucher(string Type, DateOnly Date, string Number, string Party, string Narration, IReadOnlyList<TallyEntry> Entries);
 
@@ -159,4 +159,8 @@ public static class TallyXml
     /// <summary>Receipt voucher: the bank or cash is debited, the customer is credited.</summary>
     public static TallyVoucher Receipt(DateOnly date, string number, string party, string narration, string bankLedger, decimal amount) =>
         new("Receipt", date, number, party, narration, [new(bankLedger, -amount), new(party, amount)]);
+
+    /// <summary>Payment voucher (task H.3): customer credit paid back. The customer is debited, the bank or cash is credited.</summary>
+    public static TallyVoucher Payment(DateOnly date, string number, string party, string narration, string bankLedger, decimal amount) =>
+        new("Payment", date, number, party, narration, [new(party, -amount), new(bankLedger, amount)]);
 }

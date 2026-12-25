@@ -5,7 +5,7 @@ import { ApiError } from '../../shared/api/http'
 import { attachmentUrl, deleteAttachment, getAttachments, recordKey, uploadAttachment } from '../../shared/records/recordsApi'
 import { todayIst } from '../crm/leadsApi'
 import { ORDERS_KEY } from '../orders/ordersApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 import { saveProblem } from '../settings/saveProblem'
 import {
   CHALLANS_KEY, dispatchOptionsKey, getDispatchOptions, getInstallation, getInstallations, installationKey, INSTALLATIONS_KEY, markInstallationDone, saveInstallation,

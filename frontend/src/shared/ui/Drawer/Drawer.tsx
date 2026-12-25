@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Dialog as RadixDialog } from 'radix-ui'
 import { X } from 'lucide-react'
+import { useReturnFocus } from '../../hooks/useReturnFocus'
 import { cx } from '../../lib/cx'
 import styles from './Drawer.module.css'
 
@@ -33,6 +34,7 @@ export function Drawer({
   className,
   children,
 }: DrawerProps) {
+  const giveFocusBack = useReturnFocus(!!open)
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
@@ -40,6 +42,7 @@ export function Drawer({
         <RadixDialog.Overlay className={styles.overlay} />
         <RadixDialog.Content
           className={cx(styles.panel, styles[side], bare && styles.bare, className)}
+          onCloseAutoFocus={trigger ? undefined : giveFocusBack}
           style={width ? { width: `min(${width}, 100vw - 3rem)` } : undefined}
         >
           <RadixDialog.Description className="sr-only">{title}</RadixDialog.Description>

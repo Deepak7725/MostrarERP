@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ArrowDown, ArrowUp, LayoutTemplate, Plus, Store, Trash2 } from 'lucide-react'
 import {
-  Breadcrumbs, Button, Dialog, Field, Input, LeaveGuard, Notice, NumberInput, PageHeader, SaveBar, Select, State, Tabs, TabsContent,
+  Breadcrumbs, Button, Dialog, Field, Input, LeaveGuard, Notice, NumberInput, PageHeader, SaveBar, Select, Tabs, TabsContent,
   TabsList, TabsTrigger, Textarea, useRememberedTab, useToast, Workspace, WorkspaceGroupHead,
 } from '../../shared/ui'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
@@ -50,6 +50,7 @@ import { useSession } from '../auth/useSession'
 import { formatDateTime } from '../../shared/lib/format'
 import styles from './SiteDesigns.module.css'
 import { count } from '../../shared/lib/count'
+import { RecordError } from '../../shared/records/RecordError'
 
 interface Party {
   customerId: number | null
@@ -73,8 +74,8 @@ export function SiteDesignFormPage() {
     const leadId = Number(search.get('leadId')) || null
     return customerId || leadId ? { customerId, leadId } : null
   })
-  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: SITE_DESIGN_OPTIONS_KEY, queryFn: ({ signal }) => getSiteDesignOptions(signal) })
-  const { data: design, isLoadingError: designFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed, error: optionsError } = useQuery({ queryKey: SITE_DESIGN_OPTIONS_KEY, queryFn: ({ signal }) => getSiteDesignOptions(signal) })
+  const { data: design, isLoadingError: designFailed, error: designError } = useQuery({
     queryKey: siteDesignKey(designId ?? 0),
     queryFn: ({ signal }) => getSiteDesign(designId!, signal),
     enabled: designId !== null,
@@ -83,7 +84,7 @@ export function SiteDesignFormPage() {
   const [madeId, setMadeId] = useState<number | null>(null)
   const [holding, setHolding] = useState(false) // task F.33: unsaved changes this device has no room to keep are only in the editor
   const target = design ? { customerId: design.customerId, leadId: design.leadId } : picked
-  const { data: party, isLoadingError: partyFailed } = useQuery({
+  const { data: party, isLoadingError: partyFailed, error: partyError } = useQuery({
     queryKey: ['site-designs', 'party', target?.customerId ?? 0, target?.leadId ?? 0],
     queryFn: async ({ signal }): Promise<Party> => {
       if (target!.customerId) {
@@ -99,7 +100,7 @@ export function SiteDesignFormPage() {
 
   // Task F.32: a refresh in the background that fails (the connection dropped) never closes an open editor.
   if ((optionsFailed && !options) || (designFailed && !design) || (partyFailed && !party)) {
-    return <State kind="error" title="Could not load this shop design" description="It may not exist, or you may not have access to it." />
+    return <RecordError title="Could not load this shop design" error={optionsError ?? designError ?? partyError} />
   }
   if (!options || (designId !== null && !design)) return <PageSkeleton />
   if (design && !design.canEdit && !holding) {
@@ -699,7 +700,8 @@ function DesignForm({ design: latest, party, options, onChangeParty, onMade, onH
         </div>
         <SaveBar
           compact
-          dirty={dirty || !design}
+          dirty={dirty}
+          canSave={dirty || !design}
           saving={form.formState.isSubmitting}
           saveLabel={design ? 'Save draft' : 'Save shop design'}
           onCancel={() => void navigate(design ? `/site-designs/${design.id}` : '/site-designs')}

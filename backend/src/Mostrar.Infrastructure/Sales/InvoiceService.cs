@@ -238,34 +238,36 @@ internal sealed class InvoiceService(
             throw new BusinessRuleException("Add the company GSTIN in Settings → Company first.");
         }
 
-        // Checked again: another invoice of the order may have been raised since this Draft was saved.
+        // Checked again: since this Draft was saved, another invoice may have been raised or the order closed with what was sent.
         var orderLines = await db.SalesOrderLines.AsNoTracking().Where(l => l.SalesOrderId == order.Id).ToDictionaryAsync(l => l.Id, cancellationToken).ConfigureAwait(false);
         var billed = await InvoiceBalances.BilledAsync(db, [.. orderLines.Keys], id, cancellationToken).ConfigureAwait(false);
         if (lines.Any(l => l.Quantity > orderLines[l.SalesOrderLineId].Quantity - billed.GetValueOrDefault(l.SalesOrderLineId)))
         {
-            throw new BusinessRuleException("Another invoice of this order was raised meanwhile. Open the Draft again and correct the quantities.");
+            throw new BusinessRuleException((lines.Any(l => l.Quantity > orderLines[l.SalesOrderLineId].Quantity)
+                ? "The order was closed with what was sent, and this Draft bills more than the order now holds."
+                : "Other invoices of this order already bill some of these goods.") + " Open the Draft again and correct the quantities.");
         }
 
         var names = await StatusNamesAsync(db, cancellationToken).ConfigureAwait(false);
-        var advances = await FreeAdvancesAsync(order.Id, cancellationToken).ConfigureAwait(false);
+        var advances = await OrderCredits.FreeAsync(db, order.Id, cancellationToken).ConfigureAwait(false);
         var left = invoice.GrandTotal;
-        var used = new List<(long ReceiptId, decimal Amount)>();
-        foreach (var (receiptId, free) in advances)
+        var used = new List<OrderCredits.FreeAdvance>();
+        foreach (var advance in advances)
         {
             if (left <= 0)
             {
                 break;
             }
 
-            var take = Math.Min(free, left);
-            used.Add((receiptId, take));
+            var take = Math.Min(advance.Free, left);
+            used.Add(advance with { Free = take });
             left -= take;
         }
 
         var number = await numbering.NextAsync(DocumentType.Invoice, invoice.BranchId, cancellationToken).ConfigureAwait(false);
         var parties = await InvoiceDocuments.PartiesTodayAsync(db, invoice, cancellationToken).ConfigureAwait(false); // kept from today on (task F.45)
-        DomainRules.Apply(() => invoice.Raise(number, used.Sum(u => u.Amount), parties));
-        db.InvoiceAdvances.AddRange(used.Select(u => new InvoiceAdvance(invoice.Id, u.ReceiptId, u.Amount)));
+        DomainRules.Apply(() => invoice.Raise(number, used.Sum(u => u.Free), parties));
+        db.InvoiceAdvances.AddRange(used.Select(u => new InvoiceAdvance(invoice.Id, u.ReceiptId, u.OrderCreditId, u.Free)));
         activity.Add(Invoice.RecordKey, id, ActivityKind.StatusChange, $"{names["Draft"]} → {names[invoice.Status.ToString()]}"
             + (invoice.AdvanceAdjusted > 0 ? $" (advance ₹{Money(invoice.AdvanceAdjusted)} adjusted)" : string.Empty));
         activity.Add(SalesOrder.RecordKey, order.Id, ActivityKind.Note, $"Invoice {number} of ₹{Money(invoice.GrandTotal)} raised.");
@@ -288,9 +290,16 @@ internal sealed class InvoiceService(
         }
 
         // Spec §10: cancel only while no payment (or credit note) is recorded against the invoice; the order's advance goes back to the order.
-        if (invoice.AmountPaid != 0 || invoice.Credited != 0)
+        // The note is looked up: on an invoice paid by its advance all of it became customer credit, and Credited stays 0 (task H.4).
+        if (await db.CreditNotes.Where(n => n.InvoiceId == id && n.Status == CreditNoteStatus.Issued).Select(n => n.Number).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false) is { } note)
         {
-            throw new BusinessRuleException("A payment or credit note is recorded against this invoice, so it cannot be cancelled. Make a credit note instead.");
+            throw new BusinessRuleException($"Credit note {note} is made against this invoice, so it cannot be cancelled. Credit back what is left of it with another credit note, or cancel {note} first.");
+        }
+
+        if (invoice.AmountPaid != 0)
+        {
+            throw new BusinessRuleException("A payment is recorded against this invoice, so it cannot be cancelled. "
+                + "Make a credit note and tick Bill these goods again: the money becomes customer credit, and you can make a new invoice and pay it with that credit.");
         }
 
         var reason = request.Reason!.Trim();
@@ -319,24 +328,9 @@ internal sealed class InvoiceService(
             throw new BusinessRuleException("Nothing is owed on this invoice.");
         }
 
-        var sources = (await CustomerCredit.SourcesAsync(db, [invoice.CustomerId], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(invoice.CustomerId) ?? [];
-        var most = Math.Min(sources.Sum(x => x.Free), invoice.Balance);
-        if (request.Amount > most)
+        foreach (var source in await CustomerCredit.TakeAsync(db, invoice.CustomerId, request.Amount, invoice.Balance, cancellationToken).ConfigureAwait(false))
         {
-            throw new InputValidationException("amount", most <= 0 ? "This customer has no credit." : $"You can use up to ₹{Money(most)}.");
-        }
-
-        var left = request.Amount;
-        foreach (var source in sources)
-        {
-            if (left <= 0)
-            {
-                break;
-            }
-
-            var take = Math.Min(source.Free, left);
-            db.InvoicePayments.Add(new InvoicePayment(invoice.Id, source.ReceiptId, source.CreditNoteId, take));
-            left -= take;
+            db.InvoicePayments.Add(new InvoicePayment(invoice.Id, source.ReceiptId, source.CreditNoteId, source.Free));
         }
 
         var names = await StatusNamesAsync(db, cancellationToken).ConfigureAwait(false);
@@ -411,24 +405,6 @@ internal sealed class InvoiceService(
         db.InvoiceLines.RemoveRange(byOrderLine.Values);
     }
 
-    /// <summary>The order's valid receipts with money not yet adjusted on an invoice, oldest first.</summary>
-    private async Task<List<(long ReceiptId, decimal Free)>> FreeAdvancesAsync(long orderId, CancellationToken cancellationToken)
-    {
-        var receipts = await db.Receipts.AsNoTracking().Where(r => r.SalesOrderId == orderId && r.Status == ReceiptStatus.Received)
-            .OrderBy(r => r.ReceiptDate).ThenBy(r => r.Id).Select(r => new { r.Id, r.Amount }).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var ids = receipts.Select(r => r.Id).ToList();
-        var used = await db.InvoiceAdvances.AsNoTracking().Where(a => ids.Contains(a.ReceiptId)).GroupBy(a => a.ReceiptId)
-            .Select(g => new { g.Key, Amount = g.Sum(a => a.Amount) }).ToDictionaryAsync(g => g.Key, g => g.Amount, cancellationToken).ConfigureAwait(false);
-        var paid = await db.InvoicePayments.AsNoTracking().Where(p => p.ReceiptId != null && ids.Contains(p.ReceiptId.Value)).GroupBy(p => p.ReceiptId!.Value)
-            .Select(g => new { g.Key, Amount = g.Sum(p => p.Amount) }).ToDictionaryAsync(g => g.Key, g => g.Amount, cancellationToken).ConfigureAwait(false);
-        foreach (var (key, amount) in paid)
-        {
-            used[key] = used.GetValueOrDefault(key) + amount;
-        }
-
-        return [.. receipts.Select(r => (r.Id, r.Amount - used.GetValueOrDefault(r.Id))).Where(r => r.Item2 > 0)];
-    }
-
     private async Task<InvoiceDto> ToDtoAsync(EffectivePermissions me, Invoice inv, CancellationToken cancellationToken)
     {
         var orderLines = await db.SalesOrderLines.AsNoTracking().Where(l => l.SalesOrderId == inv.SalesOrderId).OrderBy(l => l.SortOrder).ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -443,6 +419,9 @@ internal sealed class InvoiceService(
         var shown = inv.IsDraft
             ? [.. orderLines.Where(l => rows.ContainsKey(l.Id) || l.Quantity > billed.GetValueOrDefault(l.Id))]
             : orderLines.Where(l => rows.ContainsKey(l.Id)).OrderBy(l => rows[l.Id].SortOrder).ToList();
+        var sent = inv.IsDraft
+            ? (await OrderGoods.SentAsync(db, db.SalesOrders.Where(o => o.Id == inv.SalesOrderId).Select(o => o.Id), cancellationToken).ConfigureAwait(false)).ToDictionary(x => x.LineId, x => x.Sent)
+            : [];
         var lines = shown.Select(l =>
         {
             var row = rows.GetValueOrDefault(l.Id);
@@ -452,7 +431,7 @@ internal sealed class InvoiceService(
             var gst = row is null ? 0m : row.Cgst + row.Sgst + row.Igst;
             return new InvoiceLineDto(l.Id, l.IsCharge, name[0], details.Length == 0 ? null : details, Item(l.UnitId),
                 l.HsnCode ?? row?.HsnCode, l.HsnCode is not null, l.Quantity, l.Quantity - billed.GetValueOrDefault(l.Id),
-                row?.Quantity ?? 0m, l.Rate, l.DiscountPercent, l.GstPercent, row?.Taxable ?? 0m, gst, (row?.Taxable ?? 0m) + gst);
+                row?.Quantity ?? 0m, l.Rate, l.DiscountPercent, l.GstPercent, row?.Taxable ?? 0m, gst, (row?.Taxable ?? 0m) + gst, sent.GetValueOrDefault(l.Id));
         }).ToList();
 
         var c = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(x => x.Id == inv.CustomerId)
@@ -472,7 +451,16 @@ internal sealed class InvoiceService(
                 orderby r.ReceiptDate, r.Id
                 select new InvoiceAdvanceDto(r.Id, r.Number, r.ReceiptDate, a.Amount))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var available = inv.IsDraft ? (await FreeAdvancesAsync(inv.SalesOrderId, cancellationToken).ConfigureAwait(false)).Sum(a => a.Free) : 0m;
+        var fromCredit = await db.InvoiceAdvances.AsNoTracking().Where(a => a.InvoiceId == inv.Id && a.OrderCreditId != null)
+            .Select(a => new { a.OrderCreditId, a.Amount }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (fromCredit.Count > 0)
+        {
+            var credits = (await OrderCredits.ListAsync(db, inv.SalesOrderId, cancellationToken).ConfigureAwait(false)).ToDictionary(c => c.Id);
+            advances = [.. advances.Concat(fromCredit.Select(a => (c: credits[a.OrderCreditId!.Value], a.Amount))
+                .Select(x => new InvoiceAdvanceDto(x.c.ReceiptId, x.c.Number, x.c.Date, x.Amount, IsCredit: true, x.c.CreditNoteId))).OrderBy(a => a.ReceiptDate)];
+        }
+
+        var available = inv.IsDraft ? (await OrderCredits.FreeAsync(db, inv.SalesOrderId, cancellationToken).ConfigureAwait(false)).Sum(a => a.Free) : 0m;
         var payments = await (
                 from p in db.InvoicePayments.AsNoTracking()
                 join r in db.Receipts.AsNoTracking() on p.ReceiptId equals (long?)r.Id
@@ -491,6 +479,18 @@ internal sealed class InvoiceService(
         var credit = owed > 0 ? await CustomerCredit.TotalAsync(db, inv.CustomerId, cancellationToken).ConfigureAwait(false) : 0m;
         var receive = me.Can(Permissions.Receipts, PermissionActions.Create) && owed > 0;
 
+        var notes = me.Can(Permissions.CreditNotes, PermissionActions.View)
+            ? await db.CreditNotes.WithinScope(me, Permissions.CreditNotes).AsNoTracking().Where(n => n.InvoiceId == inv.Id && n.Status == CreditNoteStatus.Issued)
+                .OrderBy(n => n.Id).Select(n => new InvoiceCreditNoteDto(n.Id, n.Number, n.NoteDate, n.GrandTotal, n.BillAgain)).ToListAsync(cancellationToken).ConfigureAwait(false)
+            : [];
+        var credited = await (
+                from l in db.CreditNoteLines.AsNoTracking()
+                join n in db.CreditNotes.AsNoTracking() on l.CreditNoteId equals n.Id
+                where n.InvoiceId == inv.Id && n.Status == CreditNoteStatus.Issued
+                select new { l.InvoiceLineId, l.Quantity })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var leftToCredit = rows.Values.Any(r => r.Quantity > credited.Where(c => c.InvoiceLineId == r.Id).Sum(c => c.Quantity));
+
         var edit = me.Can(Permissions.Invoices, PermissionActions.Edit) && inv.IsDraft;
         var delete = me.Can(Permissions.Invoices, PermissionActions.Delete);
         return new InvoiceDto(inv.Id, inv.Number, inv.InvoiceDate, inv.DueDate, inv.CustomerId, buyer, buyerGstin, inv.SalesOrderId, orderNumber, shipTo,
@@ -500,12 +500,13 @@ internal sealed class InvoiceService(
             inv.Status == InvoiceStatus.Cancelled ? 0m : inv.Balance, credit,
             CanEdit: edit,
             CanRaise: edit && rows.Count > 0,
-            CanCancel: delete && inv.IsLive && inv.AmountPaid == 0 && inv.Credited == 0,
+            CanCancel: delete && inv.IsLive && inv.AmountPaid == 0 && !payments.Any(p => p.Kind == "CreditNote"),
             CanDelete: delete && inv.IsDraft,
             CanReceivePayment: receive,
             CanUseCredit: receive && credit > 0,
-            CanCreditNote: me.Can(Permissions.CreditNotes, PermissionActions.Create) && inv.IsLive,
-            inv.Version);
+            CanCreditNote: me.Can(Permissions.CreditNotes, PermissionActions.Create) && inv.IsLive && leftToCredit,
+            inv.Version,
+            notes);
     }
 
     private async Task<Invoice> FindAsync(EffectivePermissions me, long id, int? version, CancellationToken cancellationToken)
@@ -552,18 +553,49 @@ internal sealed class InvoiceService(
 /// <summary>What is already billed on an order's lines; shared by invoices and the order page.</summary>
 internal static class InvoiceBalances
 {
-    /// <summary>Quantity per order line on raised (not cancelled) invoices, leaving out one invoice.</summary>
+    /// <summary>
+    /// The one definition of billed: quantities on raised (not cancelled) invoices, less those credited to be billed again (task H.4,
+    /// negative rows). Goods on any other credit note still count as billed. For use inside a query; keep it in a variable first.
+    /// </summary>
+    public static IQueryable<BilledRow> Rows(AppDbContext db)
+    {
+        var invoices = db.Invoices.AsNoTracking().Where(i => i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid || i.Status == InvoiceStatus.Paid);
+        var billed =
+            from l in db.InvoiceLines.AsNoTracking()
+            join i in invoices on l.InvoiceId equals i.Id
+            select new BilledRow { OrderLineId = l.SalesOrderLineId, InvoiceId = i.Id, Quantity = l.Quantity };
+        var freed =
+            from c in db.CreditNoteLines.AsNoTracking()
+            join n in db.CreditNotes.AsNoTracking() on c.CreditNoteId equals n.Id
+            join l in db.InvoiceLines.AsNoTracking() on c.InvoiceLineId equals l.Id
+            join i in invoices on l.InvoiceId equals i.Id
+            where n.BillAgain && n.Status == CreditNoteStatus.Issued
+            select new BilledRow { OrderLineId = l.SalesOrderLineId, InvoiceId = i.Id, Quantity = -c.Quantity };
+        return billed.Concat(freed);
+    }
+
+    /// <summary>Billed quantity per order line (see <see cref="Rows"/>), leaving out one invoice.</summary>
     public static async Task<Dictionary<long, decimal>> BilledAsync(AppDbContext db, List<long> orderLineIds, long? exceptInvoiceId, CancellationToken cancellationToken)
     {
-        var rows = await (
-                from l in db.InvoiceLines.AsNoTracking()
-                join i in db.Invoices.AsNoTracking() on l.InvoiceId equals i.Id
-                where (i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid || i.Status == InvoiceStatus.Paid)
-                    && i.Id != exceptInvoiceId && orderLineIds.Contains(l.SalesOrderLineId)
-                select new { l.SalesOrderLineId, l.Quantity })
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return rows.GroupBy(r => r.SalesOrderLineId).ToDictionary(g => g.Key, g => g.Sum(r => r.Quantity));
+        var rows = await Rows(db).Where(r => orderLineIds.Contains(r.OrderLineId) && r.InvoiceId != exceptInvoiceId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.GroupBy(r => r.OrderLineId).ToDictionary(g => g.Key, g => g.Sum(r => r.Quantity));
     }
+
+    /// <summary>True when an invoice can still be made for some of these order lines.</summary>
+    public static async Task<bool> LeftToBillAsync(AppDbContext db, List<SalesOrderLine> lines, CancellationToken cancellationToken)
+    {
+        var billed = await BilledAsync(db, [.. lines.Select(l => l.Id)], null, cancellationToken).ConfigureAwait(false);
+        return lines.Exists(l => l.Quantity > billed.GetValueOrDefault(l.Id));
+    }
+}
+
+internal sealed class BilledRow
+{
+    public long OrderLineId { get; init; }
+
+    public long InvoiceId { get; init; }
+
+    public decimal Quantity { get; init; }
 }
 
 /// <summary>Invoices have Activity and Attachments.</summary>

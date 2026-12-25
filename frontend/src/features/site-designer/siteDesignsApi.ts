@@ -1,6 +1,7 @@
 import type { LengthUnit } from '../../shared/length/lengthUnit'
 import { apiFetch, apiUrl, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
+import { statusName as nameOf } from '../../shared/lib/statusName'
 import type { Option } from '../crm/leadsApi'
 import type { Paged } from '../settings/settingsApi'
 import type { Backdrop, BaseType, TrayType, DesignProp, DesignTheme, GlassStyle, PaletteColour } from '../design-library/designLibraryApi'
@@ -342,7 +343,7 @@ export const LOCKED_REASON: Record<ShopDesignStatus, string> = {
 export const STATUS_BADGE: Record<ShopDesignStatus, BadgeVariant> = { Draft: 'neutral', Superseded: 'neutral', ShownToCustomer: 'accent', Quoted: 'ok' }
 
 /** The name Settings → Workflow gives a status (the key while the options load). */
-export const statusName = (options: ShopDesignOptions | undefined, key: string) => options?.statuses.find((s) => s.key === key)?.name ?? key
+export const statusName = (options: ShopDesignOptions | undefined, key: string) => nameOf(options?.statuses, key)
 
 /** "SD/0001 · Rev A" */
 export const designNo = (d: { number: string; revision: string }) => `${d.number} · Rev ${d.revision}`

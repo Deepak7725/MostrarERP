@@ -21,8 +21,8 @@ describe('purchase order next step (task G.6)', () => {
       expect(main !== null).toBe(state.kind === 'next')
       return main ?? (state.kind === 'waiting' ? state.who : state.kind)
     })
-    expect(lines(true)).toEqual(['submit', 'approve', 'send', 'receive', 'receive', 'done', 'done', 'done'])
-    expect(lines(false)).toEqual(['Buyer', 'the Owner', 'Buyer', 'Stores', 'Stores', 'done', 'done', 'done'])
+    expect(lines(true)).toEqual(['submit', 'approve', 'send', 'receive', 'receive', 'done', 'done', 'stopped'])
+    expect(lines(false)).toEqual(['Buyer', 'the Owner', 'Buyer', 'Stores', 'Stores', 'done', 'done', 'stopped'])
   })
 
   it('a returned order is corrected first; a limit too small waits for the Owner', () => {

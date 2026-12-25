@@ -3,13 +3,85 @@
   min-width: 0;
 }
 
-.tick {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  fill: var(--ink-2);
+/* The box holds the axis names on the left and the month names under the plot. */
+.plot {
+  position: relative;
+  box-sizing: border-box;
+  border: solid transparent;
+  border-width: var(--space-2) var(--space-1) 1.875rem 3.5rem;
 }
 
-.tooltip {
+.line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--line);
+}
+
+.step,
+.name {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.step {
+  right: calc(100% + var(--space-2));
+  transform: translateY(-50%);
+}
+
+.slots {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.slot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.slot:hover {
+  background: color-mix(in srgb, var(--sunken) 60%, transparent);
+}
+
+.bar {
+  width: 80%;
+  max-width: 3rem;
+  background: var(--accent);
+  border-radius: var(--radius-sm);
+}
+
+.slot:last-child .bar {
+  background: var(--gold);
+}
+
+.name {
+  top: calc(100% + var(--space-2));
+}
+
+.tip {
+  display: none;
+  position: absolute;
+  top: var(--space-2);
+  z-index: 1;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
   font-size: var(--text-sm);
   color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.slot:hover .tip {
+  display: block;
 }

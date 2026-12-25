@@ -94,7 +94,7 @@
 }
 
 .typeNumber {
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: var(--text-2xl);
   font-variant-numeric: tabular-nums;
 }
@@ -146,18 +146,6 @@
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius-lg);
   background: var(--bg);
-}
-
-.titleRow {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-
-.docNo {
-  font-family: var(--font-mono);
-  font-size: var(--text-xl);
 }
 
 .formCards {

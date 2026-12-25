@@ -3,16 +3,16 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { IndianRupee } from 'lucide-react'
 import {
-  Badge, Button, Card, CardBody, ColumnChooser, DataTable, Dialog, ExportButton, Field, Input, PageHeader, Pagination, SearchInput, Select, State, Toolbar, type Column,
+  Badge, Button, Card, CardBody, ColumnChooser, DataTable, DateRange, Dialog, ExportButton, Field, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn, type Column,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
-import { formatDate, formatINR } from '../../shared/lib/format'
+import { formatDate } from '../../shared/lib/format'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   BILL_OPTIONS_KEY, exportSupplierPayments, getBillOptions, getSupplierPayments, PAYMENT_STATUS_BADGE, SUPPLIER_PAYMENTS_KEY, type SupplierPaymentListItem,
 } from './payablesApi'
 import { PaySupplierDialog } from './PayablesDialogs'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 
 const FILTERS = { status: '', supplierId: '', from: '', to: '' }
 
@@ -41,10 +41,10 @@ const columns: Column<SupplierPaymentListItem>[] = [
     ),
   },
   { id: 'status', header: 'Status', sortKey: 'status', cell: (p) => <Badge variant={PAYMENT_STATUS_BADGE[p.status]}>{p.status}</Badge> },
-  { id: 'paymentDate', header: 'Date', sortKey: 'paymentDate', cell: (p) => <span className={styles.nowrap}>{formatDate(p.paymentDate)}</span> },
-  { id: 'mode', header: 'Mode', cell: (p) => p.mode },
-  { id: 'reference', header: 'Reference', cell: (p) => p.reference ?? '—' },
-  { id: 'amount', header: 'Amount', sortKey: 'amount', align: 'end', cell: (p) => formatINR(p.amount) },
+  { id: 'paymentDate', header: 'Date', phone: 'plain', sortKey: 'paymentDate', cell: (p) => <span className={styles.nowrap}>{formatDate(p.paymentDate)}</span> },
+  { id: 'mode', header: 'Mode', phone: 'plain', cell: (p) => p.mode },
+  { id: 'reference', header: 'Reference', phone: 'plain', cell: (p) => p.reference ?? '—' },
+  { id: 'amount', header: 'Amount', phone: 'amount', sortKey: 'amount', money: (p) => p.amount },
 ]
 
 /** Supplier payments (task 4.3, spec §10). "Pay supplier" asks which supplier, then opens the split box. */
@@ -56,7 +56,7 @@ export function SupplierPaymentsPage() {
   const [paying, setPaying] = useState<number | null>(null)
   const list = useListState('billing.supplierPayments', { filters: FILTERS, sort: '-number' })
   const { data: options } = useQuery({ queryKey: BILL_OPTIONS_KEY, queryFn: ({ signal }) => getBillOptions(signal) })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const request = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...SUPPLIER_PAYMENTS_KEY, 'list', request],
@@ -76,7 +76,8 @@ export function SupplierPaymentsPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
@@ -94,8 +95,7 @@ export function SupplierPaymentsPage() {
               <option value="">All suppliers</option>
               {options?.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
-            <Input type="date" aria-label="From date" value={list.filters.from} onChange={(e) => list.setFilters({ from: e.target.value })} />
-            <Input type="date" aria-label="To date" value={list.filters.to} onChange={(e) => list.setFilters({ to: e.target.value })} />
+            <DateRange label="Payment date" from={list.filters.from} to={list.filters.to} onChange={list.setFilters} />
           </Toolbar>
           {isError ? (
             <State kind="error" title="Could not load the payments" action={<Button onClick={() => void refetch()}>Try again</Button>} />

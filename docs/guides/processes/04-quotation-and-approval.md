@@ -10,7 +10,7 @@ Draft ─► (discount above your limit?) ─► Pending approval ─► Owner a
                       └─► Customer rejected / Revise (new version)
 ```
 
-The line under the quotation number always says what is next, or who you are waiting for.
+The line under the heading always says what is next, or who you are waiting for. **Stopped** means the customer said no: **Revise** offers a new price.
 
 ---
 
@@ -80,7 +80,7 @@ Sending marks the quotation **Sent**. The PDF link works for the customer only a
 
 ![The quotation PDF](../images/proc04-10-quote-pdf.jpg)
 
-On a phone the quotation shows as cards with the same buttons:
+On a phone each line of the quotation is a block with its labels, and the buttons are the same:
 
 ![A quotation on a phone](../images/proc04-9-quote-phone.jpg)
 

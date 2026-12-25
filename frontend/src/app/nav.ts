@@ -155,3 +155,9 @@ export function tabsFor(pathname: string, permissions: Permissions | undefined):
 export const ALL_PAGES: Array<NavPage & { group: string }> = NAV.flatMap((g) =>
   g.items.flatMap((i) => i.pages.map((p) => ({ ...p, group: i.label === p.label ? g.label : i.label }))),
 )
+
+/**
+ * Where a person lands: the dashboard, else the first page of the menu they may open (System for our Super Admin; Purchase orders for
+ * someone who only buys). Undefined when they may open nothing.
+ */
+export const homePage = (permissions: Permissions | undefined) => ALL_PAGES.find((p) => canOpen(p, permissions))

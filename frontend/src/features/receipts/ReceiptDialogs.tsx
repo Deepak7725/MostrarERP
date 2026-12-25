@@ -6,7 +6,7 @@ import { todayIst } from '../crm/leadsApi'
 import { refreshMoney } from '../collections/collectionsApi'
 import { saveProblem } from '../settings/saveProblem'
 import { SettingsText } from '../settings/SettingsText'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 import { FullBalanceButton } from './FullBalanceButton'
 import { NoAnswerDialog } from './NoAnswerDialog'
 import { bankChoice, keepMode, lastMode, paiseText } from './receiptRules'
@@ -20,11 +20,13 @@ const refresh = refreshMoney
  * Receive payment (task 2.1): an advance against one order. The server stops a total above the order total.
  * It starts with the advance still due, else the balance, and the last payment mode used here; a kept, unanswered payment wins (task G.1).
  */
-export function ReceiveDialog({ orderId, orderNumber, maxAmount, advanceDue = 0, onClose }: {
+export function ReceiveDialog({ orderId, orderNumber, maxAmount, advanceDue = 0, credit = 0, onClose }: {
   orderId: number
   orderNumber: string
   maxAmount: number
   advanceDue?: number
+  /** The customer's free credit: said here, so nobody asks them for money twice (task H.3). */
+  credit?: number
   onClose: () => void
 }) {
   const queryClient = useQueryClient()
@@ -91,6 +93,7 @@ export function ReceiveDialog({ orderId, orderNumber, maxAmount, advanceDue = 0,
       }
     >
       <div className={styles.stack}>
+        {credit > 0 && <Notice tone="warn">This customer still has {formatINR(credit)} credit. Use credit on the order first.</Notice>}
         {errors.form && <Notice tone="bad">{errors.form}</Notice>}
         <Field label="Amount (₹)" required error={errors.amount}>
           <Input type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => changeAmount(e.target.value)} />
@@ -152,11 +155,11 @@ export function CancelReceiptDialog({ receipt, onClose }: { receipt: Receipt; on
       open
       onOpenChange={(open) => !open && onClose()}
       title={`Cancel receipt ${receipt.number}`}
-      description={`${formatINR(receipt.amount)} will stop counting as received. To correct the amount, save a new receipt.`}
+      description={`${formatINR(receipt.amount)} will stop counting as received.${receipt.creditOnOrders ? ` Its credit also comes off ${receipt.creditOnOrders}.` : ''} To correct the amount, save a new receipt.`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Keep receipt</Button>
-          <Button type="submit" variant="primary" loading={busy}>Cancel receipt</Button>
+          <Button type="submit" variant="danger" loading={busy}>Cancel receipt</Button>
         </>
       }
     >

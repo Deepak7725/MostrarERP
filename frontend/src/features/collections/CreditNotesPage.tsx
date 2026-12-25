@@ -1,13 +1,13 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import {
-  Badge, Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, Input, PageHeader, Pagination, SearchInput, Select, State, Toolbar, type Column,
+  Badge, Button, Card, CardBody, ColumnChooser, DataTable, DateRange, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn, type Column,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
-import { formatDate, formatINR } from '../../shared/lib/format'
+import { formatDate } from '../../shared/lib/format'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { CREDIT_NOTE_BADGE, CREDIT_NOTES_KEY, exportCreditNotes, getCreditNotes, type CreditNoteListItem } from './collectionsApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 
 const FILTERS = { status: '', from: '', to: '' }
 
@@ -37,9 +37,9 @@ const columns: Column<CreditNoteListItem>[] = [
   },
   { id: 'status', header: 'Status', sortKey: 'status', cell: (n) => <Badge variant={CREDIT_NOTE_BADGE[n.status]}>{n.status}</Badge> },
   { id: 'invoice', header: 'Invoice', cell: (n) => <Link className={styles.link} to={`/invoices/${n.invoiceId}`}>{n.invoiceNumber}</Link> },
-  { id: 'noteDate', header: 'Date', sortKey: 'noteDate', cell: (n) => <span className={styles.nowrap}>{formatDate(n.noteDate)}</span> },
-  { id: 'reason', header: 'Reason', cell: (n) => n.reason },
-  { id: 'grandTotal', header: 'Total', sortKey: 'grandTotal', align: 'end', cell: (n) => formatINR(n.grandTotal) },
+  { id: 'noteDate', header: 'Date', phone: 'plain', sortKey: 'noteDate', cell: (n) => <span className={styles.nowrap}>{formatDate(n.noteDate)}</span> },
+  { id: 'reason', header: 'Reason', phone: 'plain', cell: (n) => n.reason },
+  { id: 'grandTotal', header: 'Total', phone: 'amount', sortKey: 'grandTotal', money: (n) => n.grandTotal },
 ]
 
 /** Credit notes (task 4.2, spec §10). They are made from an invoice ("Make credit note"), so there is no "New" button here. */
@@ -49,7 +49,7 @@ export function CreditNotesPage() {
   const canCreate = usePermission(SCREENS.creditNotes, 'create')
   const canSeeInvoices = usePermission(SCREENS.invoices)
   const list = useListState('billing.creditNotes', { filters: FILTERS, sort: '-number' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...CREDIT_NOTES_KEY, 'list', params],
@@ -64,7 +64,8 @@ export function CreditNotesPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
@@ -78,8 +79,7 @@ export function CreditNotesPage() {
               <option value="Issued">Issued</option>
               <option value="Cancelled">Cancelled</option>
             </Select>
-            <Input type="date" aria-label="From date" value={list.filters.from} onChange={(e) => list.setFilters({ from: e.target.value })} />
-            <Input type="date" aria-label="To date" value={list.filters.to} onChange={(e) => list.setFilters({ to: e.target.value })} />
+            <DateRange label="Credit note date" from={list.filters.from} to={list.filters.to} onChange={list.setFilters} />
           </Toolbar>
           {isError ? (
             <State kind="error" title="Could not load the credit notes" action={<Button onClick={() => void refetch()}>Try again</Button>} />

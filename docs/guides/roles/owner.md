@@ -8,11 +8,11 @@ You run the company in the app. The **Owner** role has every right, sees every r
 
 ## Your day
 
-**Not sure what to do on a page?** Read the line under its heading. **Next** gives you the button, **Waiting for** says whose turn it is, and **All done** takes you on.
+**Not sure what to do on a page?** Read the line under its heading. **Next** gives you the button, **Waiting for** says whose turn it is, **All done** takes you on, and **Stopped** means it was cancelled or lost.
 
 | When | What | Where | Process guide |
 |---|---|---|---|
-| Morning | Look at the dashboard: follow-ups, quotes waiting for approval, late orders, late jobs, money due, low stock | Dashboard | — |
+| Morning | Work through **Needs attention** on the dashboard, from the top. Tap a line to open it | Dashboard | — |
 | Morning | Approve discounts and purchase orders waiting for you | Dashboard → Quotes waiting for approval, or the WhatsApp link from the salesperson | Process 4, 7 |
 | When an advance is in | Open the order and tap **Start making**: the job card is made and started | Orders | Process 6 |
 | During the day | Move job cards on the production board, from your phone in the workshop | Production → Board | Process 6 |
@@ -26,9 +26,9 @@ You run the company in the app. The **Owner** role has every right, sees every r
 
 ![The Owner's dashboard](../images/role-owner-1-dashboard.jpg)
 
-Each tile opens the list behind it with the right filter:
+**Needs attention** comes first: one line for each thing to do, the red ones are late. The figures under it (Sales, Production, Stock, Money) open the list behind them:
 
-| Tile | Meaning | What to do |
+| Figure | Meaning | What to do |
 |---|---|---|
 | Follow-ups today | Calls due today for everyone | Check the salespeople are on them |
 | Quotes waiting for approval | Discounts above a salesperson's limit | Open and **Approve discount** or **Turn down** |
@@ -36,11 +36,12 @@ Each tile opens the list behind it with the right filter:
 | Ready to send | Everything is packed, not sent yet | Open the order and make the challan |
 | Late jobs | Job cards past their target date | Move or re-plan on the board |
 | Outstanding / Overdue invoices | Money owed, and past its due date | Ask Accounts to call; see Outstanding |
-| Not yet invoiced | Ready, dispatched or installed orders still to bill | Ask Accounts to invoice |
+| Waiting for advance | Confirmed orders that cannot start: the advance is not in | Ask the salesperson to collect it |
+| Not yet invoiced | Orders ready, sent or part sent, still to bill | Ask Accounts to invoice |
 | Payables due this week | Supplier bills to pay | Plan the payments |
 | Low stock | Materials at or below the minimum | Make a purchase order |
 
-Below the tiles: sales by month, open alerts, new leads by source, the quotation pipeline, orders by status and jobs on the board.
+Below the figures: sales by month, new leads by source, the quotation pipeline, orders by status and jobs on the board.
 
 ## What only you do
 
@@ -49,7 +50,8 @@ Below the tiles: sales by month, open alerts, new leads by source, the quotation
 - **Approve purchase orders** above a role's limit (Process 7).
 - **Move a job back** on the board (Process 6).
 - **Cancel an order whose production has started**, while nothing is dispatched or invoiced.
-- **Cancel** a receipt, a customer payment, a credit note or a supplier payment (each needs a reason and is kept in the audit log).
+- **Close with what was sent**, when a customer drops the rest of a part-sent order (Process 5). It cannot be undone.
+- **Cancel** a receipt, a customer payment, a credit note, a pay-back entry or a supplier payment (each needs a reason and is kept in the audit log).
 - **Adjust stock** after a physical count.
 - **Profit reports**: Order profitability, Customer-wise sales and margin.
 

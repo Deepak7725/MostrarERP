@@ -3,13 +3,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowRightLeft, CalendarCheck, FileText, MessageCircle, Pencil, Plus, Ruler, Trash2, UserCheck } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, MoreMenu, NextStep, Notice, PageHeader, Select,
-  StatusSteps, State, Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, Input, KeyValueList, MoreMenu, NextStep, Notice, RecordHeader, Select,
+  StatusSteps, Tabs, TabsContent, TabsList, TabsTrigger, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate } from '../../shared/lib/format'
 import { stateName } from '../../shared/lib/india'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
 import { recordKey } from '../../shared/records/recordsApi'
+import { RecordError } from '../../shared/records/RecordError'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { isSwitchedOff, SCREENS, usePermission, usePermissions, useWho } from '../auth/permissions'
 import { ConfirmDelete } from '../settings/ConfirmDelete'
@@ -52,7 +53,7 @@ export function LeadPage() {
   const canSeeCustomers = usePermission(SCREENS.customers, 'view')
   const designsOff = isSwitchedOff(usePermissions().data, [SCREENS.siteDesigns])
   const who = useWho()
-  const { data: lead, isLoadingError: isError } = useQuery({ queryKey: leadKey(id), queryFn: ({ signal }) => getLead(id, signal) })
+  const { data: lead, isLoadingError: isError, error } = useQuery({ queryKey: leadKey(id), queryFn: ({ signal }) => getLead(id, signal) })
   const { data: options } = useQuery({ queryKey: LEAD_OPTIONS_KEY, queryFn: ({ signal }) => getLeadOptions(signal) })
   const needsDesign = canSeeDesigns && lead?.status === 'RequirementTaken'
   const designs = useQuery({
@@ -61,7 +62,7 @@ export function LeadPage() {
     enabled: needsDesign,
   })
 
-  if (isError) return <State kind="error" title="Could not open this lead" description="It may have been deleted, or you may not have access to it." />
+  if (isError) return <RecordError title="Could not open this lead" error={error} />
   if (!lead || !options) return <PageSkeleton />
 
   const name = (key: string) => statusName(options, key)
@@ -89,17 +90,12 @@ export function LeadPage() {
     followUp: { label: 'Follow-up done', icon: <CalendarCheck />, run: () => setFollowingUp(true) },
   }
   const rows: KeyValue[] = [
-    { label: 'Contact', value: lead.contactName },
     { label: 'Mobile', value: <a className={styles.link} href={`tel:+91${lead.mobile}`}>{lead.mobile}</a>, mono: true },
     ...(lead.email ? [{ label: 'Email', value: <a className={styles.link} href={`mailto:${lead.email}`}>{lead.email}</a> }] : []),
     { label: 'Place', value: [lead.city, stateName(lead.stateCode)].filter(Boolean).join(', ') },
     { label: 'Source', value: lead.source ?? '—' },
-    { label: 'Assigned to', value: lead.assignedTo ?? '—' },
     ...(lead.customerId
       ? [{ label: 'Customer', value: <Link className={styles.link} to={`/customers/${lead.customerId}`}>{lead.customerCode} · {lead.customerName}</Link> }]
-      : []),
-    ...(lead.nextFollowUpDate
-      ? [{ label: 'Next follow-up', value: <span className={overdue ? styles.overdue : undefined}>{formatDate(lead.nextFollowUpDate)}{overdue ? ' (overdue)' : ''}</span> }]
       : []),
     ...(lead.lostReason ? [{ label: 'Lost because', value: lead.lostReason }] : []),
     { label: 'Added on', value: `${formatDate(lead.createdAtUtc)}${lead.createdBy ? ` by ${lead.createdBy}` : ''}` },
@@ -108,15 +104,15 @@ export function LeadPage() {
   return (
     <>
       <Breadcrumbs items={[{ label: 'Leads', to: '/leads' }, { label: lead.number }]} />
-      <PageHeader
-        sticky
-        title={
-          <span className={styles.titleRow}>
-            <span className={styles.docNo}>{lead.number}</span>
-            <Badge variant={STATUS_BADGE[lead.status]}>{name(lead.status)}</Badge>
-          </span>
-        }
-        description={lead.businessName}
+      <RecordHeader
+        title={lead.businessName || lead.contactName}
+        number={lead.number}
+        badge={<Badge variant={STATUS_BADGE[lead.status]}>{name(lead.status)}</Badge>}
+        facts={[
+          Boolean(lead.businessName) && { label: 'Contact', value: lead.contactName },
+          lead.nextFollowUpDate !== null && { label: 'Follow-up', value: <>{formatDate(lead.nextFollowUpDate)}{overdue && <> <Badge variant="bad">Overdue</Badge></>}</> },
+          { label: 'Assigned to', value: lead.assignedTo ?? '—' },
+        ]}
         actions={
           <>
             {open && canFollowUp && main !== 'followUp' && (

@@ -12,6 +12,7 @@ import styles from './SaveBar.module.css'
  */
 export function SaveBar({
   dirty,
+  canSave = dirty,
   saving = false,
   onCancel,
   saveLabel = 'Save',
@@ -21,6 +22,8 @@ export function SaveBar({
   compact = false,
 }: {
   dirty: boolean
+  /** Save works before anything is typed: a new record, already filled in as far as the app knows. */
+  canSave?: boolean
   saving?: boolean
   onCancel?: () => void
   saveLabel?: string
@@ -44,7 +47,7 @@ export function SaveBar({
             {cancelLabel}
           </Button>
         )}
-        <Button type="submit" variant="primary" loading={saving} disabled={!dirty}>
+        <Button type="submit" variant="primary" loading={saving} disabled={!canSave}>
           {saveLabel}
         </Button>
       </div>

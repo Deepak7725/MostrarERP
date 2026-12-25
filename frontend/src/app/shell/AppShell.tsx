@@ -1,11 +1,13 @@
-import { useState } from 'react'
-import { Outlet, useLocation } from 'react-router'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Outlet, useLocation, useMatches } from 'react-router'
 import { Drawer } from '../../shared/ui'
 import { cx } from '../../shared/lib/cx'
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery'
+import { setPageTitle } from '../../shared/lib/pageTitle'
+import { preloadLink } from '../preload'
 import { SectionTabs } from './SectionTabs'
 import { SidebarNav } from './SidebarNav'
-import { TopBar } from './TopBar'
+import { TopBar, type RouteHandle } from './TopBar'
 import styles from './AppShell.module.css'
 
 /**
@@ -26,6 +28,21 @@ export function AppShell() {
     setPage({ pathname: location.pathname, key: (location.state as { samePage?: boolean } | null)?.samePage ? page.key : location.key })
   }
 
+  // The route names the tab at once ("Orders"); a page with breadcrumbs then says it more exactly (their effect runs after this one).
+  const crumbs = (useMatches().at(-1)?.handle as RouteHandle | undefined)?.crumbs ?? ['Dashboard']
+  const routeTitle = crumbs.slice(crumbs.length > 1 ? 1 : 0).reverse().join(' · ')
+  useLayoutEffect(() => setPageTitle(routeTitle), [routeTitle, page.key])
+
+  // A new page: the focus goes to it, so a screen reader and Tab start there. A field the page focused itself keeps it.
+  const main = useRef<HTMLElement>(null)
+  const pageBox = useRef<HTMLDivElement>(null)
+  const shown = useRef(page.key)
+  useEffect(() => {
+    if (shown.current === page.key) return
+    shown.current = page.key
+    if (!pageBox.current?.contains(document.activeElement)) main.current?.focus({ preventScroll: true })
+  }, [page.key])
+
   // Crossing a breakpoint resets the sidebar to that size's default and closes the drawer
   // (adjusted during render, as React recommends, instead of in an effect).
   if (seen.compact !== compact || seen.drawerMode !== drawerMode) {
@@ -37,7 +54,7 @@ export function AppShell() {
   const toggle = () => (drawerMode ? setDrawerOpen(true) : setCollapsed((c) => !c))
 
   return (
-    <div className={cx(styles.shell, !drawerMode && collapsed && styles.collapsed, drawerMode && styles.drawerMode)}>
+    <div onPointerOver={preloadLink} onFocus={preloadLink} className={cx(styles.shell, !drawerMode && collapsed && styles.collapsed, drawerMode && styles.drawerMode)}>
       <a href="#content" className={styles.skip}>
         Skip to content
       </a>
@@ -56,9 +73,9 @@ export function AppShell() {
 
       <div className={styles.column}>
         <TopBar drawerMode={drawerMode} collapsed={collapsed} onToggleSidebar={toggle} />
-        <main id="content" tabIndex={-1} className={styles.main}>
+        <main ref={main} id="content" tabIndex={-1} className={styles.main}>
           <SectionTabs />
-          <div key={page.key} className={styles.page}>
+          <div key={page.key} ref={pageBox} className={styles.page}>
             <Outlet />
           </div>
         </main>

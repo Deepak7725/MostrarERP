@@ -5,8 +5,8 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Image, PenLine, Plus, Shapes, Trash2 } from 'lucide-react'
 import {
-  Breadcrumbs, Button, Card, CardBody, CardHeader, ChoiceChips, Dialog, Field, Input, LeaveGuard, MoneyInput, Notice, PageHeader, SaveBar, SearchInput, Select,
-  State, Textarea, useToast,
+  Breadcrumbs, Button, Card, CardBody, CardHeader, ChoiceChips, Dialog, Field, Input, LeaveGuard, LineCell, LinesTable, MoneyInput, Notice,
+  PageHeader, SaveBar, SearchInput, Select, State, Textarea, useToast,
 } from '../../shared/ui'
 import { ApiError } from '../../shared/api/http'
 import { formatDateTime, formatINR } from '../../shared/lib/format'
@@ -35,6 +35,8 @@ import {
 import { quotationDraftKey, readQuotationDraft } from './quotationDraft'
 import { chargeAmount } from '../design-library/designSchema'
 import styles from './Quotations.module.css'
+import page from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 
 /** Who the quotation is for: a customer (with showrooms) or a lead. */
 interface Party {
@@ -61,8 +63,8 @@ export function QuotationFormPage() {
     const leadId = Number(search.get('leadId')) || null
     return customerId || leadId ? { customerId, leadId } : null
   })
-  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: QUOTATION_OPTIONS_KEY, queryFn: ({ signal }) => getQuotationOptions(signal) })
-  const { data: latest, isLoadingError: quotationFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed, error: optionsError } = useQuery({ queryKey: QUOTATION_OPTIONS_KEY, queryFn: ({ signal }) => getQuotationOptions(signal) })
+  const { data: latest, isLoadingError: quotationFailed, error: quotationError } = useQuery({
     queryKey: quotationKey(quotationId ?? 0),
     queryFn: ({ signal }) => getQuotation(quotationId!, signal),
     enabled: quotationId !== null,
@@ -71,7 +73,7 @@ export function QuotationFormPage() {
   const [holding, setHolding] = useState<Quotation | null>(null)
   const quotation = holding?.id === quotationId ? holding : latest
   const target = quotation ? { customerId: quotation.customerId, leadId: quotation.leadId } : picked
-  const { data: party, isLoadingError: partyFailed } = useQuery({
+  const { data: party, isLoadingError: partyFailed, error: partyError } = useQuery({
     queryKey: ['quotations', 'party', target?.customerId ?? 0, target?.leadId ?? 0],
     queryFn: async ({ signal }): Promise<Party> => {
       if (target!.customerId) {
@@ -89,7 +91,7 @@ export function QuotationFormPage() {
 
   // A refresh in the background that fails (the connection dropped) never closes an open editor.
   if ((optionsFailed && !options) || (quotationFailed && !quotation) || (partyFailed && !party)) {
-    return <State kind="error" title="Could not load this quotation" description="It may not exist, or you may not have access to it." />
+    return <RecordError title="Could not load this quotation" error={optionsError ?? quotationError ?? partyError} />
   }
   if (!options || (quotationId !== null && !quotation)) return <PageSkeleton />
   if (quotation && !quotation.canEdit) return <LockedQuotation key={quotation.id} quotation={quotation} />
@@ -143,7 +145,7 @@ export function PartyPicker({
       <PageHeader title={title} description={description} />
       <Card>
         <CardBody>
-          <div className={styles.stack}>
+          <div className={page.stack}>
             <ChoiceChips
               aria-label="For a customer or a lead"
               options={[{ value: 'customer', label: 'Customer' }, { value: 'lead', label: 'Lead' }]}
@@ -156,7 +158,7 @@ export function PartyPicker({
             ) : !isPending && data.length === 0 ? (
               <State title={kind === 'customer' ? 'No customer matches' : 'No open lead matches'} description="Change the search." />
             ) : (
-              <ul className={styles.partyList}>
+              <ul className={page.plainList}>
                 {(data ?? []).map((p) => (
                   <li key={p.id}>
                     <button
@@ -165,7 +167,7 @@ export function PartyPicker({
                       onClick={() => onPick(kind === 'customer' ? { customerId: p.id, leadId: null } : { customerId: null, leadId: p.id })}
                     >
                       <strong>{p.name}</strong>
-                      <span className={styles.meta}>{p.meta}</span>
+                      <span className={page.meta}>{p.meta}</span>
                     </button>
                   </li>
                 ))}
@@ -321,7 +323,7 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
                 <Button data-first variant={savedSince ? 'secondary' : 'primary'} onClick={bringBack}>Bring back</Button>
               </>
             }>
-            <div className={styles.stack}>
+            <div className={page.stack}>
               {savedSince && <Notice tone="warn">The quotation was saved again after that. Bringing these changes back replaces what was saved since.</Notice>}
               <p>Closing this box keeps these changes for later.</p>
             </div>
@@ -344,7 +346,7 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
           </Dialog>
         )}
         {/* While a save is on its way nothing can be changed, or that change would be lost. */}
-        <div className={styles.formCards} inert={form.formState.isSubmitting}>
+        <div className={page.formCards} inert={form.formState.isSubmitting}>
           {noRoom && dirty && <Notice tone="warn">This device has no room to keep a copy of your unsaved changes. Save often.</Notice>}
           {problem && <Notice tone="bad">{problem}</Notice>}
           {quotation?.turnedDownReason && <Notice tone="warn">Discount turned down: {quotation.turnedDownReason}</Notice>}
@@ -352,11 +354,11 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
           <Card>
             <CardHeader title="Quote to" />
             <CardBody>
-              <div className={styles.formGrid}>
-                <div className={`${styles.chosen} ${styles.full}`}>
-                  <span className={styles.person}>
+              <div className={page.formGrid}>
+                <div className={`${styles.chosen} ${page.full}`}>
+                  <span className={page.person}>
                     <strong>{party.name}</strong>
-                    <span className={styles.meta}>{party.customerId ? 'Customer' : 'Lead'} · {party.code}</span>
+                    <span className={page.meta}>{party.customerId ? 'Customer' : 'Lead'} · {party.code}</span>
                   </span>
                   {onChangeParty && <Button variant="ghost" size="sm" onClick={onChangeParty}>Change</Button>}
                 </div>
@@ -401,29 +403,14 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
             <CardBody>
               {typeof e.lines?.message === 'string' && <Notice tone="bad">{e.lines.message}</Notice>}
               {lines.fields.length > 0 && (
-                <div className={styles.tableWrap}>
-                <table className={styles.lines}>
-                  <thead>
-                    <tr>
-                      <th>Item</th>
-                      <th>Qty</th>
-                      <th>Unit</th>
-                      <th>Rate</th>
-                      <th>Disc %</th>
-                      <th>GST</th>
-                      <th className={styles.num}>Taxable</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lines.fields.map((row, i) => (
-                      <LineRow key={row.id} form={form} index={i} options={options} taxable={rowResults?.[i]?.taxable}
-                        onChange={() => setPicking({ index: i })} onRemove={() => lines.remove(i)} />
-                    ))}
-                  </tbody>
-                </table>
-                </div>
+                <LinesTable caption="Quotation lines" columns={['Item', 'Qty', 'Unit', 'Rate', 'Disc %', 'GST', { header: 'Taxable', num: true }]}>
+                  {lines.fields.map((row, i) => (
+                    <LineRow key={row.id} form={form} index={i} options={options} taxable={rowResults?.[i]?.taxable}
+                      onChange={() => setPicking({ index: i })} onRemove={() => lines.remove(i)} />
+                  ))}
+                </LinesTable>
               )}
-              <div className={styles.addRow}>
+              <div className={page.addRow}>
                 <Button variant="secondary" icon={<Shapes />} onClick={() => setPicking({ index: null })}>Add product</Button>
                 <Button variant="secondary" icon={<PenLine />} onClick={() => lines.append(newTypedLine())}>Add typed line</Button>
               </div>
@@ -433,9 +420,9 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
           <Card>
             <CardHeader title="Other charges and totals" />
             <CardBody>
-              <div className={styles.bottom}>
-                <div className={styles.stack}>
-                  {charges.fields.length === 0 && <p className={styles.meta}>Transport, installation, packing… each with its own GST. Never discounted.</p>}
+              <div className={page.bottom}>
+                <div className={page.stack}>
+                  {charges.fields.length === 0 && <p className={page.meta}>Transport, installation, packing… each with its own GST. Never discounted.</p>}
                   {charges.fields.map((row, i) => (
                     <div key={row.id} className={styles.charge}>
                       <Field label="Charge" error={e.charges?.[i]?.name?.message}>
@@ -478,8 +465,8 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
                     <Button variant="secondary" icon={<Plus />} onClick={() => charges.append(newCharge())}>Add charge</Button>
                   </div>
                 </div>
-                <div className={styles.stack}>
-                  {preview.data && lines.fields.length > 0 ? <Totals totals={preview.data.totals} /> : <p className={styles.meta}>Totals appear as you add lines.</p>}
+                <div className={page.stack}>
+                  {preview.data && lines.fields.length > 0 ? <Totals totals={preview.data.totals} /> : <p className={page.meta}>Totals appear as you add lines.</p>}
                   {preview.data?.needsApproval && (
                     <Notice tone="info">
                       A discount of {preview.data.totals.highestDiscountPercent}% is above your limit
@@ -497,11 +484,11 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
           <Card>
             <CardHeader title="Terms and notes" />
             <CardBody>
-              <div className={styles.formGrid}>
-                <Field label="Terms" hint="Printed on the quotation. Starts from Settings → Templates." className={styles.full} error={e.terms?.message}>
+              <div className={page.formGrid}>
+                <Field label="Terms" hint="Printed on the quotation. Starts from Settings → Templates." className={page.full} error={e.terms?.message}>
                   <Textarea rows={5} {...form.register('terms')} />
                 </Field>
-                <Field label="Notes" hint="For your team; not printed." className={styles.full} error={e.notes?.message}>
+                <Field label="Notes" hint="For your team; not printed." className={page.full} error={e.notes?.message}>
                   <Textarea rows={2} {...form.register('notes')} />
                 </Field>
               </div>
@@ -509,7 +496,8 @@ function QuotationForm({ quotation, party, options, onChangeParty, onHolding }: 
           </Card>
         </div>
         <SaveBar
-          dirty={dirty || !quotation}
+          dirty={dirty}
+          canSave={dirty || !quotation}
           saving={form.formState.isSubmitting}
           saveLabel={quotation ? 'Save' : 'Save quotation'}
           summary={preview.data && lines.fields.length > 0 ? <>Total <strong>{formatINR(preview.data.totals.grandTotal)}</strong></> : undefined}
@@ -539,19 +527,18 @@ function LineRow({ form, index: i, options, taxable, onChange, onRemove }: {
   const line = useWatch({ control: form.control, name: `lines.${i}` })
   const err = form.formState.errors.lines?.[i]
   const isProduct = line.variantId !== null
-  const label = (text: string) => <span className={styles.cellLabel} aria-hidden="true">{text}</span>
   const gst = options.taxRates.find((r) => String(r.id) === line.taxRateId)
   const unit = options.units.find((u) => String(u.id) === line.unitId)
 
   return (
     <tr>
-      <td className={styles.wide}>
+      <LineCell wide>
         <span className={styles.itemCell}>
           {isProduct && (
             <span className={styles.thumb}>{line.photoId ? <img src={attachmentUrl(line.photoId)} alt="" /> : <Image size={18} aria-hidden="true" />}</span>
           )}
-          <span className={styles.itemText}>
-            {isProduct && <span className={styles.meta}>{[line.label, line.finish, line.colour].filter(Boolean).join(' · ')}</span>}
+          <span className={page.itemText}>
+            {isProduct && <span className={page.meta}>{[line.label, line.finish, line.colour].filter(Boolean).join(' · ')}</span>}
             <Field label={`Line ${i + 1} description`} hideLabel error={err?.description?.message}>
               <Input placeholder={isProduct ? undefined : 'Counter set with arch backdrop'} {...form.register(`lines.${i}.description`)} />
             </Field>
@@ -571,65 +558,59 @@ function LineRow({ form, index: i, options, taxable, onChange, onRemove }: {
               </Field>
             )}
             {!isProduct && <TypedLineDetails form={form} index={i} />}
-            <span className={styles.lineActions}>
+            <span className={page.lineActions}>
               {isProduct && <Button variant="ghost" size="sm" onClick={onChange}>Change</Button>}
               <Button variant="ghost" size="sm" icon={<Trash2 />} aria-label={`Remove line ${i + 1}`} onClick={onRemove}>Remove</Button>
             </span>
           </span>
         </span>
-      </td>
-      <td>
-        {label('Qty')}
+      </LineCell>
+      <LineCell label="Qty">
         <Field label={`Line ${i + 1} quantity`} hideLabel error={err?.quantity?.message}>
-          <Input inputMode="decimal" className={styles.narrow} {...form.register(`lines.${i}.quantity`)} />
+          <Input inputMode="decimal" className={page.narrow} {...form.register(`lines.${i}.quantity`)} />
         </Field>
-      </td>
-      <td>
-        {label('Unit')}
+      </LineCell>
+      <LineCell label="Unit">
         {isProduct ? (
-          <span className={styles.nowrap}>{unit?.name ?? ''}</span>
+          <span className={page.nowrap}>{unit?.name ?? ''}</span>
         ) : (
           <Field label={`Line ${i + 1} unit`} hideLabel error={err?.unitId?.message}>
-            <Select className={styles.narrow} {...form.register(`lines.${i}.unitId`)}>
+            <Select className={page.narrow} {...form.register(`lines.${i}.unitId`)}>
               <option value="">Unit…</option>
               {active(options.units, line.unitId).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             </Select>
           </Field>
         )}
-      </td>
-      <td>
-        {label('Rate')}
+      </LineCell>
+      <LineCell label="Rate">
         {isProduct ? (
-          <span className={styles.num} title="From the price list">{formatINR(Number(line.rate))}</span>
+          <span className={page.num} title="From the price list">{formatINR(Number(line.rate))}</span>
         ) : (
           <Field label={`Line ${i + 1} rate`} hideLabel error={err?.rate?.message}>
-            <MoneyInput className={styles.mid} {...form.register(`lines.${i}.rate`)} />
+            <MoneyInput className={page.mid} {...form.register(`lines.${i}.rate`)} />
           </Field>
         )}
-      </td>
-      <td>
-        {label('Disc %')}
+      </LineCell>
+      <LineCell label="Disc %">
         <Field label={`Line ${i + 1} discount %`} hideLabel error={err?.discount?.message}>
-          <Input inputMode="decimal" placeholder="0" className={styles.narrow} {...form.register(`lines.${i}.discount`)} />
+          <Input inputMode="decimal" placeholder="0" className={page.narrow} {...form.register(`lines.${i}.discount`)} />
         </Field>
-      </td>
-      <td>
-        {label('GST')}
+      </LineCell>
+      <LineCell label="GST">
         {isProduct ? (
-          <span className={styles.nowrap}>{gst?.name ?? ''}</span>
+          <span className={page.nowrap}>{gst?.name ?? ''}</span>
         ) : (
           <Field label={`Line ${i + 1} GST`} hideLabel error={err?.taxRateId?.message}>
-            <Select className={styles.mid} {...form.register(`lines.${i}.taxRateId`)}>
+            <Select className={page.mid} {...form.register(`lines.${i}.taxRateId`)}>
               <option value="">GST…</option>
               {active(options.taxRates, line.taxRateId).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </Select>
           </Field>
         )}
-      </td>
-      <td className={styles.num}>
-        {label('Taxable')}
+      </LineCell>
+      <LineCell num label="Taxable">
         {taxable === undefined ? '—' : formatINR(taxable)}
-      </td>
+      </LineCell>
     </tr>
   )
 }
@@ -643,7 +624,7 @@ function TypedLineDetails({ form, index: i }: { form: UseFormReturn<QuotationVal
   const sizes = [['lengthMm', 'L'], ['widthMm', 'W'], ['heightMm', 'H']] as const
   return (
     <span className={styles.typedDetails}>
-      <span className={`${styles.meta} ${styles.sizeCaption}`} aria-hidden="true">Size L × W × H ({unit}) · optional</span>
+      <span className={`${page.meta} ${styles.sizeCaption}`} aria-hidden="true">Size L × W × H ({unit}) · optional</span>
       <span className={styles.sizeBoxes}>
         {sizes.map(([key, short]) => (
           <Field key={key} label={`Line ${i + 1} ${short} (${unit})`} hideLabel error={err?.[key]?.message}>

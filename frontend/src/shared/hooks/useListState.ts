@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchPause } from './useSearchPause'
 
 /**
  * The state of a standard list page (design §5.1, spec §0 "Lists"): search, filters, sort, page, page size and the
@@ -28,6 +29,14 @@ const STORAGE_PREFIX = 'mostrar.list.'
 export function useListState<F extends Record<string, string | boolean>>(key: string, defaults: ListDefaults<F>) {
   const [state, setState] = useState<ListState<F>>(() => fromLink(restore(key, defaults), defaults, window.location.search))
 
+  // The list goes to page 1 with the new search, not while typing: that would ask for page 1 of the old one.
+  const searchFor = useSearchPause(state.search)
+  const [asked, setAsked] = useState(searchFor)
+  if (asked !== searchFor) {
+    setAsked(searchFor)
+    setState((s) => ({ ...s, page: 1 }))
+  }
+
   useEffect(() => {
     try {
       const { search, filters, sort, pageSize, hidden } = state
@@ -49,8 +58,10 @@ export function useListState<F extends Record<string, string | boolean>>(key: st
 
   return {
     ...state,
+    /** The search to send: `search` after a pause in typing (task H.6). The box shows `search`. */
+    searchFor,
     isFiltered,
-    setSearch: (search: string) => update({ search }),
+    setSearch: (search: string) => setState((s) => ({ ...s, search })),
     setFilters: (patch: Partial<F>) => setState((s) => ({ ...s, filters: { ...s.filters, ...patch }, page: 1 })),
     setSort: (sort: string) => update({ sort }),
     setPage: (page: number) => update({ page }),
@@ -98,16 +109,17 @@ export function restore<F extends Record<string, string | boolean>>(key: string,
 
 /**
  * A link with filters in its address (the dashboard's cards, task 4.4: "/orders?due=late") opens the list with just those
- * filters and no search; filters not named go back to their defaults. Unknown names are ignored.
+ * filters; filters not named go back to their defaults. "?search=REC/0001" finds one record, and without it there is no search.
+ * Unknown names are ignored.
  */
 export function fromLink<F extends Record<string, string | boolean>>(state: ListState<F>, defaults: ListDefaults<F>, search: string): ListState<F> {
   const params = new URLSearchParams(search)
   const names = (Object.keys(defaults.filters) as (keyof F & string)[]).filter((name) => params.has(name))
-  if (names.length === 0) return state
+  if (names.length === 0 && !params.has('search')) return state
   const filters = { ...defaults.filters }
   for (const name of names) {
     const value = params.get(name) ?? ''
     filters[name] = (typeof defaults.filters[name] === 'boolean' ? value === 'true' : value) as F[keyof F & string]
   }
-  return { ...state, search: '', filters, page: 1 }
+  return { ...state, search: params.get('search') ?? '', filters, page: 1 }
 }

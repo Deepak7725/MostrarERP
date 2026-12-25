@@ -25,7 +25,7 @@ internal static class MoneyLock
         return await LockAsync(db, db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).Where(c => c.Id == id), cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The same for a payment to a supplier.</summary>
+    /// <summary>The same for a supplier: payments, bills, posting a goods receipt and closing its purchase order (task H.1).</summary>
     public static Task<IDbContextTransaction> BeginForSupplierAsync(AppDbContext db, long supplierId, CancellationToken cancellationToken) =>
         LockAsync(db, db.Suppliers.Where(s => s.Id == supplierId), cancellationToken);
 

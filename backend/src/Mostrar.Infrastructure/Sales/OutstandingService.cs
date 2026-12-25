@@ -61,7 +61,7 @@ internal sealed class OutstandingService(
     }
 
     /// <summary>
-    /// Every customer who owes money, grouped and sorted in memory.
+    /// Every customer who owes money or has free credit, grouped and sorted in memory.
     /// shortcut: loads all open invoices of the scope at once (a few hundred at Mostrar's size); move the grouping into SQL if it ever runs into thousands.
     /// </summary>
     private async Task<List<OutstandingRowDto>> RowsAsync(PageRequest request, OutstandingFilter filter, CancellationToken cancellationToken)
@@ -74,33 +74,47 @@ internal sealed class OutstandingService(
             query = query.Where(i => i.AssignedToId == salesperson);
         }
 
+        // Task F.50, as on the account: customers in my scope, or with an invoice in it.
+        var mine = db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).WithinScope(me, Permissions.Outstanding).Select(c => c.Id);
+        var billed = db.Invoices.WithinScope(me, Permissions.Outstanding).Select(i => i.CustomerId);
+        var withCredit = db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(c => mine.Contains(c.Id) || billed.Contains(c.Id));
+        if (filter.SalespersonId is { } person)
+        {
+            withCredit = withCredit.Where(c => c.AssignedToId == person);
+        }
+
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var matching = search.Apply(db.Customers.AsNoTracking(), request.Search, c => c.BusinessName, c => c.Code).Select(c => c.Id);
             query = query.Where(i => matching.Contains(i.CustomerId));
+            withCredit = withCredit.Where(c => matching.Contains(c.Id));
         }
 
         var open = await Project(query).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var ids = open.Select(o => o.CustomerId).Distinct().ToList();
+        var credit = await CustomerCredit.SourcesAsync(db, null, cancellationToken).ConfigureAwait(false);
+        var creditIds = credit.Keys.ToList();
+        var ids = await withCredit.Where(c => creditIds.Contains(c.Id)).Select(c => c.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        ids = [.. ids.Union(open.Select(o => o.CustomerId))];
         var customers = await db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(c => ids.Contains(c.Id))
             .Select(c => new { c.Id, c.BusinessName, Salesperson = db.Users.Where(u => u.Id == c.AssignedToId).Select(u => u.FullName).FirstOrDefault() })
             .ToDictionaryAsync(c => c.Id, cancellationToken).ConfigureAwait(false);
-        var credit = await CustomerCredit.SourcesAsync(db, ids, cancellationToken).ConfigureAwait(false);
         var today = Today();
-        var rows = open.GroupBy(o => o.CustomerId).Select(g =>
+        var owed = open.ToLookup(o => o.CustomerId);
+        var rows = ids.Select(id =>
         {
+            var g = owed[id].ToList();
             decimal In(AgeBucket bucket) => g.Where(o => Ageing.Of(o.DueDate, today) == bucket).Sum(o => o.Balance);
-            var c = customers[g.Key];
-            return new OutstandingRowDto(g.Key, c.BusinessName, c.Salesperson, g.Count(), g.Min(o => o.DueDate),
+            var c = customers[id];
+            return new OutstandingRowDto(id, c.BusinessName, c.Salesperson, g.Count, g.Count == 0 ? null : g.Min(o => o.DueDate),
                 In(AgeBucket.NotDue), In(AgeBucket.Days1To30), In(AgeBucket.Days31To60), In(AgeBucket.Days61To90), In(AgeBucket.Over90),
-                g.Sum(o => o.Balance), credit.GetValueOrDefault(g.Key)?.Sum(s => s.Free) ?? 0m);
+                g.Sum(o => o.Balance), credit.GetValueOrDefault(id)?.Sum(s => s.Free) ?? 0m);
         });
         if (filter.OverdueOnly)
         {
             rows = rows.Where(r => r.Total > r.NotDue);
         }
 
-        return [.. rows.AsQueryable().ApplySort(request.Sort, Sortable, "-total")];
+        return [.. rows.OrderBy(r => r.CustomerId).AsQueryable().ApplySort(request.Sort, Sortable, "-total")];
     }
 
     public async Task<CustomerAccountDto> AccountAsync(long customerId, CancellationToken cancellationToken)

@@ -34,7 +34,7 @@ const refresh = (queryClient: QueryClient, id: number) => Promise.all([
 /**
  * One button per job (task 2.4). Start (Open) and Done → next stage happen at once and can be undone (task F.46). QC (Pass, or
  * Rework to an earlier stage with a note and optional photos) and Move back for the Owner (with a note) ask in a box.
- * Nothing while the order is on hold, except a box that is already open: what was typed in it stays (task F.48).
+ * Nothing while the order is on hold, or once the job is cancelled, except a box that is already open: what was typed in it stays (task F.48).
  * `onAsk`: the board opens the box itself, because this card moves to another column (and starts afresh) under an open box.
  */
 export function JobMoves({ job, canMove, canMoveBack, size = 'sm', onAsk }: { job: MoveTarget; canMove: boolean; canMoveBack: boolean; size?: 'sm' | 'md'; onAsk?: (mode: Mode) => void }) {
@@ -44,7 +44,7 @@ export function JobMoves({ job, canMove, canMoveBack, size = 'sm', onAsk }: { jo
   const queryClient = useQueryClient()
   const toast = useToast()
   const box = mode && <MoveDialog job={job} mode={mode} onClose={() => setMode(null)} />
-  if (job.onHold) return box
+  if (job.onHold || job.status === 'Cancelled') return box
   const started = job.currentStage >= 0
   const packed = job.status === 'Packed'
 

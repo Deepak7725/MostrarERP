@@ -1,8 +1,9 @@
 import { Navigate, NavLink, useParams } from 'react-router'
 import { Bell, Building, Building2, FileText, Globe, Hash, History, ListChecks, Percent, ShieldCheck, Users, Workflow, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '../../shared/ui'
+import { useSelectedInSight } from '../../shared/hooks/useSelectedInSight'
 import { cx } from '../../shared/lib/cx'
-import { can, SCREENS, usePermissions } from '../auth/permissions'
+import { can, SCREENS, usePermissions, type Permissions } from '../auth/permissions'
 import { AuditSection } from '../system/AuditSection'
 import { NoAccessPage } from '../auth/ScreenGate'
 import { BranchesSection } from './BranchesSection'
@@ -39,11 +40,15 @@ const SECTIONS: Array<{ slug: string; label: string; screen: string; icon: Lucid
  * On phones the list becomes a row of chips above the section.
  */
 export function SettingsPage() {
-  const { section } = useParams()
   const { data: permissions } = usePermissions()
+  return permissions ? <Sections permissions={permissions} /> : null
+}
+
+function Sections({ permissions }: { permissions: Permissions }) {
+  const row = useSelectedInSight<HTMLElement>()
+  const { section } = useParams()
   const visible = SECTIONS.filter((s) => can(permissions, s.screen))
 
-  if (!permissions) return null
   if (visible.length === 0) return <NoAccessPage />
   if (!section) return <Navigate to={visible[0].slug} replace />
   const current = SECTIONS.find((s) => s.slug === section)
@@ -52,7 +57,7 @@ export function SettingsPage() {
     <>
       <PageHeader title="Settings" description="Company, branches, users, numbering, tax, lists, workflow, templates, alerts, website and audit log." />
       <div className={styles.layout}>
-        <nav aria-label="Settings sections" className={styles.sections}>
+        <nav ref={row} aria-label="Settings sections" className={styles.sections}>
           {visible.map(({ slug, label, icon: Icon }) => (
             <NavLink key={slug} to={`/settings/${slug}`} className={({ isActive }) => cx(styles.section, isActive && styles.active)}>
               <Icon size={16} aria-hidden="true" />

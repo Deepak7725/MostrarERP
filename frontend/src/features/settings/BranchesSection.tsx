@@ -7,6 +7,7 @@ import {
   Badge, Button, Card, CardBody, CardHeader, Checkbox, DataTable, Dialog, Field, Input, Notice, Pagination, SearchInput, Select, State, Toolbar, useToast,
   type Column,
 } from '../../shared/ui'
+import { useSearchPause } from '../../shared/hooks/useSearchPause'
 import { INDIAN_STATES, stateName } from '../../shared/lib/india'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { blankToNull, BRANCHES_KEY, createBranch, getBranches, updateBranch, type Branch } from './settingsApi'
@@ -24,9 +25,10 @@ export function BranchesSection() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [editing, setEditing] = useState<Branch | 'new' | null>(null)
+  const searchFor = useSearchPause(search)
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
-    queryKey: [...BRANCHES_KEY, { page, pageSize, search }],
-    queryFn: ({ signal }) => getBranches({ page, pageSize, search }, signal),
+    queryKey: [...BRANCHES_KEY, { page, pageSize, search: searchFor }],
+    queryFn: ({ signal }) => getBranches({ page, pageSize, search: searchFor }, signal),
     placeholderData: keepPreviousData,
   })
 
@@ -44,9 +46,9 @@ export function BranchesSection() {
           b.name
         ),
     },
-    { id: 'code', header: 'Code', mono: true, value: (b) => b.code },
-    { id: 'city', header: 'City', value: (b) => b.address.city ?? '' },
-    { id: 'state', header: 'State', value: (b) => (b.stateCode ? stateName(b.stateCode) : 'Same as company') },
+    { id: 'code', header: 'Code', phone: 'plain', mono: true, value: (b) => b.code },
+    { id: 'city', header: 'City', phone: 'plain', value: (b) => b.address.city ?? '' },
+    { id: 'state', header: 'State', phone: 'plain', value: (b) => (b.stateCode ? stateName(b.stateCode) : 'Same as company') },
     { id: 'gstin', header: 'GSTIN', mono: true, value: (b) => b.gstin ?? '' },
     { id: 'status', header: 'Status', cell: (b) => <Badge variant={b.isActive ? 'ok' : 'neutral'}>{b.isActive ? 'Active' : 'Off'}</Badge> },
   ]

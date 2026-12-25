@@ -13,6 +13,9 @@ export const componentSchema = z.object({
   material: text(100),
   finish: text(100),
   notes: text(300),
+  orderLineId: z.number().nullable(),
+  /** The name the row had when it was linked to its order line: another name is another thing, so the link goes (task H.2). */
+  linkedName: z.string(),
 })
 
 export const jobCardSchema = z.object({
@@ -25,7 +28,7 @@ export const jobCardSchema = z.object({
 export type JobCardValues = z.infer<typeof jobCardSchema>
 export type ComponentValues = z.infer<typeof componentSchema>
 
-export const newComponent = (): ComponentValues => ({ name: '', size: '', quantity: '1', material: '', finish: '', notes: '' })
+export const newComponent = (): ComponentValues => ({ name: '', size: '', quantity: '1', material: '', finish: '', notes: '', orderLineId: null, linkedName: '' })
 
 /**
  * One component per ordered product line (charges are left out) with the product size in the chosen unit; a new card starts
@@ -33,8 +36,11 @@ export const newComponent = (): ComponentValues => ({ name: '', size: '', quanti
  * rest goes to the notes (task G.2); what does not fit there ends in "…" and is read on the order.
  */
 export function componentsFromOrder(order: Order, unit: LengthUnit = getLengthUnit()): ComponentValues[] {
-  return order.lines.map((l) => ({
-    ...nameAndNotes(l.description, l.variantLabel),
+  return order.lines.map((l) => ({ l, ...nameAndNotes(l.description, l.variantLabel) })).map(({ l, name, notes }) => ({
+    name,
+    notes,
+    orderLineId: l.id,
+    linkedName: name,
     size: sizeText(l, unit),
     quantity: String(Math.max(1, Math.round(l.quantity))),
     material: '',
@@ -65,10 +71,13 @@ export function toValues(card: JobCard | null, fallback: { targetDate: string; c
         notes: card.notes ?? '',
         components: card.components.map((c) => ({
           name: c.name, size: c.size ?? '', quantity: String(c.quantity), material: c.material ?? '', finish: c.finish ?? '', notes: c.notes ?? '',
+          orderLineId: c.orderLineId ?? null, linkedName: c.name,
         })),
       }
     : { title: '', targetDate: fallback.targetDate, notes: '', components: fallback.components.length > 0 ? fallback.components : [newComponent()] }
 }
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 export const toInput = (v: JobCardValues): JobCardInput => ({
   title: v.title,
@@ -76,5 +85,6 @@ export const toInput = (v: JobCardValues): JobCardInput => ({
   notes: v.notes || null,
   components: v.components.map((c) => ({
     name: c.name, size: c.size || null, quantity: Number(c.quantity), material: c.material || null, finish: c.finish || null, notes: c.notes || null,
+    orderLineId: sameName(c.name, c.linkedName) ? c.orderLineId : null,
   })),
 })

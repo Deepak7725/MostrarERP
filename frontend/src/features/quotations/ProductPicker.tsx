@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Image } from 'lucide-react'
 import { Button, Dialog, Field, Input, Notice, SearchInput, Select, Spinner, State, Toolbar } from '../../shared/ui'
+import { useSearchPause } from '../../shared/hooks/useSearchPause'
 import { formatINR } from '../../shared/lib/format'
 import { attachmentUrl } from '../../shared/records/recordsApi'
 import { getProduct, getProductOptions, getProducts, PRODUCT_OPTIONS_KEY, productKey, PRODUCTS_KEY } from '../catalogue/productsApi'
 import type { LineValues } from './quotationSchema'
 import styles from './Quotations.module.css'
+import page from '../../shared/ui/page.module.css'
 
 /**
  * Add a product line (decided 25 Nov 2026): a search box with category filter over the product photos; tap one, then
@@ -17,7 +19,7 @@ export function ProductPicker({ line, onPick, onClose }: { line: LineValues | nu
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const { data: options } = useQuery({ queryKey: PRODUCT_OPTIONS_KEY, queryFn: ({ signal }) => getProductOptions(signal) })
-  const params = { sort: 'name', search, categoryId, modelId: '', showInactive: false, page: 1, pageSize: 24 }
+  const params = { sort: 'name', search: useSearchPause(search), categoryId, modelId: '', showInactive: false, page: 1, pageSize: 24 }
   const { data: list, isPending, isLoadingError: isError } = useQuery({
     queryKey: [...PRODUCTS_KEY, 'list', params],
     queryFn: ({ signal }) => getProducts(params, signal),
@@ -28,7 +30,7 @@ export function ProductPicker({ line, onPick, onClose }: { line: LineValues | nu
   return (
     <Dialog open wide onOpenChange={(open) => !open && onClose()} title={line ? 'Change product line' : 'Add product'}>
       {productId === null ? (
-        <div className={styles.stack}>
+        <div className={page.stack}>
           <Toolbar>
             <SearchInput label="Search products" placeholder="Code or name" value={search} onChange={setSearch} />
             <Select aria-label="Category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
@@ -51,7 +53,7 @@ export function ProductPicker({ line, onPick, onClose }: { line: LineValues | nu
                       {p.mainPhotoId ? <img src={attachmentUrl(p.mainPhotoId)} alt="" loading="lazy" /> : <Image size={28} aria-hidden="true" />}
                     </span>
                     <span className={styles.pickName}>{p.name}</span>
-                    <span className={styles.meta}>{p.code}</span>
+                    <span className={page.meta}>{p.code}</span>
                   </button>
                 </li>
               ))}
@@ -123,18 +125,18 @@ function ProductChoices({ productId, line, finishes, colours, onBack, onPick }: 
   }
 
   return (
-    <div className={styles.stack}>
+    <div className={page.stack}>
       <div className={styles.pickHead}>
         <span className={styles.pickThumbSmall}>
           {product.mainPhotoId ? <img src={attachmentUrl(product.mainPhotoId)} alt="" /> : <Image size={24} aria-hidden="true" />}
         </span>
-        <span className={styles.person}>
+        <span className={page.person}>
           <strong>{product.name}</strong>
-          <span className={styles.meta}>{product.code} · {product.unit} · {product.gst}</span>
+          <span className={page.meta}>{product.code} · {product.unit} · {product.gst}</span>
         </span>
       </div>
       {error && <Notice tone="bad">{error}</Notice>}
-      <div className={styles.formGrid}>
+      <div className={page.formGrid}>
         <Field label="Size" required>
           <Select autoFocus value={chosen ? String(chosen.id) : ''} onChange={(e) => setVariantId(e.target.value)}>
             <option value="">Choose…</option>

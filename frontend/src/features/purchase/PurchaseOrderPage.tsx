@@ -4,8 +4,8 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { Ban, Check, FileDown, PackageCheck, Lock, Mail, MessageCircle, Pencil, Send, Trash2, Undo2 } from 'lucide-react'
 import { SCREENS, usePermission, usePermissions, useWho } from '../auth/permissions'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, KeyValueList, NextStep, Notice, PageHeader, StatusSteps, State,
-  Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DetailLayout, Dialog, Field, isFinished, KeyValueList, LineCell, LinesTable, NextStep, Notice,
+  RecordHeader, StatusSteps, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, useToast, type KeyValue,
 } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { RecordActivity, RecordAttachments } from '../../shared/records/RecordPanels'
@@ -19,7 +19,8 @@ import {
 } from './purchaseApi'
 import { purchaseOrderNext, type PurchaseOrderStep } from './purchaseNext'
 import { SendPoDialog, type SendChannel } from './SendPoDialog'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 
 /** The main steps (spec §8). Pending approval sits under Draft; Cancelled is a side exit shown by the badge. */
 const STEPS = ['Draft', 'Approved', 'Sent', 'Received'] as const
@@ -39,10 +40,10 @@ export function PurchaseOrderPage() {
   const [deleting, setDeleting] = useState(false)
   const [busy, setBusy] = useState<PurchaseOrderAction | 'pdf' | null>(null)
   const [sending, setSending] = useState<SendChannel | null>(null)
-  const { data: po, isLoadingError: isError } = useQuery({ queryKey: purchaseOrderKey(id), queryFn: ({ signal }) => getPurchaseOrder(id, signal) })
+  const { data: po, isLoadingError: isError, error } = useQuery({ queryKey: purchaseOrderKey(id), queryFn: ({ signal }) => getPurchaseOrder(id, signal) })
   const { data: options } = useQuery({ queryKey: PURCHASE_ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getPurchaseOrderOptions(signal) })
 
-  if (isError) return <State kind="error" title="Could not open this purchase order" description="It may have been deleted, or you may not have access to it." />
+  if (isError) return <RecordError title="Could not open this purchase order" error={error} />
   if (!po || !options) return <PageSkeleton />
 
   const done = async (saved: PurchaseOrder, message: string) => {
@@ -80,8 +81,6 @@ export function PurchaseOrderPage() {
   const t = po.totals
   const rows: KeyValue[] = [
     { label: 'Supplier', value: <Link className={styles.link} to={`/suppliers/${po.supplierId}`}>{po.supplier}</Link> },
-    { label: 'Date', value: formatDate(po.poDate) },
-    { label: 'Expected', value: po.expectedDate ? formatDate(po.expectedDate) : '—' },
     ...(po.approvedBy ? [{ label: 'Approved by', value: `${po.approvedBy}${po.approvedAtUtc ? ` on ${formatDate(po.approvedAtUtc)}` : ''}` }] : []),
     ...(po.sentAtUtc ? [{ label: 'Sent on', value: formatDate(po.sentAtUtc) }] : []),
   ]
@@ -106,15 +105,15 @@ export function PurchaseOrderPage() {
   return (
     <>
       <Breadcrumbs items={[{ label: 'Purchase orders', to: '/purchase-orders' }, { label: po.number }]} />
-      <PageHeader
-        sticky
-        title={
-          <span className={styles.titleRow}>
-            <span className={styles.docNo}>{po.number}</span>
-            <Badge variant={PO_STATUS_BADGE[po.status]}>{poStatusName(options, po.status)}</Badge>
-          </span>
-        }
-        description={po.supplier}
+      <RecordHeader
+        title={po.supplier}
+        number={po.number}
+        badge={<Badge variant={PO_STATUS_BADGE[po.status]}>{poStatusName(options, po.status)}</Badge>}
+        facts={[
+          t && { label: 'Total', value: formatINR(t.grandTotal) },
+          { label: 'Date', value: formatDate(po.poDate) },
+          { label: 'Expected', value: po.expectedDate ? formatDate(po.expectedDate) : '—' },
+        ]}
         actions={
           <>
             {(['submit', 'receive'] as const).filter((s) => s !== main && buttons[s].can).map((s) => stepButton(s, 'secondary'))}
@@ -133,7 +132,7 @@ export function PurchaseOrderPage() {
         state={state}
         action={
           main ? stepButton(main, 'primary')
-          : state.kind === 'done' && (po.status === 'Received' && canSeeReceipts
+          : isFinished(state) && (po.status === 'Received' && canSeeReceipts
             ? <Button asChild><Link to="/goods-receipts">Goods receipts</Link></Button>
             : <Button asChild><Link to="/purchase-orders">Back to purchase orders</Link></Button>)
         }
@@ -198,6 +197,7 @@ export function PurchaseOrderPage() {
           title={asking === 'return' ? 'Return to the maker' : 'Cancel this purchase order'}
           label={asking === 'return' ? 'Why? The person who made it sees this.' : 'Why is it cancelled?'}
           action={asking === 'return' ? 'Return' : 'Cancel order'}
+          danger={asking === 'cancel'}
           onClose={() => setAsking(null)}
           onSave={async (reason) => {
             const saved = await actOnPurchaseOrder(po.id, asking, po.version, reason)
@@ -231,35 +231,22 @@ function Lines({ po }: { po: PurchaseOrder }) {
   const t = po.totals
   return (
     <div className={styles.stack}>
-      <div className={styles.tableWrap}>
-        <table className={styles.lines}>
-          <thead>
-            <tr>
-              <th>Material</th>
-              <th className={styles.num}>Qty</th>
-              {t && <th className={styles.num}>Rate</th>}
-              <th className={styles.num}>GST</th>
-              {t && <th className={styles.num}>Taxable</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {po.lines.map((l, i) => (
-              <tr key={i}>
-                <td className={styles.wide}>
-                  <span className={styles.itemText}>
-                    <span>{l.materialName}</span>
-                    <span className={styles.meta}>{[l.materialCode, l.hsnCode && `HSN ${l.hsnCode}`].filter(Boolean).join(' · ')}</span>
-                  </span>
-                </td>
-                <td className={styles.num}><span className={styles.cellLabel}>Qty</span>{l.quantity} {l.unit}</td>
-                {t && <td className={styles.num}><span className={styles.cellLabel}>Rate</span>{formatINR(l.rate ?? 0)}</td>}
-                <td className={styles.num}><span className={styles.cellLabel}>GST</span>{l.gstPercent}%</td>
-                {t && <td className={styles.num}><span className={styles.cellLabel}>Taxable</span>{formatINR(l.taxable ?? 0)}</td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <LinesTable caption="Purchase order lines" columns={['Material', { header: 'Qty', num: true }, t && { header: 'Rate', num: true }, { header: 'GST', num: true }, t && { header: 'Taxable', num: true }]}>
+        {po.lines.map((l, i) => (
+          <tr key={i}>
+            <LineCell wide>
+              <span className={styles.itemText}>
+                <span>{l.materialName}</span>
+                <span className={styles.meta}>{[l.materialCode, l.hsnCode && `HSN ${l.hsnCode}`].filter(Boolean).join(' · ')}</span>
+              </span>
+            </LineCell>
+            <LineCell num label="Qty">{l.quantity} {l.unit}</LineCell>
+            {t && <LineCell num label="Rate">{formatINR(l.rate ?? 0)}</LineCell>}
+            <LineCell num label="GST">{l.gstPercent}%</LineCell>
+            {t && <LineCell num total label="Taxable">{formatINR(l.taxable ?? 0)}</LineCell>}
+          </tr>
+        ))}
+      </LinesTable>
       {t && (
         <div className={styles.bottom}>
           <div />
@@ -302,10 +289,11 @@ export function PoTotals({ totals: t }: { totals: NonNullable<PurchaseOrder['tot
   )
 }
 
-function ReasonDialog({ title, label, action, onClose, onSave }: {
+function ReasonDialog({ title, label, action, danger, onClose, onSave }: {
   title: string
   label: string
   action: string
+  danger: boolean
   onClose: () => void
   onSave: (reason: string) => Promise<void>
 }) {
@@ -334,7 +322,7 @@ function ReasonDialog({ title, label, action, onClose, onSave }: {
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Close</Button>
-          <Button type="submit" variant="primary" loading={busy}>{action}</Button>
+          <Button type="submit" variant={danger ? 'danger' : 'primary'} loading={busy}>{action}</Button>
         </>
       }
     >

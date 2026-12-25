@@ -29,7 +29,7 @@ export function NotificationsSection() {
       primary: true,
       cell: (a) => (canEdit ? <button type="button" className={styles.linkButton} onClick={() => setEditing(a)}>{a.name}</button> : a.name),
     },
-    { id: 'when', header: 'When', value: (a) => describeWhen(a) },
+    { id: 'when', header: 'When', phone: 'plain', value: (a) => describeWhen(a) },
     { id: 'who', header: 'Goes to', cell: (a) => <span className={styles.recipients}>{recipientNames(a, roles, users)}</span> },
     { id: 'status', header: 'Status', cell: (a) => <Badge variant={a.isOn ? 'ok' : 'neutral'}>{a.isOn ? 'On' : 'Off'}</Badge> },
   ]

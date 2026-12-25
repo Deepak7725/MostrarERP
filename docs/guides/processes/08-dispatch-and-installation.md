@@ -13,7 +13,7 @@ Order Ready ─► Delivery challan (Ready) ─► Dispatch ─► Delivered (re
 
 ## 1. Make the delivery challan
 
-1. Open the order (dashboard tile **Ready to send** lists them) and click **New challan**. If a challan is made but not sent yet, the button says **Open challan**.
+1. Open the order (the dashboard names them under **Needs attention**; **Ready to send** lists them) and click **New challan**. If a challan is made but not sent yet, the button says **Open challan**.
 2. Check the **Challan date** and choose **Deliver to** (the showroom, or the customer's own address).
 3. Tick the **job cards** going in this delivery. Only **packed** jobs can be ticked. One order can go in several deliveries.
 4. List the **boxes**: one line per box with what is in it ("Box 1: 2 counter sets, glass packed separately"). **Add box** for more.
@@ -24,7 +24,9 @@ Order Ready ─► Delivery challan (Ready) ─► Dispatch ─► Delivered (re
 
 ![A challan](../images/proc08-2-challan.jpg)
 
-**Print** gives the A4 challan with the customer, delivery address, jobs, boxes and transport, and lines for the receiver's signature:
+The page lists under each job card **what is sent**: item, size, finish and quantity. **Count the goods against it before the vehicle leaves.**
+
+**Print** gives the A4 challan with the customer, delivery address, the same list with quantities, boxes and transport, and lines for the receiver's signature:
 
 ![The delivery challan](../images/proc08-10-challan-pdf.jpg)
 
@@ -83,6 +85,7 @@ When the work at the shop is finished, one box records it:
 |---|---|
 | Sending goods without a challan | Always print the challan; the receiver signs it |
 | Fitted at the shop but not in the app | Click **Fitted** the same day with a photo. The order cannot close without it |
+| The customer does not want the rest, and the order stays open for ever | The Owner uses **Close with what was sent** on the order (Process 5) |
 | Deleting a planned visit because the day changed | Open the visit and use **Change** for the new date |
 
 More detail: User manual, chapter 32 (Dispatch and installation).

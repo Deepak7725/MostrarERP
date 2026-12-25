@@ -65,6 +65,9 @@ internal sealed class DashboardService(
                 ? await db.Receipts.AsNoTracking().WithinScope(me, Permissions.Receipts)
                     .Where(r => r.Status == ReceiptStatus.Received && r.RefundedOn == null && r.ReceiptDate >= monthStart && r.ReceiptDate <= today)
                     .SumAsync(r => r.Amount, cancellationToken).ConfigureAwait(false)
+                    - await db.CreditRefunds.AsNoTracking().WithinScope(me, Permissions.Receipts) // credit paid back this month (task H.3)
+                        .Where(r => r.Status == CreditRefundStatus.Paid && r.RefundDate >= monthStart && r.RefundDate <= today)
+                        .SumAsync(r => r.Amount, cancellationToken).ConfigureAwait(false)
                 : null,
             Sees(Permissions.Payables) ? await PayablesAsync(me, today, cancellationToken).ConfigureAwait(false) : null,
             Sees(Permissions.Expenses)
@@ -130,7 +133,8 @@ internal sealed class DashboardService(
             notInvoiced = (await orders.ListAsync(JustCount, new SalesOrderListFilter(SalesOrderListFilters.ToBill, null, null, null), cancellationToken).ConfigureAwait(false)).Total;
         }
 
-        return new DashboardOrdersDto(counts.GetValueOrDefault(SalesOrderStatus.InProduction), late.Total, week.Total, byStatus, notInvoiced);
+        var (waiting, due) = await orders.WaitingAdvanceAsync(cancellationToken).ConfigureAwait(false);
+        return new DashboardOrdersDto(counts.GetValueOrDefault(SalesOrderStatus.InProduction), late.Total, week.Total, byStatus, notInvoiced, waiting, due);
     }
 
     private async Task<DashboardProductionDto> ProductionAsync(CancellationToken cancellationToken)

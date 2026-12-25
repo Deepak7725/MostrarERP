@@ -11,7 +11,8 @@ namespace Mostrar.Application.Sales;
 /// <summary>
 /// One receipt, as the list, the order's Receipts tab and the customer's Receipts tab show it. An advance has an order; a
 /// payment (task 4.2) has none. <see cref="Invoices"/>: the invoice numbers it is set against; <see cref="Credit"/>: its money
-/// left as customer credit.
+/// left as customer credit. <see cref="CreditOnOrders"/>: orders its credit was set on (task H.3); <see cref="PaidBack"/>: its credit
+/// paid back to the customer. Money of an order cancelled with Refund is no credit: <see cref="CanMarkRefunded"/> settles that.
 /// </summary>
 public sealed record ReceiptDto(
     long Id,
@@ -36,7 +37,9 @@ public sealed record ReceiptDto(
     DateOnly? RefundedOn,
     string? RefundMode,
     string? RefundReference,
-    bool CanMarkRefunded);
+    bool CanMarkRefunded,
+    string? CreditOnOrders = null,
+    decimal PaidBack = 0m);
 
 /// <summary>Filters of the Receipts list. <see cref="Status"/>: "Received", "Cancelled" or blank/"all".</summary>
 public sealed record ReceiptListFilter(long? OrderId, long? CustomerId, long? ModeId, DateOnly? From, DateOnly? To, string? Status);

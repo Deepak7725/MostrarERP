@@ -35,7 +35,8 @@ Enquiries sent from the **website form** arrive as leads by themselves (source W
 
 ![A lead](../images/proc02-3-lead-page.jpg)
 
-- The line under the number says what happens next, with the dark button for it (**New shop design**, then **Open design** or **New quotation**, then **Follow-up done** once it is quoted). Beside it: **Follow-up done**, **WhatsApp**, and **More** with **Change status** and **Edit**.
+- At the top: the lead's name in large letters, with its number, status, contact and next follow-up under it.
+- The line under that says what happens next, with the dark button for it (**New shop design**, then **Open design** or **New quotation**, then **Follow-up done** once it is quoted). Beside it: **Follow-up done**, **WhatsApp**, and **More** with **Change status** and **Edit**.
 - The status line shows how far the lead has come.
 - **Activity** lists every call, visit, WhatsApp and note, newest first. **Attachments** keeps photos of the shop or a sketch.
 - **WhatsApp** opens a chat with the number filled in. On a phone, tap the **mobile number** to call.
@@ -81,7 +82,7 @@ Do this when the shop is serious: before you make a quotation for a final price,
 
 ![Customer page](../images/proc02-8-customer.jpg)
 
-Everything about one customer in one place: contacts, showrooms, leads, shop designs, quotations, orders, receipts, invoices, money owed, activity and files. Use **Add contact** for a second person (the owner's son, the store manager) and **Add showroom** for a second branch.
+Everything about one customer in one place: contacts, showrooms, leads, shop designs, quotations, receipts, open invoices, activity and files. What they **owe**, what is **overdue** and the salesperson are at the top. The **Money** card shows their **Free credit** (Process 9). Use **Add contact** for a second person (the owner's son, the store manager) and **Add showroom** for a second branch.
 
 ---
 

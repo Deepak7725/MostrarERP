@@ -466,6 +466,177 @@ public class DispatchTests(DatabasesFixture databases)
         Assert.Equal(list.Total, (await DashboardAsync(owner)).Orders!.NotInvoiced);
     }
 
+    /// <summary>
+    /// Task H.2: an order sent in part is found under Not yet invoiced until what was sent is billed, the challan says what was sent, and
+    /// the draft invoice shows it beside each line without changing what is billed.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task A_part_sent_order_is_found_and_billed_by_what_was_sent(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        var (first, _, _) = await TwoJobsAsync(owner, s);
+        var q = await SendAsync<QuotationDto>(owner, HttpMethod.Post, "/api/quotations", new SaveQuotationRequest(first.CustomerId, null, null, Today.AddDays(15), "33", null, "Terms", null,
+            [new SaveQuotationLineRequest(null, "Counter set", null, null, 4, s.Nos, 10000m, 0m, s.Gst, s.Hsn), new SaveQuotationLineRequest(null, "Ring tray", null, null, 2, s.Nos, 500m, 0m, s.Gst, s.Hsn)],
+            [new SaveQuotationChargeRequest("Transport", 1000m, s.Gst)], null));
+        q = await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{q.Id}/send", new QuotationActionRequest(null, q.Version));
+        q = await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{q.Id}/customer-approved", new QuotationActionRequest(null, q.Version));
+        var order = await SendAsync<SalesOrderDto>(owner, HttpMethod.Post, $"/api/orders/from-quotation/{q.Id}", new ConvertToOrderRequest(Today.AddDays(30), false, null, q.Version));
+        var (counter, tray, transport) = (order.Lines[0].Id, order.Lines[1].Id, order.Charges[0].Id);
+
+        // A component points at a goods line of its own order only; the link comes back with the card and goes when it is left out.
+        CreateJobCardRequest Card(string title, params JobCardComponentRequest[] parts) => new(order.Id, title, Today.AddDays(10), null, parts);
+        foreach (var wrong in new[] { transport, first.Lines[0].Id, 0 })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync(Uri("/api/job-cards"), Card("Wrong", new JobCardComponentRequest("Counter", null, 1, null, null, null, wrong)))).StatusCode);
+        }
+
+        var a = await SendAsync<JobCardDto>(owner, HttpMethod.Post, "/api/job-cards", Card("Counters 1 and 2",
+            new JobCardComponentRequest("Counter set", "120 × 45", 2, "MDF 18 mm", "Navy velvet", "Mind the edges", counter)));
+        Assert.Equal([counter], a.Components.Select(c => c.OrderLineId));
+        var b = await SendAsync<JobCardDto>(owner, HttpMethod.Post, "/api/job-cards", Card("The rest", new JobCardComponentRequest("Counter set", null, 2, null, null, null)));
+        SaveJobCardRequest Rest(params JobCardComponentRequest[] parts) => new(b.Title, b.TargetDate, null, parts, b.Version);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(Uri($"/api/job-cards/{b.Id}"), Rest(new JobCardComponentRequest("Counter", null, 1, null, null, null, transport)))).StatusCode);
+        b = await SendAsync<JobCardDto>(owner, HttpMethod.Put, $"/api/job-cards/{b.Id}", Rest(new("Counter set", null, 2, null, null, null, counter), new("Ring tray", null, 2, null, null, null, tray)));
+        Assert.Equal([counter, tray], b.Components.Select(c => c.OrderLineId));
+
+        // Packed is not sent.
+        await PackAsync(owner, a);
+        Assert.Empty(await ToBillAsync(owner));
+        var packed = Assert.Single((await owner.GetFromJsonAsync<DispatchOptionsDto>(Uri($"/api/challans/order/{order.Id}")))!.PackedJobs);
+        Assert.Equal([new("Counter set", "120 × 45", "Navy velvet", 2, "Nos")], packed.Components);
+        var challan = await SendAsync<ChallanDto>(owner, HttpMethod.Post, "/api/challans", Challan(order.Id, null, a.Id));
+        Assert.Empty(await ToBillAsync(owner));
+        challan = await SendAsync<ChallanDto>(owner, HttpMethod.Post, $"/api/challans/{challan.Id}/dispatch", new ChallanActionRequest(challan.Version));
+        Assert.Equal(packed.Components, Assert.Single(challan.Jobs).Components);
+        var paper = await owner.GetByteArrayAsync(Uri($"/api/challans/{challan.Id}/pdf"));
+        Assert.Equal("%PDF"u8.ToArray(), paper[..4]);
+
+        // Sent and not billed: found by the list and counted by the dashboard, within the person's own orders.
+        Assert.Equal("InProduction", await OrderStatusAsync(owner, order.Id));
+        Assert.Equal([order.Id], await ToBillAsync(owner));
+        Assert.Empty(await ToBillAsync(sales));
+
+        // The draft shows what was sent, and still starts with everything that is left.
+        var draft = await SendAsync<InvoiceDto>(owner, HttpMethod.Post, "/api/invoices", new CreateInvoiceRequest(order.Id));
+        Assert.Equal([2m, 0m, null], draft.Lines.Select(l => l.Sent)); // every row of the sent card is linked
+        Assert.Equal([4m, 2m, 1m], draft.Lines.Select(l => l.Quantity));
+        Assert.Equal([order.Id], await ToBillAsync(owner)); // a draft bills nothing
+        draft = await SendAsync<InvoiceDto>(owner, HttpMethod.Put, $"/api/invoices/{draft.Id}",
+            new SaveInvoiceRequest(draft.InvoiceDate, draft.PlaceOfSupply, [new SaveInvoiceLineRequest(counter, 2m, "4421")], draft.Version));
+        var raised = await SendAsync<InvoiceDto>(owner, HttpMethod.Post, $"/api/invoices/{draft.Id}/raise", new InvoiceActionRequest(draft.Version));
+        Assert.Null(Assert.Single(raised.Lines).Sent);
+        Assert.Empty(await ToBillAsync(owner)); // the rest is not sent yet
+
+        await PackAsync(owner, b);
+        Assert.Equal([order.Id], await ToBillAsync(owner)); // Ready, as before
+        await DispatchAsync(owner, order.Id, b.Id);
+        draft = await SendAsync<InvoiceDto>(owner, HttpMethod.Post, "/api/invoices", new CreateInvoiceRequest(order.Id));
+        Assert.Equal([(4m, 2m), (2m, 2m), (null, 1m)], draft.Lines.Select(l => (l.Sent, l.Quantity)));
+    }
+
+    /// <summary>Task H.2: job cards that do not say which order line they hold give "not known", never a guess; such a part-sent order is listed until its goods are billed.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task What_was_sent_is_not_known_from_typed_job_cards(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        async Task<decimal?> SentAsync(long orderId) => (await SendAsync<InvoiceDto>(owner, HttpMethod.Post, "/api/invoices", new CreateInvoiceRequest(orderId))).Lines[0].Sent;
+
+        // Nothing sent at all is known: none.
+        var (typed, a, _) = await TwoJobsAsync(owner, s);
+        Assert.Equal(0m, await SentAsync(typed.Id));
+        await PackAsync(owner, a);
+        await DispatchAsync(owner, typed.Id, a.Id);
+        Assert.Null(await SentAsync(typed.Id));
+        Assert.Equal([typed.Id], await ToBillAsync(owner));
+        await ActAsync(owner, typed.Id, "hold"); // cannot be invoiced now
+        Assert.Empty(await ToBillAsync(owner));
+        await ActAsync(owner, typed.Id, "resume");
+        await RaiseAsync(owner, typed.Id);
+        Assert.Empty(await ToBillAsync(owner));
+
+        // Renamed rows beside a linked one: the 2 linked pieces are out, and maybe 2 more. Not "2 sent".
+        var (renamed, d, e) = await TwoJobsAsync(owner, s);
+        d = await SendAsync<JobCardDto>(owner, HttpMethod.Put, $"/api/job-cards/{d.Id}", new SaveJobCardRequest(d.Title, d.TargetDate, null, [new("Counter set", null, 2, null, null, null, renamed.Lines[0].Id)], d.Version));
+        e = await SendAsync<JobCardDto>(owner, HttpMethod.Put, $"/api/job-cards/{e.Id}", new SaveJobCardRequest(e.Title, e.TargetDate, null,
+            [new("Counter, left side", null, 2, null, null, null), new("Counter set", null, 1, null, null, null, renamed.Lines[0].Id)], e.Version));
+        await PackAsync(owner, d);
+        await DispatchAsync(owner, renamed.Id, d.Id);
+        Assert.Equal(2m, await SentAsync(renamed.Id)); // so far every sent row is linked
+        await PackAsync(owner, e);
+        await DispatchAsync(owner, renamed.Id, e.Id);
+        Assert.Null(await SentAsync(renamed.Id));
+
+        // Close with what was sent then asks the Owner: no figure filled in, and not below the 3 that surely went.
+        var ask = (await owner.GetFromJsonAsync<CloseShortOptionsDto>(Uri($"/api/orders/{renamed.Id}/close-short")))!;
+        Assert.Equal((null, null, 3m), (ask.Lines[0].Sent, ask.Lines[0].Suggested, ask.Lines[0].Least));
+        Assert.True((await owner.GetFromJsonAsync<SalesOrderDto>(Uri($"/api/orders/{renamed.Id}")))!.CanCloseShort);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync(Uri($"/api/orders/{renamed.Id}/close-short"),
+            new CloseShortRequest("Rest dropped", [new(renamed.Lines[0].Id, 2m)], ask.Version))).StatusCode);
+        await RaiseAsync(owner, renamed.Id); // out of the list below
+
+        // More pieces on the cards than ordered: the numbers do not fit the line.
+        var (order, c, _) = await TwoJobsAsync(owner, s);
+        c = await SendAsync<JobCardDto>(owner, HttpMethod.Put, $"/api/job-cards/{c.Id}", new SaveJobCardRequest(c.Title, c.TargetDate, null, [new("Counter set", null, 5, null, null, null, order.Lines[0].Id)], c.Version));
+        await PackAsync(owner, c);
+        await DispatchAsync(owner, order.Id, c.Id);
+        Assert.Null(await SentAsync(order.Id));
+        Assert.Equal([order.Id], await ToBillAsync(owner));
+    }
+
+    /// <summary>Task H.2: "Waiting for advance" counts the Confirmed orders production cannot start on, with what is still due; its list shows the same orders.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Waiting_for_advance_counts_the_orders_it_opens(DatabaseProvider provider)
+    {
+        var s = await SetUpAsync(provider);
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, s.Company.Owner);
+        using var sales = await SignInAsync(api, s.Company.Salesperson);
+        async Task<(SalesOrderDto Order, JobCardDto Job)> OrderAsync(decimal advance, long? person = null)
+        {
+            var (order, job, _) = await TwoJobsAsync(owner, s, person: person);
+            await using var db = await databases.CreateContextAsync(provider);
+            await db.SalesOrders.IgnoreQueryFilters().Where(o => o.Id == order.Id).ExecuteUpdateAsync(x => x.SetProperty(o => o.AdvanceRequired, advance));
+            return (order, job);
+        }
+
+        Task PayAsync(SalesOrderDto o, decimal amount) => SendAsync<ReceiptDto>(owner, HttpMethod.Post, "/api/receipts", new CreateReceiptRequest(o.Id, Today, s.Cash, null, null, amount));
+        async Task ExpectAsync(HttpClient who, decimal due, params SalesOrderDto[] wanted)
+        {
+            var list = (await who.GetFromJsonAsync<PagedResult<SalesOrderListItemDto>>(Uri("/api/orders?status=WaitingAdvance")))!;
+            Assert.Equal(wanted.Select(o => o.Id).OrderDescending(), list.Items.Select(o => o.Id));
+            var tile = (await DashboardAsync(who)).Orders!;
+            Assert.Equal((wanted.Length, due), (tile.WaitingAdvance, tile.AdvanceDue));
+        }
+
+        var (none, _) = await OrderAsync(10000m, s.Company.Salesperson.Id);
+        var (part, partJob) = await OrderAsync(10000m);
+        await PayAsync(part, 4000m);
+        var (full, fullJob) = await OrderAsync(10000m);
+        await PayAsync(full, 10000m);
+        await OrderAsync(0m); // no advance asked
+        await ExpectAsync(owner, 16000m, none, part);
+        await ExpectAsync(sales, 10000m, none);
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync(Uri("/api/orders/export?status=WaitingAdvance&columns=number"))).StatusCode);
+
+        // The same rule as Start: refused while the order is listed, allowed when it is not.
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/job-cards/{partJob.Id}/start"), new JobCardMoveRequest(partJob.Version, null, null))).StatusCode);
+        await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{fullJob.Id}/start", new JobCardMoveRequest(fullJob.Version, null, null));
+
+        // Money received on the order's invoice counts too; an order on hold is not waiting.
+        var invoice = await RaiseAsync(owner, part.Id);
+        await SendAsync<ReceiptDto>(owner, HttpMethod.Post, "/api/receipts/payments", Pay(part.CustomerId, s.Cash, 5000m, invoice.Id));
+        await ExpectAsync(owner, 11000m, none, part);
+        await SendAsync<ReceiptDto>(owner, HttpMethod.Post, "/api/receipts/payments", Pay(part.CustomerId, s.Cash, 1000m, invoice.Id));
+        await ExpectAsync(owner, 10000m, none);
+        await ActAsync(owner, none.Id, "hold");
+        await ExpectAsync(owner, 0m);
+    }
+
     /// <summary>Task G.1: a missed Installation tick is put right after production started, and the order still closes; other fields stay locked.</summary>
     [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
     public async Task A_missed_installation_tick_is_put_right_after_production_started(DatabaseProvider provider)
@@ -699,6 +870,14 @@ public class DispatchTests(DatabasesFixture databases)
     }
 
     // ---- helpers ----
+
+    /// <summary>The orders under Not yet invoiced; the dashboard must count the same ones.</summary>
+    private static async Task<IEnumerable<long>> ToBillAsync(HttpClient client)
+    {
+        var list = (await client.GetFromJsonAsync<PagedResult<SalesOrderListItemDto>>(Uri("/api/orders?status=ToBill")))!;
+        Assert.Equal(list.Total, (await DashboardAsync(client)).Orders!.NotInvoiced);
+        return list.Items.Select(o => o.Id);
+    }
 
     private static async Task<(SalesOrderDto Order, JobCardDto A, JobCardDto B)> TwoJobsAsync(HttpClient client, Setup s, bool installation = false, long? person = null)
     {

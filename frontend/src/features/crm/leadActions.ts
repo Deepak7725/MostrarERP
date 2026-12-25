@@ -35,7 +35,7 @@ export function leadNext(
   status: LeadStatus, can: Record<LeadAction, boolean>, who: Partial<Record<LeadAction, string>>,
 ): { state: NextStepState; main: LeadAction | null } {
   if (status === 'Won') return { state: { kind: 'done', text: 'This lead is now a customer.' }, main: null }
-  if (status === 'Lost') return { state: { kind: 'done', text: 'This lead was lost. Use Change status if they ask again.' }, main: null }
+  if (status === 'Lost') return { state: { kind: 'stopped', text: 'This lead was lost. Use Change status if they ask again.' }, main: null }
   const text = (action: LeadAction) => status === 'Quoted' && action === 'followUp' ? 'ask the customer about the quotation' : TEXT[action]
   const main = leadMainAction(status, can)
   if (main) return { state: { kind: 'next', text: text(main) }, main }

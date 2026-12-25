@@ -4,68 +4,113 @@
   justify-content: space-between;
   gap: var(--space-3);
   flex-wrap: wrap;
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-4) 0; /* level with the table under it */
 }
 
+/* As wide as its boxes: when the line is full the tools go under it together, not one filter at a time. */
 .filters {
   display: flex;
   align-items: flex-end;
   gap: var(--space-3);
   flex-wrap: wrap;
-  flex: 1 1 320px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
 .filters > * {
-  min-width: 140px;
+  min-width: 120px;
 }
 
-.search {
-  flex: 1 1 220px;
+/* A tick box stands on the centre line of the boxes beside it. */
+.filters > label {
+  align-items: center;
+  min-height: var(--control-md);
+}
+
+/* A long option (a supplier's name) does not push the tools to a second line. */
+.filters > :has(> select) {
+  max-width: 170px;
+}
+
+/* Asks for 170 px, whatever the browser's own width of a text box, and grows into the room there is. */
+.toolbar .search {
+  flex: 1 1 170px;
+  min-width: 170px;
   max-width: 340px;
 }
 
+.search input {
+  width: 0;
+  min-width: 100%;
+}
+
+.tools,
 .actions {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
+  min-height: var(--control-md);
+  margin-left: auto;
 }
 
-/* No actions of its own and no Filters button: no empty box, no gap. */
-.actions:has(> .toggle:only-child) {
-  display: none;
-}
-
-.actions .toggle {
+.tools:empty,
+.actions:empty,
+.toolbar .toggle {
   display: none;
 }
 
 @media (max-width: 640px) {
-  .search {
+  .toolbar {
+    padding: 0 0 var(--space-3);
+  }
+
+  .toolbar:not(:first-child) {
+    padding-top: var(--space-3);
+  }
+
+  .toolbar .search,
+  .filters > :has(> select) {
     max-width: none;
   }
 
-  .filters > * {
+  .filters,
+  .filters > *,
+  .tools {
     flex: 1 1 100%;
   }
 
-  /* Phones: the search box first; the filters open with the Filters button. A toolbar without a search box shows them all. */
-  .toolbar:has(.search ~ *, * ~ .search) .actions,
-  .toolbar:has(.search ~ *, * ~ .search) .toggle {
-    display: flex;
+  .tools,
+  .actions {
+    margin-left: 0;
   }
 
-  .toolbar:not([data-open]) .filters:has(> .search) > :not(.search) {
-    display: none;
-  }
-
-  /* The filters open below the button, so it stays under the finger. */
+  /* With a search box: search and Filters on one line; the filters and the tools open under it. Without one, everything shows. */
   .filters:has(> .search) {
     display: contents;
   }
 
+  .toolbar .filters > .search {
+    flex: 1 1 0;
+    min-width: 140px;
+  }
+
+  .toolbar:has(.search ~ *, * ~ .search, .tools:not(:empty)):has(.search) .toggle {
+    display: inline-flex;
+    height: var(--control-md);
+  }
+
   .filters:has(> .search) > :not(.search) {
     order: 1;
+  }
+
+  .toolbar:has(.search) .tools {
+    order: 2;
+  }
+
+  .toolbar:not([data-open]) .filters:has(> .search) > :not(.search),
+  .toolbar:not([data-open]):has(.search) .tools {
+    display: none;
   }
 }
 

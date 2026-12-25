@@ -2,16 +2,17 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { Plus } from 'lucide-react'
 import {
-  Badge, Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar,
+  Badge, Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn,
   type Column,
 } from '../../shared/ui'
-import { formatDate, formatINR } from '../../shared/lib/format'
+import { formatDate } from '../../shared/lib/format'
 import { useListState } from '../../shared/hooks/useListState'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   docNo, exportQuotations, getQuotationOptions, getQuotations, QUOTATION_OPTIONS_KEY, QUOTATIONS_KEY, STATUS_BADGE, statusName, type QuotationListItem,
 } from './quotationsApi'
 import styles from './Quotations.module.css'
+import page from '../../shared/ui/page.module.css'
 
 /**
  * Quotations (task 1.8, spec §5). Current versions by default (Revised ones under "All"); a "Waiting for approval" chip
@@ -23,7 +24,7 @@ export function QuotationsPage() {
   const canExport = usePermission(SCREENS.quotations, 'export')
   const navigate = useNavigate()
   const list = useListState('sales.quotations', { filters: FILTERS, sort: '-number' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...QUOTATIONS_KEY, 'list', params],
@@ -45,17 +46,17 @@ export function QuotationsPage() {
       hideable: false,
       sortKey: 'number',
       cell: (q) => (
-        <span className={styles.person}>
-          <Link className={styles.link} to={`/quotations/${q.id}`}>{q.partyName}</Link>
-          <span className={styles.meta}>{docNo(q)}{q.isLead ? ' · lead' : ''}</span>
+        <span className={page.person}>
+          <Link className={page.link} to={`/quotations/${q.id}`}>{q.partyName}</Link>
+          <span className={page.meta}>{docNo(q)}{q.isLead ? ' · lead' : ''}</span>
         </span>
       ),
     },
     { id: 'status', header: 'Status', sortKey: 'status', cell: (q) => <Badge variant={STATUS_BADGE[q.status]}>{statusName(options, q.status)}</Badge> },
-    { id: 'total', header: 'Total', sortKey: 'grandTotal', align: 'end', cell: (q) => <span className={styles.num}>{formatINR(q.grandTotal)}</span> },
-    { id: 'quoteDate', header: 'Date', sortKey: 'quoteDate', cell: (q) => <span className={styles.nowrap}>{formatDate(q.quoteDate)}</span> },
-    { id: 'validTill', header: 'Valid till', sortKey: 'validTill', cell: (q) => <span className={styles.nowrap}>{formatDate(q.validTill)}</span> },
-    { id: 'assignedTo', header: 'Salesperson', value: (q) => q.assignedTo ?? '' },
+    { id: 'total', header: 'Total', phone: 'amount', sortKey: 'grandTotal', money: (q) => q.grandTotal },
+    { id: 'quoteDate', header: 'Date', phone: 'plain', sortKey: 'quoteDate', cell: (q) => <span className={page.nowrap}>{formatDate(q.quoteDate)}</span> },
+    { id: 'validTill', header: 'Valid till', sortKey: 'validTill', cell: (q) => <span className={page.nowrap}>{formatDate(q.validTill)}</span> },
+    { id: 'assignedTo', header: 'Salesperson', phone: 'plain', value: (q) => q.assignedTo ?? '' },
   ]
   const exportColumns = columns.filter((c) => !list.hidden.includes(c.id)).flatMap((c) => EXPORT_KEYS[c.id] ?? [])
   const add = canCreate && <Button variant="primary" icon={<Plus />} onClick={() => void navigate('/quotations/new')}>New quotation</Button>
@@ -74,7 +75,8 @@ export function QuotationsPage() {
             </div>
           )}
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
@@ -158,15 +160,15 @@ export function PartyQuotations({ customerId, leadId, open = true }: { customerI
       id: 'number',
       header: 'Quotation',
       primary: true,
-      cell: (q) => <Link className={styles.link} to={`/quotations/${q.id}`}>{docNo(q)}</Link>,
+      cell: (q) => <Link className={page.link} to={`/quotations/${q.id}`}>{docNo(q)}</Link>,
     },
     { id: 'status', header: 'Status', cell: (q) => <Badge variant={STATUS_BADGE[q.status]}>{statusName(options, q.status)}</Badge> },
-    { id: 'total', header: 'Total', align: 'end', cell: (q) => <span className={styles.num}>{formatINR(q.grandTotal)}</span> },
-    { id: 'quoteDate', header: 'Date', cell: (q) => <span className={styles.nowrap}>{formatDate(q.quoteDate)}</span> },
+    { id: 'total', header: 'Total', phone: 'amount', money: (q) => q.grandTotal },
+    { id: 'quoteDate', header: 'Date', phone: 'plain', cell: (q) => <span className={page.nowrap}>{formatDate(q.quoteDate)}</span> },
   ]
   if (isError) return <State kind="error" title="Could not load the quotations" />
   return (
-    <div className={styles.stack}>
+    <div className={page.stack}>
       {canCreate && (
         <div className={styles.dialogActions}>
           <Button variant="secondary" size="sm" icon={<Plus />} onClick={() => void navigate(`/quotations/new?${target}`)}>New quotation</Button>

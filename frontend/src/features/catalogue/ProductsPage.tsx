@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { Image, Percent, Plus } from 'lucide-react'
 import {
-  Badge, Button, Card, CardBody, Checkbox, ExportButton, PageHeader, Pagination, SearchInput, Select, Skeleton, State, Toolbar,
+  Badge, Button, Card, CardBody, Checkbox, ExportButton, PageHeader, Pagination, SearchInput, Select, Skeleton, State, Toolbar, filtersOn,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { attachmentUrl } from '../../shared/records/recordsApi'
@@ -24,7 +24,7 @@ export function ProductsPage() {
   const canExport = usePermission(SCREENS.products, 'export')
   const navigate = useNavigate()
   const list = useListState('catalogue.products', { filters: FILTERS, sort: 'name', pageSize: 25 })
-  const query = { sort: list.sort, search: list.search, categoryId: list.filters.categoryId, modelId: list.filters.modelId, showInactive: list.filters.showInactive }
+  const query = { sort: list.sort, search: list.searchFor, categoryId: list.filters.categoryId, modelId: list.filters.modelId, showInactive: list.filters.showInactive }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...PRODUCTS_KEY, 'list', params],
@@ -51,7 +51,8 @@ export function ProductsPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 {canExport && <ExportButton onExport={() => exportProducts(query)} />}

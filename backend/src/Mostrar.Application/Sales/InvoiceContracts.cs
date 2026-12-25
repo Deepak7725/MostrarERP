@@ -41,7 +41,8 @@ public static class InvoiceExport
 /// <summary>
 /// One order line on the invoice. On a Draft every order line still open is listed (<see cref="Quantity"/> 0 = not billed now);
 /// once raised only the billed lines. <see cref="LeftToBill"/> = ordered − billed on other raised invoices.
-/// <see cref="HsnFromOrder"/> false = the HSN can be typed on the Draft.
+/// <see cref="HsnFromOrder"/> false = the HSN can be typed on the Draft. <see cref="Sent"/> (Draft only, task H.2): how many went out on
+/// dispatched challans, for information; null = not known (a charge, typed job cards, or cards made before the link was kept).
 /// </summary>
 public sealed record InvoiceLineDto(
     long SalesOrderLineId,
@@ -59,7 +60,8 @@ public sealed record InvoiceLineDto(
     decimal GstPercent,
     decimal Taxable,
     decimal Gst,
-    decimal Amount);
+    decimal Amount,
+    decimal? Sent);
 
 public sealed record InvoiceTotalsDto(
     bool IsInterState,
@@ -71,7 +73,11 @@ public sealed record InvoiceTotalsDto(
     decimal GrandTotal,
     string AmountInWords);
 
-public sealed record InvoiceAdvanceDto(long ReceiptId, string ReceiptNumber, DateOnly ReceiptDate, decimal Amount);
+/// <summary>
+/// The order's advance taken off the invoice. <see cref="IsCredit"/>: customer credit that was set on the order (task H.3);
+/// <see cref="ReceiptNumber"/> and <see cref="ReceiptDate"/> are then its source's, a receipt or (with <see cref="CreditNoteId"/>) a credit note.
+/// </summary>
+public sealed record InvoiceAdvanceDto(long? ReceiptId, string ReceiptNumber, DateOnly ReceiptDate, decimal Amount, bool IsCredit = false, long? CreditNoteId = null);
 
 /// <summary>
 /// Task 4.2: money set against the invoice after Raise. <see cref="Kind"/>: "Payment" (a receipt), "Credit" (customer credit used)
@@ -79,6 +85,11 @@ public sealed record InvoiceAdvanceDto(long ReceiptId, string ReceiptNumber, Dat
 /// </summary>
 public sealed record InvoiceMoneyDto(string Kind, long SourceId, string Number, DateOnly Date, decimal Amount);
 
+/// <summary>An issued credit note of the invoice, with its whole amount (the <see cref="InvoiceMoneyDto"/> row has only what it took off this invoice).</summary>
+public sealed record InvoiceCreditNoteDto(long Id, string Number, DateOnly Date, decimal Amount, bool BillAgain);
+
+/// <param name="CanCreditNote">False too when everything on the invoice is credited back.</param>
+/// <param name="CreditNotes">Empty without the right to see credit notes.</param>
 /// <param name="AdvanceAvailable">On a Draft: advance received on the order and not yet used by another invoice (taken off at Raise).</param>
 /// <param name="CreditAvailable">The customer's credit that "Use credit" can set against this invoice (0 when nothing is owed on it).</param>
 public sealed record InvoiceDto(
@@ -113,7 +124,8 @@ public sealed record InvoiceDto(
     bool CanReceivePayment,
     bool CanUseCredit,
     bool CanCreditNote,
-    int Version);
+    int Version,
+    IReadOnlyList<InvoiceCreditNoteDto> CreditNotes);
 
 public sealed record CreateInvoiceRequest(long OrderId);
 

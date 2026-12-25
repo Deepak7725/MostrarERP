@@ -3,15 +3,15 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import {
-  Badge, Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, Input, PageHeader, Pagination, SearchInput, Select, State, Toolbar, type Column,
+  Badge, Button, Card, CardBody, ColumnChooser, DataTable, DateRange, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn, type Column,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
-import { formatDate, formatINR } from '../../shared/lib/format'
+import { formatDate } from '../../shared/lib/format'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   BILL_OPTIONS_KEY, BILL_STATUS_BADGE, BILL_STATUS_NAME, BILLS_KEY, exportBills, getBillOptions, getBills, type SupplierBillListItem,
 } from './payablesApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 
 const FILTERS = { status: '', supplierId: '', from: '', to: '' }
 
@@ -41,11 +41,11 @@ const columns: Column<SupplierBillListItem>[] = [
     ),
   },
   { id: 'status', header: 'Status', sortKey: 'status', cell: (b) => <Badge variant={BILL_STATUS_BADGE[b.status]}>{BILL_STATUS_NAME[b.status]}</Badge> },
-  { id: 'billDate', header: 'Bill date', sortKey: 'billDate', cell: (b) => <span className={styles.nowrap}>{formatDate(b.billDate)}</span> },
+  { id: 'billDate', header: 'Bill date', phone: 'plain', sortKey: 'billDate', cell: (b) => <span className={styles.nowrap}>{formatDate(b.billDate)}</span> },
   { id: 'dueDate', header: 'Due', sortKey: 'dueDate', cell: (b) => <span className={styles.nowrap}>{formatDate(b.dueDate)}</span> },
-  { id: 'goodsReceipt', header: 'Goods receipt', cell: (b) => b.goodsReceiptNumber ?? '—' },
-  { id: 'grandTotal', header: 'Total', sortKey: 'grandTotal', align: 'end', cell: (b) => formatINR(b.grandTotal) },
-  { id: 'balance', header: 'Balance', sortKey: 'balance', align: 'end', cell: (b) => formatINR(b.balance) },
+  { id: 'goodsReceipt', header: 'Goods receipt', phone: 'hidden', cell: (b) => b.goodsReceiptNumber ?? '—' },
+  { id: 'grandTotal', header: 'Total', phone: 'amount', sortKey: 'grandTotal', money: (b) => b.grandTotal },
+  { id: 'balance', header: 'Balance', sortKey: 'balance', money: (b) => (b.status === 'Cancelled' ? null : b.balance) },
 ]
 
 /** Supplier bills (task 4.3, spec §10). `?supplierId=` (from Payables) starts the list on one supplier's unpaid bills. */
@@ -65,7 +65,7 @@ export function SupplierBillsPage() {
     }
   }, [params, setParams, setFilters])
   const { data: options } = useQuery({ queryKey: BILL_OPTIONS_KEY, queryFn: ({ signal }) => getBillOptions(signal) })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const request = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...BILLS_KEY, 'list', request],
@@ -85,7 +85,8 @@ export function SupplierBillsPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
@@ -106,8 +107,7 @@ export function SupplierBillsPage() {
               <option value="">All suppliers</option>
               {options?.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
-            <Input type="date" aria-label="From date" value={list.filters.from} onChange={(e) => list.setFilters({ from: e.target.value })} />
-            <Input type="date" aria-label="To date" value={list.filters.to} onChange={(e) => list.setFilters({ to: e.target.value })} />
+            <DateRange label="Bill date" from={list.filters.from} to={list.filters.to} onChange={list.setFilters} />
           </Toolbar>
           {isError ? (
             <State kind="error" title="Could not load the supplier bills" action={<Button onClick={() => void refetch()}>Try again</Button>} />

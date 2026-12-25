@@ -2,10 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
 import { Image, Pencil } from 'lucide-react'
 import {
-  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, KeyValueList, PageHeader, State,
+  Badge, Breadcrumbs, Button, Card, CardBody, CardHeader, DataTable, DetailLayout, KeyValueList, RecordHeader,
   Tabs, TabsContent, TabsList, TabsTrigger, type Column, type KeyValue,
 } from '../../shared/ui'
-import { formatINR } from '../../shared/lib/format'
 import { RecordActivity } from '../../shared/records/RecordPanels'
 import { attachmentUrl } from '../../shared/records/recordsApi'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
@@ -13,7 +12,9 @@ import { ProductPhotos } from './ProductPhotos'
 import { priceRange, sizeText } from './productSchema'
 import { LengthUnitSelect } from '../../shared/length/LengthField'
 import { useLengthUnit } from '../../shared/length/lengthUnit'
+import { RecordError } from '../../shared/records/RecordError'
 import { getProduct, getProductOptions, PRODUCT_OPTIONS_KEY, productKey, type Variant } from './productsApi'
+import page from '../../shared/ui/page.module.css'
 import styles from './Catalogue.module.css'
 
 /**
@@ -23,11 +24,11 @@ import styles from './Catalogue.module.css'
 export function ProductPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
-  const { data: product, isLoadingError: isError } = useQuery({ queryKey: productKey(id), queryFn: ({ signal }) => getProduct(id, signal) })
+  const { data: product, isLoadingError: isError, error } = useQuery({ queryKey: productKey(id), queryFn: ({ signal }) => getProduct(id, signal) })
   const { data: options } = useQuery({ queryKey: PRODUCT_OPTIONS_KEY, queryFn: ({ signal }) => getProductOptions(signal) })
   const lengthUnit = useLengthUnit()
 
-  if (isError) return <State kind="error" title="Could not open this product" description="It may not exist, or you may not have access to it." />
+  if (isError) return <RecordError title="Could not open this product" error={error} />
   if (!product) return <PageSkeleton />
 
   const names = (ids: number[], list: { id: number; name: string }[] | undefined) =>
@@ -36,20 +37,18 @@ export function ProductPage() {
   const active = product.variants.filter((v) => v.isActive).map((v) => v.salePrice)
   const columns: Column<Variant>[] = [
     { id: 'label', header: 'Size', primary: true, cell: (v) => v.label },
-    { id: 'size', header: 'L × W × H', value: (v) => sizeText(v, lengthUnit) || '—' },
-    { id: 'sale', header: 'Sale price', align: 'end', cell: (v) => <span className={styles.nowrap}>{formatINR(v.salePrice)}</span> },
+    { id: 'size', header: 'L × W × H', phone: 'plain', value: (v) => sizeText(v, lengthUnit) || '—' },
+    { id: 'sale', header: 'Sale price', phone: 'amount', money: (v) => v.salePrice },
     ...(showCost
-      ? [{ id: 'cost', header: 'Cost price', align: 'end' as const, cell: (v: Variant) => (v.costPrice == null ? '—' : <span className={styles.nowrap}>{formatINR(v.costPrice)}</span>) }]
+      ? [{ id: 'cost', header: 'Cost price', money: (v: Variant) => v.costPrice }]
       : []),
     { id: 'status', header: 'Status', cell: (v) => <Badge variant={v.isActive ? 'ok' : 'neutral'}>{v.isActive ? 'On' : 'Off'}</Badge> },
   ]
   const rows: KeyValue[] = [
-    { label: 'Category', value: product.category },
     { label: 'Model', value: product.model ?? '—' },
     { label: 'Unit', value: product.unit },
     { label: 'HSN code', value: product.hsnCode, mono: true },
     { label: 'GST', value: product.gst },
-    { label: 'Price', value: active.length > 0 ? priceRange(Math.min(...active), Math.max(...active)) : '—' },
     { label: 'Finishes', value: names(product.finishIds, options?.finishes) },
     { label: 'Colours', value: names(product.colourIds, options?.colours) },
   ]
@@ -57,15 +56,14 @@ export function ProductPage() {
   return (
     <>
       <Breadcrumbs items={[{ label: 'Products', to: '/products' }, { label: product.code }]} />
-      <PageHeader
-        sticky
-        title={
-          <span className={styles.titleRow}>
-            <span className={styles.docNo}>{product.code}</span>
-            <Badge variant={product.isActive ? 'ok' : 'neutral'}>{product.isActive ? 'Active' : 'Switched off'}</Badge>
-          </span>
-        }
-        description={product.name}
+      <RecordHeader
+        title={product.name}
+        number={product.code}
+        badge={<Badge variant={product.isActive ? 'ok' : 'neutral'}>{product.isActive ? 'Active' : 'Switched off'}</Badge>}
+        facts={[
+          { label: 'Price', value: active.length > 0 ? priceRange(Math.min(...active), Math.max(...active)) : '—' },
+          { label: 'Category', value: product.category },
+        ]}
         actions={product.canEdit && <Button variant="secondary" icon={<Pencil />} onClick={() => void navigate(`/products/${product.id}/edit`)}>Edit</Button>}
       />
       <DetailLayout
@@ -79,8 +77,10 @@ export function ProductPage() {
                   <TabsTrigger value="activity">Activity</TabsTrigger>
                 </TabsList>
                 <TabsContent value="sizes">
-                  <LengthUnitSelect />
-                  <DataTable caption="Sizes and prices" columns={columns} data={product.variants} getRowId={(v) => String(v.id)} />
+                  <div className={page.stack}>
+                    <LengthUnitSelect />
+                    <DataTable caption="Sizes and prices" columns={columns} data={product.variants} getRowId={(v) => String(v.id)} />
+                  </div>
                 </TabsContent>
                 <TabsContent value="photos">
                   <ProductPhotos productId={product.id} mainPhotoId={product.mainPhotoId} canEdit={product.canEdit} />

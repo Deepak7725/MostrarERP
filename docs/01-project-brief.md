@@ -129,7 +129,7 @@ Everything below is managed on screens. No developer is needed after go-live.
 
 - **Components:** our own component kit (Button, Field, Card, Badge, Table, Dialog…) built with **CSS Modules** on the design tokens, using **Radix UI** primitives for accessible dialogs, menus, tabs, selects and toasts. This is the same approach as Mostrar Inventory.
 - **Icons:** Lucide.
-- **Data and forms:** TanStack Query (API data), TanStack Table (tables), React Hook Form + Zod (forms), React Router (pages), Recharts (charts, themed with the tokens).
+- **Data and forms:** TanStack Query (API data), TanStack Table (tables), React Hook Form + Zod (forms), React Router (pages). The one chart (sales by month) is our own component; Recharts was removed (task H.6).
 - **Fonts:** Marcellus (display), IBM Plex Sans (body), IBM Plex Mono (labels and numbers), self-hosted.
 - **3D (Site designer):** Three.js through React Three Fiber and drei, with props as compressed `.glb` files. Runs in the browser on laptops, iPads and Android tablets.
 - **Light and dark themes** from day one.

@@ -1,79 +1,4 @@
-/* Quotations (task 1.8): list cells, the quotation page, the editor's lines table and the product picker. */
-
-.person {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
-}
-
-.meta {
-  font-size: var(--text-xs);
-  color: var(--ink-3);
-}
-
-.link {
-  color: var(--ink);
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.link:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
-.nowrap {
-  white-space: nowrap;
-}
-
-.num {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.titleRow {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-
-.docNo {
-  font-family: var(--font-mono);
-  font-size: var(--text-xl);
-}
-
-.stack {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.formCards {
-  display: grid;
-  gap: var(--space-5);
-}
-
-.formGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4) var(--space-5);
-}
-
-.full {
-  grid-column: 1 / -1;
-}
-
-.notes {
-  margin: 0;
-  white-space: pre-wrap;
-  color: var(--ink-2);
-}
+/* Quotations (task 1.8): the party and product pickers, a line's picture, charges and the design revisions. Shared pieces: shared/ui/page.module.css. */
 
 .chips {
   display: flex;
@@ -94,15 +19,6 @@
   place-items: center;
   padding: var(--space-6);
   color: var(--ink-3);
-}
-
-/* Party picker on a new quotation. */
-.partyList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: var(--space-2);
 }
 
 .partyButton {
@@ -138,47 +54,17 @@
   flex-wrap: wrap;
 }
 
-/* The lines table: a table on wide screens, one card per line on phones. */
-.lines {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-
-.lines th {
-  text-align: left;
-  font-weight: 500;
-  color: var(--ink-3);
-  font-size: var(--text-xs);
-  padding: 0 var(--space-2) var(--space-2);
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
-}
-
-.lines td {
-  padding: var(--space-2);
-  vertical-align: top;
-  border-bottom: 1px solid var(--line);
-}
-
-.lines .num {
-  padding-top: calc(var(--space-2) + 0.55rem);
-}
-
-.lines th.num {
-  padding-top: 0;
-  text-align: right;
-}
-
-.cellLabel {
-  display: none;
-}
-
 .itemCell {
   display: flex;
   gap: var(--space-2);
   align-items: flex-start;
   min-width: 12rem;
+}
+
+@media (max-width: 640px) {
+  .itemCell {
+    min-width: 0;
+  }
 }
 
 .thumb {
@@ -204,30 +90,6 @@
   object-fit: contain;
 }
 
-/* The lines table scrolls sideways inside its card when the card is narrow. */
-.tableWrap {
-  overflow-x: auto;
-}
-
-.itemText {
-  display: grid;
-  gap: var(--space-1);
-  flex: 1;
-  min-width: 0;
-}
-
-.narrow {
-  width: 4.75rem;
-}
-
-.mid {
-  width: 6.5rem;
-}
-
-.sizeInput {
-  width: 11rem;
-}
-
 /* Task E.11: a typed line's size boxes, finish and colour. */
 .typedDetails {
   display: grid;
@@ -248,27 +110,6 @@
 .sizeBoxes > * {
   flex: 1;
   min-width: 0;
-}
-
-.lineActions {
-  display: flex;
-  gap: var(--space-1);
-  flex-wrap: wrap;
-}
-
-.addRow {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  margin-top: var(--space-3);
-}
-
-/* Charges + totals side by side; totals stack under on narrow screens. */
-.bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
-  gap: var(--space-5);
-  align-items: start;
 }
 
 .charge {
@@ -295,40 +136,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-.totals {
-  margin: 0;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: var(--space-2) var(--space-4);
-  font-size: var(--text-sm);
-}
-
-.totals dt {
-  color: var(--ink-2);
-}
-
-.totals dd {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.grand {
-  font-weight: 600;
-  font-size: var(--text-md);
-  color: var(--ink);
-  border-top: 1px solid var(--line);
-  padding-top: var(--space-2);
-}
-
-.words {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--ink-3);
-  font-size: var(--text-xs);
 }
 
 /* Product picker. */
@@ -404,64 +211,6 @@
   composes: thumb;
   width: 3.5rem;
   height: 3.5rem;
-}
-
-@media (max-width: 760px) {
-  .formGrid,
-  .bottom {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .lines thead {
-    display: none;
-  }
-
-  .lines,
-  .lines tbody {
-    display: block;
-  }
-
-  .lines tr {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2);
-    padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .lines td {
-    display: grid;
-    gap: 2px;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-  }
-
-  .lines td.wide {
-    grid-column: 1 / -1;
-  }
-
-  .lines .num {
-    padding-top: 0;
-    text-align: left;
-  }
-
-  .cellLabel {
-    display: block;
-    font-size: var(--text-xs);
-    color: var(--ink-3);
-  }
-
-  .itemCell {
-    min-width: 0;
-  }
-
-  .narrow,
-  .mid,
-  .sizeInput {
-    width: 100%;
-  }
-
 }
 
 /* Design revisions panel (task 1.10) */

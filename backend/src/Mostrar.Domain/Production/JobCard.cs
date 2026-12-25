@@ -13,6 +13,9 @@ public enum JobCardStatus
     Done = 5,
     OnHold = 6,
     Rework = 7,
+
+    /// <summary>Its order was closed with what was sent, so this was never sent (task H.3). Its material can still be returned.</summary>
+    Cancelled = 8,
 }
 
 /// <summary>
@@ -145,6 +148,13 @@ public class JobCard : BranchEntity, IAssignable
         Status = JobCardStatus.Done;
     }
 
+    /// <summary>Task H.3: the customer dropped these goods. A card that went out (Done) stays as it is.</summary>
+    public void Cancel()
+    {
+        Expect("be cancelled", JobCardStatus.Open, JobCardStatus.InProduction, JobCardStatus.QC, JobCardStatus.Rework, JobCardStatus.Packed);
+        Status = JobCardStatus.Cancelled;
+    }
+
     /// <summary>The Owner moves a started job back to an earlier stage (spec §7), with a note.</summary>
     public void MoveBack(IReadOnlyList<JobCardStage> stages, int toIndex, DateTime nowUtc, string note)
     {
@@ -199,12 +209,12 @@ public class JobCard : BranchEntity, IAssignable
 
     /// <summary>
     /// Late (spec §7, calendar days, decided 28 Nov 2026): the stage in progress has run longer than its planned days, or the
-    /// time left until the end of the target day (IST) is less than the planned days still to go. Packed and Done jobs are never late.
+    /// time left until the end of the target day (IST) is less than the planned days still to go. Packed, Done and Cancelled jobs are never late.
     /// </summary>
     public static bool IsLate(JobCardStatus status, IReadOnlyList<JobCardStage> stages, DateOnly targetDate, DateTime nowUtc)
     {
         ArgumentNullException.ThrowIfNull(stages);
-        if (status is JobCardStatus.Packed or JobCardStatus.Done)
+        if (status is JobCardStatus.Packed or JobCardStatus.Done or JobCardStatus.Cancelled)
         {
             return false;
         }
@@ -316,6 +326,12 @@ public class JobCardComponent : CompanyEntity, IDocumentPart
 
     public string Name { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// The order line this row was copied from (task H.2): <see cref="Quantity"/> is then how many of that line are on the card.
+    /// Null = a typed part, or a card made before the link was kept; nothing is guessed from the name.
+    /// </summary>
+    public long? SalesOrderLineId { get; private set; }
+
     /// <summary>Typed the way the workshop writes it, in cm: "86.4 × 40.4 × 1", "24 high", "13.4 × 6 × 4/2".</summary>
     public string? Size { get; private set; }
 
@@ -332,15 +348,15 @@ public class JobCardComponent : CompanyEntity, IDocumentPart
     {
     }
 
-    public JobCardComponent(long jobCardId, int sortOrder, string name, string? size, int quantity, string? material, string? finish, string? notes)
+    public JobCardComponent(long jobCardId, int sortOrder, string name, string? size, int quantity, string? material, string? finish, string? notes, long? salesOrderLineId = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(jobCardId);
         JobCardId = jobCardId;
         SortOrder = sortOrder;
-        Update(sortOrder, name, size, quantity, material, finish, notes);
+        Update(sortOrder, name, size, quantity, material, finish, notes, salesOrderLineId);
     }
 
-    public void Update(int sortOrder, string name, string? size, int quantity, string? material, string? finish, string? notes)
+    public void Update(int sortOrder, string name, string? size, int quantity, string? material, string? finish, string? notes, long? salesOrderLineId = null)
     {
         if (quantity is < 1 or > MaxQuantity)
         {
@@ -354,6 +370,7 @@ public class JobCardComponent : CompanyEntity, IDocumentPart
         Material = TextRules.Optional(material, TextMaxLength);
         Finish = TextRules.Optional(finish, TextMaxLength);
         Notes = TextRules.Optional(notes, NotesMaxLength);
+        SalesOrderLineId = salesOrderLineId;
     }
 }
 

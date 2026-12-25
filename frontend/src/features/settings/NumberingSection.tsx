@@ -32,7 +32,7 @@ export function NumberingSection() {
           s.name
         ),
     },
-    { id: 'format', header: 'Format', mono: true, value: (s) => s.format },
+    { id: 'format', header: 'Format', phone: 'plain', mono: true, value: (s) => s.format },
     {
       id: 'next',
       header: 'Next number',
@@ -50,6 +50,7 @@ export function NumberingSection() {
     {
       id: 'perBranch',
       header: 'Per branch',
+      phone: 'status',
       cell: (s) => <Badge variant={s.perBranch ? 'accent' : 'neutral'}>{s.perBranch ? 'Each branch' : 'All branches'}</Badge>,
     },
   ]

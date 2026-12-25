@@ -9,6 +9,7 @@ import {
 import { letUnsavedWorkGo } from '../../shared/lib/unsavedWork'
 import { INDIAN_STATES, isValidGstin, stateName } from '../../shared/lib/india'
 import { useFormBase } from '../../shared/hooks/useFormBase'
+import { RecordError } from '../../shared/records/RecordError'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { saveProblem } from '../settings/saveProblem'
 import { SCREENS, usePermission } from '../auth/permissions'
@@ -26,15 +27,15 @@ import styles from './Leads.module.css'
 export function CustomerFormPage() {
   const { id } = useParams()
   const customerId = id ? Number(id) : null
-  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: CUSTOMER_OPTIONS_KEY, queryFn: ({ signal }) => getCustomerOptions(signal) })
-  const { data: latest, isLoadingError: customerFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed, error: optionsError } = useQuery({ queryKey: CUSTOMER_OPTIONS_KEY, queryFn: ({ signal }) => getCustomerOptions(signal) })
+  const { data: latest, isLoadingError: customerFailed, error: customerError } = useQuery({
     queryKey: customerKey(customerId ?? 0),
     queryFn: ({ signal }) => getCustomer(customerId!, signal),
     enabled: customerId !== null,
   })
   const customer = useFormBase(latest, customerId)
   if (optionsFailed || customerFailed)
-    return <State kind="error" title="Could not load this customer" description="It may not exist, or you may not have access to it." />
+    return <RecordError title="Could not load this customer" error={optionsError ?? customerError} />
   if (!options || (customerId !== null && !customer)) return <PageSkeleton />
   return <CustomerForm key={customer?.version ?? 'new'} customer={customer ?? null} lead={null} options={options} />
 }
@@ -46,12 +47,12 @@ export function ConvertLeadPage() {
   const quotationId = returnQuotationId(useSearchParams()[0])
   const leadId = Number(useParams().id)
   const canCreate = usePermission(SCREENS.customers, 'create')
-  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: CUSTOMER_OPTIONS_KEY, queryFn: ({ signal }) => getCustomerOptions(signal), enabled: canCreate })
-  const { data: latest, isLoadingError: leadFailed } = useQuery({ queryKey: leadKey(leadId), queryFn: ({ signal }) => getLead(leadId, signal) })
+  const { data: options, isLoadingError: optionsFailed, error: optionsError } = useQuery({ queryKey: CUSTOMER_OPTIONS_KEY, queryFn: ({ signal }) => getCustomerOptions(signal), enabled: canCreate })
+  const { data: latest, isLoadingError: leadFailed, error: leadError } = useQuery({ queryKey: leadKey(leadId), queryFn: ({ signal }) => getLead(leadId, signal) })
   const lead = useFormBase(latest, leadId)
   if (!canCreate) return <State kind="error" title="You don't have access to this page" description="Ask your Owner." />
   if (optionsFailed || leadFailed)
-    return <State kind="error" title="Could not load this lead" description="It may have been deleted, or you may not have access to it." />
+    return <RecordError title="Could not load this lead" error={optionsError ?? leadError} />
   if (!options || !lead) return <PageSkeleton />
   if (lead.status === 'Won')
     return (
@@ -341,7 +342,8 @@ function CustomerForm({ customer, lead, options, quotationId = null }: {
           )}
         </div>
         <SaveBar
-          dirty={dirty || lead !== null}
+          dirty={dirty}
+          canSave={dirty || lead !== null}
           saving={form.formState.isSubmitting}
           saveLabel={customer ? 'Save' : lead ? 'Convert to customer' : 'Add customer'}
           onCancel={() => void navigate(customer ? `/customers/${customer.id}` : quotationId !== null ? `/quotations/${quotationId}` : lead ? `/leads/${lead.id}` : '/customers', { replace: quotationId !== null })}

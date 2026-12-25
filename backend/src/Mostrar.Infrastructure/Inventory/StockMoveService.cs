@@ -102,7 +102,7 @@ internal sealed class StockMoveService(AppDbContext db, ICurrentPermissions perm
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static bool CanIssue(JobCardStatus s) => s is not (JobCardStatus.Packed or JobCardStatus.Done);
+    private static bool CanIssue(JobCardStatus s) => s is not (JobCardStatus.Packed or JobCardStatus.Done or JobCardStatus.Cancelled);
 
     private Task<bool> OrderCancelledAsync(JobCard job, CancellationToken cancellationToken) =>
         db.SalesOrders.AnyAsync(o => o.Id == job.SalesOrderId && o.Status == SalesOrderStatus.Cancelled, cancellationToken);

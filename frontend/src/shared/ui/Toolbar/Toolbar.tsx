@@ -6,8 +6,18 @@ import { Field } from '../Field/Field'
 import { Input } from '../Field/inputs'
 import styles from './Toolbar.module.css'
 
-/** Design system §4 Toolbar: search and filters on the left, Export and "New …" on the right. On phones the filters open with a button. */
-export function Toolbar({ children, actions, className }: { children?: ReactNode; actions?: ReactNode; className?: string }) {
+/**
+ * Design system §4 Toolbar: search and filters on the left; on the right the list's `tools` (Clear filters, Columns, Export) and
+ * `actions` (New …). On phones filters and tools fold behind one Filters button, which says how many filters are on; actions stay.
+ */
+export function Toolbar({ children, tools, actions, filtersOn = 0, className }: {
+  children?: ReactNode
+  tools?: ReactNode
+  actions?: ReactNode
+  /** Filters in use, for the phone's button: `filtersOn(list.filters, FILTERS)`. */
+  filtersOn?: number
+  className?: string
+}) {
   // Lists: the toolbar sticks under the top bar (CSS); its height goes on the parent as --toolbar-h, so the table's header row sticks just under it.
   const ref = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
@@ -26,11 +36,12 @@ export function Toolbar({ children, actions, className }: { children?: ReactNode
   return (
     <div ref={ref} className={cx(styles.toolbar, className)} data-open={open || undefined}>
       <div className={styles.filters}>{children}</div>
-      <div className={styles.actions}>
-        {/* CSS shows it on phones only, and only when there is something beside the search box to open. */}
-        <Button size="sm" className={styles.toggle} icon={<ListFilter />} aria-expanded={open} onClick={() => setOpen(!open)}>Filters</Button>
-        {actions}
-      </div>
+      {/* CSS shows it on phones only, beside a search box, and only when there is something to open. */}
+      <Button size="sm" className={styles.toggle} icon={<ListFilter />} aria-expanded={open} onClick={() => setOpen(!open)}>
+        Filters{filtersOn > 0 && ` (${filtersOn})`}
+      </Button>
+      {tools && <div className={styles.tools}>{tools}</div>}
+      {actions && <div className={styles.actions}>{actions}</div>}
     </div>
   )
 }

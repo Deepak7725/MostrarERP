@@ -22,17 +22,8 @@
   border-radius: var(--radius-sm);
 }
 
-/* A labelled filter box in a toolbar (dates, record number). */
-.filter {
-  display: flex;
-  flex: 0 1 170px;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.filterLabel {
-  color: var(--ink-2);
-  font-size: var(--text-xs);
+.recordNo {
+  flex: 0 1 120px;
 }
 
 .muted {

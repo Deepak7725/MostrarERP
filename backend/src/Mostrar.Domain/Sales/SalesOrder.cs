@@ -1,4 +1,5 @@
 using Mostrar.Domain.Common;
+using Mostrar.Domain.Tax;
 
 namespace Mostrar.Domain.Sales;
 
@@ -56,6 +57,9 @@ public class SalesOrder : BranchEntity, IAssignable
     public SalesOrderStatus Status { get; private set; } = SalesOrderStatus.Confirmed;
 
     public string? CancelReason { get; private set; }
+
+    /// <summary>Why the order was closed with what was sent (task H.3); blank = it was not. The first quantities are in the activity and the audit log.</summary>
+    public string? ShortCloseReason { get; private set; }
 
     public decimal Gross { get; private set; }
 
@@ -234,6 +238,38 @@ public class SalesOrder : BranchEntity, IAssignable
         return from != Status;
     }
 
+    /// <summary>Task H.3: part of the goods is out, so the customer can drop the rest. The service checks what was sent and who asks.</summary>
+    public bool CanCloseShort => ShortCloseReason is null
+        && Status is SalesOrderStatus.InProduction or SalesOrderStatus.Ready or SalesOrderStatus.Dispatched or SalesOrderStatus.Installed;
+
+    /// <summary>The order stops at the final quantities: new totals, same status; it then follows its jobs, invoices and money as always.</summary>
+    public void CloseShort(string reason, GstTotals totals)
+    {
+        ArgumentNullException.ThrowIfNull(totals);
+        if (!CanCloseShort)
+        {
+            throw new ArgumentException(ShortCloseReason is null
+                ? $"This order cannot be closed with what was sent (it is {Status})."
+                : "This order was already closed with what was sent.", nameof(reason));
+        }
+
+        if (totals.GrandTotal > GrandTotal)
+        {
+            throw new ArgumentException("The new total cannot be above the order total.", nameof(totals));
+        }
+
+        ShortCloseReason = TextRules.Required(reason, ReasonMaxLength, nameof(reason));
+        Gross = totals.Lines.Concat(totals.Charges).Sum(l => l.Gross);
+        Discount = totals.Discount;
+        Taxable = totals.Taxable;
+        Cgst = totals.Cgst;
+        Sgst = totals.Sgst;
+        Igst = totals.Igst;
+        RoundOff = totals.RoundOff;
+        GrandTotal = totals.GrandTotal;
+        AdvanceRequired = Math.Min(AdvanceRequired, GrandTotal);
+    }
+
     public void Cancel(string reason)
     {
         if (!CanCancel)
@@ -329,5 +365,20 @@ public class SalesOrderLine : CompanyEntity
         Cgst = line.Cgst;
         Sgst = line.Sgst;
         Igst = line.Igst;
+    }
+    /// <summary>Closed with what was sent (task H.3): the quantity goes down, never up; the rate stays.</summary>
+    public void Reduce(decimal quantity, GstLineResult amounts)
+    {
+        ArgumentNullException.ThrowIfNull(amounts);
+        if (quantity < 0 || quantity > Quantity || decimal.Round(quantity, 3) != quantity)
+        {
+            throw new ArgumentException("The final quantity is from 0 up to the quantity ordered, with at most three decimals.", nameof(quantity));
+        }
+
+        Quantity = quantity;
+        Taxable = amounts.Taxable;
+        Cgst = amounts.Cgst;
+        Sgst = amounts.Sgst;
+        Igst = amounts.Igst;
     }
 }

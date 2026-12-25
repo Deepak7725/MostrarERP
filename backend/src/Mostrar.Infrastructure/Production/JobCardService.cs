@@ -114,7 +114,7 @@ internal sealed class JobCardService(
     public async Task<JobCardOptionsDto> OptionsAsync(CancellationToken cancellationToken)
     {
         var names = await StatusNamesAsync(cancellationToken).ConfigureAwait(false);
-        return new JobCardOptionsDto([.. Enum.GetValues<JobCardStatus>().Select(s => new StatusOptionDto(s.ToString(), names.GetValueOrDefault(s.ToString(), s.ToString()), s != JobCardStatus.Done, false))]);
+        return new JobCardOptionsDto([.. Enum.GetValues<JobCardStatus>().Select(s => new StatusOptionDto(s.ToString(), names.GetValueOrDefault(s.ToString(), s.ToString()), s is not (JobCardStatus.Done or JobCardStatus.Cancelled), false))]);
     }
 
     public async Task<JobCardDefaultsDto> DefaultsAsync(long orderId, CancellationToken cancellationToken)
@@ -179,6 +179,7 @@ internal sealed class JobCardService(
             throw new BusinessRuleException($"A job card cannot be made: the order is {order.Status}.");
         }
 
+        await CheckOrderLinesAsync(order.Id, request.Components!, cancellationToken).ConfigureAwait(false);
         var card = DomainRules.Apply(() => new JobCard(order, request.Title!, request.TargetDate, request.Notes));
         var stages = await db.ProductionStages.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.SortOrder).ThenBy(s => s.Id)
             .Select(s => new { s.Name, s.StandardDays, s.IsQc }).ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -211,6 +212,8 @@ internal sealed class JobCardService(
         var orderDate = await db.SalesOrders.Where(o => o.Id == card.SalesOrderId).Select(o => o.OrderDate).FirstAsync(cancellationToken).ConfigureAwait(false);
         DomainRules.Apply(() => card.Update(orderDate, request.Title!, request.TargetDate, request.Notes));
 
+        await CheckOrderLinesAsync(card.SalesOrderId, request.Components!, cancellationToken).ConfigureAwait(false);
+
         // Components are saved by position: the first rows are updated, extra ones added, left-over ones removed.
         var existing = await db.JobCardComponents.Where(c => c.JobCardId == id).OrderBy(c => c.SortOrder).ThenBy(c => c.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var wanted = request.Components!;
@@ -220,11 +223,11 @@ internal sealed class JobCardService(
             if (i < existing.Count)
             {
                 var component = existing[i];
-                DomainRules.Apply(() => component.Update(i, w.Name!, w.Size, w.Quantity, w.Material, w.Finish, w.Notes));
+                DomainRules.Apply(() => component.Update(i, w.Name!, w.Size, w.Quantity, w.Material, w.Finish, w.Notes, w.OrderLineId));
             }
             else
             {
-                DomainRules.Apply(() => db.JobCardComponents.Add(new JobCardComponent(id, i, w.Name!, w.Size, w.Quantity, w.Material, w.Finish, w.Notes)));
+                DomainRules.Apply(() => db.JobCardComponents.Add(new JobCardComponent(id, i, w.Name!, w.Size, w.Quantity, w.Material, w.Finish, w.Notes, w.OrderLineId)));
             }
         }
 
@@ -515,20 +518,38 @@ internal sealed class JobCardService(
         return file;
     }
 
-    /// <summary>The newest "Snapshot N.png" of the shop design revision; a missing or damaged file leaves the picture box empty.</summary>
+    /// <summary>The newest "Snapshot N" picture (PNG or JPEG) of the shop design revision; a missing or damaged file leaves the picture box empty.</summary>
     private async Task<byte[]?> NewestSnapshotAsync(long designId, CancellationToken cancellationToken)
     {
         var key = await db.Attachments.AsNoTracking()
-            .Where(a => a.RecordType == Domain.Design.ShopDesign.RecordKey && a.RecordId == designId && a.FileName.StartsWith("Snapshot ") && a.ContentType == "image/png")
+            .Where(a => a.RecordType == Domain.Design.ShopDesign.RecordKey && a.RecordId == designId && a.FileName.StartsWith("Snapshot ") && (a.ContentType == AttachmentTypes.Png || a.ContentType == AttachmentTypes.Jpeg))
             .OrderByDescending(a => a.Id).Select(a => a.StorageKey).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         return key is null ? null : await Pdf.ImageAsync(files, key, cancellationToken).ConfigureAwait(false);
     }
 
     private static string IndiaTimeText(DateTime utc) => (utc + IndiaTime.Offset).ToString("dd-MMM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
+    /// <summary>A component may point only at a goods line of its own order (task H.2).</summary>
+    private async Task CheckOrderLinesAsync(long orderId, IReadOnlyList<JobCardComponentRequest> components, CancellationToken cancellationToken)
+    {
+        if (components.All(c => c.OrderLineId is null))
+        {
+            return;
+        }
+
+        var lines = await db.SalesOrderLines.Where(l => l.SalesOrderId == orderId && !l.IsCharge).Select(l => l.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        for (var i = 0; i < components.Count; i++)
+        {
+            if (components[i].OrderLineId is { } line && !lines.Contains(line))
+            {
+                throw new InputValidationException($"components[{i}].orderLineId", "This line is not on the order. Copy the order lines again.");
+            }
+        }
+    }
+
     private void AddComponents(JobCard card, IReadOnlyList<JobCardComponentRequest> components) =>
         db.JobCardComponents.AddRange(components.Select((c, i) =>
-            DomainRules.Apply(() => new JobCardComponent(card.Id, i, c.Name!, c.Size, c.Quantity, c.Material, c.Finish, c.Notes))));
+            DomainRules.Apply(() => new JobCardComponent(card.Id, i, c.Name!, c.Size, c.Quantity, c.Material, c.Finish, c.Notes, c.OrderLineId))));
 
     private async Task<JobCard> FindAsync(EffectivePermissions me, long id, int? version, CancellationToken cancellationToken)
     {
@@ -554,7 +575,7 @@ internal sealed class JobCardService(
     private async Task<JobCardDto> ToDtoAsync(EffectivePermissions me, JobCard j, CancellationToken cancellationToken)
     {
         var components = await db.JobCardComponents.AsNoTracking().Where(c => c.JobCardId == j.Id).OrderBy(c => c.SortOrder).ThenBy(c => c.Id)
-            .Select(c => new JobCardComponentDto(c.Name, c.Size, c.Quantity, c.Material, c.Finish, c.Notes)).ToListAsync(cancellationToken).ConfigureAwait(false);
+            .Select(c => new JobCardComponentDto(c.Name, c.Size, c.Quantity, c.Material, c.Finish, c.Notes, c.SalesOrderLineId)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var stages = await db.JobCardStages.AsNoTracking().Where(s => s.JobCardId == j.Id).OrderBy(s => s.SortOrder).ThenBy(s => s.Id)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var order = await db.SalesOrders.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(o => o.Id == j.SalesOrderId)

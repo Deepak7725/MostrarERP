@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import markCream from '../../../assets/brand/mark-cream.png'
+import { setPageTitle } from '../../lib/pageTitle'
 import styles from './AuthLayout.module.css'
 
 export interface AuthLayoutProps {
@@ -21,6 +22,8 @@ export interface AuthLayoutProps {
  * Used by the sign-in, password change and first-time setup screens.
  */
 export function AuthLayout({ aside, eyebrow, title, description, width = 'narrow', children }: AuthLayoutProps) {
+  const name = typeof title === 'string' ? title : 'Setup'
+  useEffect(() => setPageTitle(name), [name])
   return (
     <div className={styles.page}>
       <aside className={styles.aside}>

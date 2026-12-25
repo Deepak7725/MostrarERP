@@ -29,7 +29,7 @@ export function checkMoveRows(rows: MoveRow[], kind: Kind, choices: MoveChoice[]
     seen.add(r.materialId)
     const q = Number(r.quantity)
     if (!r.quantity.trim() || !Number.isFinite(q) || q <= 0) errors[`row.${i}.quantity`] = 'Enter a quantity above 0.'
-    else if (Math.round(q * 1000) !== q * 1000) errors[`row.${i}.quantity`] = 'Use at most three decimals.'
+    else if (Number(q.toFixed(3)) !== q) errors[`row.${i}.quantity`] = 'Use at most three decimals.'
     else if (choice && q > choice.available && (kind === 'return' || !allowNegative))
       errors[`row.${i}.quantity`] = kind === 'return' ? `Only ${formatNumber(choice.available)} on this job.` : `Only ${formatNumber(choice.available)} in stock.`
   })

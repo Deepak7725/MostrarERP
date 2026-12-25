@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { Plus } from 'lucide-react'
 import {
-  Badge, Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar,
+  Badge, Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn,
   type Column,
 } from '../../shared/ui'
 import { formatDate } from '../../shared/lib/format'
@@ -22,8 +22,8 @@ export function LeadsPage() {
   const who = useWho()
   const canExport = usePermission(SCREENS.leads, 'export')
   const navigate = useNavigate()
-  const list = useListState('crm.leads', { filters: LEAD_FILTERS, sort: '-createdAtUtc' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const list = useListState('crm.leads', { filters: LEAD_FILTERS, sort: '-createdAtUtc', hidden: LEAD_HIDDEN })
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...LEADS_KEY, 'list', params],
@@ -56,6 +56,7 @@ export function LeadsPage() {
     {
       id: 'contact',
       header: 'Contact',
+      phone: 'plain',
       sortKey: 'contactName',
       cell: (l) => (
         <span className={styles.person}>
@@ -64,8 +65,8 @@ export function LeadsPage() {
         </span>
       ),
     },
-    { id: 'source', header: 'Source', value: (l) => l.source ?? '' },
-    { id: 'assignedTo', header: 'Assigned to', value: (l) => l.assignedTo ?? '' },
+    { id: 'source', header: 'Source', phone: 'hidden', value: (l) => l.source ?? '' },
+    { id: 'assignedTo', header: 'Assigned to', phone: 'plain', value: (l) => l.assignedTo ?? '' },
     {
       id: 'followUp',
       header: 'Next follow-up',
@@ -80,6 +81,7 @@ export function LeadsPage() {
     {
       id: 'added',
       header: 'Added on',
+      phone: 'hidden',
       sortKey: 'createdAtUtc',
       cell: (l) => <span className={styles.nowrap}>{formatDate(l.createdAtUtc)}</span>,
     },
@@ -98,7 +100,8 @@ export function LeadsPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, LEAD_FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={hidden} onChange={list.setHidden} />
@@ -159,6 +162,8 @@ export function LeadsPage() {
   )
 }
 
+/** On a 1280 px screen this last column would be cut off. It stays in Columns; a choice kept on this device wins. */
+const LEAD_HIDDEN = window.innerWidth < 1400 ? ['added'] : []
 const LEAD_FILTERS = { status: 'open', sourceId: '', assignedToId: '' }
 
 /** Screen column → the server's export column keys (Application/Crm LeadExport). */

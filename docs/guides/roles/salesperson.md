@@ -8,7 +8,7 @@ You bring in the business: every enquiry, every follow-up, every quotation and e
 
 ## Your day
 
-**Not sure what to do on a page?** Read the line under its heading. **Next** gives you the button, **Waiting for** says whose turn it is, and **All done** takes you on.
+**Not sure what to do on a page?** Read the line under its heading. **Next** gives you the button, **Waiting for** says whose turn it is, **All done** takes you on, and **Stopped** means it was cancelled or lost.
 
 | When | What | Where | Process guide |
 |---|---|---|---|
@@ -17,13 +17,14 @@ You bring in the business: every enquiry, every follow-up, every quotation and e
 | When the requirement is clear | Make the quotation and send the PDF on WhatsApp | Quotations | Process 4 |
 | On site | Measure the shop and design it in 3D with the customer | Site designs | Process 3 |
 | When the customer says yes | **Customer said yes**: tap the delivery date, **Make order** | Quotation page | Process 4 |
-| Now and then | Look up a customer: their quotations, orders, invoices, money owed | Customers | Process 2 |
+| When the customer has the quotation | Their link opens the shop in 3D on their phone, with **Call us** and **WhatsApp** to reach you | In the message you send | Process 3 |
+| Now and then | Look up a customer: their quotations, receipts, money owed | Customers | Process 2 |
 
 ## Your dashboard
 
 ![The Salesperson's dashboard](../images/role-sales-1-dashboard.jpg)
 
-It counts **your** follow-ups today and overdue, your open leads, your quotations waiting for approval, your sales this month, and your orders in production.
+**Needs attention** at the top says what to do first: tap a line to open it. The figures under it count **your** follow-ups today and overdue, your open leads, your quotations waiting for approval, your sales this month, and your orders in production.
 
 ## On your phone
 

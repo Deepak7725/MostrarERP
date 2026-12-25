@@ -2,13 +2,13 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { Plus } from 'lucide-react'
 import {
-  Badge, Button, Card, CardBody, Checkbox, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar, type Column,
+  Badge, Button, Card, CardBody, Checkbox, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn, type Column,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
-import { formatINR, formatNumber } from '../../shared/lib/format'
+import { formatNumber } from '../../shared/lib/format'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import { exportMaterials, getMaterialOptions, getMaterials, MATERIAL_OPTIONS_KEY, MATERIALS_KEY, type MaterialListItem } from './materialsApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 
 const FILTERS = { categoryId: '', lowStock: false, showInactive: false }
 
@@ -32,7 +32,7 @@ export function MaterialsPage() {
   const canExport = usePermission(SCREENS.materials, 'export')
   const navigate = useNavigate()
   const list = useListState('inventory.materials', { filters: FILTERS, sort: 'name' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...MATERIALS_KEY, 'list', params],
@@ -56,10 +56,11 @@ export function MaterialsPage() {
         </span>
       ),
     },
-    { id: 'category', header: 'Category', cell: (m) => m.category },
+    { id: 'category', header: 'Category', phone: 'plain', cell: (m) => m.category },
     {
       id: 'stock',
       header: 'Stock on hand',
+      phone: 'amount',
       sortKey: 'stockOnHand',
       align: 'end',
       cell: (m) => (
@@ -71,8 +72,8 @@ export function MaterialsPage() {
     { id: 'minimum', header: 'Minimum', align: 'end', cell: (m) => (m.minimumStock == null ? '—' : <span className={styles.num}>{formatNumber(m.minimumStock)}</span>) },
     ...(cost
       ? [
-          { id: 'averageCost', header: 'Average cost', align: 'end' as const, cell: (m: MaterialListItem) => <span className={styles.num}>{formatINR(m.averageCost ?? 0)}</span> },
-          { id: 'stockValue', header: 'Stock value', align: 'end' as const, cell: (m: MaterialListItem) => <span className={styles.num}>{formatINR(m.stockValue ?? 0)}</span> },
+          { id: 'averageCost', header: 'Average cost', money: (m: MaterialListItem) => m.averageCost },
+          { id: 'stockValue', header: 'Stock value', money: (m: MaterialListItem) => m.stockValue },
         ]
       : []),
   ]
@@ -85,7 +86,8 @@ export function MaterialsPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />

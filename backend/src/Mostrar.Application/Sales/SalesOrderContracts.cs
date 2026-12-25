@@ -33,8 +33,14 @@ public static class SalesOrderListFilters
 {
     public const string All = "all";
 
-    /// <summary>Ready, Dispatched or Installed with something still to invoice (the dashboard's "Not yet invoiced").</summary>
+    /// <summary>
+    /// The dashboard's "Not yet invoiced": Ready, Dispatched or Installed with something still to invoice; and In production when part
+    /// of it was sent and not all of that is billed (task H.2; where the job cards do not say which lines went, any goods line still to bill counts).
+    /// </summary>
     public const string ToBill = "ToBill";
+
+    /// <summary>Confirmed orders whose required advance is not fully received (the dashboard's "Waiting for advance", task H.2).</summary>
+    public const string WaitingAdvance = "WaitingAdvance";
     public const string Week = "week";
     public const string Late = "late";
 }
@@ -55,8 +61,9 @@ public static class SalesOrderExport
     ];
 }
 
-/// <summary>A line or charge copied from the quotation, with names. <see cref="Amount"/> = taxable + GST. Sizes: the product size's, in whole mm (a new job card copies them).</summary>
+/// <summary>A line or charge copied from the quotation, with names. <see cref="Id"/>: what a job card's component points at (task H.2). <see cref="Amount"/> = taxable + GST. Sizes: the product size's, in whole mm (a new job card copies them).</summary>
 public sealed record SalesOrderLineDto(
+    long Id,
     bool IsCharge,
     string? ProductCode,
     string? VariantLabel,
@@ -113,7 +120,9 @@ public sealed record SalesOrderProgressDto(
 /// An order as its page shows it, with what the person may do next. <see cref="CanEdit"/>: the promised date and the installation
 /// tick (until Closed or Cancelled); <see cref="CanEditAll"/>: also the salesperson and notes (before production starts). <see cref="AdvanceReceived"/> is all money received for
 /// the order, also on its invoices, not credit notes (task F.46); <see cref="AdvanceRequired"/> comes from the Settings advance rule on the day the order was made.
-/// <see cref="LeftToReceive"/> also takes off what was paid or credited on the order's invoices.
+/// <see cref="LeftToReceive"/> also takes off what was paid or credited on the order's invoices. <see cref="CreditAvailable"/>: the
+/// customer's free credit; that and <see cref="Credits"/> are filled only for people who may see Receipts. <see cref="OwnReceived"/>: the order's own receipts, the money
+/// cancelling asks "refund or credit" about; customer credit is not in it.
 /// </summary>
 public sealed record SalesOrderDto(
     long Id,
@@ -158,7 +167,38 @@ public sealed record SalesOrderDto(
     decimal LeftToReceive = 0m,
     SalesOrderShopDesignDto? ShopDesign = null,
     bool CanEditAll = false,
-    SalesOrderProgressDto Progress = null!);
+    SalesOrderProgressDto Progress = null!,
+    IReadOnlyList<SalesOrderCreditDto> Credits = null!,
+    decimal CreditAvailable = 0m,
+    bool CanUseCredit = false,
+    bool CanTakeOffCredit = false,
+    bool CanCloseShort = false,
+    string? ShortCloseReason = null,
+    decimal OwnReceived = 0m);
+
+/// <summary>Customer credit set on the order as its advance (task H.3). <see cref="Kind"/>: "Receipt" or "CreditNote", where the money came from; <see cref="Used"/>: already taken by the order's invoices.</summary>
+public sealed record SalesOrderCreditDto(string Kind, long SourceId, string Number, DateOnly Date, decimal Amount, decimal Used);
+
+/// <summary>"Use credit" on an order (task H.3). <see cref="Version"/> is the order's; it goes up with the save, so a repeat is refused.</summary>
+public sealed record OrderCreditRequest(decimal Amount, int? Version);
+
+public sealed record OrderVersionRequest(int? Version);
+
+/// <summary>What "Close with what was sent" asks (task H.3). <see cref="Jobs"/>: not sent, so they will be cancelled.</summary>
+public sealed record CloseShortOptionsDto(IReadOnlyList<CloseShortLineDto> Lines, IReadOnlyList<CloseShortJobDto> Jobs, decimal GrandTotal, int Version);
+
+/// <summary>
+/// One line. <see cref="Sent"/> null = the job cards do not say, never "none". <see cref="Least"/>: billed or surely sent. <see cref="Suggested"/>
+/// null = ask the Owner. Charges (installation, freight) stay in full unless the Owner lowers them.
+/// </summary>
+public sealed record CloseShortLineDto(long OrderLineId, bool IsCharge, string Description, string? Unit, decimal Ordered, decimal Billed, decimal? Sent, decimal Least, decimal? Suggested);
+
+public sealed record CloseShortJobDto(long Id, string Number, string Title, string Status);
+
+/// <summary>The final quantity of every line and charge of the order.</summary>
+public sealed record CloseShortRequest(string? Reason, IReadOnlyList<CloseShortLineRequest> Lines, int? Version);
+
+public sealed record CloseShortLineRequest(long OrderLineId, decimal Quantity);
 
 /// <summary>
 /// Customer said yes, or Convert to order. <see cref="Version"/> is the quotation's, so a quotation changed meanwhile is not converted blind.
@@ -183,6 +223,9 @@ public interface ISalesOrderService
 
     Task<ExportFile> ExportAsync(PageRequest request, SalesOrderListFilter filter, string? columns, CancellationToken cancellationToken);
 
+    /// <summary>How many orders <see cref="SalesOrderListFilters.WaitingAdvance"/> lists, and the rupees of their advance still to come.</summary>
+    Task<(int Count, decimal Due)> WaitingAdvanceAsync(CancellationToken cancellationToken);
+
     Task<SalesOrderOptionsDto> OptionsAsync(CancellationToken cancellationToken);
 
     Task<SalesOrderDto> GetAsync(long id, CancellationToken cancellationToken);
@@ -202,6 +245,49 @@ public interface ISalesOrderService
     Task<SalesOrderDto> ResumeAsync(long id, SalesOrderActionRequest request, CancellationToken cancellationToken);
 
     Task<SalesOrderDto> CancelAsync(long id, SalesOrderActionRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Task H.3: sets free customer credit on the order as its advance, oldest money first, up to what is left to receive.</summary>
+    Task<SalesOrderDto> UseCreditAsync(long id, OrderCreditRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Gives back all credit on the order that no invoice took.</summary>
+    Task<SalesOrderDto> TakeOffCreditAsync(long id, OrderVersionRequest request, CancellationToken cancellationToken);
+
+    Task<CloseShortOptionsDto> CloseShortOptionsAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Task H.3, Owner only: the customer drops what was not sent. The order gets its final quantities and totals, unsent job cards are
+    /// cancelled, spare advance becomes customer credit, and the order goes on to Dispatched and Closed as always.
+    /// </summary>
+    Task<SalesOrderDto> CloseShortAsync(long id, CloseShortRequest request, CancellationToken cancellationToken);
+}
+
+public sealed class OrderCreditRequestValidator : AbstractValidator<OrderCreditRequest>
+{
+    public OrderCreditRequestValidator()
+    {
+        RuleFor(x => x.Amount).GreaterThan(0).WithMessage("Enter the amount.").PrecisionScale(18, 2, false).WithMessage("Use at most 2 decimal places.");
+        RuleFor(x => x.Version).NotNull().WithMessage("The version of the record you edited is missing. Reload and try again.");
+    }
+}
+
+public sealed class OrderVersionRequestValidator : AbstractValidator<OrderVersionRequest>
+{
+    public OrderVersionRequestValidator() =>
+        RuleFor(x => x.Version).NotNull().WithMessage("The version of the record you edited is missing. Reload and try again.");
+}
+
+public sealed class CloseShortRequestValidator : AbstractValidator<CloseShortRequest>
+{
+    public CloseShortRequestValidator()
+    {
+        RuleFor(x => x.Reason).NotEmpty().WithMessage("Say why the rest is dropped.")
+            .MaximumLength(SalesOrder.ReasonMaxLength).WithMessage($"Keep it under {SalesOrder.ReasonMaxLength} characters.");
+        RuleFor(x => x.Version).NotNull().WithMessage("The version of the record you edited is missing. Reload and try again.");
+        RuleFor(x => x.Lines).NotEmpty().WithMessage("Give the final quantity of every line and charge of the order.");
+        RuleForEach(x => x.Lines).ChildRules(line => line.RuleFor(l => l.Quantity)
+            .GreaterThanOrEqualTo(0).WithMessage("The quantity cannot be below 0.")
+            .PrecisionScale(18, 3, true).WithMessage("Use at most 3 decimal places."));
+    }
 }
 
 public sealed class ConvertToOrderRequestValidator : AbstractValidator<ConvertToOrderRequest>

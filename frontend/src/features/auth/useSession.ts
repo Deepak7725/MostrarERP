@@ -1,15 +1,15 @@
-import { useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { getSession, SESSION_KEY, type SessionUser } from './authApi'
 
 /** The session query: SessionUser when signed in, null when not, undefined while the first check runs. */
-export function useSessionQuery() {
-  return useQuery({
-    queryKey: SESSION_KEY,
-    queryFn: ({ signal }) => getSession(signal),
-    staleTime: Infinity,
-    retry: false,
-  })
-}
+export const useSessionQuery = () => useQuery(sessionQuery)
+
+export const sessionQuery = queryOptions({
+  queryKey: SESSION_KEY,
+  queryFn: ({ signal }) => getSession(signal),
+  staleTime: Infinity,
+  retry: false,
+})
 
 /**
  * The signed-in user. Only for screens inside the signed-in area (the AuthGate guarantees a user there).

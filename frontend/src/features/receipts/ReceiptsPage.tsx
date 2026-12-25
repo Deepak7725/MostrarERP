@@ -2,11 +2,10 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import {
-  Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, Input, PageHeader, Pagination, SearchInput, Select, State, Toolbar,
+  Button, Card, CardBody, ColumnChooser, DataTable, DateRange, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
-import styles from './Receipts.module.css'
 import { CancelReceiptDialog, RefundedDialog } from './ReceiptDialogs'
 import { receiptColumns, useReceiptPdf } from './receiptColumns'
 import { exportReceipts, getReceiptOptions, getReceipts, RECEIPT_OPTIONS_KEY, RECEIPTS_KEY, type Receipt } from './receiptsApi'
@@ -36,7 +35,7 @@ export function ReceiptsPage() {
   const [cancelling, setCancelling] = useState<Receipt | null>(null)
   const [refunding, setRefunding] = useState<Receipt | null>(null)
   const list = useListState('billing.receipts', { filters: FILTERS, sort: '-number' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...RECEIPTS_KEY, 'list', params],
@@ -54,7 +53,8 @@ export function ReceiptsPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
@@ -72,14 +72,7 @@ export function ReceiptsPage() {
               <option value="">Any mode</option>
               {options?.modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </Select>
-            <label className={styles.filter}>
-              <span className={styles.filterLabel}>From</span>
-              <Input type="date" value={list.filters.from} max={list.filters.to || undefined} onChange={(e) => list.setFilters({ from: e.target.value })} />
-            </label>
-            <label className={styles.filter}>
-              <span className={styles.filterLabel}>To</span>
-              <Input type="date" value={list.filters.to} min={list.filters.from || undefined} onChange={(e) => list.setFilters({ to: e.target.value })} />
-            </label>
+            <DateRange label="Receipt date" from={list.filters.from} to={list.filters.to} onChange={list.setFilters} />
           </Toolbar>
           {isError ? (
             <State kind="error" title="Could not load the receipts" action={<Button onClick={() => void refetch()}>Try again</Button>} />

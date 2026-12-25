@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
 import {
-  Breadcrumbs, Card, CardBody, CardHeader, Checkbox, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, State, useToast,
+  Breadcrumbs, Card, CardBody, CardHeader, Checkbox, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, useToast,
 } from '../../shared/ui'
 import { useFormBase } from '../../shared/hooks/useFormBase'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
@@ -15,20 +15,21 @@ import {
   createMaterial, getMaterial, getMaterialOptions, MATERIAL_OPTIONS_KEY, materialKey, MATERIALS_KEY, updateMaterial, type Material, type MaterialOptions,
 } from './materialsApi'
 import { materialSchema, toInput, toValues, type MaterialValues } from './materialSchema'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
+import { RecordError } from '../../shared/records/RecordError'
 
 /** Add a material (/materials/new) or edit one (/materials/:id/edit), with its opening stock. */
 export function MaterialFormPage() {
   const { id } = useParams()
   const materialId = id ? Number(id) : null
-  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: MATERIAL_OPTIONS_KEY, queryFn: ({ signal }) => getMaterialOptions(signal) })
-  const { data: latest, isLoadingError: failed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed, error: optionsError } = useQuery({ queryKey: MATERIAL_OPTIONS_KEY, queryFn: ({ signal }) => getMaterialOptions(signal) })
+  const { data: latest, isLoadingError: failed, error } = useQuery({
     queryKey: materialKey(materialId ?? 0),
     queryFn: ({ signal }) => getMaterial(materialId!, signal),
     enabled: materialId !== null,
   })
   const material = useFormBase(latest, materialId)
-  if (optionsFailed || failed) return <State kind="error" title="Could not load this material" description="It may not exist, or you may not have access to it." />
+  if (optionsFailed || failed) return <RecordError title="Could not load this material" error={optionsError ?? error} />
   if (!options || (materialId !== null && !material)) return <PageSkeleton />
   return <MaterialForm key={material?.version ?? 'new'} material={material ?? null} options={options} />
 }

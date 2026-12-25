@@ -2,16 +2,16 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import {
-  Badge, Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, Input, PageHeader, Pagination, SearchInput, Select, State, Toolbar, type Column,
+  Badge, Button, Card, CardBody, ColumnChooser, DataTable, DateRange, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn, type Column,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
-import { formatDate, formatINR } from '../../shared/lib/format'
+import { formatDate } from '../../shared/lib/format'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   exportInvoices, getInvoices, getInvoiceStatuses, INVOICE_BADGE, INVOICE_STATUSES_KEY, invoiceStatusName, INVOICES_KEY, type InvoiceListItem, type StatusOption,
 } from './invoicesApi'
 import { TallyExportDialog } from './TallyExportDialog'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 
 const FILTERS = { status: '', from: '', to: '' }
 
@@ -41,10 +41,10 @@ const invoiceColumns = (statuses: StatusOption[] | undefined): Column<InvoiceLis
     ),
   },
   { id: 'status', header: 'Status', sortKey: 'status', cell: (i) => <Badge variant={INVOICE_BADGE[i.status]}>{invoiceStatusName(statuses, i.status)}</Badge> },
-  { id: 'order', header: 'Order', cell: (i) => i.orderNumber },
-  { id: 'invoiceDate', header: 'Date', sortKey: 'invoiceDate', cell: (i) => <span className={styles.nowrap}>{formatDate(i.invoiceDate)}</span> },
-  { id: 'grandTotal', header: 'Total', sortKey: 'grandTotal', align: 'end', cell: (i) => formatINR(i.grandTotal) },
-  { id: 'balance', header: 'Balance', align: 'end', cell: (i) => formatINR(i.balance) },
+  { id: 'order', header: 'Order', phone: 'hidden', cell: (i) => i.orderNumber },
+  { id: 'invoiceDate', header: 'Date', phone: 'plain', sortKey: 'invoiceDate', cell: (i) => <span className={styles.nowrap}>{formatDate(i.invoiceDate)}</span> },
+  { id: 'grandTotal', header: 'Total', phone: 'amount', sortKey: 'grandTotal', money: (i) => i.grandTotal },
+  { id: 'balance', header: 'Balance', money: (i) => i.balance },
   { id: 'dueDate', header: 'Due', sortKey: 'dueDate', cell: (i) => <span className={styles.nowrap}>{formatDate(i.dueDate)}</span> },
 ]
 
@@ -56,7 +56,7 @@ export function InvoicesPage() {
   const canSeeOrders = usePermission(SCREENS.orders)
   const [tallyOpen, setTallyOpen] = useState(false)
   const list = useListState('billing.invoices', { filters: FILTERS, sort: '-number' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...INVOICES_KEY, 'list', params],
@@ -73,7 +73,8 @@ export function InvoicesPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
@@ -87,8 +88,7 @@ export function InvoicesPage() {
               <option value="">All statuses</option>
               {statuses?.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
             </Select>
-            <Input type="date" aria-label="From date" value={list.filters.from} onChange={(e) => list.setFilters({ from: e.target.value })} />
-            <Input type="date" aria-label="To date" value={list.filters.to} onChange={(e) => list.setFilters({ to: e.target.value })} />
+            <DateRange label="Invoice date" from={list.filters.from} to={list.filters.to} onChange={list.setFilters} />
           </Toolbar>
           {isError ? (
             <State kind="error" title="Could not load the invoices" action={<Button onClick={() => void refetch()}>Try again</Button>} />

@@ -5,7 +5,7 @@
 | Who this is for | Whoever sets up the app on Mostrar's server for the first time (the Super Admin from our team) |
 | You need | The server running the app, its console or log, and the database details |
 | Takes | About 2 hours the first time (server), then 10 minutes (setup) |
-| Last updated | 24 Dec 2026 (task F.50: update packages with a file list, moving to another server) |
+| Last updated | 25 Dec 2026 (the update of tasks H.1 to H.10: two database changes, one check on SQL Server) |
 
 **Mostrar's live app runs on our Whois.com hosting (Plesk), at `https://mostrar.sabareeza.com`** (owner's decision, 1 Dec 2026). Follow *Live on the Whois.com hosting (Plesk)* just below, then the setup wizard. *Split hosting on Plesk* (optional) moves the API to `apimostrar.sabareeza.com`. Part A (own Windows server with IIS) is kept for a later move to an office server. When setup is finished, the setup screen disappears for good. *Backups*, *Restoring a backup*, *Updating the app* and the *Free test site (Render + Neon)* are near the end.
 
@@ -400,6 +400,25 @@ If the app says *The saved setup … cannot be read*, `setup.json` from the old 
 *Tested on 24 Dec 2026 on the developer PC: an empty App_Data folder with a foreign sign-in key and the two lines of step 4 started at the sign-in page, and sign-in worked.*
 
 ## Updating the app
+
+### Read first: the update of 25 Dec 2026 (tasks H.1 to H.10)
+
+This update changes the database. The API runs two migrations by itself at its first start: `JobCardOrderLine` and `MoneyFollowsCustomer`.
+
+1. **Take a backup first: the database and the `App_Data` folder**, both from the same moment. Going back to the old version needs that backup.
+2. **SQL Server only: look whether `READ_COMMITTED_SNAPSHOT` is on.** With it, people who read a list do not wait for somebody who is saving money. The app switches it on only for a database it made itself; the live one was made in Plesk. Run this on the live database (put in the real name):
+   ```sql
+   SELECT name, is_read_committed_snapshot_on FROM sys.databases WHERE name = 'sabar46i_mostrar_erp';
+   ```
+   **1** = on, nothing to do. **0** = off: do step 3.
+3. **Switch it on while the app is stopped.** The command needs the database to itself and ends every open connection. On Plesk: `app_offline.htm` is in the API folder (step 4 below) and has been there for a minute. On your own server: the `Mostrar` application pool is stopped.
+   ```sql
+   ALTER DATABASE [sabar46i_mostrar_erp] SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
+   ```
+   Run the first query again: it must say **1**. On shared hosting the database user may not be allowed to do this: then ask Whois.com support to run it.
+4. Go on with the normal steps below. PostgreSQL needs nothing: skip 2 and 3.
+
+After the update, check on **Settings → Numbering** that the invoice and credit note numbers are at most 16 characters.
 
 **On the Whois.com hosting (Plesk), app and API on two addresses (the live site):**
 

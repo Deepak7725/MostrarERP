@@ -44,14 +44,14 @@ flowchart LR
 | 2 | Site visit and 3D design | Salesperson | In the shop: walls measured with a tape and entered in mm, units named, theme and backdrops picked, props placed; the customer walks through the 3D shop. See [06-site-designer.md](06-site-designer.md) | **Shop design** (rev A) | Contacted → Requirement taken; design Draft → Shown to customer |
 | 3 | Quotation | Salesperson | **Make quotation** turns the prop counts from the design into lines (or items are picked from the catalogue by hand); extra charges added; discount and GST worked out; PDF and 3D link sent on WhatsApp, often from the shop | **Quotation** (v1, v2…) | Draft → Sent |
 | 4 | Design approval | Salesperson / Owner | Customer comments logged; changes made in the Site designer as a new revision (B, C…) and the quotation updated; renders made outside the app can still be uploaded | **Design** (rev A, B…) | Shop design Shown to customer → Quoted (Make quotation, D.7; deleting its only quotation puts it back to Draft); a new revision after quoting shows "Design changed" on the quotation, and Update quotation counts it again |
-| 5 | Order confirmed | Salesperson | **Customer said yes**: one box records the yes, the delivery date and whether we fit it, and makes the order; advance payment recorded. The lead becomes a **Customer** | **Sales order**, Receipt | Confirmed |
+| 5 | Order confirmed | Salesperson | **Customer said yes**: one box records the yes, the delivery date and whether we fit it, and makes the order; advance payment recorded, the customer's free credit used first (task H.3). The lead becomes a **Customer** | **Sales order**, Receipt | Confirmed |
 | 6 | Job card | Owner | Component list (part, size, qty, material, finish) generated from the order and design, then checked | **Job card** | Open |
 | 7 | Production start | Owner | Starts only if the advance rule is met (Settings → Workflow; default 0% = no rule, no override); one tap, *Start making*, makes the job card for the whole order and starts it (task G.2), or *Make in parts*; materials issued from store against the job card | Stock issue | In production |
 | 8 | Stages | Owner | Each stage marked done (see section 3); delays flagged automatically | Job card stages | In production (stage name) |
 | 9 | QC | Owner | Pass, or send back to a stage with a note | QC record | QC passed / Rework |
-| 10 | Packing & dispatch | Owner | Packed by counter; delivery challan printed | **Delivery challan** | Ready → Dispatched |
+| 10 | Packing & dispatch | Owner | Packed by counter; delivery challan printed, with each item and its quantity | **Delivery challan** | Ready → Dispatched |
 | 11 | Installation | Owner | **Fitted**: photo, fitted by, signed by, in one box; planning a visit first is optional **[Confirm]** whether every order has installation | Installation record | Installed |
-| 12 | Invoice | Accounts | GST invoice from the order; CGST+SGST inside Tamil Nadu, IGST outside | **Invoice** | Raised |
+| 12 | Invoice | Accounts | GST invoice from the order; CGST+SGST inside Tamil Nadu, IGST outside; the draft shows how many of each item were sent | **Invoice** | Raised |
 | 13 | Payment | Accounts | Receipts recorded against invoices; balance and ageing updated | **Receipt** | Part paid → Paid |
 | 14 | After sales | Salesperson | Repeat-order reminder, referral, complaint or repair if needed | Lead / Ticket | — |
 
@@ -63,11 +63,16 @@ flowchart LR
 | Quotation | Draft → Sent → Approved → Converted to order | Revised (new version), Expired, Rejected |
 | Design | In design → Sent for approval → Approved | Changes asked (new revision) |
 | Sales order | Confirmed → In production → Ready → Dispatched → Installed → Closed | On hold, Cancelled |
-| Job card | Open → In production → QC → Packed → Done | Rework, On hold |
+| Job card | Open → In production → QC → Packed → Done | Rework, On hold, Cancelled (its order was closed with what was sent) |
 | Purchase order | Draft → Approved → Sent → Part received → Received → Closed | Cancelled |
-| Invoice | Draft → Raised → Part paid → Paid | Cancelled (credit note) |
+| Invoice | Draft → Raised → Part paid → Paid | Cancelled (only while nobody has paid on it; else a credit note) |
+| Receipt | Received | Cancelled; To be refunded → Refunded, or Kept as customer credit (its order was cancelled) |
+| Credit note | Issued | Cancelled |
+| Credit paid back | Paid | Cancelled (the Owner cancels the entry) |
 
 All status names can be renamed in **Settings → Workflow**. The order of the main steps is fixed in code.
+
+**Closed with what was sent** is not a status (task H.3). The Owner cuts a part-sent order down to what was sent; its unsent job cards become Cancelled, and the order goes on to Closed as always.
 
 ## 3. Production stages (configurable)
 
@@ -129,6 +134,19 @@ flowchart LR
 ```
 
 - The advance is recorded at order time and adjusted against the invoice.
+- **Customer credit** comes from a cancelled order (kept as credit), a payment not set against an invoice, a credit note on a paid invoice, or an order closed with what was sent. It is never used by itself.
+
+| Case | Path (tasks H.3 and H.4) |
+|---|---|
+| Customer has credit, new order | **Use credit** on the order: counts as advance, taken off the invoice at Raise. **Take credit off** frees what no invoice used |
+| Customer has credit, open invoice | **Use credit** on the invoice |
+| Customer wants the credit back | **Pay back credit** on the customer: a minus in Collections, a Payment voucher in Tally |
+| Customer cancels the order | **Cancel order** → refund (then **Mark refunded**) or keep as credit |
+| Customer drops the rest | Owner: **Close with what was sent** → lower total, money above it becomes credit |
+| Wrong invoice, not paid | **Cancel invoice** → new invoice |
+| Wrong invoice, paid | Credit note with **Bill these goods again** → new invoice → **Use credit** **[Confirm]** with the accountant |
+| Goods back, price reduced | Credit note, *Bill these goods again* empty |
+
 - Outstanding is shown per customer, with ageing (0–30, 31–60, 61–90, 90+ days).
 - Discount above a role's limit needs approval before the quote can be sent.
 

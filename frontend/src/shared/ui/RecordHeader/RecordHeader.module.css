@@ -1,0 +1,224 @@
+@property --more {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Stays under the top bar while the page scrolls; a thin line shows where the page goes under it. */
+.header {
+  position: sticky;
+  top: var(--topbar-height);
+  z-index: 8;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  margin-inline: calc(var(--space-5) * -1);
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-5) var(--space-4);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+/* Name and buttons on the first line, number and facts across the second. On phones this box is what stays under the top bar. */
+.text {
+  display: contents;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+/* Two lines, then "…". */
+.short {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  padding-bottom: 0.12em; /* room for the tail of g and y, which the cut-off would hide */
+  margin-bottom: -0.12em;
+}
+
+.meta {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  overflow: clip; /* hides the rule before the facts when they start a new line */
+  overflow-clip-margin: 4px; /* room for the focus ring */
+  font-size: var(--text-sm);
+}
+
+.id {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.number {
+  font-family: var(--font-mono);
+  color: var(--ink-2);
+}
+
+.more {
+  padding: 0;
+  border: 0;
+  margin-block: calc(var(--space-3) * -1); /* a tall target on touch without a taller line */
+  background: none;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  min-width: 0;
+  margin: 0;
+}
+
+.id ~ .facts {
+  margin-left: calc(var(--space-3) * -1);
+  padding-left: calc(var(--space-3) - 1px);
+  border-left: 1px solid var(--line-strong);
+}
+
+.fact {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.fact dt {
+  color: var(--ink-3);
+}
+
+.fact dd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  grid-area: 1 / 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Many buttons (the quotation page): a line of their own, so the name keeps its room. */
+.actions:has(> :nth-child(5)) {
+  grid-area: 3 / 1 / auto / -1;
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 1279px) {
+  .actions:has(> :nth-child(4)) {
+    grid-area: 3 / 1 / auto / -1;
+    margin-top: var(--space-2);
+  }
+}
+
+@media (max-width: 900px) {
+  .actions:has(> :nth-child(3)) {
+    grid-area: 3 / 1 / auto / -1;
+    margin-top: var(--space-2);
+  }
+}
+
+/* Phones: only the name, number and facts stay; the buttons are one row that scrolls away with the page (sideways when there are many). */
+@media (max-width: 640px) {
+  .header {
+    display: contents;
+  }
+
+  .text {
+    display: block;
+    position: sticky;
+    top: var(--topbar-height);
+    z-index: 8;
+    margin-inline: calc(var(--space-5) * -1);
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) var(--space-5) var(--space-3);
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .title {
+    font-size: var(--text-xl);
+  }
+
+  .meta {
+    margin-top: var(--space-1);
+  }
+
+  .facts,
+  .id ~ .facts {
+    flex: 1 0 100%;
+    column-gap: var(--space-3);
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  /* Label above its value, side by side. */
+  .fact {
+    display: block;
+  }
+
+  .fact dt {
+    font-size: var(--text-xs);
+  }
+
+  .actions {
+    flex-wrap: nowrap;
+    margin: 0 calc(var(--space-5) * -1) var(--space-3);
+    padding: var(--space-1) var(--space-5);
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* The right edge fades while there are more buttons to the right; a row that fits has no scroll, so no fade. */
+    mask-image: linear-gradient(to left, transparent, black var(--more));
+    animation: more linear both;
+    animation-timeline: scroll(self inline);
+  }
+
+  .actions > * {
+    flex: none;
+  }
+}
+
+/* The app's side padding is smaller on phones. */
+@media (max-width: 480px) {
+  .text {
+    margin-inline: calc(var(--space-4) * -1);
+    padding-inline: var(--space-4);
+  }
+
+  .actions {
+    margin-inline: calc(var(--space-4) * -1);
+    padding-inline: var(--space-4);
+  }
+}
+
+@keyframes more {
+  from {
+    --more: 48px;
+  }
+
+  to {
+    --more: 0px;
+  }
+}

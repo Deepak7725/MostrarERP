@@ -21,7 +21,7 @@ export interface Dashboard {
   followUps: { today: number; overdue: number } | null
   leads: { open: number; newThisMonth: number; newBySource: Slice[] } | null
   quotes: { waitingApproval: number; pipeline: Slice[] } | null
-  orders: { inProduction: number; late: number; dueThisWeek: number; byStatus: Slice[]; notInvoiced: number | null } | null
+  orders: { inProduction: number; late: number; dueThisWeek: number; byStatus: Slice[]; notInvoiced: number | null; waitingAdvance: number; advanceDue: number } | null
   production: { jobs: number; late: number; columns: Slice[] } | null
   sales: { thisMonth: number; lastMonth: number; byMonth: SalesMonth[] } | null
   outstanding: { total: number; overdue: number; overdueInvoices: number } | null

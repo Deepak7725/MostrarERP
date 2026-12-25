@@ -1,15 +1,15 @@
-import type { NextStepState } from '../../shared/ui'
+import type { FinishedState, NextStepState } from '../../shared/ui'
 import type { Challan } from './dispatchApi'
 
 type Facts = Pick<Challan, 'status' | 'canEdit' | 'canDispatch' | 'unpackedJob'>
 
 /** The challan is finished with: its line is the order's (OrderNextStep) after this sentence. Mark delivered is optional. */
-export function challanDone(c: Facts, orderStatus: string | undefined): string | null {
+export function challanDone(c: Facts, orderStatus: string | undefined): FinishedState | null {
   switch (c.status) {
     case 'Ready': // may be edited but not sent, and every job is packed: the order was cancelled (ChallanService)
-      return orderStatus === 'Cancelled' || (c.canEdit && !c.canDispatch && c.unpackedJob === null) ? 'These goods are not sent.' : null
-    case 'Dispatched': return 'The goods are sent.'
-    case 'Delivered': return 'The goods are delivered.'
+      return orderStatus === 'Cancelled' || (c.canEdit && !c.canDispatch && c.unpackedJob === null) ? { kind: 'stopped', text: 'These goods are not sent.' } : null
+    case 'Dispatched': return { kind: 'done', text: 'The goods are sent.' }
+    case 'Delivered': return { kind: 'done', text: 'The goods are delivered.' }
   }
 }
 

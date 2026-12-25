@@ -5,10 +5,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Plus, Trash2 } from 'lucide-react'
 import {
-  Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, State, Textarea, useToast,
+  Breadcrumbs, Button, Card, CardBody, CardHeader, Checkbox, Field, Input, LeaveGuard, Notice, PageHeader, SaveBar, Select, Textarea, useToast,
 } from '../../shared/ui'
 import { LengthField, LengthUnitSelect } from '../../shared/length/LengthField'
 import { useFormBase } from '../../shared/hooks/useFormBase'
+import { RecordError } from '../../shared/records/RecordError'
 import { PageSkeleton } from '../coming-soon/PageSkeleton'
 import { saveProblem } from '../settings/saveProblem'
 import {
@@ -21,14 +22,14 @@ import styles from './Catalogue.module.css'
 export function ProductFormPage() {
   const { id } = useParams()
   const productId = id ? Number(id) : null
-  const { data: options, isLoadingError: optionsFailed } = useQuery({ queryKey: PRODUCT_OPTIONS_KEY, queryFn: ({ signal }) => getProductOptions(signal) })
-  const { data: latest, isLoadingError: productFailed } = useQuery({
+  const { data: options, isLoadingError: optionsFailed, error: optionsError } = useQuery({ queryKey: PRODUCT_OPTIONS_KEY, queryFn: ({ signal }) => getProductOptions(signal) })
+  const { data: latest, isLoadingError: productFailed, error: productError } = useQuery({
     queryKey: productKey(productId ?? 0),
     queryFn: ({ signal }) => getProduct(productId!, signal),
     enabled: productId !== null,
   })
   const product = useFormBase(latest, productId)
-  if (optionsFailed || productFailed) return <State kind="error" title="Could not load this product" description="It may not exist, or you may not have access to it." />
+  if (optionsFailed || productFailed) return <RecordError title="Could not load this product" error={optionsError ?? productError} />
   if (!options || (productId !== null && !product)) return <PageSkeleton />
   return <ProductForm key={product?.version ?? 'new'} product={product ?? null} options={options} />
 }

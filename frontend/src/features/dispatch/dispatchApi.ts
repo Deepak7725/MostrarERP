@@ -22,7 +22,9 @@ export interface ChallanListItem {
   status: ChallanStatus
 }
 
-export interface ChallanJob { jobCardId: number; number: string; title: string; status: string }
+/** `unit`: null on a typed part. */
+export interface ChallanComponent { name: string; size: string | null; finish: string | null; quantity: number; unit: string | null }
+export interface ChallanJob { jobCardId: number; number: string; title: string; status: string; components: ChallanComponent[] }
 
 export interface Challan {
   id: number
@@ -162,4 +164,4 @@ export const deleteInstallation = (id: number) => apiFetch<void>(`/api/installat
 export const CHALLAN_BADGE: Record<ChallanStatus, BadgeVariant> = { Ready: 'neutral', Dispatched: 'accent', Delivered: 'ok' }
 export const INSTALLATION_BADGE: Record<InstallationStatus, BadgeVariant> = { Planned: 'warn', Done: 'ok' }
 
-export const statusName = (statuses: StatusOption[] | undefined, key: string) => statuses?.find((s) => s.key === key)?.name ?? key
+export { statusName } from '../../shared/lib/statusName'

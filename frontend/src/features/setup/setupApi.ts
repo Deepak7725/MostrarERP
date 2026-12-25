@@ -1,3 +1,4 @@
+import { queryOptions } from '@tanstack/react-query'
 import { ApiError, apiFetch } from '../../shared/api/http'
 import type { DatabaseValues } from './schemas'
 
@@ -52,6 +53,13 @@ export const testConnection = (setupKey: string, database: DatabaseConnectionInp
 export const completeSetup = (request: CompleteSetupRequest) => apiFetch<void>('/api/setup/complete', { body: request })
 
 export const SETUP_STATE_KEY = ['setup-state'] as const
+
+export const setupStateQuery = queryOptions({
+  queryKey: SETUP_STATE_KEY,
+  queryFn: ({ signal }) => getSetupState(signal),
+  staleTime: Infinity,
+  retry: false,
+})
 
 /** The wizard's database form values as the API expects them (no user/password with a Windows login). */
 export function toConnectionInput(v: DatabaseValues): DatabaseConnectionInput {

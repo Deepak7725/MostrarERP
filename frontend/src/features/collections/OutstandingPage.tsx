@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { Clock, IndianRupee, MessageCircle, Printer, TriangleExclamationPoint, Wallet } from 'lucide-react'
 import {
-  Button, Card, CardBody, Checkbox, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, StatCard, State, Toolbar, useToast, type Column,
+  Button, Card, CardBody, Checkbox, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, StatCard, State, Toolbar, useToast, filtersOn, type Column,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { formatDate, formatINR } from '../../shared/lib/format'
@@ -12,7 +12,7 @@ import { whatsAppLink } from '../quotations/quotationsApi'
 import { saveProblem } from '../settings/saveProblem'
 import { ReceivePaymentDialog } from './CollectionDialogs'
 import { exportOutstanding, getOutstanding, makeReminder, OUTSTANDING_KEY, type OutstandingRow, type OutstandingTotals } from './collectionsApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 import own from './Collections.module.css'
 
 const FILTERS = { overdueOnly: '' }
@@ -37,7 +37,7 @@ const EXPORT_KEYS: Record<string, string[]> = {
   credit: ['credit'],
 }
 
-const amount = (value: number) => (value === 0 ? <span className={styles.meta}>—</span> : formatINR(value))
+const amount = (value: number) => (value === 0 ? '—' : formatINR(value))
 
 /**
  * Outstanding (task 4.2, spec §10): what each customer owes, in age groups counted from the due date, with the sums of all
@@ -51,7 +51,7 @@ export function OutstandingPage() {
   const canSeeInvoices = usePermission(SCREENS.invoices)
   const [paying, setPaying] = useState<number | null>(null)
   const list = useListState('billing.outstanding', { filters: FILTERS, sort: '-total' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...OUTSTANDING_KEY, 'list', params],
@@ -86,13 +86,13 @@ export function OutstandingPage() {
       cell: (r) => (
         <span className={styles.person}>
           <Link className={styles.link} to={`/customers/${r.customerId}`}>{r.customerName}</Link>
-          <span className={styles.meta}>{`${r.invoices} invoice${r.invoices === 1 ? '' : 's'} · oldest due ${formatDate(r.oldestDue)}`}</span>
+          <span className={styles.meta}>{r.oldestDue ? `${r.invoices} invoice${r.invoices === 1 ? '' : 's'} · oldest due ${formatDate(r.oldestDue)}` : 'Nothing owed; has free credit'}</span>
           {r.salesperson && <span className={styles.meta}>{r.salesperson}</span>}
         </span>
       ),
     },
     ...BUCKETS.map((b): Column<OutstandingRow> => ({ id: b.id, header: b.header, sortKey: b.id, align: 'end', cell: (r) => amount(r[b.id]) })),
-    { id: 'total', header: 'Total owed', sortKey: 'total', align: 'end', cell: (r) => <strong>{formatINR(r.total)}</strong> },
+    { id: 'total', header: 'Total owed', phone: 'amount', sortKey: 'total', align: 'end', cell: (r) => r.total === 0 ? '—' : <strong>{formatINR(r.total)}</strong> },
     { id: 'credit', header: 'Credit', sortKey: 'credit', align: 'end', cell: (r) => amount(r.credit) },
     {
       id: 'actions',
@@ -101,8 +101,8 @@ export function OutstandingPage() {
       align: 'end',
       cell: (r) => (
         <span className={`${styles.nowrap} ${own.noPrint}`}>
-          {canReceive && <Button variant="ghost" size="sm" iconOnly icon={<IndianRupee />} aria-label={`Receive payment from ${r.customerName}`} title="Receive payment" onClick={() => setPaying(r.customerId)} />}
-          <Button variant="ghost" size="sm" iconOnly icon={<MessageCircle />} aria-label={`Send ${r.customerName} a payment reminder on WhatsApp`} title="WhatsApp reminder" onClick={() => void remind(r)} />
+          {canReceive && r.oldestDue && <Button variant="ghost" size="sm" iconOnly icon={<IndianRupee />} aria-label={`Receive payment from ${r.customerName}`} title="Receive payment" onClick={() => setPaying(r.customerId)} />}
+          {r.oldestDue && <Button variant="ghost" size="sm" iconOnly icon={<MessageCircle />} aria-label={`Send ${r.customerName} a payment reminder on WhatsApp`} title="WhatsApp reminder" onClick={() => void remind(r)} />}
         </span>
       ),
     },
@@ -117,18 +117,19 @@ export function OutstandingPage() {
         description="Money owed by each customer, grouped by days past the due date."
         actions={canPrint && <Button variant="secondary" icon={<Printer />} onClick={() => window.print()}>Print</Button>}
       />
-      {t && t.total > 0 && (
+      {t && (t.total > 0 || t.credit > 0) && (
         <div className={own.stats}>
           <StatCard icon={<IndianRupee />} label="Total owed" value={formatINR(t.total, { whole: true })} footnote={`${formatINR(t.notDue, { whole: true })} not due yet`} />
           <StatCard icon={<Clock />} label="Overdue" tone="warn" value={formatINR(t.total - t.notDue, { whole: true })} footnote={`${formatINR(t.days1To30, { whole: true })} up to 30 days late`} />
           <StatCard icon={<TriangleExclamationPoint />} label="Over 60 days late" tone="bad" value={formatINR(t.days61To90 + t.over90, { whole: true })} footnote={`${formatINR(t.over90, { whole: true })} over 90 days`} />
-          <StatCard icon={<Wallet />} label="Customer credit" tone="neutral" value={formatINR(t.credit, { whole: true })} footnote="Use it on an invoice with Use credit" />
+          <StatCard icon={<Wallet />} label="Customer credit" tone="neutral" value={formatINR(t.credit, { whole: true })} footnote="Use credit sets it on an order or an invoice" />
         </div>
       )}
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />

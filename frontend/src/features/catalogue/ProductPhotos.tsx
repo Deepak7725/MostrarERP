@@ -4,7 +4,7 @@ import { Image, Star, Trash2, Upload } from 'lucide-react'
 import { Badge, Button, Dialog, Skeleton, State } from '../../shared/ui'
 import { formatFileSize } from '../../shared/lib/format'
 import { attachmentUrl, deleteAttachment, getAttachments, recordKey, uploadAttachment } from '../../shared/records/recordsApi'
-import { shrink } from './shrinkPhoto'
+import { shrink } from '../../shared/lib/shrinkPhoto'
 import { PRODUCTS_KEY, setMainPhoto } from './productsApi'
 import styles from './Catalogue.module.css'
 
@@ -47,7 +47,7 @@ export function ProductPhotos({ productId, mainPhotoId, canEdit }: { productId: 
       }
       setUploading(original.name)
       try {
-        const file = await shrink(original)
+        const file = await shrink(original, 1600)
         if (file.size > maxMb * 1024 * 1024) {
           errors.push(`${original.name} is ${formatFileSize(file.size)}. The largest allowed is ${maxMb} MB.`)
           continue

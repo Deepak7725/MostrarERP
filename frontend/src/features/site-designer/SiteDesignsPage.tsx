@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { Plus } from 'lucide-react'
 import {
-  Badge, Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar,
+  Badge, Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn,
   type Column,
 } from '../../shared/ui'
 import { formatDateTime } from '../../shared/lib/format'
@@ -21,7 +21,7 @@ export function SiteDesignsPage() {
   const canExport = usePermission(SCREENS.siteDesigns, 'export')
   const navigate = useNavigate()
   const list = useListState('sales.site-designs', { filters: FILTERS, sort: '-updatedAtUtc' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const params = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...SITE_DESIGNS_KEY, 'list', params],
@@ -44,11 +44,11 @@ export function SiteDesignsPage() {
         </span>
       ),
     },
-    { id: 'floorName', header: 'Floor', sortKey: 'floorName', value: (d) => d.floorName },
+    { id: 'floorName', header: 'Floor', phone: 'plain', sortKey: 'floorName', value: (d) => d.floorName },
     { id: 'status', header: 'Status', sortKey: 'status', cell: (d) => <Badge variant={STATUS_BADGE[d.status]}>{statusName(options, d.status)}</Badge> },
     { id: 'walls', header: 'Walls', align: 'end', cell: (d) => <span className={styles.num}>{d.wallCount}</span> },
     { id: 'updatedAtUtc', header: 'Last saved', sortKey: 'updatedAtUtc', cell: (d) => <span className={styles.nowrap}>{formatDateTime(d.updatedAtUtc)}</span> },
-    { id: 'assignedTo', header: 'Salesperson', value: (d) => d.assignedTo ?? '' },
+    { id: 'assignedTo', header: 'Salesperson', phone: 'plain', value: (d) => d.assignedTo ?? '' },
   ]
   const exportColumns = columns.filter((c) => !list.hidden.includes(c.id)).flatMap((c) => EXPORT_KEYS[c.id] ?? [])
   const add = canCreate && <Button variant="primary" icon={<Plus />} onClick={() => void navigate('/site-designs/new')}>New shop design</Button>
@@ -59,7 +59,8 @@ export function SiteDesignsPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />
@@ -139,7 +140,7 @@ export function PartySiteDesigns({ customerId, leadId, open = true }: { customer
   const target = customerId ? `customerId=${customerId}` : `leadId=${leadId}`
   const columns: Column<ShopDesignListItem>[] = [
     { id: 'number', header: 'Design', primary: true, cell: (d) => <Link className={styles.link} to={`/site-designs/${d.id}`}>{designNo(d)}</Link> },
-    { id: 'floorName', header: 'Floor', value: (d) => d.floorName },
+    { id: 'floorName', header: 'Floor', phone: 'plain', value: (d) => d.floorName },
     { id: 'walls', header: 'Walls', align: 'end', cell: (d) => <span className={styles.num}>{d.wallCount}</span> },
     { id: 'updatedAtUtc', header: 'Last saved', cell: (d) => <span className={styles.nowrap}>{formatDateTime(d.updatedAtUtc)}</span> },
   ]

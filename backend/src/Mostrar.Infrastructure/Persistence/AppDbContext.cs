@@ -147,6 +147,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Domain.Sales.InvoiceAdvance> InvoiceAdvances => Set<Domain.Sales.InvoiceAdvance>();
 
+    public DbSet<Domain.Sales.OrderCredit> OrderCredits => Set<Domain.Sales.OrderCredit>();
+
+    public DbSet<Domain.Sales.CreditRefund> CreditRefunds => Set<Domain.Sales.CreditRefund>();
+
+    public DbSet<Domain.Sales.CreditRefundPart> CreditRefundParts => Set<Domain.Sales.CreditRefundPart>();
+
     public DbSet<Domain.Sales.InvoicePayment> InvoicePayments => Set<Domain.Sales.InvoicePayment>();
 
     public DbSet<Domain.Sales.CreditNote> CreditNotes => Set<Domain.Sales.CreditNote>();

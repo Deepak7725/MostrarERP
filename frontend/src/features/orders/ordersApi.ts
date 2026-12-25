@@ -1,5 +1,6 @@
 import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
+import { statusName } from '../../shared/lib/statusName'
 import type { Option } from '../crm/leadsApi'
 import type { Paged } from '../settings/settingsApi'
 import type { OrderStep } from './orderActions'
@@ -23,6 +24,7 @@ export interface OrderListItem {
 }
 
 export interface OrderLine {
+  id: number
   isCharge: boolean
   productCode: string | null
   variantLabel: string | null
@@ -87,6 +89,8 @@ export interface Order {
   totals: OrderTotals
   advanceRequired: number
   advanceReceived: number
+  /** Money received on this order itself, without customer credit: what cancelling asks about. */
+  ownReceived: number
   /** The order total less all the customer paid or was credited, on the order or on its invoices. */
   leftToReceive: number
   approvedDesign: { revision: string; approvedOn: string | null; approvedBy: string | null } | null
@@ -106,6 +110,49 @@ export interface Order {
   /** Before production starts; after that `canEdit` covers only the promised date and the installation tick (task G.1). */
   canEditAll: boolean
   progress: OrderProgress
+  /** Customer credit set on the order as its advance (task H.3); empty without Receipts View. */
+  credits: OrderCredit[]
+  /** The customer's free credit; 0 without Receipts View. */
+  creditAvailable: number
+  canUseCredit: boolean
+  canTakeOffCredit: boolean
+  /** Owner only: goods went out and some of the order did not. */
+  canCloseShort: boolean
+  /** Set = closed with what was sent. */
+  shortCloseReason: string | null
+}
+
+export interface OrderCredit {
+  /** Where the money came from: a receipt or a credit note, with its id and number. */
+  kind: 'Receipt' | 'CreditNote'
+  sourceId: number
+  number: string
+  date: string
+  amount: number
+  /** Already taken by the order's invoices. */
+  used: number
+}
+
+/** What "Close with what was sent" asks. `sent` and `suggested` null = the job cards do not say, never "none". */
+export interface CloseShortOptions {
+  lines: CloseShortLine[]
+  /** Not sent, so they will be cancelled. `status` is the shown name. */
+  jobs: { id: number; number: string; title: string; status: string }[]
+  grandTotal: number
+  version: number
+}
+
+export interface CloseShortLine {
+  orderLineId: number
+  isCharge: boolean
+  description: string
+  unit: string | null
+  ordered: number
+  billed: number
+  sent: number | null
+  /** Billed or surely sent: not lower than this. */
+  least: number
+  suggested: number | null
 }
 
 /** How far the order is, for its next-step line (task G.1). */
@@ -134,7 +181,7 @@ export interface OrderOptions {
 export interface OrderListQuery {
   sort: string
   search: string
-  /** A status key or "all". */
+  /** A status key, "all", "ToBill" (not yet invoiced) or "WaitingAdvance". */
   status: string
   assignedToId: string
   /** "week", "late" or blank. */
@@ -146,6 +193,8 @@ export type OrderAction = 'hold' | 'resume' | 'cancel'
 export const ORDERS_KEY = ['orders'] as const
 export const ORDER_OPTIONS_KEY = ['orders', 'options'] as const
 export const orderKey = (id: number) => ['orders', 'one', id] as const
+/** Not under orders: once the order is closed the server refuses this read. */
+export const closeShortKey = (id: number) => ['order-close-short', id] as const
 
 export const getOrders = (q: OrderListQuery & { page: number; pageSize: number }, signal?: AbortSignal) =>
   apiFetch<Paged<OrderListItem>>(`/api/orders?${queryString({ ...q })}`, { signal })
@@ -163,6 +212,13 @@ export const updateOrder = (id: number, input: { promisedDate: string; installat
 export const actOnOrder = (id: number, action: OrderAction, version: number, reason: string | null = null, receiptsOutcome: string | null = null) =>
   apiFetch<Order>(`/api/orders/${id}/${action}`, { body: { reason, version, receiptsOutcome } })
 
+export const applyOrderCredit = (id: number, amount: number, version: number) => apiFetch<Order>(`/api/orders/${id}/use-credit`, { body: { amount, version } })
+export const takeOffCredit = (id: number, version: number) => apiFetch<Order>(`/api/orders/${id}/take-off-credit`, { body: { version } })
+export const getCloseShort = (id: number, signal?: AbortSignal) => apiFetch<CloseShortOptions>(`/api/orders/${id}/close-short`, { signal })
+/** Every line and charge goes along, also the unchanged ones. */
+export const closeShort = (id: number, input: { reason: string; version: number; lines: { orderLineId: number; quantity: number }[] }) =>
+  apiFetch<Order>(`/api/orders/${id}/close-short`, { body: input })
+
 /** Status → badge colour (design §5.4). */
 export const ORDER_BADGE: Record<OrderStatus, BadgeVariant> = {
   Confirmed: 'accent',
@@ -176,4 +232,4 @@ export const ORDER_BADGE: Record<OrderStatus, BadgeVariant> = {
 }
 
 /** The name Settings → Workflow gives a status (the key while the options load). */
-export const orderStatusName = (options: OrderOptions | undefined, key: string): string => options?.statuses.find((s) => s.key === key)?.name ?? key
+export const orderStatusName = (options: OrderOptions | undefined, key: string): string => statusName(options?.statuses, key)

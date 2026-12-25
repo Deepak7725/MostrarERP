@@ -44,7 +44,7 @@ export function CardBody({ className, children, ...rest }: HTMLAttributes<HTMLDi
 
 export type StatTone = 'default' | 'warn' | 'bad' | 'neutral'
 
-/** Stat card: 44px round icon tile, label, big Marcellus number (Dashboard reference pattern). */
+/** Stat card: 44px round icon tile, label, big number (Dashboard reference pattern). */
 export function StatCard({
   icon,
   label,

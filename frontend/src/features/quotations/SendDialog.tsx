@@ -6,7 +6,7 @@ import { saveProblem } from '../settings/saveProblem'
 import {
   actOnQuotation, emailLink, getQuotationShare, looksLikeEmail, noPriceWarning, whatsAppLink, type Quotation, type QuotationShare,
 } from './quotationsApi'
-import styles from './Quotations.module.css'
+import page from '../../shared/ui/page.module.css'
 
 const FORM_ID = 'quotation-send'
 
@@ -97,7 +97,7 @@ function SendForm({ q, share, whatsApp, onClose, onSent }: {
     >
     <form
       id={FORM_ID}
-      className={styles.stack}
+      className={page.stack}
       noValidate
       onSubmit={(e) => {
         e.preventDefault()

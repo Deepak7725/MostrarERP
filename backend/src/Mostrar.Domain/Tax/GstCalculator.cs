@@ -62,10 +62,13 @@ public static class GstCalculator
         var sgst = all.Sum(r => r.Sgst);
         var igst = all.Sum(r => r.Igst);
         var exact = taxable + cgst + sgst + igst;
-        var grand = roundOff == RoundOffRule.NearestRupee ? Math.Round(exact, 0, MidpointRounding.AwayFromZero) : exact;
+        var grand = Round(exact, roundOff);
 
         return new GstTotals(inter, lineResults, chargeResults, all.Sum(r => r.Discount), taxable, cgst, sgst, igst, grand - exact, grand);
     }
+
+    public static decimal Round(decimal exact, RoundOffRule roundOff) =>
+        roundOff == RoundOffRule.NearestRupee ? Math.Round(exact, 0, MidpointRounding.AwayFromZero) : exact;
 
     private static GstLineResult Line(GstLineInput input, bool inter)
     {

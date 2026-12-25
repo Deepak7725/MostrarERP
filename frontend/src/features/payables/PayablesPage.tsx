@@ -3,14 +3,14 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { Clock, IndianRupee, Printer, TriangleExclamationPoint } from 'lucide-react'
 import {
-  Button, Card, CardBody, Checkbox, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, StatCard, State, Toolbar, type Column,
+  Button, Card, CardBody, Checkbox, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, StatCard, State, Toolbar, filtersOn, type Column,
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { SCREENS, usePermission } from '../auth/permissions'
 import { exportPayables, getPayables, PAYABLES_KEY, type PayablesRow, type PayablesTotals } from './payablesApi'
 import { PaySupplierDialog } from './PayablesDialogs'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 import own from '../collections/Collections.module.css'
 
 const FILTERS = { overdueOnly: '' }
@@ -34,7 +34,7 @@ const EXPORT_KEYS: Record<string, string[]> = {
   total: ['total'],
 }
 
-const amount = (value: number) => (value === 0 ? <span className={styles.meta}>—</span> : formatINR(value))
+const amount = (value: number) => (value === 0 ? '—' : formatINR(value))
 
 /** Payables (task 4.3, spec §10): what we owe each supplier, in age groups counted from the due date. */
 export function PayablesPage() {
@@ -44,7 +44,7 @@ export function PayablesPage() {
   const canSeeBills = usePermission(SCREENS.supplierBills)
   const [paying, setPaying] = useState<number | null>(null)
   const list = useListState('billing.payables', { filters: FILTERS, sort: '-total' })
-  const query = { sort: list.sort, search: list.search, ...list.filters }
+  const query = { sort: list.sort, search: list.searchFor, ...list.filters }
   const request = { ...query, page: list.page, pageSize: list.pageSize }
   const { data, isPending, isLoadingError: isError, refetch } = useQuery({
     queryKey: [...PAYABLES_KEY, 'list', request],
@@ -67,7 +67,7 @@ export function PayablesPage() {
       ),
     },
     ...BUCKETS.map((b): Column<PayablesRow> => ({ id: b.id, header: b.header, sortKey: b.id, align: 'end', cell: (r) => amount(r[b.id]) })),
-    { id: 'total', header: 'Total owed', sortKey: 'total', align: 'end', cell: (r) => <strong>{formatINR(r.total)}</strong> },
+    { id: 'total', header: 'Total owed', phone: 'amount', sortKey: 'total', align: 'end', cell: (r) => <strong>{formatINR(r.total)}</strong> },
     {
       id: 'actions',
       header: '',
@@ -100,7 +100,8 @@ export function PayablesPage() {
       <Card>
         <CardBody>
           <Toolbar
-            actions={
+            filtersOn={filtersOn(list.filters, FILTERS)}
+            tools={
               <>
                 {list.isFiltered && <Button variant="ghost" size="sm" onClick={list.clear}>Clear filters</Button>}
                 <ColumnChooser columns={columns} hidden={list.hidden} onChange={list.setHidden} />

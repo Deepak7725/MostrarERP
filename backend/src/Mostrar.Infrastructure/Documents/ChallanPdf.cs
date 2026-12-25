@@ -5,6 +5,9 @@ using QuestPDF.Infrastructure;
 
 namespace Mostrar.Infrastructure.Documents;
 
+/// <summary>A job card on the challan with what is on it: "Counter set · 120 × 45 × 90 · Navy velvet", "2 Nos".</summary>
+internal sealed record ChallanPrintJob(string Number, string Title, IReadOnlyList<(string Text, string Quantity)> Components);
+
 /// <summary>Everything the delivery challan PDF shows, already formatted (built by <c>Dispatch.ChallanDocuments</c>). No prices.</summary>
 internal sealed record ChallanPrint(
     PrintBlock Seller,
@@ -14,7 +17,7 @@ internal sealed record ChallanPrint(
     PrintBlock Customer,
     PrintBlock? DeliverTo,
     IReadOnlyList<(string Label, string Value)> Details,
-    IReadOnlyList<(string Number, string Title)> Jobs,
+    IReadOnlyList<ChallanPrintJob> Jobs,
     IReadOnlyList<(int Box, string Contents)> Packages,
     string? Terms,
     string? FooterText,
@@ -26,7 +29,7 @@ internal sealed record ChallanPrint(
 /// </summary>
 internal static class ChallanPdf
 {
-    private static readonly string[] JobHeads = ["#", "JOB CARD", "WHAT IS SENT"];
+    private static readonly string[] JobHeads = ["#", "JOB CARD", "WHAT IS SENT", "QTY"];
     private static readonly string[] BoxHeads = ["BOX", "CONTENTS"];
 
     public static byte[] Render(ChallanPrint m)
@@ -112,15 +115,21 @@ internal static class ChallanPdf
                 });
             });
 
-            col.Item().PaddingTop(6, Unit.Millimetre).Element(c => Table(c, JobHeads, [7, 0, 0], t =>
+            col.Item().PaddingTop(6, Unit.Millimetre).Element(c => Table(c, JobHeads, [7, 32, 0, 26], t =>
             {
                 var i = 0;
-                foreach (var (number, title) in m.Jobs)
+                foreach (var job in m.Jobs)
                 {
                     i++;
                     t.Cell().Element(Cell).Text(i.ToString(CultureInfo.InvariantCulture)).FontColor(Pdf.Ink3);
-                    t.Cell().Element(Cell).Text(number).FontFamily(Pdf.Mono).FontSize(8.5f);
-                    t.Cell().Element(Cell).Text(title);
+                    t.Cell().Element(Cell).Text(job.Number).FontFamily(Pdf.Mono).FontSize(8.5f);
+                    t.Cell().ColumnSpan(2).Element(Cell).Text(job.Title).SemiBold();
+                    foreach (var (text, quantity) in job.Components)
+                    {
+                        t.Cell().ColumnSpan(2).Element(Cell);
+                        t.Cell().Element(Cell).Text(text);
+                        t.Cell().Element(Cell).Text(quantity);
+                    }
                 }
             }));
 

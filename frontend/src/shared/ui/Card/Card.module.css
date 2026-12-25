@@ -87,6 +87,13 @@
   color: var(--neutral);
 }
 
+/* Two cards beside each other on a phone: the figure needs the picture's room. */
+@container (max-width: 11rem) {
+  .tile {
+    display: none;
+  }
+}
+
 .statText {
   min-width: 0;
 }
@@ -112,4 +119,15 @@
   margin-top: 2px;
   font-size: var(--text-xs);
   color: var(--ink-3);
+}
+
+/* Phones: the width goes to the content. */
+@media (max-width: 640px) {
+  .header {
+    padding-inline: var(--space-4);
+  }
+
+  .body {
+    padding: var(--space-4);
+  }
 }

@@ -207,4 +207,26 @@ describe('ScreenGate', () => {
     ])
     expect(screen.getByText('System page')).toBeInTheDocument()
   })
+
+  describe('someone without the dashboard', () => {
+    const buyer: Permissions = { ...base, screens: { [SCREENS.materials]: grant(['view']) } }
+    const home = { path: '/', element: <ScreenGate item={{ path: '/', screens: [SCREENS.dashboard] }}>Dashboard</ScreenGate> }
+    const noEntry = { path: '/leads', element: <ScreenGate item={{ path: '/leads', screens: [SCREENS.leads] }}>Leads page</ScreenGate> }
+
+    it('is sent from there to their own first page', () => {
+      renderWith(buyer, '/', [home, { path: '/materials', element: <p>Materials page</p> }])
+      expect(screen.getByText('Materials page')).toBeInTheDocument()
+    })
+
+    it('gets a button that names that page', () => {
+      renderWith(buyer, '/leads', [noEntry])
+      expect(screen.getByRole('link', { name: 'Go to Materials' })).toHaveAttribute('href', '/materials')
+    })
+
+    it('and no button when no page is theirs', () => {
+      renderWith({ ...base, screens: {} }, '/', [home])
+      expect(screen.getByText("You don't have access to this page")).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /^Go to/ })).toBeNull()
+    })
+  })
 })

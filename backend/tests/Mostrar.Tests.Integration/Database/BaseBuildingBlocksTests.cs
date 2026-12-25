@@ -195,6 +195,38 @@ public class BaseBuildingBlocksTests(DatabasesFixture databases)
         Assert.Throws<Mostrar.Application.Errors.InputValidationException>(() => db.Branches.ApplySort("secret", sortable, "name"));
     }
 
+    /// <summary>Task H.1: rows that sort equal keep one order (by Id), so paging shows every row exactly once; a list sorted by Id itself still works.</summary>
+    [Theory]
+    [MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Pages_of_equal_rows_never_repeat_or_miss_one(DatabaseProvider provider)
+    {
+        var (companyA, _) = await CreateTwoCompaniesAsync(provider);
+        var tag = NewTag();
+        await AddBranchesAsync(provider, Enumerable.Range(1, 12).Select(i => (companyA, $"Same {i:00} {tag}")).ToArray());
+
+        await using var db = await databases.CreateContextAsync(provider, new TestUser(1, companyA));
+        var sortable = new Dictionary<string, Expression<Func<Branch, object?>>> { ["active"] = b => b.IsActive, ["number"] = b => b.Id };
+        async Task<List<long>> AllAsync(string sort)
+        {
+            var ids = new List<long>();
+            for (var page = 1; page <= 4; page++)
+            {
+                var query = Search.Apply(db.Branches, tag, b => b.Name).ApplySort(sort, sortable, "active");
+                Assert.Contains("Id", query.ToQueryString()[query.ToQueryString().IndexOf("ORDER BY", StringComparison.Ordinal)..], StringComparison.Ordinal);
+                ids.AddRange((await query.Select(b => new { b.Id }).ToPagedResultAsync(new PageRequest { Page = page, PageSize = 3 })).Items.Select(b => b.Id));
+            }
+
+            return ids;
+        }
+
+        var up = await AllAsync("active");
+        Assert.Equal(12, up.Count);
+        Assert.Equal(up.Order(), up);
+        Assert.Equal(up.OrderDescending(), await AllAsync("-active")); // newest first when the sort goes down
+        Assert.Equal(up, await AllAsync("number"));
+        Assert.Equal(up.OrderDescending(), await AllAsync("-number,active"));
+    }
+
     private async Task<(long A, long B)> CreateTwoCompaniesAsync(DatabaseProvider provider)
     {
         await using var db = await databases.CreateContextAsync(provider);

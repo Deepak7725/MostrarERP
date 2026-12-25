@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Dialog, Field, Input, Notice, Select, State, Textarea, useToast } from '../../shared/ui'
+import { Button, Dialog, Field, Input, LineCell, LinesTable, Notice, Select, State, Textarea, useToast } from '../../shared/ui'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { todayIst } from '../crm/leadsApi'
 import { NoAnswerDialog } from '../receipts/NoAnswerDialog'
 import { onceText, useSafeSave } from '../receipts/useSafeSave'
 import { rowErrors, saveProblem } from '../settings/saveProblem'
 import { SettingsText } from '../settings/SettingsText'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 import {
   getPaymentOptions, getSupplierAccount, PAYMENT_OPTIONS_KEY, paySupplier, refreshPayables, splitOldestFirst, supplierAccountKey,
 } from './payablesApi'
@@ -134,38 +134,23 @@ export function PaySupplierDialog({ supplierId, billId, onClose }: { supplierId:
           {bills.length === 0 ? (
             <Notice tone="info">No bill is open for this supplier, so there is nothing to pay.</Notice>
           ) : (
-            <div className={styles.tableWrap}>
-              <table className={styles.lines}>
-                <caption className="sr-only">Set against bills</caption>
-                <thead>
-                  <tr>
-                    <th>Bill</th>
-                    <th>Due</th>
-                    <th className={styles.num}>Balance</th>
-                    <th>Pay now (₹)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {bills.map((b) => (
-                    <tr key={b.id}>
-                      <td className={styles.wide}>{b.billNo}</td>
-                      <td>
-                        <span className={styles.cellLabel} aria-hidden="true">Due</span>
-                        <span className={styles.nowrap}>{formatDate(b.dueDate)}</span>
-                        {b.daysOverdue > 0 && <span className={styles.meta}> · {b.daysOverdue} days late</span>}
-                      </td>
-                      <td className={styles.num}><span className={styles.cellLabel} aria-hidden="true">Balance</span>{formatINR(b.balance)}</td>
-                      <td>
-                        <span className={styles.cellLabel} aria-hidden="true">Pay now</span>
-                        <Field label={`Pay now on ${b.billNo}`} hideLabel error={errors[`allocations[${b.id}]`]}>
-                          <Input type="number" inputMode="decimal" min="0" step="0.01" value={split[b.id] ?? ''} onChange={(e) => setSplit({ ...split, [b.id]: e.target.value })} />
-                        </Field>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <LinesTable caption="Set against bills" columns={['Bill', 'Due', { header: 'Balance', num: true }, 'Pay now (₹)']}>
+              {bills.map((b) => (
+                <tr key={b.id}>
+                  <LineCell wide>{b.billNo}</LineCell>
+                  <LineCell label="Due">
+                    <span className={styles.nowrap}>{formatDate(b.dueDate)}</span>
+                    {b.daysOverdue > 0 && <span className={styles.meta}> · {b.daysOverdue} days late</span>}
+                  </LineCell>
+                  <LineCell num label="Balance">{formatINR(b.balance)}</LineCell>
+                  <LineCell label="Pay now">
+                    <Field label={`Pay now on ${b.billNo}`} hideLabel error={errors[`allocations[${b.id}]`]}>
+                      <Input type="number" inputMode="decimal" min="0" step="0.01" value={split[b.id] ?? ''} onChange={(e) => setSplit({ ...split, [b.id]: e.target.value })} />
+                    </Field>
+                  </LineCell>
+                </tr>
+              ))}
+            </LinesTable>
           )}
           {money(amount || '0') > 0 && left !== 0 && (
             <Notice tone="warn">{formatINR(Math.abs(left))} {left > 0 ? 'is left to set against bills' : 'too much is set against bills'}. They must match the amount.</Notice>
@@ -203,7 +188,7 @@ export function ReasonDialog({ title, description, label, action, onClose, onSav
   }
   return (
     <Dialog onSubmit={() => void save()} open onOpenChange={(open) => !open && onClose()} title={title} description={description}
-      footer={<><Button variant="ghost" onClick={onClose}>Close</Button><Button type="submit" variant="primary" loading={busy}>{action}</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>Close</Button><Button type="submit" variant="danger" loading={busy}>{action}</Button></>}>
       <Field label={label} required error={error ?? undefined}>
         <Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>

@@ -166,7 +166,7 @@ public class Invoice : BranchEntity, IAssignable
 
         if (AmountPaid != 0 || Credited != 0)
         {
-            throw new ArgumentException("A payment or credit note is recorded against this invoice. Make a credit note instead.", nameof(reason));
+            throw new ArgumentException("A payment or credit note is recorded against this invoice, so it cannot be cancelled.", nameof(reason));
         }
 
         CancelReason = TextRules.Required(reason, ReasonMaxLength, nameof(reason));
@@ -277,14 +277,17 @@ public class InvoiceLine : CompanyEntity, IDocumentPart
 }
 
 /// <summary>
-/// Part of an advance receipt taken off an invoice at Raise. One receipt can be split over several invoices; a cancelled
+/// Part of an order's advance taken off an invoice: from the order's own receipt, or from customer credit set on the order
+/// (task H.3; exactly one of the two ids is set). One receipt can be split over several invoices; a cancelled
 /// invoice's rows are removed (soft delete), so the money is free again for the next invoice.
 /// </summary>
 public class InvoiceAdvance : CompanyEntity
 {
     public long InvoiceId { get; private set; }
 
-    public long ReceiptId { get; private set; }
+    public long? ReceiptId { get; private set; }
+
+    public long? OrderCreditId { get; private set; }
 
     public decimal Amount { get; private set; }
 
@@ -292,13 +295,18 @@ public class InvoiceAdvance : CompanyEntity
     {
     }
 
-    public InvoiceAdvance(long invoiceId, long receiptId, decimal amount)
+    public InvoiceAdvance(long invoiceId, long? receiptId, long? orderCreditId, decimal amount)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(invoiceId);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(receiptId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+        if ((receiptId is null) == (orderCreditId is null))
+        {
+            throw new ArgumentException("The money comes from either an advance receipt or customer credit set on the order.", nameof(receiptId));
+        }
+
         InvoiceId = invoiceId;
         ReceiptId = receiptId;
+        OrderCreditId = orderCreditId;
         Amount = amount;
     }
 }

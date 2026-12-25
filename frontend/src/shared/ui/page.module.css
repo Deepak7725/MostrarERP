@@ -1,0 +1,184 @@
+/* Page pieces shared by the lists, records and forms of every module (design system §4 Page pieces). */
+.person {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.meta {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+/* A smaller part under a number in a table, beside it on a phone. */
+.under {
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+@media (min-width: 641px) {
+  .under {
+    display: block;
+  }
+}
+
+.link {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a wide table scrolls in its box instead of stretching the page */
+  gap: var(--space-4);
+}
+
+.formCards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-5);
+}
+
+.full {
+  grid-column: 1 / -1;
+}
+
+.notes {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--ink-2);
+}
+
+/* A list without bullets. */
+.plainList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* An item on the left, how many on the right. */
+.sentItem {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+/* The first cell of a line: name, then a smaller line, then buttons. */
+.itemText {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+}
+
+/* Widths of the boxes in a LinesTable. */
+.narrow {
+  width: 4.75rem;
+}
+
+.mid {
+  width: 6.5rem;
+}
+
+.sizeInput {
+  width: 11rem;
+}
+
+.lineActions {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+.addRow {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
+/* Left part + totals side by side; totals stack under on narrow screens. */
+.bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.totals {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.totals dt {
+  color: var(--ink-2);
+}
+
+.totals dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.grand {
+  font-weight: 600;
+  font-size: var(--text-md);
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2);
+}
+
+.words {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 760px) {
+  .formGrid,
+  .bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The LinesTable becomes cards here, so its boxes fill their half. */
+@media (max-width: 640px) {
+  .narrow,
+  .mid,
+  .sizeInput {
+    width: 100%;
+  }
+}

@@ -42,7 +42,7 @@ Items marked **[Confirm]** in the docs are not decided. Do not hard-code a guess
 |---|---|
 | Back end | .NET 10 (LTS), ASP.NET Core Web API, EF Core 10 |
 | Databases | **SQL Server or PostgreSQL**, chosen in the first-time setup screen. The same build must run on both. |
-| Front end | React + TypeScript + Vite; own component kit with CSS Modules + Radix UI primitives; Lucide icons; TanStack Query, TanStack Table, React Hook Form + Zod, React Router, Recharts; fonts Marcellus, IBM Plex Sans, IBM Plex Mono (self-hosted) |
+| Front end | React + TypeScript + Vite; own component kit with CSS Modules + Radix UI primitives; Lucide icons; TanStack Query, TanStack Table, React Hook Form + Zod, React Router; own bar chart (no chart library); fonts Marcellus, IBM Plex Sans, IBM Plex Mono (self-hosted) |
 | 3D (Site designer) | Three.js via React Three Fiber + drei; props as compressed `.glb` (gltf-transform, meshopt or Draco) |
 | PDF / Excel | QuestPDF / ClosedXML |
 | Logging | Serilog |
@@ -170,6 +170,9 @@ Each migrations project has its own `IDesignTimeDbContextFactory` that sets its 
 - **Design system:** follow `docs/05-design-system.md` exactly.
   - Use only the tokens in `styles/tokens.css` and the components in `shared/ui/`. No raw hex colours, px font sizes or one-off buttons.
   - Need a new component? Add it to `shared/ui/` (CSS Module + Radix primitive) and document it; never style it inline in a page.
+  - Record pages start with `RecordHeader` (name first; number, badge, up to three facts), not `PageHeader`.
+  - Lines inside a form or a record use `LinesTable`; lists use `DataTable`.
+  - Page layout classes come from `shared/ui/page.module.css`.
   - Every screen must pass the quality bar in section 8 of the design doc (light and dark, 375–1440 px, keyboard, loading/empty/error states).
 - **Forms** use React Hook Form + Zod, showing the server's field errors from ProblemDetails.
 - **Permissions:**

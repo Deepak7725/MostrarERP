@@ -109,7 +109,12 @@ public sealed record SaveTrayTypeRequest(
     string? Name, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns, decimal Rate, bool IsActive, int? Version, long? HsnCodeId = null);
 
 /// <summary>A stored picture or model file.</summary>
-public sealed record DesignFileContent(string ContentType, string FileName, Stream Content);
+/// <param name="Key">Its file-store key; every upload gets a new one.</param>
+public sealed record DesignFileContent(string ContentType, string FileName, Stream Content, string Key)
+{
+    /// <summary>Changes with the file (task H.6). Hashed: the customer's link must not show the store's names.</summary>
+    public string ETag => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Key)))[..16];
+}
 
 public interface IDesignLibraryService
 {

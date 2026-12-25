@@ -52,6 +52,9 @@ public class CreditNote : BranchEntity, IAssignable
     /// <summary>The part taken off its own invoice's balance; <see cref="GrandTotal"/> − this is customer credit.</summary>
     public decimal Applied { get; private set; }
 
+    /// <summary>Task H.4: the credited quantities are free for a new invoice. Otherwise credited goods still count as billed.</summary>
+    public bool BillAgain { get; init; }
+
     public CreditNoteStatus Status { get; private set; } = CreditNoteStatus.Issued;
 
     public string? CancelReason { get; private set; }
@@ -88,7 +91,7 @@ public class CreditNote : BranchEntity, IAssignable
 
         if (totals.GrandTotal <= 0)
         {
-            throw new ArgumentException("Credit back at least one line.", nameof(totals));
+            throw new ArgumentException("The amount comes to ₹0 after rounding. Credit back more.", nameof(totals));
         }
 
         BranchId = invoice.BranchId;

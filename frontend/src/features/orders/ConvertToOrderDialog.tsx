@@ -9,7 +9,7 @@ import { todayIst } from '../crm/leadsApi'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { saveProblem } from '../settings/saveProblem'
 import { convertLeadPath, docNo, noPriceWarning, QUOTATIONS_KEY, quotationKey, type Quotation } from '../quotations/quotationsApi'
-import styles from '../quotations/Quotations.module.css'
+import styles from '../../shared/ui/page.module.css'
 import { convertToOrder, ORDERS_KEY } from './ordersApi'
 
 const DELIVERY = [15, 30, 45, 60].map((days) => ({ label: `${days} days`, days }))

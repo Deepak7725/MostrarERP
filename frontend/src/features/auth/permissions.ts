@@ -85,12 +85,6 @@ export function isSwitchedOff(permissions: Permissions | undefined, screens: str
   return !!permissions && !!screens?.length && screens.every((s) => permissions.offScreens?.includes(s))
 }
 
-/** Where a person lands: the dashboard, or System for our Super Admin (who has no business pages). */
-export function useHomePath(): string {
-  const { data } = usePermissions()
-  return data?.isSuperAdmin ? '/system' : '/'
-}
-
 /**
  * Hides buttons and menu items the user cannot use: `usePermission(SCREENS.leads, 'create')`.
  * Hiding is not security: the API checks again (CLAUDE.md).

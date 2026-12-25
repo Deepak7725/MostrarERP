@@ -250,9 +250,13 @@ internal sealed class PurchaseOrderService(
     public async Task<PurchaseOrderDto> CloseAsync(long id, PurchaseOrderActionRequest request, CancellationToken cancellationToken)
     {
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        // Same lock as posting a goods receipt (task H.1): a second part receipt does not change the order's Version, so only the lock stops one landing on a closed order.
+        var supplierId = await db.PurchaseOrders.Where(p => p.Id == id).Select(p => p.SupplierId).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await MoneyLock.BeginForSupplierAsync(db, supplierId, cancellationToken).ConfigureAwait(false);
         var po = await FindAsync(me, id, request.Version, cancellationToken).ConfigureAwait(false);
         await ChangeAsync(po, p => p.Close(), null, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
     }
 
