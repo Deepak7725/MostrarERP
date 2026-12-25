@@ -252,6 +252,12 @@ internal sealed partial class SalesOrderService(
 
         var advancePercent = await db.WorkflowSettings.AsNoTracking().Select(w => (decimal?)w.AdvancePercent).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false) ?? 0m;
         var lines = await db.QuotationLines.AsNoTracking().Where(l => l.QuotationId == quotation.Id).OrderBy(l => l.SortOrder).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var free = lines.Where(l => !l.IsCharge && l.Rate == 0m).Select(l => l.Description).Distinct().ToList();
+        if (free.Count > 0 && !request.GiveFree)
+        {
+            throw new InputValidationException("giveFree", $"No price on: {string.Join(", ", free)}. Tick Give these free, or add the price to the quotation first.");
+        }
+
         var names = await StatusNamesAsync(cancellationToken).ConfigureAwait(false);
         var quotationNames = await QuotationStatusNamesAsync(cancellationToken).ConfigureAwait(false);
         var order = DomainRules.Apply(() => new SalesOrder(quotation, customerId, Today(), request.PromisedDate, request.InstallationRequired, request.Notes, advancePercent));
@@ -463,8 +469,10 @@ internal sealed partial class SalesOrderService(
             : null;
         var quotation = await db.Quotations.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(q => q.Id == o.QuotationId)
             .Select(q => new { q.Number, q.VersionNumber, q.ShopDesignId }).FirstAsync(cancellationToken).ConfigureAwait(false);
+        // On an order handed over, the accepted quotation and an older revision of its design stay the old salesperson's (task J.2).
+        var openDesigns = db.ShopDesigns.WithinScope(me, Permissions.SiteDesigns).Select(d => d.Id);
         var shopDesign = await db.ShopDesigns.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(d => d.Id == quotation.ShopDesignId)
-            .Select(d => new SalesOrderShopDesignDto(d.Id, d.Number, d.Revision)).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+            .Select(d => new SalesOrderShopDesignDto(d.Id, d.Number, d.Revision, openDesigns.Contains(d.Id))).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var design = await db.QuotationDesigns.AsNoTracking()
             .Where(d => d.QuotationNumber == quotation.Number && d.Status == DesignStatus.Approved)
             .Select(d => new SalesOrderDesignDto(d.Revision, d.ApprovedOn, d.ApprovedBy)).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
@@ -529,6 +537,8 @@ internal sealed partial class SalesOrderService(
             OwnReceived: await db.Receipts.Where(r => r.SalesOrderId == o.Id && r.Status == ReceiptStatus.Received && r.Released == 0m)
                 .SumAsync(r => (decimal?)r.Amount, cancellationToken).ConfigureAwait(false) ?? 0m,
             ShopDesign: shopDesign,
+            CanOpenQuotation: me.Can(Permissions.Quotations, PermissionActions.View)
+                && await db.Quotations.WithinScope(me, Permissions.Quotations).AnyAsync(q => q.Id == o.QuotationId, cancellationToken).ConfigureAwait(false),
             CanEditAll: canAct && o.IsOpen,
             Progress: progress,
             Credits: seesMoney ? [.. credits.Select(c => new SalesOrderCreditDto(c.ReceiptId is null ? "CreditNote" : "Receipt", c.ReceiptId ?? c.CreditNoteId!.Value,

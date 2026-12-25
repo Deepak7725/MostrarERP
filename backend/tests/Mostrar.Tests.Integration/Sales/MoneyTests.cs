@@ -122,7 +122,7 @@ public abstract class MoneyTests(DatabasesFixture databases)
     /// <summary>Customer said yes to the draft, with this advance asked.</summary>
     protected async Task<SalesOrderDto> ConvertAsync(Setup s, QuotationDto quote, decimal advance, bool install = false)
     {
-        var order = await SendAsync<SalesOrderDto>(s.Owner, $"/api/orders/from-quotation/{quote.Id}", new ConvertToOrderRequest(Today.AddDays(30), install, null, quote.Version));
+        var order = await SendAsync<SalesOrderDto>(s.Owner, $"/api/orders/from-quotation/{quote.Id}", new ConvertToOrderRequest(Today.AddDays(30), install, null, quote.Version, GiveFree: true));
         await using var db = await Databases.CreateContextAsync(s.Provider);
         await db.SalesOrders.IgnoreQueryFilters().Where(o => o.Id == order.Id).ExecuteUpdateAsync(x => x.SetProperty(o => o.AdvanceRequired, advance));
         return await GetOrderAsync(s.Owner, order.Id);

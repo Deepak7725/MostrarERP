@@ -18,6 +18,14 @@ public enum JobCardStatus
     Cancelled = 8,
 }
 
+/// <summary>Why a job is late (task J.4), the most serious first. The words are on the screens.</summary>
+public enum LateReason
+{
+    TargetPassed,
+    StageOver,
+    TimeShort,
+}
+
 /// <summary>
 /// A job card (task 2.3, spec §7): one piece of an order's work for the workshop, for example "Counter 1, main showcase".
 /// Decided 28 Nov 2026 with the owner: components are typed (or copied from the order lines); the production stages are copied
@@ -211,12 +219,22 @@ public class JobCard : BranchEntity, IAssignable
     /// Late (spec §7, calendar days, decided 28 Nov 2026): the stage in progress has run longer than its planned days, or the
     /// time left until the end of the target day (IST) is less than the planned days still to go. Packed, Done and Cancelled jobs are never late.
     /// </summary>
-    public static bool IsLate(JobCardStatus status, IReadOnlyList<JobCardStage> stages, DateOnly targetDate, DateTime nowUtc)
+    public static bool IsLate(JobCardStatus status, IReadOnlyList<JobCardStage> stages, DateOnly targetDate, DateTime nowUtc) =>
+        WhyLate(status, stages, targetDate, nowUtc) is not null;
+
+    /// <summary>Why the job is late, the most serious reason first (task J.4); null = not late.</summary>
+    public static LateReason? WhyLate(JobCardStatus status, IReadOnlyList<JobCardStage> stages, DateOnly targetDate, DateTime nowUtc)
     {
         ArgumentNullException.ThrowIfNull(stages);
         if (status is JobCardStatus.Packed or JobCardStatus.Done or JobCardStatus.Cancelled)
         {
-            return false;
+            return null;
+        }
+
+        var endOfTarget = targetDate.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) - IndiaTime.Offset;
+        if (nowUtc > endOfTarget)
+        {
+            return LateReason.TargetPassed;
         }
 
         var left = 0m;
@@ -231,15 +249,14 @@ public class JobCard : BranchEntity, IAssignable
                 var spent = (decimal)(nowUtc - started).TotalDays;
                 if (spent > stage.PlannedDays)
                 {
-                    return true;
+                    return LateReason.StageOver;
                 }
 
                 left += stage.PlannedDays - spent;
             }
         }
 
-        var endOfTarget = targetDate.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) - IndiaTime.Offset;
-        return (decimal)(endOfTarget - nowUtc).TotalDays < left;
+        return (decimal)(endOfTarget - nowUtc).TotalDays < left ? LateReason.TimeShort : null;
     }
 
     /// <summary>Index of the stage in progress.</summary>

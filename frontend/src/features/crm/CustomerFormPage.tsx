@@ -115,12 +115,14 @@ function CustomerForm({ customer, lead, options, quotationId = null }: {
   const gstin = useWatch({ control: form.control, name: 'gstin' }).trim().toUpperCase()
   const gstinOk = isValidGstin(gstin)
   const addShowroom = useWatch({ control: form.control, name: 'addShowroom' })
+  const personId = useWatch({ control: form.control, name: 'assignedToId' })
   // The state is read from a valid GSTIN (spec §3): shown, not picked.
   useEffect(() => {
     if (gstinOk) form.setValue('stateCode', gstin.slice(0, 2), { shouldValidate: true })
   }, [gstin, gstinOk, form])
   // A switched-off person stays selectable on a customer that already has them.
   const people = customer && !options.people.some((p) => p.id === customer.assignedToId) ? [{ id: customer.assignedToId, name: customer.assignedTo ?? '—' }, ...options.people] : options.people
+  const handedTo = customer && personId !== String(customer.assignedToId) ? people.find((p) => String(p.id) === personId)?.name : undefined
 
   function showProblem(err: unknown) {
     const { fields, message } = saveProblem(err, 'customer')
@@ -149,6 +151,7 @@ function CustomerForm({ customer, lead, options, quotationId = null }: {
       if (customer) {
         await updateCustomer(customer.id, toCustomerInput(v, options.canAssign, customer.version))
         form.reset(v) // clean, so leaving the page does not warn
+        if (handedTo) await queryClient.invalidateQueries() // the open work moved too: every list and record may show another person
         await finish(customer.id, 'Customer saved')
       } else if (lead) {
         const result = await convertLead(lead.id, { existingCustomerId: null, newCustomer: toNewCustomerInput(v, options.canAssign), version: lead.version })
@@ -232,7 +235,14 @@ function CustomerForm({ customer, lead, options, quotationId = null }: {
                   <Input autoComplete="off" spellCheck={false} maxLength={10} placeholder="ABCDE1234F" {...form.register('pan')} />
                 </Field>
                 {options.canAssign ? (
-                  <Field label="Salesperson" required hint="Who looks after this customer." error={e.assignedToId?.message}>
+                  <Field
+                    label="Salesperson"
+                    required
+                    hint={handedTo
+                      ? `${handedTo} also takes over this customer's open work: designs, quotations, orders, job cards, deliveries and draft invoices. Raised invoices stay as ${customer?.assignedTo ?? 'the old salesperson'}'s sales.`
+                      : 'Who looks after this customer.'}
+                    error={e.assignedToId?.message}
+                  >
                     <Select {...form.register('assignedToId')}>
                       {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </Select>

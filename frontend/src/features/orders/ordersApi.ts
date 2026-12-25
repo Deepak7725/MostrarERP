@@ -77,6 +77,8 @@ export interface Order {
   quotationId: number
   quotationNumber: string
   quotationVersion: number
+  /** False: an order handed over; the accepted quotation stays the old salesperson's, shown as plain text (task J.2). */
+  canOpenQuotation: boolean
   placeOfSupply: string
   sellerStateCode: string
   assignedToId: number
@@ -95,7 +97,7 @@ export interface Order {
   leftToReceive: number
   approvedDesign: { revision: string; approvedOn: string | null; approvedBy: string | null } | null
   /** The 3D design revision its quotation was counted from (task F.47). */
-  shopDesign?: { id: number; number: string; revision: string } | null
+  shopDesign?: { id: number; number: string; revision: string; canOpen: boolean } | null
   createdAtUtc: string
   createdBy: string | null
   canEdit: boolean
@@ -186,6 +188,7 @@ export interface OrderListQuery {
   assignedToId: string
   /** "week", "late" or blank. */
   due: string
+  customerId?: string
 }
 
 export type OrderAction = 'hold' | 'resume' | 'cancel'
@@ -203,8 +206,8 @@ export const exportOrders = (q: OrderListQuery, columns: string[]) =>
 export const getOrderOptions = (signal?: AbortSignal) => apiFetch<OrderOptions>('/api/orders/options', { signal })
 export const getOrder = (id: number, signal?: AbortSignal) => apiFetch<Order>(`/api/orders/${id}`, { signal })
 
-/** Customer said yes, or Convert to order: `version` is the quotation's. A repeat gives back the order already made (task G.3). */
-export const convertToOrder = (quotationId: number, input: { promisedDate: string; installationRequired: boolean; notes: string | null; version: number }) =>
+/** Customer said yes, or Convert to order: `version` is the quotation's, `giveFree` a yes to its items at ₹0 (task J.1). A repeat gives back the order already made (task G.3). */
+export const convertToOrder = (quotationId: number, input: { promisedDate: string; installationRequired: boolean; notes: string | null; version: number; giveFree: boolean }) =>
   apiFetch<Order>(`/api/orders/from-quotation/${quotationId}`, { body: input })
 export const updateOrder = (id: number, input: { promisedDate: string; installationRequired: boolean; assignedToId: number | null; notes: string | null; version: number }) =>
   apiFetch<Order>(`/api/orders/${id}`, { method: 'PUT', body: input })

@@ -81,7 +81,8 @@ describe('needs attention (task H.9)', () => {
   it('many of a kind become one line that opens the list; two are named', () => {
     const jobs = [1, 2, 3].map((n) => alert(n, 'JobLate', `JC/${n}: running late`))
     const production = (late: number) => ({ production: { jobs: 9, late, columns: [] } })
-    expect(attention({ ...empty, ...production(3) }, jobs)).toMatchObject([{ title: '3 late jobs', to: '/production' }])
+    expect(attention({ ...empty, ...production(3) }, jobs)).toMatchObject([{ title: '3 late jobs', to: '/production?late=1' }])
+    expect(dashboardTiles({ ...empty, ...production(3) }).production).toMatchObject([{ key: 'lateJobs', value: '3', to: '/production?late=1' }])
     expect(titles(production(2), [jobs[1]!, jobs[0]!])).toEqual(['JC/1', 'JC/2']) // the newest comes first from the server
     expect(titles(production(2), jobs.slice(0, 1))).toEqual(['2 late jobs'])
     expect(titles(production(1), jobs)).toEqual(['1 late job']) // two were done since the last hourly run

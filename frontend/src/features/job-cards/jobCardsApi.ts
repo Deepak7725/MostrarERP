@@ -6,6 +6,8 @@ import type { Paged } from '../settings/settingsApi'
 // API types for Job cards (task 2.3). Same shapes as Application/Production/JobCardContracts.cs.
 
 export type JobCardStatus = 'Open' | 'InProduction' | 'QC' | 'Packed' | 'Done' | 'OnHold' | 'Rework' | 'Cancelled'
+/** Why a job is late, the most serious first (task J.4). */
+export type LateReason = 'TargetPassed' | 'StageOver' | 'TimeShort'
 
 export interface JobCardListItem {
   id: number
@@ -51,6 +53,8 @@ export interface JobCard {
   canDelete: boolean
   version: number
   late: boolean
+  /** null when not late. */
+  lateReason: LateReason | null
   /** The order is on hold: the job cannot move. */
   onHold: boolean
   /** Start / Done / QC (Production board Edit right). */
@@ -96,6 +100,8 @@ export interface BoardCard {
   /** null when the next step is Packed. */
   nextStage: string | null
   late: boolean
+  /** null when not late. */
+  lateReason: LateReason | null
   onHold: boolean
   version: number
 }

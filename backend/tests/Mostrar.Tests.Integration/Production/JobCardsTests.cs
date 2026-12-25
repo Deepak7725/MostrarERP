@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Mostrar.Application.Auth;
 using Mostrar.Application.Crm;
+using Mostrar.Application.Dashboard;
 using Mostrar.Application.Design;
 using Mostrar.Application.Inventory;
 using Mostrar.Application.Notifications;
@@ -144,12 +145,12 @@ public class JobCardsTests(DatabasesFixture databases)
             new CreateJobCardRequest(order.Id, "Counter 1", Today.AddDays(1), null, [new("Main base", "86.4 × 40.4 × 1", 1, null, null, null)]));
         Assert.Equal(["Cutting", "QC", "Packing"], card.Stages.Select(x => x.Name));
         Assert.True(card.Stages[1].IsQc);
-        Assert.True(card.Late);
+        Assert.Equal((true, "TimeShort"), (card.Late, card.LateReason));
 
         var board = (await owner.GetFromJsonAsync<ProductionBoardDto>(Uri("/api/production/board")))!;
         Assert.Equal(["open", "s:Cutting", "s:QC", "s:Packing", "packed"], board.Columns.Select(c => c.Key));
         var onBoard = Assert.Single(board.Cards);
-        Assert.Equal(("open", -1, true), (onBoard.Column, onBoard.CurrentStage, onBoard.Late));
+        Assert.Equal(("open", -1, true, "TimeShort"), (onBoard.Column, onBoard.CurrentStage, onBoard.Late, onBoard.LateReason));
         Assert.True(board.CanMove && board.CanMoveBack);
 
         // No advance yet: production cannot start (and nobody can override it). The Salesperson only views the board.
@@ -187,7 +188,7 @@ public class JobCardsTests(DatabasesFixture databases)
         Assert.Equal(("InProduction", "InProgress"), (card.Status, card.Stages[2].Status));
         card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{card.Id}/finish-stage", new JobCardMoveRequest(card.Version, null, null));
         Assert.Equal("Packed", card.Status);
-        Assert.False(card.Late);
+        Assert.Equal((false, null), (card.Late, card.LateReason));
         Assert.Equal("Ready", (await OrderGetAsync(owner, order.Id)).Status);
         Assert.Equal("packed", Assert.Single((await owner.GetFromJsonAsync<ProductionBoardDto>(Uri("/api/production/board")))!.Cards).Column);
 
@@ -201,6 +202,22 @@ public class JobCardsTests(DatabasesFixture databases)
         // On hold, jobs cannot move; Resume returns the order to In production (the status it was held from).
         var held = await SendAsync<SalesOrderDto>(owner, HttpMethod.Post, $"/api/orders/{order.Id}/hold", new SalesOrderActionRequest(null, inProduction.Version));
         Assert.True((await owner.GetFromJsonAsync<ProductionBoardDto>(Uri("/api/production/board")))!.Cards[0].OnHold);
+
+        // Task J.4: the reason follows the job, and the dashboard counts the late cards the board shows, those on hold too.
+        foreach (var (target, started, reason) in new[] { (Today.AddDays(20), DateTime.UtcNow.AddDays(-9), "StageOver"), (Today.AddDays(-1), DateTime.UtcNow.AddDays(-9), "TargetPassed") })
+        {
+            await using (var db = await databases.CreateContextAsync(provider))
+            {
+                await db.JobCards.IgnoreQueryFilters().Where(j => j.Id == card.Id).ExecuteUpdateAsync(u => u.SetProperty(j => j.TargetDate, target));
+                await db.JobCardStages.IgnoreQueryFilters().Where(x => x.JobCardId == card.Id && x.Status == JobCardStageStatus.InProgress).ExecuteUpdateAsync(u => u.SetProperty(x => x.StartedAtUtc, started));
+            }
+
+            var lateCard = Assert.Single((await owner.GetFromJsonAsync<ProductionBoardDto>(Uri("/api/production/board")))!.Cards, c => c.Late);
+            Assert.Equal((reason, true), (lateCard.LateReason, lateCard.OnHold));
+            Assert.Equal(reason, (await CardGetAsync(owner, card.Id)).LateReason);
+            Assert.Equal(1, (await owner.GetFromJsonAsync<DashboardDto>(Uri("/api/dashboard")))!.Production!.Late);
+        }
+
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.PostAsJsonAsync(Uri($"/api/job-cards/{card.Id}/finish-stage"), new JobCardMoveRequest(card.Version, null, null))).StatusCode);
         Assert.Equal("InProduction", (await SendAsync<SalesOrderDto>(owner, HttpMethod.Post, $"/api/orders/{order.Id}/resume", new SalesOrderActionRequest(null, held.Version))).Status);
         card = await SendAsync<JobCardDto>(owner, HttpMethod.Post, $"/api/job-cards/{card.Id}/finish-stage", new JobCardMoveRequest(card.Version, null, null));

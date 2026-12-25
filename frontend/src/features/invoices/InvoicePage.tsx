@@ -95,6 +95,7 @@ function InvoiceView({ inv, statusName, dialog, setDialog, onReset }: {
   const dirty = form.formState.isDirty
   const step = invoiceNext(inv, dirty, { raise: who(SCREENS.invoices, 'edit'), receive: who(SCREENS.receipts, 'create'), resume: who(SCREENS.orders, 'edit') }, order?.status, mayResume)
   const title = inv.number ?? 'Draft invoice'
+  const free = [...new Set(inv.lines.filter((l) => !l.isCharge && l.quantity > 0 && l.rate === 0).map((l) => l.description))]
 
   const refresh = async (saved: Invoice | null) => {
     if (saved) queryClient.setQueryData(invoiceKey(saved.id), saved)
@@ -239,6 +240,7 @@ function InvoiceView({ inv, statusName, dialog, setDialog, onReset }: {
             toast({ tone: 'success', title: `Invoice ${saved.number} raised` })
           }}
         >
+          {free.length > 0 && <Notice tone="warn" title="Billed at ₹0">{free.join(', ')}. Raise it only if you are giving {free.length === 1 ? 'this' : 'these'} free.</Notice>}
           <p>It gets the next invoice number and can no longer be changed. A wrong invoice is cancelled, or credited once it is paid.{inv.advanceAvailable > 0 && ` Up to ${formatINR(inv.advanceAvailable)} advance is taken off.`}</p>
         </ConfirmDialog>
       )}

@@ -12,6 +12,7 @@ using Mostrar.Application.Production;
 using Mostrar.Application.Records;
 using Mostrar.Application.Reports;
 using Mostrar.Application.Sales;
+using Mostrar.Application.Settings;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Masters;
@@ -255,6 +256,89 @@ public class MoneyReviewTests(DatabasesFixture databases) : MoneyTests(databases
         var cash = tally.Descendants("ALLLEDGERENTRIES.LIST").Where(e => e.Element("LEDGERNAME")!.Value == "Cash")
             .Sum(e => decimal.Parse(e.Element("AMOUNT")!.Value, System.Globalization.CultureInfo.InvariantCulture));
         Assert.Equal(0m, cash);
+    }
+
+    private static async Task<System.Xml.Linq.XDocument> TallyAsync(Setup s) => System.Xml.Linq.XDocument.Parse(await s.Owner.GetStringAsync(Uri(
+        $"/api/tally/export?from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}&salesLedger=Sales&cgstLedger=CGST&sgstLedger=SGST&igstLedger=IGST&roundOffLedger=Round%20Off&cashLedger=Cash")));
+
+    private static async Task<CustomerDto> NamedAsync(Setup s, string name) => await SendAsync<CustomerDto>(s.Owner, "/api/customers", new NewCustomerRequest(
+        new SaveCustomerRequest(name, null, null, "Cross Cut Road", null, "Coimbatore", null, "33", null, 30, null, true, null),
+        new SaveContactRequest("Mr Ravi Kumar", "Proprietor", "98" + Random.Shared.Next(10000000, 99999999), null, true, null), null));
+
+    /// <summary>Task J.1: an item at ₹0 needs the tick; a charge at ₹0 and a 100% discount do not; a repeat gets its order without it.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task An_item_without_a_price_needs_a_yes_before_the_order(DatabaseProvider provider)
+    {
+        await using var s = await StartAsync(provider);
+        var customer = await NamedAsync(s, "Gift Jewellers");
+        Task<QuotationDto> QuoteAsync(decimal rate, decimal discount) => SendAsync<QuotationDto>(s.Owner, "/api/quotations", new SaveQuotationRequest(customer.Id, null, null, Today.AddDays(15), "33", null, "Terms", null,
+            [new SaveQuotationLineRequest(null, "Counter set", null, null, 4m, s.Nos, 10000m, discount, s.Gst, s.Hsn), new SaveQuotationLineRequest(null, "Ring tray", null, null, 2m, s.Nos, rate, 0m, s.Gst, s.Hsn)],
+            [new SaveQuotationChargeRequest("Transport", 0m, s.Gst, s.Hsn)], null));
+
+        var quote = await QuoteAsync(0m, 0m);
+        var path = $"/api/orders/from-quotation/{quote.Id}";
+        var asked = new ConvertToOrderRequest(Today.AddDays(30), false, null, quote.Version);
+        await RefusedAsync(s.Owner, path, asked, HttpStatusCode.BadRequest, "Ring tray");
+        using (var refused = await PostAsync(s.Owner, path, asked))
+        {
+            Assert.Contains("\"giveFree\"", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        var after = (await s.Owner.GetFromJsonAsync<QuotationDto>(Uri($"/api/quotations/{quote.Id}")))!;
+        Assert.Equal(("Draft", quote.Version), (after.Status, after.Version)); // nothing was saved
+        var order = await SendAsync<SalesOrderDto>(s.Owner, path, asked with { GiveFree = true });
+        Assert.Equal(order.Id, (await SendAsync<SalesOrderDto>(s.Owner, path, asked)).Id);
+
+        var discounted = await QuoteAsync(500m, 100m);
+        await SendAsync<SalesOrderDto>(s.Owner, $"/api/orders/from-quotation/{discounted.Id}", new ConvertToOrderRequest(Today.AddDays(30), false, null, discounted.Version));
+    }
+
+    /// <summary>Task J.1: an invoice of ₹0 is Paid when raised, so its order closes; Tally gets no voucher and no ledger from it.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task A_free_order_is_billed_and_closes_and_stays_out_of_tally(DatabaseProvider provider)
+    {
+        await using var s = await StartAsync(provider);
+        var order = await OrderAsync(s, rate: 0m);
+        var (a, b) = await JobsAsync(s, order);
+        await SendOutAsync(s, order.Id, await PackAsync(s.Owner, a));
+        await SendOutAsync(s, order.Id, await PackAsync(s.Owner, b));
+        Assert.Equal("Dispatched", (await GetOrderAsync(s.Owner, order.Id)).Status);
+        var invoice = await RaiseAsync(s.Owner, order.Id);
+        Assert.Equal(("Paid", 0m), (invoice.Status, invoice.Totals.GrandTotal));
+        Assert.Equal("Closed", (await GetOrderAsync(s.Owner, order.Id)).Status);
+        var tally = await TallyAsync(s);
+        Assert.Empty(tally.Descendants("VOUCHER"));
+        Assert.Empty(tally.Descendants("LEDGER"));
+    }
+
+    /// <summary>Task J.3: equal names give a ledger each, worked out over all customers; a later one does not change the earlier ones.</summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Tally_gets_one_ledger_for_each_customer(DatabaseProvider provider)
+    {
+        await using var s = await StartAsync(provider);
+        await SendAsync<BankAccountDto>(s.Owner, "/api/settings/company/bank-accounts", new SaveBankAccountRequest("City Bank", "50100123456789", "HDFC0000123", null, null, null));
+        var first = await NamedAsync(s, "ABC Jewellers");
+        var second = await NamedAsync(s, "abc jewellers");
+        var bank = await NamedAsync(s, "City Bank");
+        async Task<List<string>> LedgersAsync()
+        {
+            var tally = await TallyAsync(s);
+            var ledgers = tally.Descendants("LEDGER").Select(l => (string)l.Attribute("NAME")!).Order(StringComparer.Ordinal).ToList();
+            Assert.Equal(ledgers, tally.Descendants("PARTYLEDGERNAME").Select(p => p.Value).Distinct().Order(StringComparer.Ordinal));
+            return ledgers;
+        }
+
+        // Only the second one is in the file: its name is the same as when both are.
+        await RaiseAsync(s.Owner, (await OrderAsync(s, customerId: second.Id)).Id);
+        var secondName = $"abc jewellers ({second.Code})";
+        Assert.Equal([secondName], await LedgersAsync());
+        await RaiseAsync(s.Owner, (await OrderAsync(s, customerId: first.Id)).Id);
+        await RaiseAsync(s.Owner, (await OrderAsync(s, customerId: bank.Id)).Id);
+        Assert.Equal(["ABC Jewellers", $"City Bank ({bank.Code})", secondName], await LedgersAsync());
+
+        var third = await NamedAsync(s, "ABC Jewellers");
+        await RaiseAsync(s.Owner, (await OrderAsync(s, customerId: third.Id)).Id);
+        Assert.Equal(new[] { "ABC Jewellers", $"ABC Jewellers ({third.Code})", $"City Bank ({bank.Code})", secondName }.Order(StringComparer.Ordinal), await LedgersAsync());
     }
 
     /// <summary>Closing short with a raised unpaid invoice, a draft for the rest, a discount, round-off, a lowered charge and a planned installation.</summary>

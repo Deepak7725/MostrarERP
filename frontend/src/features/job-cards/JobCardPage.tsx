@@ -77,7 +77,7 @@ export function JobCardPage() {
       <RecordHeader
         title={j.customerName}
         number={j.number}
-        badge={<><Badge variant={JOB_CARD_BADGE[j.status]}>{jobCardStatusName(options, j.status)}</Badge><JobBadges late={j.late} rework={false} onHold={j.onHold} /></>}
+        badge={<><Badge variant={JOB_CARD_BADGE[j.status]}>{jobCardStatusName(options, j.status)}</Badge><JobBadges lateReason={j.lateReason} rework={false} onHold={j.onHold} /></>}
         facts={[{ label: 'Job', value: j.title }, { label: 'Target date', value: formatDate(j.targetDate) }]}
         actions={
           <>

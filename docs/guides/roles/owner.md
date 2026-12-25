@@ -34,7 +34,7 @@ You run the company in the app. The **Owner** role has every right, sees every r
 | Quotes waiting for approval | Discounts above a salesperson's limit | Open and **Approve discount** or **Turn down** |
 | Orders in production / Late orders | Orders past their promised date and not sent | Talk to the workshop; change the promised date with the customer |
 | Ready to send | Everything is packed, not sent yet | Open the order and make the challan |
-| Late jobs | Job cards past their target date | Move or re-plan on the board |
+| Late jobs | Jobs that are behind; each card says why | Tap it: the board shows only the late ones. Move or re-plan them |
 | Outstanding / Overdue invoices | Money owed, and past its due date | Ask Accounts to call; see Outstanding |
 | Waiting for advance | Confirmed orders that cannot start: the advance is not in | Ask the salesperson to collect it |
 | Not yet invoiced | Orders ready, sent or part sent, still to bill | Ask Accounts to invoice |
@@ -47,6 +47,7 @@ Below the figures: sales by month, new leads by source, the quotation pipeline, 
 
 - **Settings**: company, users, roles and rights, numbering, tax, lists, workflow, templates, notifications (Process 1).
 - **Approve discounts** above a role's limit (Process 4).
+- **Hand a customer over** to another salesperson (Process 2).
 - **Approve purchase orders** above a role's limit (Process 7).
 - **Move a job back** on the board (Process 6).
 - **Cancel an order whose production has started**, while nothing is dispatched or invoiced.
@@ -60,7 +61,7 @@ Below the figures: sales by month, new leads by source, the quotation pipeline, 
 - **New person**: Settings → Users → Add user, with a temporary password given in person. They choose their own at first sign-in.
 - **Forgot password / locked out** (five wrong tries locks for 15 minutes): **Reset password** on their row. Someone else who manages users for you can do this only for people with no more rights than they have; you can do it for everyone.
 - **Someone leaves**: Edit → untick **Active**. They are signed out everywhere at once; their history stays.
-- **A salesperson leaves**: hand their leads and customers to someone else (Edit → Salesperson on each record).
+- **A salesperson leaves**: open each of their customers, **Edit** → **Salesperson** → **Save**. Their open work goes along; their past sales stay theirs (Process 2). On each open lead it is **Edit** → **Assigned to**. Then untick **Active** on the person.
 - **Rights**: Settings → Roles & permissions. A salesperson's **Max discount %** and a role's **PO approval limit** are set there.
 
 ## Good habits

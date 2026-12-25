@@ -50,7 +50,7 @@ You look after the money: advances, invoices, payments, credit notes, supplier b
 - Always set a payment **against the invoice(s)**; a payment cannot be more than the customer owes, and money you leave unassigned becomes customer credit.
 - Check **Place of supply** and **HSN/SAC** on every draft before raising.
 - An invoice with a payment on it cannot be cancelled. If it is wrong, make a credit note with **Bill these goods again** ticked, then a new invoice. **Ask the accountant before the first real use.** Not sure which way? See *Which one do I use?* in Process 9.
-- Keep the ledger names in Export for Tally exactly as in Tally.
+- Keep the ledger names in Export for Tally exactly as in Tally. Customers with the same name get their code behind it (Process 10).
 - Tell the accountant about anything cancelled after an export: Tally does not hear about it by itself. Money paid back to customers is in the file.
 
 ## Your process guides

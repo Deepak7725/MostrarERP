@@ -138,7 +138,7 @@ function AlertDialog({ alert, settings, onClose }: { alert: AlertRule; settings:
           <span className={styles.label}>Goes to</span>
           {alert.canNotifyResponsible && (
             <div className={styles.checkGrid}>
-              <Checkbox label="Person responsible" hint="The person the record is assigned to." {...form.register('notifyResponsible', { onChange: () => form.clearErrors('roleIds') })} />
+              <Checkbox label="Person responsible" hint={alert.kind === 'PaymentOverdue' ? "The customer's salesperson." : 'The person the record is assigned to.'} {...form.register('notifyResponsible', { onChange: () => form.clearErrors('roleIds') })} />
             </div>
           )}
           <div className={styles.checkGrid} role="group" aria-label="Roles">

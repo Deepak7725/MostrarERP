@@ -16,9 +16,9 @@ You bring in the business: every enquiry, every follow-up, every quotation and e
 | Every new enquiry | Add it as a lead with a next follow-up date, the same day | Leads → Add lead | Process 2 |
 | When the requirement is clear | Make the quotation and send the PDF on WhatsApp | Quotations | Process 4 |
 | On site | Measure the shop and design it in 3D with the customer | Site designs | Process 3 |
-| When the customer says yes | **Customer said yes**: tap the delivery date, **Make order** | Quotation page | Process 4 |
+| When the customer says yes | **Customer said yes**: tap the delivery date, **Make order**. An item without a price? Tick **Give these free?** only if it really is free | Quotation page | Process 4 |
 | When the customer has the quotation | Their link opens the shop in 3D on their phone, with **Call us** and **WhatsApp** to reach you | In the message you send | Process 3 |
-| Now and then | Look up a customer: their quotations, receipts, money owed | Customers | Process 2 |
+| Now and then | Look up a customer: their quotations, orders, invoices, money owed | Customers | Process 2 |
 
 ## Your dashboard
 
@@ -55,6 +55,7 @@ A page you may not use shows "You don't have access to this page. Ask your Owner
 - Search before you add (top bar, Ctrl+K): the shop may already be a lead or customer.
 - Convert a lead to a customer before quoting a big order, so the GSTIN, address and showroom are right.
 - Check the **place of supply** on every quotation for a customer outside Tamil Nadu (IGST).
+- Took over a colleague's customer? Their open work is on your lists. Look at **Outstanding** too: what they still owe on the old invoices is now yours to chase.
 - Never share your password. If you forget it, ask the Owner to reset it.
 
 ## Your process guides

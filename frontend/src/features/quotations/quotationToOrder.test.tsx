@@ -150,19 +150,47 @@ describe('lines without a price', () => {
     for (const status of ['Converted', 'Rejected', 'Revised', 'Expired'] as const) expect(noPriceWarning({ ...draft, status, lines: [line(0)] })).toBeNull()
   })
 
-  it('shows on the page, in the Convert to order box and in the Send box, and blocks nothing', async () => {
+  it('shows on the page and in the Send box, and blocks nothing there', async () => {
     api.getQuotation.mockResolvedValue(quotation({ customerId: 8, canShare: true, lines: [line(0), line(0)] }))
     api.getQuotationShare.mockResolvedValue({ link: '', mobile: '9847012345', email: null, whatsAppText: 'Hello', emailSubject: '', emailBody: '' })
     const { user } = open('/quotations/3')
     expect(await screen.findByText('2 lines have no price')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Convert to order' }))
-    expect(within(await box()).getByText('2 lines have no price')).toBeInTheDocument()
-    expect(within(await box()).getByRole('button', { name: 'Make order' })).toBeEnabled()
-    await user.click(within(await box()).getByRole('button', { name: 'Cancel' }))
     await user.click(await screen.findByRole('button', { name: 'Send on WhatsApp' }))
     const send = await screen.findByRole('dialog', { name: 'Send on WhatsApp' })
     expect(await within(send).findByText('2 lines have no price')).toBeInTheDocument()
     expect(within(send).getByRole('button', { name: 'Open WhatsApp' })).toBeEnabled()
+  })
+
+  it.each([['Approved', 'Convert to order'], ['Expired', 'Customer said yes']] as const)('%s: no order until Give these free is ticked (task J.1)', async (status, button) => {
+    api.getQuotation.mockResolvedValue(quotation({
+      customerId: 8, status, canRecordAnswer: true, lines: [{ ...line(0), description: 'Ring tray' }, line(100)], charges: [{ ...line(0), description: 'Transport' }],
+    }))
+    orders.convertToOrder.mockRejectedValueOnce(new ApiError(400, { errors: { giveFree: ['No price on: Ring tray.'] } }))
+      .mockResolvedValue({ id: 12, number: 'SO/0012', promisedDate: '', installationRequired: false })
+    const { user, at } = open('/quotations/3')
+    await user.click(await screen.findByRole('button', { name: button }))
+    const ask = within(await screen.findByRole('dialog', { name: button }))
+    const tick = ask.getByRole('checkbox', { name: /Give these free\? Ring tray/ })
+    expect(tick).toBeRequired()
+    expect(tick).not.toHaveAccessibleName(/Tray$|Transport/)
+    expect(ask.queryByText(/has no price/)).toBeNull()
+    await user.click(ask.getByRole('button', { name: 'Make order' }))
+    expect(ask.getByRole('alert')).toHaveTextContent('Tick Give these free')
+    expect(orders.convertToOrder).not.toHaveBeenCalled()
+    await user.click(tick)
+    expect(ask.queryByRole('alert')).toBeNull()
+    await user.click(ask.getByRole('button', { name: 'Make order' }))
+    expect(await ask.findByRole('alert')).toHaveTextContent('No price on: Ring tray.')
+    await user.click(ask.getByRole('button', { name: 'Make order' }))
+    await waitFor(() => expect(at()).toBe('/orders/12'))
+    expect(orders.convertToOrder).toHaveBeenLastCalledWith(3, expect.objectContaining({ giveFree: true }))
+  })
+
+  it('asks nothing when every item has a price, also at 100% discount', async () => {
+    api.getQuotation.mockResolvedValue(quotation({ customerId: 8, lines: [{ ...line(100), discountPercent: 100, taxable: 0 }], charges: [line(0)] }))
+    const { user } = open('/quotations/3')
+    await user.click(await screen.findByRole('button', { name: 'Convert to order' }))
+    expect(within(await box()).queryByRole('checkbox', { name: /free/ })).toBeNull()
   })
 })
 
@@ -188,7 +216,7 @@ describe('Customer said yes (task G.3)', () => {
     expect(await ask.findByText('Valid till has passed.')).toBeInTheDocument()
     await user.click(ask.getByRole('button', { name: 'Make order' }))
     await waitFor(() => expect(at()).toBe('/orders/12'))
-    expect(orders.convertToOrder).toHaveBeenLastCalledWith(3, { promisedDate: date, installationRequired: true, notes: null, version: 5 })
+    expect(orders.convertToOrder).toHaveBeenLastCalledWith(3, { promisedDate: date, installationRequired: true, notes: null, version: 5, giveFree: false })
     expect(screen.getByText('Order SO/0012 made')).toBeInTheDocument()
     expect(api.actOnQuotation).not.toHaveBeenCalled()
   })

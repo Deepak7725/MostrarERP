@@ -40,7 +40,7 @@ Order ─► Make invoice (Draft) ─► check quantities and HSN ─► Raise (
 
 The line at the top of the invoice always says the next step: **Raise invoice**, then **Use credit** if the customer has some, then **Receive payment**, then what the order still needs.
 
-Click **Raise invoice** and confirm. The box shows the total and how much advance will be taken off.
+Click **Raise invoice** and confirm. The box shows the total and how much advance will be taken off. An item at ₹0 is named: raise the invoice only if you really give it free. An invoice with a total of ₹0 is **Paid** at once.
 
 ![Raise the invoice](../images/proc09-4-raise.jpg)
 
@@ -91,7 +91,7 @@ Wrong entry? The **Owner** clicks **Cancel entry** on the same card. Money of a 
 
 ## 5. Outstanding
 
-A salesperson sees only the customers and invoices that are theirs; Accounts and the Owner see all of them.
+A salesperson sees what their own customers owe, also on the invoices of an earlier salesperson; Accounts and the Owner see everything.
 
 ![Outstanding](../images/proc09-8-outstanding.jpg)
 

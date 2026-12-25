@@ -23,7 +23,7 @@ vi.mock('../auth/permissions', async (real) => ({ ...(await real<typeof import('
 const progress: OrderProgress = { jobs: 1, jobsLeft: 0, jobId: null, challanId: null, installationId: null, installationDone: false, leftToBill: true, refundDue: 0 }
 const order = (more: Partial<Order> = {}) => ({
   id: 7, number: 'SO/0007', orderDate: '2026-12-20', promisedDate: '2027-01-20', customerId: 8, customerName: 'Sri Lakshmi', customerCode: 'CU/0008', quotationId: 3, quotationNumber: 'QT/0003',
-  quotationVersion: 2, placeOfSupply: '33', status: 'Ready', lines: [], charges: [], advanceRequired: 0, advanceReceived: 0, ownReceived: 0, leftToReceive: 100, approvedDesign: null, shopDesign: null,
+  quotationVersion: 2, canOpenQuotation: true, placeOfSupply: '33', status: 'Ready', lines: [], charges: [], advanceRequired: 0, advanceReceived: 0, ownReceived: 0, leftToReceive: 100, approvedDesign: null, shopDesign: null,
   totals: { gross: 100, discount: 0, taxable: 100, cgst: 9, sgst: 9, igst: 0, roundOff: 0, grandTotal: 118, isInterState: false, amountInWords: '' },
   createdAtUtc: '2026-12-20T05:00:00Z', canCancel: true, canEdit: true, canEditAll: false, assignedToId: 2, notes: null, installationRequired: false, progress, version: 1, credits: [], creditAvailable: 0, canUseCredit: false, canTakeOffCredit: false, canCloseShort: false, shortCloseReason: null, ...more,
 }) as unknown as Order
@@ -131,7 +131,7 @@ describe('one order (task F.47)', () => {
   })
 
   it('the Design tab names the 3D design that was quoted, with a link only for who may open it', async () => {
-    const o = order({ shopDesign: { id: 9, number: 'SD/0001', revision: 'B' } })
+    const o = order({ shopDesign: { id: 9, number: 'SD/0001', revision: 'B', canOpen: true } })
     const { user } = open(o)
     await user.click(await screen.findByRole('tab', { name: 'Design' }))
     expect(screen.getByText(/3D design SD\/0001 Rev B is what the customer approved/)).toBeInTheDocument()
@@ -142,7 +142,7 @@ describe('one order (task F.47)', () => {
 
   it('without the Site designer right there is no link', async () => {
     refused.add('design.site')
-    const { user } = open(order({ shopDesign: { id: 9, number: 'SD/0001', revision: 'B' } }))
+    const { user } = open(order({ shopDesign: { id: 9, number: 'SD/0001', revision: 'B', canOpen: true } }))
     await user.click(await screen.findByRole('tab', { name: 'Design' }))
     expect(screen.getByText(/3D design SD\/0001 Rev B/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Open 3D design' })).toBeNull()

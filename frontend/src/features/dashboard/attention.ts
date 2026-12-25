@@ -51,7 +51,7 @@ export function attention(d: Dashboard, alerts: AlertItem[]): Attention[] {
   const lateJobs = production?.late
   const jobs = of('job', 'JobLate')
   // The same rule makes both, so more alerts than late jobs means some are done since the last hourly run: the live figure speaks.
-  add('job', lateJobs !== undefined && jobs.length > lateJobs ? [] : jobs, lateJobs, '/production', count(lateJobs ?? 0, 'late job'), 'on the production board')
+  add('job', lateJobs !== undefined && jobs.length > lateJobs ? [] : jobs, lateJobs, '/production?late=1', count(lateJobs ?? 0, 'late job'), 'on the production board')
   const overdue = outstanding?.overdueInvoices
   add('overdue', of('overdue', 'PaymentOverdue'), overdue, '/outstanding?overdueOnly=true', count(overdue ?? 0, 'overdue invoice'), `${money(outstanding?.overdue ?? 0)} past the due date`)
   const calls = followUps ? followUps.today + followUps.overdue : undefined

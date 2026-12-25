@@ -49,7 +49,9 @@ You can also move a job from its own page: the line at the top always has the ne
 
 ![Production board](../images/proc06-3-board.jpg)
 
-Each column is a stage; each card is a job with its customer, order and target date. Late jobs are marked.
+Each column is a stage; each card is a job with its customer, order and target date. A late job is red and says why: **Target date passed**, **Stage over its days** or **Too few days left**. Tap **Late (n)** at the top to see only those; **All jobs** brings the others back.
+
+![Only the late jobs](../images/production-7-late.jpg)
 
 1. **Start** on a card in *Not started* begins production. It is refused when the order's advance is short (Process 5).
 2. When a stage is finished, tap **Done → next stage** on the card. The job moves at once.
@@ -86,7 +88,7 @@ The **Stages** tab on the job card shows when each stage started and finished, a
 
 ![Job cards](../images/proc06-7-jobs.jpg)
 
-**Job cards** lists every card with its order, status, target date and whether it is late. Filter by status, export to Excel.
+**Job cards** lists every card with its order, status and target date. Filter by status, export to Excel. Which jobs are late, and why, is on the board.
 
 ---
 

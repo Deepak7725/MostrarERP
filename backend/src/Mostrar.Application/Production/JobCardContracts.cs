@@ -48,6 +48,7 @@ public sealed record JobCardComponentDto(string Name, string? Size, int Quantity
 public sealed record JobCardStageDto(string Name, decimal PlannedDays, bool IsQc = false, string Status = "Waiting", DateTime? StartedAtUtc = null, DateTime? DoneAtUtc = null, string? Note = null);
 
 /// <summary>A job card as its page shows it, with what the person may do next.</summary>
+/// <param name="LateReason">TargetPassed, StageOver or TimeShort (<see cref="Domain.Production.LateReason"/>); null = not late.</param>
 public sealed record JobCardDto(
     long Id,
     string Number,
@@ -69,10 +70,14 @@ public sealed record JobCardDto(
     bool CanEdit,
     bool CanDelete,
     int Version,
-    bool Late = false,
+    string? LateReason = null,
     bool OnHold = false,
     bool CanMove = false,
-    bool CanMoveBack = false);
+    bool CanMoveBack = false)
+{
+    /// <summary>Late exactly when there is a reason.</summary>
+    public bool Late => LateReason is not null;
+}
 
 /// <summary>A column of the Production board: "open" (Not started), "s:&lt;stage name&gt;" or "packed".</summary>
 public sealed record BoardColumnDto(string Key, string Name, bool IsQc);
@@ -81,6 +86,7 @@ public sealed record BoardColumnDto(string Key, string Name, bool IsQc);
 /// A job on the Production board. <see cref="Stages"/> are the card's own stage names; <see cref="CurrentStage"/> is −1 while Open
 /// and the stage count once Packed. <see cref="NextStage"/> is null when the next step is Packed.
 /// </summary>
+/// <param name="LateReason">As on <see cref="JobCardDto"/>.</param>
 public sealed record BoardCardDto(
     long Id,
     string Number,
@@ -95,9 +101,13 @@ public sealed record BoardCardDto(
     int CurrentStage,
     bool AtQc,
     string? NextStage,
-    bool Late,
+    string? LateReason,
     bool OnHold,
-    int Version);
+    int Version)
+{
+    /// <summary>Late exactly when there is a reason.</summary>
+    public bool Late => LateReason is not null;
+}
 
 public sealed record ProductionBoardDto(IReadOnlyList<BoardColumnDto> Columns, IReadOnlyList<BoardCardDto> Cards, bool CanMove, bool CanMoveBack);
 

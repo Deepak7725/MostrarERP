@@ -99,7 +99,7 @@ public sealed record SalesOrderTotalsDto(
 public sealed record SalesOrderDesignDto(string Revision, DateOnly? ApprovedOn, string? ApprovedBy);
 
 /// <summary>The 3D design revision the order's quotation was counted from: what the customer approved (task F.47).</summary>
-public sealed record SalesOrderShopDesignDto(long Id, string Number, string Revision);
+public sealed record SalesOrderShopDesignDto(long Id, string Number, string Revision, bool CanOpen);
 
 /// <summary>
 /// How far the order is, for its next-step line (task G.1; the front end's orderActions.ts picks the step). <see cref="JobsLeft"/>:
@@ -174,7 +174,8 @@ public sealed record SalesOrderDto(
     bool CanTakeOffCredit = false,
     bool CanCloseShort = false,
     string? ShortCloseReason = null,
-    decimal OwnReceived = 0m);
+    decimal OwnReceived = 0m,
+    bool CanOpenQuotation = false);
 
 /// <summary>Customer credit set on the order as its advance (task H.3). <see cref="Kind"/>: "Receipt" or "CreditNote", where the money came from; <see cref="Used"/>: already taken by the order's invoices.</summary>
 public sealed record SalesOrderCreditDto(string Kind, long SourceId, string Number, DateOnly Date, decimal Amount, decimal Used);
@@ -202,8 +203,9 @@ public sealed record CloseShortLineRequest(long OrderLineId, decimal Quantity);
 
 /// <summary>
 /// Customer said yes, or Convert to order. <see cref="Version"/> is the quotation's, so a quotation changed meanwhile is not converted blind.
+/// <see cref="GiveFree"/>: yes to the items at ₹0; without it they stop the order (task J.1).
 /// </summary>
-public sealed record ConvertToOrderRequest(DateOnly PromisedDate, bool InstallationRequired, string? Notes, int? Version);
+public sealed record ConvertToOrderRequest(DateOnly PromisedDate, bool InstallationRequired, string? Notes, int? Version, bool GiveFree = false);
 
 /// <summary>The header of an order. Once production has started only the date and the tick may differ (task G.1). <see cref="AssignedToId"/> is read only for people who see only their own orders.</summary>
 public sealed record SaveSalesOrderRequest(DateOnly PromisedDate, bool InstallationRequired, long? AssignedToId, string? Notes, int? Version);

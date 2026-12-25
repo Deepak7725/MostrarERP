@@ -126,6 +126,29 @@ public class JobCardMoveTests
         Assert.False(JobCard.IsLate(card.Status, stages, new DateOnly(2026, 11, 1), Now.AddDays(30))); // Packed is never late
     }
 
+    [Fact]
+    public void Says_why_a_job_is_late_the_most_serious_reason_first()
+    {
+        var (card, stages) = NewCard(); // 3.5 days planned
+        LateReason? Why(DateOnly target, DateTime now) => JobCard.WhyLate(card.Status, stages, target, now);
+        var far = new DateOnly(2026, 12, 20);
+        var today = new DateOnly(2026, 12, 1);
+        var midnight = new DateTime(2026, 12, 1, 18, 30, 0, DateTimeKind.Utc); // the end of 1 Dec in India
+
+        Assert.Null(Why(far, Now));
+        Assert.Equal(LateReason.TimeShort, Why(today, Now)); // due today: not passed yet
+        Assert.Equal(LateReason.TimeShort, Why(today, midnight));
+        Assert.Equal(LateReason.TargetPassed, Why(today, midnight.AddSeconds(1)));
+        Assert.Null(Why(new DateOnly(2026, 12, 4), midnight.AddDays(-0.5))); // exactly the 3.5 days
+        Assert.Equal(LateReason.TimeShort, Why(new DateOnly(2026, 12, 4), midnight.AddDays(-0.5).AddMinutes(1)));
+
+        card.Start(stages, Now);
+        Assert.Null(Why(far, Now.AddDays(2))); // exactly the planned 2 days
+        Assert.Equal(LateReason.StageOver, Why(far, Now.AddDays(2).AddMinutes(1)));
+        Assert.Equal(LateReason.StageOver, Why(new DateOnly(2026, 12, 4), Now.AddDays(2.5))); // before Too few days left
+        Assert.Equal(LateReason.TargetPassed, Why(today, Now.AddDays(5))); // before Stage over
+    }
+
     [Theory]
     [InlineData(SalesOrderStatus.Confirmed, true, false, SalesOrderStatus.InProduction)]
     [InlineData(SalesOrderStatus.Confirmed, false, false, SalesOrderStatus.Confirmed)]

@@ -164,6 +164,13 @@ public class InvoicesTests(DatabasesFixture databases)
         Assert.Equal("INV/0003", tn.Number); // the deleted Draft used no number
         Assert.Equal("Raised", tn.Status);
         Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(await accounts.GetByteArrayAsync(Uri($"/api/invoices/{tn.Id}/pdf")), 0, 4));
+
+        // Task J.5: the customer page asks by customer: only that customer's invoices, and only in the person's scope.
+        async Task<IEnumerable<string?>> InvoicesOf(HttpClient client, long customer) =>
+            (await client.GetFromJsonAsync<PagedResult<InvoiceListItemDto>>(Uri($"/api/invoices?customerId={customer}&sort=number")))!.Items.Select(i => i.Number);
+        Assert.Equal(["INV/0001", "INV/0002"], await InvoicesOf(accounts, kerala.Id));
+        Assert.Equal(["INV/0003"], await InvoicesOf(accounts, local.Id));
+        Assert.Empty(await InvoicesOf(sales, kerala.Id));
     }
 
     // ---- helpers ----

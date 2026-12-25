@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { splitOldestFirst, type OpenInvoice } from './collectionsApi'
 
-const inv = (id: number, balance: number): OpenInvoice => ({ id, number: `INV/${id}`, invoiceDate: '2026-11-01', dueDate: '2026-12-01', grandTotal: balance, balance, daysOverdue: 0 })
+const inv = (id: number, balance: number): OpenInvoice => ({ id, number: `INV/${id}`, invoiceDate: '2026-11-01', dueDate: '2026-12-01', grandTotal: balance, balance, daysOverdue: 0, canOpen: true })
 
 describe('splitOldestFirst', () => {
   it('fills the oldest invoices first and never above a balance', () => {

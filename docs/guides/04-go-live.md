@@ -19,6 +19,7 @@ The app is built and tested by our team with sample data. Before the old sheets 
 | **A wrong invoice that is already paid**: is a credit note and then a new invoice right for GST? (*Bill these goods again*, manual ch. 28) | Do not use it for real before the answer | |
 | **A credit note for the last part of an invoice** may differ by up to ₹1 because of rounding. Is that right? | Try one and show the PDF | |
 | **Money paid back to customers** comes into Tally as **Payment** vouchers. Are the ledgers right? | Check with the test import | |
+| **Two customers with the same name**: the second one's ledger is the name with its code, *ABC Jewellers (CU/0042)*. **Two accounts at the same bank** share one bank ledger. Are both right? | Check with the test import | |
 
 ---
 

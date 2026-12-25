@@ -82,14 +82,29 @@ Do this when the shop is serious: before you make a quotation for a final price,
 
 ![Customer page](../images/proc02-8-customer.jpg)
 
-Everything about one customer in one place: contacts, showrooms, leads, shop designs, quotations, receipts, open invoices, activity and files. What they **owe**, what is **overdue** and the salesperson are at the top. The **Money** card shows their **Free credit** (Process 9). Use **Add contact** for a second person (the owner's son, the store manager) and **Add showroom** for a second branch.
+Everything about one customer in one place: contacts, showrooms, leads, shop designs, quotations, orders, invoices, receipts, activity and files, each on its own tab. You get the tabs of the screens you may open. What they **owe**, what is **overdue** and the salesperson are at the top. The **Money** card shows their **Free credit** (Process 9). Use **Add contact** for a second person (the owner's son, the store manager) and **Add showroom** for a second branch.
+
+## 6. Hand a customer to someone else (Owner)
+
+For example when a salesperson leaves.
+
+1. On the customer page click **Edit** and choose the new **Salesperson**. The line below says what goes along.
+2. Click **Save**.
+
+![Handing a customer over](../images/customers-10-hand-over.jpg)
+
+- **Goes along:** shop designs, open quotations, open orders and their job cards, deliveries, planned visits and draft invoices.
+- **Stays with the old person:** raised invoices, receipts and credit notes, so past sales do not change.
+- **Stays with a colleague:** work you gave to another person.
+- The new person sees what the customer still owes. **Activity** says what moved.
+- Hand over open **leads** one by one: on the lead, **Edit** → **Assigned to**.
 
 ---
 
 ## Rules to remember
 
 - Every open lead must have a **next follow-up date**. A lead without one would be forgotten.
-- A Salesperson sees **only their own** leads and customers. The Owner sees everyone's and can hand a lead or customer to someone else (Edit → Salesperson).
+- A Salesperson sees **only their own** leads and customers. The Owner sees everyone's and can hand them to someone else (step 6).
 - Activity notes and calls cannot be edited once saved (they are the history). Add a new note to correct one.
 - Leads are not deleted (only a **New** lead added by mistake, by the Owner). Use **Lost** instead.
 

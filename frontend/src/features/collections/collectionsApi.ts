@@ -17,6 +17,8 @@ export interface OpenInvoice {
   grandTotal: number
   balance: number
   daysOverdue: number
+  /** False: the old salesperson's invoice of a customer handed over; shown as a plain number (task J.2). */
+  canOpen: boolean
 }
 
 /** What a customer owes (open invoices, oldest due first) and their credit. */

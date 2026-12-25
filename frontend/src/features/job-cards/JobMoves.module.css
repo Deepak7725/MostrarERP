@@ -27,6 +27,7 @@
   color: var(--ink-2);
 }
 
+.show,
 .chips {
   margin-bottom: var(--space-5);
 }
@@ -154,6 +155,15 @@ a.title:focus-visible {
 
   .columnTitle {
     display: none;
+  }
+
+  /* Late jobs: every stage that has one, under its name. */
+  .lateOnly .column {
+    margin-bottom: var(--space-5);
+  }
+
+  .lateOnly .columnTitle {
+    display: block;
   }
 }
 

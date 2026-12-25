@@ -137,7 +137,7 @@ public class Invoice : BranchEntity, IAssignable
         GrandTotal = totals.GrandTotal;
     }
 
-    /// <summary>Draft → Raised (or Part paid / Paid when the advance covers part or all of it).</summary>
+    /// <summary>Draft → Raised (or Part paid / Paid when the advance covers part or all of it; Paid when the total is ₹0).</summary>
     public void Raise(string number, decimal advanceAdjusted, DocumentParties parties)
     {
         ArgumentNullException.ThrowIfNull(parties);
@@ -153,7 +153,7 @@ public class Invoice : BranchEntity, IAssignable
         BuyerBlock = parties.Buyer;
         BuyerGstin = parties.BuyerGstin;
         ShipToBlock = parties.ShipTo;
-        Status = advanceAdjusted == 0 ? InvoiceStatus.Raised : advanceAdjusted >= GrandTotal ? InvoiceStatus.Paid : InvoiceStatus.PartPaid;
+        Status = StatusFor(advanceAdjusted);
     }
 
     /// <summary>Raised / Part paid / Paid → Cancelled, only while no payment or credit note is recorded against it.</summary>
@@ -204,9 +204,12 @@ public class Invoice : BranchEntity, IAssignable
         AmountPaid = newPaid;
         Credited = newCredited;
         AdvanceAdjusted = newAdvance;
-        var settled = newPaid + newCredited + newAdvance;
-        Status = settled == 0 ? InvoiceStatus.Raised : settled >= GrandTotal ? InvoiceStatus.Paid : InvoiceStatus.PartPaid;
+        Status = StatusFor(newPaid + newCredited + newAdvance);
     }
+
+    /// <summary>An invoice of ₹0 has nothing to wait for: Paid from the start, so its order can close (task J.1).</summary>
+    private InvoiceStatus StatusFor(decimal settled) =>
+        settled >= GrandTotal ? InvoiceStatus.Paid : settled == 0 ? InvoiceStatus.Raised : InvoiceStatus.PartPaid;
 
     private void RequireDraft()
     {

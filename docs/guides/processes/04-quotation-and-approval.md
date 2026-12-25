@@ -101,7 +101,8 @@ On a phone each line of the quotation is a block with its labels, and the button
 1. Click **Customer said yes** and check the total. If the quotation is still on a lead, click **Add customer details**, save the customer, and you come straight back here.
 2. Tap the **delivery date**: 15, 30, 45 or 60 days, or pick a day in the calendar.
 3. Check **We fit it at the shop**. It is ticked by itself when the quotation has an installation or fitting charge.
-4. Click **Make order**. The order (SO/0001…) is **Confirmed** with the same lines and prices. Continue with Process 5.
+4. **Give these free?** shows when an item has no price, with its name. Tick it only if the customer gets it for nothing; without the tick no order is made. To charge for it, click **Cancel** and add the price first.
+5. Click **Make order**. The order (SO/0001…) is **Confirmed** with the same lines and prices. Continue with Process 5.
 
 ---
 

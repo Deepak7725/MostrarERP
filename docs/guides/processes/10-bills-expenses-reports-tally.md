@@ -73,6 +73,7 @@ For day-to-day spending that is not a supplier bill (transport, electricity, tea
 3. Check the six **ledger names**: they must match your Tally exactly (Sales, Output CGST, Output SGST, Output IGST, Round Off, Cash). Your accountant corrects them once; the screen remembers them on this computer.
 4. Click **Download Tally file** and give the XML file to your accountant. It holds the period's invoices, receipts, credit notes, and the money paid back to customers (as **Payment** vouchers).
 5. Tell your accountant about every invoice, receipt, credit note or pay-back entry **cancelled after an export**: the file does not carry that, so it is corrected in Tally by hand. For a refund, the accountant checks the bank: the file uses the bank of the receipt.
+6. **Customers with the same name** get one ledger each: the oldest keeps the plain name, the others get their code, for example *ABC Jewellers (CU/0042)*. An invoice where everything is at ₹0 is left out.
 
 ![Export for Tally](../images/proc10-10-tally.jpg)
 

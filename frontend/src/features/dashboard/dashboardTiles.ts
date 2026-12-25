@@ -49,7 +49,7 @@ export function dashboardTiles(d: Dashboard): { sales: Tile[]; production: Tile[
     )
   }
   if (d.production) {
-    production.push({ key: 'lateJobs', to: '/production', label: 'Late jobs', value: formatNumber(d.production.late),
+    production.push({ key: 'lateJobs', to: '/production?late=1', label: 'Late jobs', value: formatNumber(d.production.late),
       footnote: `${count(d.production.jobs, 'job')} on the board`, tone: d.production.late > 0 ? 'bad' : 'default', quiet: !d.production.jobs })
   }
   if (d.lowStock !== null) {

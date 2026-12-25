@@ -44,7 +44,7 @@ export function AccountCard({ customerId, onReceive }: { customerId: number; onR
               <ul className={styles.plainList} aria-label="Open invoices">
                 {account.openInvoices.map((i) => (
                   <li key={i.id} className={styles.person}>
-                    <span><Link className={styles.link} to={`/invoices/${i.id}`}>{i.number}</Link> · {formatINR(i.balance)}</span>
+                    <span>{i.canOpen ? <Link className={styles.link} to={`/invoices/${i.id}`}>{i.number}</Link> : i.number} · {formatINR(i.balance)}</span>
                     <span className={styles.meta}>Due {formatDate(i.dueDate)}{i.daysOverdue > 0 ? ` · ${i.daysOverdue} days late` : ''}</span>
                   </li>
                 ))}

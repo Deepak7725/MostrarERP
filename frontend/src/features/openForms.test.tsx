@@ -225,7 +225,7 @@ describe('the invoice page', () => {
 
 it('the order Edit box sends the version it was filled from', async () => {
   const order = (more: object) => ({
-    id: 7, number: 'SO/0007', orderDate: '2026-12-20', promisedDate: '2027-01-20', customerId: 8, customerName: 'Sri Lakshmi', customerCode: 'CU/0008', quotationId: 3, quotationNumber: 'QT/0003', quotationVersion: 2,
+    id: 7, number: 'SO/0007', orderDate: '2026-12-20', promisedDate: '2027-01-20', customerId: 8, customerName: 'Sri Lakshmi', customerCode: 'CU/0008', quotationId: 3, quotationNumber: 'QT/0003', quotationVersion: 2, canOpenQuotation: true,
     placeOfSupply: '33', status: 'Confirmed', lines: [], charges: [], advanceRequired: 0, advanceReceived: 0, ownReceived: 0, leftToReceive: 100, approvedDesign: null, shopDesign: null, installationRequired: false, assignedToId: 2, notes: null, credits: [], creditAvailable: 0,
     totals: { gross: 100, discount: 0, taxable: 100, cgst: 9, sgst: 9, igst: 0, roundOff: 0, grandTotal: 118, isInterState: false, amountInWords: '' }, createdAtUtc: '2026-12-20T05:00:00Z', canEdit: true, canEditAll: true, version: 1, ...more,
     progress: { jobs: 0, jobsLeft: 0, jobId: null, challanId: null, installationId: null, installationDone: false, leftToBill: true, refundDue: 0 },

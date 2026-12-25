@@ -316,7 +316,10 @@ internal sealed class ReceiptService(
         }
 
         var invoiceIds = wanted.Select(x => x.a.InvoiceId).ToList();
-        var invoices = await db.Invoices.WithinScope(me, Permissions.Receipts).Where(i => invoiceIds.Contains(i.Id))
+        // In my scope, or of a customer I look after: the box lists the old salesperson's invoices too (task J.2).
+        var mine = db.Invoices.WithinScope(me, Permissions.Receipts).Select(i => i.Id);
+        var lookedAfter = OutstandingService.LookedAfter(db, me, Permissions.Receipts);
+        var invoices = await db.Invoices.Where(i => invoiceIds.Contains(i.Id) && (mine.Contains(i.Id) || lookedAfter.Contains(i.CustomerId)))
             .ToDictionaryAsync(i => i.Id, cancellationToken).ConfigureAwait(false);
         foreach (var (a, i) in wanted)
         {

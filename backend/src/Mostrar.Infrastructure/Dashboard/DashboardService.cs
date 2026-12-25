@@ -166,10 +166,7 @@ internal sealed class DashboardService(
     private async Task<DashboardOutstandingDto> OutstandingAsync(EffectivePermissions me, DateOnly today, CancellationToken cancellationToken)
     {
         var totals = (await outstanding.ListAsync(JustCount, new OutstandingFilter(null, false), cancellationToken).ConfigureAwait(false)).Totals;
-        // Open invoices as on Outstanding (raised, balance above 0) whose due date has passed.
-        var overdue = await db.Invoices.AsNoTracking().WithinScope(me, Permissions.Outstanding)
-            .CountAsync(i => Raised.Contains(i.Status) && i.GrandTotal - i.AdvanceAdjusted - i.AmountPaid - i.Credited > 0 && i.DueDate < today, cancellationToken)
-            .ConfigureAwait(false);
+        var overdue = await OutstandingService.OpenInvoices(db, me).CountAsync(i => i.DueDate < today, cancellationToken).ConfigureAwait(false);
         return new DashboardOutstandingDto(totals.Total, totals.Total - totals.NotDue, overdue);
     }
 

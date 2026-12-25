@@ -23,10 +23,11 @@ internal sealed class TallyExportService(AppDbContext db, ICurrentPermissions pe
         var (from, to) = (request.From, request.To);
 
         var invoices = await db.Invoices.WithinScope(me, Permissions.Invoices).AsNoTracking().Where(i => !i.IsDeleted)
+            .Where(i => i.Taxable != 0m) // an all-₹0 invoice has no entries (task J.1)
             .Where(i => i.Status != InvoiceStatus.Draft && i.Status != InvoiceStatus.Cancelled && i.InvoiceDate >= from && i.InvoiceDate <= to)
             .OrderBy(i => i.InvoiceDate).ThenBy(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var notes = !me.Can(Permissions.CreditNotes, PermissionActions.View) ? [] : await db.CreditNotes.WithinScope(me, Permissions.CreditNotes).AsNoTracking().Where(n => !n.IsDeleted)
-            .Where(n => n.Status == CreditNoteStatus.Issued && n.NoteDate >= from && n.NoteDate <= to)
+            .Where(n => n.Taxable != 0m && n.Status == CreditNoteStatus.Issued && n.NoteDate >= from && n.NoteDate <= to)
             .OrderBy(n => n.NoteDate).ThenBy(n => n.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var receipts = !me.Can(Permissions.Receipts, PermissionActions.View) ? [] : await db.Receipts.WithinScope(me, Permissions.Receipts).AsNoTracking().Where(r => !r.IsDeleted)
             .Where(r => r.Status == ReceiptStatus.Received && r.ReceiptDate >= from && r.ReceiptDate <= to)
@@ -43,17 +44,17 @@ internal sealed class TallyExportService(AppDbContext db, ICurrentPermissions pe
             .OrderBy(r => r.RefundedOn).ThenBy(r => r.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
 
         var customerIds = invoices.Select(i => i.CustomerId).Concat(notes.Select(n => n.CustomerId)).Concat(receipts.Select(r => r.CustomerId)).Concat(paidBack.Select(r => r.CustomerId)).Concat(refunded.Select(r => r.CustomerId)).Distinct().ToList();
-        var customers = await db.Customers.AsNoTracking().Where(c => customerIds.Contains(c.Id))
-            .ToDictionaryAsync(c => c.Id, c => c.BusinessName, cancellationToken).ConfigureAwait(false);
         var invoiceNumbers = await db.Invoices.AsNoTracking().Where(i => notes.Select(n => n.InvoiceId).Contains(i.Id))
             .ToDictionaryAsync(i => i.Id, i => i.Number, cancellationToken).ConfigureAwait(false);
         var modeIds = receipts.Select(r => r.PaymentModeId).Concat(paidBack.Select(r => r.PaymentModeId)).Concat(refunded.Select(r => r.RefundModeId!.Value)).Distinct().ToList();
         // A payment mode or bank account removed since keeps its name here; without it the money would land in Cash (task F.46).
         var modes = await db.MasterItems.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(m => m.List == MasterList.PaymentMode && modeIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken).ConfigureAwait(false);
-        var bankIds = receipts.Select(r => r.BankAccountId).Concat(paidBack.Select(r => r.BankAccountId)).Concat(refunded.Select(r => r.BankAccountId)).OfType<long>().Distinct().ToList();
-        var banks = await db.BankAccounts.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(b => bankIds.Contains(b.Id))
+        var banks = await db.BankAccounts.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking()
             .ToDictionaryAsync(b => b.Id, b => b.BankName, cancellationToken).ConfigureAwait(false);
+        var everyone = await db.Customers.AsNoTracking().Select(c => new { c.Id, c.Code, c.BusinessName }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var customers = TallyXml.PartyLedgers(everyone.Select(c => (c.Id, c.Code, c.BusinessName)),
+            [request.SalesLedger, request.CgstLedger, request.SgstLedger, request.IgstLedger, request.RoundOffLedger, request.CashLedger, .. banks.Values]);
 
         var vouchers = new List<TallyVoucher>();
         vouchers.AddRange(invoices.Select(i => TallyXml.Sale("Sales", i.InvoiceDate, i.Number!, customers[i.CustomerId], $"Invoice {i.Number}",
@@ -74,7 +75,7 @@ internal sealed class TallyExportService(AppDbContext db, ICurrentPermissions pe
             $"Refund of receipt {r.Number} {How(r.RefundModeId!.Value, r.RefundReference)}" + (IsCash(Mode(r.RefundModeId.Value)) ? string.Empty : ". Check the bank: it is the one of the receipt."),
             Bank(r.RefundModeId.Value, r.BankAccountId), r.Amount)));
 
-        var content = TallyXml.Build(vouchers, [.. customers.Values]);
+        var content = TallyXml.Build(vouchers, [.. customerIds.Select(id => customers[id])]);
         return new TallyFile(string.Create(CultureInfo.InvariantCulture, $"tally-{from:yyyyMMdd}-{to:yyyyMMdd}.xml"), content);
     }
 }

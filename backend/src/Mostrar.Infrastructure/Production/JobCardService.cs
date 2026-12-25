@@ -303,7 +303,7 @@ internal sealed class JobCardService(
             var column = current < 0 ? "open" : current >= own.Count ? "packed" : StageKey(own[current].Name);
             var next = current + 1 < own.Count ? own[current + 1].Name : null;
             return new BoardCardDto(j.Id, j.Number, j.Title, j.SalesOrderId, row.OrderNumber, row.Customer, j.TargetDate, j.Status.ToString(), column,
-                [.. own.Select(s => s.Name)], current, j.Status == JobCardStatus.QC, next, JobCard.IsLate(j.Status, own, j.TargetDate, now),
+                [.. own.Select(s => s.Name)], current, j.Status == JobCardStatus.QC, next, JobCard.WhyLate(j.Status, own, j.TargetDate, now)?.ToString(),
                 row.OrderStatus == SalesOrderStatus.OnHold, j.Version);
         });
         return new ProductionBoardDto(columns, [.. result], me.Can(Permissions.ProductionBoard, PermissionActions.Edit), CanMoveBack(me));
@@ -610,7 +610,7 @@ internal sealed class JobCardService(
             j.IsEditable && me.Can(Permissions.JobCards, PermissionActions.Edit),
             j.IsEditable && me.Can(Permissions.JobCards, PermissionActions.Delete),
             j.Version,
-            JobCard.IsLate(j.Status, stages, j.TargetDate, clock.UtcNow),
+            JobCard.WhyLate(j.Status, stages, j.TargetDate, clock.UtcNow)?.ToString(),
             order.Status == SalesOrderStatus.OnHold,
             j.Status is not (JobCardStatus.Packed or JobCardStatus.Done) && j.IsOnBoard && order.Status is SalesOrderStatus.Confirmed or SalesOrderStatus.InProduction or SalesOrderStatus.Ready
                 && me.Can(Permissions.ProductionBoard, PermissionActions.Edit),

@@ -305,7 +305,7 @@ How the work flows: a few rules, the production stages, and your own names for s
 - The up and down arrows move a stage one place. Job cards follow this order.
 - Click a stage name to rename it, change its days, tick **QC check**, or switch it off. Switched-off stages are skipped on new job cards. At least one stage must stay on.
 - **QC check**: on the Production board a stage with this tick gets **Pass / Rework** instead of **Done**. A new install ticks the QC stage. Renaming the stage keeps the tick.
-- A job is **late** when a stage takes longer than its standard days, or when the target date is too close for the stages still to do (see chapter 22).
+- These days also decide when a job is **late** (chapter 22, *Late jobs*).
 
 ![The QC check tick on a stage](images/production-6-qc-setting.jpg)
 - The bin icon deletes a stage that no job card uses. Once job cards use a stage, switch it off instead.
@@ -375,7 +375,7 @@ Who is told when something needs attention. By default only the Owner sees this 
 
 - **On**: switched-off alerts are not sent to anyone.
 - **Days before / Days after** (only for alerts that have a timing). 0 = on the day itself.
-- **Goes to**: the **Person responsible** (the person the lead, quotation, order or invoice is assigned to), any roles, and any named people. An alert that is on needs at least one.
+- **Goes to**: the **Person responsible** (the person the lead, quotation or order is assigned to; for *Payment overdue* the customer's salesperson), any roles, and any named people. An alert that is on needs at least one.
 - The alerts for **follow-ups, expiring quotations and designs waiting** work now and appear in the **bell** (see "The bell" in chapter 4). Late jobs, delivery at risk, low stock and overdue payments work too.
 - Alerts show in the app only; no email or WhatsApp copy is sent.
 
@@ -461,7 +461,7 @@ The **bell** in the top bar shows what needs you. A red number is how many alert
 - Click the bell to see your alerts, newest first. Click one to open that lead or quotation; it is marked read.
 - **Mark all read** clears the number.
 - The app checks **once an hour** (and when the server starts), so a new alert can take up to an hour to appear.
-- Alerts today: **Follow-up due** (on the date, then "2 days late", "3 days late"… in the same line, which turns unread again each day), **Quote expiring** (the number of days before the end that you set in Settings → Notifications) and **Design waiting for approval** (a design sent with no answer for the set number of days). Stock adds **Low stock** (an active material at or below its minimum stock; goes to the Owner and opens the material). Production adds two more: **Job late** (a job that shows the Late badge on the production board; goes to the Owner) and **Delivery date at risk** (an order whose promised date is within the set number of days, or already passed, while a job card is not yet Packed; goes to the Owner and the order's salesperson; the line shows the days left and changes daily). Orders on hold or cancelled are not chased.
+- Alerts today: **Follow-up due** (on the date, then "2 days late", "3 days late"… in the same line, which turns unread again each day), **Quote expiring** (the number of days before the end that you set in Settings → Notifications) and **Design waiting for approval** (a design sent with no answer for the set number of days). Stock adds **Low stock** (an active material at or below its minimum stock; goes to the Owner and opens the material). Production adds two more: **Job late** (a job that shows **Late** on the production board; goes to the Owner) and **Delivery date at risk** (an order whose promised date is within the set number of days, or already passed, while a job card is not yet Packed; goes to the Owner and the order's salesperson; the line shows the days left and changes daily). Orders on hold or cancelled are not chased.
 - An alert **goes away by itself** when the work is done: the follow-up is logged and moved on, the quotation is answered or expired, the design is approved or changes are asked, the job is back on time or packed, the material is above its minimum again.
 - Who gets it follows **Settings → Notifications**: the person responsible, and any roles or named people ticked there. Switch an alert off there and it stops, and open ones go away.
 - On a phone the bell opens a panel across the screen, the same way.
@@ -874,7 +874,7 @@ Click **Add customer** on the list. It is the same form (business, billing addre
 - **The line under the heading says the next step** (chapter 7, *What next?*): when money is overdue, use the customer's free credit on the overdue invoice (**Open the invoice**) or **Receive payment**, if you may do that; else **New shop design**, or **New quotation** when you may not design.
 - At the top: the customer's name, with the code, whether it is **Active**, what they **owe**, what is **Overdue** and the **Salesperson**. **Edit** changes the details. Untick **Active** in the form to switch a customer off; it is hidden from the lists, never deleted.
 - **Summary** on the right: the main contact (tap the mobile to call), GSTIN, PAN, billing address, salesperson, payment terms and who added it. **Notes** sit below.
-- **Contacts**, **Showrooms**, **Leads**, **Shop designs**, **Quotations**, **Activity** and **Attachments** are the tabs, with **Receipts** for people who may see them.
+- **Contacts**, **Showrooms**, **Leads**, **Shop designs**, **Quotations**, **Orders**, **Invoices**, **Receipts**, **Activity** and **Attachments** are the tabs; push the row sideways to see the last ones. You get only the tabs of screens you may open.
 - **Money** card: the customer's **Free credit**, the open invoices, and the credit you paid back. **Pay back credit** is there too (chapter 28).
 
 **Contacts.** Click **Add contact** (name, role, mobile, email). One contact is the **Primary** one: quotations and messages go to it. To change it, edit the other contact and tick **Primary contact**. The speech-bubble beside a mobile number opens WhatsApp to that number. A customer always keeps at least one contact.
@@ -887,6 +887,14 @@ Click **Add customer** on the list. It is the same form (business, billing addre
 
 **Quotations.** The customer's quotations (also those made while it was still a lead), with **New quotation** (chapter 16).
 
+**Orders.** Every order of this customer, newest first: number, status, total, date and promised date. **Late** shows when the promised date has passed.
+
+![The orders of one customer](images/customers-9-orders.jpg)
+
+**Invoices.** What this customer was billed, newest first, with the order of each invoice. You see only the invoices you may open.
+
+These lists show the first 100. When there are more, the line below says so, for example *First 100 of 140 shown*, with **Open the full list**.
+
 **Activity and Attachments** work as on a lead (chapter 7, *Record pages*): log a call, visit, WhatsApp message or note; add photos or a PDF. The conversion is written into Activity by itself.
 
 ![The Money card of a customer with free credit](images/customers-8-money-credit.jpg)
@@ -894,6 +902,31 @@ Click **Add customer** on the list. It is the same form (business, billing addre
 On a phone the page stacks and the contacts are short rows:
 
 ![A customer on a phone](images/customers-6-phone.jpg)
+
+### Hand a customer to someone else
+
+For example when a salesperson leaves. You need to see more than your own customers (the Owner does).
+
+1. Open the customer and click **Edit**.
+2. Choose the new person under **Salesperson**. The line below says what goes along.
+3. Click **Save**.
+
+![The new salesperson takes over the open work](images/customers-10-hand-over.jpg)
+
+| Goes to the new person | Stays with the old person |
+|---|---|
+| Shop designs (the newest revision) | Older revisions of a design |
+| Quotations that are still open, also expired ones | Quotations that became an order, were rejected or were revised |
+| Orders that are not closed or cancelled, with their job cards, challans not delivered yet, planned visits and draft invoices | Closed and cancelled orders, finished job cards, delivered challans, visits that are done |
+| | **Raised invoices, receipts and credit notes**: the old person's sales do not change |
+
+- **Work you gave to another colleague stays with them**, with everything that belongs to that colleague's order. The work of somebody who is switched off goes to the new person too.
+- **The money:** the new person sees what the customer owes, also on the old person's invoices, and can send the reminder (chapter 28). An invoice they may not open shows as a plain number.
+- **The quotation of an order that was handed over** stays with the old person. The new person sees its number on the order as plain text.
+- **The old person still sees what they made themselves** (the customer, quotations, orders), now with the new person's name on it. When they leave, untick **Active** on the person (Settings → Users).
+- **Reports:** open quotations and orders now count for the new person in *Salesperson performance*, also for past months. Sales and money collected stay with the old one.
+- The customer's **Activity** says who handed over to whom and how much moved, for example *Moved: 2 quotations, 1 order, 1 job card.*
+- **Leads do not go along.** Hand over an open lead on its own page (**Edit** → **Assigned to**).
 
 ### On a lead: same mobile as a customer?
 When you add a lead, the app now also checks the mobile number against the **customers' contacts**, not only against other leads:
@@ -1029,7 +1062,7 @@ Click **New quotation** on the list, or **New quotation** on the **Quotations** 
 - **Customer said yes** closes the sale in one box: check the total, tap the delivery date, check **We fit it at the shop**, and **Make order** (chapter 19, *Make an order from a quotation*). It is there on a **Sent** quotation, on one that was sent and has expired, and on a **Draft** within your discount limit, for a customer who says yes on the spot. A Draft is then also recorded as sent. When the quotation came from a shop design, that design revision counts as approved too and its Activity says so.
 - **Customer rejected** records a no, with the reason.
 - Someone who may change quotations but not make orders sees **Customer approved** instead. It asks **Did the customer approve?**, and the quotation waits as **Approved** until somebody who may makes the order with **Convert to order**.
-- **A line without a price** (₹0.00) shows an amber note on the quotation, and again before you send it or make the order. It does not stop you: some items are free on purpose.
+- **A line without a price** (₹0.00) shows an amber note on the quotation, and again before you send it. You can still send it. When you make the order, the app asks **Give these free?** (chapter 19).
 
 ![Customer said yes](images/quotations-18-said-yes.jpg)
 
@@ -2159,6 +2192,10 @@ An order is a confirmed sale. It is made from a quotation, so there is no "New o
 
 ![Customer said yes](images/orders-2-convert.jpg)
 
+**Give these free?** The box asks this when an item has no price (₹0), and names the items. Tick it only if the customer really gets them for nothing. Without the tick no order is made. To charge for them, click **Cancel** and add the price to the quotation first. You are not asked about a charge of ₹0, or an item with 100% discount.
+
+![An item without a price: give it free?](images/orders-12-give-free.jpg)
+
 One save records the quotation as sent and approved and makes the order. If something is wrong (the valid-till date has passed, the discount is above your limit), nothing is saved and the box says why. If a colleague made the order a moment before you, that order opens and a message says **was already made**: check its date and installation. There is never a second order. A quotation that is **Approved** already shows **Convert to order**, with the same box.
 
 The lines and totals are copied from the quotation and do not change afterwards. The order gets the next number (SO/0001…), the quotation becomes **Converted**, and you land on the order's page. A quotation made for a lead can become an order only after the lead has been turned into a customer: on such a quotation the box says so and its button is **Add customer details**, which opens the lead's conversion page (chapter 14). Save it and you come **straight back to the quotation with the order box open**: choose the date and **Make order**.
@@ -2348,7 +2385,7 @@ The order has a **Job cards** tab listing its cards, and each card also writes a
 
 ![The job card page](images/job-cards-3-page.jpg)
 
-- **The line at the top moves the job on**: **Start**, then **Done →** the next stage, then **QC check**, the same buttons as on the Production board (chapter 22). While the advance is still due or the order is on hold, it says that instead. When the job is **Packed**, it says what the order needs next.
+- **The line at the top moves the job on**: **Start**, then **Done →** the next stage, then **QC check**, the same buttons as on the Production board (chapter 22). While the advance is still due or the order is on hold, it says that instead. A late job says **Late** and why beside its status (chapter 22, *Late jobs*). When the job is **Packed**, it says what the order needs next.
 - **Components** and **Stages**, plus **Activity** and **Attachments** (reference pictures, drawings). The **Stages** tab shows each stage with its planned days, when it started and finished, and any QC or rework note; the Owner's **Move back** is there too. Every move writes a line in **Activity**.
 - **Print** makes the A4 workshop copy. **Edit** and **Delete** show only while the card is **Open**; once production starts a card can no longer be changed. A deleted card disappears from the lists and its number is not used again.
 - **Cancelled**: the customer did not take these goods (*Close with what was sent*, chapter 19). The line says **Stopped**. The job no longer moves. Unused material can still go back with **Return** on the **Materials** tab.
@@ -2374,9 +2411,30 @@ The order has a **Job cards** tab listing its cards, and each card also writes a
 
 - Each card shows the title, the job card number, the customer, the order and the target date. Tap the title to open the job card, or the order number to open the order.
 - **On a phone** the stage names sit on top as chips with the number of jobs in each; tap one to see that stage. On a wide screen all columns sit side by side (scroll sideways for the later stages).
+- **All jobs** and **Late (n)** at the top choose what you see; n is the number of late jobs (see *Late jobs* below).
 - The board refreshes by itself every minute.
 
 ![The board on a phone](images/production-2-phone.jpg)
+
+### Late jobs
+
+Tap **Late (n)**, or *Late jobs* on the dashboard. The board then shows only the late jobs. **All jobs** brings the others back.
+
+![Only the late jobs](images/production-7-late.jpg)
+
+A late job says **Late:** and the reason. If more than one is true, you see the most serious, in this order:
+
+| Late: | Means | What to do |
+|---|---|---|
+| **Target date passed** | The target date is over and the job is not packed | Finish it first, and tell the customer |
+| **Stage over its days** | The stage in progress has taken longer than its planned days | Ask in the workshop what holds it up |
+| **Too few days left** | The stages still to do need more days than there are until the end of the target date | Speed it up, or agree a new date |
+
+Days are calendar days: Sundays and holidays count.
+
+On a phone the late jobs of all stages are in one list, under their stage names:
+
+![Late jobs on a phone](images/production-8-late-phone.jpg)
 
 ### Moving a job
 
@@ -2406,7 +2464,7 @@ Stages are always done in order; a job only goes back through Undo, QC rework or
 
 ### Badges
 
-- **Late** (red): the stage in progress has taken longer than its planned days, or the time left until the end of the target date is less than the planned days of the stages still to do. Days are calendar days (Sundays and holidays count).
+- **Late** (red), with the reason: see *Late jobs* above.
 - **Rework**: the job failed QC and is back in an earlier stage.
 - **Order on hold**: the order is on hold. The job cannot move until the order is resumed.
 
@@ -2674,11 +2732,11 @@ The **due date** is the invoice date plus the customer's payment terms (Customer
 
 ### Raise the invoice
 
-Click **Raise invoice** and confirm. Then:
+Click **Raise invoice** and confirm. If a line is at ₹0, the box names the item: raise the invoice only if you really give it free. Then:
 
 - it gets the **next invoice number** (INV/0001, INV/0002…). Deleted drafts never use a number, so the numbers have no gaps;
 - **advance** received on the order (chapter 20) is taken off, oldest receipt first, up to the invoice total. One advance can be shared over several invoices;
-- the status becomes **Raised**, or **Part paid** when the advance covers part of it, or **Paid** when the advance covers all of it;
+- the status becomes **Raised**, or **Part paid** when the advance covers part of it, or **Paid** when the advance covers all of it. An invoice with a total of ₹0 is **Paid** at once: there is nothing to receive;
 - a raised invoice **can no longer be changed**.
 
 **The details of that day stay on the invoice.** From the moment you raise it, the invoice keeps your company's name, address and GSTIN and the customer's name, address, GSTIN and ship-to address as they were. If the customer moves or changes name later, the page, the PDF and the GST reports of this invoice do not change. A credit note keeps the customer's details of its invoice. Four things still follow today's settings on a reprint: the logo, the signature, the bank account and the UPI QR code. The **lists and the search** show the customer's name of today. Invoices raised before this update keep following today's details.
@@ -2711,7 +2769,7 @@ The details and totals stack under each other and each line is a block with its 
 
 ### Who can do what
 
-At the start the **Owner** and **Accounts** make, raise, cancel and print invoices. A **Salesperson** sees only the invoices of their own orders. Change this in Settings → Roles & permissions (row **Invoices**: Create = Make invoice, Edit = change a Draft and Raise, Delete = delete a Draft or cancel an invoice, Print = PDF).
+At the start the **Owner** and **Accounts** make, raise, cancel and print invoices. A **Salesperson** sees only their own invoices. Change this in Settings → Roles & permissions (row **Invoices**: Create = Make invoice, Edit = change a Draft and Raise, Delete = delete a Draft or cancel an invoice, Print = PDF).
 
 ## 28. Payments, credit notes and outstanding
 
@@ -2843,7 +2901,7 @@ Only the **Owner** cancels, always with a reason; the number stays used.
 
 The four figures at the top add up **all** matching customers: total owed, overdue, over 60 days late, and customer credit. Search by customer, tick **Overdue only**, sort by any column, **Export** to Excel or **Print** the page. Click a customer to open their page, where the **Money** card lists their open invoices.
 
-You see the money of **your own** customers only (or your branch's, or everyone's, as your role says), and of any customer who has an invoice in your name. On another customer's page the **Money** card says *Only the people responsible for this customer can see their money.*
+You see the money of **your own** customers only (or your branch's, or everyone's, as your role says), also what they still owe on an earlier salesperson's invoices. After you hand a customer over, you still see your own unpaid invoices, but not the new person's. On another customer's page the **Money** card says *Only the people responsible for this customer can see their money.*
 
 ![Outstanding by customer with age groups](images/collections-1-outstanding.jpg)
 
@@ -2853,7 +2911,7 @@ On an Outstanding row, the **WhatsApp** button opens WhatsApp with the **Payment
 
 ### Payment overdue alert
 
-The bell shows **Payment overdue** for an invoice that still owes money a set number of days after its due date (1 day at the start). It goes to **Accounts** and the invoice's salesperson, and clears once the invoice is paid. Change the days and who gets it in Settings → Notifications.
+The bell shows **Payment overdue** for an invoice that still owes money a set number of days after its due date (1 day at the start). It goes to **Accounts** and the **customer's** salesperson, and clears once the invoice is paid. A click opens the invoice, or the customer's page when somebody else made the sale. Change the days and who gets it in Settings → Notifications.
 
 ### On a phone
 
@@ -2867,7 +2925,7 @@ At the start:
 
 - **Owner**: everything, and the only one who cancels a receipt, a credit note or a pay-back entry.
 - **Accounts**: receive payments, use credit, pay credit back, make and print credit notes, see Outstanding and send reminders.
-- **Salesperson**: sees only their own customers' credit notes and outstanding.
+- **Salesperson**: sees only their own credit notes, and what their own customers owe.
 
 Receiving a payment, using credit and paying it back need **Create** on the **Receipts** row. Credit notes have their own row, **Credit notes** (an existing install gives it only to the Owner; tick it for Accounts in Settings → Roles & permissions). Outstanding uses the **Outstanding** row.
 
@@ -2965,7 +3023,7 @@ Everyone opens the same page, but each person sees only the figures of the scree
 | **Stock** | Low stock |
 | **Money** | Outstanding (and how much is overdue), Overdue invoices, Collections this month, **Waiting for advance** (confirmed orders whose advance is not fully in, and how much is still to come), Not yet invoiced (orders ready, sent or part sent with something still to bill), Payables due this week, Expenses this month |
 
-**Tap any figure** to open the list behind it, already filtered the same way: *Late orders* opens Orders with the "Late" filter, *Not yet invoiced* opens Orders with that status. The figure and the list agree. A zero is grey: nothing to do there.
+**Tap any figure** to open the list behind it, already filtered the same way: *Late orders* opens Orders with the "Late" filter, *Not yet invoiced* opens Orders with that status, *Late jobs* opens the production board with only the late ones. The figure and the list agree. A zero is grey: nothing to do there.
 
 How the numbers are counted:
 
@@ -3022,9 +3080,10 @@ If Mostrar keeps its books in Tally, you do not need to type the sales again. Th
 | Credit notes that are issued | **Credit Note** vouchers: the Sales voucher turned round |
 | Money paid back to customers: receipts marked **Refunded**, and **Pay back credit** | **Payment** vouchers, dated on the day it was paid back: the customer is debited, the bank or Cash is credited |
 
-- Drafts, cancelled invoices, cancelled receipts and cancelled credit notes are **left out**.
+- Drafts, cancelled invoices, cancelled receipts and cancelled credit notes are **left out**. So is an invoice where every item is at ₹0.
 - A receipt paid in **Cash** uses your Cash ledger. A bank receipt uses the **bank name** of the account chosen on the receipt, so the ledger in Tally should have that same name. An account or payment mode you removed later in Settings keeps its name in the file.
 - Each customer is added to Tally as a ledger under **Sundry Debtors** (Tally says "already exists" for the ones it has, and carries on).
+- **Two customers with the same name** get two ledgers: the oldest keeps the plain name, the others get their customer code behind it, for example *ABC Jewellers (CU/0042)*. A customer named like one of your banks or like one of the six ledger names gets the code too. If you change a customer's name in the app, its ledger name can change as well: tell the accountant.
 - You see only the records your own data scope allows, as on the lists. Without the View right on **Receipts** or **Credit notes** those are not in the file, and the box says so.
 - **Refunded receipts:** the Payment voucher uses the bank of the receipt, because *Mark refunded* does not ask which bank the money left from. Its note asks to check the bank.
 

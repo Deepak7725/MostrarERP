@@ -6,6 +6,7 @@ import {
 } from '../../shared/ui'
 import { useListState } from '../../shared/hooks/useListState'
 import { formatDate } from '../../shared/lib/format'
+import { FirstShown } from '../../shared/records/FirstShown'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   exportInvoices, getInvoices, getInvoiceStatuses, INVOICE_BADGE, INVOICE_STATUSES_KEY, invoiceStatusName, INVOICES_KEY, type InvoiceListItem, type StatusOption,
@@ -26,7 +27,7 @@ const EXPORT_KEYS: Record<string, string[]> = {
   dueDate: ['dueDate'],
 }
 
-const invoiceColumns = (statuses: StatusOption[] | undefined): Column<InvoiceListItem>[] => [
+const invoiceColumns = (statuses: StatusOption[] | undefined, withCustomer = true): Column<InvoiceListItem>[] => [
   {
     id: 'number',
     header: 'Invoice',
@@ -36,7 +37,7 @@ const invoiceColumns = (statuses: StatusOption[] | undefined): Column<InvoiceLis
     cell: (i) => (
       <span className={styles.person}>
         <Link className={styles.link} to={`/invoices/${i.id}`}>{i.number ?? 'Draft'}</Link>
-        <span className={styles.meta}>{i.customerName}</span>
+        {withCustomer && <span className={styles.meta}>{i.customerName}</span>}
       </span>
     ),
   },
@@ -123,22 +124,33 @@ export function InvoicesPage() {
   )
 }
 
-/** The invoices of one order (its Invoices tab). */
-export function InvoicesPanel({ orderId }: { orderId: number }) {
+/** The invoices of one order or one customer (their Invoices tab). */
+export function InvoicesPanel({ orderId, customerId }: { orderId?: number; customerId?: number }) {
   const canCreate = usePermission(SCREENS.invoices, 'create')
   const who = useWho()
-  const params = { sort: '-number', search: '', status: '', from: '', to: '', orderId: String(orderId), page: 1, pageSize: 100 }
+  const params = {
+    sort: '-number', search: '', status: '', from: '', to: '', orderId: orderId ? String(orderId) : '', customerId: customerId ? String(customerId) : '', page: 1, pageSize: 100,
+  }
   const { data, isPending, isLoadingError: isError } = useQuery({ queryKey: [...INVOICES_KEY, 'list', params], queryFn: ({ signal }) => getInvoices(params, signal) })
   const { data: statuses } = useQuery({ queryKey: INVOICE_STATUSES_KEY, queryFn: ({ signal }) => getInvoiceStatuses(signal) })
   if (isError) return <State kind="error" title="Could not load the invoices" />
+  const first = data?.items[0]
   return (
-    <DataTable
-      caption="Invoices"
-      columns={invoiceColumns(statuses).filter((c) => c.id !== 'order')}
-      data={data?.items ?? []}
-      getRowId={(i) => String(i.id)}
-      loading={isPending}
-      empty={<State title="No invoices yet" description={canCreate ? 'Use Make invoice once the goods are ready.' : `Invoices are made by ${who(SCREENS.invoices, 'create')}.`} />}
-    />
+    <div className={styles.stack}>
+      <DataTable
+        caption="Invoices"
+        columns={invoiceColumns(statuses, !customerId).filter((c) => c.id !== (orderId ? 'order' : 'invoiceDate'))} // one less, so Due fits beside the summary
+        data={data?.items ?? []}
+        getRowId={(i) => String(i.id)}
+        loading={isPending}
+        empty={
+          <State
+            title={canCreate ? 'No invoices yet' : 'No invoices you can open'}
+            description={!canCreate ? `Invoices are made by ${who(SCREENS.invoices, 'create')}.` : orderId ? 'Use Make invoice once the goods are ready.' : 'Open an order whose goods are ready and choose Make invoice.'}
+          />
+        }
+      />
+      <FirstShown data={data} to={`/invoices?search=${encodeURIComponent((orderId ? first?.orderNumber : first?.customerName) ?? '')}`} />
+    </div>
   )
 }

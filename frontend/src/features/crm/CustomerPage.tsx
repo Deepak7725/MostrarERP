@@ -16,6 +16,8 @@ import { ContactsPanel, ShowroomsPanel } from './CustomerPanels'
 import { customerKey, getCustomer, getCustomerLeads, type CustomerLead } from './customersApi'
 import { STATUS_BADGE } from './leadsApi'
 import { PartyQuotations } from '../quotations/QuotationsPage'
+import { PartyOrders } from '../orders/OrdersPage'
+import { InvoicesPanel } from '../invoices/InvoicesPage'
 import { ReceiptsPanel } from '../receipts/ReceiptsPanel'
 import { AccountCard } from '../collections/AccountCard'
 import { ReceivePaymentDialog } from '../collections/CollectionDialogs'
@@ -26,13 +28,14 @@ import styles from './Leads.module.css'
 
 /**
  * Customer 360 (/customers/:id, task 1.4): the customer, its contacts and showrooms, its leads, Activity and Attachments.
- * Only tabs that work today are shown; quotations, orders, invoices and payments join as those modules are built.
+ * Shop designs, quotations, orders, invoices and receipts each have a tab for people who may see them.
  */
 export function CustomerPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
   const canSeeLeads = usePermission(SCREENS.leads, 'view')
   const canSeeQuotations = usePermission(SCREENS.quotations, 'view')
+  const canSeeOrders = usePermission(SCREENS.orders, 'view')
   const canSeeReceipts = usePermission(SCREENS.receipts, 'view')
   const canSeeDesigns = usePermission(SCREENS.siteDesigns, 'view')
   const canSeeMoney = usePermission(SCREENS.outstanding, 'view')
@@ -52,7 +55,7 @@ export function CustomerPage() {
   const oldest = account.data?.openInvoices[0] // oldest due first
   const { state: nextState, main } = customerNext(
     { isActive: customer.isActive, overdue: account.data?.overdue ?? null, credit: account.data?.credit },
-    { useCredit: canReceive && canSeeInvoices && !!oldest, receive: canReceive, newDesign: canDesign, newQuotation: canQuote },
+    { useCredit: canReceive && canSeeInvoices && !!oldest?.canOpen, receive: canReceive, newDesign: canDesign, newQuotation: canQuote },
     { receive: who(SCREENS.receipts, 'create'), newDesign: designsOff ? undefined : who(SCREENS.siteDesigns, 'create'), newQuotation: who(SCREENS.quotations, 'create') },
   )
   const steps: Record<CustomerStep, { label: string; icon: ReactNode; run: () => void }> = {
@@ -98,6 +101,8 @@ export function CustomerPage() {
                   {canSeeLeads && <TabsTrigger value="leads">Leads</TabsTrigger>}
                   {canSeeDesigns && <TabsTrigger value="designs">Shop designs</TabsTrigger>}
                   {canSeeQuotations && <TabsTrigger value="quotations">Quotations</TabsTrigger>}
+                  {canSeeOrders && <TabsTrigger value="orders">Orders</TabsTrigger>}
+                  {canSeeInvoices && <TabsTrigger value="invoices">Invoices</TabsTrigger>}
                   {canSeeReceipts && <TabsTrigger value="receipts">Receipts</TabsTrigger>}
                   <TabsTrigger value="activity">Activity</TabsTrigger>
                   <TabsTrigger value="files">Attachments</TabsTrigger>
@@ -121,6 +126,16 @@ export function CustomerPage() {
                 {canSeeQuotations && (
                   <TabsContent value="quotations">
                     <PartyQuotations customerId={customer.id} />
+                  </TabsContent>
+                )}
+                {canSeeOrders && (
+                  <TabsContent value="orders">
+                    <PartyOrders customerId={customer.id} />
+                  </TabsContent>
+                )}
+                {canSeeInvoices && (
+                  <TabsContent value="invoices">
+                    <InvoicesPanel customerId={customer.id} />
                   </TabsContent>
                 )}
                 {canSeeReceipts && (

@@ -96,6 +96,13 @@ public class SalesOrdersTests(DatabasesFixture databases)
         Assert.Equal([mine.Number], salesList.Items.Select(i => i.Number));
         Assert.Equal(2, (await owner.GetFromJsonAsync<PagedResult<SalesOrderListItemDto>>(Uri("/api/orders")))!.Total);
 
+        // Task J.5: the customer page asks by customer: only that customer's orders, and only in the person's scope.
+        async Task<IEnumerable<string>> OrdersOf(HttpClient client, long customer) =>
+            (await client.GetFromJsonAsync<PagedResult<SalesOrderListItemDto>>(Uri($"/api/orders?status=all&customerId={customer}")))!.Items.Select(i => i.Number);
+        Assert.Equal([theirs.Number], await OrdersOf(owner, ownersCustomer.Id));
+        Assert.Equal([mine.Number], await OrdersOf(owner, salesCustomer.Id));
+        Assert.Empty(await OrdersOf(sales, ownersCustomer.Id));
+
         // "Due this week" finds the order promised in 3 days only.
         var week = (await owner.GetFromJsonAsync<PagedResult<SalesOrderListItemDto>>(Uri("/api/orders?due=week")))!;
         Assert.Equal([theirs.Number], week.Items.Select(i => i.Number));

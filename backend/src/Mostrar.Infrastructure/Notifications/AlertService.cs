@@ -244,7 +244,7 @@ internal sealed class AlertService(AppDbContext db, ICurrentUser user, IClock cl
         return rows.ConvertAll(m => (Material.RecordKey, m.Id, (long?)null, $"{m.Code} {m.Name}: stock at or below the minimum", $"/materials/{m.Id}"));
     }
 
-    /// <summary>Task 4.2: a raised invoice with money still owed, <paramref name="days"/> or more past its due date; clears once paid.</summary>
+    /// <summary>Task 4.2: a raised invoice with money still owed, <paramref name="days"/> or more past its due date; clears once paid. It goes to the customer's salesperson (task J.2).</summary>
     private async Task<List<(string Type, long Id, long? Responsible, string Text, string Path)>> OverdueInvoicesAsync(DateOnly today, int days, CancellationToken cancellationToken)
     {
         var last = today.AddDays(-days);
@@ -254,15 +254,19 @@ internal sealed class AlertService(AppDbContext db, ICurrentUser user, IClock cl
             .Select(i => new
             {
                 i.Id,
+                i.CustomerId,
                 i.AssignedToId,
                 i.Number,
                 i.DueDate,
                 Balance = i.GrandTotal - i.AdvanceAdjusted - i.AmountPaid - i.Credited,
                 Customer = db.Customers.Where(c => c.Id == i.CustomerId).Select(c => c.BusinessName).FirstOrDefault(),
+                Salesperson = db.Customers.Where(c => c.Id == i.CustomerId).Select(c => c.AssignedToId).FirstOrDefault() ?? i.AssignedToId,
             })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return rows.ConvertAll(i => (Invoice.RecordKey, i.Id, i.AssignedToId,
-            $"{i.Number} {i.Customer}: ₹{i.Balance.ToString("N2", CultureInfo.InvariantCulture)} overdue by {Days(today.DayNumber - i.DueDate.DayNumber)}", $"/invoices/{i.Id}"));
+        // Someone else's invoice may be closed to the customer's new salesperson, so then it opens the customer, where the money is.
+        return rows.ConvertAll(i => (Invoice.RecordKey, i.Id, i.Salesperson,
+            $"{i.Number} {i.Customer}: ₹{i.Balance.ToString("N2", CultureInfo.InvariantCulture)} overdue by {Days(today.DayNumber - i.DueDate.DayNumber)}",
+            i.Salesperson == i.AssignedToId ? $"/invoices/{i.Id}" : $"/customers/{i.CustomerId}"));
     }
 
     private static string Days(int n) => n == 1 ? "1 day" : $"{n} days";

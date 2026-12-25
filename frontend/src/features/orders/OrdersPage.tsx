@@ -6,10 +6,11 @@ import {
 } from '../../shared/ui'
 import { formatDate } from '../../shared/lib/format'
 import { useListState } from '../../shared/hooks/useListState'
+import { FirstShown } from '../../shared/records/FirstShown'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import styles from '../../shared/ui/page.module.css'
 import {
-  exportOrders, getOrderOptions, getOrders, ORDER_BADGE, ORDER_OPTIONS_KEY, orderStatusName, ORDERS_KEY, type OrderListItem,
+  exportOrders, getOrderOptions, getOrders, ORDER_BADGE, ORDER_OPTIONS_KEY, orderStatusName, ORDERS_KEY, type OrderListItem, type OrderOptions,
 } from './ordersApi'
 
 const FILTERS = { status: 'all', assignedToId: '', due: '' }
@@ -23,6 +24,36 @@ const EXPORT_KEYS: Record<string, string[]> = {
   promisedDate: ['promisedDate'],
   assignedTo: ['assignedTo'],
 }
+
+const orderColumns = (options: OrderOptions | undefined): Column<OrderListItem>[] => [
+  {
+    id: 'number',
+    header: 'Order',
+    primary: true,
+    hideable: false,
+    sortKey: 'number',
+    cell: (o) => (
+      <span className={styles.person}>
+        <Link className={styles.link} to={`/orders/${o.id}`}>{o.customerName}</Link>
+        <span className={styles.meta}>{o.number} · {o.quotationNumber}</span>
+      </span>
+    ),
+  },
+  { id: 'status', header: 'Status', sortKey: 'status', cell: (o) => <Badge variant={ORDER_BADGE[o.status]}>{orderStatusName(options, o.status)}</Badge> },
+  { id: 'total', header: 'Total', phone: 'amount', sortKey: 'grandTotal', money: (o) => o.grandTotal },
+  { id: 'orderDate', header: 'Date', phone: 'plain', sortKey: 'orderDate', cell: (o) => <span className={styles.nowrap}>{formatDate(o.orderDate)}</span> },
+  {
+    id: 'promisedDate',
+    header: 'Promised',
+    sortKey: 'promisedDate',
+    cell: (o) => (
+      <span className={styles.nowrap}>
+        {formatDate(o.promisedDate)} {o.isLate && <Badge variant="bad">Late</Badge>}
+      </span>
+    ),
+  },
+  { id: 'assignedTo', header: 'Salesperson', phone: 'plain', value: (o) => o.assignedTo ?? '' },
+]
 
 /**
  * Orders (task 2.2, spec §6). Orders are made from a quotation (Customer said yes on its page), so there is no
@@ -44,35 +75,7 @@ export function OrdersPage() {
   })
   const { data: options } = useQuery({ queryKey: ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getOrderOptions(signal) })
 
-  const columns: Column<OrderListItem>[] = [
-    {
-      id: 'number',
-      header: 'Order',
-      primary: true,
-      hideable: false,
-      sortKey: 'number',
-      cell: (o) => (
-        <span className={styles.person}>
-          <Link className={styles.link} to={`/orders/${o.id}`}>{o.customerName}</Link>
-          <span className={styles.meta}>{o.number} · {o.quotationNumber}</span>
-        </span>
-      ),
-    },
-    { id: 'status', header: 'Status', sortKey: 'status', cell: (o) => <Badge variant={ORDER_BADGE[o.status]}>{orderStatusName(options, o.status)}</Badge> },
-    { id: 'total', header: 'Total', phone: 'amount', sortKey: 'grandTotal', money: (o) => o.grandTotal },
-    { id: 'orderDate', header: 'Date', phone: 'plain', sortKey: 'orderDate', cell: (o) => <span className={styles.nowrap}>{formatDate(o.orderDate)}</span> },
-    {
-      id: 'promisedDate',
-      header: 'Promised',
-      sortKey: 'promisedDate',
-      cell: (o) => (
-        <span className={styles.nowrap}>
-          {formatDate(o.promisedDate)} {o.isLate && <Badge variant="bad">Late</Badge>}
-        </span>
-      ),
-    },
-    { id: 'assignedTo', header: 'Salesperson', phone: 'plain', value: (o) => o.assignedTo ?? '' },
-  ]
+  const columns = orderColumns(options)
   const exportColumns = columns.filter((c) => !list.hidden.includes(c.id)).flatMap((c) => EXPORT_KEYS[c.id] ?? [])
 
   return (
@@ -138,5 +141,32 @@ export function OrdersPage() {
         </CardBody>
       </Card>
     </>
+  )
+}
+
+/** The Orders tab on the customer page: that customer's orders, newest first. */
+export function PartyOrders({ customerId }: { customerId: number }) {
+  const canCreate = usePermission(SCREENS.orders, 'create')
+  const who = useWho()
+  const params = { ...FILTERS, sort: '-number', search: '', customerId: String(customerId), page: 1, pageSize: 100 }
+  const { data: options } = useQuery({ queryKey: ORDER_OPTIONS_KEY, queryFn: ({ signal }) => getOrderOptions(signal) })
+  const { data, isPending, isLoadingError: isError } = useQuery({ queryKey: [...ORDERS_KEY, 'list', params], queryFn: ({ signal }) => getOrders(params, signal) })
+  const columns: Column<OrderListItem>[] = [
+    { id: 'number', header: 'Order', primary: true, cell: (o) => <Link className={styles.link} to={`/orders/${o.id}`}>{o.number}</Link> },
+    ...orderColumns(options).filter((c) => c.id !== 'number' && c.id !== 'assignedTo'),
+  ]
+  if (isError) return <State kind="error" title="Could not load the orders" />
+  return (
+    <div className={styles.stack}>
+      <DataTable
+        caption="Orders"
+        columns={columns}
+        data={data?.items ?? []}
+        getRowId={(o) => String(o.id)}
+        loading={isPending}
+        empty={<State title="No orders yet" description={canCreate ? 'Open the quotation and choose Customer said yes.' : `Orders are made from a quotation by ${who(SCREENS.orders, 'create')}.`} />}
+      />
+      <FirstShown data={data} to={`/orders?search=${encodeURIComponent(data?.items[0]?.customerName ?? '')}`} />
+    </div>
   )
 }

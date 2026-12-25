@@ -432,6 +432,8 @@ After the update, check on **Settings → Numbering** that the invoice and credi
    .\deploy\publish.ps1 -Update -Output C:\Temp\MostrarWeb-1224 -Part Web -ApiUrl https://apimostrar.sabareeza.com
    ```
    An update package has **no `web.config`**, so the live settings cannot be overwritten. It has **`release-files.txt`**, the list of its files with a fingerprint of each. The command stops when there is uncommitted work, or when the folder already has files in it.
+
+   **The tests run first.** For the API this takes about 8 to 10 minutes, and SQL Server and PostgreSQL must be running on this PC. For the screens it takes a few minutes. If a test fails, the command stops with a red message and makes **no package**: nothing goes live until it is put right. `-SkipTests` at the end of the command leaves the tests out. Use it **only in an emergency**: nothing has then checked what you upload, and the command says so in a loud warning.
 3. Backup Manager → **Back Up** by hand, and wait for it to finish.
 4. **API first.** Plesk **Files** → `apimostrar.sabareeza.com` → **New → Create File** named `app_offline.htm` (any text, for example "Updating, back in 5 minutes"). Then **Upload**: select **all files** of `C:\Temp\MostrarApi-1224` (Ctrl+A; about 80 files) and overwrite when asked. The `deploy` folder is not needed. Delete `app_offline.htm`. Open `https://apimostrar.sabareeza.com/health/ready` until it says **Healthy**: the first start updates the database (up to a minute).
 5. **Then the screens**, in `mostrar.sabareeza.com`: upload all files of the package's `assets` folder into `assets` (old ones can stay), the files of `draco` and `downloads` into theirs, then `favicon.png` and `release-files.txt`, and **`index.html` last**.
@@ -448,7 +450,7 @@ If the app does not start, look at the newest file in `logs`. To go back: upload
 **On your own Windows server (Part A):**
 
 1. Run the backup by hand (see *Backups*, step 3).
-2. Make a new release folder on the developer PC: `.\deploy\publish.ps1 -Update -Output C:\Temp\MostrarRelease-1224` (commit first; a new folder name each time).
+2. Make a new release folder on the developer PC: `.\deploy\publish.ps1 -Update -Output C:\Temp\MostrarRelease-1224` (commit first; a new folder name each time). It runs all the tests first, as in step 2 above.
 3. Stop the `Mostrar` application pool.
 4. Copy the new release folder's contents over `C:\Mostrar\app`. **Keep `App_Data` and `logs`** (the release has neither, so a plain copy leaves them alone).
 5. Start the application pool. The app updates its database by itself when it starts (and, once, moves older uploads into readable folders; see *Important after setup*). Sign in and check **System → Info**: both lines say **All files right**.
@@ -579,6 +581,7 @@ $b = New-Object byte[] 32; [Security.Cryptography.RNGCryptoServiceProvider]::new
 |---|---|
 | **System → Info**: *files are missing or different* | The upload was not complete. Upload the named files again from the same release folder, then **Refresh**. `questpdf_….dll` in the list means the 32-bit file was uploaded: every PDF would fail. Take it from the release folder |
 | **System → Info**: *Not the same release as the API* | Press **Ctrl+F5**. If it stays, only one of the two packages was uploaded, or `index.html` was forgotten |
+| `publish.ps1 -Update` says *A back-end test failed* or *A front-end test failed* | No package was made. If the tests could not connect, start SQL Server and PostgreSQL on this PC and run it again. Else the development team fixes the fault first |
 | `publish.ps1` says *There is uncommitted work* or *already has files in it* | Commit first; choose a new folder name |
 | The log says *The sign-in key … cannot be read here* | `App_Data` came from another server. A new key was made and everyone signs in once more. Nothing else to do |
 | "That setup key is not right" | Copy the key again from the console, log or `App_Data/setup-key.txt` |

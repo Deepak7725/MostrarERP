@@ -35,6 +35,13 @@ public class TallyXmlTests
     }
 
     [Fact]
+    public void Customers_of_the_same_name_or_a_ledger_name_get_their_code()
+    {
+        var names = TallyXml.PartyLedgers([(3, "C3", "ABC"), (1, "C1", "ABC"), (2, "C2", " abc "), (4, "C4", "cash"), (5, "C5", "HDFC Bank"), (6, "C6", "Ruby"), (7, "C7", "ABC (C3)")], [" Cash", "HDFC Bank"]);
+        Assert.Equal(["ABC", "abc (C2)", "ABC (C3)", "cash (C4)", "HDFC Bank (C5)", "Ruby", "ABC (C3) (C7)"], names.OrderBy(n => n.Key).Select(n => n.Value));
+    }
+
+    [Fact]
     public void Dates_and_names_are_checked()
     {
         Assert.Throws<InputValidationException>(() => TallyXml.Check(Names with { To = new(2026, 10, 1) }));

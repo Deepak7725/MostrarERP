@@ -126,7 +126,7 @@ export function OrderPage() {
     ...(o.mobile ? [{ label: 'Mobile', value: <a className={styles.link} href={`tel:+91${o.mobile}`}>{o.mobile}</a>, mono: true }] : []),
     ...(o.gstin ? [{ label: 'GSTIN', value: o.gstin, mono: true }] : []),
     ...(o.showroom ? [{ label: 'Delivery site', value: o.showroom }] : []),
-    { label: 'Quotation', value: <Link className={styles.link} to={`/quotations/${o.quotationId}`}>{o.quotationNumber} · v{o.quotationVersion}</Link> },
+    { label: 'Quotation', value: o.canOpenQuotation ? <Link className={styles.link} to={`/quotations/${o.quotationId}`}>{o.quotationNumber} · v{o.quotationVersion}</Link> : `${o.quotationNumber} · v${o.quotationVersion}` },
     { label: 'Place of supply', value: `${stateName(o.placeOfSupply)} (${o.placeOfSupply})` },
     { label: 'Order date', value: formatDate(o.orderDate) },
     { label: 'Installation', value: o.installationRequired ? 'Required' : 'Not required' },
@@ -197,7 +197,7 @@ export function OrderPage() {
                   </TabsContent>
                   <TabsContent value="design">
                     {o.shopDesign && (
-                      <Notice tone="ok" action={canSeeDesigns && <Button asChild size="sm" variant="secondary"><Link to={`/site-designs/${o.shopDesign.id}`}>Open 3D design</Link></Button>}>
+                      <Notice tone="ok" action={canSeeDesigns && o.shopDesign.canOpen && <Button asChild size="sm" variant="secondary"><Link to={`/site-designs/${o.shopDesign.id}`}>Open 3D design</Link></Button>}>
                         3D design {o.shopDesign.number} Rev {o.shopDesign.revision} is what the customer approved.
                       </Notice>
                     )}
@@ -208,7 +208,7 @@ export function OrderPage() {
                       </Notice>
                     )}
                     {!o.shopDesign && !o.approvedDesign && <State title="No approved design" description="Design revisions are kept on the quotation." />}
-                    {(!o.shopDesign || o.approvedDesign) && (
+                    {o.canOpenQuotation && (!o.shopDesign || o.approvedDesign) && (
                       <p className={styles.notes}>
                         <Link className={styles.link} to={`/quotations/${o.quotationId}`}>Open quotation {o.quotationNumber}</Link> to see every design revision.
                       </p>

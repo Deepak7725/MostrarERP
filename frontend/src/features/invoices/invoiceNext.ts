@@ -48,6 +48,7 @@ export function invoiceNext(
       return inv.canReceivePayment ? next('pay', text) : waiting(who.receive, text)
     }
     case 'Paid':
+      if (inv.totals.grandTotal === 0) return { done: { kind: 'done', text: 'Nothing to pay: the invoice total is ₹0.' } }
       return { done: { kind: 'done', text: Math.round(inv.creditNotes.reduce((sum, n) => sum + n.amount, 0) * 100) >= Math.round(inv.totals.grandTotal * 100)
         ? 'The whole invoice is credited back.' : 'The invoice is paid.' } }
     case 'Cancelled':

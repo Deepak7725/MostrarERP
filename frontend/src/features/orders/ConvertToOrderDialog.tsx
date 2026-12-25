@@ -8,7 +8,7 @@ import { DateChips } from '../crm/FollowUpChips'
 import { todayIst } from '../crm/leadsApi'
 import { formatDate, formatINR } from '../../shared/lib/format'
 import { saveProblem } from '../settings/saveProblem'
-import { convertLeadPath, docNo, noPriceWarning, QUOTATIONS_KEY, quotationKey, type Quotation } from '../quotations/quotationsApi'
+import { convertLeadPath, docNo, QUOTATIONS_KEY, quotationKey, type Quotation } from '../quotations/quotationsApi'
 import styles from '../../shared/ui/page.module.css'
 import { convertToOrder, ORDERS_KEY } from './ordersApi'
 
@@ -26,7 +26,7 @@ export function ConvertToOrderDialog({ q: live, onClose }: { q: Quotation; onClo
   const [q] = useState(live) // as it was when the box opened (task F.48)
   const leadId = q.customerId === null ? q.leadId : null
   const approved = q.status === 'Approved'
-  const noPrice = noPriceWarning(q)
+  const free = [...new Set(q.lines.filter((l) => l.rate === 0).map((l) => l.description))] // charges are not in lines
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -34,13 +34,15 @@ export function ConvertToOrderDialog({ q: live, onClose }: { q: Quotation; onClo
   const fittingCharged = q.charges.some(isFittingCharge)
   const [installation, setInstallation] = useState(fittingCharged)
   const [notes, setNotes] = useState('')
+  const [giveFree, setGiveFree] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
 
   const save = async () => {
+    if (free.length > 0 && !giveFree) return setErrors({ giveFree: 'Tick Give these free, or cancel and add the price first.' })
     setBusy(true)
     try {
-      const order = await convertToOrder(q.id, { promisedDate, installationRequired: installation, notes: notes.trim() || null, version: q.version })
+      const order = await convertToOrder(q.id, { promisedDate, installationRequired: installation, notes: notes.trim() || null, version: q.version, giveFree })
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ORDERS_KEY }),
         queryClient.invalidateQueries({ queryKey: QUOTATIONS_KEY }),
@@ -85,7 +87,6 @@ export function ConvertToOrderDialog({ q: live, onClose }: { q: Quotation; onClo
         />
         {leadId === null && q.status === 'Draft' && <Notice tone="info">The quotation was not sent from here. It is also recorded as sent.</Notice>}
         {q.status === 'Expired' && <Notice tone="warn">This quotation expired on {formatDate(q.validTill)}. The order keeps the old price.</Notice>}
-        {noPrice && <Notice tone="warn" {...noPrice} />}
         {q.shopDesign?.changed && (
           <Notice tone="warn">
             The design changed after this quotation.{' '}
@@ -94,9 +95,23 @@ export function ConvertToOrderDialog({ q: live, onClose }: { q: Quotation; onClo
               : `The order uses Rev ${q.shopDesign.revision}, not Rev ${q.shopDesign.newestRevision}. To use Rev ${q.shopDesign.newestRevision}, cancel here and choose Update quotation.`}
           </Notice>
         )}
-        {errors.form && <Notice tone="bad">{errors.form}</Notice>}
+        {errors.form && !errors.giveFree && <Notice tone="bad">{errors.form}</Notice>}
         {leadId === null && (
           <>
+            {free.length > 0 && (
+              <Checkbox
+                label={<>Give these free? <strong>{free.join(', ')}</strong></>}
+                hint="No price was entered. To charge for them, cancel here and add the price to the quotation first."
+                required
+                aria-invalid={Boolean(errors.giveFree)}
+                checked={giveFree}
+                onChange={(e) => {
+                  setGiveFree(e.target.checked)
+                  setErrors({})
+                }}
+              />
+            )}
+            {errors.giveFree && <Notice tone="bad">{errors.giveFree}</Notice>}
             <Field label="Promised delivery date" required error={errors.promisedDate}>
               <Input type="date" min={todayIst()} value={promisedDate} onChange={(e) => setPromisedDate(e.target.value)} />
               <DateChips label="Quick delivery dates" choices={DELIVERY} onPick={setPromisedDate} />

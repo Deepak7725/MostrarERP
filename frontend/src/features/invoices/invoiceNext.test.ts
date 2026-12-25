@@ -25,6 +25,7 @@ it('says what is next on an invoice in every status (task G.6)', () => {
   expect(sees(inv('Raised'))).toBe('pay | next: receive ₹118.00')
   expect(sees(inv('PartPaid', false))).toBe('- | waiting: receive the balance of ₹118.00')
   expect(sees(inv('Paid'))).toBe('done: The invoice is paid.')
+  expect(sees({ ...inv('Paid'), totals: { grandTotal: 0 } as Invoice['totals'] })).toBe('done: Nothing to pay: the invoice total is ₹0.')
   const credited = (...amounts: number[]) => sees({ ...inv('Paid'), creditNotes: amounts.map((amount, id) => ({ id, number: `CN/${id}`, date: '2026-12-20', amount, billAgain: true })) })
   expect(credited(100.1)).toBe('done: The invoice is paid.')
   expect(credited(100.1, 17.9)).toBe('done: The whole invoice is credited back.')

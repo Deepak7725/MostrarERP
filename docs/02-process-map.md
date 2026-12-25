@@ -98,7 +98,7 @@ flowchart LR
 | QC | 0.5 | Owner |
 | Packing | 1 | Workshop |
 
-A job is flagged **late** when the days spent on a stage exceed its standard days, or when the time left until the job card's target date is less than the standard days of the stages still to do (calendar days, task 2.4). The QC stage is the one ticked **QC check** in Settings → Workflow; it gets Pass / Rework on the board.
+A job is flagged **late** when its target date has passed, when the days spent on a stage exceed its standard days, or when the time left until the target date is less than the standard days of the stages still to do (calendar days, task 2.4). The board says which one (task J.4). The QC stage is the one ticked **QC check** in Settings → Workflow; it gets Pass / Rework on the board.
 
 ## 4. Purchase and stock flow
 
@@ -179,10 +179,10 @@ The website is edited by hand and is not published from the ERP (Website Showcas
 | Follow-up due | Assigned Salesperson | On the follow-up date, and overdue daily |
 | Quote expiring | Salesperson | X days before validity ends (set in Settings) |
 | Design waiting for approval | Salesperson, Owner | After X days without an answer |
-| Job late | Owner | A stage passes its standard days |
+| Job late | Owner | The job is late (section 3) |
 | Delivery date at risk | Owner, Salesperson | Promised date is close and stages remain |
 | Low stock | Owner | Stock below minimum |
-| Payment overdue | Accounts, Salesperson | Invoice past its due date |
+| Payment overdue | Accounts, the customer's Salesperson | Invoice past its due date |
 
 Alerts show in the app (bell icon and dashboard); the server checks once an hour, and an alert clears by itself when its cause is dealt with. Who gets each alert is set in **Settings → Notifications**; there are no WhatsApp or email copies (task F.51).
 

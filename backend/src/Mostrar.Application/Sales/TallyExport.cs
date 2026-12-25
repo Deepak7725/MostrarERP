@@ -68,6 +68,27 @@ public static class TallyXml
         }
     }
 
+    /// <summary>
+    /// One ledger name for each customer (task J.3): the oldest keeps the plain name; a name already taken, by another customer or by one
+    /// of the <paramref name="otherLedgers"/>, gets the customer's code. Give it ALL customers, so a name does not depend on the dates.
+    /// </summary>
+    // shortcut: renaming a customer can change a ledger name; store the ledger name when that happens
+    public static Dictionary<long, string> PartyLedgers(IEnumerable<(long Id, string Code, string Name)> customers, IEnumerable<string> otherLedgers)
+    {
+        var taken = otherLedgers.Select(l => l.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return customers.OrderBy(c => c.Id).ToDictionary(c => c.Id, c =>
+        {
+            var name = c.Name.Trim();
+            if (!taken.Add(name))
+            {
+                name = $"{name} ({c.Code})";
+                taken.Add(name);
+            }
+
+            return name;
+        });
+    }
+
     /// <summary>Tally "Import Data" file: the customers' ledgers (so the import does not stop on a new name) and the vouchers.</summary>
     public static byte[] Build(IReadOnlyList<TallyVoucher> vouchers, IReadOnlyCollection<string> partyLedgers)
     {

@@ -12,6 +12,7 @@ using Mostrar.Application.Sales;
 using Mostrar.Application.Search;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Crm;
+using Mostrar.Domain.Identity;
 using Mostrar.Domain.Records;
 using Mostrar.Domain.Sales;
 using Mostrar.Domain.Workflow;
@@ -68,10 +69,12 @@ internal sealed class OutstandingService(
     {
         ArgumentNullException.ThrowIfNull(filter);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
-        var query = OpenQuery(me);
+        var query = OpenInvoices(db, me);
         if (filter.SalespersonId is { } salesperson)
         {
-            query = query.Where(i => i.AssignedToId == salesperson);
+            // The customer's salesperson, as the list shows it: a handed-over customer's old invoices are the new person's to chase (task J.2).
+            var theirs = db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).Where(c => c.AssignedToId == salesperson).Select(c => c.Id);
+            query = query.Where(i => theirs.Contains(i.CustomerId));
         }
 
         // Task F.50, as on the account: customers in my scope, or with an invoice in it.
@@ -125,10 +128,13 @@ internal sealed class OutstandingService(
         var billed = db.Invoices.WithinScope(me, Permissions.Outstanding).Select(i => i.CustomerId);
         var name = await db.Customers.AsNoTracking().Where(c => c.Id == customerId && (mine.Contains(c.Id) || billed.Contains(c.Id))).Select(c => c.BusinessName).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That customer was not found.");
-        var open = await Project(OpenQuery(me).Where(i => i.CustomerId == customerId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var open = await Project(OpenInvoices(db, me).Where(i => i.CustomerId == customerId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var openable = me.Can(Permissions.Invoices, PermissionActions.View)
+            ? await db.Invoices.WithinScope(me, Permissions.Invoices).Where(i => i.CustomerId == customerId).Select(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false)
+            : [];
         var today = Today();
         var invoices = open.OrderBy(o => o.DueDate).ThenBy(o => o.Id)
-            .Select(o => new OpenInvoiceDto(o.Id, o.Number, o.InvoiceDate, o.DueDate, o.GrandTotal, o.Balance, Math.Max(0, today.DayNumber - o.DueDate.DayNumber)))
+            .Select(o => new OpenInvoiceDto(o.Id, o.Number, o.InvoiceDate, o.DueDate, o.GrandTotal, o.Balance, Math.Max(0, today.DayNumber - o.DueDate.DayNumber), openable.Contains(o.Id)))
             .ToList();
         var credit = await CustomerCredit.TotalAsync(db, customerId, cancellationToken).ConfigureAwait(false);
         return new CustomerAccountDto(customerId, name, invoices.Sum(i => i.Balance), invoices.Where(i => i.DaysOverdue > 0).Sum(i => i.Balance), credit, invoices);
@@ -167,11 +173,29 @@ internal sealed class OutstandingService(
         return new PaymentReminderDto(mobile, text);
     }
 
-    /// <summary>Raised / Part paid invoices with a balance, within the Outstanding data scope.</summary>
-    private IQueryable<Invoice> OpenQuery(EffectivePermissions me) =>
-        db.Invoices.WithinScope(me, Permissions.Outstanding).AsNoTracking()
-            .Where(i => (i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid || i.Status == InvoiceStatus.Paid)
+    /// <summary>
+    /// Raised / Part paid invoices with a balance, within the Outstanding data scope: the invoice is in it, or its customer is, so whoever
+    /// takes over a customer sees what is still owed on the old person's invoices (task J.2). Shared with the dashboard's overdue count.
+    /// </summary>
+    internal static IQueryable<Invoice> OpenInvoices(AppDbContext db, EffectivePermissions me)
+    {
+        var billed = db.Invoices.WithinScope(me, Permissions.Outstanding).Select(i => i.Id);
+        var mine = LookedAfter(db, me, Permissions.Outstanding);
+        return db.Invoices.AsNoTracking()
+            .Where(i => (billed.Contains(i.Id) || mine.Contains(i.CustomerId))
+                && (i.Status == InvoiceStatus.Raised || i.Status == InvoiceStatus.PartPaid || i.Status == InvoiceStatus.Paid)
                 && i.GrandTotal - i.AdvanceAdjusted - i.AmountPaid - i.Credited > 0);
+    }
+
+    /// <summary>
+    /// The customers in the person's scope; with scope Own only those they look after now, not those they once added, so the old
+    /// salesperson does not follow the new one's sales (task J.2).
+    /// </summary>
+    internal static IQueryable<long> LookedAfter(AppDbContext db, EffectivePermissions me, string screen)
+    {
+        var customers = db.Customers.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]);
+        return (me.ScopeFor(screen) == DataScope.Own ? customers.Where(c => c.AssignedToId == me.UserId) : customers.WithinScope(me, screen)).Select(c => c.Id);
+    }
 
     private static IQueryable<Open> Project(IQueryable<Invoice> query) =>
         query.Select(i => new Open(i.Id, i.Number ?? string.Empty, i.CustomerId, i.InvoiceDate, i.DueDate, i.GrandTotal, i.GrandTotal - i.AdvanceAdjusted - i.AmountPaid - i.Credited));

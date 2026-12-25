@@ -29,7 +29,8 @@ public sealed record ReceivePaymentRequest(
 public sealed record UseCreditRequest(decimal Amount, int? Version);
 
 /// <summary>An open invoice of the customer (raised, balance above 0), oldest due first.</summary>
-public sealed record OpenInvoiceDto(long Id, string Number, DateOnly InvoiceDate, DateOnly DueDate, decimal GrandTotal, decimal Balance, int DaysOverdue);
+/// <param name="CanOpen">The person may open the invoice itself; false for the old salesperson's invoice of a customer handed over (task J.2).</param>
+public sealed record OpenInvoiceDto(long Id, string Number, DateOnly InvoiceDate, DateOnly DueDate, decimal GrandTotal, decimal Balance, int DaysOverdue, bool CanOpen);
 
 /// <summary>What a customer owes and has as credit, with the open invoices (for "Receive payment" and the customer page).</summary>
 public sealed record CustomerAccountDto(long CustomerId, string CustomerName, decimal Owed, decimal Overdue, decimal Credit, IReadOnlyList<OpenInvoiceDto> OpenInvoices);

@@ -7,6 +7,7 @@ import {
 } from '../../shared/ui'
 import { formatDate } from '../../shared/lib/format'
 import { useListState } from '../../shared/hooks/useListState'
+import { FirstShown } from '../../shared/records/FirstShown'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
 import {
   docNo, exportQuotations, getQuotationOptions, getQuotations, QUOTATION_OPTIONS_KEY, QUOTATIONS_KEY, STATUS_BADGE, statusName, type QuotationListItem,
@@ -182,6 +183,7 @@ export function PartyQuotations({ customerId, leadId, open = true }: { customerI
         loading={isPending}
         empty={<State title="No quotations yet" description={!open ? undefined : canCreate ? 'Use New quotation to make the first one.' : `Quotations are made by ${who(SCREENS.quotations, 'create')}.`} />}
       />
+      <FirstShown data={data} to={`/quotations?search=${encodeURIComponent(data?.items[0]?.partyName ?? '')}`} />
     </div>
   )
 }

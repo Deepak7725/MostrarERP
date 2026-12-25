@@ -10,11 +10,16 @@ using Mostrar.Application.Numbering;
 using Mostrar.Application.Paging;
 using Mostrar.Application.Records;
 using Mostrar.Application.Search;
+using Mostrar.Domain.Common;
 using Mostrar.Domain.Crm;
+using Mostrar.Domain.Design;
+using Mostrar.Domain.Dispatch;
 using Mostrar.Domain.Identity;
 using Mostrar.Domain.Numbering;
 using Mostrar.Domain.Organisation;
+using Mostrar.Domain.Production;
 using Mostrar.Domain.Records;
+using Mostrar.Domain.Sales;
 using Mostrar.Domain.Workflow;
 using Mostrar.Infrastructure.Persistence;
 using Mostrar.Infrastructure.Settings;
@@ -242,18 +247,74 @@ internal sealed class CustomerService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
+        // Handing over moves the open work, so it takes turns with invoices, dispatch and job cards of this customer (task J.2).
+        await using var tx = await MoneyLock.BeginAsync(db, Visible(me).Where(c => c.Id == id).Select(c => c.Id), cancellationToken).ConfigureAwait(false);
         var customer = await FindAsync(me, id, cancellationToken).ConfigureAwait(false);
         Concurrency.Expect(db, customer, request.Version);
 
         // People who see only their own customers cannot hand one to someone else.
         var assignedToId = CanAssign(me) ? request.AssignedToId ?? customer.AssignedToId!.Value : customer.AssignedToId!.Value;
         await CheckPersonAsync(assignedToId, customer.AssignedToId, cancellationToken).ConfigureAwait(false);
+        if (assignedToId != customer.AssignedToId)
+        {
+            await HandOverAsync(id, customer.AssignedToId!.Value, assignedToId, cancellationToken).ConfigureAwait(false);
+        }
 
         DomainRules.Apply(() => customer.Update(request.BusinessName, request.Gstin, request.Pan,
             new PostalAddress(request.AddressLine1, request.AddressLine2, request.City, request.PinCode), request.StateCode,
             assignedToId, request.PaymentTermDays, request.Notes, request.IsActive));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return await GetAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Task J.2 (owner, 25 Dec 2026): the customer's open work goes to the new salesperson; raised invoices, receipts and credit notes stay
+    /// the old one's. All of it moves, also what the person handing over may not open. Work given to another active person stays with them,
+    /// and what belongs to their order (job cards, challans, visits, draft invoice) goes with that order.
+    /// </summary>
+    private async Task HandOverAsync(long customerId, long fromId, long toId, CancellationToken cancellationToken)
+    {
+        var moved = new List<string>();
+
+        var colleagues = await db.SalesOrders.Where(o => o.CustomerId == customerId && o.AssignedToId != fromId && db.Users.Any(u => u.Id == o.AssignedToId && u.IsActive))
+            .ToDictionaryAsync(o => o.Id, o => o.AssignedToId!.Value, cancellationToken).ConfigureAwait(false);
+
+        async Task MoveAsync<T>(IQueryable<T> open, string one, string many, Func<T, long>? orderOf = null)
+            where T : class, IAssignable
+        {
+            // Tracked rows, so each gets its audit row and a new Version. Set through EF: an order's Update refuses once it is finished with.
+            var rows = await open.Where(x => EF.Property<long?>(x, nameof(IAssignable.AssignedToId)) == fromId
+                    || !db.Users.Any(u => u.Id == EF.Property<long?>(x, nameof(IAssignable.AssignedToId)) && u.IsActive))
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            var count = 0;
+            foreach (var row in rows)
+            {
+                var person = orderOf is null ? toId : colleagues.GetValueOrDefault(orderOf(row), toId);
+                db.Entry(row).Property(nameof(IAssignable.AssignedToId)).CurrentValue = person;
+                count += person == toId ? 1 : 0;
+            }
+
+            if (count > 0)
+            {
+                moved.Add($"{count} {(count == 1 ? one : many)}");
+            }
+        }
+
+        await MoveAsync(db.ShopDesigns.Where(d => d.CustomerId == customerId && d.Status != ShopDesignStatus.Superseded), "shop design", "shop designs").ConfigureAwait(false);
+        await MoveAsync(db.Quotations.Where(q => q.CustomerId == customerId && (q.Status == QuotationStatus.Draft || q.Status == QuotationStatus.PendingApproval
+            || q.Status == QuotationStatus.Sent || q.Status == QuotationStatus.Approved || q.Status == QuotationStatus.Expired)), "quotation", "quotations").ConfigureAwait(false);
+        await MoveAsync(db.SalesOrders.Where(o => o.CustomerId == customerId && o.Status != SalesOrderStatus.Closed && o.Status != SalesOrderStatus.Cancelled), "order", "orders").ConfigureAwait(false);
+        await MoveAsync(db.JobCards.Where(j => db.SalesOrders.Any(o => o.Id == j.SalesOrderId && o.CustomerId == customerId)
+            && j.Status != JobCardStatus.Done && j.Status != JobCardStatus.Cancelled), "job card", "job cards", j => j.SalesOrderId).ConfigureAwait(false);
+        await MoveAsync(db.DeliveryChallans.Where(c => c.CustomerId == customerId && (c.Status == ChallanStatus.Ready || c.Status == ChallanStatus.Dispatched)),
+            "delivery challan", "delivery challans", c => c.SalesOrderId).ConfigureAwait(false);
+        await MoveAsync(db.Installations.Where(i => i.CustomerId == customerId && i.Status == InstallationStatus.Planned), "planned installation", "planned installations", i => i.SalesOrderId).ConfigureAwait(false);
+        await MoveAsync(db.Invoices.Where(i => i.CustomerId == customerId && i.Status == InvoiceStatus.Draft), "draft invoice", "draft invoices", i => i.SalesOrderId).ConfigureAwait(false);
+
+        var names = await UserNamesAsync([fromId, toId], cancellationToken).ConfigureAwait(false);
+        activity.Add(Customer.RecordKey, customerId, ActivityKind.Note, $"Handed over from {names.GetValueOrDefault(fromId, "—")} to {names.GetValueOrDefault(toId, "—")}. "
+            + (moved.Count == 0 ? "No open work to move." : $"Moved: {string.Join(", ", moved)}."));
     }
 
     public async Task<CustomerDto> AddContactAsync(long id, SaveContactRequest request, CancellationToken cancellationToken)
