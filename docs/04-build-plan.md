@@ -322,7 +322,7 @@ Six agents (product designer, workflow, front end, back end, speed, accessibilit
 ## Phase 8: Small fixes before the one upload (planned 25 Dec 2026)
 Five agents rated the app on 25 Dec 2026 (about 8 out of 10; readiness for go-live 5.5) and found no must-fix bug. These are the gaps worth closing before the live changes. **No migration, no new library.** One commit per task, in this order. The letter I is skipped because it reads like a 1.
 
-**Owner's answers (25 Dec 2026):** (1) Handover: open work moves to the new salesperson; raised invoices stay counted as the old one's sales, but the new one sees what is owed. (2) Anyone who makes orders may say *Give these free*. (3) The 3D redraw waits until after go-live. (4) The tests run before a package is built, with an emergency skip and a loud warning.
+**Owner's answers (25 Dec 2026):** (1) Handover: open work moves to the new salesperson; raised invoices stay counted as the old one's sales, but the new one sees what is owed. (2) Anyone who makes orders may say *Give these free*. (3) The 3D redraw waits until after go-live. (4) The tests run before a package is built, with an emergency skip and a loud warning. (5) After a handover the old salesperson keeps seeing the records they made themselves, until their login is switched off: left as it is.
 
 | ✓ | ID | Task | Needs | Size | Done when |
 |---|---|---|---|---|---|
