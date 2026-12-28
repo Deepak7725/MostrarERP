@@ -39,7 +39,7 @@ Use **Make in parts** when the shop is made in pieces that move on the board sep
 
 ![A job card](../images/proc06-2-job.jpg)
 
-**Print** gives the A4 workshop copy, marked "WORKSHOP COPY · NO PRICES": components with a small product photo and a Done box (a component typed by hand or renamed, or on a job card made before the update of December 2026, has no photo), the stages with empty columns to fill by hand, the QC checklist and the newest 3D snapshot of the design.
+**Print** gives the A4 workshop copy, marked "WORKSHOP COPY · NO PRICES": components with a small product photo and a Done box (a component typed by hand or renamed has no photo), the stages with empty columns to fill by hand, the QC checklist and the newest 3D snapshot of the design.
 
 ![The workshop copy](../images/proc06-10-jobcard-pdf.jpg)
 

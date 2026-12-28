@@ -52,7 +52,7 @@ internal static class ChallanDocuments
         Add("Driver", dto.DriverPhone is null ? null : Pdf.Phone(dto.DriverPhone));
         Add("Dispatched", dto.DispatchedOn is { } sent ? Pdf.Date(sent) : null);
 
-        var photos = await ItemPhotos.ForOrderLinesAsync(db, files, dto.Jobs.SelectMany(j => j.Components).Select(c => c.OrderLineId), cancellationToken).ConfigureAwait(false);
+        var photos = await ItemPhotos.ForJobCardsAsync(db, files, [.. dto.Jobs.Select(j => j.JobCardId)], cancellationToken).ConfigureAwait(false);
         var print = new ChallanPrint(
             seller,
             images.GetValueOrDefault(CompanyImageKind.Logo),
@@ -62,7 +62,7 @@ internal static class ChallanDocuments
             showroom is null ? null : new PrintBlock(showroom.Name, shipLines),
             details,
             [.. dto.Jobs.Select(j => new ChallanPrintJob(j.Number, j.Title,
-                [.. j.Components.Select(c => (Join(" · ", c.Name, c.Size, c.Finish), Join(" ", Pdf.Quantity(c.Quantity), c.Unit), c.OrderLineId is { } line ? photos.GetValueOrDefault(line) : null))]))],
+                [.. j.Components.Select((c, i) => (Join(" · ", c.Name, c.Size, c.Finish), Join(" ", Pdf.Quantity(c.Quantity), c.Unit), photos[j.JobCardId].ElementAtOrDefault(i)))]))],
             [.. dto.Packages.Select(p => (p.BoxNumber, p.Contents))],
             layout.Terms,
             layout.Footer,

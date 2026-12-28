@@ -38,7 +38,7 @@ public class ItemPhotosTests(DatabasesFixture databases) : MoneyTests(databases)
             [new SaveQuotationChargeRequest("Transport", 500m, s.Gst, s.Hsn)], null));
         var order = await ConvertAsync(s, quote, 0m);
         var card = await SendAsync<JobCardDto>(s.Owner, "/api/job-cards", new CreateJobCardRequest(order.Id, "Busts", Today.AddDays(10), null,
-            [new("Necklace bust with a long name", null, 4, null, null, null, order.Lines[0].Id), new("Typed part", null, 1, null, null, null)]));
+            [new(order.Lines[0].Description, null, 4, null, null, null, order.Lines[0].Id), new("Typed part", null, 1, null, null, null)]));
         card = await PackAsync(s.Owner, card);
         var challan = await SendAsync<ChallanDto>(s.Owner, "/api/challans", new SaveChallanRequest(order.Id, Today, null, [card.Id], ["Busts"], null, null, null, null, null));
         var invoice = await RaiseAsync(s.Owner, order.Id);
@@ -104,6 +104,16 @@ public class ItemPhotosTests(DatabasesFixture databases) : MoneyTests(databases)
         // One picture more on each: the typed line, the typed part and the transport have none.
         var photos = await UploadAsync(Convert.FromBase64String(Jpeg));
         Assert.Equal(before.Select(n => n + 1), await PicturesAsync(keep: true));
+
+        // A card made before the order line was kept: the part still has the order item's name, so its photo prints; a renamed one has none.
+        await using (var db = await Databases.CreateContextAsync(provider))
+        {
+            await db.JobCardComponents.IgnoreQueryFilters().Where(c => c.JobCardId == card.Id).ExecuteUpdateAsync(x => x.SetProperty(c => c.SalesOrderLineId, (long?)null));
+            Assert.Equal(before.Select(n => n + 1), await PicturesAsync());
+            await db.JobCardComponents.IgnoreQueryFilters().Where(c => c.JobCardId == card.Id && c.SortOrder == 0).ExecuteUpdateAsync(x => x.SetProperty(c => c.Name, "Bust"));
+        }
+
+        Assert.Equal(before.Select((n, i) => i is 1 or 2 ? n : n + 1), await PicturesAsync()); // 1 = job card, 2 = challan
 
         // A deleted photo is gone from the PDFs too.
         await DeleteAsync(photos);

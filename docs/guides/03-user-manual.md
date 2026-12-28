@@ -2404,7 +2404,7 @@ The order has a **Job cards** tab listing its cards, and each card also writes a
 
 ### The printed job card
 
-**Print** makes an **A4** PDF headed **WORKSHOP COPY · NO PRICES**: your logo, the job card number and title, the target date, the customer and delivery site, the order, quotation and approved design revision, the newest 3D **snapshot** of the shop design (the box stays empty when the order has no design snapshot), the components table with a **Done** box on every row and a small product photo beside the name (chapter 16, *Item photos*; a component typed by hand or renamed, or on a job card made before the update of December 2026, has no photo), the production stages with empty Started / Done / By / Note columns to fill by hand, a fixed **QC checklist**, the notes, and three signature lines (QC passed by, Packed by, Owner approval). The footer shows when it was printed.
+**Print** makes an **A4** PDF headed **WORKSHOP COPY · NO PRICES**: your logo, the job card number and title, the target date, the customer and delivery site, the order, quotation and approved design revision, the newest 3D **snapshot** of the shop design (the box stays empty when the order has no design snapshot), the components table with a **Done** box on every row and a small product photo beside the name (chapter 16, *Item photos*; a component typed by hand or renamed has no photo), the production stages with empty Started / Done / By / Note columns to fill by hand, a fixed **QC checklist**, the notes, and three signature lines (QC passed by, Packed by, Owner approval). The footer shows when it was printed.
 
 ![The printed job card](images/job-cards-5-print.jpg)
 

@@ -419,13 +419,12 @@ internal sealed class ChallanService(
                 c.Size,
                 c.Finish,
                 c.Quantity,
-                c.SalesOrderLineId,
                 UnitId = db.SalesOrderLines.Where(l => l.Id == c.SalesOrderLineId).Select(l => l.UnitId).FirstOrDefault(),
             }).ToListAsync(cancellationToken).ConfigureAwait(false);
         var unitIds = rows.Select(r => r.UnitId).OfType<long>().Distinct().ToList();
         var units = await db.MasterItems.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(m => unitIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken).ConfigureAwait(false);
-        return rows.ToLookup(r => r.JobCardId, r => new ChallanComponentDto(r.Name, r.Size, r.Finish, r.Quantity, r.UnitId is { } unit ? units.GetValueOrDefault(unit) : null, r.SalesOrderLineId));
+        return rows.ToLookup(r => r.JobCardId, r => new ChallanComponentDto(r.Name, r.Size, r.Finish, r.Quantity, r.UnitId is { } unit ? units.GetValueOrDefault(unit) : null));
     }
 
     private async Task<ChallanDto> ToDtoAsync(EffectivePermissions me, DeliveryChallan c, CancellationToken cancellationToken)
