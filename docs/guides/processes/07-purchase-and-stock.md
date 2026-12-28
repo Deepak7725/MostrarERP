@@ -37,7 +37,7 @@ Open a material to see its **stock ledger**: every receipt, issue, return and ad
 ![New purchase order](../images/proc07-4-new-po.jpg)
 
 5. The line at the top now leads you through the order: **Approve**, **Send on WhatsApp**, then **Receive goods**. Click **Approve**. A purchase order above your approval limit waits for the Owner (the Owner has no limit).
-6. Send it: **Send on WhatsApp**, **Email**, **PDF** or **Mark as sent**.
+6. Send it: **Send on WhatsApp**, **Email**, **PDF** or **Mark as sent**. The PDF shows a small photo of each material: add it once on the material's **Files** tab.
 
 ![An approved purchase order](../images/proc07-6-po-approved.jpg)
 

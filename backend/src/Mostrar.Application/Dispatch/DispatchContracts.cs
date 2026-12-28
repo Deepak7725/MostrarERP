@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using FluentValidation;
 using Mostrar.Application.Crm;
 using Mostrar.Application.Exporting;
@@ -38,8 +39,8 @@ public static class ChallanExport
     ];
 }
 
-/// <summary>What is on a job card, so the challan says what was sent (task H.2). No prices. <see cref="Unit"/> is the order line's; null when the row was typed.</summary>
-public sealed record ChallanComponentDto(string Name, string? Size, string? Finish, int Quantity, string? Unit);
+/// <summary>What is on a job card, so the challan says what was sent (task H.2). No prices. <see cref="Unit"/> is the order line's; null when the row was typed. <see cref="OrderLineId"/> is for the PDF's photo only, not sent to the screen.</summary>
+public sealed record ChallanComponentDto(string Name, string? Size, string? Finish, int Quantity, string? Unit, [property: JsonIgnore] long? OrderLineId = null);
 
 public sealed record ChallanJobDto(long JobCardId, string Number, string Title, string Status, IReadOnlyList<ChallanComponentDto> Components);
 

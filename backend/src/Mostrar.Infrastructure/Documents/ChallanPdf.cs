@@ -6,7 +6,7 @@ using QuestPDF.Infrastructure;
 namespace Mostrar.Infrastructure.Documents;
 
 /// <summary>A job card on the challan with what is on it: "Counter set · 120 × 45 × 90 · Navy velvet", "2 Nos".</summary>
-internal sealed record ChallanPrintJob(string Number, string Title, IReadOnlyList<(string Text, string Quantity)> Components);
+internal sealed record ChallanPrintJob(string Number, string Title, IReadOnlyList<(string Text, string Quantity, byte[]? Photo)> Components);
 
 /// <summary>Everything the delivery challan PDF shows, already formatted (built by <c>Dispatch.ChallanDocuments</c>). No prices.</summary>
 internal sealed record ChallanPrint(
@@ -124,10 +124,14 @@ internal static class ChallanPdf
                     t.Cell().Element(Cell).Text(i.ToString(CultureInfo.InvariantCulture)).FontColor(Pdf.Ink3);
                     t.Cell().Element(Cell).Text(job.Number).FontFamily(Pdf.Mono).FontSize(8.5f);
                     t.Cell().ColumnSpan(2).Element(Cell).Text(job.Title).SemiBold();
-                    foreach (var (text, quantity) in job.Components)
+                    foreach (var (text, quantity, photo) in job.Components)
                     {
                         t.Cell().ColumnSpan(2).Element(Cell);
-                        t.Cell().Element(Cell).Text(text);
+                        t.Cell().Element(Cell).Row(row =>
+                        {
+                            Pdf.Photo(row, photo);
+                            row.RelativeItem().Text(text);
+                        });
                         t.Cell().Element(Cell).Text(quantity);
                     }
                 }

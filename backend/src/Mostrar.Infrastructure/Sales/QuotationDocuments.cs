@@ -8,7 +8,6 @@ using Mostrar.Application.Design;
 using Mostrar.Application.Errors;
 using Mostrar.Application.Files;
 using Mostrar.Application.Sales;
-using Mostrar.Domain.Catalogue;
 using Mostrar.Domain.Common;
 using Mostrar.Domain.Organisation;
 using Mostrar.Domain.Sales;
@@ -162,7 +161,7 @@ internal sealed class QuotationDocuments(
         var itemIds = lines.SelectMany(l => new[] { l.FinishId, l.ColourId, l.UnitId }).OfType<long>().Distinct().ToList();
         var items = await db.MasterItems.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(m => itemIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken).ConfigureAwait(false);
-        var photos = await PhotosAsync(db, files, lines, cancellationToken).ConfigureAwait(false);
+        var photos = await ItemPhotos.ForVariantsAsync(db, files, lines.Select(l => l.ProductVariantId), cancellationToken).ConfigureAwait(false);
         var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == q.CompanyId, cancellationToken).ConfigureAwait(false);
         var branchGstin = await db.Branches.AsNoTracking().Where(b => b.Id == q.BranchId).Select(b => b.Gstin)
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
@@ -248,42 +247,6 @@ internal sealed class QuotationDocuments(
 
         var fileName = DocNo(q).Replace('/', '-').Replace(' ', '-') + ".pdf";
         return new QuotationFile(QuotationPdf.Render(print), fileName);
-    }
-
-    /// <summary>
-    /// Task E.2: each catalogue line's product main photo (else its oldest photo, as on the product page), by variant id.
-    /// Typed lines, charges and products without a readable photo get none.
-    /// </summary>
-    private static async Task<Dictionary<long, byte[]>> PhotosAsync(AppDbContext db, IFileStore files, List<QuotationLine> lines, CancellationToken cancellationToken)
-    {
-        var variantIds = lines.Select(l => l.ProductVariantId).OfType<long>().Distinct().ToList();
-        var keys = await (
-            from v in db.ProductVariants.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter])
-            join p in db.Products.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]) on v.ProductId equals p.Id
-            where variantIds.Contains(v.Id)
-            select new
-            {
-                v.Id,
-                Key = db.Attachments.Where(a => a.RecordType == Product.RecordKey && a.RecordId == p.Id && a.ContentType.StartsWith("image/"))
-                    .OrderBy(a => a.Id == p.MainPhotoId ? 0 : 1).ThenBy(a => a.Id).Select(a => a.StorageKey).FirstOrDefault(),
-            }).ToListAsync(cancellationToken).ConfigureAwait(false);
-
-        Dictionary<string, byte[]?> read = [];
-        Dictionary<long, byte[]> photos = [];
-        foreach (var (variantId, key) in keys.Where(k => k.Key is not null).Select(k => (k.Id, k.Key!)))
-        {
-            if (!read.TryGetValue(key, out var bytes))
-            {
-                read[key] = bytes = await Pdf.ImageAsync(files, key, cancellationToken).ConfigureAwait(false);
-            }
-
-            if (bytes is not null)
-            {
-                photos[variantId] = bytes;
-            }
-        }
-
-        return photos;
     }
 
     private static PrintLine PrintLineOf(QuotationLine l, Dictionary<long, string> items, Dictionary<long, byte[]> photos)

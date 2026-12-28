@@ -1030,7 +1030,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
     public async Task Printed_sheets(DatabaseProvider provider)
     {
         var company = await TestCompany.CreateAsync(databases, provider);
-        long bustId, earringId;
+        long bustId, earringId, productId;
         await using (var db = await databases.CreateContextAsync(provider))
         {
             MasterSeeder.AddStartingItems(db, company.CompanyId);
@@ -1059,7 +1059,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
             SetCompany(earringProp, company.CompanyId);
             db.DesignProps.AddRange(bustProp, earringProp);
             await db.SaveChangesAsync();
-            (bustId, earringId) = (bustProp.Id, earringProp.Id);
+            (bustId, earringId, productId) = (bustProp.Id, earringProp.Id, product.Id);
         }
 
         await using var api = await StartApiAsync(provider);
@@ -1113,6 +1113,17 @@ public class ShopDesignsTests(DatabasesFixture databases)
         }
 
         Assert.Equal(before + 1, await PicturesAsync());
+
+        // Task J.8: the props show their product's photo.
+        using var owner = await SignInAsync(api, company.Owner);
+        using (var form = new MultipartFormDataContent())
+        {
+            form.Add(new ByteArrayContent(Convert.FromBase64String("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/wAALCAAIAAgBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAABP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AI//Z")), "file", "photo.jpg");
+            using var uploaded = await owner.PostAsync(Uri($"/api/records/product/{productId}/attachments"), form);
+            Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
+        }
+
+        Assert.True(await PicturesAsync() > before + 1);
 
         var keep = Environment.GetEnvironmentVariable("MOSTRAR_SHEETS_DIR");
         foreach (var sheet in new[] { "WallElevation", "PropLayout", "DesignSheet" })

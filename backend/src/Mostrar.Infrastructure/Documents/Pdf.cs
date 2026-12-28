@@ -56,9 +56,19 @@ internal static class Pdf
             QuestPDF.Infrastructure.Image.FromBinaryData(bytes).Dispose();
             return bytes;
         }
-        catch (Exception e) when (e is IOException or Application.Errors.NotFoundException or QuestPDF.Drawing.Exceptions.DocumentComposeException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Application.Errors.NotFoundException or QuestPDF.Drawing.Exceptions.DocumentComposeException)
         {
             return null;
+        }
+    }
+
+    /// <summary>An item's photo, put left of its name in the same row; none = no picture and no gap.</summary>
+    public static void Photo(RowDescriptor row, byte[]? photo, float mm = 12)
+    {
+        if (photo is not null)
+        {
+            row.ConstantItem(mm, Unit.Millimetre).Height(mm, Unit.Millimetre).AlignCenter().AlignMiddle().Image(photo).FitArea();
+            row.ConstantItem(mm < 12 ? 2 : 2.5f, Unit.Millimetre);
         }
     }
 

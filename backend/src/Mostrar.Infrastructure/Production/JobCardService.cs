@@ -480,6 +480,8 @@ internal sealed class JobCardService(
         var layout = await db.PrintLayouts.AsNoTracking().FirstOrDefaultAsync(p => p.Document == PrintDocument.JobCard, cancellationToken).ConfigureAwait(false);
         var design = quotation.ShopDesignId is { } designId ? await NewestSnapshotAsync(designId, cancellationToken).ConfigureAwait(false) : null;
 
+        var photos = await ItemPhotos.ForOrderLinesAsync(db, files, dto.Components.Select(c => c.OrderLineId), cancellationToken).ConfigureAwait(false);
+
         var address = string.Join(", ", new[] { company.AddressLine1, company.City }.Where(s => !string.IsNullOrWhiteSpace(s)));
         List<(string, string)> details =
         [
@@ -509,6 +511,7 @@ internal sealed class JobCardService(
             details,
             design,
             dto.Components,
+            photos,
             dto.Stages,
             card.Notes,
             IndiaTimeText(clock.UtcNow),

@@ -32,6 +32,7 @@ internal sealed class InvoiceService(
     IClock clock,
     ITextSearch search,
     IExcelExporter exporter,
+    Application.Files.IFileStore files,
     Files.DocumentCopies copies) : IInvoiceService
 {
     private static readonly Dictionary<string, Expression<Func<Invoice, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
@@ -366,7 +367,7 @@ internal sealed class InvoiceService(
         var invoice = await Visible(me).AsNoTracking().SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That invoice was not found.");
         var dto = await ToDtoAsync(me, invoice, cancellationToken).ConfigureAwait(false);
-        var file = await InvoiceDocuments.RenderAsync(db, invoice, dto, copy, cancellationToken).ConfigureAwait(false);
+        var file = await InvoiceDocuments.RenderAsync(db, files, invoice, dto, copy, cancellationToken).ConfigureAwait(false);
         if (invoice.Number is not null) // a draft has no number yet and is not kept
         {
             var name = copy == InvoiceCopy.Original ? invoice.Number : $"{invoice.Number} {copy}";

@@ -56,7 +56,7 @@ Raising gives the invoice its number (INV/0001…), takes the order's advance re
 
 ## 3. Print
 
-Click **PDF** and choose **Original** (for the customer), **Duplicate** (for the transporter) or **Triplicate** (for your file). Each downloads with its own name (INV-0001.pdf, INV-0001-Duplicate.pdf…).
+Click **PDF** and choose **Original** (for the customer), **Duplicate** (for the transporter) or **Triplicate** (for your file). Each downloads with its own name (INV-0001.pdf, INV-0001-Duplicate.pdf…). Each item shows a small photo of the product: always today's photo, also when you download an old invoice again.
 
 ![Choosing the copy](../images/proc09-6-pdf-copy.jpg)
 
@@ -109,6 +109,8 @@ When goods come back or a price was wrong:
 ![Make credit note](../images/proc09-9-credit-note.jpg)
 
 ![A credit note](../images/proc09-10-credit-note-page.jpg)
+
+Its **PDF** looks like the invoice, with the same item photos:
 
 ![The credit note PDF](../images/proc09-14-credit-note-pdf.jpg)
 

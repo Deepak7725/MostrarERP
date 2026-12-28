@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Mostrar.Application.Files;
 using Mostrar.Application.Sales;
 using Mostrar.Domain.Organisation;
 using Mostrar.Domain.Sales;
@@ -13,7 +14,7 @@ namespace Mostrar.Infrastructure.Sales;
 /// <summary>Loads and formats what the tax invoice PDF shows (task 4.1), laid out like docs/samples/invoice.pdf.</summary>
 internal static class InvoiceDocuments
 {
-    public static async Task<InvoiceFile> RenderAsync(AppDbContext db, Invoice inv, InvoiceDto dto, InvoiceCopy copy, CancellationToken cancellationToken)
+    public static async Task<InvoiceFile> RenderAsync(AppDbContext db, IFileStore files, Invoice inv, InvoiceDto dto, InvoiceCopy copy, CancellationToken cancellationToken)
     {
         var (company, seller, billTo, _, images) = await PartiesAsync(db, inv.CompanyId, inv.BranchId, inv.CustomerId, cancellationToken).ConfigureAwait(false);
         var bank = await db.BankAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.IsPrintDefault, cancellationToken).ConfigureAwait(false);
@@ -39,6 +40,7 @@ internal static class InvoiceDocuments
             qr = new PngByteQRCode(data).GetGraphic(8);
         }
 
+        var photos = await ItemPhotos.ForOrderLinesAsync(db, files, dto.Lines.Select(l => (long?)l.SalesOrderLineId), cancellationToken).ConfigureAwait(false);
         var print = new InvoicePrint(
             seller,
             images.GetValueOrDefault(CompanyImageKind.Logo),
@@ -59,7 +61,7 @@ internal static class InvoiceDocuments
             inter ? "IGST" : "CGST + SGST",
             [.. dto.Lines.Select(l => new InvoicePrintLine(l.Description, l.Details, l.HsnCode ?? string.Empty,
                 Pdf.Quantity(l.Quantity) + (l.Unit is null ? string.Empty : " " + l.Unit), Pdf.Money(l.Rate),
-                l.DiscountPercent == 0 ? "—" : Pdf.Percent(l.DiscountPercent), Pdf.Money(l.Taxable), Pdf.Money(l.Gst), Pdf.Percent(l.GstPercent), Pdf.Money(l.Amount)))],
+                l.DiscountPercent == 0 ? "—" : Pdf.Percent(l.DiscountPercent), Pdf.Money(l.Taxable), Pdf.Money(l.Gst), Pdf.Percent(l.GstPercent), Pdf.Money(l.Amount), photos.GetValueOrDefault(l.SalesOrderLineId)))],
             inter,
             hsn,
             Pdf.Money(dto.Totals.Taxable),
@@ -87,7 +89,7 @@ internal static class InvoiceDocuments
     }
 
     /// <summary>The credit note PDF (task 4.2): the invoice layout with the credited lines, no bank block or QR.</summary>
-    public static async Task<CreditNoteFile> RenderCreditNoteAsync(AppDbContext db, CreditNote note, CreditNoteDto dto, DateOnly invoiceDate, CancellationToken cancellationToken)
+    public static async Task<CreditNoteFile> RenderCreditNoteAsync(AppDbContext db, IFileStore files, CreditNote note, CreditNoteDto dto, DateOnly invoiceDate, CancellationToken cancellationToken)
     {
         var (company, seller, billTo, _, images) = await PartiesAsync(db, note.CompanyId, note.BranchId, note.CustomerId, cancellationToken).ConfigureAwait(false);
         var layout = await db.PrintLayouts.AsNoTracking().FirstOrDefaultAsync(p => p.Document == PrintDocument.CreditNote, cancellationToken).ConfigureAwait(false)
@@ -96,6 +98,10 @@ internal static class InvoiceDocuments
         billTo = Block(note.BuyerBlock) ?? billTo;
         var inter = dto.Totals.IsInterState;
         var (totals, hsn) = TaxBlocks(inter, dto.Lines.Select(l => (l.HsnCode, l.GstPercent, l.Taxable, l.Gst)).ToList(), dto.Totals.RoundOff);
+        var invoiceLineIds = dto.Lines.Select(l => l.InvoiceLineId).ToList();
+        var orderLines = await db.InvoiceLines.AsNoTracking().Where(l => invoiceLineIds.Contains(l.Id))
+            .ToDictionaryAsync(l => l.Id, l => l.SalesOrderLineId, cancellationToken).ConfigureAwait(false);
+        var photos = await ItemPhotos.ForOrderLinesAsync(db, files, orderLines.Values.Select(id => (long?)id), cancellationToken).ConfigureAwait(false);
         var print = new InvoicePrint(
             seller,
             images.GetValueOrDefault(CompanyImageKind.Logo),
@@ -115,7 +121,7 @@ internal static class InvoiceDocuments
             inter ? "IGST" : "CGST + SGST",
             [.. dto.Lines.Select(l => new InvoicePrintLine(l.Description, null, l.HsnCode ?? string.Empty,
                 Pdf.Quantity(l.Quantity) + (l.Unit is null ? string.Empty : " " + l.Unit), Pdf.Money(l.Rate),
-                l.DiscountPercent == 0 ? "—" : Pdf.Percent(l.DiscountPercent), Pdf.Money(l.Taxable), Pdf.Money(l.Gst), Pdf.Percent(l.GstPercent), Pdf.Money(l.Amount)))],
+                l.DiscountPercent == 0 ? "—" : Pdf.Percent(l.DiscountPercent), Pdf.Money(l.Taxable), Pdf.Money(l.Gst), Pdf.Percent(l.GstPercent), Pdf.Money(l.Amount), photos.GetValueOrDefault(orderLines.GetValueOrDefault(l.InvoiceLineId))))],
             inter,
             hsn,
             Pdf.Money(dto.Totals.Taxable),

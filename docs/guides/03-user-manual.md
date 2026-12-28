@@ -623,6 +623,7 @@ An Add or Edit page opens only for people whose role may add or edit on that scr
 **Printed documents (PDF)**
 
 - On every printed document (quotation, purchase order, invoice, credit note, delivery challan, job card) the **signature lines sit at the bottom of the last page**, after the totals, the amount in words and the terms. When the lines fill the first page, the totals and signatures move to the next page together; the signature never starts a page on its own.
+- Every printed document that lists items shows a **small photo beside each item** (chapter 16, *Item photos*). The rows are a little taller for it, so a long document may run to one more page.
 - Each time a document's PDF is made (PDF, Print, or the customer opening the link), the app also **keeps a copy on the server** in a folder by document type and number, for example `documents/quotations/QT-0002/QT-0002-v2.pdf` or `documents/invoices/2026-27/INV-0001.pdf`. A new print replaces the earlier copy of the same document, so the latest print is always there. Each quotation version and each design revision has its own copy. Cancelled documents keep their copy; a draft invoice (no number yet) is not kept; Excel exports and reports are not kept. These copies are backed up every night with everything else.
 
 ### Long forms
@@ -1076,7 +1077,11 @@ On a phone each line is a block with its labels, and the page stacks:
 ### Sending to the customer: PDF, WhatsApp and email
 
 - **PDF** downloads the quotation as a PDF, laid out like our printed quotation: logo and address, who it is for, the showroom, the lines, the totals with the amount in words, the terms, signature lines and the bank details. The signature lines always sit at the bottom of the last page, however many lines the quotation has. The logo position, signature, bank details, terms and footer come from **Settings → Templates**; the address, logo and bank account from **Settings → Company**. A **Draft** carries a light **DRAFT** mark across the page, so a copy for checking is never mistaken for the real one.
-- **Item photos:** each catalogue line (including the lines counted from a shop design) prints a small photo of the product **left of the item name**: the product's main photo, set on the product page. Typed lines, charges and products without a photo print as before, with no empty space. To change the picture on the PDF, change the product's main photo.
+- **Item photos:** each catalogue line (including the lines counted from a shop design) prints a small photo of the product **left of the item name**: the product's main photo, set on the product page. Lines typed by hand, charges and products without a photo print with no photo and no empty space. To change the picture on the PDF, change the product's main photo.
+  - **The same on every PDF that lists items:** quotation, job card, delivery challan, invoice, credit note and the props table of the shop **design sheet**. There is nothing to switch on.
+  - A **purchase order** shows the photo of the **material**: the oldest picture in the material's **Files** tab.
+  - A PDF always shows **today's photo**. Download an old invoice again after changing a product's photo, and it shows the new photo; the amounts and words stay as they were.
+  - The **payment receipt** has no photos, because it lists no items. The **wall elevation** and **prop layout** sheets have none either.
 
 ![Item photos in the PDF](images/quotations-8b-pdf-photos.jpg)
 
@@ -2142,7 +2147,7 @@ On the design page tap **More**, then **Print**, and pick a sheet. It downloads 
 
 - **Wall elevation** (A3 landscape): one strip per wall, every wall drawn to the same scale. It shows each unit with its base, glass and shelves. Each unit's code is at its top, its base and glass heights on the left and its full height on the right. The section names are above, with neighbouring units of the same name sharing one bracket (for example *VESSELS* over W1 and W2). Under the wall is the chain of widths: units, 42 mm pillars and gaps, adding up to the wall's length. Doors and windows are dashed boxes; the Entrance is marked in gold.
 - **Prop layout** (A3 landscape): page 1 is the floor plan of the whole shop with the unit codes. Then comes one row per wall, and a row for the counters and islands. Each unit is drawn from the front, with its props as outlines at their real size, where the Props tab puts them. Under each unit is a label such as *Necklace bust x 18*. A unit whose props all stand on boards shows *NECKLACE · 2 boards x 4 props*. The **product key** at the end lists each prop type with its units, for example *Necklace C12–C14, W1–W5*.
-- **Design sheet** (A4, for the customer): the shop name, floor, design number, revision, date, salesperson and theme. Then every **snapshot** of this revision (newest first), the floor plan, and the **props table** (each prop with its colours and how many, and the total).
+- **Design sheet** (A4, for the customer): the shop name, floor, design number, revision, date, salesperson and theme. Then every **snapshot** of this revision (newest first), the floor plan, and the **props table** (each prop with its photo, its colours and how many, and the total; chapter 16, *Item photos*).
 
 Anyone who can open the design can print it.
 
@@ -2399,7 +2404,7 @@ The order has a **Job cards** tab listing its cards, and each card also writes a
 
 ### The printed job card
 
-**Print** makes an **A4** PDF headed **WORKSHOP COPY · NO PRICES**: your logo, the job card number and title, the target date, the customer and delivery site, the order, quotation and approved design revision, the newest 3D **snapshot** of the shop design (the box stays empty when the order has no design snapshot), the components table with a **Done** box on every row, the production stages with empty Started / Done / By / Note columns to fill by hand, a fixed **QC checklist**, the notes, and three signature lines (QC passed by, Packed by, Owner approval). The footer shows when it was printed.
+**Print** makes an **A4** PDF headed **WORKSHOP COPY · NO PRICES**: your logo, the job card number and title, the target date, the customer and delivery site, the order, quotation and approved design revision, the newest 3D **snapshot** of the shop design (the box stays empty when the order has no design snapshot), the components table with a **Done** box on every row and a small product photo beside the name (chapter 16, *Item photos*; a component typed by hand or renamed, or on a job card made before the update of December 2026, has no photo), the production stages with empty Started / Done / By / Note columns to fill by hand, a fixed **QC checklist**, the notes, and three signature lines (QC passed by, Packed by, Owner approval). The footer shows when it was printed.
 
 ![The printed job card](images/job-cards-5-print.jpg)
 
@@ -2506,7 +2511,7 @@ The job card's **Stages** tab shows the same steps as a timeline: done stages in
 
 - **The line at the top** says whether stock is enough. When it is low, **Order this** opens a new purchase order with this material and its reorder quantity filled in. If it is already on a purchase order, the line names that order and what it needs (finish, approve, send, or wait for the goods), so it is not ordered twice.
 - **Stock ledger**: every stock movement, newest first: the date, the kind (Opening stock and Goods receipt now; issues to job cards, returns and adjustments as those screens arrive), the quantity **In** or **Out**, the **Balance** after the line and, with See cost, the **rate**. Stock on hand is always the sum of these lines.
-- **Activity** and **Files**, as on other records.
+- **Activity** and **Files**, as on other records. Add a **photo of the material** in **Files**: the oldest picture there prints on the purchase order.
 - The **Summary** shows stock on hand, minimum and reorder quantity, and with See cost the average cost, stock value and last purchase rate.
 
 ### Changing a material
@@ -2574,6 +2579,7 @@ The limit is set per role in **Settings → Roles & permissions** (**PO approval
 ### Sending, the PDF and cancelling
 
 - **PDF** downloads the order in the same look as the quotation (your letterhead, the supplier, the lines with HSN and GST, totals, terms). A Draft or Pending order carries a DRAFT mark.
+- **Material photos on the PDF:** open the material, go to the **Files** tab and add a photo. It prints beside the material's name. With more than one picture, the oldest is used; a material without a picture prints without one.
 - **Send on WhatsApp** and **Email** (on an Approved order) open a box with the supplier's mobile or email and a ready message. Check them, then WhatsApp or your own mail app opens. **WhatsApp cannot attach the PDF for you**: download the PDF first and attach it to the chat or the mail yourself. Sending marks the order **Sent**. **Mark as sent** does the same without opening anything (for an order sent in some other way).
 - **Cancel order** (until goods are received) asks for a reason and moves the order to **Cancelled**. A cancelled order stays on the list.
 ![The Send on WhatsApp box](images/purchase-4-send.jpg)
@@ -2739,7 +2745,7 @@ Click **Raise invoice** and confirm. If a line is at ₹0, the box names the ite
 - the status becomes **Raised**, or **Part paid** when the advance covers part of it, or **Paid** when the advance covers all of it. An invoice with a total of ₹0 is **Paid** at once: there is nothing to receive;
 - a raised invoice **can no longer be changed**.
 
-**The details of that day stay on the invoice.** From the moment you raise it, the invoice keeps your company's name, address and GSTIN and the customer's name, address, GSTIN and ship-to address as they were. If the customer moves or changes name later, the page, the PDF and the GST reports of this invoice do not change. A credit note keeps the customer's details of its invoice. Four things still follow today's settings on a reprint: the logo, the signature, the bank account and the UPI QR code. The **lists and the search** show the customer's name of today. Invoices raised before this update keep following today's details.
+**The details of that day stay on the invoice.** From the moment you raise it, the invoice keeps your company's name, address and GSTIN and the customer's name, address, GSTIN and ship-to address as they were. If the customer moves or changes name later, the page, the PDF and the GST reports of this invoice do not change. A credit note keeps the customer's details of its invoice. Five things on a reprint are always today's: the logo, the signature, the bank account, the UPI QR code and the **item photos**. The **lists and the search** show the customer's name of today. Invoices raised before this update keep following today's details.
 
 Raise is refused while **your company has no GSTIN** (message: *Add the company GSTIN in Settings → Company first*; a branch GSTIN also counts), while a line has no HSN/SAC code (type it on the line; the codes are in **Settings → Tax**), or when another invoice of the same order was raised meanwhile and the quantity is no longer left.
 
@@ -2747,7 +2753,7 @@ Raise is refused while **your company has no GSTIN** (message: *Add the company 
 
 ### Print (PDF)
 
-Click **PDF** and choose the copy: **Original** (for the customer), **Duplicate** (for the transporter) or **Triplicate** (for your file). The downloads are named INV-0001.pdf, INV-0001-Duplicate.pdf and INV-0001-Triplicate.pdf. The print follows our sample tax invoice: your logo, address, GSTIN and PAN; bill to and ship to; the items with HSN, discount and GST; amount in words; an **HSN summary**; the advance and the **balance due**; your printed bank account (Settings → Company) and, when that account has a **UPI ID**, a **QR code** the customer scans to pay the balance. A Draft prints with a DRAFT mark and a cancelled invoice with a CANCELLED mark.
+Click **PDF** and choose the copy: **Original** (for the customer), **Duplicate** (for the transporter) or **Triplicate** (for your file). The downloads are named INV-0001.pdf, INV-0001-Duplicate.pdf and INV-0001-Triplicate.pdf. The print follows our sample tax invoice: your logo, address, GSTIN and PAN; bill to and ship to; the items with a small photo (chapter 16, *Item photos*), HSN, discount and GST; amount in words; an **HSN summary**; the advance and the **balance due**; your printed bank account (Settings → Company) and, when that account has a **UPI ID**, a **QR code** the customer scans to pay the balance. A Draft prints with a DRAFT mark and a cancelled invoice with a CANCELLED mark.
 
 ![The printed tax invoice](images/invoices-5-print.jpg)
 
@@ -2866,7 +2872,7 @@ GST is reversed **the same way as the invoice** (CGST + SGST, or IGST) at the li
 
 ![A credit note](images/collections-4-creditnote.jpg)
 
-**Menu → Money in → Credit notes** lists them (search, status and date filters, Export). Each credit note has a **PDF** laid out like the tax invoice, with the HSN summary.
+**Menu → Money in → Credit notes** lists them (search, status and date filters, Export). Each credit note has a **PDF** laid out like the tax invoice, with the item photos and the HSN summary.
 
 ### A wrong invoice that is already paid
 
@@ -3118,7 +3124,7 @@ When job cards are **Packed**, you make a **delivery challan** that goes with th
 
 ### Print, dispatch and deliver
 
-- **Print** gives the challan PDF: customer, delivery address, each job card with **what is sent and how many**, the boxes, the transport details, and lines to sign. It shows **no prices**.
+- **Print** gives the challan PDF: customer, delivery address, each job card with **what is sent and how many** and a small photo beside each item (chapter 16, *Item photos*), the boxes, the transport details, and lines to sign. It shows **no prices**.
 - The page lists the same: under each job card its items with size, finish and quantity. **Count the goods against this list before they leave.**
 - **Dispatch** (when the truck leaves) asks you to confirm. Its job cards become **Done**. When every job card of the order has been dispatched, the order becomes **Dispatched**.
 - After that, the line at the top says **All done** and what the order needs next, for example the invoice, with **Open the order**.

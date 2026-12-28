@@ -16,6 +16,7 @@ internal sealed record JobCardPrint(
     IReadOnlyList<(string Label, string Value)> Order,
     byte[]? Design,
     IReadOnlyList<JobCardComponentDto> Components,
+    IReadOnlyDictionary<long, byte[]> Photos,
     IReadOnlyList<JobCardStageDto> Stages,
     string? Notes,
     string Printed,
@@ -225,13 +226,17 @@ internal static class JobCardPdf
                 i++;
                 IContainer Cell(IContainer x) => x.BorderBottom(0.4f).BorderColor(Pdf.Line).PaddingVertical(1.6f, Unit.Millimetre).PaddingHorizontal(1, Unit.Millimetre);
                 t.Cell().Element(Cell).Text(i.ToString(System.Globalization.CultureInfo.InvariantCulture)).FontColor(Pdf.Ink3);
-                t.Cell().Element(Cell).Column(x =>
+                t.Cell().Element(Cell).Row(row =>
                 {
-                    x.Item().Text(c.Name);
-                    if (!string.IsNullOrWhiteSpace(c.Notes))
+                    Pdf.Photo(row, c.OrderLineId is { } line ? m.Photos.GetValueOrDefault(line) : null, 10); // the name column is narrow here
+                    row.RelativeItem().Column(x =>
                     {
-                        x.Item().Text(c.Notes).FontSize(7.5f).FontColor(Pdf.Ink3);
-                    }
+                        x.Item().Text(c.Name);
+                        if (!string.IsNullOrWhiteSpace(c.Notes))
+                        {
+                            x.Item().Text(c.Notes).FontSize(7.5f).FontColor(Pdf.Ink3);
+                        }
+                    });
                 });
                 t.Cell().Element(Cell).Text(c.Size ?? string.Empty).FontFamily(Pdf.Mono).FontSize(8.5f);
                 t.Cell().Element(Cell).AlignRight().Text(c.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture));

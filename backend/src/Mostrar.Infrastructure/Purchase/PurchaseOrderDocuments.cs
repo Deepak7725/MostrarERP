@@ -18,7 +18,7 @@ namespace Mostrar.Infrastructure.Purchase;
 /// WhatsApp opens with the text (no public link: the supplier is outside), the person attaches the downloaded PDF; both need
 /// See cost, as the PDF shows rates and the total.
 /// </summary>
-internal sealed class PurchaseOrderDocuments(AppDbContext db, ICurrentPermissions permissions, Files.DocumentCopies copies) : IPurchaseOrderDocuments
+internal sealed class PurchaseOrderDocuments(AppDbContext db, ICurrentPermissions permissions, Application.Files.IFileStore files, Files.DocumentCopies copies) : IPurchaseOrderDocuments
 {
     public async Task<PurchaseOrderFile> PdfAsync(long id, CancellationToken cancellationToken)
     {
@@ -28,6 +28,7 @@ internal sealed class PurchaseOrderDocuments(AppDbContext db, ICurrentPermission
         var materialIds = lines.Select(l => l.MaterialId).ToList();
         var materials = await db.Materials.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(m => materialIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => new { m.Code, m.Name }, cancellationToken).ConfigureAwait(false);
+        var photos = await ItemPhotos.ForMaterialsAsync(db, files, materialIds, cancellationToken).ConfigureAwait(false);
         var unitIds = lines.Select(l => l.UnitId).Distinct().ToList();
         var units = await db.MasterItems.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(m => unitIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken).ConfigureAwait(false);
@@ -96,7 +97,7 @@ internal sealed class PurchaseOrderDocuments(AppDbContext db, ICurrentPermission
                 var m = materials[l.MaterialId];
                 var unit = units.GetValueOrDefault(l.UnitId);
                 return new PrintLine(m.Name, m.Code, l.HsnCode, Pdf.Quantity(l.Quantity) + (unit is null ? string.Empty : " " + unit),
-                    Pdf.Money(l.Rate), Pdf.Percent(l.GstPercent), Pdf.Money(l.Taxable));
+                    Pdf.Money(l.Rate), Pdf.Percent(l.GstPercent), Pdf.Money(l.Taxable), photos.GetValueOrDefault(l.MaterialId));
             })],
             totals,
             "₹" + Pdf.Money(po.GrandTotal),

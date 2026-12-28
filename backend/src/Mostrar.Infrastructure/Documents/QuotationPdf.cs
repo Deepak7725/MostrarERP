@@ -281,12 +281,7 @@ internal static class QuotationPdf
                 Cell(table).Text((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)).FontSize(8.8f).FontColor(Pdf.Ink3);
                 Cell(table).Row(row =>
                 {
-                    if (line.Photo is not null)
-                    {
-                        row.ConstantItem(12, Unit.Millimetre).Height(12, Unit.Millimetre).AlignCenter().AlignMiddle().Image(line.Photo).FitArea();
-                        row.ConstantItem(2.5f, Unit.Millimetre);
-                    }
-
+                    Pdf.Photo(row, line.Photo);
                     row.RelativeItem().Column(item =>
                     {
                         item.Item().Text(line.Title).FontSize(8.8f);

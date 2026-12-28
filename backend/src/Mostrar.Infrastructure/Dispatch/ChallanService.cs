@@ -35,6 +35,7 @@ internal sealed class ChallanService(
     IClock clock,
     ITextSearch search,
     IExcelExporter exporter,
+    Application.Files.IFileStore files,
     Files.DocumentCopies copies) : IChallanService
 {
     /// <summary>Orders whose packed job cards can go on a challan.</summary>
@@ -322,7 +323,7 @@ internal sealed class ChallanService(
         var challan = await Visible(me).AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That challan was not found.");
         var dto = await ToDtoAsync(me, challan, cancellationToken).ConfigureAwait(false);
-        var file = await ChallanDocuments.RenderAsync(db, challan, dto, clock.UtcNow, cancellationToken).ConfigureAwait(false);
+        var file = await ChallanDocuments.RenderAsync(db, files, challan, dto, clock.UtcNow, cancellationToken).ConfigureAwait(false);
         await copies.KeepAsync(file.Content, file.FileName, Files.DocumentCopies.Challans).ConfigureAwait(false);
         return file;
     }
@@ -418,12 +419,13 @@ internal sealed class ChallanService(
                 c.Size,
                 c.Finish,
                 c.Quantity,
+                c.SalesOrderLineId,
                 UnitId = db.SalesOrderLines.Where(l => l.Id == c.SalesOrderLineId).Select(l => l.UnitId).FirstOrDefault(),
             }).ToListAsync(cancellationToken).ConfigureAwait(false);
         var unitIds = rows.Select(r => r.UnitId).OfType<long>().Distinct().ToList();
         var units = await db.MasterItems.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(m => unitIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken).ConfigureAwait(false);
-        return rows.ToLookup(r => r.JobCardId, r => new ChallanComponentDto(r.Name, r.Size, r.Finish, r.Quantity, r.UnitId is { } unit ? units.GetValueOrDefault(unit) : null));
+        return rows.ToLookup(r => r.JobCardId, r => new ChallanComponentDto(r.Name, r.Size, r.Finish, r.Quantity, r.UnitId is { } unit ? units.GetValueOrDefault(unit) : null, r.SalesOrderLineId));
     }
 
     private async Task<ChallanDto> ToDtoAsync(EffectivePermissions me, DeliveryChallan c, CancellationToken cancellationToken)

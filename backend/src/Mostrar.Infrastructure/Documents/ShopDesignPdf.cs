@@ -13,7 +13,8 @@ namespace Mostrar.Infrastructure.Documents;
 
 /// <summary>Everything the shop design sheets show (built by <c>Design.ShopDesignSheets</c>).</summary>
 internal sealed record ShopDesignPrint(
-    ShopDesignDto Design, ShopDesignOptionsDto Options, string Company, byte[]? Logo, IReadOnlyList<byte[]> Snapshots, string Date, LengthUnit Unit = LengthUnit.Mm);
+    ShopDesignDto Design, ShopDesignOptionsDto Options, string Company, byte[]? Logo, IReadOnlyList<byte[]> Snapshots,
+    IReadOnlyDictionary<long, byte[]> PropPhotos, string Date, LengthUnit Unit = LengthUnit.Mm);
 
 /// <summary>
 /// The shop design sheets (task D.8, docs/06 §8): wall elevation and prop layout on A3 landscape, the customer's design
@@ -266,9 +267,13 @@ internal static partial class ShopDesignPdf
             });
             for (var i = 0; i < totals.Count; i++)
             {
-                var (prop, colours, count) = totals[i];
+                var (prop, colours, count, variantId) = totals[i];
                 Cell(t).Text((i + 1).ToString(CultureInfo.InvariantCulture)).FontColor(Pdf.Ink3);
-                Cell(t).Text(prop);
+                Cell(t).Row(row =>
+                {
+                    Pdf.Photo(row, variantId is { } v ? d.Print.PropPhotos.GetValueOrDefault(v) : null);
+                    row.RelativeItem().Text(prop);
+                });
                 Cell(t).Text(colours).FontColor(Pdf.Ink2);
                 Cell(t).AlignRight().Text(Pdf.Quantity(count));
             }
@@ -829,7 +834,7 @@ internal static partial class ShopDesignPdf
         }
 
         /// <summary>Pieces by prop and colours, most first (the screen's prop count; D.7 makes one quotation line per row).</summary>
-        public IReadOnlyList<(string Prop, string Colours, int Count)> PropTotals()
+        public IReadOnlyList<(string Prop, string Colours, int Count, long? VariantId)> PropTotals()
         {
             string Colour(long? id) => id is { } c ? Print.Options.Colours.FirstOrDefault(x => x.Id == c)?.Name ?? "?" : "theme";
             return [.. Walls.SelectMany(w => w.Units).Concat(Print.Design.FreeUnits).SelectMany(u => u.Placements)
@@ -840,20 +845,21 @@ internal static partial class ShopDesignPdf
                     var colours = g.Key.BodyColourId is null && g.Key.MetalColourId is null
                         ? "Theme colours"
                         : $"Body {Colour(g.Key.BodyColourId)} · metal {Colour(g.Key.MetalColourId)}";
-                    return (prop is null ? "Prop no longer in the library" : $"{prop.ProductName} · {prop.VariantLabel}", colours, g.Sum(p => p.Quantity));
+                    return (prop is null ? "Prop no longer in the library" : $"{prop.ProductName} · {prop.VariantLabel}", colours, g.Sum(p => p.Quantity), prop?.VariantId);
                 })
                 .OrderByDescending(r => r.Item3).ThenBy(r => r.Item1, StringComparer.OrdinalIgnoreCase)
                 .Concat(BaseTotals(Colour)) // task E.8b: bases after the props, the way the quotation counts them
                 .Concat(TrayTotals(Colour))]; // task E.9
         }
 
-        private IEnumerable<(string Prop, string Colours, int Count)> TrayTotals(Func<long?, string> colour) =>
+        private IEnumerable<(string Prop, string Colours, int Count, long? VariantId)> TrayTotals(Func<long?, string> colour) =>
             Walls.SelectMany(w => w.Units).Concat(Print.Design.FreeUnits).SelectMany(u => u.Trays ?? [])
                 .GroupBy(t => (t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.ColourId, t.PadColourId))
                 .Select(g => (
                     string.Create(CultureInfo.InvariantCulture, $"Tray · {g.Key.Rows} × {g.Key.Columns} {PadName(g.Key.PadType)}, {g.Key.WidthMm} × {g.Key.DepthMm} × {g.Key.HeightMm} mm"),
                     g.Key.ColourId is null && g.Key.PadColourId is null ? "Theme colours" : $"Tray {colour(g.Key.ColourId)} · pads {colour(g.Key.PadColourId)}",
-                    g.Sum(t => t.Count)));
+                    g.Sum(t => t.Count),
+                    (long?)null));
 
         private static string PadName(string pad) => pad switch
         {
@@ -862,13 +868,14 @@ internal static partial class ShopDesignPdf
             _ => "pendant pads",
         };
 
-        private IEnumerable<(string Prop, string Colours, int Count)> BaseTotals(Func<long?, string> colour) =>
+        private IEnumerable<(string Prop, string Colours, int Count, long? VariantId)> BaseTotals(Func<long?, string> colour) =>
             Walls.SelectMany(w => w.Units).Concat(Print.Design.FreeUnits).SelectMany(u => u.Bases ?? [])
                 .GroupBy(b => (b.Shape, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.ColourId))
                 .Select(g => (
                     string.Create(CultureInfo.InvariantCulture, $"Base · {(g.Key.Shape == "Rounded" ? "Rounded corners" : g.Key.Shape)} {g.Key.WidthMm} × {g.Key.DepthMm} × {g.Key.HeightMm} mm{(g.Key.Tiers > 1 ? $", {g.Key.Tiers} tiers" : "")}"),
                     g.Key.ColourId is null ? "Theme colour" : colour(g.Key.ColourId),
-                    g.Count()));
+                    g.Count(),
+                    (long?)null));
     }
 
     /// <summary>"C12–C28, W4, W5": runs of three or more consecutive codes with the same letters are joined.</summary>

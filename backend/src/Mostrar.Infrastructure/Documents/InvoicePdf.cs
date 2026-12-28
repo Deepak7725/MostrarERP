@@ -13,7 +13,7 @@ internal enum InvoiceMark
 }
 
 internal sealed record InvoicePrintLine(
-    string Title, string? Sub, string Hsn, string Quantity, string Rate, string Discount, string Taxable, string Gst, string GstRate, string Amount);
+    string Title, string? Sub, string Hsn, string Quantity, string Rate, string Discount, string Taxable, string Gst, string GstRate, string Amount, byte[]? Photo = null);
 
 /// <summary>One row of the HSN summary. <see cref="Rate"/> and <see cref="Tax"/> are IGST, or each of CGST and SGST.</summary>
 internal sealed record HsnRow(string Hsn, string Rate, string Taxable, string Tax);
@@ -247,13 +247,17 @@ internal static class InvoicePdf
             {
                 var line = m.Lines[i];
                 Cell(table).Text((i + 1).ToString(CultureInfo.InvariantCulture)).FontSize(8.5f).FontColor(Pdf.Ink3);
-                Cell(table).Column(item =>
+                Cell(table).Row(row =>
                 {
-                    item.Item().Text(line.Title).FontSize(8.5f);
-                    if (line.Sub is not null)
+                    Pdf.Photo(row, line.Photo, 10); // the name column is narrow here
+                    row.RelativeItem().Column(item =>
                     {
-                        item.Item().PaddingTop(0.5f, Unit.Millimetre).Text(line.Sub).FontSize(7.2f).FontColor(Pdf.Ink3);
-                    }
+                        item.Item().Text(line.Title).FontSize(8.5f);
+                        if (line.Sub is not null)
+                        {
+                            item.Item().PaddingTop(0.5f, Unit.Millimetre).Text(line.Sub).FontSize(7.2f).FontColor(Pdf.Ink3);
+                        }
+                    });
                 });
                 Cell(table).Text(line.Hsn).FontFamily(Pdf.Mono).FontSize(8.2f);
                 Cell(table).AlignRight().Text(line.Quantity).FontSize(8.5f);

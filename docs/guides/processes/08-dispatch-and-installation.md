@@ -26,7 +26,7 @@ Order Ready ─► Delivery challan (Ready) ─► Dispatch ─► Delivered (re
 
 The page lists under each job card **what is sent**: item, size, finish and quantity. **Count the goods against it before the vehicle leaves.**
 
-**Print** gives the A4 challan with the customer, delivery address, the same list with quantities, boxes and transport, and lines for the receiver's signature:
+**Print** gives the A4 challan with the customer, delivery address, the same list with quantities and a small photo of each item, boxes and transport, and lines for the receiver's signature:
 
 ![The delivery challan](../images/proc08-10-challan-pdf.jpg)
 

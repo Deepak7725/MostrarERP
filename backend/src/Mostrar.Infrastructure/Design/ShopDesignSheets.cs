@@ -57,7 +57,13 @@ internal sealed class ShopDesignSheets(IShopDesignService designs, AppDbContext 
             }
         }
 
-        var print = new ShopDesignPrint(design, options, company, logo, snapshots, Pdf.Date(IndiaTime.DateOf(clock.UtcNow)), unit);
+        // Only the design sheet lists the props one by one.
+        var placed = sheet == ShopDesignSheet.DesignSheet
+            ? design.Walls.SelectMany(w => w.Units).Concat(design.FreeUnits).SelectMany(u => u.Placements).Select(p => p.PropId).ToHashSet()
+            : [];
+        var photos = await ItemPhotos.ForVariantsAsync(db, files, options.Props.Where(p => placed.Contains(p.Id)).Select(p => (long?)p.VariantId), cancellationToken).ConfigureAwait(false);
+
+        var print = new ShopDesignPrint(design, options, company, logo, snapshots, photos, Pdf.Date(IndiaTime.DateOf(clock.UtcNow)), unit);
         var name = sheet switch
         {
             ShopDesignSheet.WallElevation => "wall-elevation",

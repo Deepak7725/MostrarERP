@@ -31,6 +31,7 @@ internal sealed class CreditNoteService(
     IClock clock,
     ITextSearch search,
     IExcelExporter exporter,
+    Application.Files.IFileStore files,
     Files.DocumentCopies copies) : ICreditNoteService
 {
     private static readonly Dictionary<string, Expression<Func<CreditNote, object?>>> Sortable = new(StringComparer.OrdinalIgnoreCase)
@@ -311,7 +312,7 @@ internal sealed class CreditNoteService(
         var dto = await ToDtoAsync(me, note, cancellationToken).ConfigureAwait(false);
         var invoiceDate = await db.Invoices.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).Where(i => i.Id == note.InvoiceId).Select(i => i.InvoiceDate)
             .FirstAsync(cancellationToken).ConfigureAwait(false);
-        var file = await InvoiceDocuments.RenderCreditNoteAsync(db, note, dto, invoiceDate, cancellationToken).ConfigureAwait(false);
+        var file = await InvoiceDocuments.RenderCreditNoteAsync(db, files, note, dto, invoiceDate, cancellationToken).ConfigureAwait(false);
         await copies.KeepAsync(file.Content, file.FileName, Files.DocumentCopies.CreditNotes).ConfigureAwait(false);
         return file;
     }
