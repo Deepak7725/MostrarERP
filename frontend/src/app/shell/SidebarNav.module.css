@@ -33,20 +33,9 @@
   height: 20px;
 }
 
-.brandText {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  white-space: nowrap;
-  overflow: hidden;
-  transition: opacity var(--motion-base) var(--ease);
-}
-
-.brandName {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  color: var(--nav-ink-strong);
-  line-height: 1;
+.logo {
+  width: auto;
+  height: 32px;
 }
 
 .brandTag {
@@ -164,7 +153,6 @@
   padding: 0;
 }
 
-.rail .brandText,
 .rail .label {
   position: absolute;
   width: 1px;

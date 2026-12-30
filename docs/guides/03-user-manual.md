@@ -133,7 +133,7 @@ If someone else saved the company while you were editing, your save is refused, 
 
 ![Logo and bank accounts](images/settings-2-logo-bank.jpg)
 
-- **Logo** and **Signature for prints:** click **Upload** (or **Replace**) and choose a PNG or JPG picture of up to 1 MB. A PNG keeps a see-through background. **Remove** takes it away.
+- **Logo** and **Signature for prints:** click **Upload** (or **Replace**) and choose a PNG or JPG picture of up to 1 MB. A PNG keeps a see-through background. **Remove** takes it away. A new logo shows on every PDF made from then on.
 - **Bank accounts:** click **Add account** and enter the bank, branch, account number (9–18 digits), IFSC (like HDFC0001234) and, if you have one, the UPI ID.
   - You can add several accounts. The one marked **Printed on documents** appears on invoices and quotations; click **Print this one** on another account to switch.
   - The first account you add is the printed one. If you remove it, the next account takes over.

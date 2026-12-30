@@ -98,7 +98,7 @@ All tokens are CSS custom properties on `:root`. Dark values sit on `:root[data-
 
 | Part | Spec |
 |---|---|
-| **Sidebar** | Fixed left, width `--sidebar-width` 268px; collapses to a **rail** of `--sidebar-rail` 68px (icons only, labels fade out). Background `--nav`. Brand at top: gold-ringed mark + "Mostrar" in display font + small uppercase mono tag (for example "ERP"). |
+| **Sidebar** | Fixed left, width `--sidebar-width` 268px; collapses to a **rail** of `--sidebar-rail` 68px (icons only, labels fade out). Background `--nav`. Brand at top: the joined logo, the M mark followed by "OSTRAR" (`assets/brand/logo-cream.svg`, the website's lettering; owner, 30 Dec 2026) + small uppercase mono tag "ERP". The rail shows the gold-ringed M alone. |
 | **Nav** | Groups with mono uppercase labels (for example SALES, OPERATIONS, FINANCE, ADMIN). Items are 36px high with a Lucide icon + label. The **active item** gets a `--nav-raised` pill that slides between items, a **3px gold bar** on its left, and gold text. Only items the user has permission for are shown. |
 | **Top bar** | Sticky, 60px, `--surface` with a bottom line. **Left:** sidebar collapse button (panel icon), then breadcrumbs (`Dashboard › Sales › Quotations`, current page in `--ink` 500, earlier crumbs in `--ink-2`). **Right:** global search, the user's branch (a label, no switching: owner 29 Nov 2026), notifications bell, a **connection status** ("● Connected" with a green dot; amber when reconnecting), theme button (monitor icon = follow system / sun / moon), and a round initials avatar that opens the user menu (name, role, branch, sign out). |
 | **Main** | Max width 1400px, centred; padding `--space-6` / `--space-5`, and `--space-7` at the bottom; a gentle enter animation on page change. |
@@ -248,7 +248,7 @@ A full-screen workspace instead of a normal page, built for tablets in landscape
 Quotations, invoices, job cards, challans and purchase orders use the same identity:
 - Marcellus for the document title and company name; IBM Plex Sans for body text; IBM Plex Mono for document numbers and HSN codes.
 - Navy ink, gold hairlines, ivory-free (white paper).
-- The Mostrar logo (the Instagram "M" mark, `logo_ig.png` from the website) top left.
+- The Mostrar logo top left: the M mark followed by "OSTRAR" (owner, 30 Dec 2026). It is the picture uploaded in Settings → Company; the file is `docs/samples/mostrar-logo-full.png`.
 - Tables use the same header style (uppercase, small, mono).
 
 Exact layouts follow Mostrar's samples (build tasks 1.9, 2.3, 4.1).

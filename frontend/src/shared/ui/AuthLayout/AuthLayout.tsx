@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import markCream from '../../../assets/brand/mark-cream.png'
+import logoCream from '../../../assets/brand/logo-cream.svg'
 import { setPageTitle } from '../../lib/pageTitle'
 import styles from './AuthLayout.module.css'
 
@@ -28,10 +28,7 @@ export function AuthLayout({ aside, eyebrow, title, description, width = 'narrow
     <div className={styles.page}>
       <aside className={styles.aside}>
         <div className={styles.brand}>
-          <span className={styles.ring}>
-            <img src={markCream} alt="" />
-          </span>
-          <span className={styles.brandName}>Mostrar</span>
+          <img src={logoCream} alt="Mostrar" className={styles.logo} />
           <span className={styles.brandTag}>ERP</span>
         </div>
 

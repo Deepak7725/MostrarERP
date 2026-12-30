@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { cx } from '../../shared/lib/cx'
+import logoCream from '../../assets/brand/logo-cream.svg'
 import markCream from '../../assets/brand/mark-cream.png'
 import { canOpen, isUnder, NAV } from '../nav'
 import { usePermissions } from '../../features/auth/permissions'
@@ -26,13 +27,16 @@ export function SidebarNav({ rail = false, onNavigate }: { rail?: boolean; onNav
   return (
     <div className={cx(styles.sidebar, rail && styles.rail)}>
       <div className={styles.brand}>
-        <span className={styles.ring}>
-          <img src={markCream} alt="" className={styles.mark} />
-        </span>
-        <span className={styles.brandText}>
-          <span className={styles.brandName}>Mostrar</span>
-          <span className={styles.brandTag}>ERP</span>
-        </span>
+        {rail ? (
+          <span className={styles.ring}>
+            <img src={markCream} alt="Mostrar ERP" className={styles.mark} />
+          </span>
+        ) : (
+          <>
+            <img src={logoCream} alt="Mostrar" className={styles.logo} />
+            <span className={styles.brandTag}>ERP</span>
+          </>
+        )}
       </div>
 
       <nav className={styles.nav} aria-label="Main">

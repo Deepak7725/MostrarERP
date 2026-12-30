@@ -31,7 +31,7 @@ Open **Settings** from the bottom of the menu (Admin → Settings). The left sid
 4. Type the **GSTIN** and **PAN**. A GSTIN with a wrong check digit is refused, so a typing mistake cannot reach an invoice. **Invoices cannot be raised until the company GSTIN is filled in.**
 5. Type the **phone** (the customer's 3D page uses it for its **Call us** and **WhatsApp** buttons), **email**, **website** and the **address** (line 1, line 2, city, PIN code).
 6. Click **Save company**. A short message "Company saved" appears at the bottom right for 3 seconds.
-7. Under **Logo**, click **Choose file**, pick a PNG or JPG of up to 1 MB, then **Upload**. A wide logo on a white background prints best.
+7. Under **Logo**, click **Choose file**, pick a PNG or JPG of up to 1 MB, then **Upload**. A wide logo on a white background prints best. For Mostrar, use `docs/samples/mostrar-logo-full.png` (the M followed by OSTRAR). The new logo shows on every PDF made from then on; PDFs already sent keep the old one.
 8. Under **Signature**, do the same with a picture of the authorised signature. It prints above "Authorised signatory" when Settings → Templates says so.
 
 ## 2. Bank account

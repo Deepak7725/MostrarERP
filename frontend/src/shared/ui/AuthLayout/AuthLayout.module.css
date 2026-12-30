@@ -24,25 +24,9 @@
   gap: var(--space-3);
 }
 
-.ring {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: 1.5px solid var(--nav-highlight);
-  border-radius: var(--radius-full);
-}
-
-.ring img {
-  height: 22px;
+.logo {
   width: auto;
-}
-
-.brandName {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  color: var(--nav-ink-strong);
+  height: 40px;
 }
 
 .brandTag {
