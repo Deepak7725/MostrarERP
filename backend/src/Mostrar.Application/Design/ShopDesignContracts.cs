@@ -21,10 +21,12 @@ public sealed record ShopDesignListItemDto(
     string? AssignedTo,
     int WallCount,
     DateTime UpdatedAtUtc,
-    string Status);
+    string Status,
+    bool IsCounter = false,
+    bool IsShared = false);
 
-/// <summary><see cref="Status"/>: a status key, "current" (default: all but Superseded) or "all".</summary>
-public sealed record ShopDesignListFilter(string? Status, long? AssignedToId, long? CustomerId, long? LeadId);
+/// <summary><see cref="Status"/>: a status key, "current" (default: all but Superseded) or "all". <see cref="Kind"/> (task K.2): "counters", "shops" or "all" (default); "shared" (task K.4) = the ready-made counters without a customer, which the others leave out.</summary>
+public sealed record ShopDesignListFilter(string? Status, long? AssignedToId, long? CustomerId, long? LeadId, string? Kind = null);
 
 public static class ShopDesignExport
 {
@@ -32,6 +34,7 @@ public static class ShopDesignExport
     [
         new("number", "Design no.", d => d.Number),
         new("revision", "Revision", d => d.Revision),
+        new("isCounter", "Type", d => d.IsCounter ? "Counter" : "Shop"),
         new("floorName", "Floor", d => d.FloorName),
         new("partyName", "Customer / lead", d => d.PartyName),
         new("assignedTo", "Salesperson", d => d.AssignedTo),
@@ -52,7 +55,24 @@ public sealed record ShopUnitDto(
     IReadOnlyList<ShopPlacementDto> Placements, string TopShape, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
     string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
     int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false,
-    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1, IReadOnlyList<ShopBaseDto>? Bases = null, IReadOnlyList<ShopTrayDto>? Trays = null);
+    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1, IReadOnlyList<ShopBaseDto>? Bases = null, IReadOnlyList<ShopTrayDto>? Trays = null,
+    IReadOnlyList<ShelfLookDto>? ShelfLooks = null, IReadOnlyList<NicheMergeDto>? NicheMerges = null);
+
+/// <summary>
+/// Task K.5: <see cref="Rows"/> × <see cref="Columns"/> niche openings joined into one box, from the bottom-left one (row 0 = lowest,
+/// column 0 = left). A unit's list null = its levels are its rows (in a save: keep what is saved); any list = its levels are its
+/// boxes, numbered row × openings across + column.
+/// </summary>
+public sealed record NicheMergeDto(int Row, int Column, int Rows, int Columns);
+
+/// <summary>
+/// Task K.2: one level's own look (read and saved alike): the deck (<see cref="Shelf"/> 0) or a shelf (1…, from the bottom); no row = as the whole unit.
+/// <see cref="BackPanel"/>: None, Arch, ThreeArches, Fluted. A null = the unit's. A row with nothing of its own is not kept.
+/// </summary>
+public sealed record ShelfLookDto(int Shelf, string BackPanel = "None", long? BackColourId = null, long? BackdropId = null, bool? Lit = null, int? DepthMm = null)
+{
+    public bool IsPlain() => this with { Shelf = 0 } == new ShelfLookDto(0);
+}
 
 /// <summary>
 /// Task E.8a: a base on the deck or (task F.36) a shelf (<see cref="OnBase"/> 0, <see cref="Shelf"/> 0 = the deck) or a sub-base on base number <see cref="OnBase"/> of the same unit.
@@ -60,12 +80,14 @@ public sealed record ShopUnitDto(
 /// </summary>
 public sealed record ShopBaseDto(
     long Id, int OnBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, long? ColourId, long? PrintBackdropId, string PrintOn,
-    long? BaseTypeId = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] decimal Rate = 0m, int? FromLeftMm = null, int Shelf = 0);
+    long? BaseTypeId = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] decimal Rate = 0m, int? FromLeftMm = null, int Shelf = 0,
+    int? FromFrontMm = null, int TurnDegrees = 0, int RaiseMm = 0);
 
 /// <summary><see cref="Id"/> null = a new base. Saved in the order sent; a sub-base comes after its base.</summary>
 public sealed record SaveShopBaseRequest(
     long? Id, int OnBase, string Shape, int WidthMm, int DepthMm, int HeightMm, int Tiers = 1, int StepMm = ShopBase.DefaultStepMm,
-    long? ColourId = null, long? PrintBackdropId = null, string PrintOn = "None", long? BaseTypeId = null, decimal Rate = 0m, int? FromLeftMm = null, int Shelf = 0);
+    long? ColourId = null, long? PrintBackdropId = null, string PrintOn = "None", long? BaseTypeId = null, decimal Rate = 0m, int? FromLeftMm = null, int Shelf = 0,
+    int? FromFrontMm = null, int TurnDegrees = 0, int RaiseMm = 0);
 
 /// <summary>
 /// Task E.9: <see cref="Count"/> identical trays on the deck (<see cref="Shelf"/> 0), a shelf or (21 Dec 2026) the top of base <see cref="OnBase"/>, each <see cref="Rows"/> ×
@@ -73,15 +95,20 @@ public sealed record SaveShopBaseRequest(
 /// </summary>
 public sealed record ShopTrayDto(
     long Id, int Shelf, int Count, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns,
-    long? ColourId, long? PadColourId, long? TrayTypeId, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] decimal Rate, bool Standing = false, int? FromLeftMm = null, int OnBase = 0, int? FromFrontMm = null);
+    long? ColourId, long? PadColourId, long? TrayTypeId, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] decimal Rate, bool Standing = false, int? FromLeftMm = null, int OnBase = 0, int? FromFrontMm = null,
+    IReadOnlyList<PiecePositionDto>? Positions = null);
 
 /// <summary><see cref="Id"/> null = a new group of trays.</summary>
 public sealed record SaveShopTrayRequest(
     long? Id, int Shelf, int Count, string PadType, int WidthMm, int DepthMm, int HeightMm, int Rows, int Columns,
-    long? ColourId = null, long? PadColourId = null, long? TrayTypeId = null, decimal Rate = 0m, bool Standing = false, int? FromLeftMm = null, int OnBase = 0, int? FromFrontMm = null);
+    long? ColourId = null, long? PadColourId = null, long? TrayTypeId = null, decimal Rate = 0m, bool Standing = false, int? FromLeftMm = null, int OnBase = 0, int? FromFrontMm = null,
+    IReadOnlyList<PiecePositionDto>? Positions = null);
 
-/// <summary>A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front.</summary>
-public sealed record PiecePositionDto(int X, int Z);
+/// <summary>
+/// A piece's centre in mm in the unit's own frame: x across the width from the unit's centre, z to the front. Task K.3: turned
+/// <see cref="Turn"/> degrees (0–359, clockwise from above), on a step <see cref="RaiseMm"/> high.
+/// </summary>
+public sealed record PiecePositionDto(int X, int Z, int Turn = 0, int RaiseMm = 0);
 
 /// <summary>
 /// Props of one kind on one level of a unit (task D.5): <see cref="Shelf"/> 0 = the deck, 1… = a shelf; <see cref="Board"/> 1… = a board.
@@ -141,7 +168,11 @@ public sealed record ShopDesignDto(
     int FloorBorderMm = 0,
     int FloorInlayMm = 0,
     long? FloorAccentColourId = null,
-    PlanPictureDto? PlanPicture = null);
+    PlanPictureDto? PlanPicture = null,
+    bool IsCounter = false,
+    bool IsShared = false,
+    bool CanChangeParty = false,
+    bool CounterLook = false);
 
 /// <summary>
 /// Task E.10: the plan picture's scale (mm per picture pixel, 0 = not set), where its top-left corner sits on the plan (mm),
@@ -165,14 +196,15 @@ public sealed record SaveShopUnitRequest(
     IReadOnlyList<SaveShopPlacementRequest>? Placements = null, string? TopShape = null, int? FromFloorMm = null, bool MirrorBack = false, bool LitShelves = false, int DrawerCount = 0,
     string DeckStyle = "Flat", int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
     int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, string CornerSide = "Left", bool TopSpotlight = false,
-    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1, IReadOnlyList<SaveShopBaseRequest>? Bases = null, IReadOnlyList<SaveShopTrayRequest>? Trays = null);
+    int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1, IReadOnlyList<SaveShopBaseRequest>? Bases = null, IReadOnlyList<SaveShopTrayRequest>? Trays = null,
+    IReadOnlyList<ShelfLookDto>? ShelfLooks = null, IReadOnlyList<NicheMergeDto>? NicheMerges = null);
 
 /// <summary><see cref="Id"/> null = a new wall. Walls are saved in the order sent. Removing a wall removes its units.</summary>
 public sealed record SaveShopWallRequest(
     long? Id, string Name, int LengthMm, int HeightMm, int CornerDegrees, IReadOnlyList<SaveShopOpeningRequest> Openings, IReadOnlyList<SaveShopUnitRequest>? Units = null,
     long? ColourId = null, string PanelStyle = "None", int PanelFromLeftMm = 0, int PanelWidthMm = 0, int PanelSizeMm = 0);
 
-/// <summary>Create: <see cref="CustomerId"/> or <see cref="LeadId"/>. Update: those two are ignored; <see cref="Version"/> is needed.</summary>
+/// <summary>Create: <see cref="CustomerId"/> or <see cref="LeadId"/>. Neither = a counter for the shared list (<see cref="IsShared"/>, task K.4). Update: a Draft moves to another customer or lead when one of the two is new, null keeps it; <see cref="Version"/> is needed; <see cref="IsCounter"/> cannot turn a shop into a counter.</summary>
 public sealed record SaveShopDesignRequest(
     long? CustomerId,
     long? LeadId,
@@ -193,7 +225,24 @@ public sealed record SaveShopDesignRequest(
     int FloorInlayMm = 0,
     long? FloorAccentColourId = null,
     PlanPictureDto? PlanPicture = null,
-    Guid? ClientKey = null);
+    Guid? ClientKey = null,
+    bool IsCounter = false,
+    bool IsShared = false);
+
+/// <summary>Task K.4: a counter copied as a new Draft for one of a customer, a lead or the shared list.</summary>
+public sealed record CopyCounterRequest(long? CustomerId, long? LeadId, long? ShowroomId, string FloorName, bool IsShared = false, Guid? ClientKey = null);
+
+/// <summary>Task K.6: <see cref="Count"/> copies of the counter design <see cref="DesignId"/>.</summary>
+public sealed record JoinPieceRequest(long DesignId, int Count = 1);
+
+/// <summary>Task K.6: a new shop needs a customer or a lead and a floor; joining into a Draft shop needs <see cref="Version"/> only.</summary>
+public sealed record JoinCountersRequest(
+    IReadOnlyList<JoinPieceRequest> Pieces, long? CustomerId = null, long? LeadId = null, long? ShowroomId = null, string? FloorName = null, Guid? ClientKey = null, int? Version = null)
+{
+    public const int MaxRows = 50;
+    public const int MaxCount = 50;
+    public const int MaxPieces = 100;
+}
 
 public sealed record ShopDesignActionRequest(int? Version);
 
@@ -225,6 +274,12 @@ public interface IShopDesignService
     Task<ShopDesignDto> CreateAsync(SaveShopDesignRequest request, CancellationToken cancellationToken);
 
     Task<ShopDesignDto> UpdateAsync(long id, SaveShopDesignRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Task K.4: this counter as a new Draft for a customer, a lead or the shared list; the original stays as it is.</summary>
+    Task<ShopDesignDto> CopyCounterAsync(long id, CopyCounterRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Task K.6: copies of counters side by side in a new shop (<paramref name="shopId"/> null) or in a Draft one.</summary>
+    Task<ShopDesignDto> JoinAsync(long? shopId, JoinCountersRequest request, CancellationToken cancellationToken);
 
     /// <summary>Copies this Draft or Shown revision into the next letter and returns it; this one becomes Superseded.</summary>
     Task<ShopDesignDto> NewRevisionAsync(long id, ShopDesignActionRequest request, CancellationToken cancellationToken);
@@ -302,6 +357,33 @@ public sealed class SaveShopDesignRequestValidator : AbstractValidator<SaveShopD
 
     private static (int Left, int Width, int Floor, int Top) Box(SaveShopOpeningRequest o, SaveShopWallRequest wall) =>
         (o.FromLeftMm, o.WidthMm, o.FromFloorMm, o.HeightMm is { } h ? o.FromFloorMm + h : wall.HeightMm);
+}
+
+public sealed class CopyCounterRequestValidator : AbstractValidator<CopyCounterRequest>
+{
+    public CopyCounterRequestValidator()
+    {
+        RuleFor(x => x.FloorName).NotEmpty().WithMessage("Enter a name for the copy.")
+            .MaximumLength(ShopDesign.FloorNameMaxLength).WithMessage($"Keep it under {ShopDesign.FloorNameMaxLength} characters.");
+        RuleFor(x => x.IsShared).Must((x, _) => x.CustomerId is null && x.LeadId is null).When(x => x.IsShared)
+            .WithMessage("A counter in the shared list has no customer.");
+    }
+}
+
+public sealed class JoinCountersRequestValidator : AbstractValidator<JoinCountersRequest>
+{
+    public JoinCountersRequestValidator()
+    {
+        RuleFor(x => x.FloorName).MaximumLength(ShopDesign.FloorNameMaxLength).WithMessage($"Keep it under {ShopDesign.FloorNameMaxLength} characters.");
+        RuleFor(x => x.Pieces).Cascade(CascadeMode.Stop).NotEmpty().WithMessage("Choose the counters to join.")
+            .Must(p => p.Count <= JoinCountersRequest.MaxRows).WithMessage($"Choose at most {JoinCountersRequest.MaxRows} counters at once.")
+            .Must(p => p.Sum(x => (long)x.Count) <= JoinCountersRequest.MaxPieces).WithMessage($"Join at most {JoinCountersRequest.MaxPieces} pieces at once.");
+        RuleForEach(x => x.Pieces).ChildRules(p =>
+        {
+            p.RuleFor(x => x.DesignId).GreaterThan(0).WithMessage("Choose a counter.");
+            p.RuleFor(x => x.Count).InclusiveBetween(1, JoinCountersRequest.MaxCount).WithMessage($"Enter 1 to {JoinCountersRequest.MaxCount}.");
+        });
+    }
 }
 
 public sealed class ShopDesignActionRequestValidator : AbstractValidator<ShopDesignActionRequest>
@@ -392,11 +474,12 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
         RuleForEach(x => x.Placements).ChildRules(p =>
         {
             p.RuleFor(x => x.PropId).GreaterThan(0).WithMessage("Choose the prop.");
-            p.RuleFor(x => x.Shelf).InclusiveBetween(0, UnitType.MaxShelves).WithMessage("Choose the deck, a shelf or a board.");
+            p.RuleFor(x => x.Shelf).InclusiveBetween(0, ShopUnit.MaxLevel).WithMessage("Choose the deck, a shelf or a board.");
             p.RuleFor(x => x.Board).InclusiveBetween(0, ShopUnit.MaxBoards).WithMessage("Choose the deck, a shelf or a board.");
             p.RuleFor(x => x.Shelf).Equal(0).When(x => x.Board > 0).WithMessage("Choose a shelf or a board, not both.");
             p.RuleFor(x => x.Quantity).InclusiveBetween(1, ShopPlacement.MaxQuantity).WithMessage($"Enter 1 to {ShopPlacement.MaxQuantity} props.");
             p.RuleFor(x => x.Positions).Must((x, pos) => pos is null || pos.Count == x.Quantity).WithMessage("Give one position for every prop.");
+            p.RuleForEach(x => x.Positions).ChildRules(Arranged); // task K.3
             var spacing = $"Enter 0 to {ShopPlacement.MaxSpacingMm:N0} mm, or leave it blank."; // task E.7
             p.RuleFor(x => x.MarginLeftMm).InclusiveBetween(0, ShopPlacement.MaxSpacingMm).WithMessage(spacing);
             p.RuleFor(x => x.MarginRightMm).InclusiveBetween(0, ShopPlacement.MaxSpacingMm).WithMessage(spacing);
@@ -418,15 +501,18 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
             b.RuleFor(x => x.StepMm).InclusiveBetween(ShopBase.MinStepMm, ShopBase.MaxStepMm).WithMessage($"Enter {ShopBase.MinStepMm} to {ShopBase.MaxStepMm} mm.");
             b.RuleFor(x => x.PrintBackdropId).NotNull().When(x => x.PrintOn != nameof(BasePrint.None)).WithMessage("Choose the printed design.");
             b.RuleFor(x => x.FromLeftMm).InclusiveBetween(0, 100_000).WithMessage("Enter the mm from the left end, or leave it blank."); // task E.8c
-            b.RuleFor(x => x.Shelf).InclusiveBetween(0, UnitType.MaxShelves).WithMessage("Choose the deck or a shelf."); // task F.36
+            b.RuleFor(x => x.Shelf).InclusiveBetween(0, ShopUnit.MaxLevel).WithMessage("Choose the deck or a shelf."); // task F.36
             b.RuleFor(x => x.Shelf).Equal(0).When(x => x.OnBase > 0).WithMessage("A sub-base goes where its base goes: choose a shelf for the base.");
+            b.RuleFor(x => x.FromFrontMm).InclusiveBetween(0, 100_000).WithMessage("Enter the mm from the front edge, or leave it blank."); // task K.3
+            b.RuleFor(x => x.TurnDegrees).InclusiveBetween(0, 359).WithMessage(TurnMessage);
+            b.RuleFor(x => x.RaiseMm).InclusiveBetween(0, PiecePlace.MaxRaiseMm).WithMessage(RaiseMessage);
             b.RuleFor(x => x.Rate).InclusiveBetween(0m, ExtraCharge.MaxAmount).Must(a => decimal.Round(a, 2) == a).WithMessage("Enter a price from 0 with at most two decimals."); // task E.8b
         });
         RuleFor(x => x.Trays).Must(t => t is null || t.Count <= ShopTray.MaxPerUnit)
             .WithMessage($"A unit holds at most {ShopTray.MaxPerUnit} groups of trays.");
         RuleForEach(x => x.Trays).ChildRules(t => // task E.9
         {
-            t.RuleFor(x => x.Shelf).InclusiveBetween(0, UnitType.MaxShelves).WithMessage("Choose the deck or a shelf.");
+            t.RuleFor(x => x.Shelf).InclusiveBetween(0, ShopUnit.MaxLevel).WithMessage("Choose the deck or a shelf.");
             t.RuleFor(x => x.Count).InclusiveBetween(1, ShopTray.MaxCount).WithMessage($"Enter 1 to {ShopTray.MaxCount} trays.");
             TrayRules.Apply(t, x => x.PadType, x => x.WidthMm, x => x.DepthMm, x => x.HeightMm, x => x.Rows, x => x.Columns);
             t.RuleFor(x => x.Rate).InclusiveBetween(0m, ExtraCharge.MaxAmount).Must(a => decimal.Round(a, 2) == a).WithMessage("Enter a price from 0 with at most two decimals.");
@@ -434,7 +520,29 @@ public sealed class SaveShopUnitRequestValidator : AbstractValidator<SaveShopUni
             t.RuleFor(x => x.OnBase).Equal(0).When(x => x.Shelf > 0).WithMessage("Choose a shelf or a base, not both.");
             t.RuleFor(x => x.Standing).Must((x, standing) => !standing || x.OnBase == 0).WithMessage(ShopTray.FlatOnBase);
             t.RuleFor(x => x.FromLeftMm).InclusiveBetween(0, 100_000).WithMessage("Enter the mm from the left end, or leave it blank.");
+            t.RuleFor(x => x.Positions).Must((x, pos) => pos is null || pos.Count == x.Count).WithMessage("Give one position for every tray."); // task K.3
+            t.RuleFor(x => x.Positions).Null().When(x => x.Standing).WithMessage(ShopTray.StandingAgainstBack);
+            t.RuleForEach(x => x.Positions).ChildRules(Arranged);
         });
+        RuleFor(x => x.ShelfLooks).Must(l => l is null || l.DistinctBy(x => x.Shelf).Count() == l.Count).WithMessage("Each shelf has one look."); // task K.2
+        RuleForEach(x => x.ShelfLooks).ChildRules(l =>
+        {
+            l.RuleFor(x => x.Shelf).InclusiveBetween(0, ShopUnit.MaxLevel).WithMessage("Choose the deck or a shelf.");
+            l.RuleFor(x => x.BackPanel).NotNull().IsEnumName(typeof(BackPanel)).WithMessage("Choose the standing backdrop.");
+            l.RuleFor(x => x.DepthMm).Null().When(x => x.Shelf == 0).WithMessage("Only a shelf has a depth of its own.");
+        });
+    }
+
+    private const string TurnMessage = "Turn it 0 to 359 degrees.";
+
+    private static readonly string RaiseMessage = $"Raise it 0 to {PiecePlace.MaxRaiseMm:N0} mm.";
+
+    private static void Arranged(InlineValidator<PiecePositionDto> piece)
+    {
+        piece.RuleFor(x => x.X).InclusiveBetween(-100_000, 100_000).WithMessage("Enter the position in mm.");
+        piece.RuleFor(x => x.Z).InclusiveBetween(-100_000, 100_000).WithMessage("Enter the position in mm.");
+        piece.RuleFor(x => x.Turn).InclusiveBetween(0, 359).WithMessage(TurnMessage);
+        piece.RuleFor(x => x.RaiseMm).InclusiveBetween(0, PiecePlace.MaxRaiseMm).WithMessage(RaiseMessage);
     }
 
     private static bool IsShelfList(IReadOnlyList<int> shelves, int space) =>

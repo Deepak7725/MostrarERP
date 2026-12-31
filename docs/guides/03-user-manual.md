@@ -160,6 +160,7 @@ Everyone who signs in has a user here. By default only the Owner sees this secti
 - The list shows each person's name with email and mobile, role and branch, last sign-in and status. Search by name, email or mobile, or pick a **role** or **branch** to narrow the list. Switched-off users are hidden until you tick **Show switched-off users**.
 - Click a column heading (Name, Last sign-in, Status) to sort; **Columns** hides columns you don't need; **Export** saves the list to Excel. See chapter 7, *Lists*.
 - A yellow **Locked** badge means the person typed a wrong password 5 times. **Reset password** lifts the lock at once.
+- Beside **Add user** you see how many users you have used, for example **4 of 5 users**. Only **active** users count; switched-off ones and our support team do not. When all are used, adding one more, or switching one on, is refused: *You have used all 5 users.* Switch off someone who has left, or contact the Mostrar ERP support team for more. If you have more active users than the limit, the message says how many to switch off before you can add one. Everyone you already have keeps working, and you can still edit them. No number shown means no limit.
 
 **Add a user:** click **Add user**.
 
@@ -347,7 +348,7 @@ What printed documents show, and ready-made texts for customer messages. By defa
 
 - **Logo position** (Left, Centre or Right), **Show signature** and **Show bank details** (the bank account marked for printing in Settings → Company).
 - **Terms and conditions** (one per line) and a short **Footer**.
-- A new install starts with the bank details on quotations and invoices, a signature on everything except the job card, and these quotation terms: production time after design approval, packing included and transport at actuals, colours may vary from screen renders, and validity until the date shown.
+- A new install starts with the bank details on quotations and invoices, a signature on everything except the job card, and two quotation terms: colours may vary from screen renders, and validity until the date shown. Installs made before 31 Dec 2026 also start with a production time line and a packing and transport line: delete them here if you do not want them. Quotations already made keep their own terms.
 - A change shows on the next PDF you make. Quotations and purchase orders already made keep the terms saved on them.
 
 **Message texts**
@@ -668,7 +669,7 @@ The very first time the app is opened, it shows the setup wizard instead. See th
 
 ## 11. System (our support team only)
 
-Only our team's Super Admin login sees **System**; Mostrar's staff never do, the Owner included (the Owner has their own copy of the audit log in **Settings → Audit log**, chapter 3). It has four parts, in a side list like Settings (chips on a phone).
+Only our team's Super Admin login sees **System**; Mostrar's staff never do, the Owner included (the Owner has their own copy of the audit log in **Settings → Audit log**, chapter 3). It has five parts, in a side list like Settings (chips on a phone).
 
 ### Audit log
 Every add, edit and delete, with who did it, when, and the old and new values. Kept forever.
@@ -700,6 +701,11 @@ Switch Mostrar's **optional** modules on or off: Site designer, Inventory & purc
 ![Switch off?](images/system-5-switch-off.jpg)
 
 Nothing is deleted, and the change is written to the audit log (module *Feature switches*).
+
+### User limit
+The most users a company can have **active** at once: **5** from the start. Type a new number (1 to 1000), or leave the box empty for **no limit**, and click **Save**. It works from the next user added. Switched-off users and our own team do not count. A number below the users already active signs nobody out, but none can be added or switched on until enough are switched off. Only our team sees and changes the number; the Owner sees *4 of 5 users* in Settings → Users. The change is written to the audit log (*Company profile*).
+
+![User limit](images/system-9-user-limit.jpg)
 
 ### Info
 What is installed: the version of the screens and of the API, whether every uploaded file is right, environment, .NET runtime, operating system, database type, version and name, the last database update (and any not yet applied), server time in India time and UTC, how long the server has been running, and how many companies and active users there are. **Refresh** reads it again.
@@ -1235,9 +1241,55 @@ The trays a salesperson adds in **one tap** on the Props tab (see *Trays and pad
 
 ## 18. Site designs: measuring the shop
 
-The first steps of the Site designer: in the customer's shop, type each wall (in mm, cm or inches, as you like) and the app draws the **floor plan to scale** while you type; then fill the walls with **units** (showcases, niches), place the **counters**, pick the **look** and show the shop **in 3D**. Props and the quotation are added in the next tasks. **Sales → Site designs.** Salespeople see and change only their own designs; the Owner sees everyone's.
+The first steps of the Site designer: in the customer's shop, type each wall (in mm, cm or inches, as you like) and the app draws the **floor plan to scale** while you type; then fill the walls with **units** (showcases, niches), place the **counters**, pick the **look** and show the shop **in 3D**. Props and the quotation are added in the next tasks. **Sales → Site designs.** Salespeople see and change only their own designs, and the ready-made counters; the Owner sees everyone's.
 
 ![Site designs](images/site-designs-1-list.jpg)
+
+**Only one counter, not a whole shop?** Tap **Design a counter**: pick a wall counter, front counter, niche counter, niche or Dikko board, set its size with sliders, and fill each shelf on its own, as on our website. Step by step: [Process 12: Design one counter](processes/12-design-one-counter.md). The filter on the list shows only counters or only shops.
+
+- **Niche:** opens as an arch. **Shape and size** offers seven shapes and the **Height above the floor**.
+- **Niche counter:** set the **Columns** and **Rows** (up to 6 each). Tap two or more boxes and **Merge these boxes** for one big box; **Split this box** makes it small again. In a shop the boxes of a filled one cannot be changed: change them in the counter itself, then put it in the shop again. Niches made before 31 Dec 2026 stay as they were.
+- **Dikko board:** **Rows** for props that hang, and the **flat part** under them for props, bases and trays.
+- **Colours of the whole counter:** **Cabinet colour** (or **Frame colour**), **Backdrop colour** (every shelf in one tap), **Gold lines and handles**, **Shelf colour**, **Glass colour** and, on a Dikko board, **Board colour**. The circle **Standard** is the cream, blue and gold it starts with. More colours are added in **Design library → Colours** (chapter 17).
+- **Arrange by hand:** tap a prop, base or tray. **Turn** it, **Raise** it on a step, put it in the **Front**, **Middle** or **Back** row, choose what it **Stands on**, or **Put it in the middle**.
+- **Keep it, to use again** keeps a shelf with its backdrop and colours; **Use one you kept** puts it on another shelf. It is kept on this device only, for you only. Saved counters and shops are on the server and open on any device.
+
+![A niche counter with a merged box](images/counter-16-boxes.jpg)
+
+![Turn, raise and row of a chosen prop](images/counter-19-by-hand.jpg)
+
+**Ready-made counters (copy instead of starting again)**
+
+- **Add one:** open a counter, tap **More**, then **Add to ready-made counters**. The list gets its own copy; the customer's counter stays as it is.
+- **Use one:** on **Site designs** tap **Ready-made counters**, then **Copy** under its picture. The size stands under the name. Tap the customer or lead, then **Save for** (with their name). The copy opens for you to change. The ready-made one stays as it is.
+- **Copy a customer's counter:** open it, tap **More**, then **Copy as new**. Choose the same customer **again** or **For another customer**. Its notes and files are not copied.
+- **Change or remove one:** tap **Edit** under its picture, or **More**, then **Remove**. Copies made before stay as they are. Removing needs the Delete right on Site designs; at the start only the Owner has it.
+- Everyone who can open Site designs sees all ready-made counters, also those made by a colleague. They are not in the Site designs list, and they have no quotation: copy one for a customer first.
+
+![Ready-made counters](images/counter-8-ready.jpg)
+
+**Change customer (a design saved for the wrong one)**
+
+Open the counter or shop design, tap **More**, then **Change customer**. Tap the right customer or lead, then **Use** (with their name). This is possible only while the design is a **Draft**, has no quotation and has one revision. After that, make a new design for the other customer; a counter can be copied with **Copy as new**. **Notes and files move with it**, so the new customer's salesperson can read them. A showroom chosen before is cleared. The **Activity** tab says from whom to whom it was moved.
+
+![Change customer](images/counter-10-customer.jpg)
+
+**Put counters in a shop**
+
+1. On **Site designs** tap **Put counters in a shop**. Choose **Customers’ counters** or **Ready-made counters**, and tap **Add** on each one you want. **+** gives more of the same: up to 50 of one counter and 100 in all at once.
+2. Tap **Put them in one shop**. Then choose **New shop** (for this customer or someone else) or **A shop I started**. Only shops that are still a Draft can take more counters.
+3. The shop opens with the counters in it. In the **3D** picture drag each one to its place, then tap **Save draft**. If nothing has to move, tap **The places are fine**.
+4. On the shop's page tap **Make quotation**: all the counters are quoted together.
+
+- **A new shop** gets a guessed room: about square, at least 4 × 4 m and 3 m high, with an entrance in the middle of the front and enough wall for everything that goes on a wall. Type the real sizes on **Walls & openings**. It keeps the cream, blue and gold of the counters where no colour was picked.
+- **In a shop you started** the counters go to free places; what is there does not move. Parts without a picked colour take that shop's colours. When one does not fit, nothing is added and the message says which one: make the room bigger or take something out.
+- **The shop gets copies.** Changing a counter later does not change the shop, so a quoted shop never changes by itself.
+- **A counter made for another customer** gets the name of its unit type in the shop, for example *Wall showcase*, so nobody reads another customer's name on their 3D link.
+- Also from: **Put in a shop** (More, on a counter or a ready-made one), **Add counters** (More, on a shop), **Use my counters** (in an empty shop), and the **Shop designs** tab of a customer or lead who has a counter.
+
+![Choose the counters and how many](images/counter-11-join-pick.jpg)
+
+![The counters in the shop](images/counter-13-join-room.jpg)
 
 **Start a design**
 1. Open the lead (or customer), go to the **Shop designs** tab and tap **New shop design**. Or use **New shop design** on the Site designs list and pick the customer or lead.
@@ -1275,7 +1327,7 @@ Under **Floor** (and on the design page) the box **Show sizes in** offers **mm**
 
 **Undo and Redo (always there)**
 
-The two bent arrows above the picture take back the last change and bring it again, up to 30 steps, in every view and on every tab. A number or name you typed is one step. They also work after **Save** (save again to keep what you took back). They forget the steps when you leave the editor. The plan picture is the one thing they do not bring back. The **Undo** in a message still works too.
+The two bent arrows above the picture take back the last change and bring it again, up to 30 steps, in every view and on every tab. A number or name you typed is one step. They also work after **Save** (save again to keep what you took back). They forget the steps when you leave the editor. The **Undo** in a message still works too.
 
 **Start from a template (walls only)**
 - Click **Start from a template** on the empty plan, or on **Walls & openings**. Pick the **Shape**: *Rectangle*, *Shop front* (a rectangle with an entrance), *Corridor* (long and narrow, entrance on the short front end), *L-shape* or *U-shape*.
@@ -1301,31 +1353,6 @@ The two bent arrows above the picture take back the last change and bring it aga
 ![Start from a template on a phone, dark](images/site-designs-50-template-phone-dark.jpg)
 
 ![Start from a template: the room in 3D](images/design-f7-template-3d.jpg)
-
-**Trace a plan the customer sent (PDF or photo)**
-- On **Walls & openings**, in the **Plan picture** box, click **Upload plan PDF or photo** and pick the file (a PDF, or a JPG, PNG or WebP photo). A PDF with more pages asks **Which page is the plan?** A big PDF can take up to half a minute to read.
-- The plan shows faintly under the 2D plan. **Full screen** gives the biggest picture for tapping. A photo taken sideways: tap **Turn 90°** until the writing reads the right way up.
-- **No plan yet?** In the Plan picture box, click **Download the sample plan (PDF)** and send it to the customer or their architect: page 1 is a sample shop plan showing what makes a plan easy to trace (full width and depth written large, entrance, pillars, doors and windows, ceiling height). Page 2 is the **Shop visit measuring sheet** our salesperson fills in at the shop when there is no plan.
-- **Photos:** hold the phone straight above the sheet, the whole sheet in the picture. A photo taken at an angle still works (see below), but the walls fit the picture less well.
-- **Set the scale:** tap one end of a length you know (best a long wall with its size on the plan), then the other end, type the real length in the box under the plan and press **Set scale**. Type it in the unit you chose, or in **feet and inches as the drawing writes it**, for example `15'-1"` or `11' 11"`.
-- **Trace walls** (starts by itself on a new design): tap the room's corners **in order round the room**, starting with the first wall's left end. Tap the **first corner again** to close the room (or **Finish here** for an open run; **Undo corner** takes back the last tap). The walls appear with their lengths rounded to 10 mm; corners close to square become exactly 90 or 270. When a photo was taken a little at an angle, opposite walls are evened out so the room closes. Walls you had are replaced; the message after has **Undo**.
-- Then check the lengths against the plan, add the units on the **Units** tab and drag them onto the picture's counters and showcases, as usual.
-- **Walls typed already?** Upload the picture and tap where **wall 1 starts** and where it **ends** on the picture (**Line up with wall 1**): the picture turns, moves and takes its scale from wall 1.
-- **Show plan picture** hides or shows it. **Replace** puts in a new file, **Remove** takes it off (message with **Undo**). The picture is saved with the design (a new revision keeps it). **It is only for drawing:** it never shows in 3D, on the design page, on the PDF sheets or on the customer's link.
-
-![The Plan picture box after saving](images/design-e10-card.jpg)
-
-![Set the scale: the length box under the plan (Full screen)](images/design-e10-scale.jpg)
-
-![The CMR first floor traced: four walls on the plan, the room closes](images/design-e10-traced.jpg)
-
-![The Plan picture box on a phone, dark](images/design-e10-phone-dark.jpg)
-
-![A sideways phone photo of a plan, turned, scaled from 23'-0" and traced](images/design-e10-photo-traced.jpg)
-
-![The sample plan to send the customer (page 1 of the download)](images/design-e10-sample-plan.png)
-
-![The shop visit measuring sheet (page 2 of the download)](images/design-e10-measuring-sheet.png)
 
 **Type the walls**
 - **Add wall** for each wall, **in order around the room**, and include the **shop front** as a wall too. Walls are named A, B, C… to start with; change them to anything you like.
@@ -1357,7 +1384,6 @@ The two bent arrows above the picture take back the last change and bring it aga
 - **No internet?** Save says *Not saved. Your changes are still here*. Keep the page open and save again when you are connected. A **new** design is never made twice, even if the connection dropped just as you saved. A save that gets no answer stops by itself after a minute.
 - **Someone else saved the same design while you were working?** Save shows **This design was saved meanwhile**. **Save mine** puts your version in place of theirs. **Use the newer one** opens theirs and throws your changes away. Close the box to keep working and decide later.
 - **The design was shown to the customer or quoted while you were working?** It is locked, but your changes are kept on this device. Tap **New revision with my changes**, then **Bring back**. When there is a newer revision already, the button is **Take my changes to Rev B**.
-- **"The design is saved, but its plan picture was not sent"**: only the picture is missing. Press **Save draft** again to send it.
 - **Save says *Not saved* and names a unit or a wall** (for example *W2: The price can have at most two decimals*): the editor opens the right tab, the unit and the line for you. Correct the box and press Save again.
 - The same design open in **two browser tabs**? Each tab keeps its own copy on the device; the newest is offered first. It is still easier to work in one.
 
@@ -2179,7 +2205,7 @@ Make the quotation from the design (**Make quotation**), then use the quotation'
 
 ![Why a revision is locked](images/design-f8-locked-reason.jpg)
 
-- The Site designs list shows the working revision of each design; pick **All revisions** to see the older ones too.
+- The Site designs list shows the latest revision of each design (**Latest only**); pick **All revisions** to see the older ones too.
 - Only the Owner can **delete**, and only the newest revision. The one before it becomes the working revision again.
 - **Site photos** of the shop go in the **Files** tab (photos or PDF, as on other pages), next to the snapshots.
 

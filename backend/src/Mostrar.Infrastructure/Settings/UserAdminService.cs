@@ -17,7 +17,7 @@ namespace Mostrar.Infrastructure.Settings;
 /// switching off or resetting the password signs the user out everywhere; nobody switches themselves off;
 /// there is always an active Owner; only Owners give or take the Owner role or change an Owner;
 /// a non-Owner cannot change their own roles or give a role with rights they don't have, nor (task F.50) change or reset
-/// anyone whose rights go beyond theirs.
+/// anyone whose rights go beyond theirs. A user is added active or switched on only within the company's user limit (task K.7).
 /// </summary>
 internal sealed class UserAdminService(
     AppDbContext db,
@@ -103,7 +103,8 @@ internal sealed class UserAdminService(
             .Select(r => new RoleOptionDto(r.Id, r.Name, r.IsFullAccess)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var branches = await db.Branches.AsNoTracking().OrderBy(b => b.Name)
             .Select(b => new BranchOptionDto(b.Id, b.Name, b.Code, b.IsActive)).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return new UserFormOptionsDto(roles, branches);
+        var active = await CompanyUsers.CountAsync(u => u.IsActive, cancellationToken).ConfigureAwait(false);
+        return new UserFormOptionsDto(roles, branches, active, await MaxActiveUsersAsync(cancellationToken).ConfigureAwait(false));
     }
 
     public async Task<UserDto> CreateAsync(SaveUserRequest request, CancellationToken cancellationToken)
@@ -130,7 +131,7 @@ internal sealed class UserAdminService(
             return u;
         });
         db.Users.Add(user);
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await SaveAsync(countsAsNew: user.IsActive, cancellationToken).ConfigureAwait(false);
         return await GetAsync(user.Id, cancellationToken).ConfigureAwait(false);
     }
 
@@ -173,6 +174,7 @@ internal sealed class UserAdminService(
         await CheckRightsGivenAsync(me, roles, BranchIds(request), cancellationToken).ConfigureAwait(false);
 
         var switchingOff = user.IsActive && !request.IsActive;
+        var switchingOn = !user.IsActive && request.IsActive;
         DomainRules.Apply(() =>
         {
             user.Update(request.FullName, request.Email, request.Mobile, request.DefaultBranchId);
@@ -184,7 +186,7 @@ internal sealed class UserAdminService(
         // Role and branch rows are not audited records themselves; marking the Version changed keeps "updated by"
         // and the Version check when only they changed (without rewriting the sign-in columns).
         db.Entry(user).Property(u => u.Version).IsModified = true;
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await SaveAsync(countsAsNew: switchingOn, cancellationToken).ConfigureAwait(false);
         if (switchingOff)
         {
             await SignOutEverywhereAsync(id, cancellationToken).ConfigureAwait(false);
@@ -208,6 +210,40 @@ internal sealed class UserAdminService(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await SignOutEverywhereAsync(id, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Saves; one more active user is counted under the company's lock, so two at the same moment cannot both take the last place (task K.7).
+    /// Every other save skips the count: a company already over its limit can still edit its users.
+    /// </summary>
+    private async Task SaveAsync(bool countsAsNew, CancellationToken cancellationToken)
+    {
+        if (!countsAsNew)
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        await using var tx = await MoneyLock.BeginForCompanyAsync(db, currentUser.CompanyId, cancellationToken).ConfigureAwait(false);
+        if (await MaxActiveUsersAsync(cancellationToken).ConfigureAwait(false) is { } max)
+        {
+            var active = await CompanyUsers.CountAsync(u => u.IsActive, cancellationToken).ConfigureAwait(false);
+            if (active > max)
+            {
+                throw new BusinessRuleException($"You have {active} active users and the limit is {max}. Switch off {active - max + 1} before adding one, or contact support.");
+            }
+
+            if (active == max)
+            {
+                throw new BusinessRuleException($"You have used {(max == 1 ? "your 1 user" : $"all {max} users")}. Switch one off, or contact support to add more.");
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private Task<int?> MaxActiveUsersAsync(CancellationToken cancellationToken) =>
+        db.Companies.Where(c => c.Id == currentUser.CompanyId).Select(c => c.MaxActiveUsers).SingleOrDefaultAsync(cancellationToken);
 
     private Task<int> SignOutEverywhereAsync(long userId, CancellationToken cancellationToken)
     {

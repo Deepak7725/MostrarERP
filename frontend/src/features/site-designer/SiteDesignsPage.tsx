@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
-import { Plus } from 'lucide-react'
+import { Copy, Plus, Store, Warehouse } from 'lucide-react'
 import {
   Badge, Button, Card, CardBody, ColumnChooser, DataTable, ExportButton, PageHeader, Pagination, SearchInput, Select, State, Toolbar, filtersOn,
   type Column,
 } from '../../shared/ui'
+import { count } from '../../shared/lib/count'
 import { formatDateTime } from '../../shared/lib/format'
 import { useListState } from '../../shared/hooks/useListState'
 import { SCREENS, usePermission, useWho } from '../auth/permissions'
@@ -44,18 +45,25 @@ export function SiteDesignsPage() {
         </span>
       ),
     },
-    { id: 'floorName', header: 'Floor', phone: 'plain', sortKey: 'floorName', value: (d) => d.floorName },
+    { id: 'floorName', header: 'Floor or counter', phone: 'plain', sortKey: 'floorName', value: (d) => d.floorName },
     { id: 'status', header: 'Status', sortKey: 'status', cell: (d) => <Badge variant={STATUS_BADGE[d.status]}>{statusName(options, d.status)}</Badge> },
-    { id: 'walls', header: 'Walls', align: 'end', cell: (d) => <span className={styles.num}>{d.wallCount}</span> },
+    WALLS,
     { id: 'updatedAtUtc', header: 'Last saved', sortKey: 'updatedAtUtc', cell: (d) => <span className={styles.nowrap}>{formatDateTime(d.updatedAtUtc)}</span> },
     { id: 'assignedTo', header: 'Salesperson', phone: 'plain', value: (d) => d.assignedTo ?? '' },
   ]
   const exportColumns = columns.filter((c) => !list.hidden.includes(c.id)).flatMap((c) => EXPORT_KEYS[c.id] ?? [])
-  const add = canCreate && <Button variant="primary" icon={<Plus />} onClick={() => void navigate('/site-designs/new')}>New shop design</Button>
+  const add = canCreate && (
+    <>
+      <Button variant="secondary" icon={<Copy />} onClick={() => void navigate('/site-designs/ready')}>Ready-made counters</Button>
+      <Button variant="secondary" icon={<Warehouse />} onClick={() => void navigate('/site-designs/join')}>Put counters in a shop</Button>
+      <Button variant="secondary" icon={<Plus />} onClick={() => void navigate('/site-designs/new')}>New shop design</Button>
+      <Button variant="primary" icon={<Store />} onClick={() => void navigate('/site-designs/counter/new')}>Design a counter</Button>
+    </>
+  )
 
   return (
     <>
-      <PageHeader title="Site designs" description="Each floor of a shop, measured in mm: walls, openings and revisions." actions={add} />
+      <PageHeader title="Site designs" description="Counters on their own, and whole shops floor by floor." actions={add || <Button icon={<Copy />} onClick={() => void navigate('/site-designs/ready')}>Ready-made counters</Button>} />
       <Card>
         <CardBody>
           <Toolbar
@@ -68,9 +76,14 @@ export function SiteDesignsPage() {
               </>
             }
           >
-            <SearchInput label="Search site designs" placeholder="Customer, lead, floor or design no." value={list.search} onChange={list.setSearch} />
+            <SearchInput label="Search site designs" placeholder="Customer, lead, counter, floor or design no." value={list.search} onChange={list.setSearch} />
+            <Select aria-label="Counters or shops" value={list.filters.kind} onChange={(e) => list.setFilters({ kind: e.target.value })}>
+              <option value="all">All kinds</option>
+              <option value="counters">Counters</option>
+              <option value="shops">Shops</option>
+            </Select>
             <Select aria-label="Status" value={list.filters.status} onChange={(e) => list.setFilters({ status: e.target.value })}>
-              <option value="current">Working revisions</option>
+              <option value="current">Latest only</option>
               {options?.statuses.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
               <option value="all">All revisions</option>
             </Select>
@@ -98,7 +111,7 @@ export function SiteDesignsPage() {
                   list.isFiltered ? (
                     <State title="No design matches" description="Change the search or filters." />
                   ) : (
-                    <State title="No shop designs yet" description={canCreate ? 'Start one at the shop, from a lead, a customer or here.' : `Designs are made by ${who(SCREENS.siteDesigns, 'create')}.`} action={add} />
+                    <State title="No designs yet" description={canCreate ? 'Start one at the shop, from a lead, a customer or here.' : `Designs are made by ${who(SCREENS.siteDesigns, 'create')}.`} action={add} />
                   )
                 }
               />
@@ -113,12 +126,17 @@ export function SiteDesignsPage() {
   )
 }
 
-const FILTERS = { status: 'current', assignedToId: '' }
+const FILTERS = { status: 'current', assignedToId: '', kind: 'all' }
+
+/** A counter (task K.2), or a shop with so many walls. */
+const WALLS: Column<ShopDesignListItem> = {
+  id: 'walls', header: 'Kind', phone: 'plain', cell: (d) => (d.isCounter ? <Badge variant="neutral">Counter</Badge> : <span className={styles.nowrap}>Shop, {count(d.wallCount, 'wall')}</span>),
+}
 
 /** Screen column → the server's export column keys (Application/Design ShopDesignExport). */
 const EXPORT_KEYS: Record<string, string[]> = {
   number: ['number', 'revision', 'partyName'],
-  floorName: ['floorName'],
+  floorName: ['isCounter', 'floorName'],
   status: ['status'],
   walls: ['wallCount'],
   updatedAtUtc: ['updatedAtUtc'],
@@ -126,7 +144,7 @@ const EXPORT_KEYS: Record<string, string[]> = {
 }
 
 /**
- * The Shop designs tab on a lead or Customer 360 page: that party's working revisions, and a New shop design button
+ * The Shop designs tab on a lead or Customer 360 page: that party's working revisions, and the New shop design and New counter buttons
  * (not for a Won or Lost lead: design for the customer instead).
  */
 export function PartySiteDesigns({ customerId, leadId, open = true }: { customerId?: number; leadId?: number; open?: boolean }) {
@@ -140,8 +158,8 @@ export function PartySiteDesigns({ customerId, leadId, open = true }: { customer
   const target = customerId ? `customerId=${customerId}` : `leadId=${leadId}`
   const columns: Column<ShopDesignListItem>[] = [
     { id: 'number', header: 'Design', primary: true, cell: (d) => <Link className={styles.link} to={`/site-designs/${d.id}`}>{designNo(d)}</Link> },
-    { id: 'floorName', header: 'Floor', phone: 'plain', value: (d) => d.floorName },
-    { id: 'walls', header: 'Walls', align: 'end', cell: (d) => <span className={styles.num}>{d.wallCount}</span> },
+    { id: 'floorName', header: 'Floor or counter', phone: 'plain', value: (d) => d.floorName },
+    WALLS,
     { id: 'updatedAtUtc', header: 'Last saved', cell: (d) => <span className={styles.nowrap}>{formatDateTime(d.updatedAtUtc)}</span> },
   ]
   if (isError) return <State kind="error" title="Could not load the shop designs" />
@@ -150,10 +168,12 @@ export function PartySiteDesigns({ customerId, leadId, open = true }: { customer
       {canCreate && (
         <div className={styles.actions}>
           <Button variant="secondary" size="sm" icon={<Plus />} onClick={() => void navigate(`/site-designs/new?${target}`)}>New shop design</Button>
+          <Button variant="secondary" size="sm" icon={<Store />} onClick={() => void navigate(`/site-designs/counter/new?${target}`)}>New counter</Button>
+          {data?.items.some((d) => d.isCounter) && <Button variant="secondary" size="sm" icon={<Warehouse />} onClick={() => void navigate(`/site-designs/join?${target}`)}>Put counters in a shop</Button>}
         </div>
       )}
       <DataTable caption="Shop designs" columns={columns} data={data?.items ?? []} getRowId={(d) => String(d.id)} loading={isPending}
-        empty={<State title="No shop designs yet" description={!open ? undefined : canCreate ? 'Use New shop design to start the first one.' : `Designs are made by ${who(SCREENS.siteDesigns, 'create')}.`} />} />
+        empty={<State title="No shop designs yet" description={!open ? undefined : canCreate ? 'Use New counter or New shop design to start the first one.' : `Designs are made by ${who(SCREENS.siteDesigns, 'create')}.`} />} />
     </div>
   )
 }

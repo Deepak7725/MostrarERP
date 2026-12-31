@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../shared/api/http'
 import { contactLinks } from './contactLinks'
 import { SharedDesignPage } from './SharedDesignPage'
+import { wall as showcase, wallType } from '../counter/testUnit'
 import type { SharedDesign } from './sharedDesignApi'
 
 const at = vi.hoisted(() => ({ scene: false, broken: false, answer: (): Promise<unknown> => new Promise(() => {}) })) // not a vi.fn: its calls from before the test are cleared
@@ -13,6 +14,7 @@ vi.mock('../scene/ShopScene', () => {
   at.scene = true
   return { default: ({ mode }: { mode: string }) => { if (at.broken) throw new Error('no WebGL'); return <p>Picture: {mode}</p> } }
 })
+vi.mock('../counter/ReadyScene', () => ({ default: ({ open }: { open: number | null }) => <p>Counter: {open ?? 'whole'}</p> }))
 vi.mock('./sharedDesignApi', async (real) => ({ ...(await real<typeof import('./sharedDesignApi')>()), getSharedDesign: () => at.answer() }))
 
 const wall = { units: [], openings: [] }
@@ -37,7 +39,7 @@ beforeEach(() => {
 
 it('loads the 3D part while the design is still on its way, and says so (task F.49)', async () => {
   open(() => new Promise(() => {}))
-  expect(screen.getByRole('status')).toHaveTextContent('Opening your shop design')
+  expect(screen.getByRole('status')).toHaveTextContent('Opening your design')
   await waitFor(() => expect(at.scene).toBe(true))
 })
 
@@ -51,6 +53,19 @@ it('shows the company, the shop, Walk and Present, and no document numbers (task
   expect(screen.getByText('Picture: walk')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Present' }))
   expect(screen.getByRole('dialog', { name: 'Sri Lakshmi · Ground floor' })).toBeInTheDocument()
+})
+
+it('a counter alone opens as a counter: tap a shelf to see it, no Walk (task K.2)', async () => {
+  const unit = { ...showcase(400), shelfHeights: [400], id: 1 }
+  open(() => Promise.resolve({ ...design, isCounter: true, floorName: 'Wall counter 1', walls: [], freeUnits: [unit], unitTypes: [wallType] }))
+  expect(await screen.findByText('Counter: whole')).toBeInTheDocument()
+  expect(document.title).toBe('Your counter · Mostrar Pack')
+  expect(screen.queryByRole('button', { name: 'Walk' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Shelf 2' }))
+  await userEvent.click(screen.getByRole('button', { name: 'See this shelf' }))
+  expect(screen.getByText('Counter: 1')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Back to the counter' }))
+  expect(screen.getByText('Counter: whole')).toBeInTheDocument()
 })
 
 it('the logo stands in for the name; no phone means no buttons for it', async () => {

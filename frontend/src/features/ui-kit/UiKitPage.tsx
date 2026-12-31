@@ -6,6 +6,7 @@ import {
   Button,
   ChoiceChips,
   PictureTiles,
+  Slider,
   SwatchPicker,
   TYPED_KINDS,
   type TypedActivityKind,
@@ -101,6 +102,12 @@ function PictureTilesDemo() {
     <PictureTiles aria-label="Door" value={value} onChange={setValue}
       options={[{ value: 'Left', label: 'Left', picture: door(17) }, { value: 'Middle', label: 'Middle', picture: door(30) }, { value: 'Right', label: 'Right', picture: door(43) }]} />
   )
+}
+
+/** Slider sample: the width of a counter (task K.2). */
+function SliderDemo() {
+  const [value, setValue] = useState(1490)
+  return <Slider aria-label="Counter width" min={600} max={3000} step={10} value={value} onChange={setValue} valueText={`${value / 10} cm`} />
 }
 
 /** Swatch picker sample: a floor finish in the shop design's Look card (task D.4). */
@@ -289,6 +296,9 @@ export function UiKitPage() {
             </Field>
             <Field label="Floor finish (swatch picker: palette colours, first = use the theme)" className={styles.full}>
               <SwatchDemo />
+            </Field>
+            <Field label="Width (slider: a size set by sliding)">
+              <SliderDemo />
             </Field>
             <Field label="Door (picture tiles: pick by the picture, for people who read little)" className={styles.full}>
               <PictureTilesDemo />

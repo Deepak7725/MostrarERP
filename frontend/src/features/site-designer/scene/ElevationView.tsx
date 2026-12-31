@@ -10,8 +10,9 @@ import {
 import type { UnitTypeOption } from '../siteDesignsApi'
 import { dimensionChain } from './elevation'
 import {
-  archOf, archPaths, nicheCells, railHeights, DRAWER_GAP, drawersFit, hexHalfWidthAt, hexInner, hexPoints, holeOf, innerWidth, isWallType, LIGHT_BELOW, MAX_DRAWERS, openingOf, outlinePath, PANEL,
+  archOf, archPaths, nicheCells, railHeights, DRAWER_GAP, drawersFit, hexHalfWidthAt, hexInner, hexPoints, holeOf, innerWidth, isWallType, LIGHT_BELOW, litAt, realShelves, MAX_DRAWERS, openingOf, outlinePath, PANEL,
 } from './geometry'
+import { levelOpenings, panelShapes } from './counter/region'
 import type { Library, SceneUnit, SceneWall } from './look'
 import { pressAt, slidFrom, useTouchDrag, type Press } from '../plan/touchDrag'
 import styles from './ElevationView.module.css'
@@ -90,9 +91,11 @@ export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveB
     const centre = u.fromLeftMm + u.widthMm / 2
     const B = u.baseHeightMm
     const half = (up: number) => (hexagon ? hexHalfWidthAt(u, up) : u.widthMm / 2) - PANEL
-    const lights = !u.litShelves ? [] : u.shelfHeights.filter((h) => h > 0 && B + h < u.heightMm).map((h) => ({ y: B + h - LIGHT_BELOW, half: half(B + h) }))
+    // Task K.2: the strip above a level belongs to that level, which may have its own answer.
+    const shelves = realShelves(u)
+    const lights = shelves.flatMap((h, i) => (litAt(u, i) ? [{ y: B + h - LIGHT_BELOW, half: half(B + h) }] : []))
     const top = hexagon ? null : (openingOf(u, glass)?.y1 ?? (u.glassHeightMm > 0 ? B + u.glassHeightMm : null))
-    if (u.litShelves && top !== null) lights.push({ y: top - LIGHT_BELOW, half: u.widthMm / 2 - PANEL })
+    if (litAt(u, shelves.length) && top !== null) lights.push({ y: top - LIGHT_BELOW, half: u.widthMm / 2 - PANEL })
     const n = !hexagon && drawersFit(u.drawerCount ?? 0, B) ? Math.min(MAX_DRAWERS, u.drawerCount ?? 0) : 0
     const fw = u.widthMm / Math.max(1, n)
     const hw = Math.min(120, fw * 0.4)
@@ -128,6 +131,12 @@ export function ElevationView({ walls, library, unitTypes, onPlacements, onMoveB
           <path className={styles.archCorners} fillRule="evenodd"
             d={[box(u.fromLeftMm, u.fromLeftMm + u.widthMm, u.baseHeightMm, u.heightMm), ...cells.map((c) => box(centre + c.x0, centre + c.x1, c.y0, c.y1))].join(' ')} />
         )}
+        {/* Task K.2: the standing panels against the back of a level. */}
+        {u.shelfLooks?.flatMap((l) => levelOpenings(u, glass, l.shelf).flatMap((o, i) => panelShapes(o, l.backPanel).map((s, k) => {
+          const [r, up, half] = [s.arch ? Math.min(s.widthMm / 2, s.heightMm) : 0, o.y0 - (u.fromFloorMm ?? 0), s.widthMm / 2]
+          const x = centre + s.x
+          return <path key={`p${l.shelf}.${i}.${k}`} className={styles.archTrim} d={`M${x - half},${yu(up)} V${yu(up + s.heightMm - r)} ${r ? `A${r},${r} 0 0 1 ${x + half},${yu(up + s.heightMm - r)}` : `H${x + half}`} V${yu(up)} Z`} />
+        })))}
         {u.glassHeightMm > 0 && cells.map((c, i) => <rect key={`n${i}`} className={styles.glass} x={centre + c.x0} y={yu(c.y1)} width={c.x1 - c.x0} height={c.y1 - c.y0} />)}
       </>
     )

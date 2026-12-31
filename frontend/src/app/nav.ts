@@ -125,7 +125,7 @@ export const NAV: NavGroup[] = [
           { path: '/import', screens: [SCREENS.dataImport], label: 'Data import', description: 'Bring customers, products, materials and opening stock in from Excel.' },
         ],
       },
-      one(ShieldCheck, { path: '/system', label: 'System', description: 'Audit log, errors, feature switches and system info.', superAdminOnly: true }),
+      one(ShieldCheck, { path: '/system', label: 'System', description: 'Audit log, errors, feature switches, user limit and system info.', superAdminOnly: true }),
     ],
   },
 ]

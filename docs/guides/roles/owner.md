@@ -58,7 +58,7 @@ Below the figures: sales by month, new leads by source, the quotation pipeline, 
 
 ## Looking after your team
 
-- **New person**: Settings → Users → Add user, with a temporary password given in person. They choose their own at first sign-in.
+- **New person**: Settings → Users → Add user, with a temporary password given in person. They choose their own at first sign-in. You can have **5 active users**. Beside *Add user* you see how many are used, for example **4 of 5 users**. When all are used, switch off someone who has left, or contact support for more.
 - **Forgot password / locked out** (five wrong tries locks for 15 minutes): **Reset password** on their row. Someone else who manages users for you can do this only for people with no more rights than they have; you can do it for everyone.
 - **Someone leaves**: Edit → untick **Active**. They are signed out everywhere at once; their history stays.
 - **A salesperson leaves**: open each of their customers, **Edit** → **Salesperson** → **Save**. Their open work goes along; their past sales stay theirs (Process 2). On each open lead it is **Edit** → **Assigned to**. Then untick **Active** on the person.

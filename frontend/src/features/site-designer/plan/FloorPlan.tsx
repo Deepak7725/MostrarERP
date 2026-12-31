@@ -3,7 +3,6 @@ import { CopyPlus, Pencil, Trash2 } from 'lucide-react'
 import { Button, Notice } from '../../../shared/ui'
 import { along, floorPattern, mm, outward, tracePlan, type Point } from './plan'
 import { snap, turn, TURN_STEP } from './units'
-import { pictureCorners, pictureTransform, type PlanPicture } from './trace'
 import { pressAt, slidFrom, useTouchDrag, type Press } from './touchDrag'
 import styles from './FloorPlan.module.css'
 import { count } from '../../../shared/lib/count'
@@ -47,7 +46,7 @@ export interface FloorPlanUnit {
  * dragging wall units along their wall (`onMoveWall`), a turn handle on the last touched free unit (`onTurnFree`, 15° steps),
  * a sizes readout while dragging and `onDragEnd` (for Undo). Task F.4: a tap on a unit shows Edit and Duplicate beside it.
  */
-export function FloorPlan({ walls, units = [], floor = {}, active = null, onMoveFree, onMoveWall, onTurnFree, onDragStart, onDragEnd, onOpenUnit, onDuplicate, onRemove, preview = false, picture, picks, onPick, toolbar, emptyAction }: {
+export function FloorPlan({ walls, units = [], floor = {}, active = null, onMoveFree, onMoveWall, onTurnFree, onDragStart, onDragEnd, onOpenUnit, onDuplicate, onRemove, preview = false, emptyAction }: {
   walls: FloorPlanWall[]
   units?: FloorPlanUnit[]
   /** Task D.19: the floor's border and centre inlay, drawn as thin outlines under the units. */
@@ -68,14 +67,6 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   onRemove?: (unit: FloorPlanUnit) => void
   /** Task E.4: a small picture (Start from a template): bigger labels so they read at that size, no "room closes" line. */
   preview?: boolean
-  /** Task E.10: the plan picture, faint under everything (only when its Show switch is on). */
-  picture?: { url: string; widthPx: number; heightPx: number; place: PlanPicture } | null
-  /** Task E.10: points marked so far (plan mm), joined by a gold line. */
-  picks?: Point[]
-  /** Task E.10: while marking, a tap reports its plan point (units cannot be moved); `magnetMm` = a fingertip in mm at this zoom. */
-  onPick?: (p: Point, magnetMm: number) => void
-  /** Task E.10: shown in place of the drag hint (the marking steps and their buttons). */
-  toolbar?: ReactNode
   /** The editor: a button under "Add the walls to see the plan." */
   emptyAction?: ReactNode
 }) {
@@ -84,12 +75,10 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   const [selected, setSelected] = useState<string | null>(null)
   const pressed = useRef<Press & { id: number; dragged: boolean } | null>(null)
   const wrap = useRef<HTMLDivElement>(null)
-  const shownPicture = picture?.place.shown ? picture : null
-  const drawn = walls.length > 0 || !!shownPicture
-  useTouchDrag(svg, drawn)
+  useTouchDrag(svg, walls.length > 0)
   // Task F.4: Edit and Duplicate sit beside the tapped unit, in screen pixels: measured after drawing and again when the plan
   // changes size (tablet turned).
-  const tapped = !drag && !onPick && (onOpenUnit || onDuplicate) ? units.find((u) => u.key === selected) : undefined
+  const tapped = !drag && (onOpenUnit || onDuplicate) ? units.find((u) => u.key === selected) : undefined
   const tappedAt = tapped?.corners.map((p) => `${p.x},${p.y}`).join(' ') ?? ''
   // A counter's turn handle sits on the side its angle points to; when that is up, the bar goes below so it never covers it.
   const handleUp = !!tapped?.at && !!onTurnFree && Math.cos(((tapped.rotation ?? 0) * Math.PI) / 180) > 0.3
@@ -117,14 +106,9 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
   }, [tappedAt, handleUp, barShown])
   const plan = tracePlan(walls)
 
-  if (walls.length === 0 && !shownPicture) return <>{toolbar}<p className={styles.empty}>Add the walls to see the plan.{emptyAction}</p></>
+  if (walls.length === 0) return <p className={styles.empty}>Add the walls to see the plan.{emptyAction}</p>
 
-  // Task E.10: the drawing fits the walls and the picture together, so every corner of the picture can be tapped.
-  const around = shownPicture ? pictureCorners(shownPicture.place, shownPicture.widthPx, shownPicture.heightPx) : []
-  const minX = Math.min(plan.bounds.minX, ...around.map((p) => p.x))
-  const minY = Math.min(plan.bounds.minY, ...around.map((p) => p.y))
-  const maxX = Math.max(plan.bounds.maxX, ...around.map((p) => p.x))
-  const maxY = Math.max(plan.bounds.maxY, ...around.map((p) => p.y))
+  const { minX, minY, maxX, maxY } = plan.bounds
   const span = Math.max(maxX - minX, maxY - minY, 1000)
   const font = span / (preview ? 18 : 32)
   const pad = font * 6
@@ -184,8 +168,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
     <div ref={wrap} className={styles.wrap}>
       <svg
         ref={svg}
-        className={`${styles.plan} ${onPick ? styles.picking : ''}`}
-        onClick={onPick ? (e) => { const p = toPlan(e); onPick({ x: p.x, y: p.y }, MAGNET_PX * 2 / scale()) } : undefined}
+        className={styles.plan}
         onPointerMove={(e) => {
           const press = pressed.current
           if (!press || press.id !== e.pointerId) return // task F.33: only the finger that took hold drags
@@ -206,10 +189,6 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
         role="img"
         aria-label={`Floor plan with ${count(walls.length, 'wall')}. ${plan.closes ? 'The room closes.' : `Gap of ${mm(plan.gapMm)}.`}`}
       >
-        {shownPicture && (
-          <image className={styles.picture} href={shownPicture.url} width={shownPicture.widthPx} height={shownPicture.heightPx}
-            transform={pictureTransform(shownPicture.place)} preserveAspectRatio="none" />
-        )}
         {pattern.border && <polygon className={styles.floorLine} points={pattern.border.map((p) => `${p.x},${p.y}`).join(' ')} strokeWidth={font * 0.08}><title>Floor border</title></polygon>}
         {pattern.inlay && <circle className={styles.floorLine} cx={pattern.inlay.x} cy={pattern.inlay.y} r={pattern.inlay.r} strokeWidth={font * 0.08}><title>Floor inlay</title></circle>}
         {walls.map((wall, i) => {
@@ -281,13 +260,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
             </g>
           )
         })()}
-        {picks && picks.length > 0 && (
-          <g aria-hidden>
-            <polyline className={styles.pickLine} points={picks.map((p) => `${p.x},${p.y}`).join(' ')} />
-            {picks.map((p, k) => <circle key={k} className={styles.pick} cx={p.x} cy={p.y} r={font * (k === 0 ? 0.5 : 0.35)} />)}
-          </g>
-        )}
-        {walls.length > 0 && !plan.closes && plan.gapMm > 0 && <line className={styles.gap} x1={last.x} y1={last.y} x2={first.x} y2={first.y} />}
+        {!plan.closes && plan.gapMm > 0 && <line className={styles.gap} x1={last.x} y1={last.y} x2={first.x} y2={first.y} />}
         <circle className={styles.start} cx={first.x} cy={first.y} r={font * 0.35}>
           <title>Start of the first wall</title>
         </circle>
@@ -305,8 +278,7 @@ export function FloorPlan({ walls, units = [], floor = {}, active = null, onMove
           {onRemove && <Button icon={<Trash2 />} iconOnly aria-label={`Remove ${tapped.label || 'unit'}`} title="Remove" onClick={() => { setSelected(null); onRemove(tapped) }} />}
         </div>
       )}
-      {toolbar}
-      {!toolbar && (onMoveWall || onMoveFree) && !preview && (
+      {(onMoveWall || onMoveFree) && !preview && (
         <p className={styles.readout} aria-live="polite">{dragged?.readout?.() ?? 'Drag a unit to move it; tap it to edit, duplicate or remove it. A counter turns with its round handle.'}</p>
       )}
       {walls.length >= 3 && !preview &&

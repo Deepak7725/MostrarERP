@@ -219,6 +219,12 @@
 }
 
 /* Users and Roles (task 0.8). */
+.userLimit {
+  align-self: center;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
 .listPicker {
   max-width: 280px;
   margin-bottom: var(--space-3);

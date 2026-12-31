@@ -38,6 +38,8 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
             .ToListAsync(cancellationToken).ConfigureAwait(false));
         usedBackdrops.UnionWith(await db.ShopBases.Where(b => b.PrintBackdropId != null).Select(b => b.PrintBackdropId!.Value).Distinct()
             .ToListAsync(cancellationToken).ConfigureAwait(false)); // task E.8a: printed bases
+        usedBackdrops.UnionWith(await db.ShopShelfLooks.Where(l => l.BackdropId != null).Select(l => l.BackdropId!.Value).Distinct()
+            .ToListAsync(cancellationToken).ConfigureAwait(false)); // task K.2: one shelf's own picture
         var names = await RecordNames.UsersAsync(db, backdrops.Select(b => b.CreatedById), cancellationToken).ConfigureAwait(false);
 
         var items = await db.MasterItems.AsNoTracking()
@@ -326,7 +328,8 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
         }
 
         if (await db.ShopUnits.AnyAsync(u => u.BackdropId == id, cancellationToken).ConfigureAwait(false)
-            || await db.ShopBases.AnyAsync(b => b.PrintBackdropId == id, cancellationToken).ConfigureAwait(false))
+            || await db.ShopBases.AnyAsync(b => b.PrintBackdropId == id, cancellationToken).ConfigureAwait(false)
+            || await db.ShopShelfLooks.AnyAsync(l => l.BackdropId == id, cancellationToken).ConfigureAwait(false))
         {
             throw new BusinessRuleException("A shop design uses this backdrop, so it cannot be deleted. Switch it off instead.");
         }
@@ -685,7 +688,9 @@ internal sealed class DesignLibraryService(AppDbContext db, IFileStore files) : 
             .ToListAsync(cancellationToken).ConfigureAwait(false); // task E.8a
         var trays = await db.ShopTrays.Select(t => new[] { t.ColourId, t.PadColourId })
             .ToListAsync(cancellationToken).ConfigureAwait(false); // task E.9
-        return [.. designs.SelectMany(x => x).Concat(walls).Concat(units.SelectMany(x => x)).Concat(props.SelectMany(x => x)).Concat(bases).Concat(trays.SelectMany(x => x)).OfType<long>()];
+        var looks = await db.ShopShelfLooks.Where(l => l.BackColourId != null).Select(l => l.BackColourId).Distinct()
+            .ToListAsync(cancellationToken).ConfigureAwait(false); // task K.2
+        return [.. designs.SelectMany(x => x).Concat(walls).Concat(units.SelectMany(x => x)).Concat(props.SelectMany(x => x)).Concat(bases).Concat(trays.SelectMany(x => x)).Concat(looks).OfType<long>()];
     }
 
     private static BackdropDto ToDto(Backdrop b, bool inUse, Dictionary<long, string> names) => new(

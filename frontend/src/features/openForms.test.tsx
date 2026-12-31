@@ -41,7 +41,7 @@ vi.mock('./job-cards/jobCardsApi', async (real) => ({ ...(await real<typeof impo
 vi.mock('./settings/settingsApi', async (real) => ({ ...(await real<typeof import('./settings/settingsApi')>()), getCompany: api.getCompany, saveCompany: api.saveCompany, getBankAccounts: async () => [] }))
 vi.mock('./settings/usersApi', async (real) => ({
   ...(await real<typeof import('./settings/usersApi')>()), getRole: api.getRole, updateRole: api.updateRole, getUser: api.getUser, updateUser: api.updateUser, getPermissionScreens: async () => [],
-  getUserOptions: async () => ({ roles: [{ id: 5, name: 'Accounts', isFullAccess: false }], branches: [{ id: 1, name: 'Coimbatore', isActive: true }] }),
+  getUserOptions: async () => ({ roles: [{ id: 5, name: 'Accounts', isFullAccess: false }], branches: [{ id: 1, name: 'Coimbatore', isActive: true }], activeUsers: 1, maxActiveUsers: 5 }),
   getUsers: async () => ({ items: [{ id: 3, fullName: 'Ravi', email: 'ravi@x.test', mobile: '9847012345', roles: ['Accounts'], defaultBranch: 'Coimbatore', isActive: true, lastSignInAtUtc: null }], total: 1, page: 1, pageSize: 25 }),
   getRoles: async () => [{ id: 5, name: 'Accounts', isFullAccess: false, userCount: 1 }],
 }))

@@ -31,6 +31,10 @@ export interface SharedDesign extends ShopFloor {
   eyeHeightMm: number
   /** The company's phone as typed in Settings (task H.10); null or missing = no Call and WhatsApp buttons. */
   companyPhone?: string | null
+  /** Task K.2: one counter, no shop round it. */
+  isCounter?: boolean
+  /** Task K.6: a shop joined from counters keeps their look. */
+  counterLook?: boolean
 }
 
 const base = (token: string) => `/api/public/designs/${encodeURIComponent(token)}`

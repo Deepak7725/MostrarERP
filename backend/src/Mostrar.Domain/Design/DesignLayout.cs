@@ -20,10 +20,26 @@ public static class DesignLayout
     /// <param name="Arm2">Task D.17: on an L counter, arm 2's area of the same level (X0–Z1 is arm 1's).</param>
     /// <param name="Hang">Task E.7: a Dikko board's row: its props hang on the rails in one line against the back.</param>
     /// <param name="BaseNo">Task E.8c: the top of the unit's base (or sub-base) number n; 0 = not a base.</param>
+    /// <param name="Turned">Task K.3: the top of a turned base: X0–Z1 is the area before the turn, about this point.</param>
+    /// <param name="Curve">Task K.2b: the shaped opening the level is in (mm from the floor): what stands on it stays under it; null = straight sides and top.</param>
     public sealed record Level(int ShelfNo, int BoardNo, double X0, double X1, double Z0, double Z1, double Y, double Clear, DeckSlope? Slope = null, ArmArea? Arm2 = null,
-        bool Hang = false, int BaseNo = 0)
+        bool Hang = false, int BaseNo = 0, Turn? Turned = null, IReadOnlyList<Point>? Curve = null)
     {
         public bool Matches(int shelf, int board, int onBase = 0) => onBase > 0 ? BaseNo == onBase : BaseNo == 0 && (board > 0 ? BoardNo == board : BoardNo == 0 && ShelfNo == shelf);
+    }
+
+    /// <summary>Task K.3: a turn of whole degrees about a point of the unit's frame, clockwise seen from above (as <see cref="FreeUnitCorners"/>).</summary>
+    public readonly record struct Turn(double X, double Z, int Degrees)
+    {
+        public (double X, double Z) Apply(double x, double z) => Rotate(x, z, Degrees);
+
+        public (double X, double Z) Undo(double x, double z) => Rotate(x, z, -Degrees);
+
+        private (double X, double Z) Rotate(double x, double z, int degrees)
+        {
+            var (sin, cos) = Math.SinCos(degrees * Math.PI / 180);
+            return (X + ((x - X) * cos) - ((z - Z) * sin), Z + ((x - X) * sin) + ((z - Z) * cos));
+        }
     }
 
     /// <summary>
@@ -47,7 +63,14 @@ public static class DesignLayout
         int BoardCount, int? BoardLengthMm, int? BoardWidthMm, int FromFloorMm = 0, UnitTopShape Shape = UnitTopShape.Flat,
         DeckStyle Deck = DeckStyle.Flat, int DeckSteps = ShopUnit.DefaultDeckSteps, int DeckRiseMm = ShopUnit.DefaultDeckRiseMm,
         int Arm1DepthMm = ShopUnit.DefaultArmMm, int Arm2DepthMm = ShopUnit.DefaultArmMm, CornerSide Corner = CornerSide.Left,
-        int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1);
+        int RailGapMm = 0, int NichesAcross = 1, int NichesDown = 1, IReadOnlyList<LevelLook>? Looks = null,
+        IReadOnlyList<NicheMerge>? Merges = null);
+
+    /// <summary>Task K.2: what a level's own look (<see cref="ShopShelfLook"/>) changes for what stands on it.</summary>
+    public sealed record LevelLook(int Shelf, bool HasPanel, int? DepthMm);
+
+    /// <summary>Task K.2 (BACK_PANEL_MM on the screen): how much of a level's depth its standing panel takes at the back.</summary>
+    public const int BackPanelMm = 30;
 
     /// <summary>
     /// Task D.15: a deck rising from <see cref="Front"/> (z, its height 0) to <see cref="Back"/> (z, <see cref="Rise"/> mm higher):
@@ -372,16 +395,15 @@ public static class DesignLayout
     }
 
     /// <summary>A rectangle centred on cx, cy with corners rounded by r, counter-clockwise from the right edge.</summary>
-    public static IReadOnlyList<Point> RoundedBox(double cx, double cy, double halfW, double halfH, double r)
+    public static IReadOnlyList<Point> RoundedBox(double cx, double cy, double halfW, double halfH, double r, int steps = 8)
     {
-        const int Steps = 8;
         List<Point> points = [];
         var corners = new[] { (halfW - r, halfH - r, 0.0), (-(halfW - r), halfH - r, 90.0), (-(halfW - r), -(halfH - r), 180.0), (halfW - r, -(halfH - r), 270.0) };
         foreach (var (x, y, from) in corners)
         {
-            for (var i = 0; i <= Steps; i++)
+            for (var i = 0; i <= steps; i++)
             {
-                var a = (from + (90.0 * i / Steps)) * Math.PI / 180;
+                var a = (from + (90.0 * i / steps)) * Math.PI / 180;
                 points.Add(new(Math.Round(cx + x + (r * Math.Cos(a)), 3), Math.Round(cy + y + (r * Math.Sin(a)), 3)));
             }
         }
@@ -420,8 +442,54 @@ public static class DesignLayout
         return hw - (hw / 2 * Math.Abs(y - ((y0 + y1) / 2)) / halfH);
     }
 
+    /// <summary>
+    /// Task K.2b (geometry.ts isNiche): one opening without a base, shelves, boards or rails, that hangs or has a shape of its own.
+    /// <see cref="UnitShape.Merges"/> null = made before counters could be designed on their own (or straight in a shop): laid out and checked
+    /// as before, so an older or quoted design never changes. A list, also an empty one, = made as a counter; its copies keep it.
+    /// </summary>
+    private static bool IsNiche(UnitShape u, GlassStyle glass) =>
+        u.Merges is not null && IsWallType(glass) && u.BaseHeightMm <= 0 && u.WidthMm > 4 * Panel && u.HeightMm > 4 * Panel && (u.Shape != UnitTopShape.Flat || u.FromFloorMm != 0)
+        && NicheCells(u, glass).Count == 0 && u.RailGapMm <= 0 && u.BoardCount <= 0 && !u.ShelfHeights.Any(s => s > 0 && s < u.HeightMm);
+
+    /// <summary>
+    /// Task K.2b (geometry.ts nicheBody): a niche's opening in the unit's frame, and the height and half width of its floor: its lined
+    /// bottom, or in a round one a flat floor a fifth of the corner up. The same straight steps as the screen, so both agree at the edge.
+    /// </summary>
+    private static (IReadOnlyList<Point> Inner, double FloorY, double FloorHalf) NicheBody(UnitShape u, GlassStyle glass)
+    {
+        var (w, h) = ((u.WidthMm / 2.0) - Panel, (u.HeightMm / 2.0) - Panel);
+        if (IsCutOut(u.Shape))
+        {
+            var (hw, hh) = u.Shape == UnitTopShape.Circle ? (Math.Min(w, h), Math.Min(w, h)) : (w, h);
+            var corner = Math.Min(hw, hh) * (u.Shape == UnitTopShape.RoundedRectangle ? 2 * RoundedCorner : 1);
+            return (RoundedBox(0, u.HeightMm / 2.0, hw, hh, corner, 24), (u.HeightMm / 2.0) - hh + (0.2 * corner), hw - (0.4 * corner));
+        }
+
+        if (Arch(u, glass, u.Shape) is not { } a)
+        {
+            return ([new(w, 0), new(w, u.HeightMm - Panel), new(-w, u.HeightMm - Panel), new(-w, 0)], 2, w);
+        }
+
+        var from = Math.Asin(Math.Min(1, w / a.Radius));
+        return ([new(-w, 0), new(w, 0), .. Enumerable.Range(0, 41).Select(i => from * (1 - (i / 20.0)))
+            .Select(t => new Point(a.Radius * Math.Sin(t), a.Spring + a.Rise - a.Radius + (a.Radius * Math.Cos(t))))], 2, w);
+    }
+
+    /// <summary>True when something this high (mm from the floor) pokes through the level's curve at its left or right end (1 mm play; overlaps.ts overlapWarnings).</summary>
+    private static bool PastCurve(Level level, double x, double half, double top)
+    {
+        return level.Curve is { } curve && (top > TopAt(x - half) + 1 || top > TopAt(x + half) + 1);
+
+        // How high the opening reaches there (geometry.ts topAt); outside it, nowhere.
+        double TopAt(double at) => curve.Select((p, i) => (A: p, B: curve[(i + 1) % curve.Count]))
+            .Where(e => Math.Min(e.A.X, e.B.X) <= at && Math.Max(e.A.X, e.B.X) >= at)
+            .Select(e => e.A.X == e.B.X ? Math.Max(e.A.Y, e.B.Y) : e.A.Y + ((e.B.Y - e.A.Y) * (at - e.A.X) / (e.B.X - e.A.X)))
+            .DefaultIfEmpty(double.NegativeInfinity).Max();
+    }
+
     /// <summary>One niche opening, in mm in the unit's own frame: x from the centre, y up from the unit's bottom.</summary>
-    public readonly record struct Cell(double X0, double X1, double Y0, double Y1);
+    /// <param name="Box">Task K.5: its number, row × openings across + column of its bottom-left opening.</param>
+    public readonly record struct Cell(double X0, double X1, double Y0, double Y1, int Box = 0);
 
     /// <summary>
     /// Task E.6 (geometry.ts nicheCells): a niche panel's openings, row by row from the bottom, left to right; empty unless it is a
@@ -438,11 +506,16 @@ public static class DesignLayout
             return [];
         }
 
-        return [.. Enumerable.Range(0, down).SelectMany(r => Enumerable.Range(0, across).Select(c =>
-        {
-            var (x0, y0) = ((-u.WidthMm / 2.0) + f + (c * (cw + f)), b + f + (r * (ch + f)));
-            return new Cell(x0, x0 + cw, y0, y0 + ch);
-        }))];
+        // Task K.5: joined openings are one, with the frames between them; the ones they swallow are gone.
+        var merges = u.Merges ?? [];
+        return [.. Enumerable.Range(0, down).SelectMany(r => Enumerable.Range(0, across).Select(c => (Row: r, Column: c)))
+            .Where(at => !merges.Any(m => m.Covers(at.Row, at.Column) && (m.Row, m.Column) != at))
+            .Select(at =>
+            {
+                var (x0, y0) = ((-u.WidthMm / 2.0) + f + (at.Column * (cw + f)), b + f + (at.Row * (ch + f)));
+                var m = merges.FirstOrDefault(m => (m.Row, m.Column) == at, new NicheMerge(at.Row, at.Column, 1, 1));
+                return new Cell(x0, x0 + (m.Columns * (cw + f)) - f, y0, y0 + (m.Rows * (ch + f)) - f, (at.Row * across) + at.Column);
+            })];
     }
 
     /// <summary>
@@ -484,10 +557,19 @@ public static class DesignLayout
     /// <summary>Task E.8a: a base's size as the layout needs it (<see cref="ShopBase"/>).</summary>
     /// <param name="FromLeftMm">Task E.8c: moved by hand: mm from the left end of the deck (or its base's top) to its left edge; null = spread evenly.</param>
     /// <param name="Shelf">Task F.36: 0 = the deck, 1… = a shelf (a sub-base has 0: it goes where its base goes).</param>
-    public sealed record BaseSize(int OnBase, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, int? FromLeftMm = null, int Shelf = 0);
+    /// <param name="FromFrontMm">Task K.3: mm from the front edge of what it stands on to its own front edge; null = in the middle.</param>
+    /// <param name="TurnDegrees">Task K.3: turned about its own centre; a sub-base turns with its base as well.</param>
+    /// <param name="RaiseMm">Task K.3: standing on a step this high.</param>
+    public sealed record BaseSize(int OnBase, int WidthMm, int DepthMm, int HeightMm, int Tiers, int StepMm, int? FromLeftMm = null, int Shelf = 0,
+        int? FromFrontMm = null, int TurnDegrees = 0, int RaiseMm = 0)
+    {
+        /// <summary>Placed front to back or turned by hand: its footprint counts, not its width in a row.</summary>
+        public bool IsFreelyPlaced => FromFrontMm is not null || TurnDegrees != 0;
+    }
 
     /// <summary>Task E.8a: one tier of a placed base: centre (x across, z to the front, mm in the unit's frame), bottom above the floor, size.</summary>
-    public sealed record BaseTier(int BaseNo, double X, double Z, double Bottom, double WidthMm, double DepthMm, double HeightMm);
+    /// <param name="TurnDegrees">Task K.3: the block's whole turn about its centre (with its base's).</param>
+    public sealed record BaseTier(int BaseNo, double X, double Z, double Bottom, double WidthMm, double DepthMm, double HeightMm, int TurnDegrees = 0);
 
     /// <summary>
     /// Task E.8a (bases.ts baseTiers): bases spread evenly across the deck, or (task F.36) their shelf, sub-bases across the top tier of their base,
@@ -503,9 +585,9 @@ public static class DesignLayout
         }
 
         var levels = Levels(u, glass);
-        var placed = new (double X, double Z, double Bottom)?[bases.Count];
+        var placed = new (double X, double Z, double Bottom, int Turn)?[bases.Count];
         var tiers = new List<BaseTier>();
-        void Spread(int onBase, int shelf, double x0, double x1, double z, double bottom)
+        void Spread(int onBase, int shelf, double x0, double x1, double z0, double z1, double floor, Turn turned)
         {
             var mine = Enumerable.Range(0, bases.Count).Where(i => bases[i].OnBase == onBase && (onBase > 0 || bases[i].Shelf == shelf)).ToList();
             var gap = (x1 - x0 - mine.Sum(i => bases[i].WidthMm)) / (mine.Count + 1);
@@ -513,13 +595,16 @@ public static class DesignLayout
             foreach (var i in mine)
             {
                 var b = bases[i];
-                var x = (b.FromLeftMm is { } left ? x0 + left : at) + (b.WidthMm / 2.0);
-                placed[i] = (x, z, bottom); // task E.8c: a base moved by hand keeps its place
+                var x = (b.FromLeftMm is { } left ? x0 + left : at) + (b.WidthMm / 2.0); // task E.8c: a base moved by hand keeps its place
+                var z = b.FromFrontMm is { } front ? z1 - front - (b.DepthMm / 2.0) : (z0 + z1) / 2;
+                var (turn, bottom) = ((turned.Degrees + b.TurnDegrees) % 360, floor + b.RaiseMm);
+                (x, z) = turned.Degrees == 0 ? (x, z) : turned.Apply(x, z);
+                placed[i] = (x, z, bottom, turn);
                 at += b.WidthMm + gap;
                 var each = b.HeightMm / (double)b.Tiers;
                 for (var t = 0; t < b.Tiers; t++)
                 {
-                    tiers.Add(new(i + 1, x, z, bottom + (t * each), b.WidthMm - (2.0 * b.StepMm * t), b.DepthMm - (2.0 * b.StepMm * t), each));
+                    tiers.Add(new(i + 1, x, z, bottom + (t * each), b.WidthMm - (2.0 * b.StepMm * t), b.DepthMm - (2.0 * b.StepMm * t), each, turn));
                 }
             }
         }
@@ -528,7 +613,7 @@ public static class DesignLayout
         {
             if (BaseLevel(levels, shelf) is { } level)
             {
-                Spread(0, shelf, level.X0, level.X1, (level.Z0 + level.Z1) / 2, level.Y);
+                Spread(0, shelf, level.X0, level.X1, level.Z0, level.Z1, level.Y, default);
             }
         }
 
@@ -537,8 +622,9 @@ public static class DesignLayout
             if (bases[i].OnBase == 0 && placed[i] is { } at)
             {
                 var b = bases[i];
-                var top = b.WidthMm - (2.0 * b.StepMm * (b.Tiers - 1));
-                Spread(i + 1, 0, at.X - (top / 2), at.X + (top / 2), at.Z, at.Bottom + b.HeightMm);
+                var smaller = 2.0 * b.StepMm * (b.Tiers - 1);
+                var (top, deep) = (b.WidthMm - smaller, b.DepthMm - smaller);
+                Spread(i + 1, 0, at.X - (top / 2), at.X + (top / 2), at.Z - (deep / 2), at.Z + (deep / 2), at.Bottom + b.HeightMm, new(at.X, at.Z, at.Turn));
             }
         }
 
@@ -558,43 +644,75 @@ public static class DesignLayout
         ArgumentNullException.ThrowIfNull(bases);
         var b = bases[index];
         var shelf = b.OnBase > 0 ? bases[b.OnBase - 1].Shelf : b.Shelf;
-        if (shelf == 0)
+        var deck = shelf == 0 && u.Merges is null; // a niche case's box 0 is a box like the others (task K.5)
+        if (deck && !b.IsFreelyPlaced && b.RaiseMm == 0)
         {
             return null;
         }
 
-        if (RailHeights(u, glass).Count > 0)
+        if (shelf > 0 && RailHeights(u, glass).Count > 0)
         {
             return b.OnBase > 0 ? null : (nameof(b.Shelf), "A Dikko board's rows cannot hold bases.");
         }
 
         if (BaseLevel(Levels(u, glass), shelf) is not { } level)
         {
-            return b.OnBase > 0 ? null : (nameof(b.Shelf), "Choose the deck or a shelf of this unit."); // a sub-base: its base says so
+            return b.OnBase > 0 ? null : (nameof(b.Shelf), u.Merges is null ? "Choose the deck or a shelf of this unit." : NoSuchBox); // a sub-base: its base says so
         }
 
         var feet = BaseTiers(u, glass, bases).GroupBy(t => t.BaseNo).ToDictionary(g => g.Key, g => g.ToList());
         var me = feet[index + 1][0];
-        if (NicheCells(u, glass) is { Count: > 0 } cells && !cells.Any(c => me.X - (me.WidthMm / 2) >= c.X0 - 1 && me.X + (me.WidthMm / 2) <= c.X1 + 1))
+        var across = HalfFootprint(me.WidthMm, me.DepthMm, me.TurnDegrees).X;
+        if (NicheCells(u, glass) is { Count: > 0 } cells && !cells.Any(c => me.X - across >= c.X0 - 1 && me.X + across <= c.X1 + 1))
         {
             return (nameof(b.FromLeftMm), "Crosses a niche divider: fit it inside one opening.");
         }
 
+        var place = u.Merges is not null ? "this box" : deck ? "the deck" : $"Shelf {shelf}";
         if (b.OnBase > 0)
         {
             var top = feet[b.OnBase][^1];
-            return AcrossProblem(top.X - (top.WidthMm / 2), top.X + (top.WidthMm / 2), $"the top of base {b.OnBase}", "sub-bases");
+            if (Freely())
+            {
+                var area = TopOf(top, 0);
+                return me.Bottom + b.HeightMm > level.Y + level.Clear ? (nameof(b.HeightMm), $"{b.HeightMm + b.RaiseMm} mm tall with its step: too tall on base {b.OnBase}.")
+                    : FootprintProblem(area, $"the top of base {b.OnBase}") ?? CurveProblem();
+            }
+
+            return deck ? null : AcrossProblem(top.X - (top.WidthMm / 2), top.X + (top.WidthMm / 2), $"the top of base {b.OnBase}", "sub-bases");
         }
 
-        var tall = b.HeightMm + bases.Where(s => s.OnBase == index + 1).Select(s => s.HeightMm).DefaultIfEmpty(0).Max();
-        return tall > level.Clear ? (nameof(b.HeightMm), $"{tall} mm tall with its sub-bases; Shelf {shelf} has {Math.Floor(level.Clear)} mm free.")
-            : b.DepthMm > level.Z1 - level.Z0 ? (nameof(b.DepthMm), $"Deeper than Shelf {shelf} ({JsRound(level.Z1 - level.Z0)} mm).")
-            : AcrossProblem(level.X0, level.X1, $"Shelf {shelf}", "bases");
+        var tall = b.RaiseMm + b.HeightMm + bases.Where(s => s.OnBase == index + 1).Select(s => s.HeightMm + s.RaiseMm).DefaultIfEmpty(0).Max();
+        return tall > level.Clear ? (nameof(b.HeightMm), $"{tall} mm tall with its sub-bases; {place} has {Math.Floor(level.Clear)} mm free.")
+            : deck || Freely() ? FootprintProblem(level, place) ?? CurveProblem()
+            : b.DepthMm > level.Z1 - level.Z0 ? (nameof(b.DepthMm), $"Deeper than {place} ({JsRound(level.Z1 - level.Z0)} mm).")
+            : AcrossProblem(level.X0, level.X1, place, "bases");
+
+        IEnumerable<int> Here() => Enumerable.Range(0, bases.Count).Where(i => bases[i].OnBase == b.OnBase && bases[i].Shelf == b.Shelf);
+
+        // Task K.3: one of them stands in a row of its own or is turned, so the footprints are compared, not the widths in a row.
+        bool Freely() => Here().Any(i => bases[i].IsFreelyPlaced) || (deck && b.RaiseMm > 0);
+
+        (string, string)? FootprintProblem(Level area, string where)
+        {
+            if (!Inside(area, me.X, me.Z, me.WidthMm, me.DepthMm, me.TurnDegrees))
+            {
+                return (nameof(b.FromLeftMm), $"Runs past {where}.");
+            }
+
+            var next = deck ? -1 : Here().FirstOrDefault(i => i != index && Overlap(Footprint(feet[i + 1][0]), Footprint(me)), -1); // on the deck only the screen compares, as before
+            return next < 0 ? null : (nameof(b.FromLeftMm), $"Overlaps {(b.OnBase > 0 ? "sub-base" : "base")} {next + 1}.");
+        }
+
+        // Task K.2b: it and its sub-bases (they rise with it) stay under a shaped niche's curve.
+        (string, string)? CurveProblem() => Enumerable.Range(0, bases.Count).Where(i => i == index || bases[i].OnBase == index + 1)
+            .Any(i => feet[i + 1][0] is var t && PastCurve(level, t.X, HalfFootprint(t.WidthMm, t.DepthMm, t.TurnDegrees).X, t.Bottom + bases[i].HeightMm))
+            ? (nameof(b.FromLeftMm), TouchesCurve) : null;
 
         // Everything beside it on that shelf or base top fits side by side; one moved by hand stays on it and off its neighbours.
         (string, string)? AcrossProblem(double x0, double x1, string where, string what)
         {
-            var here = Enumerable.Range(0, bases.Count).Where(i => bases[i].OnBase == b.OnBase && bases[i].Shelf == b.Shelf).ToList();
+            var here = Here().ToList();
             var (need, room) = (here.Sum(i => bases[i].WidthMm), JsRound(x1 - x0));
             if (need > room)
             {
@@ -611,6 +729,91 @@ public static class DesignLayout
         }
     }
 
+    private const string TouchesCurve = "Touches the curve of the niche: move it to the middle or choose a smaller one.";
+
+    public const string NoSuchBox = "Choose a box of this niche case.";
+
+    /// <summary>Task K.3: half the width and depth a turned footprint takes along the unit's own axes.</summary>
+    public static (double X, double Z) HalfFootprint(double widthMm, double depthMm, int turnDegrees)
+    {
+        var (sin, cos) = Math.SinCos(turnDegrees * Math.PI / 180);
+        return (((Math.Abs(cos) * widthMm) + (Math.Abs(sin) * depthMm)) / 2, ((Math.Abs(sin) * widthMm) + (Math.Abs(cos) * depthMm)) / 2);
+    }
+
+    /// <summary>Task K.3: true when a footprint centred on x, z and turned stands wholly on the level (1 mm play), or on arm 2 of an L.</summary>
+    public static bool Inside(Level level, double x, double z, double widthMm, double depthMm, int turnDegrees)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        if (level.Turned is { } t)
+        {
+            (x, z) = t.Undo(x, z);
+            turnDegrees -= t.Degrees;
+        }
+
+        var (hx, hz) = HalfFootprint(widthMm, depthMm, turnDegrees);
+        bool In(double x0, double x1, double z0, double z1) => x - hx >= x0 - 1 && x + hx <= x1 + 1 && z - hz >= z0 - 1 && z + hz <= z1 + 1;
+        return In(level.X0, level.X1, level.Z0, level.Z1) || (level.Arm2 is { } a && In(a.X0, a.X1, a.Z0, a.Z1));
+    }
+
+    /// <summary>Task K.3: why a piece placed by hand cannot stand there; null = it can. What it bumps into is only shown on the screen, as for every piece.</summary>
+    public static string? PieceProblem(Level level, int widthMm, int depthMm, int heightMm, PiecePlace at)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        return level.Hang && at.RaiseMm > 0 ? "A prop on a Dikko board's row hangs: it cannot stand on a step."
+            : at.RaiseMm + heightMm > level.Clear ? $"Too tall here: {at.RaiseMm + heightMm} mm with its step, room for {Math.Max(0, Math.Floor(level.Clear))} mm."
+            : !Inside(level, at.X, at.Z, widthMm, depthMm, at.Turn) ? "Stands past the edge of what it stands on."
+            : PastCurve(level, at.X, HalfFootprint(widthMm, depthMm, at.Turn).X, level.Y + RiseAt(level, at.Z) + at.RaiseMm + heightMm) ? TouchesCurve
+            : null;
+    }
+
+    private static Point[] Footprint(BaseTier t)
+    {
+        var turn = new Turn(t.X, t.Z, t.TurnDegrees);
+        return [.. new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) }.Select(k => turn.Apply(t.X + (k.Item1 * t.WidthMm / 2), t.Z + (k.Item2 * t.DepthMm / 2))).Select(p => new Point(p.X, p.Z))];
+    }
+
+    /// <summary>True when two convex shapes overlap by more than 1 mm (units.ts shapesOverlap); a wall is a shape of two points.</summary>
+    public static bool Overlap(IReadOnlyList<Point> p, IReadOnlyList<Point> q)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        ArgumentNullException.ThrowIfNull(q);
+        foreach (var shape in new[] { p, q })
+        {
+            for (var i = 0; i < shape.Count; i++)
+            {
+                var (a, b) = (shape[i], shape[(i + 1) % shape.Count]);
+                var (ax, ay) = (a.Y - b.Y, b.X - a.X);
+                var length = Math.Sqrt((ax * ax) + (ay * ay));
+                length = length == 0 ? 1 : length;
+                var (p0, p1) = Span(p, ax / length, ay / length);
+                var (q0, q1) = Span(q, ax / length, ay / length);
+                if (p1 <= q0 + 1 || q1 <= p0 + 1)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+
+        static (double Min, double Max) Span(IReadOnlyList<Point> s, double ax, double ay)
+        {
+            var (min, max) = (double.PositiveInfinity, double.NegativeInfinity);
+            foreach (var pt in s)
+            {
+                var at = (pt.X * ax) + (pt.Y * ay);
+                (min, max) = (Math.Min(min, at), Math.Max(max, at));
+            }
+
+            return (min, max);
+        }
+    }
+
+    /// <summary>The top of a base's highest tier as a level (before its turn).</summary>
+    private static Level TopOf(BaseTier t, double clear) => new(0, 0,
+        t.X - (t.WidthMm / 2), t.X + (t.WidthMm / 2), t.Z - (t.DepthMm / 2), t.Z + (t.DepthMm / 2), t.Bottom + t.HeightMm,
+        clear, BaseNo: t.BaseNo, Turned: t.TurnDegrees == 0 ? null : new Turn(t.X, t.Z, t.TurnDegrees));
+
     /// <summary>Task F.36: what stands on the top of base <paramref name="onBase"/> (1…) is too tall for the shelf that base is on; null = it fits, or that base is on the deck (only the screen checks there).</summary>
     public static string? TooTallOnShelfBase(UnitShape u, GlassStyle glass, IReadOnlyList<BaseSize> bases, int onBase, int heightMm)
     {
@@ -622,8 +825,8 @@ public static class DesignLayout
 
         var b = bases[onBase - 1];
         var shelf = b.OnBase > 0 ? bases[b.OnBase - 1].Shelf : b.Shelf;
-        return shelf > 0 && Levels(u, glass, bases).FirstOrDefault(l => l.BaseNo == onBase) is { } top && heightMm > top.Clear
-            ? $"Too tall for Base {onBase} on shelf {shelf}: {heightMm} mm, room for {Math.Max(0, Math.Floor(top.Clear))} mm."
+        return (shelf > 0 || u.Merges is not null) && Levels(u, glass, bases).FirstOrDefault(l => l.BaseNo == onBase) is { } top && heightMm > top.Clear
+            ? $"Too tall for Base {onBase}{(u.Merges is null ? $" on shelf {shelf}" : string.Empty)}: {heightMm} mm, room for {Math.Max(0, Math.Floor(top.Clear))} mm."
             : null;
     }
 
@@ -648,16 +851,32 @@ public static class DesignLayout
             return under.Clear - (y - under.Y);
         }
 
-        var tops = BaseTiers(u, glass, bases).GroupBy(t => t.BaseNo).Select(g => g.Last()).Select(t => new Level(0, 0,
-            t.X - (t.WidthMm / 2), t.X + (t.WidthMm / 2), t.Z - (t.DepthMm / 2), t.Z + (t.DepthMm / 2), t.Bottom + t.HeightMm,
-            Clear(t.BaseNo, t.Bottom + t.HeightMm), BaseNo: t.BaseNo));
+        var tops = BaseTiers(u, glass, bases).GroupBy(t => t.BaseNo).Select(g => g.Last()).Select(t => TopOf(t, Clear(t.BaseNo, t.Bottom + t.HeightMm)) with { Curve = levels[0].Curve }); // a curved niche has one level
         return [.. levels, .. tops];
     }
 
-    /// <summary>The deck, each shelf, then each board, lowest first (props.ts levelsOf).</summary>
+    /// <summary>
+    /// The deck, each shelf, then each board, lowest first (props.ts levelsOf). Task K.2, for every glass type: a shelf with a
+    /// depth of its own ends that far from its back edge, then a standing panel moves the back edge forward. Boards stay as they are.
+    /// </summary>
     public static IReadOnlyList<Level> Levels(UnitShape u, GlassStyle glass)
     {
         ArgumentNullException.ThrowIfNull(u);
+        var levels = FullLevels(u, glass);
+        return u.Looks is not { Count: > 0 } looks ? levels : [.. levels.Select(l =>
+        {
+            if (l.BoardNo > 0 || looks.FirstOrDefault(x => x.Shelf == l.ShelfNo) is not { } look)
+            {
+                return l;
+            }
+
+            var z1 = look.DepthMm is { } depth ? Math.Min(l.Z1, l.Z0 + depth) : l.Z1;
+            return l with { Z0 = look.HasPanel ? Math.Min(z1, l.Z0 + BackPanelMm) : l.Z0, Z1 = z1 };
+        })];
+    }
+
+    private static IReadOnlyList<Level> FullLevels(UnitShape u, GlassStyle glass)
+    {
         var (w, h, d, b) = (u.WidthMm, u.HeightMm, u.DepthMm, Math.Min(u.BaseHeightMm, u.HeightMm));
         if (!(w > 0 && h > 0 && d > 0))
         {
@@ -678,6 +897,12 @@ public static class DesignLayout
             var across = Math.Clamp(u.NichesAcross, 1, ShopUnit.MaxNiches);
             var halfRow = (w - ShopUnit.NicheFrameMm) / 2.0;
             var front = (d / 2.0) - (g > 0 ? Glass : 0);
+            if (u.Merges is not null)
+            {
+                // Task K.5: each box is a level of its own.
+                return [.. cells.Select(c => new Level(c.Box, 0, c.X0, c.X1, (-d / 2.0) + Panel, front, c.Y0 + u.FromFloorMm, c.Y1 - c.Y0))];
+            }
+
             return [.. cells.Where((_, i) => i % across == 0).Select((c, r) =>
                 new Level(r, 0, -halfRow, halfRow, (-d / 2.0) + Panel, front, c.Y0 + u.FromFloorMm, c.Y1 - c.Y0))];
         }
@@ -736,13 +961,24 @@ public static class DesignLayout
             return [.. levels.Select(l => InArms(u, l))];
         }
 
+        // Task K.2b: a niche's one level lies on its own floor and ends at its shape (a hexagon keeps its level, but its sides count too).
+        var niche = IsNiche(u, glass);
+        IReadOnlyList<Point> FromFloor(IReadOnlyList<Point> points) => [.. points.Select(p => p with { Y = p.Y + u.FromFloorMm })];
+        if (niche && !hexagon)
+        {
+            var (opening, floorY, half) = NicheBody(u, glass);
+            return [deck with { X0 = -half, X1 = half, Y = floorY + u.FromFloorMm, Clear = opening.Max(p => p.Y) - floorY - (slope?.Rise ?? 0),
+                Curve = u.Shape == UnitTopShape.Flat ? null : FromFloor(opening) }];
+        }
+
+        var curve = niche ? FromFloor(HexagonInner(u)) : null;
         return [.. levels.Select(l =>
         {
             var y = hexagon ? Math.Max(l.Y, Panel) : l.Y; // a hexagon's deck is its bottom panel
             var half = Math.Min(box.X, hexagon ? HexagonHalfWidthAt(u, y) : double.PositiveInfinity);
             var x0 = Math.Max(l.X0, -half);
             var z0 = Math.Max(l.Z0, -box.Z);
-            return l with { X0 = x0, X1 = Math.Max(x0, Math.Min(l.X1, half)), Z0 = z0, Z1 = Math.Max(z0, Math.Min(l.Z1, box.Z)), Y = y + u.FromFloorMm };
+            return l with { X0 = x0, X1 = Math.Max(x0, Math.Min(l.X1, half)), Z0 = z0, Z1 = Math.Max(z0, Math.Min(l.Z1, box.Z)), Y = y + u.FromFloorMm, Curve = curve };
         })];
     }
 
@@ -773,6 +1009,12 @@ public static class DesignLayout
         if (quantity <= 0)
         {
             return [];
+        }
+
+        if (level.Turned is { } turn)
+        {
+            // Task K.3: laid out on the base as if it was not turned, then turned with it.
+            return [.. Arrange(level with { Turned = null }, propLengthMm, propWidthMm, quantity, spacing).Select(q => turn.Apply(q.X, q.Z)).Select(q => (JsRound(q.X), JsRound(q.Z)))];
         }
 
         if (level.Arm2 is not { } arm)

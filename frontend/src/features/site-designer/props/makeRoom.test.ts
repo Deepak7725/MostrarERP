@@ -162,9 +162,9 @@ describe('clearBase: the bin of a base', () => {
     expect(newIssues(u, { ...u, ...left }, 'Front', props)).toEqual([])
   })
 
-  it('a unit never gets more than 40 rows of props, which Save refuses', () => {
-    const rows = [row(), ...Array.from({ length: 39 }, (_, k) => row({ id: 10 + k, shelf: 1, quantity: 1, positions: [{ x: 0, z: 0 }] }))]
+  it('a unit never gets more than 120 rows of props, which Save refuses', () => {
+    const rows = [row(), ...Array.from({ length: 119 }, (_, k) => row({ id: 10 + k, shelf: 1, quantity: 1, positions: [{ x: 0, z: 0 }] }))]
     const room = makeRoom(unit({ placements: rows }), 'Front', props, base(), [0])
-    expect(room?.placements.length ?? 0).toBeLessThanOrEqual(40)
+    expect(room?.placements.length ?? 0).toBeLessThanOrEqual(120)
   })
 })

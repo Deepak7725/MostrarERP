@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Mostrar.Domain.Design;
 using Mostrar.Domain.Masters;
+using Mostrar.Infrastructure.Design;
 using Mostrar.Infrastructure.Persistence;
 
 namespace Mostrar.Infrastructure.Sales;
@@ -20,6 +21,11 @@ internal sealed record DesignLine(long? VariantId, string Description, decimal Q
 /// props grouped by catalogue size + body colour + metal colour (a blank colour is the theme's), colours named in the
 /// line text; bases grouped by type, size, colour, print and price (task E.8b); one line per backdrop (a unit's own, else the theme's): per piece = units using it, per sq ft = width ×
 /// (height − base) of those units, lump sum = 1. Cabinets, glass and lighting are never priced.
+/// Task K.2: a level with a picture of its own counts for that picture: one piece, or inner width × the level's opening height
+/// per sq ft. That area is taken off the unit's own backdrop, and a unit whose levels all have a picture of their own is not
+/// counted for its backdrop at all (it cannot be seen). A level given the same picture as its unit is simply part of the unit.
+/// Standing panels: one line per kind (arch, three arches, fluted), one piece per level that has it, at rate 0: the library holds no
+/// price for them, so it is typed on the quotation, or "Give these free" is ticked when the order is made (task J.1).
 /// The fingerprint is a hash of what was counted (ids and counts, not names or rates), so renaming a colour or changing
 /// a price does not show "Design changed".
 /// </summary>
@@ -156,21 +162,32 @@ internal static class DesignQuoteLines
             }
         }
 
-        // Backdrops.
-        var withBackdrop = units.Select(u => (Unit: u, BackdropId: u.BackdropId ?? theme?.BackdropId)).Where(x => x.BackdropId is not null).ToList();
+        // Standing panels (task K.2).
+        var looks = await db.ShopShelfLooks.AsNoTracking().Where(l => unitIds.Contains(l.ShopUnitId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var g in looks.Where(l => l.BackPanel != BackPanel.None).GroupBy(l => l.BackPanel).OrderBy(g => g.Key))
+        {
+            lines.Add(new DesignLine(null, $"Standing backdrop: {PanelName(g.Key)}", g.Count(), UnitFor("NOS"), 0m));
+            keys.Add(Invariant($"k:{(int)g.Key}|{g.Count()}"));
+        }
+
+        // Backdrops: units, then levels with a picture of their own.
+        var glassOf = await db.UnitTypes.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking()
+            .ToDictionaryAsync(t => t.Id, t => t.Glass, cancellationToken).ConfigureAwait(false);
+        var withBackdrop = units.SelectMany(u => BackdropAreas(u, u.BackdropId ?? theme?.BackdropId, glassOf[u.UnitTypeId], looks.Where(l => l.ShopUnitId == u.Id && l.BackdropId is not null))).ToList();
         if (withBackdrop.Count > 0)
         {
-            var backdropIds = withBackdrop.Select(x => x.BackdropId!.Value).Distinct().ToList();
+            var backdropIds = withBackdrop.Select(x => x.BackdropId).Distinct().ToList();
             var backdrops = await db.Backdrops.IgnoreQueryFilters([AppDbContext.SoftDeleteFilter]).AsNoTracking().Where(b => backdropIds.Contains(b.Id))
                 .ToDictionaryAsync(b => b.Id, cancellationToken).ConfigureAwait(false);
-            foreach (var g in withBackdrop.GroupBy(x => x.BackdropId!.Value))
+            foreach (var g in withBackdrop.GroupBy(x => x.BackdropId))
             {
                 var b = backdrops[g.Key];
                 var unitCount = g.Count();
+                var where = Where(g.Count(x => !x.IsLevel), g.Count(x => x.IsLevel));
                 var (quantity, unitCode, detail) = b.Pricing switch
                 {
-                    BackdropPricing.PerSqFt => SqFt(g.Sum(x => (decimal)x.Unit.WidthMm * Math.Max(0, x.Unit.HeightMm - x.Unit.BaseHeightMm)), unitCount),
-                    BackdropPricing.LumpSum => (1m, "NOS", $"lump sum, {Units(unitCount)}"),
+                    BackdropPricing.PerSqFt => SqFt(g.Sum(x => x.SquareMm), where),
+                    BackdropPricing.LumpSum => (1m, "NOS", $"lump sum, {where}"),
                     _ => (unitCount, "NOS", "per piece"),
                 };
                 lines.Add(new DesignLine(null, $"Backdrop: {b.Name} ({detail})", quantity, UnitFor(unitCode), b.Rate, activeHsn.Contains(b.HsnCodeId) ? b.HsnCodeId : null));
@@ -183,11 +200,11 @@ internal static class DesignQuoteLines
         return (lines, Convert.ToHexString(hash));
     }
 
-    private static (decimal, string, string) SqFt(decimal squareMm, int unitCount)
+    private static (decimal, string, string) SqFt(decimal squareMm, string where)
     {
         // At least 0.01 so a line is never 0 (a unit with no height above the base still has a backdrop picked).
         var sqft = Math.Max(0.01m, Math.Round(squareMm / SqMmPerSqFt, 2, MidpointRounding.AwayFromZero));
-        return (sqft, "SQFT", $"per sq ft, {Units(unitCount)}");
+        return (sqft, "SQFT", $"per sq ft, {where}");
     }
 
     private static string ShapeName(BaseShape shape) => shape == BaseShape.Rounded ? "Rounded corners" : shape.ToString();
@@ -206,7 +223,34 @@ internal static class DesignQuoteLines
         _ => "pendant pad",
     };
 
-    private static string Units(int count) => count == 1 ? "1 unit" : $"{count} units";
+    internal static string PanelName(BackPanel panel) => panel switch
+    {
+        BackPanel.ThreeArches => "Three arches",
+        BackPanel.Fluted => "Fluted panel",
+        _ => "Arch",
+    };
+
+    /// <summary>The pictures behind one unit with the area each covers: its levels' own (task K.2) and, where any of it still shows, the unit's.</summary>
+    private static IEnumerable<(long BackdropId, decimal SquareMm, bool IsLevel)> BackdropAreas(ShopUnit unit, long? unitBackdropId, GlassStyle glass, IEnumerable<ShopShelfLook> looks)
+    {
+        var shape = ShopDesignService.ShapeOf(unit);
+        var levels = DesignLayout.Levels(shape, glass).Where(l => l.BoardNo == 0).ToList();
+        // A type turned into a glass counter in the Design library has no back for a level's picture (and no top to measure to).
+        var own = looks.Where(l => l.BackdropId != unitBackdropId && DesignLayout.IsWallType(glass))
+            .Join(levels, l => l.Shelf, v => v.ShelfNo, (l, v) => (BackdropId: l.BackdropId!.Value, Level: v)).OrderBy(x => x.Level.ShelfNo)
+            .Select(x => (x.BackdropId, SquareMm: (decimal)((shape.Merges is null ? DesignLayout.InnerWidth(shape, glass) : x.Level.X1 - x.Level.X0) * // task K.5: a box is as wide as itself
+                 Math.Max(0, x.Level.Clear + (x.Level.Slope?.Rise ?? 0))), IsLevel: true)).ToList();
+        var whole = (decimal)unit.WidthMm * Math.Max(0, unit.HeightMm - unit.BaseHeightMm);
+        return unitBackdropId is { } id && (own.Count == 0 || own.Count < levels.Count)
+            ? own.Prepend((id, Math.Max(0, whole - own.Sum(x => x.SquareMm)), false))
+            : own;
+    }
+
+    private static string Where(int units, int levels) => string.Join(", ", new[]
+    {
+        units == 0 ? null : units == 1 ? "1 unit" : $"{units} units",
+        levels == 0 ? null : levels == 1 ? "1 shelf" : $"{levels} shelves",
+    }.OfType<string>());
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }

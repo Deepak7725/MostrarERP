@@ -20,6 +20,7 @@ using Mostrar.Domain.Common;
 using Mostrar.Domain.Crm;
 using Mostrar.Domain.Design;
 using Mostrar.Domain.Identity;
+using Mostrar.Infrastructure.Design;
 using Mostrar.Domain.Masters;
 using Mostrar.Domain.Numbering;
 using Mostrar.Domain.Records;
@@ -293,8 +294,13 @@ internal sealed partial class QuotationService(
     public async Task<QuotationDto> MakeFromDesignAsync(long shopDesignId, CancellationToken cancellationToken)
     {
         var me = await permissions.GetAsync(cancellationToken).ConfigureAwait(false);
-        var design = await db.ShopDesigns.WithinScope(me, Permissions.SiteDesigns).SingleOrDefaultAsync(d => d.Id == shopDesignId, cancellationToken).ConfigureAwait(false)
+        var design = await db.ShopDesigns.VisibleTo(me).SingleOrDefaultAsync(d => d.Id == shopDesignId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("That shop design was not found.");
+        if (design.IsShared)
+        {
+            throw new BusinessRuleException(ShopDesign.SharedHasNoCustomer); // task K.4
+        }
+
         if (design.Status == ShopDesignStatus.Superseded)
         {
             throw new BusinessRuleException(design.LockedMessage);
@@ -526,10 +532,10 @@ internal sealed partial class QuotationService(
             $"{x.Line.Description} (had ₹{x.Line.Rate:#,0.00}, discount {Percent(x.Line.DiscountPercent)}, GST {Percent(x.Line.GstPercent)}{(x.Line.HsnCode is { } code ? $", HSN {code}" : string.Empty)})")), .. kept]);
     }
 
-    /// <summary>The same design line in two revisions: its size and text. A backdrop's "3 units" counts, so it is left out.</summary>
+    /// <summary>The same design line in two revisions: its size and text. A backdrop's "3 units, 2 shelves" counts, so it is left out.</summary>
     private static string DesignKey(long? variantId, string description) => $"{variantId}|{UnitCount().Replace(description, ")")}";
 
-    [GeneratedRegex(@", \d+ units?\)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(, \d+ (units?|shelf|shelves))+\)$", RegexOptions.CultureInvariant)]
     private static partial Regex UnitCount();
 
     /// <summary>

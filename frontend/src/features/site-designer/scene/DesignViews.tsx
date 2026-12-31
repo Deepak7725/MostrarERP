@@ -27,7 +27,7 @@ const VIEW_NAMES: Record<DesignView, string> = { plan: '2D plan', '3d': '3D', wa
  * showing the customer (Esc or the button closes it). Task D.6 adds Walk (first person at the eye height) and, on the design
  * page, "Take snapshot" in 3D and Walk.
  */
-export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, onDrag, unitMoves, pickedUnit, onPick, onWall, face, history, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false, planNow = false, show3d = 0, emptyAction, behindDialog = false, alone, onAlone, presentTitle }: {
+export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMoveBase, onDrag, unitMoves, pickedUnit, onPick, onWall, face, history, eyeHeightMm, onSnapshot, views = ALL_VIEWS, fill = false, show3d = 0, emptyAction, behindDialog = false, alone, onAlone, presentTitle }: {
   /** The FloorPlan, drawn by the page (it may allow dragging counters); needed when the views include "plan". */
   plan?: ReactNode
   shop: SceneShop
@@ -57,8 +57,6 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
   views?: DesignView[]
   /** Fills the height it is given (the editor's Workspace preview) instead of a fixed stage height. */
   fill?: boolean
-  /** Task E.10: points are being marked on the plan picture, so the 2D plan stays in front. */
-  planNow?: boolean
   /** Task F.40: each new number opens the 3D view in this card (walls were just drawn); the person switches freely after. */
   show3d?: number
   /** The editor: a button on the elevation while there are no walls (the plan has its own). */
@@ -72,9 +70,8 @@ export function DesignViews({ plan, shop, library, unitTypes, onPlacements, onMo
   presentTitle?: string
 }) {
   // Task F.39: a design with units opens on the picture people came for.
-  const [picked, setView] = useState<DesignView>(() => (views.includes('3d') && (shop.freeUnits?.length || shop.walls.some((w) => w.units?.length)) ? '3d' : views[0]!))
+  const [view, setView] = useState<DesignView>(() => (views.includes('3d') && (shop.freeUnits?.length || shop.walls.some((w) => w.units?.length)) ? '3d' : views[0]!))
   const [presenting, setPresenting] = useState(false)
-  const view = planNow ? 'plan' : picked
   const [fullPicked, setFull] = useState(false)
   const full = fullPicked && !behindDialog
   const [shown3d, setShown3d] = useState(show3d)

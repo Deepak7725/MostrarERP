@@ -41,7 +41,9 @@ internal sealed class SharedDesigns(AppDbContext db, IClock clock, IServiceScope
             // Only what this design uses leaves the server: its theme, its backdrops, its props.
             var units = d.Walls.SelectMany(w => w.Units).Concat(d.FreeUnits).ToList();
             var themes = lib.Themes.Where(t => t.Id == d.ThemeId).ToList();
-            var backdropIds = units.Select(u => u.BackdropId).Concat(themes.Select(t => t.BackdropId)).OfType<long>().ToHashSet();
+            var backdropIds = units.Select(u => u.BackdropId)
+                .Concat(units.SelectMany(u => u.Bases ?? []).Select(b => b.PrintBackdropId)).Concat(units.SelectMany(u => u.ShelfLooks ?? []).Select(l => l.BackdropId))
+                .Concat(themes.Select(t => t.BackdropId)).OfType<long>().ToHashSet();
             var propIds = units.SelectMany(u => u.Placements).Select(p => p.PropId).ToHashSet();
 
             var dto = new SharedDesignDto(
@@ -55,7 +57,7 @@ internal sealed class SharedDesigns(AppDbContext db, IClock clock, IServiceScope
                 [.. lib.Props.Where(p => propIds.Contains(p.Id))],
                 lib.Walk.EyeHeightMm,
                 d.FloorTileMm, d.FloorBorderMm, d.FloorInlayMm, d.FloorAccentColourId,
-                string.IsNullOrWhiteSpace(phone) ? null : phone);
+                string.IsNullOrWhiteSpace(phone) ? null : phone, d.IsCounter, d.CounterLook);
             return new SharedLinkResult<SharedDesignDto>(link.State, companyName, dto);
         }).ConfigureAwait(false);
     }
@@ -96,6 +98,8 @@ internal sealed class SharedDesigns(AppDbContext db, IClock clock, IServiceScope
             var used = await companyDb.ShopUnits.AnyAsync(u => u.ShopDesignId == link.DesignId && u.BackdropId == backdropId, cancellationToken).ConfigureAwait(false)
                 || await companyDb.ShopBases.AnyAsync(b => b.PrintBackdropId == backdropId
                     && companyDb.ShopUnits.Any(u => u.Id == b.ShopUnitId && u.ShopDesignId == link.DesignId), cancellationToken).ConfigureAwait(false) // task E.8a
+                || await companyDb.ShopShelfLooks.AnyAsync(l => l.BackdropId == backdropId
+                    && companyDb.ShopUnits.Any(u => u.Id == l.ShopUnitId && u.ShopDesignId == link.DesignId), cancellationToken).ConfigureAwait(false) // task K.2
                 || await companyDb.DesignThemes.AnyAsync(t => t.BackdropId == backdropId && themeIds.Contains(t.Id), cancellationToken).ConfigureAwait(false);
             return used ? await sp.GetRequiredService<IDesignLibraryService>().OpenBackdropImageAsync(backdropId, cancellationToken).ConfigureAwait(false) : null;
         }).ConfigureAwait(false);

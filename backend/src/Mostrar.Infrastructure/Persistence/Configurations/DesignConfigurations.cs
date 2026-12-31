@@ -156,6 +156,8 @@ internal sealed class ShopUnitConfiguration : IEntityTypeConfiguration<ShopUnit>
         builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.GlassColourId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.BoardColourId).OnDelete(DeleteBehavior.Restrict);
         builder.Ignore(x => x.Finishes);
+        builder.Ignore(x => x.MergeList);
+        builder.Property(x => x.NicheMerges).HasMaxLength(ShopUnit.NicheMergesMaxLength); // task K.5
         builder.HasIndex(x => x.ShopDesignId);
         builder.HasIndex(x => x.ShopWallId);
         builder.HasIndex(x => x.UnitTypeId);
@@ -197,8 +199,22 @@ internal sealed class ShopTrayConfiguration : IEntityTypeConfiguration<ShopTray>
         builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.ColourId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.PadColourId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<TrayType>().WithMany().HasForeignKey(x => x.TrayTypeId).OnDelete(DeleteBehavior.Restrict);
+        builder.Ignore(x => x.PositionList);
         builder.Property(x => x.Rate).HasPrecision(18, 2);
         builder.HasIndex(x => x.ShopUnitId);
+    }
+}
+
+internal sealed class ShopShelfLookConfiguration : IEntityTypeConfiguration<ShopShelfLook>
+{
+    public void Configure(EntityTypeBuilder<ShopShelfLook> builder)
+    {
+        builder.HasOne<ShopUnit>().WithMany().HasForeignKey(x => x.ShopUnitId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PaletteColour>().WithMany().HasForeignKey(x => x.BackColourId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Backdrop>().WithMany().HasForeignKey(x => x.BackdropId).OnDelete(DeleteBehavior.Restrict);
+
+        // Not unique: a removed look stays as a soft-deleted row, so the same shelf may come back. One per shelf is checked on save.
+        builder.HasIndex(x => new { x.ShopUnitId, x.Shelf });
     }
 }
 

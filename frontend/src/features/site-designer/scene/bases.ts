@@ -1,7 +1,8 @@
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { GONE, unitLevels, type Level, type Placement } from '../props/props'
+import { GONE, overhang, unitLevels, type Level, type PiecePosition, type Placement } from '../props/props'
 import type { Point } from '../plan/plan'
-import { isWallType, nicheCells, outlineOf, railHeights, type SceneUnitShape } from './geometry'
+import { shapesOverlap } from '../plan/units'
+import { isBoxCase, isWallType, nicheCells, outlineOf, railHeights, turnAbout, wholeTurn, type SceneUnitShape, type Turn } from './geometry'
 
 // Task E.8a (owner, 17 Dec 2026): bases and sub-bases on a unit's flat deck or (task F.36, 23 Dec 2026) a shelf. Same rules
 // as the server's ShopBase, DesignLayout.BaseTiers and DesignLayout.ShelfProblem.
@@ -15,7 +16,7 @@ export type BasePrint = (typeof BASE_PRINTS)[number]
 export const BASE_PRINT_NAMES: Record<BasePrint, string> = { None: 'No print', Top: 'On the top', Sides: 'On the sides', TopAndSides: 'Top and sides' }
 
 export const [MAX_BASES, MIN_BASE_MM, MAX_BASE_MM, MIN_BASE_HEIGHT_MM, MAX_BASE_HEIGHT_MM, MAX_TIERS, MIN_STEP_MM, MAX_STEP_MM, DEFAULT_STEP_MM] =
-  [20, 20, 3000, 10, 1000, 5, 10, 500, 40]
+  [40, 20, 3000, 10, 1000, 5, 10, 500, 40]
 export const TOP_TOO_SMALL = 'The top tier would be too small: use fewer tiers or a smaller step.'
 
 /** A base (or a sub-base: onBase = the number of the base it stands on, 1…; 0 = on the deck or a shelf). */
@@ -37,6 +38,12 @@ export interface SceneBase {
   rate?: number
   /** Task E.8c: moved by hand: mm from the left end of the deck (or of its base's top) to its left edge; null = spread evenly. */
   fromLeftMm?: number | null
+  /** Task K.3: mm from the front edge of what it stands on to its own front edge; null = in the middle, front to back. */
+  fromFrontMm?: number | null
+  /** Task K.3: turned about its own centre (0-359, clockwise seen from above); a sub-base turns with its base as well. */
+  turnDegrees?: number
+  /** Task K.3: standing on a step this high (mm). */
+  raiseMm?: number
 }
 
 /** One tier of a placed base: centre (x across, z to the front, mm in the unit's frame), bottom above the floor, size. */
@@ -50,6 +57,8 @@ export interface BaseTier {
   heightMm: number
   /** The base's top tier (where a printed top goes). */
   top: boolean
+  /** Task K.3: its whole turn about its centre (with its base's); missing = 0. */
+  turnDegrees?: number
 }
 
 /** Why a unit cannot hold bases on its deck (null = it can): it must be flat (ShopBase.NotAllowedOn). A shelf always is. */
@@ -76,25 +85,28 @@ export const topFits = (b: Pick<SceneBase, 'widthMm' | 'depthMm' | 'tiers' | 'st
  */
 export function baseTiers(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[]): BaseTier[] {
   if (!bases.length) return []
-  const placed: { x: number; z: number; bottom: number }[] = []
+  const placed: { x: number; z: number; bottom: number; turn: number }[] = []
   const tiers: BaseTier[] = []
-  const spread = (onBase: number, shelf: number, x0: number, x1: number, z: number, bottom: number) => {
+  const spread = (onBase: number, shelf: number, x0: number, x1: number, z0: number, z1: number, floor: number, turned?: Turn) => {
     const mine = bases.map((b, i) => ({ b, i })).filter(({ b }) => b.onBase === onBase && (onBase > 0 || (b.shelf ?? 0) === shelf))
     const gap = (x1 - x0 - mine.reduce((s, { b }) => s + b.widthMm, 0)) / (mine.length + 1)
     let at = x0 + gap
     for (const { b, i } of mine) {
-      placed[i] = { x: (b.fromLeftMm != null ? x0 + b.fromLeftMm : at) + b.widthMm / 2, z, bottom } // task E.8c: moved by hand
+      const flat = { x: (b.fromLeftMm != null ? x0 + b.fromLeftMm : at) + b.widthMm / 2, z: b.fromFrontMm != null ? z1 - b.fromFrontMm - b.depthMm / 2 : (z0 + z1) / 2 } // task E.8c: moved by hand
+      const [{ x, z }, bottom, turn] = [turned?.degrees ? turnAbout(turned, flat.x, flat.z) : flat, floor + (b.raiseMm ?? 0), wholeTurn((turned?.degrees ?? 0) + (b.turnDegrees ?? 0))]
+      placed[i] = { x, z, bottom, turn }
       at += b.widthMm + gap
       const each = b.heightMm / b.tiers
       for (let t = 0; t < b.tiers; t++) {
-        tiers.push({ baseNo: i + 1, x: placed[i]!.x, z, bottom: bottom + t * each, widthMm: b.widthMm - 2 * b.stepMm * t, depthMm: b.depthMm - 2 * b.stepMm * t, heightMm: each, top: t === b.tiers - 1 })
+        tiers.push({ baseNo: i + 1, x, z, bottom: bottom + t * each, widthMm: b.widthMm - 2 * b.stepMm * t, depthMm: b.depthMm - 2 * b.stepMm * t, heightMm: each, top: t === b.tiers - 1, ...(turn ? { turnDegrees: turn } : {}) })
       }
     }
   }
-  for (const l of baseGrounds(u, glass)) spread(0, l.shelf, l.x0, l.x1, (l.z0 + l.z1) / 2, l.y)
+  for (const l of baseGrounds(u, glass)) spread(0, l.shelf, l.x0, l.x1, l.z0, l.z1, l.y)
   bases.forEach((b, i) => {
     const p = placed[i]
-    if (b.onBase === 0 && p) spread(i + 1, 0, p.x - topWidth(b) / 2, p.x + topWidth(b) / 2, p.z, p.bottom + b.heightMm)
+    const deep = topWidth({ ...b, widthMm: b.depthMm })
+    if (b.onBase === 0 && p) spread(i + 1, 0, p.x - topWidth(b) / 2, p.x + topWidth(b) / 2, p.z - deep / 2, p.z + deep / 2, p.bottom + b.heightMm, { x: p.x, z: p.z, degrees: p.turn })
   })
   return tiers
 }
@@ -105,9 +117,13 @@ export function baseWarnings(u: SceneUnitShape, glass: GlassStyle, bases: SceneB
   if (!bases.length || !grounds.length) return []
   const out: string[] = []
   const groundOf = (i: number) => grounds.find((l) => l.shelf === shelfOf(bases, i))
-  const nameOf = (l: Level) => (l.shelf ? l.label : 'the deck')
+  const nameOf = (l: Level) => (l.shelf || isBoxCase(u, glass) ? l.label : 'the deck')
+  // Task K.3: one of them stands in a row of its own or is turned: the footprints count, not the widths side by side.
+  const free = (b: SceneBase) => b.fromFrontMm != null || !!b.turnDegrees
+  const freely = (onBase: number, shelf: number) => bases.some((b, i) => free(b) && b.onBase === onBase && shelfOf(bases, i) === shelf)
   for (const l of grounds) {
     const here = bases.filter((b) => b.onBase === 0 && (b.shelf ?? 0) === l.shelf)
+    if (freely(0, l.shelf)) continue
     const room = Math.round(l.x1 - l.x0)
     const need = here.reduce((s, b) => s + b.widthMm, 0)
     if (need > room) out.push(`The bases need ${need} mm across; ${nameOf(l)} has ${room} mm.`)
@@ -118,16 +134,27 @@ export function baseWarnings(u: SceneUnitShape, glass: GlassStyle, bases: SceneB
     const ground = groundOf(i)
     if (!ground) out.push(`Base ${i + 1}: ${railHeights(u, glass).length ? "A Dikko board's rows cannot hold bases." : `Shelf ${b.shelf} is ${GONE}: choose another level under On.`}`)
     const subs = bases.filter((s) => s.onBase === i + 1)
-    if (subs.reduce((s, x) => s + x.widthMm, 0) > topWidth(b)) out.push(`The sub-bases on base ${i + 1} need more than its top (${topWidth(b)} mm).`)
-    const tall = b.heightMm + Math.max(0, ...subs.map((x) => x.heightMm))
+    if (!freely(i + 1, shelfOf(bases, i)) && subs.reduce((s, x) => s + x.widthMm, 0) > topWidth(b)) out.push(`The sub-bases on base ${i + 1} need more than its top (${topWidth(b)} mm).`)
+    const tall = (b.raiseMm ?? 0) + b.heightMm + Math.max(0, ...subs.map((x) => (x.raiseMm ?? 0) + x.heightMm))
     if (ground && Number.isFinite(ground.clear) && tall > ground.clear) out.push(`Base ${i + 1}${subs.length ? ' with its sub-bases' : ''} is ${tall} mm tall; ${nameOf(ground)} has ${Math.floor(ground.clear)} mm free.`)
   })
   // Task E.8c: a base moved by hand must stay on what it stands on and off its neighbours.
   const tiers = baseTiers(u, glass, bases)
   const foot = (no: number) => tiers.find((t) => t.baseNo === no)
+  const levels = [...grounds, ...topsOf(u, glass, bases, tiers)]
   bases.forEach((b, i) => {
     const t = foot(i + 1)
-    if (b.fromLeftMm == null || !t) return
+    if (!t) return
+    if (freely(b.onBase, shelfOf(bases, i))) {
+      const on = levels.find((l) => (b.onBase ? l.onBase === b.onBase : !l.onBase && l.shelf === shelfOf(bases, i)))!
+      if (overhang(on, { x: t.x, z: t.z, turn: t.turnDegrees }, t.widthMm, t.depthMm) > 1) out.push(`${baseName(bases, i)} runs past ${b.onBase ? `the top of base ${b.onBase}` : nameOf(on)}.`)
+      bases.forEach((o, j) => {
+        const q = j > i && o.onBase === b.onBase && shelfOf(bases, j) === shelfOf(bases, i) ? foot(j + 1) : undefined
+        if (q && shapesOverlap(cornersOf(t), cornersOf(q))) out.push(`${baseName(bases, i)} and ${baseName(bases, j).toLowerCase()} overlap.`)
+      })
+      return
+    }
+    if (b.fromLeftMm == null) return
     const [lo, hi] = areaOf(u, glass, bases, tiers, i)
     if (t.x - t.widthMm / 2 < lo - 0.5 || t.x + t.widthMm / 2 > hi + 0.5) out.push(`${baseName(bases, i)} runs past ${b.onBase ? `the top of base ${b.onBase}` : nameOf(groundOf(i)!)}.`)
     bases.forEach((o, j) => {
@@ -141,6 +168,10 @@ export function baseWarnings(u: SceneUnitShape, glass: GlassStyle, bases: SceneB
 
 /** "Base 1" / "Sub-base 2" for base `i` (0…). */
 export const baseName = (bases: Pick<SceneBase, 'onBase'>[], i: number) => `${bases[i]?.onBase ? 'Sub-base' : 'Base'} ${i + 1}`
+
+/** Task K.3: a base's corners seen from above, as points of the plan (y to the front). */
+export const cornersOf = (t: Pick<BaseTier, 'x' | 'z' | 'widthMm' | 'depthMm' | 'turnDegrees'>): Point[] =>
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const c = turnAbout({ x: t.x, z: t.z, degrees: t.turnDegrees ?? 0 }, t.x + (a! * t.widthMm) / 2, t.z + (b! * t.depthMm) / 2); return { x: c.x, y: c.z } })
 
 /** Left and right ends of what base `index` (0…) stands on: the deck, its shelf or its base's top tier. */
 function areaOf(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[], tiers: BaseTier[], index: number): [number, number] {
@@ -158,7 +189,23 @@ function areaOf(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[], tiers:
 export function fromLeftOf(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[], index: number): number {
   const tiers = baseTiers(u, glass, bases)
   const t = tiers.find((x) => x.baseNo === index + 1)
-  return t ? Math.round(t.x - t.widthMm / 2 - areaOf(u, glass, bases, tiers, index)[0]) : 0
+  return t ? Math.round(beforeTurn(bases, tiers, index, t).x - t.widthMm / 2 - areaOf(u, glass, bases, tiers, index)[0]) : 0
+}
+
+/** Task K.3: where it stands now as mm from the front edge of the deck, its shelf or its base's top (as typed in From front). */
+export function fromFrontOf(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[], index: number): number {
+  const tiers = baseTiers(u, glass, bases)
+  const t = tiers.find((x) => x.baseNo === index + 1)
+  const { onBase } = bases[index]!
+  const top = tiers.filter((x) => x.baseNo === onBase).at(-1)
+  const front = top ? top.z + top.depthMm / 2 : baseGrounds(u, glass).find((l) => l.shelf === shelfOf(bases, index))?.z1
+  return t && front !== undefined ? Math.round(front - beforeTurn(bases, tiers, index, t).z - t.depthMm / 2) : 0
+}
+
+/** A sub-base's middle before its base was turned: its own places are measured there. */
+function beforeTurn(bases: SceneBase[], tiers: BaseTier[], index: number, t: BaseTier) {
+  const under = tiers.find((x) => x.baseNo === bases[index]!.onBase)
+  return under?.turnDegrees ? turnAbout({ x: under.x, z: under.z, degrees: under.turnDegrees }, t.x, t.z, true) : { x: t.x, z: t.z }
 }
 
 /**
@@ -167,14 +214,17 @@ export function fromLeftOf(u: SceneUnitShape, glass: GlassStyle, bases: SceneBas
  */
 export function baseLevels(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[]): Level[] {
   if (!bases.length) return []
+  return topsOf(u, glass, bases, baseTiers(u, glass, bases))
+}
+
+function topsOf(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[], tiers: BaseTier[]): Level[] {
   const grounds = baseGrounds(u, glass)
-  const tiers = baseTiers(u, glass, bases)
   return bases.flatMap((_, i) => {
     const t = tiers.filter((x) => x.baseNo === i + 1).at(-1)
     const ground = grounds.find((l) => l.shelf === shelfOf(bases, i))
     if (!t || !ground) return []
     const y = t.bottom + t.heightMm
-    return [{ shelf: 0, board: 0, onBase: i + 1, label: baseName(bases, i), ...(ground.shelf ? { onShelf: ground.shelf } : {}), x0: t.x - t.widthMm / 2, x1: t.x + t.widthMm / 2, z0: t.z - t.depthMm / 2, z1: t.z + t.depthMm / 2, y, clear: ground.clear - (y - ground.y) }]
+    return [{ shelf: 0, board: 0, onBase: i + 1, label: baseName(bases, i), ...(ground.shelf ? { onShelf: ground.shelf } : {}), x0: t.x - t.widthMm / 2, x1: t.x + t.widthMm / 2, z0: t.z - t.depthMm / 2, z1: t.z + t.depthMm / 2, y, clear: ground.clear - (y - ground.y), ...(t.turnDegrees ? { turned: { x: t.x, z: t.z, degrees: t.turnDegrees } } : {}) }]
   })
 }
 
@@ -185,6 +235,7 @@ export function baseLevels(u: SceneUnitShape, glass: GlassStyle, bases: SceneBas
 function withLostShelves(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[]): SceneUnitShape {
   const most = Math.max(0, ...bases.map((b) => b.shelf ?? 0))
   if (isWallType(glass) && u.topShape === 'Hexagon') return u
+  if (isBoxCase(u, glass)) return u
   if (nicheCells(u, glass).length) return { ...u, nichesDown: Math.max(u.nichesDown ?? 1, most + 1) }
   return { ...u, railGapMm: 0, shelfHeights: Array.from({ length: most }, (_, i) => ((i + 1) * (u.heightMm - u.baseHeightMm)) / (most + 1)) }
 }
@@ -194,16 +245,27 @@ function withLostShelves(u: SceneUnitShape, glass: GlassStyle, bases: SceneBase[
  * props placed by hand on a base that moved move with it, so they stay on it
  * (spread evenly when where it stood is not known).
  */
-export function propsAfterMove(u: SceneUnitShape, glass: GlassStyle, before: SceneBase[], next: SceneBase[], placements: Placement[]): Placement[] {
+export const propsAfterMove = (u: SceneUnitShape, glass: GlassStyle, before: SceneBase[], next: SceneBase[], placements: Placement[]): Placement[] => afterMove(u, glass, before, next, placements)
+
+/** Task K.3: the same for trays placed by hand; the others follow by themselves. */
+export const traysAfterMove = <T extends OnBase>(u: SceneUnitShape, glass: GlassStyle, before: SceneBase[], next: SceneBase[], trays: T[]): T[] => afterMove(u, glass, before, next, trays)
+
+type OnBase = { onBase?: number; positions?: PiecePosition[] | null }
+function afterMove<T extends OnBase>(u: SceneUnitShape, glass: GlassStyle, before: SceneBase[], next: SceneBase[], things: T[]): T[] {
   const lost = withLostShelves(u, glass, [...before, ...next])
   const [a, b] = [before, next].map((list) => [...baseLevels(u, glass, list), ...baseLevels(lost, glass, list)]) as [Level[], Level[]] // the real unit first
   const round = (by: number) => Math.sign(by) * Math.round(Math.abs(by)) // halves round the same both ways, so Undo lands exactly back
-  return placements.map((p) => {
+  return things.map((p) => {
     const to = b.find((l) => l.onBase === p.onBase)
     if (!p.onBase || !p.positions || !to) return p
     const from = a.find((l) => l.onBase === p.onBase)
     if (!from) return { ...p, positions: null }
     const [dx, dz] = [round((to.x0 + to.x1 - from.x0 - from.x1) / 2), round((to.z0 + to.z1 - from.z0 - from.z1) / 2)]
+    const degrees = wholeTurn((to.turned?.degrees ?? 0) - (from.turned?.degrees ?? 0))
+    if (degrees) { // task K.3: they turn with it
+      const about = { x: (from.x0 + from.x1) / 2, z: (from.z0 + from.z1) / 2, degrees }
+      return { ...p, positions: p.positions.map((q) => { const at = turnAbout(about, q.x, q.z); return { ...q, x: Math.round(at.x + dx), z: Math.round(at.z + dz), turn: wholeTurn((q.turn ?? 0) + degrees) } }) }
+    }
     return dx || dz ? { ...p, positions: p.positions.map((q) => ({ ...q, x: q.x + dx, z: q.z + dz })) } : p
   })
 }

@@ -104,6 +104,15 @@ export interface ModuleSwitch {
   changedBy: string | null
 }
 
+/** One company's user limit (task K.7); maxActiveUsers null = no limit. */
+export interface UserLimit {
+  companyId: number
+  company: string
+  activeUsers: number
+  maxActiveUsers: number | null
+  version: number
+}
+
 export interface SystemInfo {
   appVersion: string
   runtime: string
@@ -167,5 +176,10 @@ export const getModules = (companyId: number | null, signal?: AbortSignal) =>
 
 export const setModule = (companyId: number | null, key: string, isOn: boolean) =>
   apiFetch<ModuleSwitch>(`/api/system/modules/${encodeURIComponent(key)}?${query({ companyId: companyId ?? '' })}`, { method: 'PUT', body: { isOn } })
+
+export const getUserLimits = (signal?: AbortSignal) => apiFetch<UserLimit[]>('/api/system/user-limits', { signal })
+
+export const setUserLimit = (companyId: number, input: { maxActiveUsers: number | null; version: number }) =>
+  apiFetch<UserLimit>(`/api/system/user-limits/${companyId}`, { method: 'PUT', body: input })
 
 export const getSystemInfo = (signal?: AbortSignal) => apiFetch<SystemInfo>('/api/system/info', { signal })

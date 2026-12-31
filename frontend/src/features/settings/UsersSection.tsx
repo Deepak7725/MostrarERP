@@ -24,7 +24,8 @@ import { saveProblem } from './saveProblem'
 /**
  * Settings → Users (task 0.8, spec §2.3). Searched, filtered and paged on the server. Users are switched off, never
  * deleted; the Owner types a temporary password (decided 18 Nov 2026). Uses the standard list kit (task 1.1): sortable
- * headers, Columns chooser, Export to Excel, last filters remembered on this device.
+ * headers, Columns chooser, Export to Excel, last filters remembered on this device. At the user limit (task K.7) Add user
+ * still opens: a switched-off user can be added, and the server refuses an active one with the reason.
  */
 export function UsersSection() {
   const canCreate = usePermission(SCREENS.settingsUsers, 'create')
@@ -121,7 +122,18 @@ export function UsersSection() {
       <CardHeader
         title="Users"
         description="People who sign in. Users are switched off, never deleted, so their history stays."
-        actions={canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add user</Button>}
+        actions={
+          <>
+            {options?.maxActiveUsers != null && (
+              <span className={styles.userLimit}>
+                {canCreate && options.activeUsers > options.maxActiveUsers
+                  ? `You have ${options.activeUsers} active users and the limit is ${options.maxActiveUsers}. Switch off ${options.activeUsers - options.maxActiveUsers + 1} before adding one, or contact support.`
+                  : `${options.activeUsers} of ${options.maxActiveUsers} users${canCreate && options.activeUsers === options.maxActiveUsers ? '. Switch one off, or contact support to add more.' : ''}`}
+              </span>
+            )}
+            {canCreate && <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setEditing('new')}>Add user</Button>}
+          </>
+        }
       />
       <CardBody>
         <Toolbar

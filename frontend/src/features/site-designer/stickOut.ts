@@ -100,7 +100,8 @@ function focusKeeper() {
  */
 export function useNoStickOut(form: UseFormReturn<SiteDesignValues>, unitTypes: Types, props: Props) {
   const toast = useToast()
-  const problemsOf = (v: SiteDesignValues) => stickOuts(fromValues(v), unitTypes, props)
+  // One free unit and no walls: a counter on its own (task K.2b), judged at the height it hangs.
+  const problemsOf = (v: SiteDesignValues) => stickOuts(fromValues(v, !v.walls.length && v.freeUnits.length === 1), unitTypes, props)
   const snapshot = () => {
     const values = structuredClone(form.getValues())
     return { values, problems: problemsOf(values) }

@@ -48,6 +48,9 @@ export interface UserInput {
 export interface UserFormOptions {
   roles: Array<{ id: number; name: string; isFullAccess: boolean }>
   branches: Array<{ id: number; name: string; code: string; isActive: boolean }>
+  /** Task K.7: active users, and the most the company may have; null = no limit. */
+  activeUsers: number
+  maxActiveUsers: number | null
 }
 
 export interface UserListParams {

@@ -7,20 +7,21 @@ const MAX_STEPS = 30
 /** A change counts as one step once nothing else changed for this long (a held arrow is one step). */
 const SETTLE_MS = 400
 
-/** The design as text, without the plan picture: its file is not in the form, so it cannot be brought back. */
-const textOf = (v: SiteDesignValues) => JSON.stringify({ ...v, planPicture: null })
+const textOf = (v: SiteDesignValues) => JSON.stringify(v)
 const typing = () => document.activeElement?.matches('textarea, input:not([type=checkbox], [type=radio])')
 
 /**
  * Task F.53: Undo and Redo for the whole design, always in sight beside the picture (the Undo in a message goes after 12 seconds).
  * Each settled change is a step; what is typed in a box is one step, taken when the box is left. `changed` = the watched form values.
+ * `started`: before it is true there is nothing to go back to (a counter has no type yet), so the first step is the first started design.
  */
-export function useDesignHistory(form: UseFormReturn<SiteDesignValues>, changed: unknown, restored: () => void) {
+export function useDesignHistory(form: UseFormReturn<SiteDesignValues>, changed: unknown, restored: () => void, started: (v: SiteDesignValues) => boolean = () => true) {
   const steps = useRef<{ past: string[]; now: string | null; future: string[] }>({ past: [], now: null, future: [] })
   const [can, setCan] = useState({ undo: false, redo: false })
   const show = () => setCan({ undo: steps.current.past.length > 0, redo: steps.current.future.length > 0 })
 
   const settle = () => {
+    if (!started(form.getValues())) return
     const s = steps.current
     const next = textOf(form.getValues())
     if (next === s.now) return
@@ -49,7 +50,7 @@ export function useDesignHistory(form: UseFormReturn<SiteDesignValues>, changed:
     const to = way === 'undo' ? past.at(-1) : future[0]
     if (to === undefined || now === null) return
     steps.current = way === 'undo' ? { past: past.slice(0, -1), now: to, future: [now, ...future] } : { past: [...past, now], now: to, future: future.slice(1) }
-    form.reset({ ...(JSON.parse(to) as SiteDesignValues), planPicture: form.getValues('planPicture') }, { keepDefaultValues: true })
+    form.reset(JSON.parse(to) as SiteDesignValues, { keepDefaultValues: true })
     restored()
     show()
   }
@@ -57,6 +58,8 @@ export function useDesignHistory(form: UseFormReturn<SiteDesignValues>, changed:
     ...can,
     onUndo: () => go('undo'),
     onRedo: () => go('redo'),
+    /** What was just written is a step of its own, however soon the next tap comes. */
+    step: settle,
     /** Fills the form again from the server: that is no step of the person's (rows get their ids), but what they did just before is. */
     refill: (fill: () => void) => {
       settle()

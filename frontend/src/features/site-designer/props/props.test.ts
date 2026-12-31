@@ -216,3 +216,26 @@ describe('Dikko board rows (task E.7, as DesignLayoutTests)', () => {
     expect(fitWarnings(place({ onBase: 1, positions: shiftPieces(centred, 110, 0) }), [riser], bust)).toEqual(['Some props stand off Base 1.'])
   })
 })
+
+describe('levels with their own depth and standing panel (task K.2, as DesignLayoutTests)', () => {
+  const unit: SceneUnitShape = {
+    ...showcase, widthMm: 1490, heightMm: 2225, depthMm: 600, baseHeightMm: 750, glassHeightMm: 0, shelfHeights: [400, 800],
+    shelfLooks: [
+      { shelf: 1, backPanel: 'None', backColourId: null, backdropId: null, lit: null, depthMm: 400 },
+      { shelf: 2, backPanel: 'Arch', backColourId: null, backdropId: null, lit: null, depthMm: null },
+    ],
+  }
+
+  it('gives props the room the server gives them', () => {
+    expect(levelsOf(unit, 'Front').map((l) => [l.shelf, l.z0, l.z1])).toEqual([[0, -282, 300], [1, -262, 138], [2, -232, 280]])
+    // The glass in front takes its own thickness from the deck only.
+    expect(levelsOf({ ...unit, glassHeightMm: 1300 }, 'Front').map((l) => [l.shelf, l.z0, l.z1])).toEqual([[0, -282, 294], [1, -262, 138], [2, -232, 280]])
+  })
+
+  it('draws the shallower shelf as deep as it is, from the back', () => {
+    const [low, high] = unitParts(unit, 'Front').filter((p) => p.part === 'shelf')
+    const back = (p: typeof low) => p!.position[2] - p!.size[2] / 2
+    expect(low!.size[2]).toBeCloseTo(high!.size[2] - 0.142)
+    expect(back(low)).toBeCloseTo(back(high))
+  })
+})

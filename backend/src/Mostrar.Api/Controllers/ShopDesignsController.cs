@@ -17,6 +17,7 @@ public sealed class ShopDesignsController(IShopDesignService designs) : Controll
     private const long MaxImageRequestBytes = (Domain.Workflow.WorkflowSettings.MaxAttachmentMbLimit + 1) * 1024L * 1024L;
 
     /// <param name="status">A status key, "current" (default: all but Superseded) or "all".</param>
+    /// <param name="kind">"counters", "shops" or "all" (default; task K.2); "shared" = ready-made counters without a customer (task K.4).</param>
     [HttpGet]
     [HasPermission(Permissions.SiteDesigns, PermissionActions.View)]
     public Task<PagedResult<ShopDesignListItemDto>> List(
@@ -25,8 +26,9 @@ public sealed class ShopDesignsController(IShopDesignService designs) : Controll
         [FromQuery] long? assignedToId,
         [FromQuery] long? customerId,
         [FromQuery] long? leadId,
+        [FromQuery] string? kind,
         CancellationToken cancellationToken) =>
-        designs.ListAsync(request, new ShopDesignListFilter(status, assignedToId, customerId, leadId), cancellationToken);
+        designs.ListAsync(request, new ShopDesignListFilter(status, assignedToId, customerId, leadId, kind), cancellationToken);
 
     [HttpGet("export")]
     [HasPermission(Permissions.SiteDesigns, PermissionActions.Export)]
@@ -36,10 +38,11 @@ public sealed class ShopDesignsController(IShopDesignService designs) : Controll
         [FromQuery] long? assignedToId,
         [FromQuery] long? customerId,
         [FromQuery] long? leadId,
+        [FromQuery] string? kind,
         [FromQuery] string? columns,
         CancellationToken cancellationToken)
     {
-        var file = await designs.ExportAsync(request, new ShopDesignListFilter(status, assignedToId, customerId, leadId), columns, cancellationToken);
+        var file = await designs.ExportAsync(request, new ShopDesignListFilter(status, assignedToId, customerId, leadId, kind), columns, cancellationToken);
         return File(file.Content, Application.Exporting.ExportFile.ContentType, file.FileName);
     }
 
@@ -65,6 +68,33 @@ public sealed class ShopDesignsController(IShopDesignService designs) : Controll
     {
         await validator.ValidateOrThrowAsync(request, cancellationToken);
         return await designs.UpdateAsync(id, request, cancellationToken);
+    }
+
+    /// <summary>Task K.4: this counter as a new one for a customer, a lead or the shared list; the original does not change.</summary>
+    [HttpPost("{id:long}/copy")]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.Create)]
+    public async Task<ShopDesignDto> Copy(long id, CopyCounterRequest request, [FromServices] IValidator<CopyCounterRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await designs.CopyCounterAsync(id, request, cancellationToken);
+    }
+
+    /// <summary>Task K.6: a new shop from copies of counters.</summary>
+    [HttpPost("join")]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.Create)]
+    public async Task<ShopDesignDto> JoinToNewShop(JoinCountersRequest request, [FromServices] IValidator<JoinCountersRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await designs.JoinAsync(null, request, cancellationToken);
+    }
+
+    /// <summary>Task K.6: copies of counters into this Draft shop.</summary>
+    [HttpPost("{id:long}/join")]
+    [HasPermission(Permissions.SiteDesigns, PermissionActions.Edit)]
+    public async Task<ShopDesignDto> Join(long id, JoinCountersRequest request, [FromServices] IValidator<JoinCountersRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await designs.JoinAsync(id, request, cancellationToken);
     }
 
     /// <summary>Copies this revision into the next letter and returns the new one.</summary>

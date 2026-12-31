@@ -20,7 +20,7 @@ public sealed record SharedDesignDto(
     IReadOnlyList<UnitTypeDto> UnitTypes, IReadOnlyList<PaletteColourDto> Colours, IReadOnlyList<DesignThemeDto> Themes,
     IReadOnlyList<SharedBackdropDto> Backdrops, IReadOnlyList<DesignPropDto> Props, int EyeHeightMm,
     int FloorTileMm = 0, int FloorBorderMm = 0, int FloorInlayMm = 0, long? FloorAccentColourId = null,
-    string? CompanyPhone = null);
+    string? CompanyPhone = null, bool IsCounter = false, bool CounterLook = false);
 
 /// <summary>The link's state, and the value only while it is <see cref="QuotationLinkState.Open"/>.</summary>
 public sealed record SharedLinkResult<T>(QuotationLinkState State, string CompanyName, T? Value)

@@ -37,7 +37,7 @@ Field notes: `*` = required. "Lookup" = picked from a Settings list (master). Mo
 
 ### Screens
 1. **Setup wizard** (only when no database is configured): setup key → database type → connection → create tables → Super Admin login → Company → Company Admin (Owner) → done (setup locks).
-2. **System → Companies:** list and add companies, switch a company on or off, set user limit **[Confirm]** whether multi-company is needed.
+2. **System → Companies:** list and add companies, switch a company on or off, set user limit (decided 31 Dec 2026: 5 active users, task K.7); **[Confirm]** whether multi-company is needed.
 3. **System → Audit log:** filter by user, module, record and date; shows old and new values. *Built in task 0.12 (19 Nov 2026):* Super Admin only (no Owner copy) — *changed in task 5.8 (4 Dec 2026): the Owner has their own copy in Settings → Audit log, own company only, permission row "Audit log"*; also search inside the values, action filter and sort; a row opens a dialog with Field / Old value / New value and "All changes to this record".
 4. **System → Error log:** server errors with time, user and request. *Built in task 0.12:* every unexpected error (500) is saved in the `ErrorLogs` table with the trace id staff see; kept **30 days**, like the log files.
 5. **System → Feature switches:** turn modules on or off per company (for example Inventory off at start). *Decided 19 Nov 2026:* only these **optional** modules can be switched: Site designer, Inventory & purchase, Supplier bills & expenses, Reports (*task G.7, 24 Dec 2026:* the Dispatch switch was removed, because without it an order stays at Ready and can never close; with Inventory & purchase off the low-stock alerts stop); the main flow is always on. **Everything starts on.** A module that is off takes its screens away from every user, the Owner too (menu, pages and API); its role rights stay stored and show "Module off". Switching off asks first; changes are audited.
@@ -71,6 +71,7 @@ Field notes: `*` = required. "Lookup" = picked from a Settings list (master). Mo
   - Users cannot disable themselves.
   - The Owner can reset any user's password.
   - Decided 18 Nov 2026 (task 0.8): the Owner types a **temporary password** (for a new user and for a reset); the user must change it at the next sign-in. A reset also **lifts the sign-in lock** and signs the user out on every device. Users are **switched off, never deleted**; switching off signs them out at once. Only **Owners** give or take the Owner role, change an Owner or reset an Owner's password; a non-Owner who manages users cannot change their own roles or give a role with rights they don't have. *Changed 24 Dec 2026 (task F.50): nor change, switch off or reset anyone whose rights go beyond theirs, nor give or manage branches they don't work in when their records are "Branch".* Users list filters: search, role, branch, "show switched-off". The **WhatsApp number** field is left out until the WhatsApp alerts task.
+  - **User limit** (owner, 31 Dec 2026, task K.7): each company has a most-active-users number, 5 from the start, also for companies already there; empty = no limit (1 to 1000 otherwise). Only Super Admin changes it (System → User limit; audited). The list shows "4 of 5 users". Adding an active user or switching one on beyond it is refused, also when two are added at the same moment; switched-off users and Super Admins do not count. A company over its number keeps its users and can edit them.
 
 **2.4 Roles & permissions**: role name\*, description, and then:
 - **Permission grid:** rows = modules and their screens; columns = View, Create, Edit, Delete, Approve, Export, Print. A row shows only the boxes that do something (task F.51).
@@ -577,11 +578,19 @@ Decided 25 Nov 2026: the ERP does **not** publish products, photos or a gallery 
 
 ## 13. Site Designer
 
+**Plan picture: removed on 31 Dec 2026 (owner).** Tracing the walls over an uploaded plan (task E.10) is no longer on the screens; people type the wall sizes or draw the room. Pictures already saved stay on the server but are not shown.
+
 **Placing units and props** (task F.49, 24 Dec 2026): a new or copied unit always goes to a free spot, else a plain *No room* message and nothing is added; Fill wall and Copy units from leave out only what would hit a counter or a corner; Swap for lowers the count to what fits and says so. Details: 06, *Changed in F.49*.
 
 **Arranging props** (task F.52, 24 Dec 2026): a row of props is put in a pattern (Rows, Centre piece, Staggered, Zig-zag, Curve, V, Pyramid, Groups, Diagonal, Circle) or tidied as it stands, seen in 3D first, on this level, this unit or all units of the type. The count never drops without the button saying so; one Undo. Details: 06, *Changed in F.52*.
 
 **See where it lands** (task F.52b, 24 Dec 2026): in the editor's 3D view a dragged prop, row, tray group, base or unit stays as the start mark while a see-through copy moves: green with a tick = fits, red broken line with a cross and a short reason = does not. Let go over red and it lands on the last spot that fits. Guide lines (*In line*, *Middle*) with a gentle snap; the distance to the nearest neighbour or edge; round arrows, 10 mm a tap, one Undo per hold. Not for L counters and Dikko rows.
+
+**One counter at a time** (tasks K.2a, K.2b, K.3, K.5, 31 Dec 2026): a wall counter, front counter, niche counter (boxes that merge and split), niche or Dikko board is designed alone, shelf by shelf. Everything on it can be turned, raised and arranged by hand, and every part has its own colour. It is a shop design with one unit and no walls, with the same numbers, revisions, customer link and quotation. Details: 06 §6.1.
+
+**Ready-made counters** (task K.4, 31 Dec 2026): counters without a customer, seen by everyone with View on Site designs, whatever their data scope. *Add to ready-made counters* and *Copy* always make a copy: neither one changes with the other. No quotation and no revisions until copied for a customer or lead. *Change customer* moves a Draft design (counter or shop) that has no quotation and no other revision; its notes and files move with it, and the screen says so. Details: 06 §6.2.
+
+**Put counters in a shop** (task K.6, 31 Dec 2026): any mix of counters, each as many times as wanted, goes into a new shop or a Draft one and is quoted there together. A joined piece is a **copy**: changing the counter later never changes the shop. A new room is made about square, with enough wall for all wall pieces, and keeps the counters' cream, blue and gold where no colour is picked (`ShopDesign.CounterLook`). Another customer's counter gets its unit type's name in the shop. Details: 06 §6.3.
 
 The full spec is in [06-site-designer.md](06-site-designer.md): records (Shop design, Wall, Opening, Unit, Placement), libraries (props, backdrops, themes), the 3D view and walk mode, design → quotation (per prop plus extra charges), the printed sheets (wall elevation, prop layout, design sheet), permissions, settings and acceptance checks.
 

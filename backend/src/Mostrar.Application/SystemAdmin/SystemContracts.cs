@@ -152,6 +152,21 @@ public interface IModuleSwitchService
     Task<ModuleSwitchDto> SetAsync(long? companyId, string moduleKey, bool isOn, CancellationToken cancellationToken);
 }
 
+/// <summary>One company's user limit (task K.7). ActiveUsers: its active users; Super Admins never count. MaxActiveUsers null = no limit.</summary>
+public sealed record UserLimitDto(long CompanyId, string Company, int ActiveUsers, int? MaxActiveUsers, int Version);
+
+/// <param name="MaxActiveUsers">Must be in the body: null = no limit, left out = 400.</param>
+/// <param name="Version">The version the person saw.</param>
+public sealed record SetUserLimitRequest([property: System.Text.Json.Serialization.JsonRequired] int? MaxActiveUsers, int? Version);
+
+public interface IUserLimitService
+{
+    Task<IReadOnlyList<UserLimitDto>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>May go below the users already active: nobody is signed out, but none can be added.</summary>
+    Task<UserLimitDto> SetAsync(long companyId, SetUserLimitRequest request, CancellationToken cancellationToken);
+}
+
 public sealed record SystemInfoDto(
     string AppVersion,
     string Runtime,
@@ -204,6 +219,15 @@ public sealed class ErrorListFilterValidator : AbstractValidator<ErrorListFilter
     public ErrorListFilterValidator()
     {
         RuleFor(x => x.To).GreaterThanOrEqualTo(x => x.From).When(x => x.From is not null && x.To is not null).WithMessage("The end date is before the start date.");
+    }
+}
+
+public sealed class SetUserLimitRequestValidator : AbstractValidator<SetUserLimitRequest>
+{
+    public SetUserLimitRequestValidator()
+    {
+        RuleFor(x => x.MaxActiveUsers).InclusiveBetween(Domain.Organisation.Company.MaxActiveUsersFrom, Domain.Organisation.Company.MaxActiveUsersTo)
+            .WithMessage("Enter 1 to 1000, or leave empty for no limit.");
     }
 }
 

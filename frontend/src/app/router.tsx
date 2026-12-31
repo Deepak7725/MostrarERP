@@ -3,7 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import type { RouteHandle } from './shell/TopBar'
 import { ALL_PAGES } from './nav'
-import { DataImportRoute, BoardRoute, ChallanFormRoute, ChallanRoute, DispatchRoute, InstallationRoute, DashboardRoute, ExpenseFormRoute, ExpenseRoute, ExpensesRoute, PayablesRoute, SupplierBillFormRoute, SupplierBillRoute, SupplierBillsRoute, SupplierPaymentRoute, SupplierPaymentsRoute, ChangePasswordRoute, ConvertLeadRoute, CreditNoteRoute, CreditNotesRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, JobCardFormRoute, JobCardRoute, JobCardsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, GoodsReceiptFormRoute, GoodsReceiptRoute, GoodsReceiptsRoute, InvoiceRoute, InvoicesRoute, MaterialFormRoute, MaterialRoute, MaterialsRoute, OrderRoute, OrdersRoute, OutstandingRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, PurchaseOrderFormRoute, PurchaseOrderRoute, PurchaseOrdersRoute, QuotationFormRoute, ReceiptsRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, ReportsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SupplierFormRoute, SupplierRoute, SuppliersRoute, SystemRoute, UiKitRoute } from './lazyPages'
+import { ChangePartyRoute, CopyCounterRoute, DataImportRoute, JoinCountersRoute, ReadyCountersRoute, BoardRoute, ChallanFormRoute, ChallanRoute, DispatchRoute, InstallationRoute, DashboardRoute, ExpenseFormRoute, ExpenseRoute, ExpensesRoute, PayablesRoute, SupplierBillFormRoute, SupplierBillRoute, SupplierBillsRoute, SupplierPaymentRoute, SupplierPaymentsRoute, ChangePasswordRoute, ConvertLeadRoute, CreditNoteRoute, CreditNotesRoute, DesignLibraryRoute, CustomerFormRoute, CustomerRoute, CustomersRoute, FollowUpsRoute, JobCardFormRoute, JobCardRoute, JobCardsRoute, LeadFormRoute, LeadRoute, LeadsRoute, LoginRoute, GoodsReceiptFormRoute, GoodsReceiptRoute, GoodsReceiptsRoute, InvoiceRoute, InvoicesRoute, MaterialFormRoute, MaterialRoute, MaterialsRoute, OrderRoute, OrdersRoute, OutstandingRoute, PriceUpdateRoute, ProductFormRoute, ProductRoute, ProductsRoute, PurchaseOrderFormRoute, PurchaseOrderRoute, PurchaseOrdersRoute, QuotationFormRoute, ReceiptsRoute, SharedDesignRoute, QuotationRoute, QuotationsRoute, ReportsRoute, SettingsRoute, SetupRoute, SiteDesignFormRoute, SiteDesignRoute, SiteDesignsRoute, SupplierFormRoute, SupplierRoute, SuppliersRoute, SystemRoute, UiKitRoute } from './lazyPages'
 import { AuthGate } from '../features/auth/AuthGate'
 import { ScreenGate } from '../features/auth/ScreenGate'
 import { CrashPage } from '../features/coming-soon/CrashPage'
@@ -220,7 +220,7 @@ const moduleRoutes: RouteObject[] = ALL_PAGES.map((item) => {
       ],
     }
   }
-  // Site designs (task D.2): list, new, one design revision, edit the walls.
+  // Site designs (task D.2): list, new, one design revision, edit the walls; ready-made counters and copies (K.4), counters into a shop (K.6).
   if (item.path === '/site-designs') {
     const gate = (child: ReactNode) => <ScreenGate item={item}>{child}</ScreenGate>
     return {
@@ -228,7 +228,12 @@ const moduleRoutes: RouteObject[] = ALL_PAGES.map((item) => {
       children: [
         { index: true, element: gate(<SiteDesignsRoute />), handle },
         { path: 'new', element: gate(<SiteDesignFormRoute />), handle: { crumbs: [item.group, item.label, 'New'] } satisfies RouteHandle },
+        { path: 'counter/new', element: gate(<SiteDesignFormRoute />), handle: { crumbs: [item.group, item.label, 'New counter'] } satisfies RouteHandle },
+        { path: 'ready', element: gate(<ReadyCountersRoute />), handle: { crumbs: [item.group, item.label, 'Ready-made counters'] } satisfies RouteHandle },
+        { path: 'join', element: gate(<JoinCountersRoute />), handle: { crumbs: [item.group, item.label, 'Put counters in a shop'] } satisfies RouteHandle },
         { path: ':id', element: gate(<SiteDesignRoute />), handle },
+        { path: ':id/copy', element: gate(<CopyCounterRoute />), handle: { crumbs: [item.group, item.label, 'Copy as new'] } satisfies RouteHandle },
+        { path: ':id/customer', element: gate(<ChangePartyRoute />), handle: { crumbs: [item.group, item.label, 'Change customer'] } satisfies RouteHandle },
         { path: ':id/edit', element: gate(<SiteDesignFormRoute />), handle: { crumbs: [item.group, item.label, 'Edit'] } satisfies RouteHandle },
       ],
     }

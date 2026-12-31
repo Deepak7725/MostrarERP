@@ -1,0 +1,96 @@
+/* Task K.2a: the dark stage of one counter; the same in light and dark mode, like the menu, whose colours it uses. */
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 260px;
+  overflow: hidden;
+  background: var(--nav);
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.marks path {
+  fill: none;
+  stroke: var(--nav-highlight);
+  stroke-width: 1.5;
+}
+
+.marks rect {
+  fill: var(--nav-highlight);
+}
+
+.marks text {
+  fill: var(--nav);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-anchor: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A box's name on the frame under it: painted on the cabinet, so dark on cream. */
+.marks .box text {
+  fill: var(--nav);
+  opacity: 0.75;
+}
+
+.grip circle {
+  fill: var(--nav);
+  stroke: var(--nav-highlight);
+  stroke-width: 1.5;
+}
+
+.controls {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-2);
+  display: flex;
+  gap: var(--space-2);
+}
+
+.controls button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Task K.3: turns the chosen thing; Marks.tsx puts it in front of the thing. */
+.turn {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border: 2px solid var(--nav);
+  border-radius: 50%;
+  background: var(--nav-highlight);
+  color: var(--nav);
+  cursor: ew-resize;
+  touch-action: none;
+  visibility: hidden;
+}
+
+.turn:focus-visible {
+  outline: 3px solid var(--nav-ink);
+  outline-offset: 2px;
+}
+
+/* "It fits" while something is dragged: under the page's row of buttons. */
+.words {
+  position: absolute;
+  inset: 3.5rem 0 auto;
+  color: var(--ink);
+  pointer-events: none;
+}

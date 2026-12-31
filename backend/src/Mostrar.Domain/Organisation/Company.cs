@@ -9,6 +9,8 @@ namespace Mostrar.Domain.Organisation;
 public class Company : AuditableEntity
 {
     public const int NameMaxLength = 200;
+    public const int MaxActiveUsersFrom = 1;
+    public const int MaxActiveUsersTo = 1000;
 
     public string Name { get; private set; } = string.Empty;
 
@@ -43,6 +45,9 @@ public class Company : AuditableEntity
 
     /// <summary>Rounding of grand totals (Settings → Tax, task 0.10). Read by the GST calculator (task 1.7).</summary>
     public Tax.RoundOffRule RoundOff { get; private set; } = Tax.RoundOffRule.NearestRupee;
+
+    /// <summary>Most users who can be active at once (task K.7): only our team changes it, in System → User limit. Null = no limit.</summary>
+    public int? MaxActiveUsers { get; private set; } = 5;
 
     private Company()
     {
@@ -101,6 +106,16 @@ public class Company : AuditableEntity
     }
 
     public void SetActive(bool isActive) => IsActive = isActive;
+
+    public void SetMaxActiveUsers(int? most)
+    {
+        if (most is < MaxActiveUsersFrom or > MaxActiveUsersTo)
+        {
+            throw new ArgumentOutOfRangeException(nameof(most), "The user limit is 1 to 1000, or empty for no limit.");
+        }
+
+        MaxActiveUsers = most;
+    }
 
     public void SetRoundOff(Tax.RoundOffRule rule)
     {

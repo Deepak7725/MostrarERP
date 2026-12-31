@@ -13,6 +13,7 @@ using Mostrar.Application.Exporting;
 using Mostrar.Application.Paging;
 using Mostrar.Application.Search;
 using Mostrar.Application.SystemAdmin;
+using Mostrar.Domain.Organisation;
 using Mostrar.Domain.Platform;
 using Mostrar.Infrastructure.Persistence;
 
@@ -378,6 +379,27 @@ internal sealed class ModuleSwitchService(AppDbContext db) : IModuleSwitchServic
         row?.IsOn ?? true,
         row?.UpdatedAtUtc,
         row?.UpdatedById is { } by ? names.GetValueOrDefault(by) : null);
+}
+
+/// <summary>System → User limit (task K.7): how many users each company may have active.</summary>
+internal sealed class UserLimitService(AppDbContext db) : IUserLimitService
+{
+    public async Task<IReadOnlyList<UserLimitDto>> ListAsync(CancellationToken cancellationToken) =>
+        await Rows(db.Companies.OrderBy(c => c.Name).ThenBy(c => c.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<UserLimitDto> SetAsync(long companyId, SetUserLimitRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var company = await db.Companies.SingleOrDefaultAsync(c => c.Id == companyId, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("This company was not found.");
+        Settings.Concurrency.Expect(db, company, request.Version);
+        company.SetMaxActiveUsers(request.MaxActiveUsers);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return await Rows(db.Companies.Where(c => c.Id == companyId)).SingleAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private IQueryable<UserLimitDto> Rows(IQueryable<Company> companies) => companies.AsNoTracking().Select(c =>
+        new UserLimitDto(c.Id, c.Name, db.Users.Count(u => u.CompanyId == c.Id && u.IsActive && !u.IsSuperAdmin), c.MaxActiveUsers, c.Version));
 }
 
 /// <summary>System → Info (task 0.12): versions, database and server time.</summary>

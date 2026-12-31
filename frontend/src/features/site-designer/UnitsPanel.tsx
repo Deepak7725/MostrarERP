@@ -9,11 +9,12 @@ import { useLengthUnit } from '../../shared/length/lengthUnit'
 import { behind, besideSpots, codeLetter, copyOnto, fillWall, fillWithTowers, freeForUnit, freeOnWall, freeSpot, freeStretches, freeTypes, isCounter, isDrawerUnit, leftovers, nextCode, rowAfterEdit, snap, turn, TURN_STEP, wallBlocks, wallTypes, withGlass, type Block, type UnitBefore } from './plan/units'
 import { shapeChoices, type UnitTypeOption } from './siteDesignsApi'
 import { UnitFinishFields } from './LookFields'
-import { hasOutline, isWallType, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE, railHeights } from './scene/geometry'
+import { hasOutline, isBoxCase, isWallType, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE, railHeights } from './scene/geometry'
 import { evenRows, FIRST_ROW_MM, MAX_ROWS, ROW_GAP_MM } from './props/props'
 import { fromValues, unitFromValues, type Library, type SceneShop } from './scene/look'
 import { copyUnit, duplicateUnit } from './duplicateUnit'
 import { removeUnit } from './removeUnit'
+import { fitLooks } from './fitLooks'
 import { wallNow } from './unitByCode'
 import { WithShopPreview, WithUnitPreview } from './scene/UnitPreviewBox'
 import { fillBlanks, newUnit, numeric, parseShelves, toNumber, type SiteDesignValues, type UnitValues } from './siteDesignSchema'
@@ -553,7 +554,14 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onResized, o
     ? form.formState.errors.walls?.[Number(path.split('.')[1])]?.units?.[Number(path.split('.')[3])]
     : form.formState.errors.freeUnits?.[Number(path.split('.')[1])]) as Partial<Record<keyof UnitValues, { message?: string }>> | undefined
   const num = { setValueAs: toNumber }
+  const toast = useToast()
   const lengthUnit = useLengthUnit()
+  // The boxes of a niche counter are numbered by its grid: another grid or shape would move what stands in them. Asked once, so a number just chosen can be put back.
+  const [locked] = useState(() => {
+    const u = form.getValues(p)
+    const filled = u.placements.length + u.bases.length + u.trays.length + (u.shelfLooks?.length ?? 0) + (u.nicheMerges?.length ?? 0) > 0
+    return filled && isBoxCase(unitFromValues(u), unitTypes.find((t) => t.id === Number(u.unitTypeId))?.glass ?? 'Front') ? 'Change the boxes in the counter, then put it in the shop again.' : undefined
+  })
   const typeId = Number(unit?.unitTypeId)
   const glass = unitTypes.find((t) => t.id === typeId)?.glass ?? 'Front'
   const wallType = isWallType(glass)
@@ -572,7 +580,9 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onResized, o
   const type = unitTypes.find((t) => t.id === typeId)
   const shown = unit && fillBlanks(unit, type) // the 3D shows the type's size while a box is empty
   const close = () => {
-    form.setValue(p, fillBlanks(form.getValues(p), type), { shouldDirty: true })
+    const fitted = fitLooks(fillBlanks(form.getValues(p), type), glass)
+    form.setValue(p, fitted.unit, { shouldDirty: true })
+    if (fitted.lost.length) toast({ tone: 'info', title: `${unit?.code || unit?.name || 'Unit'} changed`, description: fitted.lost.join(' ') })
     onClose(before)
   }
 
@@ -618,8 +628,8 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onResized, o
             ? <RowFields form={form} path={p} error={errors?.shelfHeights?.message} />
             : <ShelfField form={form} name={`${p}.shelfHeights`} error={errors?.shelfHeights?.message} />}
           {(wallType || free) && (
-            <Field label="Shape" hint={wallType ? 'Shapes get a trim in the pillar colour' : 'Seen from above'} error={errors?.topShape?.message}>
-              <Select {...form.register(`${p}.topShape`)}>
+            <Field label="Shape" hint={locked ?? (wallType ? 'Shapes get a trim in the pillar colour' : 'Seen from above')} error={errors?.topShape?.message}>
+              <Select {...form.register(`${p}.topShape`)} disabled={!!locked}>
                 {choices.map(([s, name]) => <option key={s} value={s}>{name}</option>)}
               </Select>
             </Field>
@@ -666,6 +676,7 @@ function UnitDialog({ form, path, unitTypes, library, free = false, onResized, o
               down={form.register(`${p}.nichesDown`, num)}
               error={errors?.nichesAcross?.message ?? errors?.nichesDown?.message}
               flat={(unit?.topShape ?? 'Flat') === 'Flat'}
+              locked={locked}
             />
           )}
           {!(unit?.topShape === 'Hexagon' && wallType) && !outline && (

@@ -7,6 +7,7 @@ import { Button, State } from '../../../shared/ui'
 import { formatDate } from '../../../shared/lib/format'
 import { fromDesign, type Library } from '../scene/look'
 import { contactLinks } from './contactLinks'
+import { CounterView } from '../counter/CounterView'
 import { ShopStage, StageLoader } from './ShopStage'
 import { getSharedDesign, sharedDesignKey, sharedFiles, sharedSheetUrl } from './sharedDesignApi'
 import styles from './SharedDesignPage.module.css'
@@ -33,14 +34,22 @@ export function SharedDesignPage() {
   const company = d?.companyName ?? (closed?.status === 410 ? closed.problem.title : undefined)
   // The customer's tab carries the company's name, never the app's.
   useEffect(() => {
-    document.title = company ? `Your shop design · ${company}` : 'Your shop design'
-  }, [company])
+    const what = d?.isCounter ? 'Your counter' : 'Your shop design'
+    document.title = company ? `${what} · ${company}` : what
+  }, [company, d?.isCounter])
 
   const library = useMemo<Library | null>(
-    () => (d ? { colours: d.colours, themes: d.themes, backdrops: d.backdrops, props: d.props, files: sharedFiles(token) } : null),
+    () => (d ? { colours: d.colours, themes: d.themes, backdrops: d.backdrops, props: d.props, files: sharedFiles(token), counterLook: d.counterLook } : null),
     [d, token],
   )
   const shop = useMemo(() => (d ? fromDesign(d) : null), [d])
+  const counter = d?.isCounter ? shop?.freeUnits[0] : undefined
+  const heading = d && (
+    <div className={styles.title}>
+      <h1>{d.partyName}</h1>
+      <p>{[d.showroom, d.floorName].filter(Boolean).join(' · ')}</p>
+    </div>
+  )
   const contact = contactLinks(d?.companyPhone, d ? [d.partyName, d.floorName].join(', ') : '')
 
   return (
@@ -58,7 +67,7 @@ export function SharedDesignPage() {
       </header>
 
       <main className={styles.main}>
-        {isPending && <div className={styles.stage}><StageLoader words="Opening your shop design…" /></div>}
+        {isPending && <div className={styles.stage}><StageLoader words="Opening your design…" /></div>}
 
         {error && !d && (
           <div className={styles.closed}>
@@ -70,18 +79,16 @@ export function SharedDesignPage() {
 
         {d && shop && library && (
           <>
-            <ShopStage
-              heading={
-                <div className={styles.title}>
-                  <h1>{d.partyName}</h1>
-                  <p>{[d.showroom, d.floorName].filter(Boolean).join(' · ')}</p>
-                </div>
-              }
-              presentTitle={`${d.partyName} · ${d.floorName}`}
-              shop={shop} library={library} unitTypes={d.unitTypes} eyeHeightMm={d.eyeHeightMm}
-            />
+            {counter ? (
+              <>
+                <div className={styles.bar}>{heading}</div>
+                <div className={styles.stage}><CounterView fill unit={counter} glass={d.unitTypes.find((t) => t.id === counter.unitTypeId)?.glass ?? 'Front'} library={library} /></div>
+              </>
+            ) : (
+              <ShopStage heading={heading} presentTitle={`${d.partyName} · ${d.floorName}`} shop={shop} library={library} unitTypes={d.unitTypes} eyeHeightMm={d.eyeHeightMm} />
+            )}
             <footer className={styles.foot}>
-              <p>This link works till {formatDate(d.validTill)}. Ceiling lights are for the picture only, they are not in the quotation.</p>
+              <p>This link works till {formatDate(d.validTill)}.{!counter && ' Ceiling lights are for the picture only, they are not in the quotation.'}</p>
               <a className={styles.sheet} href={sharedSheetUrl(token)} target="_blank" rel="noopener noreferrer"><FileText aria-hidden="true" /> Design sheet (PDF)</a>
             </footer>
           </>

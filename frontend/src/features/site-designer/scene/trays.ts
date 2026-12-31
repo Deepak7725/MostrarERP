@@ -1,5 +1,5 @@
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { arrange, boxOf, GONE, levelKey, levelLabel, levelsOf, maxFit, onLevel, type Box, type Level, type Place } from '../props/props'
+import { arrange, boxOf, GONE, levelKey, levelLabel, levelsOf, maxFit, onLevel, overhang, shiftPieces, type Box, type Level, type PiecePosition, type Place } from '../props/props'
 import type { SceneBase } from './bases'
 import { isWallType, type SceneUnitShape } from './geometry'
 
@@ -14,7 +14,7 @@ export const PAD_TYPES = ['RingSlot', 'EarringPad', 'PendantPad'] as const
 export type PadType = (typeof PAD_TYPES)[number]
 export const PAD_NAMES: Record<PadType, string> = { RingSlot: 'Ring slots', EarringPad: 'Earring pads', PendantPad: 'Pendant pads' }
 
-export const [MAX_TRAY_GROUPS, MAX_TRAYS, MIN_TRAY_MM, MAX_TRAY_MM, MIN_TRAY_HEIGHT_MM, MAX_TRAY_HEIGHT_MM, MAX_PADS] = [20, 50, 50, 1500, 10, 200, 12]
+export const [MAX_TRAY_GROUPS, MAX_TRAYS, MIN_TRAY_MM, MAX_TRAY_MM, MIN_TRAY_HEIGHT_MM, MAX_TRAY_HEIGHT_MM, MAX_PADS] = [40, 50, 50, 1500, 10, 200, 12]
 
 /** count identical trays on the deck (shelf 0), shelf n or the top of base onBase. */
 export interface SceneTray {
@@ -41,6 +41,8 @@ export interface SceneTray {
   fromLeftMm?: number | null
   /** Task F.14: mm from the level's front edge to the group's front edge (rows packed going back); null = the middle. Flat trays only. */
   fromFrontMm?: number | null
+  /** Task K.3: each tray placed by hand, exactly `count` of them; null = laid out by From left and From front. Flat trays only. */
+  positions?: PiecePosition[] | null
 }
 
 export const TRAY_LEAN_DEGREES = 15
@@ -94,9 +96,10 @@ export function trayFill(u: WithBases, glass: GlassStyle, t: Sized & Pick<SceneT
 }
 
 /** Where each tray of a group stands: centre x, z (unit frame) and the level's y (mm from the floor, lift included); DesignLayout.TrayPlaces. */
-export function trayPlaces(u: WithBases, glass: GlassStyle, t: Sized & Pick<SceneTray, 'shelf' | 'onBase' | 'count' | 'fromLeftMm' | 'fromFrontMm'>): { x: number; z: number; y: number }[] {
+export function trayPlaces(u: WithBases, glass: GlassStyle, t: Sized & Pick<SceneTray, 'shelf' | 'onBase' | 'count' | 'fromLeftMm' | 'fromFrontMm' | 'positions'>): (PiecePosition & { y: number })[] {
   const level = levelOfTray(trayLevels(u, glass), t)
   if (!level) return []
+  if (t.positions && !t.standing) return t.positions.map((q) => ({ ...q, y: level.y + (q.raiseMm ?? 0) }))
   let area = room(level, t)
   const across = Math.max(1, Math.min(t.count, Math.floor((area.x1 - area.x0) / t.widthMm)))
   if (t.fromLeftMm != null) area = { ...area, x1: area.x0 + across * t.widthMm } // packed side by side from From left
@@ -116,7 +119,8 @@ export function trayGroup(u: WithBases, glass: GlassStyle, t: SceneTray): { leve
  * Task F.14 (owner, 21 Dec 2026): Place a group of trays: Left, Right or Centre packs it side by side (Centre also puts it in
  * the middle front to back; standing trays stay against the back); Spread spreads it across the level as before.
  */
-export function placeTrays(u: WithBases, glass: GlassStyle, t: SceneTray, place: Place): Pick<SceneTray, 'fromLeftMm' | 'fromFrontMm'> {
+export function placeTrays(u: WithBases, glass: GlassStyle, t: SceneTray, place: Place): Pick<SceneTray, 'fromLeftMm' | 'fromFrontMm' | 'positions'> {
+  if (t.positions) return { ...placeTrays(u, glass, { ...t, positions: null }, place), positions: null } // task K.3: in rows again
   const level = levelOfTray(trayLevels(u, glass), t)
   if (place === 'Spread' || !level) return { fromLeftMm: null, fromFrontMm: null }
   const width = level.x1 - level.x0
@@ -129,7 +133,8 @@ export function placeTrays(u: WithBases, glass: GlassStyle, t: SceneTray, place:
 }
 
 /** Task F.14: the group moved by dx (to the right) and dz (to the front), mm, packed from where it stands now; never past the left or front edge. */
-export function nudgeTrays(u: WithBases, glass: GlassStyle, t: SceneTray, dx: number, dz: number): Pick<SceneTray, 'fromLeftMm' | 'fromFrontMm'> {
+export function nudgeTrays(u: WithBases, glass: GlassStyle, t: SceneTray, dx: number, dz: number): Pick<SceneTray, 'fromLeftMm' | 'fromFrontMm' | 'positions'> {
+  if (t.positions) return { fromLeftMm: t.fromLeftMm ?? null, fromFrontMm: t.fromFrontMm ?? null, positions: shiftPieces(t.positions, dx, dz) }
   const g = trayGroup(u, glass, t)
   if (!g) return { fromLeftMm: t.fromLeftMm ?? null, fromFrontMm: t.fromFrontMm ?? null }
   return {
@@ -148,8 +153,10 @@ export function trayWarnings(u: WithBases, glass: GlassStyle, trays: SceneTray[]
     const level = levelOfTray(levels, t)
     if (!level && t.onBase && u.bases?.[t.onBase - 1]) return [] // task F.36: its base's shelf is gone; the base's own warning says so
     if (!level) return [`${name}: ${levelLabel({ shelf: t.shelf, board: 0, onBase: t.onBase })} is ${GONE}.`]
-    const tall = traySize(t).heightMm
+    const placed = t.standing ? null : t.positions
+    const tall = traySize(t).heightMm + Math.max(0, ...(placed ?? []).map((q) => q.raiseMm ?? 0))
     if (tall > level.clear) return [`${name}: too tall for ${onLevel(level)}: ${tall} mm${t.standing ? ' standing' : ''}, room for ${Math.max(0, Math.floor(level.clear))} mm.`]
+    if (placed) return placed.some((q) => overhang(level, q, t.widthMm, t.depthMm) > 1) ? [`${name} runs past ${onLevel(level)}.`] : []
     const most = maxFit(room(level, t), traySize(t))
     return t.count > most ? [`${name}: does not fit: ${t.count} on ${level.label}, room for ${most}.`] : []
   })
@@ -164,6 +171,8 @@ export interface TrayBox {
   h: number
   d: number
   tilt?: number
+  /** Task K.3: turned about the upright axis (degrees, clockwise seen from above). */
+  turn?: number
 }
 
 const [WALL, FLOOR] = [10, 6]

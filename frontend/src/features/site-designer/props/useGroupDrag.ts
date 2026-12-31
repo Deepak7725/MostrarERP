@@ -1,7 +1,7 @@
 import type { UseFormReturn } from 'react-hook-form'
 import type { DesignProp } from '../../design-library/designLibraryApi'
 import { useToast } from '../../../shared/ui'
-import { fromValues, unitFromValues } from '../scene/look'
+import { fromValues, onFloor, unitFromValues } from '../scene/look'
 import { baseName, basesNotAllowed, baseTiers, fromLeftOf, numbersAfterRemoving, propsAfterMove, propsRenumbered, shelfOf, traysRenumbered, withoutBase, type SceneBase } from '../scene/bases'
 import { startMove, thingMover } from '../scene/landing'
 import { trayGroup, type SceneTray } from '../scene/trays'
@@ -29,7 +29,7 @@ export function useGroupDrag(form: UseFormReturn<SiteDesignValues>, unitTypes: U
   const read = (hit: GroupHit) => {
     const values = form.getValues(hit.unit)
     if (!values) return null
-    const unit = unitFromValues(values)
+    const unit = hit.unit.startsWith('free') ? onFloor(unitFromValues(values)) : unitFromValues(values) // as it is drawn
     const glass = unitTypes.find((t) => t.id === unit.unitTypeId)?.glass ?? 'Front'
     return { unit, glass }
   }

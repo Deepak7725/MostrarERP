@@ -20,6 +20,25 @@ public class DesignLayoutTests
     }
 
     [Fact]
+    public void A_shelf_look_makes_its_level_shallower_and_a_standing_panel_moves_its_back_forward()
+    {
+        // Task K.2 (the same numbers as the screen's own test).
+        var unit = new UnitShape(1490, 2225, 600, 750, 1200, [400, 800], 0, null, null);
+        (int, double, double)[] Depths(UnitShape u, GlassStyle glass) => [.. Levels(u, glass).Select(l => (l.ShelfNo, l.Z0, l.Z1))];
+        Assert.Equal([(0, -282d, 294d), (1, -262d, 280d), (2, -262d, 280d)], Depths(unit, GlassStyle.Front));
+        Assert.Equal([(0, -282d, 294d), (1, -262d, 138d), (2, -232d, 280d)],
+            Depths(unit with { Looks = [new(1, false, 400), new(2, true, null)] }, GlassStyle.Front));
+        // Both on one shelf: the depth is measured from where the back was; a depth past the shelf's front changes nothing.
+        Assert.Equal([(0, -252d, 294d), (1, -232d, 138d), (2, -262d, 280d)],
+            Depths(unit with { Looks = [new(0, true, null), new(1, true, 400), new(2, false, 600)] }, GlassStyle.Front));
+
+        // A glass counter follows the same rule; boards stay where they are, and bases stand in the middle of what is left.
+        var counter = new UnitShape(2000, 1050, 500, 900, 150, [], 2, 500, 400, Looks: [new(0, true, null)]);
+        Assert.Equal([(0, -214d, 244d), (0, -200d, 200d), (0, -200d, 200d)], Depths(counter, GlassStyle.Box));
+        Assert.Equal(15, BaseTiers(counter, GlassStyle.Box, [new BaseSize(0, 300, 200, 50, 1, 40)]).Single().Z);
+    }
+
+    [Fact]
     public void Boards_on_a_counter_are_levels_lying_on_the_deck()
     {
         var counter = Showcase with { GlassHeightMm = 300, ShelfHeights = [], BoardCount = 2, BoardLengthMm = 500, BoardWidthMm = 400 };
@@ -135,7 +154,7 @@ public class DesignLayoutTests
         // Task E.6: the same cases as the screen's (scene.test.ts): a 2 x 2 niche panel framed 60 mm; one prop per opening sits in its middle.
         var niche = new UnitShape(1200, 1200, 450, 0, 1200, [], 0, null, null, FromFloorMm: 900, NichesAcross: 2, NichesDown: 2);
         var cells = NicheCells(niche, GlassStyle.Front);
-        Assert.Equal([new Cell(-540, -30, 60, 570), new Cell(30, 540, 60, 570), new Cell(-540, -30, 630, 1140), new Cell(30, 540, 630, 1140)], cells);
+        Assert.Equal([new Cell(-540, -30, 60, 570), new Cell(30, 540, 60, 570, 1), new Cell(-540, -30, 630, 1140, 2), new Cell(30, 540, 630, 1140, 3)], cells);
         var rows = Levels(niche, GlassStyle.Front);
         Assert.Equal([(0, 960d, 510d), (1, 1530d, 510d)], rows.Select(l => (l.ShelfNo, l.Y, l.Clear)).ToArray());
         Assert.Equal([-285, 285], Arrange(rows[1], 100, 100, 2).Select(p => p.X).ToArray());
@@ -276,5 +295,158 @@ public class DesignLayoutTests
         var niches = Showcase with { BaseHeightMm = 300, GlassHeightMm = 0, ShelfHeights = [], NichesAcross = 2, NichesDown = 3, RailGapMm = 50 };
         Assert.Null(ShelfProblem(niches, GlassStyle.Front, [parent with { WidthMm = 300, FromLeftMm = 100 }], 0)); // no rails on a niche panel
         Assert.Equal("FromLeftMm", ShelfProblem(niches, GlassStyle.Front, [parent with { WidthMm = 300 }], 0)?.Property); // spread = across the divider
+    }
+
+    /// <summary>Task K.5: joined openings are one box, each box is a level with its own number, and bad joins are named.</summary>
+    [Fact]
+    public void Joined_niche_boxes_are_levels_of_their_own()
+    {
+        var niche = new UnitShape(1200, 1200, 450, 0, 1200, [], 0, null, null, FromFloorMm: 900, NichesAcross: 2, NichesDown: 2);
+        Assert.Equal(4, Levels(niche with { Merges = [] }, GlassStyle.Front).Count);
+        var joined = niche with { Merges = [new(0, 0, 1, 2)] };
+        Assert.Equal([(0, -540d, 540d, 960d, 510d), (2, -540d, -30d, 1530d, 510d), (3, 30d, 540d, 1530d, 510d)],
+            Levels(joined, GlassStyle.Front).Select(l => (l.ShelfNo, l.X0, l.X1, l.Y, l.Clear)).ToArray());
+        Assert.Equal((570 * 2) - 60d, Levels(niche with { Merges = [new(0, 1, 2, 1)] }, GlassStyle.Front).Single(l => l.ShelfNo == 1).Clear);
+
+        Assert.Null(NicheMerge.Problem([new(0, 0, 1, 2), new(1, 0, 1, 2)], 1, 2, 2));
+        Assert.Contains("overlaps", NicheMerge.Problem([new(0, 0, 1, 2), new(0, 1, 2, 1)], 1, 2, 2), StringComparison.Ordinal);
+        foreach (var bad in new NicheMerge[] { new(0, 0, 1, 1), new(1, 0, 2, 1), new(0, 1, 1, 2), new(-1, 0, 2, 1), new(0, 0, 0, 3), new(int.MaxValue, 0, 2, 2) })
+        {
+            Assert.NotNull(NicheMerge.Problem([bad], 0, 2, 2));
+        }
+
+        Assert.Equal("FromLeftMm", ShelfProblem(joined, GlassStyle.Front, [new(0, 300, 200, 50, 1, 40, 900)], 0)?.Property); // box 0 is checked like the others
+        Assert.Null(ShelfProblem(joined, GlassStyle.Front, [new(0, 800, 200, 50, 1, 40)], 0));
+    }
+
+    /// <summary>Task K.3: turned and raised things take their true place; what stands on a turned base turns with it.</summary>
+    [Fact]
+    public void Things_arranged_by_hand()
+    {
+        var showcase = Showcase with { ShelfHeights = [400, 800] };
+        var shelf = Levels(showcase, GlassStyle.Front).Single(l => l.ShelfNo == 1);
+        var depth = shelf.Z1 - shelf.Z0;
+        BaseSize b = new(0, 400, 200, 50, 1, 40, FromLeftMm: 100, Shelf: 1, FromFrontMm: 0, TurnDegrees: 90, RaiseMm: 100);
+        var tier = BaseTiers(showcase, GlassStyle.Front, [b]).Single();
+        Assert.Equal((shelf.X0 + 300, shelf.Z1 - 100, shelf.Y + 100, 90), (tier.X, tier.Z, tier.Bottom, tier.TurnDegrees));
+
+        // Turned a quarter its 400 mm go front to back, 100 mm past the front; further back it fits; raised too high it does not.
+        Assert.Equal("FromLeftMm", ShelfProblem(showcase, GlassStyle.Front, [b], 0)?.Property);
+        b = b with { FromFrontMm = 100 };
+        Assert.True(depth >= 400);
+        Assert.Null(ShelfProblem(showcase, GlassStyle.Front, [b], 0));
+        Assert.Equal("HeightMm", ShelfProblem(showcase, GlassStyle.Front, [b with { RaiseMm = 350 }], 0)?.Property);
+        // Side by side the footprints count, not the widths in a row: 400 + 200 mm across where the turned one takes 200.
+        Assert.Null(ShelfProblem(showcase, GlassStyle.Front, [b, new(0, 200, 200, 50, 1, 40, 400, 1)], 1));
+        Assert.Equal("FromLeftMm", ShelfProblem(showcase, GlassStyle.Front, [b, new(0, 200, 200, 50, 1, 40, 300, 1)], 1)?.Property);
+        // On the deck only what uses the new fields is checked.
+        Assert.Null(ShelfProblem(showcase, GlassStyle.Front, [new(0, 9000, 200, 50, 1, 40)], 0));
+        Assert.Equal("FromLeftMm", ShelfProblem(showcase, GlassStyle.Front, [new(0, 9000, 200, 50, 1, 40, RaiseMm: 10)], 0)?.Property);
+
+        // Its top: 50 + 100 mm less room; a row of two on it runs front to back.
+        var top = Levels(showcase, GlassStyle.Front, [b]).Single(l => l.BaseNo == 1);
+        Assert.Equal(shelf.Clear - 150, top.Clear);
+        var two = Arrange(top, 100, 100, 2);
+        Assert.Equal(two[0].X, two[1].X);
+        Assert.NotEqual(two[0].Z, two[1].Z);
+        // A sub-base turns with it.
+        var sub = BaseTiers(showcase, GlassStyle.Front, [b, new(1, 100, 100, 20, 1, 40, 0, TurnDegrees: 300)])[1];
+        Assert.Equal((Math.Round(top.Turned!.Value.X), 30), (Math.Round(sub.X), sub.TurnDegrees));
+
+        // Pieces: a turned one at the edge, one too tall on its step, one in place.
+        PiecePlace at = new((int)shelf.X0 + 60, 0, 0, 50);
+        Assert.Null(PieceProblem(shelf, 100, 100, 200, at));
+        Assert.Contains("past the edge", PieceProblem(shelf, 100, 100, 200, at with { Turn = 45 }), StringComparison.Ordinal);
+        Assert.Contains("Too tall", PieceProblem(shelf, 100, 100, 200, at with { RaiseMm = 300 }), StringComparison.Ordinal);
+        var row = Levels(showcase with { RailGapMm = 50 }, GlassStyle.Front).First(l => l.Hang);
+        Assert.Contains("hangs", PieceProblem(row, 100, 100, 200, at), StringComparison.Ordinal);
+        Assert.Null(PieceProblem(row, 100, 100, 200, at with { X = 0, Turn = 90, RaiseMm = 0 }));
+    }
+
+    /// <summary>Task K.2b: a shaped niche has less room at its sides, and a round one a raised, narrower floor (geometry.ts nicheBody, overlaps.ts).</summary>
+    [Fact]
+    public void What_stands_in_a_curved_niche_stays_under_the_curve()
+    {
+        var flat = new UnitShape(600, 600, 450, 0, 600, [], 0, null, null, FromFloorMm: 900, Merges: []);
+        Level In(UnitTopShape shape) => Levels(flat with { Shape = shape }, GlassStyle.Front).Single();
+        (double, double, double) Room(UnitTopShape shape) => (Math.Round(In(shape).X1, 2), Math.Round(In(shape).Y, 2), Math.Round(In(shape).Clear, 2));
+        Assert.Equal((282, 902, 580), Room(UnitTopShape.Flat));
+        Assert.Equal((282, 902, 540), Room(UnitTopShape.RoundArch)); // to the crown, 40 mm under the top
+        Assert.Equal((169.2, 974.4, 507.6), Room(UnitTopShape.Circle)); // on a floor a fifth of the radius up
+        Assert.Equal(Room(UnitTopShape.Circle), Room(UnitTopShape.Pill));
+        Assert.Equal((248.16, 934.92, 547.08), Room(UnitTopShape.RoundedRectangle));
+
+        // Tall in the middle fits; the same at the side, turned or on a step, pokes through.
+        string? Piece(UnitTopShape shape, int height, PiecePlace at) => PieceProblem(In(shape), 100, 100, height, at);
+        Assert.Null(Piece(UnitTopShape.RoundArch, 400, new(0, 0, 45, 100)));
+        Assert.Contains("curve", Piece(UnitTopShape.RoundArch, 400, new(150, 0, 0, 100)), StringComparison.Ordinal);
+        Assert.Null(Piece(UnitTopShape.Flat, 400, new(150, 0, 0, 100)));
+        Assert.Contains("curve", Piece(UnitTopShape.RoundArch, 400, new(-200, 0, 45)), StringComparison.Ordinal);
+        Assert.Null(Piece(UnitTopShape.RoundArch, 300, new(-200, 0, 45)));
+        Assert.Null(Piece(UnitTopShape.RoundArch, 200, new(232, 0, 90))); // against the straight side
+        Assert.Contains("past the edge", Piece(UnitTopShape.Circle, 50, new(130, 0, 90)), StringComparison.Ordinal);
+        Assert.Contains("curve", Piece(UnitTopShape.Hexagon, 570, new(0, 0, 45)), StringComparison.Ordinal); // its floor is the bottom panel
+        Assert.Null(Piece(UnitTopShape.Hexagon, 450, new(0, 0, 45)));
+
+        // Bases placed by hand and what stands on them; a plain base is never refused, as on every deck.
+        var arch = flat with { Shape = UnitTopShape.RoundArch };
+        BaseSize b = new(0, 200, 200, 300, 1, 40, FromLeftMm: 0, FromFrontMm: 0);
+        Assert.Contains("curve", ShelfProblem(arch, GlassStyle.Front, [b with { RaiseMm = 100 }], 0)?.Message, StringComparison.Ordinal);
+        Assert.Null(ShelfProblem(arch, GlassStyle.Front, [b with { FromLeftMm = 182, RaiseMm = 100 }], 0));
+        Assert.Null(ShelfProblem(arch, GlassStyle.Front, [b with { FromFrontMm = null, HeightMm = 500 }], 0));
+        BaseSize low = b with { HeightMm = 100 };
+        Assert.Null(ShelfProblem(arch, GlassStyle.Front, [low], 0));
+        Assert.Contains("curve", ShelfProblem(arch, GlassStyle.Front, [low, new(1, 100, 100, 250, 1, 40, FromLeftMm: 0)], 0)?.Message, StringComparison.Ordinal);
+        var top = Levels(arch, GlassStyle.Front, [low]).Single(l => l.BaseNo == 1);
+        Assert.Contains("curve", PieceProblem(top, 100, 100, 250, new(-232, 100, 90)), StringComparison.Ordinal);
+        Assert.Null(PieceProblem(top, 100, 100, 250, new(-132, 100, 90)));
+
+        // A niche case's boxes are straight: each box's own sides and top count, joined or split again.
+        var split = flat with { WidthMm = 1200, HeightMm = 1200, GlassHeightMm = 1200, NichesAcross = 2, NichesDown = 2, Merges = [] };
+        Level Box(NicheMerge? joined, int no) => Levels(joined is { } m ? split with { Merges = [m] } : split, GlassStyle.Front).Single(l => l.ShelfNo == no);
+        Assert.Null(PieceProblem(Box(new(0, 0, 1, 2), 0), 800, 100, 400, new(0, 0, 0, 100)));
+        Assert.NotNull(PieceProblem(Box(null, 0), 800, 100, 400, new(0, 0, 0, 100)));
+        Assert.Null(PieceProblem(Box(new(0, 0, 2, 1), 0), 100, 100, 900, new(-285, 0, 0, 100)));
+        Assert.Contains("Too tall", PieceProblem(Box(null, 0), 100, 100, 900, new(-285, 0, 0, 100)), StringComparison.Ordinal);
+    }
+
+    /// <summary>A niche of a shop made before the counters (Merges null) is laid out as it always was: these are the numbers of the release before task K.2b.</summary>
+    [Theory]
+    [InlineData(UnitTopShape.Flat, 282, 902)]
+    [InlineData(UnitTopShape.RoundArch, 282, 902)]
+    [InlineData(UnitTopShape.Circle, 282, 902)]
+    [InlineData(UnitTopShape.Hexagon, 141, 918)]
+    public void An_older_niche_keeps_its_layout(UnitTopShape shape, double half, double y)
+    {
+        var level = Assert.Single(Levels(new UnitShape(600, 600, 450, 0, 600, [], 0, null, null, FromFloorMm: 900, Shape: shape), GlassStyle.Front));
+        Assert.Equal((-half, half, y, 598, null), (level.X0, level.X1, level.Y, level.Clear, level.Curve));
+        if (shape == UnitTopShape.Circle)
+        {
+            Assert.Equal([(-141, 6), (141, 6)], Arrange(level, 200, 150, 2));
+            Assert.Null(PieceProblem(level, 200, 150, 300, new(-150, 6, 0, 100)));
+        }
+    }
+
+    /// <summary>Task K.6: room for one unit after another, clear of what is there, the doorway and the corners.</summary>
+    [Fact]
+    public void Places_units_in_a_room()
+    {
+        (int, int)[] room = [(4000, 90), (3000, 90), (4000, 90), (3000, 90)];
+        var placer = new RoomPlacer(room);
+        placer.TakeOnWall(0, 1000, 900, RoomPlacer.DoorwayMm); // a door
+        Assert.Equal((0, 0), placer.OnWall(1000, 600));
+        Assert.Equal((0, 1900), placer.OnWall(1000, 600));
+        Assert.Equal((0, 2900), placer.OnWall(1000, 600));
+        // The next wall starts where the first one's last unit ends.
+        Assert.Equal((1, 600), placer.OnWall(1000, 600));
+        Assert.Null(placer.OnWall(4100, 600));
+        Assert.Equal((2000, 1500), new RoomPlacer(room).OnFloor(1000, 600));
+        // A second counter keeps an aisle while there is one; a full room has no place.
+        var small = new RoomPlacer(room);
+        Assert.NotNull(small.OnFloor(3000, 2000));
+        Assert.Null(small.OnFloor(3000, 2000));
+        // No walls yet: beside each other.
+        var open = new RoomPlacer([]);
+        Assert.NotEqual(open.OnFloor(1000, 600), open.OnFloor(1000, 600));
     }
 }

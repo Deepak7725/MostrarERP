@@ -58,6 +58,7 @@ Open **Settings** from the bottom of the menu (Admin → Settings). The left sid
 
 **Later changes**
 
+- **How many people?** You can have 5 active users; beside **Add user** you see how many are used, for example **4 of 5 users**.
 - **Forgot password:** click **…** at the end of the person's row, then **Reset password**, and type a new temporary password. They are signed out everywhere and choose their own at the next sign-in. This also unlocks an account locked after five wrong passwords. If someone other than the Owner manages users, they can do this only for people who have no more rights than they do; the box says so and stays grey. The Owner can do it for everyone.
 - **Someone leaves:** click **Edit**, untick **Active**, **Save**. They are signed out on every device at once. Users are never deleted, so their history stays.
 

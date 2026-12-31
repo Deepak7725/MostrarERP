@@ -9,7 +9,7 @@ using Mostrar.Application.Validation;
 namespace Mostrar.Api.Controllers;
 
 /// <summary>
-/// System pages for our team (spec §1, task 0.12): audit log, error log, feature switches and system info.
+/// System pages for our team (spec §1, task 0.12): audit log, error log, feature switches, user limit and system info.
 /// Super Admin only; these are the only endpoints that read across companies.
 /// </summary>
 [ApiController]
@@ -19,6 +19,7 @@ public sealed class SystemController(
     IAuditLogService audit,
     IErrorLogService errors,
     IModuleSwitchService modules,
+    IUserLimitService userLimits,
     ISystemInfoService info) : ControllerBase
 {
     [HttpGet("companies")]
@@ -65,6 +66,17 @@ public sealed class SystemController(
     {
         await validator.ValidateOrThrowAsync(request, cancellationToken);
         return await modules.SetAsync(companyId, key, request.IsOn, cancellationToken);
+    }
+
+    /// <summary>Every company's user limit (task K.7).</summary>
+    [HttpGet("user-limits")]
+    public Task<IReadOnlyList<UserLimitDto>> UserLimits(CancellationToken cancellationToken) => userLimits.ListAsync(cancellationToken);
+
+    [HttpPut("user-limits/{companyId:long}")]
+    public async Task<UserLimitDto> SetUserLimit(long companyId, SetUserLimitRequest request, [FromServices] IValidator<SetUserLimitRequest> validator, CancellationToken cancellationToken)
+    {
+        await validator.ValidateOrThrowAsync(request, cancellationToken);
+        return await userLimits.SetAsync(companyId, request, cancellationToken);
     }
 
     [HttpGet("info")]

@@ -6,7 +6,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Image, PenLine, Plus, Shapes, Trash2 } from 'lucide-react'
 import {
   Breadcrumbs, Button, Card, CardBody, CardHeader, ChoiceChips, Dialog, Field, Input, LeaveGuard, LineCell, LinesTable, MoneyInput, Notice,
-  PageHeader, SaveBar, SearchInput, Select, State, Textarea, useToast,
+  PageHeader, SaveBar, SearchInput, Select, Skeleton, State, Textarea, useToast,
 } from '../../shared/ui'
 import { ApiError } from '../../shared/api/http'
 import { formatDateTime, formatINR } from '../../shared/lib/format'
@@ -118,14 +118,19 @@ export function PartyPicker({
   list = { label: 'Quotations', to: '/quotations' },
   title = 'New quotation',
   description = 'Who is it for? A lead can be quoted before it becomes a customer.',
+  confirm,
 }: {
   onPick: (p: { customerId: number | null; leadId: number | null }) => void
   list?: { label: string; to: string }
   title?: string
   description?: string
+  /** A tap only chooses; `label` ("Save for Joy Jewels") on the button at the bottom picks. For a screen where a tap too many must not decide (task K.2a). */
+  confirm?: { label: (name: string) => string; back: string; onBack: () => void }
 }) {
   const [kind, setKind] = useState<'customer' | 'lead'>('customer')
   const [text, setText] = useState('')
+  const [chosen, setChosen] = useState<{ kind: typeof kind; id: number; name: string } | null>(null)
+  const pick = (p: { kind: typeof kind; id: number }) => onPick(p.kind === 'customer' ? { customerId: p.id, leadId: null } : { customerId: null, leadId: p.id })
   const term = useDebounced(text, 300)
   const { data, isPending, isLoadingError: isError } = useQuery({
     queryKey: ['quotations', 'party-search', kind, term],
@@ -155,16 +160,19 @@ export function PartyPicker({
             <SearchInput label={kind === 'customer' ? 'Search customers' : 'Search open leads'} placeholder="Name, number, city or mobile" value={text} onChange={setText} />
             {isError ? (
               <State kind="error" title="Could not search" />
-            ) : !isPending && data.length === 0 ? (
+            ) : isPending ? (
+              <div className={page.stack} role="status" aria-label="Loading names">{[1, 2, 3, 4].map((n) => <Skeleton key={n} height="3.5rem" />)}</div>
+            ) : data.length === 0 ? (
               <State title={kind === 'customer' ? 'No customer matches' : 'No open lead matches'} description="Change the search." />
             ) : (
               <ul className={page.plainList}>
-                {(data ?? []).map((p) => (
+                {data.map((p) => (
                   <li key={p.id}>
                     <button
                       type="button"
                       className={styles.partyButton}
-                      onClick={() => onPick(kind === 'customer' ? { customerId: p.id, leadId: null } : { customerId: null, leadId: p.id })}
+                      aria-pressed={confirm && (chosen?.kind === kind && chosen.id === p.id)}
+                      onClick={() => (confirm ? setChosen({ kind, id: p.id, name: p.name }) : pick({ kind, id: p.id }))}
                     >
                       <strong>{p.name}</strong>
                       <span className={page.meta}>{p.meta}</span>
@@ -176,6 +184,11 @@ export function PartyPicker({
           </div>
         </CardBody>
       </Card>
+      {confirm && (
+        <form className={styles.pickBar} onSubmit={(ev) => { ev.preventDefault(); if (chosen) pick(chosen) }}>
+          <SaveBar dirty={!!chosen} note={chosen ? '' : `Tap a ${kind}`} saveLabel={chosen ? confirm.label(chosen.name) : 'Save'} cancelLabel={confirm.back} onCancel={confirm.onBack} />
+        </form>
+      )}
     </>
   )
 }

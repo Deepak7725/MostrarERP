@@ -2,25 +2,27 @@ import type { NextStepState } from '../../shared/ui'
 import type { QuotationStatus } from '../quotations/quotationsApi'
 import type { ShopDesign, ShopUnit } from './siteDesignsApi'
 
-export type DesignAction = 'edit' | 'makeQuotation' | 'openQuotation' | 'revise' | 'markShown' | 'print' | 'delete'
+export type DesignAction = 'copy' | 'addReady' | 'changeParty' | 'join' | 'edit' | 'makeQuotation' | 'openQuotation' | 'revise' | 'markShown' | 'print' | 'delete'
 type DesignMain = DesignAction | 'openNewest'
 
-type NextFacts = Pick<ShopDesign, 'status' | 'canEdit' | 'canMakeQuotation' | 'canRevise' | 'quotation'>
+type NextFacts = Pick<ShopDesign, 'status' | 'canEdit' | 'canMakeQuotation' | 'canRevise' | 'quotation' | 'isCounter' | 'isShared'>
 
-/** Make quotation has something to count (DesignQuoteLines on the server): a prop, base, tray or backdrop, the theme's backdrop too. */
-export const hasLinesToQuote = (units: Pick<ShopUnit, 'placements' | 'bases' | 'trays' | 'backdropId'>[], themeBackdropId: number | null) =>
-  units.some((u) => u.placements.length > 0 || !!u.bases?.length || !!u.trays?.length || (u.backdropId ?? themeBackdropId) !== null)
+/** Make quotation has something to count (DesignQuoteLines on the server): a prop, base, tray, standing panel or backdrop, the theme's backdrop too. */
+export const hasLinesToQuote = (units: Pick<ShopUnit, 'placements' | 'bases' | 'trays' | 'backdropId' | 'shelfLooks'>[], themeBackdropId: number | null) =>
+  units.some((u) => u.placements.length > 0 || !!u.bases?.length || !!u.trays?.length || (u.backdropId ?? themeBackdropId) !== null || !!u.shelfLooks?.some((l) => l.backdropId !== null || l.backPanel !== 'None'))
 
 /**
  * The design's next-step line and its main button (task G.6, the same idea as quotationNext). `ready`: hasLinesToQuote.
  * Once there is a quotation, the line is the quotation's. `may`: rights on quotations and orders. `who`: names after "Waiting for".
  */
 export function designNext(
-  d: NextFacts, ready: boolean, may: { editQuote: boolean; approve: boolean; order: boolean }, who: Record<'design' | 'quote' | 'editQuote' | 'approve' | 'order', string>,
+  d: NextFacts, ready: boolean, may: { editQuote: boolean; approve: boolean; order: boolean; create?: boolean }, who: Record<'design' | 'quote' | 'editQuote' | 'approve' | 'order', string>,
 ): { state: NextStepState; main: DesignMain | null } {
   const next = (main: DesignMain, text: string) => ({ state: { kind: 'next', text } as const, main })
   const waiting = (name: string, text: string, main: DesignMain | null = null) => ({ state: { kind: 'waiting', who: name, text } as const, main })
   const done = (text: string, main: DesignMain | null = null) => ({ state: { kind: 'done', text } as const, main })
+  // Task K.4: a ready-made counter has no customer: it is copied for one.
+  if (d.isShared) return may.create ? next('copy', 'copy it for a customer') : done('It is in the ready-made counters.')
   if (d.status === 'Superseded') return done('A newer revision replaced this one.', 'openNewest')
 
   if (d.quotation && (d.status === 'Draft' || d.status === 'ShownToCustomer')) {
@@ -59,16 +61,18 @@ export function designNext(
     case 'Quoted':
       return done('The quotation is made.') // this person may not see it
     case 'Draft':
-    case 'ShownToCustomer':
+    case 'ShownToCustomer': {
       if (ready) return d.canMakeQuotation ? next('makeQuotation', 'make the quotation') : waiting(who.quote, 'make the quotation')
-      if (d.canEdit) return next('edit', 'draw the shop and fill the units with props')
-      return d.canRevise ? next('revise', 'make a new revision and fill the units with props') : waiting(who.design, 'draw the shop and fill the units with props')
+      const fill = d.isCounter ? 'put props on the shelves' : 'draw the shop and fill the units with props'
+      if (d.canEdit) return next('edit', fill)
+      return d.canRevise ? next('revise', `make a new revision and ${d.isCounter ? fill : 'fill the units with props'}`) : waiting(who.design, fill)
+    }
   }
 }
 
 /** The design's header buttons and the rest for More, in one fixed order. The main one stands in the next-step line. Delete is only ever in More. */
 export function designButtons(
-  d: Pick<ShopDesign, 'canEdit' | 'canMakeQuotation' | 'quotation' | 'canRevise' | 'canMarkShown' | 'canDelete'>, main: DesignMain | null,
+  d: Pick<ShopDesign, 'canEdit' | 'canMakeQuotation' | 'quotation' | 'canRevise' | 'canMarkShown' | 'canDelete' | 'isCounter' | 'isShared' | 'canChangeParty'>, main: DesignMain | null, mayCreate = false,
 ): { header: DesignAction[]; more: DesignAction[] } {
   const wanted: (DesignAction | false)[] = [
     d.canEdit && 'edit',
@@ -77,6 +81,11 @@ export function designButtons(
     d.canRevise && 'revise',
     d.canMarkShown && 'markShown',
     'print',
+    // Tasks K.4 and K.6. A shop takes counters while it is a Draft; a counter goes into any shop.
+    (d.isCounter ? mayCreate : d.canEdit) && 'join',
+    !!d.isCounter && mayCreate && 'copy',
+    !!d.isCounter && !d.isShared && mayCreate && 'addReady',
+    !!d.canChangeParty && d.canEdit && 'changeParty',
   ]
   const actions = wanted.filter((a) => a !== false && a !== main) as DesignAction[]
   return { header: actions.slice(0, 1), more: [...actions.slice(1), ...(d.canDelete ? ['delete' as const] : [])] }

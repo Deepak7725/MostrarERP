@@ -1,5 +1,14 @@
+import { propName } from '../props/props'
+import { baseName } from './bases'
 import type { GroupHit } from './drag'
-import type { SceneUnit } from './look'
+import type { Library, SceneUnit } from './look'
+
+/** What the person calls the prop, tray or base a hit means. */
+export function thingName(hit: GroupHit, unit: SceneUnit, library: Library): string {
+  if (hit.tray !== undefined) return library.trayTypes?.find((t) => t.id === unit.trays?.[hit.tray!]?.trayTypeId)?.name ?? `Trays ${hit.tray + 1}`
+  if (hit.base !== undefined) return [baseName(unit.bases ?? [], hit.base), library.baseTypes?.find((t) => t.id === unit.bases?.[hit.base!]?.baseTypeId)?.name].filter(Boolean).join(' · ')
+  return propName(library.props.find((x) => x.id === unit.placements[hit.placement ?? -1]?.propId))
+}
 
 /** Task F.41: what the 3D buttons act on. */
 export interface Choice extends GroupHit {

@@ -13,9 +13,10 @@ import { SITE_DESIGN_OPTIONS_KEY, siteDesignKey, type ShopDesign, type UnitTypeO
 
 // Task F.32: what happens to the work when Save does not simply work.
 
-const api = vi.hoisted(() => ({ getSiteDesign: vi.fn(), updateSiteDesign: vi.fn(), createSiteDesign: vi.fn(), uploadPlanPicture: vi.fn(), newSiteDesignRevision: vi.fn(), getSiteDesignOptions: vi.fn() }))
+const api = vi.hoisted(() => ({ getSiteDesign: vi.fn(), updateSiteDesign: vi.fn(), createSiteDesign: vi.fn(), newSiteDesignRevision: vi.fn(), getSiteDesignOptions: vi.fn(), getCustomer: vi.fn() }))
 vi.mock('./siteDesignsApi', async (real) => ({ ...(await real<typeof import('./siteDesignsApi')>()), ...api }))
 vi.mock('../crm/leadsApi', async (real) => ({ ...(await real<typeof import('../crm/leadsApi')>()), getLead: async () => ({ id: 4, number: 'LD/0004', businessName: 'Sri Lakshmi' }) }))
+vi.mock('../crm/customersApi', async (real) => ({ ...(await real<typeof import('../crm/customersApi')>()), getCustomer: api.getCustomer }))
 vi.mock('../auth/useSession', () => ({ useSession: () => ({ id: 2 }) }))
 vi.mock('./scene/DesignViews', () => ({ // no WebGL here
   DesignViews: ({ plan, show3d, alone, onAlone, onPick, pickedUnit, unitMoves, shop, onPlacements, history, onWall }: { history?: { undo: boolean; redo: boolean; onUndo: () => void; onRedo: () => void }; onWall?: (wall: number) => void; shop: { walls: { units: { placements: object[] }[] }[] }; onPlacements: (wall: number, unit: number, next: object[]) => void; pickedUnit?: string | null; unitMoves?: { listed?: number }; plan: ReactNode; show3d: number; alone: boolean; onAlone: (alone: boolean) => void; onPick: (unit: string, thing: object) => void }) => (
@@ -35,7 +36,6 @@ vi.mock('./scene/DesignViews', () => ({ // no WebGL here
   ),
 }))
 vi.mock('./scene/UnitPreviewBox', async (real) => ({ ...(await real<typeof import('./scene/UnitPreviewBox')>()), WithShopPreview: () => null }))
-vi.mock('./plan/planFile', () => ({ isPdf: () => false, pdfPageCount: async () => 1, planPictureFrom: async () => ({ blob: new Blob(['x']), width: 100, height: 100 }) }))
 
 const design = (more: Partial<ShopDesign> = {}) => ({
   id: 9, number: 'SD/0009', revision: 'A', customerId: null, leadId: 4, showroomId: null, floorName: 'Ground', assignedToId: 2, notes: null, status: 'Draft', themeId: null,
@@ -68,8 +68,6 @@ beforeEach(() => {
   api.getSiteDesign.mockResolvedValue(design())
   Element.prototype.hasPointerCapture = () => false // jsdom has none; a tap on a message asks
   Object.assign(SVGElement.prototype, { getScreenCTM: () => null }) // jsdom draws nothing
-  URL.createObjectURL = () => 'blob:x'
-  URL.revokeObjectURL = () => undefined
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -86,6 +84,26 @@ describe('the shop design editor when Save fails', () => {
     expect(api.updateSiteDesign.mock.lastCall![1]).toMatchObject({ version: 5, floorName: 'Ground plus' })
     await waitFor(() => expect(readDraft(key)).toBeNull())
     expect(await floor()).toHaveValue('Ground plus')
+  })
+
+  it('someone else changed the customer meanwhile: Save mine keeps the new customer and showroom, and the box stays while they load', async () => {
+    const { client, user } = open()
+    await user.click(await screen.findByRole('tab', { name: 'Shop' }))
+    await typeMore(user)
+    const theirs = design({ version: 5, leadId: null, customerId: 8, showroomId: 3 })
+    api.getCustomer.mockReturnValue(new Promise(() => {}))
+    api.updateSiteDesign.mockRejectedValueOnce(new ApiError(409, {})).mockResolvedValue({ ...theirs, version: 6, floorName: 'Ground plus' })
+    api.getSiteDesign.mockResolvedValue(theirs)
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    await screen.findByRole('button', { name: 'Save mine' })
+    await act(async () => { client.setQueryData(siteDesignKey(9), theirs); await new Promise((r) => setTimeout(r, 20)) }) // the refresh a refused save starts
+    await user.click(screen.getByRole('button', { name: 'Save mine' }))
+    await waitFor(() => expect(api.updateSiteDesign).toHaveBeenCalledTimes(2))
+    expect(api.updateSiteDesign.mock.lastCall![1]).toMatchObject({ version: 5, floorName: 'Ground plus', customerId: 8, leadId: null, showroomId: 3 })
+    await typeMore(user) // still loading the customer: the next Save must not send the old lead either
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(api.updateSiteDesign).toHaveBeenCalledTimes(3))
+    expect(api.updateSiteDesign.mock.lastCall![1]).toMatchObject({ version: 6, customerId: 8, leadId: null, showroomId: 3 })
   })
 
   it('someone else saved meanwhile: Use the newer one shows theirs', async () => {
@@ -177,24 +195,23 @@ describe('the shop design editor when Save fails', () => {
     full.mockRestore()
   })
 
-  it('only the plan picture failed: the design is not made twice, and Save sends the picture again', async () => {
-    const { user, router } = open('/site-designs/new?leadId=4')
-    await screen.findByText('3D view')
-    await user.type(await floor(), 'Ground')
-    await user.click(screen.getByRole('tab', { name: 'Walls & openings' }))
-    await user.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, new File(['x'], 'plan.png', { type: 'image/png' }))
-    await screen.findByText('Show plan picture')
-    api.createSiteDesign.mockResolvedValue(design())
-    api.updateSiteDesign.mockResolvedValue(design({ version: 2 }))
-    api.uploadPlanPicture.mockRejectedValueOnce(new ApiError(0, { detail: 'No connection.' })).mockResolvedValue(design({ version: 3 }))
-    await user.click(screen.getByRole('button', { name: 'Save shop design' }))
-    expect(await screen.findByText(/The design is saved, but its plan picture was not sent/)).toBeInTheDocument()
-    await waitFor(() => expect(router.state.location.pathname).toBe('/site-designs/9/edit'))
-    expect(screen.queryByText('Leave without saving?')).toBeNull()
+  it.each([
+    ['as it came', undefined],
+    ['as it came, with an old unsaved copy that has another', { mmPerPx: 9, xMm: 0, yMm: 0, angleDegrees: 0, shown: false }],
+    ['as it came, with an old unsaved copy that has none', null],
+  ])('a saved plan picture is sent back %s: the server deletes it when it is left out', async (_, inCopy) => {
+    const planPicture = { mmPerPx: 2.5, xMm: 10, yMm: -20, angleDegrees: 90, shown: true }
+    const saved = design({ planPicture })
+    api.getSiteDesign.mockResolvedValue(saved)
+    api.updateSiteDesign.mockResolvedValue({ ...saved, version: 2 })
+    if (inCopy !== undefined) keepDraft(ownKey(key, 'old'), { at: '2026-12-23T06:00:00.000Z', version: 1, values: { ...toValues(saved, null), planPicture: inCopy } })
+    const { user } = open()
+    if (inCopy !== undefined) await user.click(await screen.findByRole('button', { name: 'Bring back' }))
+    await user.click(await screen.findByRole('tab', { name: 'Shop' }))
+    await typeMore(user)
     await user.click(screen.getByRole('button', { name: 'Save draft' }))
-    await waitFor(() => expect(api.uploadPlanPicture).toHaveBeenCalledTimes(2))
-    expect(api.createSiteDesign).toHaveBeenCalledTimes(1)
-    await waitFor(() => expect(screen.queryByText(/was not sent/)).toBeNull())
+    await waitFor(() => expect(api.updateSiteDesign).toHaveBeenCalledTimes(1))
+    expect(api.updateSiteDesign.mock.lastCall![1]).toMatchObject({ floorName: 'Ground plus', planPicture })
   })
 })
 
@@ -384,15 +401,6 @@ describe('Start from a template on the empty plan', () => {
     await user.click(screen.getByRole('tab', { name: 'Walls & openings' }))
     expect(screen.getAllByRole('textbox', { name: 'Wall name' }).length).toBeGreaterThan(2)
   })
-
-  it('stays away while a plan picture is being marked', async () => {
-    const { user } = open('/site-designs/new?leadId=4')
-    await user.click(await screen.findByRole('tab', { name: 'Walls & openings' }))
-    expect(screen.getAllByRole('button', { name: 'Start from a template' })).toHaveLength(2)
-    await user.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, new File(['x'], 'plan.png', { type: 'image/png' }))
-    await screen.findByText(/Set the scale: tap/)
-    expect(screen.getAllByRole('button', { name: 'Start from a template' })).toHaveLength(1)
-  })
 })
 
 describe('the shop design editor with units (task F.33)', () => {
@@ -530,6 +538,55 @@ describe('the shop design editor with units (task F.33)', () => {
     await save(user)
     await waitFor(() => expect(api.updateSiteDesign).toHaveBeenCalled())
     expect(sentUnits().map((u) => [u.widthMm, u.fromLeftMm])).toEqual([[1200, 0], [1000, 1200], [1000, 2200]])
+  })
+
+  const look = (shelf: number, more: object) => ({ shelf, backPanel: 'None', backColourId: null, backdropId: null, lit: null, depthMm: null, ...more })
+  const fill = async (user: ReturnType<typeof userEvent.setup>, name: RegExp, text: string) => {
+    const box = await screen.findByRole('textbox', { name })
+    await user.clear(box)
+    if (text) await user.type(box, text)
+    await user.tab()
+  }
+  it('a joined counter that loses a shelf or gets less deep: its look follows, the message says so, and it saves', async () => {
+    const { user } = await start([unit(1, 'S1', 0, { shelfHeights: [600, 1200], shelfLooks: [look(1, { depthMm: 400 }), look(2, { backPanel: 'Fluted' })], nicheMerges: null })], 'Units')
+    await user.click(await screen.findByRole('button', { name: 'Edit S1' }))
+    await user.click(screen.getByText('More options'))
+    await fill(user, /^Shelf heights/, '600')
+    await fill(user, /^Depth/, '300')
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(await screen.findByText(/Shelf 1 is now as deep as the unit\. Shelf 2 is gone, and its standing panel with it\./)).toBeInTheDocument()
+    api.updateSiteDesign.mockResolvedValue(room(row()))
+    await save(user)
+    await waitFor(() => expect(api.updateSiteDesign).toHaveBeenCalled())
+    expect(sentUnits()[0]).toMatchObject({ depthMm: 300, shelfHeights: [600], shelfLooks: [look(1, {})] })
+  })
+
+  it('the boxes of a joined niche counter are not renumbered here; a plain niche and an older panel stay free', async () => {
+    const hung = { shelfHeights: [], baseHeightMm: 0, fromFloorMm: 600, heightMm: 1000 }
+    const things = { placements: [{ id: 1, propId: 7, shelf: 2, board: 0, quantity: 1, positions: null, bodyColourId: null, metalColourId: null }] }
+    const { user } = await start([
+      unit(1, 'S1', 0, { ...hung, ...things, nichesAcross: 2, nichesDown: 2, nicheMerges: [] }),
+      unit(2, 'S2', 1000, { ...hung, nicheMerges: [] }),
+      unit(3, 'S3', 2000, { ...hung, nichesAcross: 2, nichesDown: 2, nicheMerges: null }),
+    ], 'Units')
+    for (const [code, locked] of [['S1', true], ['S2', false], ['S3', false]] as const) {
+      await user.click(await screen.findByRole('button', { name: `Edit ${code}` }))
+      await user.click(screen.getByText('More options'))
+      for (const name of [/^Openings across/, /^Openings down/, /^Shape/]) {
+        const box = screen.getByRole('combobox', { name })
+        if (locked) expect(box).toBeDisabled()
+        else expect(box).toBeEnabled()
+      }
+      expect(screen.queryAllByText(/Change the boxes in the counter/).length > 0).toBe(locked)
+      await user.click(screen.getByRole('button', { name: 'Done' }))
+    }
+    await user.click(screen.getByRole('tab', { name: 'Shop' }))
+    await typeMore(user)
+    api.updateSiteDesign.mockResolvedValue(room(row()))
+    await save(user)
+    await waitFor(() => expect(api.updateSiteDesign).toHaveBeenCalled())
+    expect(sentUnits().map((u) => { const { nichesAcross, nichesDown, topShape, nicheMerges } = u as unknown as Record<string, unknown>; return [nichesAcross, nichesDown, topShape, nicheMerges] }))
+      .toEqual([[2, 2, 'Flat', []], [1, 1, 'Flat', []], [2, 2, 'Flat', null]])
   })
 
   it('still refuses a width that pushes the row past the wall, and puts the whole row back', async () => {

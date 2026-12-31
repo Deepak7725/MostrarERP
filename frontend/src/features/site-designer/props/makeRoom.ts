@@ -9,7 +9,7 @@ import { levelKey, levelsOf, maxFit, piecesOf, type Level, type Placement, type 
 
 type Unit = SceneUnitShape & { bases?: SceneBase[]; trays?: SceneTray[]; placements?: Placement[] }
 type Props = (PropSize & { id: number })[]
-const MAX_ROWS = 40 // rows of props in a unit, as siteDesignSchema and the server check
+const MAX_ROWS = 120 // rows of props in a unit, as siteDesignSchema and the server check
 
 export interface Room {
   /** Where the new base goes. */

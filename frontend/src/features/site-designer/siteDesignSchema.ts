@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { ARM_TOO_DEEP, CORNER_SIDES, DEFAULT_ARM_MM, MAX_ARM_MM, MIN_ARM_MM, DECK_BOARDS_MESSAGE, DECK_STYLES, DECK_TOP_MESSAGE, deckFits, DEFAULT_DECK_RISE_MM, DEFAULT_DECK_STEPS, DRAWER_BASE_MESSAGE, drawersFit, MAX_DECK_RISE_MM, MAX_DECK_STEPS, MAX_DRAWERS, MIN_DECK_RISE_MM, MIN_DECK_STEPS, MAX_NICHES, MAX_RAIL_GAP_MM, MIN_RAIL_GAP_MM, RAIL_GAP_MESSAGE, savedShape } from './scene/geometry'
 import { BASE_PRINTS, BASE_SHAPES, basesNotAllowed, MAX_BASE_HEIGHT_MM, MAX_BASE_MM, MAX_BASES, MAX_STEP_MM, MAX_TIERS, MIN_BASE_HEIGHT_MM, MIN_BASE_MM, MIN_STEP_MM, TOP_TOO_SMALL, topFits } from './scene/bases'
 import { FLAT_ON_BASE, MAX_PADS, MAX_TRAY_GROUPS, MAX_TRAY_HEIGHT_MM, MAX_TRAY_MM, MAX_TRAYS, MIN_TRAY_HEIGHT_MM, MIN_TRAY_MM, PAD_TYPES } from './scene/trays'
-import { OPENING_TYPES, PANEL_STYLES, TOP_SHAPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
+import { BACK_PANELS, OPENING_TYPES, PANEL_STYLES, TOP_SHAPES, type ShopDesign, type ShopDesignInput, type ShopUnit, type ShopUnitInput, type UnitTypeOption } from './siteDesignsApi'
 
 // The shop design editor (task D.2). Sizes are whole mm; the server checks again (and checks that openings fit their
 // wall and do not overlap, shown beside the opening).
@@ -34,13 +34,16 @@ export function parseShelves(text: string): number[] | null {
 
 const spacing = z.number().int({ error: 'Whole mm only.' }).min(0, { error: 'Enter 0 or more.' }).max(5000, { error: 'At most 5,000.' }).nullable().optional()
 
+/** Task K.3: a piece's centre, its turn (degrees) and the step it stands on. */
+const positionSchema = z.object({ x: z.number().int(), z: z.number().int(), turn: z.number().int().min(0).max(359).optional(), raiseMm: z.number().int().min(0).max(1000).optional() })
+
 const placementSchema = z.object({
   id: z.number().nullable(),
   propId: z.number(),
   shelf: z.number().int().min(0),
   board: z.number().int().min(0),
   quantity: whole('number of props', 1, 500),
-  positions: z.array(z.object({ x: z.number().int(), z: z.number().int() })).nullable(),
+  positions: z.array(positionSchema).nullable(),
   bodyColourId: z.number().nullable(),
   metalColourId: z.number().nullable(),
   // Task E.7: spacing across the level; blank = automatic.
@@ -57,6 +60,10 @@ const baseSchema = z
     onBase: z.number().int().min(0),
     shelf: z.number().int().min(0).optional(), // task F.36
     fromLeftMm: z.number({ error: 'Enter the mm from the left end, or leave it blank.' }).int({ error: 'Whole mm only.' }).min(0, { error: 'Enter 0 or more.' }).nullable().optional(), // task E.8c
+    // Task K.3: moved front and back, turned and raised by hand.
+    fromFrontMm: z.number().int().min(0).nullable().optional(),
+    turnDegrees: z.number().int().min(0).max(359).optional(),
+    raiseMm: z.number().int().min(0).max(1000).optional(),
     shape: z.enum(BASE_SHAPES, { error: 'Choose the shape.' }),
     widthMm: whole('width', MIN_BASE_MM, MAX_BASE_MM),
     depthMm: whole('depth', MIN_BASE_MM, MAX_BASE_MM),
@@ -98,7 +105,19 @@ const traySchema = z.object({
   fromLeftMm: z.number({ error: 'Enter the mm from the left end, or leave it blank.' }).int({ error: 'Whole mm only.' }).min(0, { error: 'Enter 0 or more.' }).nullable().optional(),
   /** Task F.14: packed going back from the front edge (null = the middle). */
   fromFrontMm: z.number({ error: 'Enter the mm from the front edge, or leave it blank.' }).int({ error: 'Whole mm only.' }).min(0, { error: 'Enter 0 or more.' }).nullable().optional(),
+  /** Task K.3: each tray placed by hand; null = by From left and From front. */
+  positions: z.array(positionSchema).nullable().optional(),
 }).refine((t) => !(t.standing && t.onBase > 0), { path: ['standing'], error: FLAT_ON_BASE })
+
+/** Task K.2: one level's own look. */
+const shelfLookSchema = z.object({
+  shelf: z.number().int().min(0),
+  backPanel: z.enum(BACK_PANELS),
+  backColourId: z.number().nullable(),
+  backdropId: z.number().nullable(),
+  lit: z.boolean().nullable(),
+  depthMm: whole('shelf depth', 50, 100_000).nullable(),
+})
 
 const unitSchema = z
   .object({
@@ -126,7 +145,7 @@ const unitSchema = z
     pillarColourId: z.number().nullable(),
     glassColourId: z.number().nullable(),
     boardColourId: z.number().nullable(),
-    placements: z.array(placementSchema).max(40, { error: 'A unit holds at most 40 groups of props.' }),
+    placements: z.array(placementSchema).max(120, { error: 'A unit holds at most 120 groups of props.' }),
     topShape: z.enum(TOP_SHAPES),
     /** Task D.11: hung on the wall at fromFloorMm (wall units only); off = stands on the floor. */
     onWall: z.boolean(),
@@ -149,6 +168,9 @@ const unitSchema = z
     nichesDown: whole('openings down', 1, MAX_NICHES),
     bases: z.array(baseSchema).max(MAX_BASES, { error: `A unit holds at most ${MAX_BASES} bases.` }),
     trays: z.array(traySchema).max(MAX_TRAY_GROUPS, { error: `A unit holds at most ${MAX_TRAY_GROUPS} groups of trays.` }),
+    shelfLooks: z.array(shelfLookSchema).max(36).optional(),
+    /** Task K.5: a niche case box by box, with the joined boxes. */
+    nicheMerges: z.array(z.object({ row: z.number().int().min(0), column: z.number().int().min(0), rows: z.number().int().min(1), columns: z.number().int().min(1) })).nullable().optional(),
   })
   .superRefine((u, ctx) => {
     const noBases = u.bases.some((b) => b.onBase === 0 && !b.shelf) ? basesNotAllowed(u) : null
@@ -213,7 +235,7 @@ export const siteDesignSchema = z.object({
   floorBorderMm: floorPart('border width', FLOOR_LIMITS.floorBorderMm),
   floorInlayMm: floorPart('inlay width', FLOOR_LIMITS.floorInlayMm),
   floorAccentColourId: z.number().nullable(),
-  /** Task E.10: set by the Plan picture card, not typed. */
+  /** Never shown or changed, only sent back: the server deletes a saved plan picture when it is left out. */
   planPicture: z.object({ mmPerPx: z.number(), xMm: z.number(), yMm: z.number(), angleDegrees: z.number(), shown: z.boolean() }).nullable(),
 }).superRefine((v, ctx) => {
   if (v.floorAccentColourId === null && v.floorTileMm + v.floorBorderMm + v.floorInlayMm > 0) ctx.addIssue({ code: 'custom', path: ['floorAccentColourId'], message: 'Choose the second floor colour.' })
@@ -285,12 +307,12 @@ export function fillBlanks(unit: UnitValues, type: UnitTypeOption | undefined): 
   return Object.fromEntries(filled) as UnitValues
 }
 
-const unitValues = (u: ShopUnit): UnitValues => ({ ...u, code: u.code ?? '', shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, bases: (u.bases ?? []).map((b) => ({ ...b, baseTypeId: b.baseTypeId ?? null, rate: b.rate ?? 0 })),
-  trays: (u.trays ?? []).map((t) => ({ ...t, trayTypeId: t.trayTypeId ?? null, rate: t.rate ?? 0, standing: t.standing ?? false, fromLeftMm: t.fromLeftMm ?? null, fromFrontMm: t.fromFrontMm ?? null, onBase: t.onBase ?? 0 })) })
+const unitValues = (u: ShopUnit): UnitValues => ({ ...u, code: u.code ?? '', shelfHeights: u.shelfHeights.join(', '), onWall: u.fromFloorMm != null, shelfLooks: u.shelfLooks ?? [], nicheMerges: u.nicheMerges ?? null, bases: (u.bases ?? []).map((b) => ({ ...b, baseTypeId: b.baseTypeId ?? null, rate: b.rate ?? 0, fromFrontMm: b.fromFrontMm ?? null })),
+  trays: (u.trays ?? []).map((t) => ({ ...t, trayTypeId: t.trayTypeId ?? null, rate: t.rate ?? 0, standing: t.standing ?? false, fromLeftMm: t.fromLeftMm ?? null, fromFrontMm: t.fromFrontMm ?? null, onBase: t.onBase ?? 0, positions: t.positions ?? null })) })
 
-const unitInput = ({ onWall, ...u }: UnitValues, free = false): ShopUnitInput => ({
+const unitInput = ({ onWall, ...u }: UnitValues): ShopUnitInput => ({
   ...u,
-  fromFloorMm: onWall && !free ? u.fromFloorMm : null,
+  fromFloorMm: onWall ? u.fromFloorMm : null, // task K.2b: also when free (the server drops it for glass counters)
   name: u.name.trim(),
   code: u.code.trim() || null,
   shelfHeights: parseShelves(u.shelfHeights) ?? [],
@@ -346,15 +368,15 @@ export function toValues(design: ShopDesign | null, showroomId: number | null, f
   }
 }
 
-export function toInput(v: SiteDesignValues, party: { customerId: number | null; leadId: number | null }, version: number | null): ShopDesignInput {
+export function toInput(v: SiteDesignValues, party: { customerId: number | null; leadId: number | null }, version: number | null, isCounter = false): ShopDesignInput {
   return {
     ...party,
     showroomId: v.showroomId ? Number(v.showroomId) : null,
     floorName: v.floorName.trim(),
     assignedToId: v.assignedToId ? Number(v.assignedToId) : null,
     notes: v.notes.trim() || null,
-    walls: v.walls.map((w) => ({ ...w, ...(w.panelStyle === 'None' ? NO_PANEL : {}), name: w.name.trim(), openings: w.openings.map((o) => ({ ...o, name: o.name.trim() || null })), units: w.units.map((u) => unitInput(u)) })),
-    freeUnits: v.freeUnits.map((u) => unitInput(u, true)),
+    walls: v.walls.map((w) => ({ ...w, ...(w.panelStyle === 'None' ? NO_PANEL : {}), name: w.name.trim(), openings: w.openings.map((o) => ({ ...o, name: o.name.trim() || null })), units: w.units.map(unitInput) })),
+    freeUnits: v.freeUnits.map(unitInput),
     version,
     themeId: v.themeId ? Number(v.themeId) : null,
     floorColourId: v.floorColourId,
@@ -366,6 +388,7 @@ export function toInput(v: SiteDesignValues, party: { customerId: number | null;
     floorInlayMm: v.floorInlayMm,
     floorAccentColourId: v.floorAccentColourId,
     planPicture: v.planPicture,
+    ...(isCounter ? { isCounter } : {}),
   }
 }
 

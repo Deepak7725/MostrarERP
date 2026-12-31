@@ -343,6 +343,7 @@ public sealed record TestCompany(
         await using var db = await databases.CreateContextAsync(provider);
         var company = new Company($"Mostrar {Guid.NewGuid():N}"[..30], "33");
         company.SetGstin("33ABCDE1234F1Z7"); // invoices cannot be raised without one
+        company.SetMaxActiveUsers(null); // UserLimitTests sets one (task K.7)
         db.Companies.Add(company);
         await db.SaveChangesAsync();
 

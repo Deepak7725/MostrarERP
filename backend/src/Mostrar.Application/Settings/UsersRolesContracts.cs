@@ -70,7 +70,9 @@ public sealed record ResetPasswordRequest(string Password);
 public sealed record UserListFilter(long? RoleId, long? BranchId, bool IncludeInactive);
 
 /// <summary>Choices for the user form and the list filters (so managing users does not need the Branches screen right).</summary>
-public sealed record UserFormOptionsDto(IReadOnlyList<RoleOptionDto> Roles, IReadOnlyList<BranchOptionDto> Branches);
+/// <param name="ActiveUsers">Users who count towards the limit: active ones (task K.7).</param>
+/// <param name="MaxActiveUsers">The company's user limit, read only here; null = no limit.</param>
+public sealed record UserFormOptionsDto(IReadOnlyList<RoleOptionDto> Roles, IReadOnlyList<BranchOptionDto> Branches, int ActiveUsers, int? MaxActiveUsers);
 
 public sealed record RoleOptionDto(long Id, string Name, bool IsFullAccess);
 

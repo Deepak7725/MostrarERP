@@ -1,30 +1,14 @@
-import { Component, lazy, Suspense, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Box, Footprints, Play } from 'lucide-react'
 import { Button, Spinner } from '../../../shared/ui'
 import { PresentView } from '../scene/PresentView'
 import type { Library, SceneShop } from '../scene/look'
 import type { UnitTypeOption } from '../siteDesignsApi'
 import styles from './SharedDesignPage.module.css'
+import { Guard } from './Guard'
+import { has3d } from './has3d'
 
 const ShopScene = lazy(() => import('../scene/ShopScene'))
-
-/** Three.js needs WebGL 2; an old phone, or a browser with it switched off, has none. */
-function has3d(): boolean {
-  try {
-    const gl = document.createElement('canvas').getContext('webgl2')
-    gl?.getExtension('WEBGL_lose_context')?.loseContext()
-    return gl !== null && gl !== undefined
-  } catch {
-    return false
-  }
-}
-
-/** The 3D part did not start (no WebGL after all, or the download failed): kind words in place of the app's crash page. */
-class Guard extends Component<{ children: ReactNode; instead: ReactNode }, { failed: boolean }> {
-  override state = { failed: false }
-  static getDerivedStateFromError = () => ({ failed: true })
-  override render = () => (this.state.failed ? this.props.instead : this.props.children)
-}
 
 export function StageLoader({ words }: { words: string }) {
   return <div className={styles.wait} role="status"><Spinner size={48} /><p>{words}</p></div>

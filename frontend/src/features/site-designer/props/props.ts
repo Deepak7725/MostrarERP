@@ -8,8 +8,8 @@
 
 import type { DesignProp, GlassStyle } from '../../design-library/designLibraryApi'
 import type { SiteDesignValues } from '../siteDesignSchema'
-import { tracePlan } from '../plan/plan'
-import { BOARD, boardCentres, RAIL_D, railHeights, deckDepthRange, DEFAULT_ARM_MM, GLASS, hasOutline, hexHalfWidthAt, innerWidth, isWallType, lArms, M, MAX_NICHES, NICHE_FRAME, nicheCells, outlineBox, PANEL, placeFreeUnit, placeWallUnit, SHELF, slopeOf, slopeRise, type ArmArea, type DeckSlope, type SceneUnitShape } from '../scene/geometry'
+import { mm, tracePlan } from '../plan/plan'
+import { BACK_PANEL_MM, BOARD, boardCentres, RAIL_D, railHeights, deckDepthRange, DEFAULT_ARM_MM, GLASS, halfFootprint, hasOutline, hexHalfWidthAt, innerWidth, isBoxCase, isWallType, lArms, lookAt, M, MAX_NICHES, NICHE_FRAME, nicheBody, nicheBoxes, nicheCells, outlineBox, PANEL, placeFreeUnit, placeWallUnit, SHELF, slopeOf, slopeRise, turnAbout, wholeTurn, type ArmArea, type DeckSlope, type SceneUnitShape, type Turn } from '../scene/geometry'
 import type { SceneShop, SceneUnit } from '../scene/look'
 import { baseLevels, type SceneBase } from '../scene/bases'
 import type { GroupHit } from '../scene/drag'
@@ -17,6 +17,10 @@ import type { GroupHit } from '../scene/drag'
 export interface PiecePosition {
   x: number
   z: number
+  /** Task K.3: whole degrees 0-359, clockwise seen from above, about its own centre; missing = 0. */
+  turn?: number
+  /** Task K.3: standing on a step this high (mm); missing = 0. */
+  raiseMm?: number
 }
 
 /** Props of one kind on one level. positions null = Auto (worked out by arrange). */
@@ -71,6 +75,8 @@ export interface Level {
   onBase?: number
   /** Task F.36: that base stands on this shelf (missing = on the deck). */
   onShelf?: number
+  /** Task K.3: the base is turned: x0 to z1 are before that turn. */
+  turned?: Turn
 }
 
 /** A level named in a warning: "Base 1 on shelf 2", else its label. */
@@ -109,6 +115,17 @@ export function levelsOf(u: SceneUnitShape & { bases?: SceneBase[] }, glass: Gla
  * they share the deck's area); boards on counters lie on the deck and their props stand on the board.
  */
 export function unitLevels(u: SceneUnitShape, glass: GlassStyle): Level[] {
+  const levels = plainLevels(u, glass)
+  // Task K.2 (DesignLayout.Levels): a shallower shelf ends sooner; a standing panel takes the first 30 mm at the back.
+  return !u.shelfLooks?.length ? levels : levels.map((l) => {
+    const own = l.board === 0 ? lookAt(u, l.shelf) : undefined
+    if (!own) return l
+    const z1 = own.depthMm && l.shelf > 0 ? Math.min(l.z1, l.z0 + own.depthMm) : l.z1
+    return { ...l, z0: own.backPanel === 'None' ? l.z0 : Math.min(z1, l.z0 + BACK_PANEL_MM), z1 }
+  })
+}
+
+function plainLevels(u: SceneUnitShape, glass: GlassStyle): Level[] {
   const [W, H, D, B] = [u.widthMm, u.heightMm, u.depthMm, Math.min(u.baseHeightMm, u.heightMm)]
   if (!(W > 0 && H > 0 && D > 0)) return []
   const wall = isWallType(glass)
@@ -119,6 +136,13 @@ export function unitLevels(u: SceneUnitShape, glass: GlassStyle): Level[] {
   // Task E.6 (DesignLayout.Levels): a niche panel's rows are its levels (row 1 = Deck); a row's props spread across the panel so
   // that one per opening stands in its middle. shortcut: no boards in niches; per-opening levels if fewer props than openings matter.
   const cells = nicheCells(u, glass)
+  if (isBoxCase(u, glass)) {
+    // Task K.5: each box is a level of its own.
+    const front = D / 2 - (G > 0 ? GLASS : 0)
+    return nicheBoxes(u, glass).sort((a, b) => a.shelf - b.shelf).map((c): Level => ({
+      shelf: c.shelf, board: 0, label: `Box ${c.no}`, x0: c.x0, x1: c.x1, z0: -D / 2 + PANEL, z1: front, y: c.y0 + (u.fromFloorMm ?? 0), clear: c.y1 - c.y0, slope: null,
+    }))
+  }
   if (cells.length) {
     const across = Math.min(MAX_NICHES, Math.max(1, Math.floor(u.nichesAcross ?? 1)))
     const half = (W - NICHE_FRAME) / 2
@@ -159,6 +183,8 @@ export function unitLevels(u: SceneUnitShape, glass: GlassStyle): Level[] {
   const hexagon = wall && u.topShape === 'Hexagon'
   const box = outlineBox(u, glass) ?? { x: Infinity, z: Infinity }
   if (hasOutline(u, glass) && u.topShape === 'LShape') return [deck, ...shelves, ...boards].map((l) => inArms(u, l))
+  const niche = nicheBody(u, glass) // task K.2b: on its frame, or on the flat floor in a round one
+  if (niche) return [{ ...deck, x0: -niche.floor.half, x1: niche.floor.half, y: niche.floor.y + (u.fromFloorMm ?? 0), clear: Math.max(...niche.inner.map((p) => p.y)) - niche.floor.y - lower }]
   return [deck, ...shelves, ...boards].map((l) => {
     const y = hexagon ? Math.max(l.y, PANEL) : l.y
     const half = Math.min(box.x, hexagon ? hexHalfWidthAt(u, y) : Infinity)
@@ -183,7 +209,7 @@ function inArms(u: SceneUnitShape, l: Level): Level {
 }
 
 /** Task D.17: arm 2 seen as a level of its own: across = along the arm (z), to the front = towards its outer side. */
-const turned = (l: Level, a: ArmArea): Level =>
+const armLevel = (l: Level, a: ArmArea): Level =>
   ({ ...l, x0: a.z0, x1: a.z1, z0: a.facing < 0 ? -a.x1 : a.x0, z1: a.facing < 0 ? -a.x0 : a.x1, slope: null, arm2: null })
 
 /** How many pieces go across and how many rows deep fit on a level (at least 0). A stepped deck takes one row a step. */
@@ -220,14 +246,14 @@ export function across(x0: number, width: number, length: number, spacing: Spaci
 export function maxFit(level: Level, prop: PropSize, spacing?: Spacing): number {
   if ((prop.heightMm ?? 0) > level.clear) return 0
   const g = grid(level, prop, level.arm2 ? undefined : spacing)
-  return g.across * g.deep + (level.arm2 ? maxFit(turned(level, level.arm2), prop) : 0)
+  return g.across * g.deep + (level.arm2 ? maxFit(armLevel(level, level.arm2), prop) : 0)
 }
 
 /** One tidy row across the level, half a piece apart (both arms of an L); 0 when it does not fit. */
 export function oneRow(level: Level, prop: PropSize): number {
   if ((prop.heightMm ?? 0) > level.clear) return 0
   const g = grid(level, prop, { gapMm: (prop.lengthMm || 1) / 2 })
-  return (g.deep > 0 ? g.across : 0) + (level.arm2 ? oneRow(turned(level, level.arm2), prop) : 0)
+  return (g.deep > 0 ? g.across : 0) + (level.arm2 ? oneRow(armLevel(level, level.arm2), prop) : 0)
 }
 
 /**
@@ -245,9 +271,11 @@ export const suggestedCount = (level: Level, prop: PropSize & { defaultPerUnit: 
  */
 export function arrange(level: Level, prop: PropSize, quantity: number, spacing?: Spacing): PiecePosition[] {
   if (quantity <= 0) return []
+  const turned = level.turned // task K.3: laid out on the base as if it was not turned, then turned with it
+  if (turned) return arrange({ ...level, turned: undefined }, prop, quantity, spacing).map((q) => { const at = turnAbout(turned, q.x, q.z); return { x: Math.round(at.x), z: Math.round(at.z), turn: turned.degrees } })
   const arm = level.arm2
   if (arm) {
-    const side = turned(level, arm)
+    const side = armLevel(level, arm)
     const one = { ...level, arm2: null }
     const [fit1, fit2] = [fits(one, prop), fits(side, prop)]
     const [area1, area2] = [(level.x1 - level.x0) * (level.z1 - level.z0), (arm.x1 - arm.x0) * (arm.z1 - arm.z0)]
@@ -303,8 +331,20 @@ export type Place = (typeof PLACES)[number]
 /** The box round pieces of one size (length across, width front to back); null when there are none. */
 export function boxOf(pieces: PiecePosition[], lengthMm: number, widthMm: number): Box | null {
   if (!pieces.length) return null
-  const [xs, zs] = [pieces.map((q) => q.x), pieces.map((q) => q.z)]
-  return { x0: Math.min(...xs) - lengthMm / 2, x1: Math.max(...xs) + lengthMm / 2, z0: Math.min(...zs) - widthMm / 2, z1: Math.max(...zs) + widthMm / 2 }
+  const half = pieces.map((q) => halfFootprint(lengthMm, widthMm, q.turn))
+  return { x0: Math.min(...pieces.map((q, i) => q.x - half[i]!.x)), x1: Math.max(...pieces.map((q, i) => q.x + half[i]!.x)), z0: Math.min(...pieces.map((q, i) => q.z - half[i]!.z)), z1: Math.max(...pieces.map((q, i) => q.z + half[i]!.z)) }
+}
+
+/** Task K.3 (DesignLayout.Inside): how far (mm) a piece this big stands past the edge of its level; 0 or less = inside. */
+export function overhang(level: Level, q: PiecePosition, lengthMm: number, widthMm: number): number {
+  const at = level.turned ? turnAbout(level.turned, q.x, q.z, true) : q
+  const past = (a: Box, degrees: number) => {
+    const h = halfFootprint(lengthMm, widthMm, degrees)
+    return Math.max(a.x0 - at.x + h.x, at.x + h.x - a.x1, a.z0 - at.z + h.z, at.z + h.z - a.z1)
+  }
+  const degrees = (q.turn ?? 0) - (level.turned?.degrees ?? 0)
+  // Task D.17: a piece on an L's arm 2 stands turned, so its length runs along z.
+  return Math.min(past(level, degrees), level.arm2 ? past(level.arm2, degrees + 90) : Infinity)
 }
 
 /** Task F.14: the Place a group is at now (within 1 mm); null = moved by hand. Spread when it is spread (nothing typed). */
@@ -317,13 +357,18 @@ export function placeOf(level: Box, box: Box | null, spread: boolean): Place | n
 }
 
 /** Task F.14: the pieces moved by dx (to the right) and dz (to the front), mm. */
-export const shiftPieces = (pieces: PiecePosition[], dx: number, dz: number) => pieces.map((q) => ({ x: Math.round(q.x + dx), z: Math.round(q.z + dz) }))
+export const shiftPieces = (pieces: PiecePosition[], dx: number, dz: number) => pieces.map((q) => ({ ...q, x: Math.round(q.x + dx), z: Math.round(q.z + dz) }))
 
 /**
  * Task F.14: props placed Left, Right or Centre (Centre also in the middle front to back) keep their even arrangement, moved as
  * one block, and become placed by hand; Spread (null) arranges them evenly again.
  */
 export function placeProps(level: Level, pieces: PiecePosition[], prop: PropSize, place: Place): PiecePosition[] | null {
+  if (level.turned && place !== 'Spread') { // task K.3: on the base as if it was not turned
+    const [t, back] = [level.turned, { ...level, turned: undefined }]
+    const spin = (q: PiecePosition, undo: boolean) => { const at = turnAbout(t, q.x, q.z, undo); return { ...q, x: Math.round(at.x), z: Math.round(at.z), turn: wholeTurn((q.turn ?? 0) + (undo ? -t.degrees : t.degrees)) } }
+    return placeProps(back, pieces.map((q) => spin(q, true)), prop, place)?.map((q) => spin(q, false)) ?? null
+  }
   const box = boxOf(pieces, prop.lengthMm ?? 0, prop.widthMm ?? 0)
   if (place === 'Spread' || !box) return null
   const dx = place === 'Left' ? level.x0 - box.x0 : place === 'Right' ? level.x1 - box.x1 : (level.x0 + level.x1 - box.x0 - box.x1) / 2
@@ -339,13 +384,10 @@ export function fitWarnings(p: Placement, levels: Level[], prop: PropSize | unde
   if (!level) return [p.onBase ? `The props on base ${p.onBase} are ${GONE}: move that base first.` : `${levelLabel(p)} is ${GONE}: move or remove these props.`]
   if (!prop) return []
   const out: string[] = []
-  if ((prop.heightMm ?? 0) > level.clear) out.push(`Too tall for ${onLevel(level)}: ${prop.heightMm} mm, room for ${Math.max(0, Math.floor(level.clear))} mm.`)
+  const step = Math.max(0, ...(p.positions ?? []).map((q) => q.raiseMm ?? 0))
+  if ((prop.heightMm ?? 0) + step > level.clear) out.push(`Too tall for ${onLevel(level)}: ${(prop.heightMm ?? 0) + step} mm${step ? ' with its step' : ''}, room for ${Math.max(0, Math.floor(level.clear))} mm.`)
   if (p.positions) {
-    const [hl, hd] = [(prop.lengthMm ?? 0) / 2, (prop.widthMm ?? 0) / 2]
-    const off = (q: PiecePosition, a: { x0: number; x1: number; z0: number; z1: number }, x: number, z: number) =>
-      q.x - x < a.x0 - 1 || q.x + x > a.x1 + 1 || q.z - z < a.z0 - 1 || q.z + z > a.z1 + 1
-    // Task D.17: a piece on an L's arm 2 stands turned, so its length runs along z.
-    if (p.positions.some((q) => off(q, level, hl, hd) && !(level.arm2 && !off(q, level.arm2, hd, hl)))) {
+    if (p.positions.some((q) => overhang(level, q, prop.lengthMm ?? 0, prop.widthMm ?? 0) > 1)) {
       out.push(`Some props stand off ${level.label}.`)
     }
   } else {
@@ -395,8 +437,8 @@ export function unitPieces(u: SceneUnit, at: { x: number; z: number; rotationY: 
     if (!level) return []
     return piecesOf(p, levels, props.find((x) => x.id === p.propId)).map((q, piece): ScenePiece => ({
       // Task D.17: pieces on an L's arm 2 face its outer side.
-      propId: p.propId, bodyColourId: p.bodyColourId, metalColourId: p.metalColourId, rotationY: at.rotationY + (onArm2(level, q) ? (level.arm2!.facing * Math.PI) / 2 : 0),
-      position: [at.x + (q.x * c + q.z * s) * M, (level.y + riseAt(level, q.z)) * M, at.z + (-q.x * s + q.z * c) * M],
+      propId: p.propId, bodyColourId: p.bodyColourId, metalColourId: p.metalColourId, rotationY: at.rotationY + (onArm2(level, q) ? (level.arm2!.facing * Math.PI) / 2 : 0) - ((q.turn ?? 0) * Math.PI) / 180,
+      position: [at.x + (q.x * c + q.z * s) * M, (level.y + riseAt(level, q.z) + (q.raiseMm ?? 0)) * M, at.z + (-q.x * s + q.z * c) * M],
       hit: { unit, placement, piece, rotationY: at.rotationY },
     }))
   })
@@ -419,8 +461,13 @@ export function withoutPiece(p: Placement, pieces: PiecePosition[], index: numbe
   return { ...p, quantity: positions.length, positions }
 }
 
-/** "UVI neck bust · H 30 cm" */
-export const propName = (p: Pick<DesignProp, 'productName' | 'variantLabel'> | undefined) => (p ? `${p.productName} · ${p.variantLabel}` : 'Prop no longer in the library')
+/** A size that only says the prop's height ("H 22.8 cm", "23") reads in the person's unit (ShopDesignPdf VariantName). */
+function variantName({ variantLabel, heightMm }: Pick<DesignProp, 'variantLabel' | 'heightMm'>): string {
+  const said = Number(/^\s*(?:h\s*)?([\d.]+)\s*(?:mm|cm|inch|in|")?\s*$/i.exec(variantLabel)?.[1])
+  return heightMm && [1, 10, 25.4].some((k) => Math.abs(said * k - heightMm) < 5) ? `H ${mm(heightMm)}` : variantLabel
+}
+/** "UVI neck bust · H 300 mm", in the unit the person chose. */
+export const propName = (p: Pick<DesignProp, 'productName' | 'variantLabel' | 'heightMm'> | undefined) => (p ? `${p.productName} · ${variantName(p)}` : 'Prop no longer in the library')
 
 export type UnitPath = `walls.${number}.units.${number}` | `freeUnits.${number}`
 
@@ -507,8 +554,8 @@ export function swapRow(p: Placement, levels: Level[], prop: PropSize & { id: nu
   if (!level) return next
   if (p.positions) {
     const box = (q: PiecePosition) => {
-      const [w, d] = onArm2(level, q) ? [prop.widthMm ?? 0, prop.lengthMm ?? 0] : [prop.lengthMm ?? 0, prop.widthMm ?? 0]
-      return { ...q, w, d }
+      const half = halfFootprint(prop.lengthMm ?? 0, prop.widthMm ?? 0, (q.turn ?? 0) + (onArm2(level, q) ? 90 : 0))
+      return { ...q, w: 2 * half.x, d: 2 * half.z }
     }
     const boxes = p.positions.map(box)
     const overlap = boxes.some((a, i) => boxes.slice(i + 1).some((b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 1 && Math.abs(a.z - b.z) < (a.d + b.d) / 2 - 1))
@@ -524,7 +571,7 @@ export function swapRow(p: Placement, levels: Level[], prop: PropSize & { id: nu
  * master list's order (types not in it go under Other); props too tall for the level come last, lowest first.
  */
 export function propChoices(level: Pick<Level, 'clear'>, props: DesignProp[], propTypes: { id: number; name: string }[]) {
-  const active = props.filter((x) => x.isActive).sort((a, b) => propName(a).localeCompare(propName(b)))
+  const active = props.filter((x) => x.isActive).sort((a, b) => propName(a).localeCompare(propName(b), undefined, { numeric: true }))
   const fits = (x: DesignProp) => (x.heightMm ?? 0) <= level.clear
   const groups = [...propTypes, { id: 0, name: 'Other' }]
     .map((t) => ({ name: t.name, props: active.filter((x) => fits(x) && (t.id ? x.propTypeId === t.id : !propTypes.some((p) => p.id === x.propTypeId))) }))

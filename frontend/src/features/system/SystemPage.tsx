@@ -1,5 +1,5 @@
 import { Navigate, NavLink, useParams } from 'react-router'
-import { Bug, History, Info, ToggleRight, type LucideIcon } from 'lucide-react'
+import { Bug, History, Info, ToggleRight, Users, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '../../shared/ui'
 import { cx } from '../../shared/lib/cx'
 import { NoAccessPage } from '../auth/ScreenGate'
@@ -8,6 +8,7 @@ import { AuditSection } from './AuditSection'
 import { ErrorsSection } from './ErrorsSection'
 import { InfoSection } from './InfoSection'
 import { SwitchesSection } from './SwitchesSection'
+import { UserLimitSection } from './UserLimitSection'
 import styles from '../settings/Settings.module.css'
 
 /** System sections (spec §1, task 0.12), in order. */
@@ -15,6 +16,7 @@ const SECTIONS: Array<{ slug: string; label: string; icon: LucideIcon }> = [
   { slug: 'audit', label: 'Audit log', icon: History },
   { slug: 'errors', label: 'Errors', icon: Bug },
   { slug: 'switches', label: 'Feature switches', icon: ToggleRight },
+  { slug: 'user-limit', label: 'User limit', icon: Users },
   { slug: 'info', label: 'Info', icon: Info },
 ]
 
@@ -34,7 +36,7 @@ export function SystemPage() {
 
   return (
     <>
-      <PageHeader title="System" description="For the Mostrar ERP support team: audit log, errors, feature switches and system info." />
+      <PageHeader title="System" description="For the Mostrar ERP support team: audit log, errors, feature switches, user limit and system info." />
       <div className={styles.layout}>
         <nav aria-label="System sections" className={styles.sections}>
           {SECTIONS.map(({ slug, label, icon: Icon }) => (
@@ -45,7 +47,7 @@ export function SystemPage() {
           ))}
         </nav>
         <div className={styles.content}>
-          {current.slug === 'audit' ? <AuditSection /> : current.slug === 'errors' ? <ErrorsSection /> : current.slug === 'switches' ? <SwitchesSection /> : <InfoSection />}
+          {current.slug === 'audit' ? <AuditSection /> : current.slug === 'errors' ? <ErrorsSection /> : current.slug === 'switches' ? <SwitchesSection /> : current.slug === 'user-limit' ? <UserLimitSection /> : <InfoSection />}
         </div>
       </div>
     </>

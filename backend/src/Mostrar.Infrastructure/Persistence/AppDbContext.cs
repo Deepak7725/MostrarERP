@@ -203,6 +203,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
 
     public DbSet<Domain.Design.ShopTray> ShopTrays => Set<Domain.Design.ShopTray>();
 
+    public DbSet<Domain.Design.ShopShelfLook> ShopShelfLooks => Set<Domain.Design.ShopShelfLook>();
+
     public DbSet<Domain.Design.TrayType> TrayTypes => Set<Domain.Design.TrayType>();
 
     /// <summary>Read by the company filter on every query (EF sends it as a parameter).</summary>

@@ -1,7 +1,9 @@
 import type { GlassStyle } from '../../design-library/designLibraryApi'
-import { fitWarnings, levelsOf, levelKey, onArm2, piecesOf, unitLevels, type Level, type Placement, type PropSize } from '../props/props'
-import { baseName, baseTiers, baseWarnings, fromLeftOf, propsAfterMove, shelfOf, type SceneBase } from './bases'
-import { BOARD, isWallType, nicheCells, PANEL, type SceneUnitShape } from './geometry'
+import { fitWarnings, levelsOf, levelKey, onArm2, piecesOf, riseAt, unitLevels, type Level, type Placement, type PropSize } from '../props/props'
+import { baseName, baseTiers, baseWarnings, cornersOf, fromLeftOf, propsAfterMove, shelfOf, type SceneBase } from './bases'
+import { shapesOverlap } from '../plan/units'
+import type { Point } from '../plan/plan'
+import { BOARD, curveOf, halfFootprint, isBoxCase, isWallType, nicheCells, PANEL, topAt, type Cell, type SceneUnitShape } from './geometry'
 import { levelOfTray, trayFill, trayLevels, trayPlaces, traySize, trayWarnings, type SceneTray } from './trays'
 
 // Shop visits 21 Dec 2026: bases, trays, props and boards share a level, so nothing may overlap there (part of E.12
@@ -17,6 +19,10 @@ export interface Footprint {
   x1: number
   z0: number
   z1: number
+  /** Its highest point (mm from the floor). */
+  top?: number
+  /** Task K.3: turned: its real corners; x0 to z1 are the box round them. */
+  corners?: Point[]
 }
 
 type Unit = SceneUnitShape & { bases?: SceneBase[]; trays?: SceneTray[]; placements?: Placement[] }
@@ -26,8 +32,14 @@ type Props = (PropSize & { id: number })[]
 export const surfaceOf = (l: Pick<Level, 'onBase' | 'board' | 'shelf'>, glass: GlassStyle) =>
   l.onBase ? `a${l.onBase}` : l.board > 0 && !isWallType(glass) ? `b${l.board}` : `s${l.shelf}`
 
-const box = (surface: string, owner: string, kind: Footprint['kind'], x: number, z: number, w: number, d: number): Footprint =>
-  ({ surface, owner, kind, x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 })
+const box = (surface: string, owner: string, kind: Footprint['kind'], x: number, z: number, w: number, d: number, top?: number, turn = 0): Footprint =>
+  ({ surface, owner, kind, ...turnedBox(x, z, w, d, turn), top })
+
+/** Task K.3: the box round a thing this big, with its real corners when it is turned. */
+export function turnedBox(x: number, z: number, w: number, d: number, turn = 0): Edges {
+  const h = halfFootprint(w, d, turn)
+  return { x0: x - h.x, x1: x + h.x, z0: z - h.z, z1: z + h.z, ...(turn % 90 ? { corners: cornersOf({ x, z, widthMm: w, depthMm: d, turnDegrees: turn }) } : {}) }
+}
 
 /** Everything standing on the unit's levels. */
 export function footprints(u: Unit, glass: GlassStyle, props: Props): Footprint[] {
@@ -36,11 +48,11 @@ export function footprints(u: Unit, glass: GlassStyle, props: Props): Footprint[
   const tiers = baseTiers(u, glass, bases)
   bases.forEach((b, i) => {
     const t = tiers.find((x) => x.baseNo === i + 1)
-    if (t) out.push(box(b.onBase ? `a${b.onBase}` : `s${b.shelf ?? 0}`, baseName(bases, i), 'base', t.x, t.z, t.widthMm, t.depthMm))
+    if (t) out.push(box(b.onBase ? `a${b.onBase}` : `s${b.shelf ?? 0}`, baseName(bases, i), 'base', t.x, t.z, t.widthMm, t.depthMm, t.bottom + b.heightMm, t.turnDegrees))
   })
   ;(u.trays ?? []).forEach((t, i) => {
-    const { lengthMm, widthMm } = traySize(t)
-    for (const q of trayPlaces(u, glass, t)) out.push(box(t.onBase ? `a${t.onBase}` : `s${t.shelf}`, `Trays ${i + 1}`, 'tray', q.x, q.z, lengthMm, widthMm))
+    const { lengthMm, widthMm, heightMm } = traySize(t)
+    for (const q of trayPlaces(u, glass, t)) out.push(box(t.onBase ? `a${t.onBase}` : `s${t.shelf}`, `Trays ${i + 1}`, 'tray', q.x, q.z, lengthMm, widthMm, q.y + heightMm, q.turn))
   })
   const own = unitLevels(u, glass)
   for (const l of own.filter((x) => x.board > 0)) {
@@ -56,14 +68,16 @@ export function footprints(u: Unit, glass: GlassStyle, props: Props): Footprint[
     if (!level || !size?.lengthMm || !size.widthMm) continue
     for (const q of piecesOf(p, levels, size)) {
       const turned = onArm2(level, q) // task D.17: a piece on an L's arm 2 stands turned
-      out.push(box(surfaceOf(level, glass), `The props on ${level.label}`, 'prop', q.x, q.z, turned ? size.widthMm : size.lengthMm, turned ? size.lengthMm : size.widthMm))
+      const top = level.y + riseAt(level, q.z) + (q.raiseMm ?? 0) + (size.heightMm ?? 0)
+      out.push(box(surfaceOf(level, glass), `The props on ${level.label}`, 'prop', q.x, q.z, turned ? size.widthMm : size.lengthMm, turned ? size.lengthMm : size.widthMm, top, q.turn))
     }
   }
   return out
 }
 
-type Edges = Pick<Footprint, 'x0' | 'x1' | 'z0' | 'z1'>
-export const overlap = (a: Edges, b: Edges) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.z0 < b.z1 - 1 && b.z0 < a.z1 - 1
+type Edges = Pick<Footprint, 'x0' | 'x1' | 'z0' | 'z1' | 'corners'>
+const corners = (e: Edges): Point[] => e.corners ?? [{ x: e.x0, y: e.z0 }, { x: e.x1, y: e.z0 }, { x: e.x1, y: e.z1 }, { x: e.x0, y: e.z1 }]
+export const overlap = (a: Edges, b: Edges) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.z0 < b.z1 - 1 && b.z0 < a.z1 - 1 && (!(a.corners || b.corners) || shapesOverlap(corners(a), corners(b)))
 
 /** "Trays 1 and Base 2 overlap." once per pair; on a niche panel, a tray or base across a divider. */
 export function overlapWarnings(u: Unit, glass: GlassStyle, props: Props): string[] {
@@ -74,8 +88,17 @@ export function overlapWarnings(u: Unit, glass: GlassStyle, props: Props): strin
       out.add(`${a.owner} and ${b.owner.replace(/^The /, 'the ')} overlap: move one (From left, the margins or the elevation).`)
     }
   }))
+  const curve = curveOf(u, glass)
+  if (curve) {
+    // Task K.2b: a curved top has less room at the sides.
+    const over = (f: Footprint, x: number) => f.top! - (u.fromFloorMm ?? 0) > topAt(curve, x) + 1
+    for (const f of all) {
+      const [left, right] = [over(f, f.x0), over(f, f.x1)]
+      if (f.top !== undefined && (left || right)) out.add(`${f.owner} touches the curve${left && right ? '' : left ? ' on the left' : ' on the right'}: move it to the middle or choose a smaller one.`)
+    }
+  }
   const cells = nicheCells(u, glass)
-  if (cells.length) {
+  if (cells.length && !isBoxCase(u, glass)) { // a box is a level: past its edge is told there
     for (const f of all) {
       if ((f.kind === 'tray' || f.kind === 'base') && !cells.some((c) => f.x0 >= c.x0 - 1 && f.x1 <= c.x1 + 1)) out.add(`${f.owner} crosses a niche divider: fit it inside one opening.`)
     }
@@ -96,6 +119,10 @@ export function newIssues(before: Unit, after: Unit, glass: GlassStyle, props: P
   return unitIssues(after, glass, props).filter((p) => !known.has(p))
 }
 
+/** The openings of a niche panel's row; [] on a base, in a box of a niche case (the level is the box) and anywhere else. */
+export const openingsOn = (u: SceneUnitShape, glass: GlassStyle, level: Pick<Level, 'shelf' | 'onBase'>): Cell[] =>
+  level.onBase || isBoxCase(u, glass) ? [] : nicheCells(u, glass).filter((c) => c.shelf === level.shelf)
+
 /**
  * From left of each free place for a base this wide on the deck, a shelf or a base's top: the start of a gap; in a niche opening, its
  * middle. With `depthMm` only what stands in the base's own strip (the middle, front to back) is in the way.
@@ -106,7 +133,7 @@ export function freePlaces(u: Unit, glass: GlassStyle, props: Props, on: Pick<Le
   const all = footprints(u, glass, props).filter((f) => f.surface === surfaceOf(level, glass))
   const middle = (level.z0 + level.z1) / 2
   const boxes = depthMm ? inStrip(all, middle - depthMm / 2, middle + depthMm / 2) : all
-  const openings = on.onBase ? [] : [...new Map(nicheCells(u, glass).map((c) => [c.x0, c.x1]))]
+  const openings = openingsOn(u, glass, level).map((c) => [c.x0, c.x1] as const)
   return (openings.length ? openings : [[level.x0, level.x1] as const])
     .flatMap(([x0, x1]) => freeStretches(boxes, x0, x1))
     .filter(([a, b]) => b - a >= widthMm)
@@ -180,7 +207,7 @@ export function trayGap(boxes: Footprint[], level: Pick<Level, 'x0' | 'x1'>, wid
 
 /** On a niche panel the dividers are in the way of trays too, from front to back. */
 export function nicheDividers(u: Unit, glass: GlassStyle, level: Level): Footprint[] {
-  const cells = nicheCells(u, glass)
+  const cells = isBoxCase(u, glass) ? [] : nicheCells(u, glass)
   return cells.length ? freeStretches(cells, level.x0, level.x1).map(([x0, x1]) => box(surfaceOf(level, glass), '', 'board', (x0 + x1) / 2, (level.z0 + level.z1) / 2, x1 - x0, level.z1 - level.z0)) : []
 }
 

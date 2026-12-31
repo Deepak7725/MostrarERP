@@ -27,7 +27,7 @@ export function PropChoice({ level, props, propTypes, value, onChange, label = `
   const [search, setSearch] = useState('')
   const touch = useMediaQuery('(pointer: coarse)')
   const wanted = search.trim().toLowerCase()
-  const { groups, tooTall } = propChoices(level, wanted ? props.filter((x) => propName(x).toLowerCase().includes(wanted)) : props, propTypes)
+  const { groups, tooTall } = propChoices(level, wanted ? props.filter((x) => `${propName(x)} ${x.variantLabel}`.toLowerCase().includes(wanted)) : props, propTypes)
   const show = (next: boolean) => { setOpen(next); setSearch('') }
   const size = (x: DesignProp) => (x.lengthMm && x.widthMm && x.heightMm ? formatSize([x.lengthMm, x.widthMm, x.heightMm], lengthUnit) : '')
   const item = (x: DesignProp, tall: boolean) => (

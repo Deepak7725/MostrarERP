@@ -5,7 +5,7 @@ import type { Placement } from '../props/props'
 import type { SceneBase } from './bases'
 import type { SceneTray } from './trays'
 import type { DesignProp, BaseType, TrayType } from '../../design-library/designLibraryApi'
-import type { SceneOpening, SceneUnitShape } from './geometry'
+import type { NicheMerge, SceneOpening, SceneUnitShape } from './geometry'
 
 // What the 3D view draws and with which colours (task D.4). Decided 27 Nov 2026: plain palette colours with the look of
 // their material type (no texture images except backdrop pictures); a pick on a unit or wall beats the shop's, which
@@ -16,7 +16,7 @@ export interface Paint {
   material: Material
 }
 
-export type ScenePart = 'wall' | 'floor' | 'ceiling' | 'cabinet' | 'shelf' | 'pillar' | 'glass' | 'board' | 'back' | 'propBody' | 'propMetal'
+export type ScenePart = 'wall' | 'floor' | 'ceiling' | 'cabinet' | 'shelf' | 'pillar' | 'glass' | 'board' | 'back' | 'deck' | 'lining' | 'rail' | 'base' | 'tray' | 'pad' | 'propBody' | 'propMetal'
 
 /** Stand-in colours when nothing is picked. Scene data for Three.js, not page styling, so not design tokens. */
 const NEUTRAL: Record<ScenePart, Paint> = {
@@ -29,13 +29,37 @@ const NEUTRAL: Record<ScenePart, Paint> = {
   glass: { hex: '#DCEAEE', material: 'Glass' },
   board: { hex: '#E6DFD1', material: 'Velvet' },
   back: { hex: '#ECE5D7', material: 'Velvet' },
+  rail: { hex: '#E6DFD1', material: 'Velvet' }, // a Dikko board's rails: as its boards
+  deck: { hex: '#ECE5D7', material: 'Velvet' },
+  lining: { hex: '#ECE5D7', material: 'Velvet' }, // the floor under a counter's glass
+  base: { hex: '#E6DFD1', material: 'Velvet' },
+  tray: { hex: '#E6DFD1', material: 'Velvet' },
+  pad: { hex: '#E9DFCB', material: 'Velvet' },
   propBody: { hex: '#E9DFCB', material: 'Velvet' },
   propMetal: { hex: '#C9A45C', material: 'Metal' },
 }
 
+/** Task K.2a: the same for one counter on its dark stage, after the website: midnight velvet, a cream cabinet with gold, ivory props. */
+export const COUNTER_LOOK: Record<ScenePart, Paint> = {
+  ...NEUTRAL,
+  cabinet: { hex: '#EFE4CF', material: 'Paint' },
+  shelf: { hex: '#E4D4B6', material: 'Paint' },
+  deck: { hex: '#E4D4B6', material: 'Paint' },
+  lining: { hex: '#2A4688', material: 'Velvet' },
+  pillar: { hex: '#DCAE55', material: 'Metal' },
+  back: { hex: '#2A4688', material: 'Velvet' },
+  rail: { hex: '#A08C66', material: 'Paint' },
+  base: { hex: '#F3E8D2', material: 'Velvet' },
+  tray: { hex: '#2A4688', material: 'Velvet' },
+  board: { hex: '#2A4688', material: 'Velvet' },
+  pad: { hex: '#F3E8D2', material: 'Velvet' },
+  propBody: { hex: '#F5ECDA', material: 'Velvet' },
+  propMetal: { hex: '#DCAE55', material: 'Metal' },
+}
+
 /** The theme slot each part falls back to. */
 const SLOT: Record<ScenePart, ThemeSlot> = {
-  wall: 'Wall', floor: 'Floor', ceiling: 'Ceiling', cabinet: 'Cabinet', shelf: 'Shelf', pillar: 'Pillar', glass: 'GlassTint', board: 'Board', back: 'BackPanel', propBody: 'PropBody', propMetal: 'PropMetal',
+  wall: 'Wall', floor: 'Floor', ceiling: 'Ceiling', cabinet: 'Cabinet', shelf: 'Shelf', pillar: 'Pillar', glass: 'GlassTint', board: 'Board', back: 'BackPanel', rail: 'Board', deck: 'BackPanel', lining: 'BackPanel', base: 'Board', tray: 'Board', pad: 'PropBody', propBody: 'PropBody', propMetal: 'PropMetal',
 }
 
 /** What the scene needs of a backdrop (the customer's link sends no price, task D.9). */
@@ -61,20 +85,24 @@ export interface Library {
   trayTypes?: TrayType[]
   /** Leave out for the signed-in screens. */
   files?: SceneFiles
+  /** Task K.6: this shop was joined from counters: where nothing is picked it has their colours, gold lines and doors. */
+  counterLook?: boolean
 }
 
-/** Resolves picks to paints for one design's theme. */
-export function makeLook(library: Library, themeId: number | null) {
+/** Resolves picks to paints for one design's theme; `standIns` where nothing is picked. */
+export function makeLook(library: Library, themeId: number | null, standIns = library.counterLook ? COUNTER_LOOK : NEUTRAL) {
   const theme = library.themes.find((t) => t.id === themeId) ?? null
   const colour = (id: number | null | undefined) => (id ? library.colours.find((c) => c.id === id) ?? null : null)
   return {
     files: library.files ?? LIBRARY_FILES,
+    /** The prop library, for the sizes of what stands on a step (task K.3). */
+    props: library.props,
     /** The colour the theme gives a part (for the swatch pickers' "Theme" swatch). */
     themeColour: (part: ScenePart) => colour(theme?.picks[SLOT[part]]),
     /** The first pick that is set wins; then the theme; then the neutral stand-in. */
     paint(part: ScenePart, ...picks: (number | null | undefined)[]): Paint {
       // Task F.49: the colour itself, not a copy: a new object each time made every model on screen new materials.
-      return picks.map(colour).find(Boolean) ?? colour(theme?.picks[SLOT[part]]) ?? NEUTRAL[part]
+      return picks.map(colour).find(Boolean) ?? colour(theme?.picks[SLOT[part]]) ?? standIns[part]
     },
     /** The unit's backdrop, else the theme's default; null = the plain back panel colour. */
     backdrop: (id: number | null | undefined) => library.backdrops.find((b) => b.id === (id ?? theme?.backdropId)) ?? null,
@@ -133,14 +161,17 @@ export interface SceneShop extends Partial<ShopFloor> {
 
 const toSceneUnit = (u: ShopUnit): SceneUnit => ({ ...u })
 
-export function fromDesign(d: Pick<ShopDesign, 'walls' | 'freeUnits' | 'themeId' | 'floorColourId' | 'ceilingColourId' | 'wallColourId' | 'wallThicknessMm'> & Partial<ShopFloor>): SceneShop {
+/** A unit free in a shop stands on the floor; the height it has stored is for the wall it may go on later. */
+export const onFloor = (u: SceneUnit): SceneUnit => ({ ...u, fromFloorMm: null })
+
+export function fromDesign(d: Pick<ShopDesign, 'walls' | 'freeUnits' | 'themeId' | 'floorColourId' | 'ceilingColourId' | 'wallColourId' | 'wallThicknessMm' | 'isCounter'> & Partial<ShopFloor>): SceneShop {
   return {
     floorTileMm: d.floorTileMm,
     floorBorderMm: d.floorBorderMm,
     floorInlayMm: d.floorInlayMm,
     floorAccentColourId: d.floorAccentColourId,
     walls: d.walls.map((w) => ({ ...w, units: w.units.map(toSceneUnit) })),
-    freeUnits: d.freeUnits.map(toSceneUnit),
+    freeUnits: d.freeUnits.map((u) => (d.isCounter ? toSceneUnit(u) : onFloor(toSceneUnit(u)))),
     themeId: d.themeId,
     floorColourId: d.floorColourId,
     ceilingColourId: d.ceilingColourId,
@@ -195,8 +226,10 @@ export function unitFromValues(u: UnitValues): SceneUnit {
     railGapMm: n(u.railGapMm),
     nichesAcross: n(u.nichesAcross) || 1,
     nichesDown: n(u.nichesDown) || 1,
+    nicheMerges: (u as { nicheMerges?: NicheMerge[] | null }).nicheMerges ?? null,
     bases: (u.bases ?? []).map((b) => ({ ...b, shelf: n(b.shelf), widthMm: n(b.widthMm), depthMm: b.shape === 'Round' ? n(b.widthMm) : n(b.depthMm), heightMm: n(b.heightMm), tiers: n(b.tiers) || 1, stepMm: n(b.stepMm) })),
     trays: (u.trays ?? []).map((t) => ({ ...t, onBase: n(t.onBase), shelf: n(t.shelf), count: n(t.count), widthMm: n(t.widthMm), depthMm: n(t.depthMm), heightMm: n(t.heightMm), rows: n(t.rows) || 1, columns: n(t.columns) || 1 })),
+    shelfLooks: (u.shelfLooks ?? []).map((l) => ({ ...l, depthMm: n(l.depthMm) || null })),
   }
 }
 
@@ -254,8 +287,8 @@ export function unitFromType(t: UnitTypeShape): SceneUnit {
   }
 }
 
-/** The form's values are complete (every field has a default); number boxes may be blank while typing. */
-export function fromValues(v: SiteDesignValues): SceneShop {
+/** The form's values are complete (every field has a default); number boxes may be blank while typing. `counter`: one counter on its own, which may hang. */
+export function fromValues(v: SiteDesignValues, counter = false): SceneShop {
   return {
     walls: (v.walls ?? []).map((w) => ({
       name: w.name ?? '',
@@ -270,7 +303,7 @@ export function fromValues(v: SiteDesignValues): SceneShop {
       panelWidthMm: n(w.panelWidthMm),
       panelSizeMm: n(w.panelSizeMm),
     })),
-    freeUnits: (v.freeUnits ?? []).map((u) => ({ ...unitFromValues(u), fromFloorMm: null })), // only wall units hang
+    freeUnits: (v.freeUnits ?? []).map((u) => (counter ? unitFromValues(u) : onFloor(unitFromValues(u)))),
     themeId: v.themeId ? Number(v.themeId) : null,
     floorColourId: v.floorColourId ?? null,
     ceilingColourId: v.ceilingColourId ?? null,

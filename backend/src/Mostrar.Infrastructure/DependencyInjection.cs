@@ -75,6 +75,7 @@ public static class DependencyInjection
         services.AddScoped<Application.SystemAdmin.IErrorLogService, SystemAdmin.ErrorLogService>();
         services.AddSingleton<Application.SystemAdmin.IErrorRecorder, SystemAdmin.ErrorRecorder>();
         services.AddScoped<Application.SystemAdmin.IModuleSwitchService, SystemAdmin.ModuleSwitchService>();
+        services.AddScoped<Application.SystemAdmin.IUserLimitService, SystemAdmin.UserLimitService>();
         services.AddScoped<Application.SystemAdmin.ISystemInfoService, SystemAdmin.SystemInfoService>();
 
         // Page patterns (task 1.1): files on disk, attachments + activity per record, Excel export, top-bar search.

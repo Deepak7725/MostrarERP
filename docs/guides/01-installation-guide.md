@@ -279,8 +279,9 @@ When it says **Setup is complete**, click **Go to sign in**. Sign in as the **Ow
 | Production stages | Material issue, Cutting / CNC / laser, Assembly, Wrapping, Finishing, QC, Packing |
 | Branch | "Head office" (code HO), which can be renamed later in Settings |
 | Logins | You (Super Admin) and the Owner |
+| User limit | 5 active users. Super Admins do not count. Only you can change it, in **System → User limit** |
 
-All of these can be changed later in **Settings** (built in later tasks).
+Except the user limit, all of these can be changed later in **Settings** (built in later tasks).
 
 ---
 
@@ -400,6 +401,16 @@ If the app says *The saved setup … cannot be read*, `setup.json` from the old 
 *Tested on 24 Dec 2026 on the developer PC: an empty App_Data folder with a foreign sign-in key and the two lines of step 4 started at the sign-in page, and sign-in worked.*
 
 ## Updating the app
+
+### Read first: the update of 31 Dec 2026 (tasks K.1 to K.7)
+
+This update changes the database. The API runs four migrations by itself at its first start: `CounterDesigns`, `CompanyUserLimit`, `CounterArranging` and `ShopCounterLook`.
+
+1. **Take a backup first: the database and the `App_Data` folder**, both from the same moment. Going back to the old version needs that backup.
+2. **Upload the API and the screens together.** The new counter screens need both.
+3. **Look at the number of active users** before the update (*Settings → Users*, with **Show switched-off users** not ticked). From the first start each company may have **5 active users**. With more than 5 nobody is signed out, but nobody can be added or switched on again until there are fewer than 5. If that is not what you want, sign in as Super Admin straight after the update and change the number in **System → User limit**.
+4. If you have not done it yet: check `READ_COMMITTED_SNAPSHOT`, steps 2 and 3 of the 25 Dec note below.
+5. The two old conditions on the live quotation stay until you remove them in *Settings → Templates → Print layout → Quotation*: the new default is only used by new installations.
 
 ### Read first: the update of 25 Dec 2026 (tasks H.1 to H.10)
 

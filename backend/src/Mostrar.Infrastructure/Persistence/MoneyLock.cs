@@ -33,6 +33,10 @@ internal static class MoneyLock
     public static Task<IDbContextTransaction> BeginForUserAsync(AppDbContext db, long? userId, CancellationToken cancellationToken) =>
         LockAsync(db, db.Users.Where(u => u.Id == userId), cancellationToken);
 
+    /// <summary>For adding a user or switching one on: one at a time per company, so two together cannot pass its user limit (task K.7).</summary>
+    public static Task<IDbContextTransaction> BeginForCompanyAsync(AppDbContext db, long? companyId, CancellationToken cancellationToken) =>
+        LockAsync(db, db.Companies.Where(c => c.Id == companyId), cancellationToken);
+
     /// <summary>Task F.45: the form's key belongs to a record already saved, but with other details, or it was cancelled or deleted since.</summary>
     public static BusinessRuleException AlreadySaved(string saved, decimal amount, DateOnly date, string? since = null) => new(string.Create(CultureInfo.InvariantCulture,
         $"Already saved as {saved}: ₹{amount:N2} on {date:dd-MMM-yyyy}{(since is null ? string.Empty : $", {since} since")}. Nothing new was recorded. Save again only if this is another one."));

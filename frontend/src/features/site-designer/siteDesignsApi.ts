@@ -1,17 +1,25 @@
 import type { LengthUnit } from '../../shared/length/lengthUnit'
-import { apiFetch, apiUrl, downloadFile, queryString } from '../../shared/api/http'
+import { apiFetch, downloadFile, queryString } from '../../shared/api/http'
 import type { BadgeVariant } from '../../shared/ui'
 import { statusName as nameOf } from '../../shared/lib/statusName'
 import type { Option } from '../crm/leadsApi'
 import type { Paged } from '../settings/settingsApi'
 import type { Backdrop, BaseType, TrayType, DesignProp, DesignTheme, GlassStyle, PaletteColour } from '../design-library/designLibraryApi'
 import type { Placement } from './props/props'
-import type { CornerSide, DeckStyle } from './scene/geometry'
+import type { CornerSide, DeckStyle, NicheMerge } from './scene/geometry'
 import type { SceneBase } from './scene/bases'
 import type { SceneTray } from './scene/trays'
-import type { PlanPicture } from './plan/trace'
 
 // API types for shop designs (task D.2). Same shapes as Application/Design/ShopDesignContracts.cs.
+
+/** No longer shown (removed 31 Dec 2026), but sent back as it came: the server deletes a saved plan picture when a save leaves it out. */
+export interface PlanPicture {
+  mmPerPx: number
+  xMm: number
+  yMm: number
+  angleDegrees: number
+  shown: boolean
+}
 
 export type ShopDesignStatus = 'Draft' | 'Superseded' | 'ShownToCustomer' | 'Quoted'
 
@@ -46,6 +54,10 @@ export interface ShopDesignListItem {
   isLead: boolean
   assignedTo: string | null
   wallCount: number
+  /** Task K.2. */
+  isCounter?: boolean
+  /** Task K.4: in the shared list (no customer: `partyName` is ""). */
+  isShared?: boolean
   updatedAtUtc: string
   status: ShopDesignStatus
 }
@@ -58,6 +70,24 @@ export interface ShopOpening {
   widthMm: number
   fromFloorMm: number
   heightMm: number | null
+}
+
+/** Task K.2: the panel standing against the back of one level (the website planner's backdrops). None = nothing standing there. */
+export const BACK_PANELS = ['None', 'Arch', 'ThreeArches', 'Fluted'] as const
+export type BackPanel = (typeof BACK_PANELS)[number]
+
+/** Task K.2: one level's own look: the deck (shelf 0) or a shelf (1…, counted from the bottom). No row = as the whole unit. */
+export interface ShelfLook {
+  shelf: number
+  backPanel: BackPanel
+  /** The colour of the back behind this level and of its standing panel; null = the unit's. */
+  backColourId: number | null
+  /** A picture behind this level instead of the unit's backdrop (wall-type units only); null = the unit's. */
+  backdropId: number | null
+  /** The warm-white strip above this level; null = as the unit's litShelves. */
+  lit: boolean | null
+  /** How deep this shelf is, measured from the back (shelves only, not the deck); null = the full depth. */
+  depthMm: number | null
 }
 
 /** A unit (task D.3). Wall units use fromLeftMm; free-standing ones xMm, yMm and rotationDegrees. */
@@ -114,6 +144,10 @@ export interface ShopUnit {
   bases: ShopBase[]
   /** Task E.9: groups of trays on the deck or a shelf. */
   trays: ShopTray[]
+  /** Task K.2: levels with a look of their own; missing = none. */
+  shelfLooks?: ShelfLook[]
+  /** Task K.5: a niche case box by box: the joined boxes ([] = none joined). null = a level is a whole row, as before. */
+  nicheMerges?: NicheMerge[] | null
 }
 
 /** Task E.9: count identical trays on the deck (shelf 0) or a shelf. */
@@ -230,8 +264,15 @@ export interface ShopDesign extends ShopFloor {
   quotation: { id: number; number: string; versionNumber: number; status: string } | null
   /** Make quotation offered: no quotation yet, not superseded, and the Quotations Create right. */
   canMakeQuotation: boolean
-  /** Task E.10: the plan picture traced under the editor's 2D plan; null = none. */
   planPicture: PlanPicture | null
+  /** Task K.2: one counter designed on its own: no walls and exactly one free unit. Never changes after it is made. */
+  isCounter?: boolean
+  /** Task K.4: a ready-made counter without a customer: `partyName` is "" (show "Shared list"), always a Draft. */
+  isShared?: boolean
+  /** The customer or lead of this Draft may still be changed (a normal save with another customerId or leadId). */
+  canChangeParty?: boolean
+  /** Task K.6: made by joining counters: they keep their own look where no theme or colour is chosen. */
+  counterLook?: boolean
 }
 
 export interface ShopOpeningInput {
@@ -272,6 +313,10 @@ export interface ShopDesignInput extends ShopFloor {
   wallThicknessMm: number
   /** Task E.10: null removes the picture. */
   planPicture: PlanPicture | null
+  /** Task K.2: read when the design is made; ignored afterwards. */
+  isCounter?: boolean
+  /** Task K.4: a new counter for the shared list: no customer, no lead. Read when the design is made. */
+  isShared?: boolean
   /** Task F.33: a new design only: the same key sent again finds the design it already made. */
   clientKey?: string
 }
@@ -304,6 +349,8 @@ export interface ShopDesignListQuery {
   assignedToId: string
   customerId?: string
   leadId?: string
+  /** Task K.2: counters, shops or all; task K.4: shared = the shared list only (the others never include it). */
+  kind?: string
 }
 
 export const SITE_DESIGNS_KEY = ['site-designs'] as const
@@ -321,15 +368,29 @@ const SAVE_MS = 60_000
 export const createSiteDesign = (input: ShopDesignInput) => apiFetch<ShopDesign>('/api/site-designs', { body: input, signal: AbortSignal.timeout(SAVE_MS) })
 export const updateSiteDesign = (id: number, input: ShopDesignInput) => apiFetch<ShopDesign>(`/api/site-designs/${id}`, { method: 'PUT', body: input, signal: AbortSignal.timeout(SAVE_MS) })
 export const newSiteDesignRevision = (id: number, version: number) => apiFetch<ShopDesign>(`/api/site-designs/${id}/new-revision`, { body: { version } })
-export const markSiteDesignShown = (id: number, version: number) => apiFetch<ShopDesign>(`/api/site-designs/${id}/mark-shown`, { body: { version } })
-/** Task E.10: the plan picture (a JPG made by planFile.ts) for a saved design. */
-export function uploadPlanPicture(id: number, version: number, image: Blob) {
-  const form = new FormData()
-  form.append('image', image, 'plan.jpg')
-  form.append('version', String(version))
-  return apiFetch<ShopDesign>(`/api/site-designs/${id}/plan-picture`, { method: 'PUT', body: form, signal: AbortSignal.timeout(2 * SAVE_MS) })
+/** Task K.4: a counter copied as a new Draft: exactly one of customerId, leadId and isShared. */
+export interface CopyCounterInput {
+  customerId: number | null
+  leadId: number | null
+  showroomId: number | null
+  floorName: string
+  isShared?: boolean
+  /** The same key sent again answers with the copy already made. */
+  clientKey?: string
 }
-export const planPictureUrl = (d: Pick<ShopDesign, 'id' | 'version'>) => apiUrl(`/api/site-designs/${d.id}/plan-picture?v=${d.version}`)
+export const copySiteDesign = (id: number, input: CopyCounterInput) => apiFetch<ShopDesign>(`/api/site-designs/${id}/copy`, { body: input, signal: AbortSignal.timeout(SAVE_MS) })
+/** Task K.6: copies of these counters, each `count` times. */
+export interface JoinPiece {
+  designId: number
+  count: number
+}
+/** Task K.6: a new shop made of counters: exactly one of customerId and leadId. */
+export const joinSiteDesigns = (input: { customerId: number | null; leadId: number | null; showroomId: number | null; floorName: string; clientKey?: string; pieces: JoinPiece[] }) =>
+  apiFetch<ShopDesign>('/api/site-designs/join', { body: input, signal: AbortSignal.timeout(SAVE_MS) })
+/** Task K.6: counters put into a Draft shop; save its changes first. */
+export const joinIntoSiteDesign = (id: number, input: { version: number; pieces: JoinPiece[] }) =>
+  apiFetch<ShopDesign>(`/api/site-designs/${id}/join`, { body: input, signal: AbortSignal.timeout(SAVE_MS) })
+export const markSiteDesignShown = (id: number, version: number) => apiFetch<ShopDesign>(`/api/site-designs/${id}/mark-shown`, { body: { version } })
 export const deleteSiteDesign = (id: number) => apiFetch<void>(`/api/site-designs/${id}`, { method: 'DELETE' })
 
 /** Task F.8: why a revision is locked, as the API says it (ShopDesign.LockedMessage). */

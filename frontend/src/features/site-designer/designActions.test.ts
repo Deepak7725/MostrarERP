@@ -9,14 +9,22 @@ const quotation = { id: 7, number: 'QT/26-27/0007', versionNumber: 1, status: 'S
 describe('the header buttons of a shop design', () => {
   it('leave out the main one, which stands in the next-step line', () => {
     const draft = { ...none, canEdit: true, canMakeQuotation: true, canRevise: true, canMarkShown: true, canDelete: true }
-    expect(designButtons(draft, 'makeQuotation')).toEqual({ header: ['edit'], more: ['revise', 'markShown', 'print', 'delete'] })
-    expect(designButtons(draft, 'edit')).toEqual({ header: ['makeQuotation'], more: ['revise', 'markShown', 'print', 'delete'] })
+    expect(designButtons(draft, 'makeQuotation')).toEqual({ header: ['edit'], more: ['revise', 'markShown', 'print', 'join', 'delete'] })
+    expect(designButtons(draft, 'edit')).toEqual({ header: ['makeQuotation'], more: ['revise', 'markShown', 'print', 'join', 'delete'] })
     expect(designButtons({ ...none, quotation, canRevise: true }, 'openQuotation')).toEqual({ header: ['revise'], more: ['print'] })
   })
 
   it('an older revision, view only: print; delete is only ever in More', () => {
     expect(designButtons(none, 'openNewest')).toEqual({ header: ['print'], more: [] })
     expect(designButtons({ ...none, canDelete: true }, null)).toEqual({ header: ['print'], more: ['delete'] })
+  })
+
+  it('a shop takes counters while it can be edited; a counter goes into a shop, is copied or kept for everyone (tasks K.4, K.6)', () => {
+    const counter = { ...none, canEdit: true, canChangeParty: true, isCounter: true }
+    expect(designButtons(counter, 'edit', true)).toEqual({ header: ['print'], more: ['join', 'copy', 'addReady', 'changeParty'] })
+    expect(designButtons(counter, 'edit', false)).toEqual({ header: ['print'], more: ['changeParty'] })
+    expect(designButtons({ ...counter, isShared: true, canChangeParty: false }, 'copy', true)).toEqual({ header: ['edit'], more: ['print', 'join'] })
+    expect(designButtons(none, null, true)).toEqual({ header: ['print'], more: [] })
   })
 })
 
@@ -36,6 +44,12 @@ describe('what is next on a shop design (task G.6)', () => {
     expect(sees(draft, true, all)).toBe('makeQuotation | next')
     expect(sees(d('ShownToCustomer', { canRevise: true, canMakeQuotation: true }), false, all)).toBe('revise | next')
     expect(sees(d('Draft'), true, nobody)).toBe('- | Waiting for Salesperson')
+  })
+
+  it('a ready-made counter is copied for a customer (task K.4)', () => {
+    const shared = d('Draft', { isCounter: true, isShared: true, canEdit: true })
+    expect(designNext(shared, true, { ...all, create: true }, who).main).toBe('copy')
+    expect(sees(shared, true, nobody)).toBe('- | done')
   })
 
   it('then follows the quotation', () => {
@@ -81,5 +95,8 @@ describe('what is next on a shop design (task G.6)', () => {
     expect(hasLinesToQuote([unit], null)).toBe(false)
     expect(hasLinesToQuote([unit], 3)).toBe(true)
     expect(hasLinesToQuote([{ ...unit, backdropId: 3 }], null)).toBe(true)
+    const look = { shelf: 1, backPanel: 'None' as const, backColourId: 4, backdropId: null, lit: null, depthMm: null }
+    expect(hasLinesToQuote([{ ...unit, shelfLooks: [look] }], null)).toBe(false)
+    expect(hasLinesToQuote([{ ...unit, shelfLooks: [{ ...look, backPanel: 'Fluted' }] }], null)).toBe(true)
   })
 })

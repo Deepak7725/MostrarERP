@@ -1,0 +1,672 @@
+/* The counter editor (task K.2a): a dark stage, whatever the theme, and the controls beside it, or under it on a phone or an upright tablet. */
+
+.stage {
+  container-type: inline-size;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--nav);
+  color: var(--nav-ink);
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+}
+
+.wait {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-4);
+  color: var(--nav-ink-strong);
+  text-align: center;
+}
+
+/* ----- On the stage ----- */
+
+.over {
+  position: absolute;
+  inset: var(--space-3) var(--space-3) auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  pointer-events: none; /* the picture under it can still be turned */
+}
+
+.over > * {
+  pointer-events: auto;
+}
+
+.title {
+  color: var(--nav-highlight);
+  font-size: var(--text-lg);
+  font-weight: 400;
+}
+
+.nextTo,
+.history {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.history {
+  margin-inline-start: auto;
+}
+
+.stage .dark {
+  min-height: 44px;
+  min-width: 44px;
+  border-color: var(--nav-line);
+  background: var(--nav-raised);
+  color: var(--nav-ink-strong);
+}
+
+.stage .dark:hover:not(:disabled) {
+  border-color: var(--nav-highlight);
+}
+
+.stage button.dark:disabled {
+  background: var(--nav-raised);
+  color: var(--nav-ink-muted);
+  opacity: 0.55;
+}
+
+/* A narrow picture: one row of buttons, so the shelf under them stays in sight. */
+@container (max-width: 34rem) {
+  .toCounter {
+    display: none;
+  }
+}
+
+@container (max-width: 25rem) {
+  .back {
+    display: none;
+  }
+
+  .over,
+  .nextTo,
+  .history {
+    gap: var(--space-1);
+  }
+}
+
+.stage .gold {
+  min-height: 44px;
+  background: var(--nav-highlight);
+  border-color: var(--nav-highlight);
+  color: var(--nav);
+}
+
+.pills {
+  position: absolute;
+  left: var(--space-3);
+  top: 50%;
+  display: grid;
+  gap: var(--space-2);
+  max-height: calc(100% - 7.75rem);
+  overflow-y: auto;
+  transform: translateY(-50%);
+}
+
+.pill {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--nav-line);
+  border-radius: var(--radius-full);
+  background: var(--nav-raised);
+  color: var(--nav-ink-strong);
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pill[aria-pressed='true'] {
+  border-color: var(--nav-highlight);
+  background: var(--nav-highlight);
+  color: var(--nav);
+  font-weight: 600;
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--nav-highlight);
+  outline-offset: 2px;
+}
+
+/* A narrow picture: the shelves in one row under it, so they never lie on the cabinet. */
+@container (max-width: 25rem) {
+  .scene:has(~ .pills) {
+    bottom: 3.25rem;
+  }
+
+  .pills {
+    inset: auto 0 var(--space-1);
+    display: flex;
+    flex-direction: row-reverse; /* Shelf 1 first */
+    justify-content: flex-end;
+    padding-inline: var(--space-3);
+    overflow: auto hidden;
+    transform: none;
+  }
+
+  .pills[data-boxes] {
+    flex-direction: row; /* boxes are listed as one reads */
+    justify-content: flex-start;
+  }
+
+  .pill {
+    flex: none;
+  }
+}
+
+.opening {
+  position: absolute;
+  inset: 0;
+  background: var(--nav);
+}
+
+/* One message, above the picture's own buttons. */
+.message {
+  position: absolute;
+  inset: auto var(--space-3) 4.25rem;
+  pointer-events: none;
+}
+
+@container (max-width: 25rem) {
+  .scene:has(~ .pills) ~ .message {
+    bottom: 7.5rem;
+  }
+}
+
+.messageBox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  max-width: min(100%, 26rem);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  pointer-events: auto;
+}
+
+.messageBox[data-tone='error'] {
+  border-color: var(--bad);
+}
+
+.messageBox p {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ----- The controls ----- */
+
+.controls {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+  scroll-margin-top: calc(var(--topbar-height) + max(220px, 40dvh));
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.sizes,
+.looks,
+.things {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.size {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  align-items: end;
+  gap: 0 var(--space-4);
+}
+
+.whose {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.whose span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sizeWhy {
+  grid-column: 1 / -1;
+  color: var(--warn);
+  font-size: var(--text-sm);
+}
+
+.sizeWhy:empty {
+  display: none;
+}
+
+.shelves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.shelvesName {
+  font-weight: 600;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.tile .stepper {
+  gap: 0;
+}
+
+.tile .stepper output {
+  min-width: 1.25rem;
+}
+
+.stepper output {
+  min-width: 1.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.hint {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.group {
+  margin-block: var(--space-2);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.checks {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* ----- Picture tiles with a count ----- */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Three in a row where a finger still has room for − and +. */
+@container (min-width: 22rem) and (max-width: 34rem) {
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.tile[data-on] {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+.tileMain {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-2) 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tileMain:hover:not([aria-disabled]) {
+  background: var(--sunken);
+}
+
+.tileMain:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.tileMain[aria-disabled] {
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+
+.tileMain[aria-disabled] .picture {
+  opacity: 0.4;
+}
+
+.tileName {
+  overflow-wrap: anywhere;
+}
+
+.tileHigh {
+  font-size: var(--text-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tileSize {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.tileWhy {
+  color: var(--bad);
+  font-size: var(--text-xs);
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: 3.5rem;
+}
+
+.picture :is(img, svg) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.backdrop {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.drawn {
+  fill: var(--gold-soft);
+  stroke: var(--ink-2);
+  vector-effect: non-scaling-stroke;
+}
+
+.pad {
+  fill: var(--ink-3);
+}
+
+.floorLine {
+  fill: none;
+  stroke: var(--line-control);
+  vector-effect: non-scaling-stroke;
+}
+
+.tall summary {
+  min-height: 44px;
+  align-content: center;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+/* ----- The chosen thing ----- */
+
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--gold);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.cardName {
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.changeHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.arrows {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.more {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.found {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-x: auto;
+}
+
+.found > * {
+  flex: none;
+  white-space: nowrap;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: var(--space-2);
+}
+
+/* A phone: the card stays low, so the tiles under it are near. */
+@media (max-width: 640px) {
+  .card {
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+  }
+}
+
+/* ----- The first screen ----- */
+
+.types {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); /* all five side by side, two on a phone */
+  gap: var(--space-4);
+}
+
+.type {
+  padding: var(--space-5);
+  font-size: var(--text-lg);
+}
+
+.type > :first-child {
+  height: 14rem;
+}
+
+@media (max-width: 599px) {
+  .type {
+    padding: var(--space-3);
+    font-size: var(--text-md);
+  }
+  .type > :first-child {
+    height: 8rem;
+  }
+}
+
+.kept {
+  display: grid;
+  gap: var(--space-2);
+}
+.kept li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.keptName {
+  flex: 1;
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  text-align: start;
+}
+
+/* ----- Looking only: the design's page and the customer's link ----- */
+
+.view {
+  display: flex;
+  flex-direction: column;
+  height: clamp(320px, 65dvh, 720px);
+}
+
+.viewFill {
+  height: 100%;
+}
+
+.list {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.list ul {
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-5);
+}
+
+/* A phone: as much picture as leaves the main controls in sight. */
+@media (max-width: 640px) {
+  .frame > div {
+    --ws-preview: max(220px, 45dvh);
+  }
+
+  .controls {
+    scroll-margin-top: calc(var(--topbar-height) + max(220px, 45dvh));
+  }
+}
+
+/* Finger-sized everywhere on this screen: the people use a tablet. */
+@media (pointer: coarse) {
+  .stepper button,
+  .card button,
+  .found button,
+  .messageBox button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Beside each other: the picture first and as big as it can be, the controls one column. The page's own trail is in the bar above. */
+@media (min-width: 900px) {
+  .frame > div {
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, min(46%, 28rem));
+    gap: var(--space-4);
+  }
+
+  .frame > div > section {
+    order: 1;
+  }
+
+  .crumbs {
+    display: none;
+  }
+
+  :global(main):has(.frame) {
+    padding-top: var(--space-4);
+  }
+}
+
+/* ----- The two pictures of the first screen: one drawing for light and dark, in the colours of the dark stage ----- */
+
+.wood {
+  fill: color-mix(in srgb, var(--nav-highlight) 28%, var(--nav-ink-strong));
+  stroke: var(--gold);
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+
+.woodSide {
+  composes: wood;
+  fill: color-mix(in srgb, var(--nav-highlight) 60%, var(--nav-ink-strong));
+}
+
+.inside {
+  fill: var(--nav-raised);
+}
+
+.glow {
+  fill: var(--nav-highlight);
+  opacity: 0.35;
+}
+
+.bust {
+  fill: color-mix(in srgb, var(--nav-highlight) 12%, var(--nav-ink-strong));
+}
+
+.chain {
+  fill: none;
+  stroke: var(--nav-highlight);
+  stroke-width: 0.8;
+}
+
+.stone {
+  fill: var(--ok);
+}
+
+.paneEdge {
+  fill: none;
+  stroke: var(--nav-ink-muted);
+  stroke-width: 0.8;
+}
+
+.pane {
+  fill: var(--nav-ink-muted);
+  fill-opacity: 0.22;
+  stroke: var(--nav-ink-muted);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}

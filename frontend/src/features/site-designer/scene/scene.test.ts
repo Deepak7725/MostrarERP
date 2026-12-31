@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { ExtrudeGeometry, Path, PerspectiveCamera, Shape, Vector2, Vector3 } from 'three'
-import { archOf, archPaths, cornerReach, hasArea, hexHalfWidthAt, hexInner, hexPoints, holeOf, holesOf, nicheCells, outlineSlabs, panelGrid, placeFreeUnit, placeWallUnit, railHeights, roomView, savedShape, slopeOf, unitLight, unitParts, unitSpot, wallPieces } from './geometry'
+import { archOf, archPaths, cornerReach, hasArea, hexHalfWidthAt, hexInner, hexPoints, holeOf, holesOf, nicheCells, outlineSlabs, panelGrid, placeFreeUnit, placeWallUnit, railHeights, roomView, savedShape, slopeOf, unitLight, unitParts, unitSpot, unitSpots, wallPieces } from './geometry'
 import { arrange, levelsOf } from '../props/props'
 import { dimensionChain } from './elevation'
-import { fromValues, makeLook, unitFromType, type Library } from './look'
+import { fromDesign, fromValues, makeLook, unitFromType, type Library } from './look'
 import { toValues } from '../siteDesignSchema'
 
 const area = (rects: { start: number; end: number; bottom: number; top: number }[]) => rects.reduce((s, r) => s + (r.end - r.start) * (r.top - r.bottom), 0)
@@ -283,6 +283,25 @@ describe('top spotlight (task D.21)', () => {
     expect(spot.lamp[1]).toBeCloseTo(1932, 0)
     expect(spot.floorY).toBeCloseTo(968, 0)
   })
+  it('washes the whole back of a niche, whatever its shape; an old niche keeps its pool', () => {
+    for (const topShape of ['Flat', 'Circle', 'Hexagon', 'RoundArch'] as const) {
+      const niche = { ...shape, widthMm: 600, heightMm: 600, baseHeightMm: 0, glassHeightMm: 600, fromFloorMm: 900, topSpotlight: true, topShape }
+      expect(unitSpot(niche, 'Front')!.wash).toBeUndefined()
+      const { wash, lamp } = unitSpot({ ...niche, nicheMerges: [] }, 'Front')!
+      expect(hasArea(wash!)).toBe(true)
+      expect(lamp[1]).toBeCloseTo(Math.max(...wash!.map((p) => p.y)))
+    }
+  })
+  it('gives every box of a niche counter the same wash with its own lamp; a wall unit keeps its one spotlight', () => {
+    const boxes = { ...shape, widthMm: 1500, heightMm: 1200, baseHeightMm: 0, glassHeightMm: 1200, fromFloorMm: 900, topSpotlight: true, topShape: 'Flat' as const, nichesAcross: 3, nichesDown: 2, nicheMerges: [{ row: 0, column: 1, rows: 2, columns: 1 }] }
+    const spots = unitSpots(boxes, 'Front')
+    expect(spots).toHaveLength(5)
+    expect(new Set(spots.map((s) => s.lamp[0])).size).toBe(3)
+    for (const s of spots) expect(Math.max(...s.wash!.map((p) => p.y))).toBeCloseTo(s.lamp[1])
+    expect(unitSpots({ ...boxes, topSpotlight: false }, 'Front')).toEqual([])
+    const wall = { ...boxes, nichesAcross: 1, nichesDown: 1, nicheMerges: null, fromFloorMm: null }
+    expect(unitSpots(wall, 'Front')).toEqual([unitSpot(wall, 'Front')])
+  })
 })
 
 describe('holes squeezed to a point (crash while typing a size, 15 Dec 2026)', () => {
@@ -313,7 +332,7 @@ describe('niche panels and Dikko rails (task E.6, same cases as DesignLayoutTest
   const niche = { widthMm: 1200, heightMm: 1200, depthMm: 450, baseHeightMm: 0, glassHeightMm: 1200, shelfHeights: [], boardCount: 0, boardLengthMm: null, boardWidthMm: null, fromFloorMm: 900, nichesAcross: 2, nichesDown: 2 }
 
   it('frames 2 x 2 openings 60 mm apart, rows are the levels, one prop per opening sits in its middle', () => {
-    expect(nicheCells(niche, 'Front')).toEqual([
+    expect(nicheCells(niche, 'Front')).toMatchObject([
       { x0: -540, x1: -30, y0: 60, y1: 570 }, { x0: 30, x1: 540, y0: 60, y1: 570 },
       { x0: -540, x1: -30, y0: 630, y1: 1140 }, { x0: 30, x1: 540, y0: 630, y1: 1140 },
     ])
@@ -357,4 +376,15 @@ describe('roomView (task F.29)', () => {
       expect(Math.max(...reach)).toBeGreaterThan(0.8) // and not from far away
     }
   })
+})
+
+it('a unit that hangs stands on the floor when it is free in a shop; a counter on its own keeps its height (tasks K.2b, K.6)', () => {
+  const free = { unitTypeId: 1, fromFloorMm: 900, onWall: true, shelfHeights: '' }
+  const values = { walls: [], freeUnits: [free, free] } as unknown as Parameters<typeof fromValues>[0]
+  expect(fromValues(values).freeUnits[0]!.fromFloorMm).toBeNull()
+  expect(fromValues(values, true).freeUnits[0]!.fromFloorMm).toBe(900)
+  expect(values.freeUnits[0]!.fromFloorMm).toBe(900)
+  const saved = { walls: [], freeUnits: [free] } as unknown as Parameters<typeof fromDesign>[0]
+  expect(fromDesign(saved).freeUnits[0]!.fromFloorMm).toBeNull()
+  expect(fromDesign({ ...saved, isCounter: true }).freeUnits[0]!.fromFloorMm).toBe(900)
 })

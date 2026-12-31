@@ -92,6 +92,30 @@ function visit(node: object, parent: string, row: (r: Row, key: string) => Row):
 }
 
 /**
+ * What was changed while a save was on its way, with the numbers the server gave its rows meanwhile: a row is found again as it was sent,
+ * else (changed since) by its place. Without this the next save would send every row as new.
+ */
+export function takeIds<T extends object>(now: T, sent: object, saved: object): T {
+  const [out, was, is] = [{ ...now }, sent, saved] as unknown as Record<string, unknown>[]
+  for (const list of ROWS) {
+    const [rows, before, after] = [out![list], was![list], is![list]] as (Row[] | undefined)[]
+    if (!rows || !before || !after || before.length !== after.length) continue
+    const text = before.map((r) => JSON.stringify(r))
+    const free = new Set(before.keys())
+    const found = rows.map((r) => {
+      const k = [...free].find((i) => (r.id != null ? before[i]!.id === r.id : text[i] === JSON.stringify(r)))
+      if (k !== undefined) free.delete(k)
+      return k
+    })
+    out![list] = rows.map((r, i) => {
+      const k = found[i] ?? (r.id == null && rows.length === before.length && free.delete(i) ? i : undefined)
+      return k === undefined ? r : { ...takeIds(r, before[k]!, after[k]!), id: after[k]!.id }
+    })
+  }
+  return out as unknown as T
+}
+
+/**
  * Rows the server no longer has (an older copy brought back, or an Undo after Save) are sent as new rows; the server refuses
  * ids it does not know.
  */

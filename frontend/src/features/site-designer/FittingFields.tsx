@@ -36,12 +36,14 @@ export function FittingFields({ drawers, drawerError, lit, mirror, spotlight }: 
  * Task E.6: a Dikko board's rails (`rails`, a LengthField the caller builds; 0 = none) and a niche panel's openings across ×
  * down, each with its glass and spotlight. Wall-type units only; openings only on a flat front.
  */
-export function FaceFields({ rails, across, down, error, flat }: {
+export function FaceFields({ rails, across, down, error, flat, locked }: {
   rails: ReactNode
   across: UseFormRegisterReturn
   down: UseFormRegisterReturn
   error?: string
   flat: boolean
+  /** Why the openings cannot be changed here. */
+  locked?: string
 }) {
   const counts = Array.from({ length: MAX_NICHES }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)
   return (
@@ -49,11 +51,11 @@ export function FaceFields({ rails, across, down, error, flat }: {
       {rails}
       {flat && (
         <>
-          <Field label="Openings across" hint="More than 1 opening makes a niche panel" error={error}>
-            <Select {...across}>{counts}</Select>
+          <Field label="Openings across" hint={locked ?? 'More than 1 opening makes a niche panel'} error={error}>
+            <Select {...across} disabled={!!locked}>{counts}</Select>
           </Field>
           <Field label="Openings down">
-            <Select {...down}>{counts}</Select>
+            <Select {...down} disabled={!!locked}>{counts}</Select>
           </Field>
         </>
       )}

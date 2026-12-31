@@ -1,0 +1,227 @@
+/* Ready-made counters and putting counters in a shop (tasks K.4, K.6): cards with a drawing of the piece on the counter's dark stage. */
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.search {
+  max-width: 24rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.card:has([aria-pressed='true'], [data-on]) {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+.card:has(.open:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.open {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: var(--space-1);
+  padding: 0 0 var(--space-3);
+  border: 0;
+  outline: none; /* the whole card shows it */
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+button.open {
+  cursor: pointer;
+}
+
+.open > :not(.picture) {
+  margin-inline: var(--space-3);
+}
+
+.picture {
+  display: block;
+  height: 11rem;
+  margin-bottom: var(--space-2);
+  padding: var(--space-2);
+  background: var(--nav);
+}
+
+.picture svg,
+.small svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.noPicture {
+  padding: var(--space-4);
+}
+
+.picture .noPicture {
+  color: var(--nav-ink);
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.cardActions > button:not([aria-haspopup]) {
+  flex: 1;
+  min-height: 44px;
+}
+
+.stepper {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.stepper button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.stepper output {
+  min-width: 2rem;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.chosen {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chosen li {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.small {
+  display: block;
+  height: 4rem;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--nav);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+  max-width: 60rem;
+}
+
+.choice {
+  padding: var(--space-4);
+  font-size: var(--text-md);
+}
+
+.choice > span:first-child {
+  height: 8rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* A long customer name wraps in the button instead of running off a phone's screen. */
+.wrapButtons {
+  display: contents;
+}
+
+.wrapButtons button {
+  min-width: 0;
+  height: auto;
+  min-height: 44px;
+  padding-block: var(--space-2);
+  white-space: normal;
+}
+
+/* The drawing. */
+.edge {
+  stroke: var(--nav-ink-muted);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.panel {
+  stroke: var(--nav-highlight);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.pane {
+  fill: var(--nav-ink-muted);
+  fill-opacity: 0.18;
+  stroke: var(--nav-ink-muted);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+@media (max-width: 480px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .picture {
+    height: 8rem;
+  }
+}

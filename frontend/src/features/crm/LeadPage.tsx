@@ -33,7 +33,7 @@ const STEPS: LeadStatus[] = ['New', 'Contacted', 'RequirementTaken', 'Quoted', '
 
 /** The list the Shop designs tab (PartySiteDesigns) asks for: the same values, so both share one request. Last saved first. */
 const leadDesigns = (leadId: number) =>
-  ({ status: 'current', assignedToId: '', sort: '-updatedAtUtc', search: '', customerId: '', leadId: String(leadId), page: 1, pageSize: 50 })
+  ({ status: 'current', assignedToId: '', kind: 'all', sort: '-updatedAtUtc', search: '', customerId: '', leadId: String(leadId), page: 1, pageSize: 50 })
 
 /** One lead (/leads/:id): summary, the steps, Activity and Attachments (task 1.1 page kit). */
 export function LeadPage() {

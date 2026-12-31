@@ -68,6 +68,66 @@ public enum WallPanelStyle
     Panelled = 2,
 }
 
+/// <summary>
+/// Task K.3: where one piece stands: its centre in mm in the unit's own frame (x across from the unit's centre, z to the front),
+/// turned whole degrees (clockwise from above), on a step this many mm high (0 = none).
+/// </summary>
+public readonly record struct PiecePlace(int X, int Z, int Turn = 0, int RaiseMm = 0)
+{
+    public const int MaxRaiseMm = 1000;
+
+    public bool IsArranged => Turn != 0 || RaiseMm != 0;
+
+    /// <summary>"x,z;x,z…", one per piece; a turned or raised piece is "x,z,turn,raise" (before task K.3 there were only the first two).</summary>
+    internal static string? Write(IReadOnlyList<PiecePlace>? places, int count)
+    {
+        if (places is null)
+        {
+            return null;
+        }
+
+        if (places.Count != count || places.Any(p => Math.Abs(p.X) > DesignRules.MaxMm || Math.Abs(p.Z) > DesignRules.MaxMm || p.Turn is < 0 or > 359 || p.RaiseMm is < 0 or > MaxRaiseMm))
+        {
+            throw new ArgumentException("Give one position in mm for every piece.", nameof(places));
+        }
+
+        return string.Join(';', places.Select(p => p.IsArranged
+            ? string.Create(CultureInfo.InvariantCulture, $"{p.X},{p.Z},{p.Turn},{p.RaiseMm}")
+            : string.Create(CultureInfo.InvariantCulture, $"{p.X},{p.Z}")));
+    }
+
+    internal static IReadOnlyList<PiecePlace>? Read(string? text) => text is null
+        ? null
+        : [.. text.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(p => Array.ConvertAll(p.Split(','), n => int.Parse(n, CultureInfo.InvariantCulture)))
+            .Select(n => n.Length > 2 ? new PiecePlace(n[0], n[1], n[2], n[3]) : new PiecePlace(n[0], n[1]))];
+}
+
+/// <summary>
+/// Task K.5: niche openings joined into one box: <see cref="Rows"/> × <see cref="Columns"/> of them from the bottom-left one
+/// (row 0 = the lowest, column 0 = the left).
+/// </summary>
+public readonly record struct NicheMerge(int Row, int Column, int Rows, int Columns)
+{
+    public bool Covers(int row, int column) => row >= Row && row < Row + Rows && column >= Column && column < Column + Columns;
+
+    /// <summary>Why the joined box at <paramref name="index"/> cannot be; null = it can.</summary>
+    public static string? Problem(IReadOnlyList<NicheMerge> merges, int index, int across, int down)
+    {
+        ArgumentNullException.ThrowIfNull(merges);
+        var m = merges[index];
+        // Each part on its own first, so a huge number cannot overflow the sum.
+        if (m.Row < 0 || m.Column < 0 || m.Rows is < 1 or > ShopUnit.MaxNiches || m.Columns is < 1 or > ShopUnit.MaxNiches || m.Rows * m.Columns < 2
+            || m.Row > down - m.Rows || m.Column > across - m.Columns)
+        {
+            return "Join two or more boxes inside the case.";
+        }
+
+        return merges.Take(index).Any(o => m.Row < o.Row + o.Rows && o.Row < m.Row + m.Rows && m.Column < o.Column + o.Columns && o.Column < m.Column + m.Columns)
+            ? "This joined box overlaps another one."
+            : null;
+    }
+}
+
 /// <summary>What an opening on a wall is (docs/06 §4). Stored as a number; travels as its name.</summary>
 public enum OpeningType
 {
@@ -101,9 +161,15 @@ public class ShopDesign : BranchEntity, IAssignable
     public string Revision { get; private set; } = string.Empty;
 
     /// <summary>Made for a customer (<see cref="LeadId"/> null) or a lead; once that lead becomes a customer both are set (<see cref="LinkCustomer"/>).</summary>
+    /// <remarks>Task K.4: neither on a counter in the shared list.</remarks>
     public long? CustomerId { get; private set; }
 
     public long? LeadId { get; private set; }
+
+    /// <summary>Task K.4: a ready-made counter in the shared list: nobody's yet, seen by everyone who may see site designs; copied for a customer.</summary>
+    public bool IsShared => CustomerId is null && LeadId is null;
+
+    public const string SharedHasNoCustomer = "This counter has no customer yet. Copy it for a customer first.";
 
     /// <summary>The customer's showroom (customers only).</summary>
     public long? ShowroomId { get; private set; }
@@ -117,6 +183,18 @@ public class ShopDesign : BranchEntity, IAssignable
 
     /// <summary>Task F.33: the editor's own key for a new design, so a Save repeated after its answer got lost does not make a second one.</summary>
     public Guid? ClientKey { get; private set; }
+
+    /// <summary>
+    /// Task K.2: one counter designed on its own (Mostrar's visit, 31 Dec 2026): no walls and exactly one free unit (the service
+    /// checks). Chosen when the design is made; it never changes and every revision keeps it.
+    /// </summary>
+    public bool IsCounter { get; private set; }
+
+    /// <summary>
+    /// Task K.6 (owner, 31 Dec 2026): a shop made by joining counters keeps their blue, cream and gold where no colour or theme is
+    /// chosen. Set when it is made; it never changes and every revision keeps it. Off for every other shop.
+    /// </summary>
+    public bool CounterLook { get; private set; }
 
     public ShopDesignStatus Status { get; private set; } = ShopDesignStatus.Draft;
 
@@ -184,9 +262,9 @@ public class ShopDesign : BranchEntity, IAssignable
     {
     }
 
-    public ShopDesign(long? customerId, long? leadId, Guid? clientKey = null)
+    public ShopDesign(long? customerId, long? leadId, Guid? clientKey = null, bool isCounter = false, bool counterLook = false)
     {
-        if ((customerId is > 0) == (leadId is > 0))
+        if (customerId is > 0 ? leadId is > 0 : leadId is not > 0 && !isCounter)
         {
             throw new ArgumentException("Choose a customer or a lead.", nameof(customerId));
         }
@@ -194,14 +272,27 @@ public class ShopDesign : BranchEntity, IAssignable
         CustomerId = customerId;
         LeadId = leadId;
         ClientKey = clientKey;
+        IsCounter = isCounter;
+        CounterLook = counterLook;
     }
 
     public bool IsEditable => Status == ShopDesignStatus.Draft;
 
     /// <summary>A new revision can be made from the working revision, shown or not.</summary>
-    public bool CanRevise => Status is ShopDesignStatus.Draft or ShopDesignStatus.ShownToCustomer or ShopDesignStatus.Quoted;
+    public bool CanRevise => !IsShared && Status is ShopDesignStatus.Draft or ShopDesignStatus.ShownToCustomer or ShopDesignStatus.Quoted;
 
-    /// <summary>A quotation was made from this revision (task D.7); from now on a change needs a new revision.</summary>
+    /// <summary>Task K.4: a Draft made for the wrong customer or lead goes to the right one (the service checks that it was never quoted or revised).</summary>
+    public void ChangeParty(long? customerId, long? leadId)
+    {
+        EnsureEditable();
+        if (IsShared || (customerId is > 0) == (leadId is > 0))
+        {
+            throw new ArgumentException("Choose a customer or a lead.", nameof(customerId));
+        }
+
+        (CustomerId, LeadId, ShowroomId) = (customerId, leadId, null);
+    }
+
     /// <summary>Task F.1: the lead it was made for became this customer; the lead link stays as history. Any status.</summary>
     public void LinkCustomer(long customerId)
     {
@@ -214,8 +305,14 @@ public class ShopDesign : BranchEntity, IAssignable
         CustomerId = customerId;
     }
 
+    /// <summary>A quotation was made from this revision (task D.7); from now on a change needs a new revision.</summary>
     public void MarkQuoted()
     {
+        if (IsShared)
+        {
+            throw new ArgumentException(SharedHasNoCustomer, nameof(Status));
+        }
+
         if (Status == ShopDesignStatus.Superseded)
         {
             throw new ArgumentException(LockedMessage, nameof(Status));
@@ -239,6 +336,11 @@ public class ShopDesign : BranchEntity, IAssignable
     public void MarkShown()
     {
         EnsureEditable();
+        if (IsShared)
+        {
+            throw new ArgumentException(SharedHasNoCustomer, nameof(Status));
+        }
+
         Status = ShopDesignStatus.ShownToCustomer;
     }
 
@@ -348,7 +450,7 @@ public class ShopDesign : BranchEntity, IAssignable
         }
 
         // A lead that became a customer has both; a new record takes one, and the lead link stays as history.
-        var next = new ShopDesign(CustomerId, CustomerId is null ? LeadId : null)
+        var next = new ShopDesign(CustomerId, CustomerId is null ? LeadId : null, isCounter: IsCounter, counterLook: CounterLook)
         {
             LeadId = LeadId,
             BranchId = BranchId,
@@ -607,6 +709,9 @@ public class ShopUnit : CompanyEntity
 
     public const int MaxNiches = 6;
 
+    /// <summary>Task K.5: the highest number a level can have: a shelf (up to <see cref="UnitType.MaxShelves"/>) or a niche case's box.</summary>
+    public const int MaxLevel = (MaxNiches * MaxNiches) - 1;
+
     public const int NicheFrameMm = 60;
 
     /// <summary>Task E.6: at most this many rails are drawn (a 10 m tall unit at 20 mm).</summary>
@@ -699,7 +804,10 @@ public class ShopUnit : CompanyEntity
     /// <summary>Task D.10: arched tops for wall units only (counters stay flat; the service checks the unit type).</summary>
     public UnitTopShape TopShape { get; private set; }
 
-    /// <summary>Task D.11: a wall unit hung on the wall this many mm above the floor (nothing drawn under it); null = it stands on the floor.</summary>
+    /// <summary>
+    /// Task D.11: a wall unit hung on the wall this many mm above the floor (nothing drawn under it); null = it stands on the floor.
+    /// Task K.2: a niche designed on its own (free, no wall yet) keeps it too.
+    /// </summary>
     public int? FromFloorMm { get; private set; }
 
     /// <summary>Task D.14: a mirror instead of the backdrop on the back panel (a shiny look, not a true reflection).</summary>
@@ -721,6 +829,15 @@ public class ShopUnit : CompanyEntity
     public int NichesAcross { get; private set; } = 1;
 
     public int NichesDown { get; private set; } = 1;
+
+    /// <summary>
+    /// Task K.5: a niche case designed box by box: the joined boxes as "row,column,rows,columns;…" (blank = none joined). Its levels are
+    /// then its boxes, numbered row × <see cref="NichesAcross"/> + column. Null = its levels are its rows, as before.
+    /// Not null, also on a niche with one opening = made as a counter: its props follow its shape (<c>DesignLayout.IsNiche</c>).
+    /// </summary>
+    public string? NicheMerges { get; private set; }
+
+    public const int NicheMergesMaxLength = 200; // at most 18 joined boxes of 8 characters
 
     /// <summary>Task D.15: flat, tilted or stepped deck; a stepped one has <see cref="DeckSteps"/> steps; the back is <see cref="DeckRiseMm"/> higher.</summary>
     public DeckStyle DeckStyle { get; private set; }
@@ -830,16 +947,29 @@ public class ShopUnit : CompanyEntity
         (RailGapMm, NichesAcross, NichesDown) = (railGapMm, nichesAcross, nichesDown);
     }
 
-    /// <summary>Hang a wall unit on the wall (task D.11); null = it stands on the floor. Free-standing units always stand.</summary>
-    public void SetFromFloor(int? fromFloorMm)
+    public IReadOnlyList<NicheMerge>? MergeList => NicheMerges is null
+        ? null
+        : [.. NicheMerges.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(m => Array.ConvertAll(m.Split(','), n => int.Parse(n, CultureInfo.InvariantCulture)))
+            .Select(n => new NicheMerge(n[0], n[1], n[2], n[3]))];
+
+    /// <summary>Task K.5; call after <see cref="SetRailsAndNiches"/>. Null = levels are rows; a list (also an empty one) = box by box.</summary>
+    public void SetNicheMerges(IReadOnlyList<NicheMerge>? merges)
     {
-        if (fromFloorMm is not null && IsFree)
+        for (var i = 0; i < merges?.Count; i++)
         {
-            throw new ArgumentException("Only a unit on a wall can hang on it.", nameof(fromFloorMm));
+            if (NicheMerge.Problem(merges, i, NichesAcross, NichesDown) is { } why)
+            {
+                throw new ArgumentException(why, nameof(merges));
+            }
         }
 
-        FromFloorMm = DesignRules.FromFloor(fromFloorMm, nameof(fromFloorMm));
+        NicheMerges = merges is null
+            ? null
+            : string.Join(';', merges.OrderBy(m => m.Row).ThenBy(m => m.Column).Select(m => string.Create(CultureInfo.InvariantCulture, $"{m.Row},{m.Column},{m.Rows},{m.Columns}")));
     }
+
+    /// <summary>Hang a wall unit (task D.11); null = it stands on the floor. The service leaves it out for glass counters.</summary>
+    public void SetFromFloor(int? fromFloorMm) => FromFloorMm = DesignRules.FromFloor(fromFloorMm, nameof(fromFloorMm));
 
     /// <summary>Task D.15; call after <see cref="Set"/> (needs the height, base and boards). A stepped deck has no room for boards.</summary>
     public void SetDeck(DeckStyle deckStyle, int steps, int riseMm)
@@ -870,18 +1000,23 @@ public class ShopUnit : CompanyEntity
         copy.SetDeck(DeckStyle, DeckSteps, DeckRiseMm);
         copy.SetArms(Arm1DepthMm, Arm2DepthMm, CornerSide);
         copy.SetRailsAndNiches(RailGapMm, NichesAcross, NichesDown);
+        copy.SetNicheMerges(MergeList);
         if (shopWallId is { } wallId)
         {
             copy.PlaceOnWall(wallId, FromLeftMm);
-            copy.SetFromFloor(FromFloorMm);
         }
         else
         {
             copy.PlaceFree(XMm, YMm, RotationDegrees);
         }
 
+        copy.SetFromFloor(FromFloorMm);
         return copy;
     }
+
+    /// <summary>Task K.6: a counter's copy in a shop: its place in the list, the counter's name and a code of its own.</summary>
+    public void SetLabel(int sortOrder, string name, string code) =>
+        (SortOrder, Name, Code) = (sortOrder, TextRules.Required(name, NameMaxLength, nameof(name)), TextRules.Optional(code, CodeMaxLength));
 }
 
 /// <summary>
@@ -894,7 +1029,7 @@ public class ShopUnit : CompanyEntity
 public class ShopPlacement : CompanyEntity
 {
     public const int MaxQuantity = 500;
-    public const int MaxPerUnit = 40;
+    public const int MaxPerUnit = 120; // a niche case has up to 36 boxes (task K.5)
     public const int MaxSpacingMm = 5000;
 
     public long ShopUnitId { get; private set; }
@@ -903,7 +1038,7 @@ public class ShopPlacement : CompanyEntity
 
     public int SortOrder { get; private set; }
 
-    /// <summary>0 = the deck (top of the base), 1… = shelf number from the bottom. 0 when on a board.</summary>
+    /// <summary>0 = the deck (top of the base), 1… = shelf number from the bottom; in a niche case its box (task K.5). 0 when on a board.</summary>
     public int Shelf { get; private set; }
 
     /// <summary>0 = not on a board, 1… = board number.</summary>
@@ -911,7 +1046,7 @@ public class ShopPlacement : CompanyEntity
 
     public int Quantity { get; private set; }
 
-    /// <summary>Manual: "x,z;x,z…" (one per piece, mm); null = Auto.</summary>
+    /// <summary>Manual: one <see cref="PiecePlace"/> per piece as text; null = Auto.</summary>
     public string? Positions { get; private set; }
 
     /// <summary>Prop colours (palette); blank = the theme's Prop body / Prop metal.</summary>
@@ -941,10 +1076,10 @@ public class ShopPlacement : CompanyEntity
         ShopUnitId = shopUnitId;
     }
 
-    public void Set(int sortOrder, long propId, int shelf, int board, int quantity, IReadOnlyList<(int X, int Z)>? positions, long? bodyColourId, long? metalColourId)
+    public void Set(int sortOrder, long propId, int shelf, int board, int quantity, IReadOnlyList<PiecePlace>? positions, long? bodyColourId, long? metalColourId)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(propId);
-        if (shelf is < 0 or > UnitType.MaxShelves || board is < 0 or > ShopUnit.MaxBoards || (board > 0 && shelf > 0))
+        if (shelf is < 0 or > ShopUnit.MaxLevel || board is < 0 or > ShopUnit.MaxBoards || (board > 0 && shelf > 0))
         {
             throw new ArgumentException("Choose the deck, a shelf or a board.", nameof(shelf));
         }
@@ -954,13 +1089,8 @@ public class ShopPlacement : CompanyEntity
             throw new ArgumentException($"Enter 1 to {MaxQuantity} props.", nameof(quantity));
         }
 
-        if (positions is not null && (positions.Count != quantity || positions.Any(p => Math.Abs(p.X) > DesignRules.MaxMm || Math.Abs(p.Z) > DesignRules.MaxMm)))
-        {
-            throw new ArgumentException("Give one position in mm for every prop.", nameof(positions));
-        }
-
+        Positions = PiecePlace.Write(positions, quantity);
         (SortOrder, PropId, Shelf, Board, Quantity, BodyColourId, MetalColourId) = (sortOrder, propId, shelf, board, quantity, bodyColourId, metalColourId);
-        Positions = positions is null ? null : string.Join(';', positions.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.X},{p.Z}")));
     }
 
     /// <summary>Task E.7: the spacing across the level (Auto layout only); each null = automatic.</summary>
@@ -985,10 +1115,7 @@ public class ShopPlacement : CompanyEntity
         OnBase = onBase;
     }
 
-    public IReadOnlyList<(int X, int Z)>? PositionList => Positions is null
-        ? null
-        : [.. Positions.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split(',')).Select(p =>
-            (int.Parse(p[0], CultureInfo.InvariantCulture), int.Parse(p[1], CultureInfo.InvariantCulture)))];
+    public IReadOnlyList<PiecePlace>? PositionList => PiecePlace.Read(Positions);
 
     public ShopPlacement CopyTo(long shopUnitId)
     {
@@ -1028,7 +1155,7 @@ public enum BasePrint
 /// </summary>
 public class ShopBase : CompanyEntity
 {
-    public const int MaxPerUnit = 20;
+    public const int MaxPerUnit = 40;
     public const int MinSizeMm = 20;
     public const int MaxSizeMm = 3000;
     public const int MinHeightMm = 10;
@@ -1088,6 +1215,15 @@ public class ShopBase : CompanyEntity
     /// <summary>Task F.36: 0 = the deck, 1… = shelf number from the bottom, like trays. A sub-base has 0: it goes where its base goes.</summary>
     public int Shelf { get; private set; }
 
+    /// <summary>Task K.3: mm from the front edge of what it stands on to its own front edge; null = in the middle.</summary>
+    public int? FromFrontMm { get; private set; }
+
+    /// <summary>Task K.3: 0–359, clockwise from above, about its own centre.</summary>
+    public int TurnDegrees { get; private set; }
+
+    /// <summary>Task K.3: standing on a step this many mm high (drawn, not priced).</summary>
+    public int RaiseMm { get; private set; }
+
     private ShopBase()
     {
     }
@@ -1135,7 +1271,7 @@ public class ShopBase : CompanyEntity
     /// <summary>Task F.36: the deck or a shelf; task E.8c: moved by hand (<see cref="FromLeftMm"/>), null = spread evenly.</summary>
     public void SetPosition(int shelf, int? fromLeftMm)
     {
-        if (shelf is < 0 or > UnitType.MaxShelves || (shelf > 0 && OnBase > 0))
+        if (shelf is < 0 or > ShopUnit.MaxLevel || (shelf > 0 && OnBase > 0))
         {
             throw new ArgumentException("Choose the deck, a shelf or a base.", nameof(shelf));
         }
@@ -1148,12 +1284,24 @@ public class ShopBase : CompanyEntity
         (Shelf, FromLeftMm) = (shelf, fromLeftMm);
     }
 
+    /// <summary>Task K.3: arranged by hand.</summary>
+    public void SetArrangement(int? fromFrontMm, int turnDegrees, int raiseMm)
+    {
+        if (fromFrontMm is < 0 or > DesignRules.MaxMm || turnDegrees is < 0 or > 359 || raiseMm is < 0 or > PiecePlace.MaxRaiseMm)
+        {
+            throw new ArgumentException("Place the base again.", nameof(fromFrontMm));
+        }
+
+        (FromFrontMm, TurnDegrees, RaiseMm) = (fromFrontMm, turnDegrees, raiseMm);
+    }
+
     public ShopBase CopyTo(long shopUnitId)
     {
         var copy = new ShopBase(shopUnitId);
         copy.Set(SortOrder, OnBase, Shape, WidthMm, DepthMm, HeightMm, Tiers, StepMm, ColourId, PrintBackdropId, PrintOn);
         copy.SetPrice(BaseTypeId, Rate);
         copy.SetPosition(Shelf, FromLeftMm);
+        copy.SetArrangement(FromFrontMm, TurnDegrees, RaiseMm);
         return copy;
     }
 }
@@ -1174,7 +1322,7 @@ public enum PadType
 /// </summary>
 public class ShopTray : CompanyEntity
 {
-    public const int MaxPerUnit = 20;
+    public const int MaxPerUnit = 40;
     public const int MaxCount = 50;
     public const int MinSizeMm = 50;
     public const int MaxSizeMm = 1500;
@@ -1233,6 +1381,13 @@ public class ShopTray : CompanyEntity
     /// <summary>Task F.14: mm from the level's front edge to the group's front edge (rows packed going back); null = the middle, as before. Flat trays only.</summary>
     public int? FromFrontMm { get; private set; }
 
+    /// <summary>Task K.3: arranged by hand: one <see cref="PiecePlace"/> per tray as text; null = laid out as a group. Flat trays only.</summary>
+    public string? Positions { get; private set; }
+
+    public IReadOnlyList<PiecePlace>? PositionList => PiecePlace.Read(Positions);
+
+    public const string StandingAgainstBack = "Standing trays stand against the back: leave the positions blank.";
+
     private ShopTray()
     {
     }
@@ -1245,7 +1400,7 @@ public class ShopTray : CompanyEntity
 
     public void Set(int sortOrder, int shelf, int count, PadType padType, int widthMm, int depthMm, int heightMm, int rows, int columns, int onBase, long? colourId, long? padColourId)
     {
-        if (shelf is < 0 or > UnitType.MaxShelves)
+        if (shelf is < 0 or > ShopUnit.MaxLevel)
         {
             throw new ArgumentException("Choose the deck or a shelf.", nameof(shelf));
         }
@@ -1291,12 +1446,90 @@ public class ShopTray : CompanyEntity
         (Standing, FromLeftMm, FromFrontMm) = (standing, fromLeftMm, fromFrontMm);
     }
 
+    /// <summary>Task K.3; call after <see cref="Set"/> and <see cref="SetPlace"/>.</summary>
+    public void SetPositions(IReadOnlyList<PiecePlace>? positions) =>
+        Positions = Standing && positions is not null ? throw new ArgumentException(StandingAgainstBack, nameof(positions)) : PiecePlace.Write(positions, Count);
+
     public ShopTray CopyTo(long shopUnitId)
     {
         var copy = new ShopTray(shopUnitId);
         copy.Set(SortOrder, Shelf, Count, PadType, WidthMm, DepthMm, HeightMm, Rows, Columns, OnBase, ColourId, PadColourId);
         copy.SetPrice(TrayTypeId, Rate);
         copy.SetPlace(Standing, FromLeftMm, FromFrontMm);
+        copy.SetPositions(PositionList);
+        return copy;
+    }
+}
+
+/// <summary>Task K.2: the panel standing against the back of one level (the website planner's backdrops). Stored as a number; travels as its name.</summary>
+public enum BackPanel
+{
+    None = 0,
+    Arch = 1,
+    ThreeArches = 2,
+    Fluted = 3,
+}
+
+/// <summary>
+/// Task K.2 (Mostrar's visit, 31 Dec 2026): one level's own look on a unit: the deck (<see cref="Shelf"/> 0) or a shelf
+/// (1…, from the bottom). At most one per level; each blank = as the whole unit, and a look with nothing of its own is not kept.
+/// </summary>
+public class ShopShelfLook : CompanyEntity
+{
+    public const int MinDepthMm = 50;
+
+    public long ShopUnitId { get; private set; }
+
+    public int Shelf { get; private set; }
+
+    public BackPanel BackPanel { get; private set; }
+
+    /// <summary>Palette (Backdrop colours): the back behind this level and its standing panel; null = the unit's.</summary>
+    public long? BackColourId { get; private set; }
+
+    /// <summary>A picture behind this level instead of the unit's backdrop (wall-type units only; the service checks); null = the unit's.</summary>
+    public long? BackdropId { get; private set; }
+
+    /// <summary>The light strip above this level; null = as <see cref="ShopUnit.LitShelves"/>.</summary>
+    public bool? Lit { get; private set; }
+
+    /// <summary>How deep this shelf is, from its back edge (shelves only); null = the full depth.</summary>
+    public int? DepthMm { get; private set; }
+
+    private ShopShelfLook()
+    {
+    }
+
+    public ShopShelfLook(long shopUnitId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shopUnitId);
+        ShopUnitId = shopUnitId;
+    }
+
+    public void Set(int shelf, BackPanel backPanel, long? backColourId, long? backdropId, bool? lit, int? depthMm)
+    {
+        if (shelf is < 0 or > ShopUnit.MaxLevel)
+        {
+            throw new ArgumentException("Choose the deck or a shelf.", nameof(shelf));
+        }
+
+        if (!Enum.IsDefined(backPanel))
+        {
+            throw new ArgumentException("Choose the standing backdrop.", nameof(backPanel));
+        }
+
+        if (depthMm is < MinDepthMm or > DesignRules.MaxMm || (depthMm is not null && shelf == 0))
+        {
+            throw new ArgumentException(shelf == 0 ? "Only a shelf has a depth of its own." : $"Enter a shelf depth from {MinDepthMm} mm.", nameof(depthMm));
+        }
+
+        (Shelf, BackPanel, BackColourId, BackdropId, Lit, DepthMm) = (shelf, backPanel, backColourId, backdropId, lit, depthMm);
+    }
+
+    public ShopShelfLook CopyTo(long shopUnitId)
+    {
+        var copy = new ShopShelfLook(shopUnitId);
+        copy.Set(Shelf, BackPanel, BackColourId, BackdropId, Lit, DepthMm);
         return copy;
     }
 }

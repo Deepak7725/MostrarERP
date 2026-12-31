@@ -4,7 +4,8 @@ import { Children, isValidElement, type ReactElement, type ReactNode } from 'rea
 import { beforeEach, expect, it, vi } from 'vitest'
 import { setTheme } from '../../../shared/theme/theme'
 import type { GroupHit } from './drag'
-import ShopScene, { type ShopSceneProps } from './ShopScene'
+import { COUNTER_LOOK, makeLook } from './look'
+import ShopScene, { Unit, type ShopSceneProps } from './ShopScene'
 
 // No WebGL here: the picture is not drawn, but what it was given is kept, so a tap can be sent to it (task F.41).
 let drawn: ReactNode
@@ -112,4 +113,28 @@ it('the background follows a light / dark switch', () => {
   expect(part('attach').args).toEqual(['#111111'])
   document.documentElement.style.removeProperty('--sunken')
   act(() => setTheme('system'))
+})
+
+/** Every Unit drawn, wherever it is in the picture. */
+const unitsDrawn = (node: ReactNode = drawn): Record<string, never>[] => Children.toArray(node).flatMap((c) => (!isValidElement<{ children?: ReactNode }>(c) ? [] : c.type === Unit ? [c.props as never] : unitsDrawn(c.props.children ?? null)))
+const paintOf = (more: object, themeId: number | null = null, cabinetColourId: number | null = null) => {
+  render(<ShopScene {...({ shop: { walls: [], freeUnits: two, themeId, wallThicknessMm: 100 }, library: { ...library, ...more }, unitTypes: [{ id: 1, glass: 'Box' }] } as unknown as ShopSceneProps)} />)
+  return (unitsDrawn()[0]!.look as { paint: (part: string, pick: number | null) => { hex: string } }).paint('cabinet', cabinetColourId).hex
+}
+
+it('a joined shop keeps the counters’ colours; a theme or a colour picked still wins; other shops stay as they were (task K.6)', () => {
+  const picks = { colours: [{ id: 5, hex: '#123456', material: 'Paint' }, { id: 6, hex: '#654321', material: 'Paint' }], themes: [{ id: 7, picks: { Cabinet: 5 }, backdropId: null }] }
+  expect(paintOf({ counterLook: true })).toBe(COUNTER_LOOK.cabinet.hex)
+  expect(paintOf({ ...picks, counterLook: true }, 7)).toBe('#123456')
+  expect(paintOf({ ...picks, counterLook: true }, 7, 6)).toBe('#654321')
+  expect(paintOf({})).not.toBe(COUNTER_LOOK.cabinet.hex)
+})
+
+it('a hexagon on the wall draws its shelves and their lights', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {}) // <mesh> is no HTML
+  const hexagon = { ...unit('H1', 0), widthMm: 900, heightMm: 900, baseHeightMm: 0, glassHeightMm: 0, topShape: 'Hexagon', shelfHeights: [300, 600] }
+  const meshes = (more: object) => render(<Unit unit={{ ...hexagon, ...more } as never} at={{ x: 0, z: 0, rotationY: 0 }} look={makeLook(library as never, null)} material={() => ({}) as never} unitTypes={[{ id: 1, glass: 'None' }] as never} />).container.querySelectorAll('mesh').length
+  const bare = meshes({ shelfHeights: [] })
+  expect(meshes({}) - bare).toBe(2)
+  expect(meshes({ litShelves: true }) - bare).toBeGreaterThanOrEqual(4)
 })

@@ -39,6 +39,7 @@ DOCS = [
     ("processes/09-invoices-payments-credit-notes.md", "Process 9: Invoices, payments and credit notes"),
     ("processes/10-bills-expenses-reports-tally.md", "Process 10: Supplier bills, expenses, reports and Tally"),
     ("processes/11-first-shop-design.md", "Process 11: Your first shop design, step by step"),
+    ("processes/12-design-one-counter.md", "Process 12: Design one counter"),
 ]
 LINK_NAMES = {
     "01-installation-guide.md": "“Installation guide”",

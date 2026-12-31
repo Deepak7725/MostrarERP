@@ -1,0 +1,47 @@
+/* Slider (design §4, task K.2). The whole 44 px high box takes a finger; the line and the knob are drawn smaller. */
+.root {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 6rem;
+  height: 44px;
+  touch-action: pan-y; /* a finger going up or down still scrolls the page */
+  user-select: none;
+  cursor: pointer;
+}
+
+.track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--line-strong);
+  overflow: hidden;
+}
+
+.range {
+  position: absolute;
+  height: 100%;
+  background: var(--gold);
+}
+
+.thumb {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--surface);
+  border-radius: var(--radius-full);
+  background: var(--gold);
+  box-shadow: var(--shadow-md);
+}
+
+.thumb:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.root[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

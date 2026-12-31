@@ -167,7 +167,7 @@ public class WorkflowTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.NotFound,
             (await owner.PutAsJsonAsync(Uri("/api/settings/templates/print/SalesOrder"), new SavePrintLayoutRequest("Left", true, true, null, null, 1))).StatusCode);
         var quotation = layouts.Single(l => l.Document == "Quotation");
-        Assert.Contains("10 to 15 working days", quotation.Terms, StringComparison.Ordinal);
+        Assert.Contains("Colours may vary", quotation.Terms, StringComparison.Ordinal);
         Assert.DoesNotContain("advance", quotation.Terms, StringComparison.OrdinalIgnoreCase);
         Assert.False(layouts.Single(l => l.Document == "JobCard").ShowSignature);
 

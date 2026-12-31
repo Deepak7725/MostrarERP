@@ -55,12 +55,10 @@ public class PrintLayout : CompanyEntity
 
     /// <summary>
     /// Starting quotation terms: the lines of our sample quotation without the "50% advance" line, since there is no
-    /// advance rule by default (decided 19 Nov 2026).
+    /// advance rule by default (decided 19 Nov 2026). Task K.1 (31 Dec 2026, Mostrar's wish): without the production time and packing/transport lines too.
     /// </summary>
     public const string StartingQuotationTerms =
-        "Production starts after design approval: 10 to 15 working days.\n"
-        + "Prices include packing. Transport is charged at actuals.\n"
-        + "Colours may vary slightly from screen renders.\n"
+        "Colours may vary slightly from screen renders.\n"
         + "This quotation is valid until the date shown above.";
 
     public PrintDocument Document { get; private set; }

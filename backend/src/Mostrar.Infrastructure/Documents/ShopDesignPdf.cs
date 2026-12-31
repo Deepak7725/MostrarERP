@@ -35,7 +35,7 @@ internal static partial class ShopDesignPdf
         Pdf.EnsureReady();
         var title = sheet switch
         {
-            ShopDesignSheet.WallElevation => "Wall elevation",
+            ShopDesignSheet.WallElevation => m.Design.IsCounter ? "Front view" : "Wall elevation",
             ShopDesignSheet.PropLayout => "Prop layout",
             _ => "Design sheet",
         };
@@ -120,8 +120,29 @@ internal static partial class ShopDesignPdf
 
     // ---------------------------------------------------------------- sheets
 
+    /// <summary>Task K.2: a counter designed on its own has no walls or room: its sheets show the unit itself from the front, filling the page.</summary>
+    private static void FrontView(ColumnDescriptor col, Data d, float heightMm, bool sizes)
+    {
+        foreach (var u in d.Print.Design.FreeUnits)
+        {
+            col.Item().Element(Heading).Text($"{u.Name.ToUpperInvariant()} · {Len(u.WidthMm, d.Print.Unit)} × {Len(u.HeightMm, d.Print.Unit)} × {Len(u.DepthMm, d.Print.Unit)} {LengthUnits.Name(d.Print.Unit)}");
+            if (u.FromFloorMm is { } up)
+            {
+                col.Item().PaddingBottom(1.5f, Unit.Millimetre).Text($"Hangs {Len(up, d.Print.Unit)} {LengthUnits.Name(d.Print.Unit)} above the floor").FontColor(Pdf.Ink2);
+            }
+
+            col.Item().Height(heightMm, Unit.Millimetre).AlignCenter().Svg(d.Strip(u.WidthMm, u.HeightMm + (u.FromFloorMm ?? 0), [], [(u, 0)], elevation: sizes)).FitArea();
+        }
+    }
+
     private static void WallElevation(IContainer container, Data d) => container.Column(col =>
     {
+        if (d.Print.Design.IsCounter)
+        {
+            FrontView(col, d, 205, sizes: true);
+            return;
+        }
+
         var walls = d.Walls.Where(w => w.LengthMm > 0 && w.HeightMm > 0).ToList();
         if (walls.Count == 0)
         {
@@ -141,8 +162,15 @@ internal static partial class ShopDesignPdf
 
     private static void PropLayout(IContainer container, Data d) => container.Column(col =>
     {
-        col.Item().Element(Heading).Text("FLOOR PLAN");
-        col.Item().Height(205, Unit.Millimetre).Svg(d.FloorPlan()).FitArea();
+        if (d.Print.Design.IsCounter)
+        {
+            FrontView(col, d, 205, sizes: false);
+        }
+        else
+        {
+            col.Item().Element(Heading).Text("FLOOR PLAN");
+            col.Item().Height(205, Unit.Millimetre).Svg(d.FloorPlan()).FitArea();
+        }
 
         foreach (var wall in d.Walls.Where(w => w.Units.Count > 0 && w.LengthMm > 0 && w.HeightMm > 0))
         {
@@ -154,7 +182,7 @@ internal static partial class ShopDesignPdf
         }
 
         // Counters and islands side by side, as many rows as they need.
-        var rows = d.FreeRows();
+        var rows = d.Print.Design.IsCounter ? [] : d.FreeRows();
         for (var i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
@@ -203,8 +231,12 @@ internal static partial class ShopDesignPdf
         var x = d.Print.Design;
         col.Item().PaddingTop(8, Unit.Millimetre).Column(cover =>
         {
-            cover.Item().Text(x.PartyName).FontFamily(Pdf.Display).FontSize(26);
-            cover.Item().Text(Join(" · ", x.Showroom, x.FloorName)).FontSize(13).FontColor(Pdf.Ink2);
+            cover.Item().Text(x.IsShared ? x.FloorName : x.PartyName).FontFamily(Pdf.Display).FontSize(26); // task K.4: a ready-made counter has no customer
+            if (!x.IsShared)
+            {
+                cover.Item().Text(Join(" · ", x.Showroom, x.FloorName)).FontSize(13).FontColor(Pdf.Ink2);
+            }
+
             cover.Item().PaddingTop(6, Unit.Millimetre).Table(t =>
             {
                 t.ColumnsDefinition(c =>
@@ -236,11 +268,18 @@ internal static partial class ShopDesignPdf
         }
 
         col.Item().PageBreak();
-        col.Item().Element(Heading).Text("FLOOR PLAN");
-        col.Item().Height(150, Unit.Millimetre).Svg(d.FloorPlan()).FitArea();
+        if (x.IsCounter)
+        {
+            FrontView(col, d, 150, sizes: true);
+        }
+        else
+        {
+            col.Item().Element(Heading).Text("FLOOR PLAN");
+            col.Item().Height(150, Unit.Millimetre).Svg(d.FloorPlan()).FitArea();
+        }
 
         var totals = d.PropTotals();
-        col.Item().PaddingTop(8, Unit.Millimetre).Element(Heading).Text("PROPS, BASES AND TRAYS");
+        col.Item().PaddingTop(8, Unit.Millimetre).Element(Heading).Text(totals.Any(r => r.Prop.StartsWith("Standing backdrop", StringComparison.Ordinal)) ? "PROPS, BASES, TRAYS AND BACKDROPS" : "PROPS, BASES AND TRAYS");
         if (totals.Count == 0)
         {
             col.Item().Text("No props, bases or trays placed yet.").FontColor(Pdf.Ink3);
@@ -299,13 +338,14 @@ internal static partial class ShopDesignPdf
             ThemeName = print.Options.Themes.FirstOrDefault(t => t.Id == print.Design.ThemeId)?.Name;
             var allUnits = Walls.SelectMany(w => w.Units).Concat(print.Design.FreeUnits).ToList();
             var lengths = Walls.Select(w => w.LengthMm).Concat(FreeRowsRaw(print.Design.FreeUnits, int.MaxValue).Select(r => r.Length)).DefaultIfEmpty(1000);
-            var heights = Walls.Select(w => w.HeightMm).Concat(allUnits.Select(u => u.HeightMm)).DefaultIfEmpty(1000);
+            var heights = Walls.Select(w => w.HeightMm).Concat(allUnits.Select(u => u.HeightMm + (print.Design.IsCounter ? u.FromFloorMm ?? 0 : 0))).DefaultIfEmpty(1000);
             MaxLength = lengths.Max();
 
             // One scale for every strip: each SVG is as wide as the longest wall, so all fill the page width alike.
             // Tall, short walls widen the span so no strip is taller than a page.
-            var span = Math.Max(MaxLength, heights.Max() * 2.4);
-            Fs = Math.Max(40, span / 150);
+            // A counter on its own (task K.2) has a drawing just as wide as itself.
+            var span = print.Design.IsCounter ? MaxLength : Math.Max(MaxLength, heights.Max() * 2.4);
+            Fs = Math.Max(40, Math.Max(span, heights.Max()) / 150);
             PadLeft = Fs * 3;
             Span = span + PadLeft + (Fs * 2);
         }
@@ -334,7 +374,9 @@ internal static partial class ShopDesignPdf
         private static UnitShape Shape(ShopUnitDto u) =>
             new(u.WidthMm, u.HeightMm, u.DepthMm, u.BaseHeightMm, u.GlassHeightMm, u.ShelfHeights, u.BoardCount, u.BoardLengthMm, u.BoardWidthMm,
                 u.FromFloorMm ?? 0, Enum.Parse<UnitTopShape>(u.TopShape), Enum.Parse<DeckStyle>(u.DeckStyle), u.DeckSteps, u.DeckRiseMm,
-                u.Arm1DepthMm, u.Arm2DepthMm, Enum.Parse<CornerSide>(u.CornerSide), u.RailGapMm, u.NichesAcross, u.NichesDown);
+                u.Arm1DepthMm, u.Arm2DepthMm, Enum.Parse<CornerSide>(u.CornerSide), u.RailGapMm, u.NichesAcross, u.NichesDown,
+                [.. (u.ShelfLooks ?? []).Select(l => new LevelLook(l.Shelf, l.BackPanel != nameof(BackPanel.None), l.DepthMm))],
+                u.NicheMerges?.Select(m => new NicheMerge(m.Row, m.Column, m.Rows, m.Columns)).ToList());
 
         public List<FreeRow> FreeRows() => FreeRowsRaw(Print.Design.FreeUnits, MaxLength);
 
@@ -370,15 +412,17 @@ internal static partial class ShopDesignPdf
         public string Strip(int lengthMm, int heightMm, IReadOnlyList<ShopOpeningDto> openings, IReadOnlyList<(ShopUnitDto Unit, int FromLeftMm)> units, bool elevation, ShopWallDto? finish = null)
         {
             var fs = Fs;
-            var top = fs * 3.4;
+            var above = units.Select(u => OpenPanelTop(u.Unit) - heightMm).Append(0).Max(); // task K.2: room for a panel on an open deck
+            var top = (fs * 3.4) + above;
             var floor = top + heightMm;
             var bottom = floor + (elevation ? fs * 5.6 : fs * 5.4);
             double Y(double up) => floor - up;
             var svg = new SvgWriter(-PadLeft, 0, Span, bottom, fs);
 
+            var hangs = Print.Design.IsCounter ? units[0].Unit.FromFloorMm ?? 0 : 0; // a niche on the wall: its own height and the one below it, apart
             if (elevation)
             {
-                svg.Rect(0, top, lengthMm, heightMm, "none", Pdf.LineStrong, fs * 0.06);
+                svg.Rect(0, top, lengthMm, heightMm - hangs, "none", Pdf.LineStrong, fs * 0.06);
             }
 
             if (finish is not null)
@@ -415,9 +459,16 @@ internal static partial class ShopDesignPdf
 
             if (elevation)
             {
-                Sections(svg, units, top);
+                Sections(svg, units, top - above);
                 Chain(svg, lengthMm, units, floor);
-                svg.Text(-fs * 1.6, top + (heightMm / 2.0), Len(heightMm, Print.Unit), Pdf.Ink, fs * 0.85, rotate: true, mono: true);
+                svg.Text(-fs * 1.6, top + ((heightMm - hangs) / 2.0), Len(heightMm - hangs, Print.Unit), Pdf.Ink, fs * 0.85, rotate: true, mono: true);
+            }
+
+            if (hangs > 0)
+            {
+                var text = Len(hangs, Print.Unit);
+                svg.Line(0, floor, 0, Y(hangs), Pdf.Ink3, fs * 0.03);
+                svg.Text(-fs * 1.6, Y(hangs / 2.0), text, Pdf.Ink, Fit(fs * 0.85, text, hangs), rotate: true, mono: true);
             }
 
             return svg.ToString();
@@ -529,18 +580,38 @@ internal static partial class ShopDesignPdf
                 }
             }
 
-            foreach (var s in u.ShelfHeights.Where(s => s > 0 && b + s < h))
+            void StandingPanels()
+            {
+                foreach (var look in u.ShelfLooks ?? [])
+                {
+                    if (Levels(shape, glass).FirstOrDefault(l => l.Matches(look.Shelf, 0)) is { } level)
+                    {
+                        StandingPanel(svg, look.BackPanel, centre + level.X0, level.X1 - level.X0, level.Y, double.IsFinite(level.Clear) ? level.Clear : OpenAirMm, floorY);
+                    }
+                }
+            }
+
+            if (NicheCells(shape, glass).Count == 0)
+            {
+                StandingPanels();
+            }
+
+            // Task K.2: the strip above level n lights it: under shelf n + 1, or along the top for the highest level.
+            bool Lit(int level) => u.ShelfLooks?.FirstOrDefault(l => l.Shelf == level)?.Lit ?? u.LitShelves;
+            var shelves = u.ShelfHeights.Where(s => s > 0 && b + s < h).ToList();
+            foreach (var (i, s) in shelves.Index())
             {
                 var half = hexagon ? HexagonHalfWidthAt(shape, b + s) : w / 2.0;
                 svg.Line(centre - half, y(b + s), centre + half, y(b + s), Pdf.Ink2, fs * 0.04, dashed: true);
-                if (u.LitShelves)
+                if (Lit(i))
                 {
                     // Task D.14: the light strip just under the shelf.
                     svg.Line(centre - half + Panel, y(b + s - LightBelow), centre + half - Panel, y(b + s - LightBelow), LightLine, fs * 0.08);
                 }
             }
 
-            if (u.LitShelves && !hexagon && (Opening(shape, glass)?.Y1 ?? (g > 0 ? b + g : (double?)null)) is { } lightTop)
+            var boxes = shape.Merges is null ? [] : NicheCells(shape, glass);
+            if (boxes.Count == 0 && Lit(shelves.Count) && !hexagon && (Opening(shape, glass)?.Y1 ?? (g > 0 ? b + g : (double?)null)) is { } lightTop)
             {
                 svg.Line(left + Panel, y(lightTop - LightBelow), left + w - Panel, y(lightTop - LightBelow), LightLine, fs * 0.08);
             }
@@ -559,6 +630,12 @@ internal static partial class ShopDesignPdf
                 foreach (var c in cells.Where(_ => g > 0))
                 {
                     svg.Rect(centre + c.X0, y(c.Y1), c.X1 - c.X0, c.Y1 - c.Y0, GlassFill, GlassLine, fs * 0.03);
+                }
+
+                StandingPanels(); // on top of the openings, which are filled just above
+                foreach (var c in boxes.Where(c => Lit(c.Box))) // task K.5: each box has its own light
+                {
+                    svg.Line(centre + c.X0, y(c.Y1 - LightBelow), centre + c.X1, y(c.Y1 - LightBelow), LightLine, fs * 0.08);
                 }
             }
 
@@ -596,21 +673,41 @@ internal static partial class ShopDesignPdf
             }
 
             // Task E.8a: bases and sub-bases seen from the front, one block per tier (level heights include the lift).
-            var bases = (u.Bases ?? []).Select(x => new BaseSize(x.OnBase, x.WidthMm, x.DepthMm, x.HeightMm, x.Tiers, x.StepMm, x.FromLeftMm, x.Shelf)).ToList();
-            foreach (var t in BaseTiers(shape, glass, bases))
+            var bases = (u.Bases ?? []).Select(x => new BaseSize(x.OnBase, x.WidthMm, x.DepthMm, x.HeightMm, x.Tiers, x.StepMm, x.FromLeftMm, x.Shelf,
+                x.FromFrontMm, x.TurnDegrees, x.RaiseMm)).ToList();
+            // Task K.3: the step under a raised thing, as wide as it.
+            void Step(double x, double width, double bottom, int raise)
             {
-                svg.Rect(centre + t.X - (t.WidthMm / 2), floorY(t.Bottom + t.HeightMm), t.WidthMm, t.HeightMm, Pdf.GoldSoft, Pdf.GoldLine, fs * 0.04);
+                if (raise > 0)
+                {
+                    svg.Rect(centre + x - (width / 2), floorY(bottom + raise), width, raise, Pdf.Sunken, Pdf.GoldLine, fs * 0.04);
+                }
+            }
+
+            var tiers = BaseTiers(shape, glass, bases);
+            foreach (var t in bases.Any(b => b.IsFreelyPlaced) ? [.. tiers.OrderBy(t => t.Bottom).ThenBy(t => t.Z)] : tiers)
+            {
+                var wide = HalfFootprint(t.WidthMm, t.DepthMm, t.TurnDegrees).X * 2;
+                if (t.WidthMm == bases[t.BaseNo - 1].WidthMm)
+                {
+                    Step(t.X, wide, t.Bottom - bases[t.BaseNo - 1].RaiseMm, bases[t.BaseNo - 1].RaiseMm);
+                }
+
+                svg.Rect(centre + t.X - (wide / 2), floorY(t.Bottom + t.HeightMm), wide, t.HeightMm, Pdf.GoldSoft, Pdf.GoldLine, fs * 0.04);
             }
 
             // Task E.9: trays seen from the front (back rows first). 21 Dec 2026: a standing tray is drawn as tall as it stands; a
             // group with From left is packed from there; trays may lie on a base's top.
             var trayLevels = Levels(shape, glass, bases);
             var trays = (u.Trays ?? []).SelectMany(t => trayLevels.FirstOrDefault(l => l.Matches(t.Shelf, 0, t.OnBase)) is { } level
-                    ? TrayPlaces(level, t.WidthMm, t.DepthMm, t.HeightMm, t.Standing, t.FromLeftMm, t.Count, t.FromFrontMm).Select(q => (q.X, q.Z, level.Y, q.HeightMm, Tray: t))
+                    ? (t.Positions?.Select(q => (q.X, q.Z, q.Turn, q.RaiseMm, t.HeightMm))
+                        ?? TrayPlaces(level, t.WidthMm, t.DepthMm, t.HeightMm, t.Standing, t.FromLeftMm, t.Count, t.FromFrontMm).Select(q => (q.X, q.Z, Turn: level.Turned?.Degrees ?? 0, RaiseMm: 0, q.HeightMm)))
+                        .Select(q => (q.X, q.Z, level.Y, q.HeightMm, q.RaiseMm, W: HalfFootprint(t.WidthMm, t.DepthMm, q.Turn).X * 2))
                     : []).OrderBy(q => q.Z).ToList();
-            foreach (var (x, _, ly, th, t) in trays)
+            foreach (var (x, _, ly, th, raise, tw) in trays)
             {
-                svg.Rect(centre + x - (t.WidthMm / 2.0), floorY(ly + th), t.WidthMm, th, Pdf.GoldSoft, Pdf.GoldLine, fs * 0.04);
+                Step(x, tw, ly, raise);
+                svg.Rect(centre + x - (tw / 2), floorY(ly + raise + th), tw, th, Pdf.GoldSoft, Pdf.GoldLine, fs * 0.04);
             }
 
             if (u.PillarAfterMm > 0)
@@ -618,10 +715,38 @@ internal static partial class ShopDesignPdf
                 svg.Rect(left + w, floorY(h), u.PillarAfterMm, h, Pdf.Line, Pdf.Ink2, fs * 0.04);
             }
 
+            // The props as outlines, back rows first so the front ones cover them. The elevation leaves them out (they have their own
+            // sheet), but a counter on its own shows them with its sizes (task K.2).
+            var levels = Levels(shape, glass, bases);
+            var pieces = elevation && !Print.Design.IsCounter ? [] : u.Placements.SelectMany(p =>
+            {
+                var prop = Prop(p.PropId);
+                var level = levels.FirstOrDefault(l => l.Matches(p.Shelf, p.Board, p.OnBase));
+                if (prop is null || level is null)
+                {
+                    return [];
+                }
+
+                var at = p.Positions?.Select(q => new PiecePlace(q.X, q.Z, q.Turn, q.RaiseMm))
+                    ?? Arrange(level, prop.LengthMm, prop.WidthMm, p.Quantity, new(p.MarginLeftMm, p.MarginRightMm, p.GapMm)).Select(q => new PiecePlace(q.X, q.Z, level.Turned?.Degrees ?? 0));
+                // Task D.17: the front view shows an L counter's arm 1 only.
+                return at.Where(q => level.Arm2 is null || q.Z >= level.Z0)
+                    .Select(q => (q.X, q.Z, Raise: q.RaiseMm, Y: level.Y + RiseAt(level, q.Z) + q.RaiseMm, W: HalfFootprint(prop.LengthMm ?? 100, prop.WidthMm ?? 100, q.Turn).X * 2, H: prop.HeightMm ?? 100));
+            }).OrderBy(q => q.Z).ToList();
+            foreach (var q in pieces)
+            {
+                Step(q.X, q.W, q.Y - q.Raise, q.Raise);
+                svg.Rect(centre + q.X - (q.W / 2.0), floorY(q.Y + q.H), q.W, q.H, "#ffffff", Pdf.Ink2, fs * 0.035); // level heights already include the lift
+            }
+
             var code = u.Code ?? u.Name;
             if (elevation)
             {
-                svg.Text(centre, y(h) + (fs * 1.1), code, Pdf.Ink3, Fit(fs * 0.75, code, w), mono: true);
+                if (!Print.Design.IsCounter)
+                {
+                    svg.Text(centre, y(h) + (fs * 1.1), code, Pdf.Ink3, Fit(fs * 0.75, code, w), mono: true);
+                }
+
                 if (b > 0)
                 {
                     svg.Text(left + (fs * 0.8), y(b / 2.0), Len(b, Print.Unit), Pdf.Ink2, Math.Min(fs * 0.7, b * 0.5), rotate: true, mono: true);
@@ -632,36 +757,71 @@ internal static partial class ShopDesignPdf
                     svg.Text(left + (fs * 0.8), y(b + (g / 2.0)), Len(g, Print.Unit), Pdf.Ink2, fs * 0.7, rotate: true, mono: true);
                 }
 
-                svg.Text(left + w - (fs * 0.8), y(h / 2.0), Len(h, Print.Unit), Pdf.Ink, fs * 0.7, rotate: true, mono: true);
+                if (!Print.Design.IsCounter) // its height already stands beside it, as the wall's does
+                {
+                    svg.Text(left + w - (fs * 0.8), y(h / 2.0), Len(h, Print.Unit), Pdf.Ink, fs * 0.7, rotate: true, mono: true);
+                }
 
                 return;
             }
 
-            // Prop layout: the props as outlines, back rows first so the front ones cover them.
-            var levels = Levels(shape, glass, bases);
-            var pieces = u.Placements.SelectMany(p =>
-            {
-                var prop = Prop(p.PropId);
-                var level = levels.FirstOrDefault(l => l.Matches(p.Shelf, p.Board, p.OnBase));
-                if (prop is null || level is null)
-                {
-                    return [];
-                }
-
-                var at = p.Positions?.Select(q => (q.X, q.Z)).ToList() ?? Arrange(level, prop.LengthMm, prop.WidthMm, p.Quantity, new(p.MarginLeftMm, p.MarginRightMm, p.GapMm));
-                // Task D.17: the front view shows an L counter's arm 1 only.
-                return at.Where(q => level.Arm2 is null || q.Z >= level.Z0).Select(q => (q.X, q.Z, Y: level.Y + RiseAt(level, q.Z), W: prop.LengthMm ?? 100, H: prop.HeightMm ?? 100));
-            }).OrderBy(q => q.Z).ToList();
-            foreach (var q in pieces)
-            {
-                svg.Rect(centre + q.X - (q.W / 2.0), floorY(q.Y + q.H), q.W, q.H, "#ffffff", Pdf.Ink2, fs * 0.035); // level heights already include the lift
-            }
-
-            svg.Text(centre, floorY(pieces.Select(q => q.Y + q.H).Append(h + lift).Max()) - (fs * 0.6), code, Pdf.Gold, Fit(fs * 1.05, code, w), bold: true, mono: true);
+            svg.Text(centre, floorY(pieces.Select(q => q.Y + q.H).Append(h + lift).Append(OpenPanelTop(u)).Max()) - (fs * 0.6), code, Pdf.Gold, Fit(fs * 1.05, code, w), bold: true, mono: true);
             var lines = PropLabel(u);
             for (var i = 0; i < lines.Count; i++)
             {
                 svg.Text(centre, floorY(0) + (fs * (1.3 + (i * 1.1))), lines[i], i == 0 ? Pdf.Ink : Pdf.Ink2, Fit(fs * 0.8, lines[i], w + u.PillarAfterMm), bold: i == 0);
+            }
+        }
+
+        /// <summary>Task K.2 (region.ts OPEN_AIR_MM): the opening counted above an open deck with no glass or lid over it.</summary>
+        private const double OpenAirMm = 400;
+
+        /// <summary>A standing panel is 90% as high as its opening (region.ts panelShapes).</summary>
+        private const double PanelShare = 0.9;
+
+        /// <summary>How high the panels standing in the open air reach above the floor; 0 = none.</summary>
+        private double OpenPanelTop(ShopUnitDto u) => Levels(Shape(u), GlassOf(u))
+            .Where(l => !double.IsFinite(l.Clear) && l.BoardNo == 0 && (u.ShelfLooks ?? []).Any(k => k.Shelf == l.ShelfNo && k.BackPanel != nameof(BackPanel.None)))
+            .Select(l => l.Y + (OpenAirMm * PanelShare)).DefaultIfEmpty(0).Max();
+
+        /// <summary>
+        /// Task K.2: the panel standing against the back of a level, drawn simply: one arch, three arches or a row of upright lines.
+        /// shortcut: the sheets show the kind of panel, not its exact size or colour; copy the screen's sizes if Mostrar cuts panels from this sheet.
+        /// </summary>
+        private void StandingPanel(SvgWriter svg, string panel, double left, double width, double bottom, double clear, Func<double, double> y)
+        {
+            var height = clear * PanelShare;
+            var (count, each) = panel switch
+            {
+                nameof(BackPanel.Arch) => (1, Math.Min(width * 0.6, height * 1.2)),
+                nameof(BackPanel.ThreeArches) => (3, Math.Min(width * 0.28, height * 0.8)),
+                nameof(BackPanel.Fluted) => ((int)Math.Clamp(width / 50, 8, 60), 0),
+                _ => (0, 0d),
+            };
+            if (count == 0 || height <= 0 || width <= 0)
+            {
+                return;
+            }
+
+            if (panel == nameof(BackPanel.Fluted))
+            {
+                svg.Rect(left, y(bottom + height), width, height, Pdf.GoldSoft, Pdf.GoldLine, Fs * 0.04);
+                for (var i = 1; i < count; i++)
+                {
+                    var x = left + (width * i / count);
+                    svg.Line(x, y(bottom), x, y(bottom + height), Pdf.GoldLine, Fs * 0.03);
+                }
+
+                return;
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                var x0 = left + (width * (i + 0.5) / count) - (each / 2);
+                var r = Math.Min(each / 2, height);
+                string N(double v) => SvgWriter.N(v);
+                svg.Path($"M{N(x0)},{N(y(bottom))} L{N(x0)},{N(y(bottom + height - r))} A{N(each / 2)},{N(r)} 0 0 1 {N(x0 + each)},{N(y(bottom + height - r))} L{N(x0 + each)},{N(y(bottom))} Z",
+                    Pdf.GoldSoft, Pdf.GoldLine, Fs * 0.05);
             }
         }
 
@@ -727,7 +887,7 @@ internal static partial class ShopDesignPdf
             var chain = DimensionChain(lengthMm, units.Select(u => (u.FromLeftMm, u.Unit.WidthMm, u.Unit.PillarAfterMm)));
             var size = fs * 0.7;
             var low = false;
-            foreach (var s in units.Count == 0 ? [] : chain)
+            foreach (var s in units.Count == 0 || Print.Design.IsCounter ? [] : chain) // a counter's one width is the length below
             {
                 svg.Line(s.From, floor + (fs * 0.4), s.From, floor + (fs * 1.7), Pdf.Ink3, fs * 0.03);
                 var text = Len(s.To - s.From, Print.Unit);
@@ -747,8 +907,11 @@ internal static partial class ShopDesignPdf
         public string FloorPlan()
         {
             var points = TracePlan(Walls.Select(w => (w.LengthMm, w.CornerDegrees)));
-            var xs = points.Select(p => p.X).ToList();
-            var ys = points.Select(p => p.Y).ToList();
+            var free = Print.Design.FreeUnits.Select(u => (Corners: FreeUnitCorners(u.XMm, u.YMm, u.WidthMm, u.DepthMm, u.RotationDegrees,
+                IsWallType(GlassOf(u)) ? UnitTopShape.Flat : Enum.Parse<UnitTopShape>(u.TopShape), u.Arm1DepthMm, u.Arm2DepthMm, Enum.Parse<CornerSide>(u.CornerSide)), Unit: u)).ToList(); // task D.16: a counter's true outline (D.17: or its L)
+            var extent = Walls.Count > 0 || free.Count == 0 ? points : [.. free.SelectMany(f => f.Corners)]; // no walls yet: the plan shows the units
+            var xs = extent.Select(p => p.X).ToList();
+            var ys = extent.Select(p => p.Y).ToList();
             var (minX, minY, maxX, maxY) = (xs.Min(), ys.Min(), xs.Max(), ys.Max());
             var span = Math.Max(Math.Max(maxX - minX, maxY - minY), 1000);
             var font = span / 45;
@@ -777,8 +940,7 @@ internal static partial class ShopDesignPdf
                 placed.AddRange(wall.Units.Select(u => (WallUnitCorners(a, b, u.FromLeftMm, u.WidthMm, u.DepthMm), u)));
             }
 
-            placed.AddRange(Print.Design.FreeUnits.Select(u => (FreeUnitCorners(u.XMm, u.YMm, u.WidthMm, u.DepthMm, u.RotationDegrees,
-                IsWallType(GlassOf(u)) ? UnitTopShape.Flat : Enum.Parse<UnitTopShape>(u.TopShape), u.Arm1DepthMm, u.Arm2DepthMm, Enum.Parse<CornerSide>(u.CornerSide)), u))); // task D.16: a counter's true outline (D.17: or its L)
+            placed.AddRange(free);
             foreach (var (corners, u) in placed)
             {
                 var colour = Print.Options.UnitTypes.FirstOrDefault(t => t.Id == u.UnitTypeId)?.PlanColour ?? Pdf.Line;
@@ -836,28 +998,46 @@ internal static partial class ShopDesignPdf
         /// <summary>Pieces by prop and colours, most first (the screen's prop count; D.7 makes one quotation line per row).</summary>
         public IReadOnlyList<(string Prop, string Colours, int Count, long? VariantId)> PropTotals()
         {
-            string Colour(long? id) => id is { } c ? Print.Options.Colours.FirstOrDefault(x => x.Id == c)?.Name ?? "?" : "theme";
+            string Colour(long? id) => id is { } c ? Print.Options.Colours.FirstOrDefault(x => x.Id == c)?.Name ?? "?" : Theme.ToLowerInvariant();
             return [.. Walls.SelectMany(w => w.Units).Concat(Print.Design.FreeUnits).SelectMany(u => u.Placements)
                 .GroupBy(p => (p.PropId, p.BodyColourId, p.MetalColourId))
                 .Select(g =>
                 {
                     var prop = Prop(g.Key.PropId);
                     var colours = g.Key.BodyColourId is null && g.Key.MetalColourId is null
-                        ? "Theme colours"
+                        ? $"{Theme} colours"
                         : $"Body {Colour(g.Key.BodyColourId)} · metal {Colour(g.Key.MetalColourId)}";
-                    return (prop is null ? "Prop no longer in the library" : $"{prop.ProductName} · {prop.VariantLabel}", colours, g.Sum(p => p.Quantity), prop?.VariantId);
+                    return (prop is null ? "Prop no longer in the library" : $"{prop.ProductName} · {VariantName(prop)}", colours, g.Sum(p => p.Quantity), prop?.VariantId);
                 })
                 .OrderByDescending(r => r.Item3).ThenBy(r => r.Item1, StringComparer.OrdinalIgnoreCase)
                 .Concat(BaseTotals(Colour)) // task E.8b: bases after the props, the way the quotation counts them
-                .Concat(TrayTotals(Colour))]; // task E.9
+                .Concat(TrayTotals(Colour)) // task E.9
+                .Concat(PanelTotals())];
         }
+
+        /// <summary>What a blank colour stands for: a counter on its own has no theme.</summary>
+        private string Theme => Print.Design.IsCounter ? "Standard" : "Theme";
+
+        /// <summary>A size that only says the prop's height ("H 22.8 cm", "23") reads in the sheet's unit, like every other size on it (props.ts propName).</summary>
+        private string VariantName(DesignPropDto prop) =>
+            prop.HeightMm is { } high && HeightOnly().Match(prop.VariantLabel) is { Success: true } m
+                && double.TryParse(m.Groups[1].Value, CultureInfo.InvariantCulture, out var said) && new[] { 1, 10, 25.4 }.Any(k => Math.Abs((said * k) - high) < 5)
+                ? $"H {Len(high, Print.Unit)} {LengthUnits.Name(Print.Unit)}"
+                : prop.VariantLabel;
+
+        /// <summary>Standing panels (task K.2), one row per kind, the way the quotation counts them.</summary>
+        private IEnumerable<(string Prop, string Colours, int Count, long? VariantId)> PanelTotals() =>
+            Walls.SelectMany(w => w.Units).Concat(Print.Design.FreeUnits).SelectMany(u => u.ShelfLooks ?? [])
+                .Select(l => Enum.Parse<BackPanel>(l.BackPanel)).Where(p => p != BackPanel.None)
+                .GroupBy(p => p).OrderBy(g => g.Key)
+                .Select(g => ($"Standing backdrop: {Sales.DesignQuoteLines.PanelName(g.Key)}", "", g.Count(), (long?)null));
 
         private IEnumerable<(string Prop, string Colours, int Count, long? VariantId)> TrayTotals(Func<long?, string> colour) =>
             Walls.SelectMany(w => w.Units).Concat(Print.Design.FreeUnits).SelectMany(u => u.Trays ?? [])
                 .GroupBy(t => (t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.ColourId, t.PadColourId))
                 .Select(g => (
                     string.Create(CultureInfo.InvariantCulture, $"Tray · {g.Key.Rows} × {g.Key.Columns} {PadName(g.Key.PadType)}, {g.Key.WidthMm} × {g.Key.DepthMm} × {g.Key.HeightMm} mm"),
-                    g.Key.ColourId is null && g.Key.PadColourId is null ? "Theme colours" : $"Tray {colour(g.Key.ColourId)} · pads {colour(g.Key.PadColourId)}",
+                    g.Key.ColourId is null && g.Key.PadColourId is null ? $"{Theme} colours" : $"Tray {colour(g.Key.ColourId)} · pads {colour(g.Key.PadColourId)}",
                     g.Sum(t => t.Count),
                     (long?)null));
 
@@ -873,7 +1053,7 @@ internal static partial class ShopDesignPdf
                 .GroupBy(b => (b.Shape, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.ColourId))
                 .Select(g => (
                     string.Create(CultureInfo.InvariantCulture, $"Base · {(g.Key.Shape == "Rounded" ? "Rounded corners" : g.Key.Shape)} {g.Key.WidthMm} × {g.Key.DepthMm} × {g.Key.HeightMm} mm{(g.Key.Tiers > 1 ? $", {g.Key.Tiers} tiers" : "")}"),
-                    g.Key.ColourId is null ? "Theme colour" : colour(g.Key.ColourId),
+                    g.Key.ColourId is null ? $"{Theme} colour" : colour(g.Key.ColourId),
                     g.Count(),
                     (long?)null));
     }
@@ -910,6 +1090,9 @@ internal static partial class ShopDesignPdf
 
     [GeneratedRegex(@"^([A-Za-z]*)(\d+)$")]
     private static partial Regex CodePattern();
+
+    [GeneratedRegex(@"^\s*(?:h\s*)?([\d.]+)\s*(?:mm|cm|inch|in|"")?\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex HeightOnly();
 
     /// <summary>A length (whole mm in) as text in the sheet's unit, without the unit name.</summary>
     private static string Len(double mm, LengthUnit unit) => Pdf.Quantity(LengthUnits.Convert(mm, unit));

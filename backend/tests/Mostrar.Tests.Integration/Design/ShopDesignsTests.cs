@@ -27,7 +27,7 @@ namespace Mostrar.Tests.Integration.Design;
 /// revision, stale version and delete. Both databases.
 /// </summary>
 [Collection(DatabasesGroup.Name)]
-public class ShopDesignsTests(DatabasesFixture databases)
+public partial class ShopDesignsTests(DatabasesFixture databases)
 {
     private static readonly DateOnly Today = IndiaTime.DateOf(DateTime.UtcNow);
 
@@ -397,7 +397,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
             showcase.Name, showcase.WidthMm, showcase.HeightMm, showcase.DepthMm, 100, showcase.GlassHeightMm, showcase.ShelfHeights, showcase.PlanColour, true, fittedType.Version,
             DrawerCount: 1)), "drawerCount");
 
-        // A unit type in use cannot be deleted (switch it off instead); a switched-off type cannot be picked for a new unit.
+        // A unit type in use cannot be deleted (switch it off instead); a switched-off type stays usable in the designs that have it, not in another.
         using (var response = await owner.DeleteAsync(Uri($"/api/design/unit-types/{counter.Id}")))
         {
             Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
@@ -406,8 +406,9 @@ public class ShopDesignsTests(DatabasesFixture databases)
         await SendAsync<UnitTypeDto>(owner, HttpMethod.Put, $"/api/design/unit-types/{counter.Id}", new SaveUnitTypeRequest(
             counter.Name, counter.WidthMm, counter.HeightMm, counter.DepthMm, counter.BaseHeightMm, counter.GlassHeightMm, counter.ShelfHeights, counter.PlanColour, false, counter.Version));
         var kept = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revB.Id}", Save(withoutA)); // the existing counter may keep its type
-        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{revB.Id}"), Save(kept) with { FreeUnits = [.. Save(kept).FreeUnits!, c12 with { Code = "C13" }] }),
-            "freeUnits[1].unitTypeId");
+        kept = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{revB.Id}", Save(kept) with { FreeUnits = [.. Save(kept).FreeUnits!, c12 with { Code = "C13" }] });
+        Assert.Equal(counter.Id, kept.FreeUnits[1].UnitTypeId);
+        await ExpectFieldErrorAsync(sales.PostAsJsonAsync(Uri("/api/site-designs"), new SaveShopDesignRequest(null, lead.Id, null, "Upstairs", null, null, [], null, [c12])), "freeUnits[0].unitTypeId");
     }
 
     /// <summary>
@@ -645,7 +646,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         walls[0] = walls[0] with { Units = [unit with { Placements = [unit.Placements![0] with { GapMm = 5001 }] }] };
         await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(created) with { Walls = walls }), "walls[0].units[0].placements[0].gapMm");
 
-        // A switched-off prop stays where it is, but cannot be placed again.
+        // A switched-off prop stays and may be used again in its own design, but not in another.
         await using (var db = await databases.CreateContextAsync(provider))
         {
             await db.DesignProps.IgnoreQueryFilters().Where(p => p.Id == otherPropId).ExecuteUpdateAsync(s => s.SetProperty(p => p.IsActive, false));
@@ -654,9 +655,7 @@ public class ShopDesignsTests(DatabasesFixture databases)
         var kept = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"/api/site-designs/{created.Id}", Save(created));
         Assert.Equal(3, kept.Walls[0].Units[0].Placements.Count);
         walls = Save(kept).Walls.ToList();
-        unit = walls[0].Units![0];
-        walls[0] = walls[0] with { Units = [unit with { Placements = [.. unit.Placements!, new SaveShopPlacementRequest(null, otherPropId, 2, 0, 3)] }] };
-        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"/api/site-designs/{created.Id}"), Save(kept) with { Walls = walls }), "walls[0].units[0].placements[3].propId");
+        await ExpectFieldErrorAsync(sales.PostAsJsonAsync(Uri("/api/site-designs"), request), "walls[0].units[0].placements[1].propId");
 
         // A new revision copies the props; leaving one out removes it.
         var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"/api/site-designs/{created.Id}/new-revision", new ShopDesignActionRequest(kept.Version));
@@ -1133,6 +1132,11 @@ public class ShopDesignsTests(DatabasesFixture databases)
             Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
             var pdf = await response.Content.ReadAsByteArrayAsync();
             Assert.Equal("%PDF"u8.ToArray(), pdf[..4]);
+            if (sheet == "WallElevation")
+            {
+                Assert.Equal((12, 11), (TimesDrawn(pdf, "1,490"), TimesDrawn(pdf, "1,49042"))); // the size chain: every unit, and the pillar after it
+            }
+
             if (keep is not null)
             {
                 Directory.CreateDirectory(keep);
@@ -1149,6 +1153,33 @@ public class ShopDesignsTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.BadRequest, (await sales.GetAsync(Uri($"/api/site-designs/{design.Id}/sheets/WallElevation?unit=Feet"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await sales.GetAsync(Uri($"/api/site-designs/{design.Id}/sheets/Invoice"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync(Uri($"/api/site-designs/{design.Id + 999}/sheets/WallElevation"))).StatusCode);
+
+        // Task K.2: a counter on its own, with its props, for each kind offered.
+        SaveShopUnitRequest[] counters =
+        [
+            Unit(showcase, "W1", 1490, 0) with
+            {
+                Placements = [new SaveShopPlacementRequest(null, bustId, 0, 0, 5), new SaveShopPlacementRequest(null, bustId, 1, 0, 4), new SaveShopPlacementRequest(null, earringId, 2, 0, 6)],
+                LitShelves = true, ShelfLooks = [new(0, "Arch", Lit: false), new(1, "ThreeArches", DepthMm: 400), new(2, "Fluted")],
+            },
+            Unit(counter, "", 2000, 0) with { Placements = [new SaveShopPlacementRequest(null, earringId, 0, 0, 8)], ShelfLooks = [new ShelfLookDto(0, "ThreeArches")] },
+            Unit(counter, "C2", 2000, 0) with { GlassHeightMm = 0, ShelfLooks = [new ShelfLookDto(0, "Arch")] },
+        ];
+        foreach (var unit in counters)
+        {
+            var alone = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, "/api/site-designs", new SaveShopDesignRequest(null, lead.Id, null, "Counter", null, null, [], null, [unit], IsCounter: true));
+            foreach (var sheet in new[] { "WallElevation", "PropLayout", "DesignSheet" })
+            {
+                using var response = await sales.GetAsync(Uri($"/api/site-designs/{alone.Id}/sheets/{sheet}"));
+                Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+                var pdf = await response.Content.ReadAsByteArrayAsync();
+                Assert.Contains(PdfText.Of(pdf), x => x.Contains(unit.Name.ToUpperInvariant(), StringComparison.Ordinal));
+                if (keep is not null)
+                {
+                    await File.WriteAllBytesAsync(Path.Combine(keep, $"{provider}-Alone{alone.Id}-{sheet}.pdf"), pdf);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -1497,6 +1528,314 @@ public class ShopDesignsTests(DatabasesFixture databases)
         Assert.False(after.ShopDesign!.Changed); // another shelf counts and costs the same
     }
 
+    /// <summary>How often a size stands in a drawing: a drawing's text comes letter by letter, the page's own headings in whole pieces.</summary>
+    private static int TimesDrawn(byte[] pdf, string size) => string.Concat(PdfText.Of(pdf).Where(x => x.Length <= 1)).Split(size).Length - 1;
+
+    /// <summary>
+    /// Task K.2: one counter designed on its own (no walls, one free unit), each level with its own look: saved, opened again, looks
+    /// moved between shelves, refused inputs, stale version, own data scope, sheets, quotation, the customer's link and a new revision.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task One_counter_with_a_look_per_shelf(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            db.TaxRates.Add(new TaxRate(company.CompanyId, 18m, 1, true));
+            await db.SaveChangesAsync();
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, company.Owner);
+        using var sales = await SignInAsync(api, company.Salesperson);
+        using var anyone = api.CreateClient();
+        var whole = await AddBackdropAsync(sales, "Fluted beige", "PerSqFt");
+        var own = await AddBackdropAsync(sales, "Arch, gold line", "PerSqFt");
+        var print = await AddBackdropAsync(sales, "Logo");
+        var lead = await LeadAsync(sales, "CMR Jewellery", "9847012345");
+        var options = (await sales.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!;
+        var back = options.Colours.First(c => c.UsedFor.Contains("Backdrop"));
+        var notBack = options.Colours.First(c => !c.UsedFor.Contains("Backdrop"));
+        var showcase = Unit(options.UnitTypes.Single(t => t.Name == "Wall showcase"), "W1", 1490, 0) with
+        {
+            ShelfHeights = [400, 800], GlassHeightMm = 1200, MirrorBack = true, TopSpotlight = true, LitShelves = true, TopShape = "ShallowArch", BackdropId = whole.Id,
+            Bases = [new SaveShopBaseRequest(null, 0, "Rectangle", 500, 300, 60, Rate: 100m, Shelf: 1, PrintOn: "Top", PrintBackdropId: print.Id)],
+            ShelfLooks = [new ShelfLookDto(0, "Fluted"), new ShelfLookDto(1, BackdropId: own.Id, DepthMm: 400), new ShelfLookDto(2, "Arch", back.Id, Lit: false)],
+        };
+        var request = new SaveShopDesignRequest(null, lead.Id, null, "Wall showcase", null, null, [], null, [showcase], IsCounter: true);
+        const string Path = "/api/site-designs";
+
+        // Refused: walls, no unit, two units, two looks for one shelf, a shelf that is not there, a depth of the deck, too shallow or too deep, a wrong colour.
+        await ExpectFieldErrorAsync(sales.PostAsJsonAsync(Uri(Path), request with { Walls = [Wall(null, "A", 4000)] }), "walls");
+        await ExpectFieldErrorAsync(sales.PostAsJsonAsync(Uri(Path), request with { FreeUnits = [] }), "freeUnits");
+        await ExpectFieldErrorAsync(sales.PostAsJsonAsync(Uri(Path), request with { FreeUnits = [showcase, showcase] }), "freeUnits");
+        async Task RefusedAsync(string field, params ShelfLookDto[] looks) =>
+            await ExpectFieldErrorAsync(sales.PostAsJsonAsync(Uri(Path), request with { FreeUnits = [showcase with { ShelfLooks = looks }] }), $"freeUnits[0].{field}");
+        await RefusedAsync("shelfLooks", new(1, "Arch"), new(1, "Fluted"));
+        await RefusedAsync("shelfLooks[0].shelf", new ShelfLookDto(3, "Arch"));
+        await RefusedAsync("shelfLooks[0].backPanel", new ShelfLookDto(1, "Curtain"));
+        await RefusedAsync("shelfLooks[0].depthMm", new ShelfLookDto(0, DepthMm: 300));
+        await RefusedAsync("shelfLooks[0].depthMm", new ShelfLookDto(1, DepthMm: 49));
+        await RefusedAsync("shelfLooks[1].depthMm", new(0, "Arch"), new(1, DepthMm: 601));
+        await RefusedAsync("shelfLooks[0].backColourId", new ShelfLookDto(1, BackColourId: notBack.Id));
+        await RefusedAsync("bases[0].depthMm", new ShelfLookDto(1, DepthMm: 250)); // the base no longer fits the shallower shelf
+        var glassCounter = Unit(options.UnitTypes.Single(t => t.Name == "Counter"), "C1", 2000, 0);
+        await ExpectFieldErrorAsync(sales.PostAsJsonAsync(Uri(Path), request with { FreeUnits = [glassCounter with { ShelfLooks = [new ShelfLookDto(0, BackdropId: own.Id)] }] }), "freeUnits[0].shelfLooks[0].backdropId");
+        Assert.Equal(0, (await ListAsync(sales, Path)).Total);
+
+        // Saved and opened again with nothing lost.
+        var created = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, Path, request);
+        var unit = created.FreeUnits.Single();
+        Assert.True(created.IsCounter);
+        Assert.Empty(created.Walls);
+        Assert.Equal((true, true, true, "ShallowArch", (long?)whole.Id), (unit.MirrorBack, unit.TopSpotlight, unit.LitShelves, unit.TopShape, unit.BackdropId));
+        Assert.Equal([400, 800], unit.ShelfHeights);
+        Assert.Equal(showcase.ShelfLooks, unit.ShelfLooks);
+
+        SaveShopDesignRequest With(ShopDesignDto d, params ShelfLookDto[] looks) => Save(d) with { FreeUnits = [ToSave(d.FreeUnits[0]) with { ShelfLooks = looks }] };
+
+        // A colour and a picture switched off since stay, also when a shelf put below gives their level another number; a plain look is not kept.
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.PaletteColours.IgnoreQueryFilters().Where(c => c.Id == back.Id).ExecuteUpdateAsync(u => u.SetProperty(c => c.IsActive, false));
+            await db.Backdrops.IgnoreQueryFilters().Where(b => b.Id == own.Id).ExecuteUpdateAsync(u => u.SetProperty(b => b.IsActive, false));
+        }
+
+        var moved = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"{Path}/{created.Id}", Save(created) with
+        {
+            FreeUnits = [ToSave(unit) with { ShelfHeights = [200, 400, 800], Bases = [], ShelfLooks = [new(1), new(2, BackdropId: own.Id), new(3, "Arch", back.Id)] }],
+        });
+        Assert.Equal([new(2, BackdropId: own.Id), new(3, "Arch", back.Id)], moved.FreeUnits[0].ShelfLooks!);
+        Assert.True(moved.IsCounter); // the request did not say so
+        Assert.Equal(HttpStatusCode.Conflict, (await sales.PutAsJsonAsync(Uri($"{Path}/{created.Id}"), With(created, new ShelfLookDto(1, "Fluted")))).StatusCode);
+        var again = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"{Path}/{created.Id}", Save(moved) with { FreeUnits = [ToSave(unit) with { Bases = [showcase.Bases![0]] }] });
+        Assert.Equal(showcase.ShelfLooks, again.FreeUnits[0].ShelfLooks);
+        Assert.Equal(moved.Version + 1, again.Version);
+        await ExpectFieldErrorAsync(sales.PutAsJsonAsync(Uri($"{Path}/{created.Id}"), Save(again) with { Walls = [Wall(null, "A", 4000)] }), "walls");
+
+        // In use: neither the picture nor the colour can be deleted.
+        var library = (await owner.GetFromJsonAsync<DesignLibraryDto>(Uri("/api/design/library")))!;
+        Assert.True(library.Backdrops.Single(b => b.Id == own.Id).InUse && library.Colours.Single(c => c.Id == back.Id).InUse);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await owner.DeleteAsync(Uri($"/api/design/backdrops/{own.Id}"))).StatusCode);
+
+        // The list: counters and shops apart; a shop design never becomes a counter; the salesperson sees only their own.
+        var shop = await SendAsync<ShopDesignDto>(owner, HttpMethod.Post, Path, new SaveShopDesignRequest(null, lead.Id, null, "Ground floor", null, null, [Wall(null, "A", 4000)], null));
+        await ExpectFieldErrorAsync(owner.PutAsJsonAsync(Uri($"{Path}/{shop.Id}"), Save(shop) with { IsCounter = true }), "isCounter");
+        Assert.Equal([(created.Id, true)], (await ListAsync(owner, $"{Path}?kind=counters")).Items.Select(d => (d.Id, d.IsCounter)));
+        Assert.Equal([(shop.Id, false)], (await ListAsync(owner, $"{Path}?kind=shops")).Items.Select(d => (d.Id, d.IsCounter)));
+        Assert.Equal(2, (await ListAsync(owner, $"{Path}?kind=all")).Total);
+        Assert.Equal(0, (await ListAsync(sales, $"{Path}?kind=shops")).Total);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.GetAsync(Uri($"{Path}?kind=boats"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync(Uri($"{Path}/export?kind=counters&columns=number,isCounter"))).StatusCode);
+
+        // The sheets show the counter itself.
+        var keep = Environment.GetEnvironmentVariable("MOSTRAR_SHEETS_DIR");
+        foreach (var sheet in new[] { "WallElevation", "PropLayout", "DesignSheet" })
+        {
+            var pdf = await sales.GetByteArrayAsync(Uri($"{Path}/{created.Id}/sheets/{sheet}"));
+            Assert.Equal("%PDF"u8.ToArray(), pdf[..4]);
+            if (sheet == "WallElevation")
+            {
+                Assert.Equal((1, 1), (TimesDrawn(pdf, "1,490"), TimesDrawn(pdf, "2,225"))); // its width and its height, once each
+            }
+
+            var text = string.Join(" ", PdfText.Of(pdf));
+            Assert.Contains("WALL SHOWCASE", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("FLOOR PLAN", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Add the walls", text, StringComparison.Ordinal);
+            if (sheet == "DesignSheet")
+            {
+                // A counter has no theme; its standing panels are listed as the quotation below lists them.
+                Assert.Contains("Standard colour", text, StringComparison.Ordinal);
+                Assert.DoesNotContain("Theme", text, StringComparison.Ordinal);
+                Assert.Contains("Standing backdrop: Arch", text, StringComparison.Ordinal);
+                Assert.Contains("Standing backdrop: Fluted panel", text, StringComparison.Ordinal);
+            }
+
+            if (keep is not null)
+            {
+                Directory.CreateDirectory(keep);
+                await File.WriteAllBytesAsync(System.IO.Path.Combine(keep, $"{provider}-Counter-{sheet}.pdf"), pdf);
+            }
+        }
+
+        // Quotation: shelf 1's own picture by its own area (1,454 × 388 mm), taken off the unit's (1,490 × 1,475 mm); each kind of standing panel at no price yet.
+        var quote = await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/from-design/{created.Id}", new { });
+        Assert.Equal(
+            [("Backdrop: Arch, gold line (per sq ft, 1 shelf)", 6.07m), ("Backdrop: Fluted beige (per sq ft, 1 unit)", 17.58m), ("Base: Base – Rectangle 500 × 300 × 60 mm, printed on the top: Logo", 1m),
+                ("Standing backdrop: Arch", 1m), ("Standing backdrop: Fluted panel", 1m)],
+            quote.Lines.Select(l => (l.Description, l.Quantity)).OrderBy(l => l.Description, StringComparer.Ordinal));
+        Assert.All(quote.Lines.Where(l => l.Description.StartsWith("Standing", StringComparison.Ordinal)), l => Assert.Equal((0m, 18m, true), (l.Rate, l.GstPercent, l.FromDesign)));
+
+        // The customer's link carries the looks and opens the pictures they use.
+        var share = (await sales.GetFromJsonAsync<QuotationShareDto>(Uri($"/api/quotations/{quote.Id}/share")))!;
+        var link = $"/{DesignLinks.PublicPath}{share.Link[(share.Link.LastIndexOf('/') + 1)..]}";
+        await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/{quote.Id}/send", new QuotationActionRequest(null, quote.Version));
+        var shared = (await anyone.GetFromJsonAsync<SharedDesignDto>(Uri(link)))!;
+        Assert.True(shared.IsCounter);
+        Assert.Equal(showcase.ShelfLooks, shared.FreeUnits[0].ShelfLooks);
+        Assert.Equal([whole.Id, own.Id, print.Id], shared.Backdrops.Select(b => b.Id).Order());
+        Assert.Equal(HttpStatusCode.OK, (await anyone.GetAsync(Uri($"{link}/backdrops/{own.Id}/image"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await anyone.GetAsync(Uri($"{link}/sheet"))).StatusCode);
+
+        // A new revision copies it all. Light alone changes nothing on the quotation; another panel shows "Design changed".
+        var quoted = (await sales.GetFromJsonAsync<ShopDesignDto>(Uri($"{Path}/{created.Id}")))!;
+        var revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, $"{Path}/{created.Id}/new-revision", new ShopDesignActionRequest(quoted.Version));
+        Assert.True(revB.IsCounter);
+        Assert.Equal(showcase.ShelfLooks, revB.FreeUnits[0].ShelfLooks);
+        async Task<bool> ChangedAsync() => (await sales.GetFromJsonAsync<QuotationDto>(Uri($"/api/quotations/{quote.Id}")))!.ShopDesign!.Changed;
+        var looks = revB.FreeUnits[0].ShelfLooks!;
+        revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"{Path}/{revB.Id}", With(revB, looks[0], looks[1], looks[2] with { Lit = true }));
+        Assert.False(await ChangedAsync());
+        revB = await SendAsync<ShopDesignDto>(sales, HttpMethod.Put, $"{Path}/{revB.Id}", With(revB, looks[0], looks[1], looks[2] with { BackPanel = "ThreeArches" }));
+        Assert.True(await ChangedAsync());
+
+        // Every level with its own picture hides the unit's: it is not counted; the same picture as the unit is part of the unit.
+        // (Another design, so the picture is on again.)
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            await db.Backdrops.IgnoreQueryFilters().Where(b => b.Id == own.Id).ExecuteUpdateAsync(u => u.SetProperty(b => b.IsActive, true));
+        }
+
+        async Task<string[]> LinesAsync(params ShelfLookDto[] levels)
+        {
+            var d = await SendAsync<ShopDesignDto>(sales, HttpMethod.Post, Path, request with { FreeUnits = [showcase with { Bases = [], ShelfLooks = levels }] });
+            return [.. (await SendAsync<QuotationDto>(sales, HttpMethod.Post, $"/api/quotations/from-design/{d.Id}", new { })).Lines.Select(l => $"{l.Description} {l.Quantity:0.00}")];
+        }
+
+        Assert.Equal(["Backdrop: Arch, gold line (per sq ft, 3 shelves) 18.37"], await LinesAsync(new(0, BackdropId: own.Id), new(1, BackdropId: own.Id), new(2, BackdropId: own.Id)));
+        Assert.Equal(["Backdrop: Fluted beige (per sq ft, 1 unit) 23.66"], await LinesAsync(new ShelfLookDto(1, BackdropId: whole.Id)));
+
+        // Deleted with its looks.
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(Uri($"{Path}/{revB.Id}"))).StatusCode);
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            Assert.False(await db.ShopShelfLooks.IgnoreQueryFilters().AnyAsync(l => l.ShopUnitId == revB.FreeUnits[0].Id && !l.IsDeleted));
+        }
+    }
+
+    /// <summary>
+    /// Task K.2, review: a request without shelf looks (an older browser tab) keeps the ones that still fit; props are not put on a
+    /// shelf that is not there; standing panels are quoted at no price (which the order then asks about, task J.1); and a unit
+    /// type turned into a glass counter does not break the quotation of a level with its own picture.
+    /// </summary>
+    [Theory, MemberData(nameof(BothDatabases.Providers), MemberType = typeof(BothDatabases))]
+    public async Task Shelf_looks_from_an_older_screen_and_on_the_quotation(DatabaseProvider provider)
+    {
+        var company = await TestCompany.CreateAsync(databases, provider);
+        long propId;
+        await using (var db = await databases.CreateContextAsync(provider))
+        {
+            MasterSeeder.AddStartingItems(db, company.CompanyId);
+            db.TaxRates.Add(new TaxRate(company.CompanyId, 18m, 1, true));
+            await db.SaveChangesAsync();
+            var hsn = new HsnCode(company.CompanyId, "9403", "Display fixtures", null);
+            db.HsnCodes.Add(hsn);
+            await db.SaveChangesAsync();
+            var items = await db.MasterItems.IgnoreQueryFilters().Where(m => m.CompanyId == company.CompanyId).ToListAsync();
+            var product = new Product("RING-SQ", "Ring square", items.First(m => m.List == MasterList.ProductCategory).Id, null, items.First(m => m.List == MasterList.Unit).Id, hsn.Id,
+                await db.TaxRates.IgnoreQueryFilters().Where(r => r.CompanyId == company.CompanyId).Select(r => r.Id).FirstAsync(), null);
+            SetCompany(product, company.CompanyId);
+            db.Products.Add(product);
+            await db.SaveChangesAsync();
+            var variant = new ProductVariant(product.Id, "5 cm", 50, 50, 50, 100m, null, true);
+            SetCompany(variant, company.CompanyId);
+            db.ProductVariants.Add(variant);
+            await db.SaveChangesAsync();
+            await Infrastructure.Design.DesignLibraryDefaults.EnsureAsync(db, default, company.CompanyId);
+            var prop = new DesignProp(variant.Id, (await db.MasterItems.IgnoreQueryFilters().FirstAsync(m => m.CompanyId == company.CompanyId && m.List == MasterList.PropType)).Id, null);
+            SetCompany(prop, company.CompanyId);
+            db.DesignProps.Add(prop);
+            await db.SaveChangesAsync();
+            propId = prop.Id;
+        }
+
+        await using var api = await StartApiAsync(provider);
+        using var owner = await SignInAsync(api, company.Owner);
+        var picture = await AddBackdropAsync(owner, "Arch, gold line", "PerSqFt");
+        var other = await AddBackdropAsync(owner, "Beige", "PerSqFt");
+        var lead = await LeadAsync(owner, "CMR Jewellery", "9847012345");
+        var type = (await owner.GetFromJsonAsync<ShopDesignOptionsDto>(Uri("/api/site-designs/options")))!.UnitTypes.Single(t => t.Name == "Wall showcase");
+        const string Path = "/api/site-designs";
+        Task<ShopDesignDto> PutAsync(ShopDesignDto d, SaveShopUnitRequest unit) => SendAsync<ShopDesignDto>(owner, HttpMethod.Put, $"{Path}/{d.Id}", Save(d) with { FreeUnits = [unit] });
+        Task<QuotationDto> QuoteAsync(long id) => SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/from-design/{id}", new { });
+
+        // Not sent = kept: the look above the new top shelf goes and a depth the unit no longer has is cleared; [] removes them all.
+        var showcase = Unit(type, "W1", 1490, 0) with
+        {
+            ShelfHeights = [400, 800], ShelfLooks = [new(0, "Arch"), new(1, "Arch", DepthMm: 500), new(2, "Fluted", BackdropId: picture.Id)],
+        };
+        var design = await SendAsync<ShopDesignDto>(owner, HttpMethod.Post, Path, new SaveShopDesignRequest(null, lead.Id, null, "Wall showcase", null, null, [], null, [showcase], IsCounter: true));
+        design = await PutAsync(design, ToSave(design.FreeUnits[0]) with { ShelfLooks = null });
+        Assert.Equal(showcase.ShelfLooks, design.FreeUnits[0].ShelfLooks);
+        design = await PutAsync(design, ToSave(design.FreeUnits[0]) with { ShelfLooks = null, ShelfHeights = [400], DepthMm = 450 });
+        Assert.Equal([new(0, "Arch"), new(1, "Arch")], design.FreeUnits[0].ShelfLooks!);
+        design = await PutAsync(design, ToSave(design.FreeUnits[0]) with { ShelfLooks = [] });
+        Assert.Empty(design.FreeUnits[0].ShelfLooks!);
+
+        // Props: refused on a shelf that is not there, new or moved; the ones left behind by a removed shelf still save.
+        var unit = ToSave(design.FreeUnits[0]);
+        SaveShopUnitRequest On(int shelf, long? id = null) => unit with { ShelfHeights = [400, 800], Placements = [new SaveShopPlacementRequest(id, propId, shelf, 0, 2)] };
+        await ExpectFieldErrorAsync(owner.PutAsJsonAsync(Uri($"{Path}/{design.Id}"), Save(design) with { FreeUnits = [On(3)] }), "freeUnits[0].placements[0].shelf");
+        design = await PutAsync(design, On(2));
+        var placed = design.FreeUnits[0].Placements[0].Id;
+        await ExpectFieldErrorAsync(owner.PutAsJsonAsync(Uri($"{Path}/{design.Id}"), Save(design) with { FreeUnits = [On(3, placed)] }), "freeUnits[0].placements[0].shelf");
+        design = await PutAsync(design, On(2, placed) with { ShelfHeights = [400] });
+        Assert.Equal(2, design.FreeUnits[0].Placements[0].Shelf);
+
+        // Only standing panels, on a wall of a normal shop: one line per kind at no price.
+        var shop = await SendAsync<ShopDesignDto>(owner, HttpMethod.Post, Path, new SaveShopDesignRequest(null, lead.Id, null, "Ground floor", null, null,
+            [Wall(null, "A", 4000) with { Units = [showcase with { ShelfLooks = [new(0, "Arch"), new(1, "Arch"), new(2, "ThreeArches")] }] }], null));
+        var quote = await QuoteAsync(shop.Id);
+        Assert.Equal([("Standing backdrop: Arch", 2m, 0m), ("Standing backdrop: Three arches", 1m, 0m)], quote.Lines.Select(l => (l.Description, l.Quantity, l.Rate)));
+
+        // A price typed on it stays when the design changes.
+        quote = await SendAsync<QuotationDto>(owner, HttpMethod.Put, $"/api/quotations/{quote.Id}", new SaveQuotationRequest(null, null, null, quote.ValidTill, quote.PlaceOfSupply, null,
+            quote.Terms, null, [ToSave(quote.Lines[0]) with { Rate = 750m }, ToSave(quote.Lines[1])], [], quote.Version));
+        shop = (await owner.GetFromJsonAsync<ShopDesignDto>(Uri($"{Path}/{shop.Id}")))!;
+        shop = await SendAsync<ShopDesignDto>(owner, HttpMethod.Post, $"{Path}/{shop.Id}/new-revision", new ShopDesignActionRequest(shop.Version));
+        await SendAsync<ShopDesignDto>(owner, HttpMethod.Put, $"{Path}/{shop.Id}", Save(shop) with
+        {
+            Walls = [Save(shop).Walls[0] with { Units = [ToSave(shop.Walls[0].Units[0]) with { ShelfLooks = [new(0, "Arch"), new(1, "ThreeArches")] }] }],
+        });
+        quote = await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{quote.Id}/update-from-design", new QuotationActionRequest(null, quote.Version));
+        Assert.Equal([("Standing backdrop: Arch", 1m, 750m), ("Standing backdrop: Three arches", 1m, 0m)], quote.Lines.Select(l => (l.Description, l.Quantity, l.Rate)));
+
+        // So does a price on a picture of the unit and some shelves, when the count in its text changes.
+        SaveShopUnitRequest Both(params ShelfLookDto[] levels) => showcase with { BackdropId = other.Id, ShelfLooks = levels };
+        SaveShopDesignRequest Two(SaveShopUnitRequest second) => new(null, lead.Id, null, "Two", null, null, [], null, [Both(), second with { Code = "W2", BackdropId = picture.Id }]);
+        var two = await SendAsync<ShopDesignDto>(owner, HttpMethod.Post, Path, Two(Both(new ShelfLookDto(1, BackdropId: other.Id))));
+        quote = await QuoteAsync(two.Id);
+        var mixed = quote.Lines.Single(l => l.Description == "Backdrop: Beige (per sq ft, 1 unit, 1 shelf)");
+        quote = await SendAsync<QuotationDto>(owner, HttpMethod.Put, $"/api/quotations/{quote.Id}", new SaveQuotationRequest(null, null, null, quote.ValidTill, quote.PlaceOfSupply, null,
+            quote.Terms, null, [.. quote.Lines.Select(l => l == mixed ? ToSave(l) with { Rate = 321m } : ToSave(l))], [], quote.Version));
+        two = (await owner.GetFromJsonAsync<ShopDesignDto>(Uri($"{Path}/{two.Id}")))!;
+        two = await SendAsync<ShopDesignDto>(owner, HttpMethod.Post, $"{Path}/{two.Id}/new-revision", new ShopDesignActionRequest(two.Version));
+        await SendAsync<ShopDesignDto>(owner, HttpMethod.Put, $"{Path}/{two.Id}", Save(two) with
+        {
+            FreeUnits = [ToSave(two.FreeUnits[0]), ToSave(two.FreeUnits[1]) with { ShelfLooks = [new(1, BackdropId: other.Id), new(2, BackdropId: other.Id)] }],
+        });
+        quote = await SendAsync<QuotationDto>(owner, HttpMethod.Post, $"/api/quotations/{quote.Id}/update-from-design", new QuotationActionRequest(null, quote.Version));
+        Assert.Equal(321m, quote.Lines.Single(l => l.Description == "Backdrop: Beige (per sq ft, 1 unit, 2 shelves)").Rate);
+
+        // The unit type becomes a glass counter in the library: the quotation opens, says what changed, and one can be made.
+        SaveShopDesignRequest Pictured(string name) => new(null, lead.Id, null, name, null, null, [], null,
+            [showcase with { ShelfLooks = [new(0, "Arch"), new(1, BackdropId: picture.Id)] }], IsCounter: true);
+        var before = await SendAsync<ShopDesignDto>(owner, HttpMethod.Post, Path, Pictured("Quoted before"));
+        var after = await SendAsync<ShopDesignDto>(owner, HttpMethod.Post, Path, Pictured("Quoted after"));
+        var made = await QuoteAsync(before.Id);
+        Assert.Equal(["Standing backdrop: Arch", "Backdrop: Arch, gold line (per sq ft, 1 shelf)"], made.Lines.Select(l => l.Description));
+        await SendAsync<UnitTypeDto>(owner, HttpMethod.Put, $"/api/design/unit-types/{type.Id}", new SaveUnitTypeRequest(
+            type.Name, type.WidthMm, type.HeightMm, type.DepthMm, type.BaseHeightMm, type.GlassHeightMm, type.ShelfHeights, type.PlanColour, true, type.Version, Glass: "Box"));
+
+        Assert.True((await owner.GetFromJsonAsync<QuotationDto>(Uri($"/api/quotations/{made.Id}")))!.ShopDesign!.Changed);
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync(Uri($"{Path}/{after.Id}/sheets/DesignSheet"))).StatusCode);
+        after = await PutAsync(after, ToSave(after.FreeUnits[0])); // the picture saved before stays
+        Assert.Equal(picture.Id, after.FreeUnits[0].ShelfLooks![1].BackdropId);
+        Assert.Equal(["Standing backdrop: Arch"], (await QuoteAsync(after.Id)).Lines.Select(l => l.Description));
+    }
+
     /// <summary>
     /// Task D.9: the quotation made from a design shares the design sheet and a 3D link. Both need no sign-in, open only once
     /// the quotation is sent, show no prices or notes, hand out only the files the design uses, and stop after Valid till.
@@ -1645,12 +1984,12 @@ public class ShopDesignsTests(DatabasesFixture databases)
         Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(Uri($"/{DesignLinks.PublicPath}{new string('x', 43)}"))).StatusCode);
     }
 
-    private static async Task<BackdropDto> AddBackdropAsync(HttpClient client, string name)
+    private static async Task<BackdropDto> AddBackdropAsync(HttpClient client, string name, string pricing = "PerPiece")
     {
         using var form = new MultipartFormDataContent
         {
             { new StringContent(name), "name" },
-            { new StringContent("PerPiece"), "pricing" },
+            { new StringContent(pricing), "pricing" },
             { new StringContent("2500"), "rate" },
             { new StringContent("true"), "isActive" },
         };
@@ -1678,8 +2017,9 @@ public class ShopDesignsTests(DatabasesFixture databases)
             [.. u.Placements.Select(p => new SaveShopPlacementRequest(p.Id, p.PropId, p.Shelf, p.Board, p.Quantity, p.Positions, p.BodyColourId, p.MetalColourId, p.MarginLeftMm, p.MarginRightMm, p.GapMm, p.OnBase))],
             u.TopShape) with { MirrorBack = u.MirrorBack, LitShelves = u.LitShelves, DrawerCount = u.DrawerCount, TopSpotlight = u.TopSpotlight, DeckStyle = u.DeckStyle, DeckSteps = u.DeckSteps, DeckRiseMm = u.DeckRiseMm,
                 Arm1DepthMm = u.Arm1DepthMm, Arm2DepthMm = u.Arm2DepthMm, CornerSide = u.CornerSide, RailGapMm = u.RailGapMm, NichesAcross = u.NichesAcross, NichesDown = u.NichesDown,
-                Bases = [.. (u.Bases ?? []).Select(b => new SaveShopBaseRequest(b.Id, b.OnBase, b.Shape, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn, b.BaseTypeId, b.Rate, b.FromLeftMm, b.Shelf))],
-                Trays = [.. (u.Trays ?? []).Select(t => new SaveShopTrayRequest(t.Id, t.Shelf, t.Count, t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.ColourId, t.PadColourId, t.TrayTypeId, t.Rate, t.Standing, t.FromLeftMm, t.OnBase, t.FromFrontMm))] };
+                Bases = [.. (u.Bases ?? []).Select(b => new SaveShopBaseRequest(b.Id, b.OnBase, b.Shape, b.WidthMm, b.DepthMm, b.HeightMm, b.Tiers, b.StepMm, b.ColourId, b.PrintBackdropId, b.PrintOn, b.BaseTypeId, b.Rate, b.FromLeftMm, b.Shelf, b.FromFrontMm, b.TurnDegrees, b.RaiseMm))],
+                Trays = [.. (u.Trays ?? []).Select(t => new SaveShopTrayRequest(t.Id, t.Shelf, t.Count, t.PadType, t.WidthMm, t.DepthMm, t.HeightMm, t.Rows, t.Columns, t.ColourId, t.PadColourId, t.TrayTypeId, t.Rate, t.Standing, t.FromLeftMm, t.OnBase, t.FromFrontMm, t.Positions))],
+                ShelfLooks = u.ShelfLooks, NicheMerges = u.NicheMerges, FromFloorMm = u.FromFloorMm };
 
     private static SaveShopWallRequest Wall(long? id, string name, int length, params SaveShopOpeningRequest[] openings) =>
         new(id, name, length, 3000, 90, openings);
